@@ -389,8 +389,9 @@ requested. `validation_tree_fast_path` and validation set/query counters explain
 the final validator path; a merged DAG can require sets even when every emitted
 variant is a tree.
 `spr_working_index_bytes` reports retained live-ID inventory capacity and is
-included in the aggregate `index_bytes`. `initial_merge_seconds` excludes log
-setup and is a subset of `merge_seconds`, not another additive phase.
+included in the aggregate `index_bytes`. `initial_merge_seconds` includes
+merger initialization plus the first add, excluding log setup. It overlaps
+`merge_seconds`; the two are not additive phases.
 
 `owned_peak_bytes` covers requested backing/scratch storage, allocation
 headers, CDRA metadata and claimed capacity, explicit worker stacks, and zlib

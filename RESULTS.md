@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [persistent sets and cheaper snapshots](#third-campaign-persistent-sets-and-cheaper-snapshots).
+Latest: [20B validation and exploratory SPR](#fourth-campaign-20b-validation-and-exploratory-spr).
 
 ## First campaign: implementation and measurements
 
@@ -621,3 +621,279 @@ candidate upstream primitives only after application evidence. Further isolated
 timing tiebreakers are not a prerequisite. Broader graph operations, shard/arena
 scaling, parallel reconciliation, dagbin and out-of-core/Bloom caching remain
 separate later campaigns.
+
+## Fourth campaign: 20B validation and exploratory SPR
+
+Implementation began at `bb03025`, with the plan committed as `353b96e`.
+The scalable validator, stable mutable working tree, native writer and neutral
+conversion tools are implemented in `3ab7be7`; independent replay/hardening and
+the retained measurement harness are in `cff2878`, the frozen measured source.
+The full 20B campaign and real-clade controls are complete. This is development
+evidence, not release/production qualification.
+
+### Scientific workload and conversion
+
+The authoritative input is
+`/home/ogi-agent/matsen/larch/data/20B/20B_start_tree_no_ancestral.pb.gz`, with
+that directory's `ref_seq_noancestral.txt.gz`. It is a real MAT with 588,825
+samples, not a twenty-billion-record workload. Including UA it contains
+772,581 nodes and 772,580 edges, maximum depth 65 and maximum fanout 2,738;
+323 nodes have at least 100 children. No implicit binarization is required.
+There are 1,010,591 source mutations and 32,674,154 logical compact-genome
+entries against a 29,903-base reference.
+
+[Full conversion evidence](results/campaign4-convert-20b.json) retains original
+compressed/decoded hashes, reference preparation, source/build/compiler/binary
+identities, commands, caps and process measurements. The original 14,252,216-byte
+gzip decodes to 104,530,448 bytes. Direct larch2 load/save produces a
+56,181,107-byte **plain** native protobuf, without the utility's implicit merge,
+trimming or binarization. The 369,553,350-byte streamed scientific inventory
+independently records every mapped topology/clade, sample, reference, genome
+entry, weight and projected mutation. Both chain and CDRA importers pass exact
+record-by-record comparison, including all 32.7 million genome entries.
+
+This is scientific compatibility, not archival equivalence. larch2's native
+saver projects first alleles, renumbers nodes/edges and omits MAT-only metadata
+and mutation reference-nucleotide fields. The original files remain unchanged;
+the generated native data and inventory stay under ignored `build/workloads`.
+The inspected full input has no condensed groups or annotations. Explicit
+smaller derivatives select complete original clades and retain inherited state
+via a new UA/reference anchor; they do not replace full-data acceptance.
+
+### Validation and edit contract
+
+The normal exact validator verifies actual structure before taking a tree
+shortcut; it needs no descendant matrix for a valid tree. A dense matrix for
+this full input alone would require about 53 GiB. General DAG validation uses
+exact persistent runtime-leaf sets, retaining alternative equality and clade
+disjointness checks. Genome validation uses normalized last-write-wins changes,
+read-only point lookup and exact differences; it does not materialize every
+inherited parent or mutate the input genome store. The independent dense
+checker remains bounded by a default 64 MiB matrix cap for fixture tests.
+
+The serial working tree copies topology once and borrows frozen base genomes.
+Stable IDs/addresses and tombstones avoid relocation; rejected proposals do not
+clone a graph. Seeded SPR supports original polytomies, unary suppression after
+binary-parent pruning and root-adjacent grafts. It rejects cycles, illegal
+attachments and binary sibling/removed-parent no-ops. All existing ancestral
+and leaf genomes remain fixed; a new graft inherits the destination parent's
+state. Changed edges get unit weights and endpoint-derived mutations. These
+are exploratory unscored variants, **not** Fitch/parsimony or likelihood
+optimization. Unique nonempty explicit binary sample names are a separate SPR
+precondition, not a change to validator runtime-leaf identity semantics.
+
+Each configured emission is a complete independently owned snapshot, checked
+against all working-node genomes/topology/samples/weights and semantically
+validated. Optional whole-input merging adds the original plus emitted genuine
+variants, then snapshots and validates the final DAG. No full snapshot is
+created per proposal. Periodic working checks traverse topology; scientific
+checks run for every emitted graph regardless of `--validate`.
+
+### Correctness and dependency checks
+
+| Configuration | Result |
+| --- | --- |
+| Release, zlib and hosted larch2 tools | 17/17 CTest entries pass |
+| Debug, reference tools disabled | 12/12 pass |
+| Release, zlib/reference tools disabled | 12/12 pass |
+| AddressSanitizer, reference tools disabled | 12/12 pass |
+| Fail-fast UndefinedBehaviorSanitizer, reference tools disabled | 12/12 pass |
+| ThreadSanitizer, reference tools disabled | 12/12 pass |
+
+Commands were `cmake --build build[-PROFILE] -j2` (Release integration used
+`-j3`) and `ctest --test-dir build[-PROFILE] --output-on-failure`. The latter
+five profiles cover the core and exact-comparison tests; hosted differential
+and preparation/SPR integration entries are registered only in the first.
+No instrumentation diagnostics or sanitizer-startup failures occurred.
+
+New checks cover scalable/dense equivalence on valid and invalid fixtures,
+forced hash collisions, both genome modes/backing policies, malformed
+post-finalization metadata and handles, last-write-wins/reversion cases,
+inherited-genome sharing and allocation cleanup. An independent parent-array
+and full-sequence SPR oracle checks seeded operations, binary suppression,
+root moves, polytomies up to fanout 2,738, illegal/cycle/no-op proposals,
+stable records, allocation-failure retry, snapshots outliving their source and
+working owners, and exact binary/UTF-8/prefix sample identities.
+
+Five new end-to-end groups check every emitted native variant by a separate
+parent/degree/provenance replay with complete cursor-based genome and mutation
+comparison; it does not call the SPR or genome-difference helpers. Actual
+larch2 merges of the original plus exported alternatives match by the existing
+exact edge-preserving DAG bijection on bounded inputs. Additional checks reject
+corrupt move history, samples, weights and reference IDs, exercise zero/final-only
+controls and exclusive outputs, and verify successful/failed measurement
+evidence. Normal successful CLI logs have contiguous appended graft IDs; replay
+is not a general recovery protocol for API retries that retained unpublished
+slots after exhaustion.
+
+The default executable still has no hosted C++ runtime: `nm -u` contains C/POSIX
+and optional zlib symbols, and the no-zlib executable links only musl libc.
+Reference conversion/merge tools are separate optional hosted targets.
+libogi, larch2 and older larch checkouts remain unchanged.
+
+### Measurement method and real-clade controls
+
+Acquisition uses frozen `cff2878`, GCC trunk 17/C++26, Release `-O3 -DNDEBUG`
+on the same ordinary shared Ryzen 7 7730U Linux/musl host as previous campaigns.
+No benchmark-host qualification or percentage-win gates are imposed. Each
+configuration gets one warmup and three measured fresh processes, alternating
+listed/reversed order across rounds. The file cache is warm; it is not flushed.
+The native fork/exec/wait4 helper excludes the Python driver's inherited RSS
+history. Raw observations retain command, phase/round/order, stderr/exit status,
+CPU/process wall time and every CLI metric. `total_seconds` covers the complete
+application operation before reporting/destruction; process wall time also
+includes startup, reporting and cleanup.
+
+Preparation and exact prevalidation are outside the timing window. The harness
+freshly rechecks each retained scientific inventory for every requested
+storage/genome policy, independently replays **every** exported tree variant,
+and compares same-seed move logs and protobuf exports byte-for-byte across
+policies. The small matrices additionally compare actual larch2 merges of the
+original and exported variants. Full mode explicitly omits that large hosted
+merge/text-dump oracle; it retains complete independent tree replay plus exact
+runtime validation of the merged DAG. No hash, sample or count-only check is
+substituted for these comparisons.
+
+Timed runs disable move logs and protobuf export. They still run full base,
+emitted-snapshot and final-DAG validation and exact working-snapshot checks.
+Both clade derivatives use seeds 1979 and 2718, 32 accepted moves, snapshots and
+periodic topology checks every 16 moves, and original-plus-two-variant merging.
+Pooled medians below contain six observations per policy, three per seed;
+individual seeds/rounds and growth are retained in the raw evidence.
+
+| Complete source clade | Backing | Genomes | Total ms | Owned peak MiB | RSS MiB | Tracked copies MiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| 996 leaves | chain | shared | 27.71 | 5.00 | 6.27 | 0.63 |
+| 996 leaves | chain | copied | 26.21 | 4.50 | 5.76 | 4.47 |
+| 996 leaves | CDRA | shared | 29.50 | 8.55 | 7.93 | 0.63 |
+| 996 leaves | CDRA | copied | 27.82 | 7.25 | 7.55 | 4.47 |
+| 9,984 leaves | chain | shared | 277.08 | 42.15 | 45.39 | 5.07 |
+| 9,984 leaves | chain | copied | 271.76 | 47.00 | 51.83 | 59.86 |
+| 9,984 leaves | CDRA | shared | 279.33 | 56.07 | 45.92 | 5.07 |
+| 9,984 leaves | CDRA | copied | 279.61 | 55.67 | 50.65 | 59.86 |
+
+The 996-leaf clade has 1,334 nodes/1,333 edges and source root 7,379; the
+9,984-leaf clade has 13,299 nodes/13,298 edges and root 442,326. Their inventories
+cover 33,296 and 479,904 genome entries, respectively. The preparation manifests
+retain the exact selection and state-preserving anchor.
+
+Shared genomes cut tracked copying 11.81× on the larger derivative but do not
+deliver a comparable elapsed-time reduction. Short copied genomes can be
+economical: copied mode uses less owned memory on the smaller clade, while
+chain/shared uses less on the larger one. CDRA's rounded planned table/page
+capacity can exceed chain's actual requested capacity. These are application
+tradeoffs, not evidence for universally replacing chain or requiring shared
+genomes on every input. Millisecond-scale differences on these short runs are
+not meaningful allocator victory margins.
+
+Owned peak covers all charged owners/workspaces, including live base, working
+tree, merger and snapshot; it is not RSS. `index_bytes` reports live persistent
+index capacities, including the working live-ID/inverse buffers.
+`scratch_owned_peak_bytes` is the existing tagged subset of temporary workspace,
+not all temporary process storage: temporary DAG validation set backing/indexes
+are still charged to owned memory even where not scratch-tagged. CDRA's virtual
+arena reservation is reported separately from retained/owned or resident bytes.
+
+### Full 20B workload
+
+The full run uses seed 1979, 16 accepted moves, emissions/checks at steps 8 and
+16, and original-plus-two-variant merging. All 16 proposals happen to be legal
+for this seed: 485 ancestor steps, no rejections or budget failures. The final
+working tree has 772,590 live nodes and 772,597 allocated node slots, with
+772,635 edge slots including tombstones. Its independently validated merged
+DAG has **772,948 nodes, 799,262 edges and all 588,825 samples**. This is genuine
+alternative topology, not repeated addition of an unchanged input.
+
+Both allocator policies pass fresh source-inventory verification and complete
+independent replay of both exported whole-tree variants. All same-seed logs,
+variants and final merged protobufs match byte-for-byte across backings. The
+full DAG receives exact alternative/clade/genome validation; this does not
+claim an independent full-size larch2 merge comparison. All full data remain
+in RAM; this is not out-of-core qualification.
+
+Structural/work counters are deterministic across backings: the merger
+stores 7,361,043 exact set branches for 40,738,980 logical complete-set
+memberships. Final DAG validation constructs 7,392,434 temporary branches,
+performs 12,860,523 union visits and skips 32,729,480 equal genome entries via
+shared-subtree comparisons. There is still substantial set-building work,
+but no node-by-leaf dense matrix or full inherited-parent genome copy.
+
+Live persistent indexes occupy 599,858,536 bytes, including 24,722,592 bytes
+of working live-ID/inverse-buffer capacity. Tagged scratch peaks at 65,309,380
+bytes; the owned peak additionally includes temporary validation set storage.
+The recorded copy counter is 270,779,830 bytes across the complete operation,
+not the size of an additional genome per edit. Initial inventory growth can
+copy ID buffers; it does not move node/edge records or their borrowed genomes.
+
+The final live-owner backing counters report 1,496,350,104 requested/reserved
+bytes for chain; CDRA requests the same backing but reserves 2,157,887,488 bytes
+of rounded capacity. These counters accumulate acquisitions within the reported
+owners, excluding already-destroyed variant owners, rather than describing the
+instantaneous owned peak. CDRA additionally has four simultaneously live 4 GiB
+virtual arenas (16 GiB VA, not 16 GiB resident memory). The acquisition uses
+an 8 GiB owned budget and a separate 32 GiB address-space cap; neither is a
+minimum memory requirement or a measured footprint.
+
+Medians of three complete runs per backing, using shared genomes:
+
+| Backing | Total s | 16 local edits ms | Merge adds s | Final merge snapshot s | Final validation s | Owned peak GiB | RSS GiB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| chain | 36.15 | 6.69 | 12.84 | 8.11 | 4.15 | 2.39 | 2.51 |
+| CDRA | 38.31 | 7.03 | 13.98 | 8.47 | 4.30 | 3.01 | 2.45 |
+
+Other chain/CDRA median components are load 2.38/2.50 s, validated working
+initialization 0.67/0.68 s, two variant snapshots 5.06/5.27 s, their exact
+verification plus semantic checks 2.69/2.84 s, and periodic working-topology
+checks 0.156/0.159 s. Phase medians need not sum to the median total.
+Process-wall medians including startup/cleanup are 36.34/38.50 s. All input
+decoding and merging use one worker here; no parallel reconciliation is claimed.
+
+This bounded full workload has lower elapsed time and owned-budget demand on
+chain; CDRA has slightly lower measured RSS. Three shared-host rounds are not
+confidence bounds or a universal allocator ranking. These results provide no
+reason to replace chain altogether. Copied genomes are controlled on the real
+clade derivatives, not asserted to scale identically on the full input.
+
+### Reproduction, retained evidence and next frontier
+
+- [Full 20B](results/campaign4-spr-20b.tsv)
+- [996-leaf source clade](results/campaign4-spr-1k.tsv),
+  [preparation](results/campaign4-convert-1k.json)
+- [9,984-leaf source clade](results/campaign4-spr-10k.tsv),
+  [preparation](results/campaign4-convert-10k.json)
+
+Each TSV has adjacent `.manifest.json` and `.runs.jsonl` files. Together they
+retain 54 measured observations, 18 warmups, 18 complete SPR prevalidations,
+36 exact variant replays, ten fresh inventory checks and four actual-larch2
+merge comparisons. Every requested configuration completed; no full workload
+was silently substituted with a subset. Source/binary/input/inventory/export
+identities and every raw-to-TSV field/order were independently audited. The
+exported protobufs and accepted-move logs remain in ignored
+`build/workloads/campaign4/proof-{1k,10k,20b}`.
+
+For a fresh full acquisition after preparation, use fresh evidence/output paths:
+
+```sh
+python3 tools/benchmark_spr.py \
+  --ogi build/ogi-phylo --verifier build/ogi_phylo_verify_native \
+  --conversion-manifest results/campaign4-convert-20b.json \
+  --full-scale --genomes shared --seeds 1979 --moves 16 \
+  --snapshot-every 8 --validate-every 8 --rounds 3 --warmups 1 \
+  --evidence-directory build/workloads/campaign4/proof-fresh \
+  --output results/campaign4-spr-fresh.tsv \
+  build/workloads/campaign4/20b.native.pb
+```
+
+The next implementation candidate is planned multiway leaf-set construction,
+measured through this full merge/snapshot path: avoid unnecessary successive
+union versions, especially at high fanout, while retaining exact overlap and
+alternative checks. Whole-graph reconciliation, materialization and validation
+dominate, not the local SPR rewiring. Explicit working-ID capacity planning can
+also remove the first-edit inventory growth copy. Neither requires a host
+tiebreaker campaign or a promise that CDRA wins.
+
+Scored/Fitch/likelihood search, reticulate-DAG SPR, fragment/delta merging,
+general reclamation, parallel reconciliation/sharding, broader upstreaming,
+appendable dagbin/out-of-core/Bloom caching and production qualification remain
+later work. This campaign establishes a correct in-RAM real-data workload that
+can drive those decisions; it does not claim those larger goals are solved.

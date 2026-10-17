@@ -9,8 +9,10 @@ still has batch/region planning, further graph operations and shard scaling work
 sections 4–5 remain planned. See the current frontier in RESULTS.md.
 The persistent exact leaf-set and shared-subtree snapshot campaign is complete,
 compared against `1588d15`, with measurements of `c94aa92` and all checks retained.
-The next campaign is active from `bb03025`: native 20B conversion, scalable
-exact validation, multifurcating random SPR and large MergeDAG measurements.
+The native 20B/scalable-validation/multifurcating-SPR campaign from `bb03025`
+is complete, with implementation measured at `cff2878`. It delivers full-tree
+SPR variants and exact large MergeDAG validation, not just subset results.
+See the fourth campaign in RESULTS.md for retained evidence and next frontier.
 
 Date: 2026-10-17.
 
@@ -206,7 +208,7 @@ updated contracts/results and coherent commits with a clean tree. No percentage
 win or prepared-host qualification gate applies. Broader section 3 operations,
 parallel reconciliation, dagbin and out-of-core work remain deferred.
 
-### Active campaign: 20B, scalable validation and random SPR
+### Delivered campaign: 20B, scalable validation and random SPR
 
 Use the original `~/matsen/larch/data/20B/20B_start_tree_no_ancestral.pb.gz`
 and `ref_seq_noancestral.txt.gz` as authoritative input. The inspected tree has
@@ -240,20 +242,23 @@ git and preserve original/reference checkouts and previous evidence.
    Exact snapshot verification checks all live mapped topology and states. Measure
    edit, validation, snapshot and whole-input reconciliation separately.
 
-Subagents own validator/tests, working-tree SPR/tests and independent conversion/
-oracles/evidence; root integrates API/CLI, budgets/lifetimes, CMake and acceptance.
+Subagents implemented validator/tests, working-tree SPR/tests and independent
+conversion/oracles/evidence; root integrated API/CLI, budgets/lifetimes, CMake
+and acceptance.
 Keep dense/new equivalence and independent small topology/sequence oracles,
 including malformed graphs, forced collisions, root/polytomy/descendant cases,
 reversions, stable handles, source/snapshot lifetime and allocation exhaustion.
 Run all importer/merge regressions and Release/Debug/no-zlib/ASan/UBSan/relevant
 TSan profiles while preserving the default no-hosted-C++ core.
 
-Completion requires actual full-20B exact validation, successful seeded SPR and
-alternative MergeDAG construction, not only subset success. Retain modest raw
-measurements and identities for full/subset workloads, useful backing/genome
-controls, memory/scratch/index/copying, move outcomes and resulting DAG growth.
-Report resource failures without hiding them or imposing percentage-win/host
-qualification gates. Finish contracts/results, coherent commits and a clean tree.
+Acceptance delivered full-20B exact validation, seeded SPR and alternative
+MergeDAG construction, plus real-clade controls. The full seed-1979 run retains
+all 588,825 samples after 16 moves and merges original plus two variants into
+772,948 nodes/799,262 edges. Both backings pass complete independent variant
+replay; bounded controls match actual larch2 merges. Retained raw measurements
+and identities cover phases, memory/scratch/index/copying, move outcomes and
+DAG growth, without percentage-win/host qualification gates. All six build
+profiles pass. Contracts/results and coherent commits close this campaign.
 Scoring/Fitch/ML, SPR on reticulate DAGs, general deletion/GC, fragment/delta merge,
 parallelism/sharding, broad upstreaming, dagbin/out-of-core and release work stay
 separate. Batch set construction follows only if this workload motivates it.
