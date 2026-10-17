@@ -22,9 +22,13 @@ The sixth campaign from `1605327` is complete, with initial implementation
 phase-attributed snapshot work and budgeted snapshot-local ranks for completely
 reused eligible internal keys. The same exact full workload is retained;
 snapshot time improves while whole-operation owned peaks remain unchanged.
-The seventh campaign is active from `f132482`: comparison-efficient internal-node
-ordering using an allocation-free merge sort and reused key-reference scratch,
-with the exact comparator and the same complete-workload proof requirements.
+The seventh campaign from `f132482` is complete, measured at `df3e5b0`:
+comparison-efficient internal-node ordering using an allocation-free merge
+sort and reused key-reference scratch. Exact complete-workload proofs pass;
+full ordering and whole-operation medians improve on both backings without
+changing allocation, owned/scratch/plan peaks or tracked copies. The next
+bounded candidate is owned batch genome transfer/private snapshot finalization,
+described in RESULTS.md; it is not implemented by this campaign.
 
 Date: 2026-10-17.
 
@@ -505,7 +509,7 @@ reproduction. The next bounded candidate is comparison-efficient internal-node
 sorting with the unchanged exact comparator, not broader caching or host
 qualification. This closes this campaign, not the remaining section 3–5 work.
 
-### Active campaign: comparison-efficient internal-node ordering
+### Delivered campaign: comparison-efficient internal-node ordering
 
 Start from `f132482`, preserving all prior evidence, verified conversions,
 scientific inventories, baselines, measured binaries and reference/libogi
@@ -612,6 +616,37 @@ genome/mutation caches, genome transfer/finalizer redesign, clade-index changes,
 scoring, reticulate SPR, delta merging, reclamation, sharding, broad upstreaming,
 dagbin/out-of-core/Bloom storage, allocator replacement and production/host
 qualification outside this campaign.
+
+Campaign7 acceptance: plan `9706d39`, frozen implementation `df3e5b0`, baseline
+`f132482`, with new baseline/candidate/profile directories preserving earlier
+measured binaries and evidence. Release/reference passes 21/21 CTest entries;
+Debug, no-zlib, ASan, fail-fast UBSan and TSan each pass 16/16; frozen baseline
+passes 20/20. The fixed sorter reuses dead key-reference storage without new
+allocation or budget admission; ownership/failure/retry, span/overflow and
+independent exact-order tests pass. Existing comparator/rank/aggregate scopes
+and unrelated algorithms remain unchanged.
+
+All six required paired matrices complete with one warmup and three alternating
+rounds: 84 observations, 28 warmups, twelve SPR proof configurations, 24 complete
+independent variant replays, six fresh exact source-inventory checks, sixteen
+control canonical checks and five bounded actual-larch2 comparisons. Full20B
+keeps all 588,825 samples, seed1979, sixteen moves at cadence/check8, original
+plus two variants and final 772,948 nodes / 799,262 edges. Accepted logs and
+corresponding exports are byte-identical across implementations/backings and
+agree with the preceding final science. No giant full DAG dump, full-size
+larch2 merge claim or count/digest substitute is used.
+
+Full ordering medians improve 2.13655 → 1.72359 s on chain and
+2.19000 → 1.80810 s on CDRA; whole-operation medians improve
+30.89975 → 30.12090 s and 31.45584 → 31.10911 s respectively. Direct genome
+comparisons fall 5,892,273 → 2,943,231; 1,472,976 B sorting scratch is reused.
+Allocation counts, owned/scratch/plan peaks, tracked copies and indexes stay
+unchanged. Keep the default change on this evidence, retaining small-case
+movement/time and first-round full total counterexamples; fewer comparisons
+do not imply a proportional speedup. Independent source/build/artifact,
+row/order/signature/arithmetic and exact-byte audits pass. README and the
+seventh RESULTS campaign document contracts, reproduction, retained evidence,
+limitations and the separately recommended next implementation boundary.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root

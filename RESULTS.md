@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [planned canonical snapshot keys](#sixth-campaign-planned-canonical-snapshot-keys).
+Latest: [comparison-efficient internal-node ordering](#seventh-campaign-comparison-efficient-internal-node-ordering).
 
 ## First campaign: implementation and measurements
 
@@ -1588,3 +1588,374 @@ ranks, clade-index redesign, reclamation, parallel merge/sharding, reticulate SP
 scoring, dagbin/out-of-core/Bloom storage, upstreaming and allocator replacement
 as separate frontiers. This campaign does not establish that CDRA should replace
 chain, and it adds no production host-qualification requirement.
+
+## Seventh campaign: comparison-efficient internal-node ordering
+
+Plan `9706d39`, implementation `df3e5b0`, against frozen `f132482` in
+`/home/ogi-agent/github/ogi-phylo-baseline-campaign7`. The candidate uses
+`build-campaign7`; fresh auxiliary profile directories preserve all earlier
+measured executables, build identities, logs, inputs and proof artifacts.
+libogi and reference checkouts are unchanged.
+
+### Implementation and contracts
+
+Only the internal-node ID heap ordering in `merge_dag::snapshot` changes.
+The private helper uses fixed bottom-up merge passes and the same exact
+genome/partition comparator. UA remains at zero, leaves retain direct lexical
+placement, rank construction/coverage policy is unchanged, and unrelated heap
+sorts remain untouched. Numeric IDs do not break semantic ties. The original
+`remap[nodeID]` remains the key-reference index during comparisons; only after
+ordering is it replaced by the final inverse canonical mapping.
+
+The helper allocates nothing. Every successful key-preparation path already
+has an internal-count-sized `refs` buffer, and neither rank builder retains it.
+That buffer is moved into the ordering phase as disjoint scratch, then freed
+with both rank arrays before active-edge/output construction. Every sort-time
+live allocation was already live during successful key preparation, and
+comparisons allocate nothing: there is no additional budget admission or new
+fallback/strategy switch. Payload accounting observes actual live overlap,
+not added historical key-plan/sort maxima. This is reused payload, not a new
+allocation or retained index.
+
+Input/scratch size, alignment, endpoints and disjoint required-prefix spans are
+validated before reading or writing. Zero/singleton inputs need no scratch or
+comparisons. Run boundaries and width growth use checked/remaining-length
+arithmetic. A comparator error stops immediately; either private array may be
+partially modified and must be discarded. No retry publishes that partial
+order, and the owner and previous snapshots remain usable and unchanged.
+The merge takes the left entry on equal keys, but there is no new public stable
+sort promise; canonical internal-node keys are unique.
+
+Seven `snapshot_sort_*` fields expose attempted helper calls, started passes,
+comparator invocations, primary/auxiliary writes, copyback writes and maximum
+reused workspace payload. Primary writes include the copyback subset, so total
+movement is primary plus auxiliary, not all three. Tails count; local temporaries
+and initialization do not. Existing `tracked_copy_bytes` and phase/aggregate
+meanings are unchanged: new work includes failed attempts, old snapshot/query/
+finalization aggregates remain success-only. Existing identity/cached/direct
+categories and genome visits explain comparison cost. New comparator-call
+count is not a count of expensive direct genome queries alone.
+
+### Verification
+
+The helper tests use an independent explicit-rank/multiset oracle, 1,024 small
+combinations, 720 permutations, binary/NUL/UTF-8/long-prefix/equal-semantic opaque
+IDs, sorted/reversed/random inputs, odd sizes and power-of-two boundaries
+through 513. Guards, invalid/short/overlapping/unaligned spans, overflow before
+read, every bounded comparator-failure position and exact partial/pass/write
+accounting are checked. Exact two-buffer budgets and repeated calls verify no
+allocation or copy-counter change and no retained state.
+
+A test-only transcription of the frozen heap algorithm compares matched
+semantic order and movement without relabeling the old executable. On eight
+sorted IDs, heap uses 27 comparisons / 44 array writes versus merge's 12 / 32.
+There is a deliberate counterexample: two reversed IDs need one comparison on
+either algorithm, but two heap writes versus four merge writes. These are
+bounded model checks, not invented full-workload baseline movement metrics.
+
+Consumer regressions retain independent materialized genome/partition/sample
+ordering and canonical dumps, adding native-export byte equality, exact sort
+metrics for cached/direct and zero/one/two-internal-node cases, both pools/modes,
+collisions, additions/repeats, stable records and source/owner/output lifetimes.
+An exact measured output peak admits retry with identical allocation count and
+scratch peak; one byte below fails later after completing sorting, preserves
+older successful-work aggregates and fully cleans up. Existing validation,
+weight/minimum/signed-zero, sharing, import, multiway and SPR checks remain.
+
+The frontier harness now rechecks executable, input and optional-reference
+digests after acquisition before publishing its TSV. Mock-only tests cover
+unchanged inputs and executable/input/reference mutation, preserving raw rows,
+initial identities and exclusive rerun rejection on failure. SPR already had
+post-acquisition checks and still requires every output signature explicitly.
+
+| Frozen-source build/profile | Result |
+| --- | --- |
+| Current Release, reference + zlib | 21/21 CTest entries pass |
+| Baseline Release, same compiler/reference | 20/20 pass |
+| Current Debug, reference off | 16/16 pass |
+| Current no-zlib Release, reference off | 16/16 pass |
+| Current ASan Release, reference off | 16/16 pass |
+| Current fail-fast UBSan Release, reference off | 16/16 pass |
+| Current TSan Release, reference off | 16/16 pass |
+
+Main and baseline builds use `-j3`, with CTest `-j2`. The five fresh
+`build-campaign7-{debug,nozlib,asan,ubsan,tsan}` profiles build sequentially
+with `-j2` and run tests sequentially; UBSan retains
+`-fno-sanitize-recover=undefined`. No sanitizer diagnostics or startup failures
+occurred. Default Release links musl plus optional C-zlib, without a hosted C++
+runtime; no-zlib links only musl libc. All builds/tests were terminal before
+measurement began. No source change was needed after this verification.
+
+### Paired measurements: controls and real10k
+
+Each configuration uses one warmup and three alternating-order observations,
+one decoder worker, warm process-independent file caches without flushing and
+fresh process-local plans. Key construction, scratch reuse, reconstruction and
+all ID movement remain in the measured operation. Native measurement isolates
+child RSS from the Python proof driver's history. No timed acquisition overlaps
+builds, other benchmarks or heavy artifact audits. These are ordinary-host
+paired application measurements, not production host qualification.
+
+All four short controls have twelve observations and four warmups, with four
+canonical-byte checks and one bounded actual-larch2 comparison each. Times are
+median milliseconds, baseline `f132482` → candidate `df3e5b0`:
+
+| Control | Backing | Total ms | Snapshot ms | Placement/order/remap ms |
+| --- | --- | ---: | ---: | ---: |
+| Repeated genome, one snapshot | chain | 115.26 → 100.21 | 40.98 → 26.32 | 20.653 → 7.082 |
+| Same | CDRA | 115.09 → 99.53 | 41.34 → 26.93 | 21.855 → 7.202 |
+| Repeated genome, three snapshots | chain | 191.26 → 150.37 | 118.43 → 77.99 | 60.472 → 21.122 |
+| Same | CDRA | 193.05 → 152.04 | 119.42 → 78.82 | 60.663 → 20.681 |
+| Overlap/growth, three snapshots | chain | 100.54 → 81.36 | 67.05 → 48.35 | 27.835 → 8.974 |
+| Same | CDRA | 101.56 → 83.63 | 67.22 → 48.48 | 27.678 → 8.968 |
+| Tied 256-leaf C/G keys | chain | 51.10 → 48.44 | 9.85 → 10.11 | 0.081 → 0.053 |
+| Same | CDRA | 49.38 → 51.19 | 10.77 → 10.62 | 0.083 → 0.056 |
+
+The repeated fixture merges the same input twice, retaining 20,000 nodes,
+19,999 edges, 10,000 leaves and 512-entry inherited genomes. `--snapshot-each`
+adds a snapshot after each addition and an extra final unchanged-owner call.
+The overlap fixture finishes with 10,242 nodes, 14,337 edges and 4,096 leaves.
+The tied fixture remains the campaign6 767-node/1,530-edge independent fixture,
+with binary/prefix names, two repeated genomes and 255 repeated partitions;
+its [input A](results/workloads/campaign6-tied-256-a.json) and
+[input B](results/workloads/campaign6-tied-256-b.json) identities are reused.
+
+Deterministic work is identical across backings and rounds:
+
+| Control | Sort comparisons, baseline → candidate | Candidate passes | Primary / auxiliary writes | Copyback subset | Reused payload B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Repeated, one call | 229,540 → 87,030 | 14 | 69,993 / 69,993 | 0 | 79,992 |
+| Repeated, three calls | 688,620 → 261,090 | 42 | 209,979 / 209,979 | 0 | 79,992 |
+| Overlap, three calls | 324,724 → 110,628 | 38 | 104,468 / 104,468 | 12,290 | 49,160 |
+| Tied keys, one call | 7,707 → 3,557 | 9 | 2,550 / 2,550 | 510 | 4,080 |
+
+Baseline sort-comparison totals above are derived from its existing genome
+identity/cached/direct categories; its seven new sort fields remain blank.
+Baseline full-workload ID writes are unavailable, not invented from a model.
+The first three controls use identity genomes and direct partition comparisons;
+there is no order-phase genome traversal. Tied keys retain the unchanged rank
+plan: G identity comparisons fall 5,539 → 2,526 and cached 2,168 → 1,031;
+P cached comparisons fall 5,539 → 2,526, with no direct G/P comparisons.
+Partition rank construction still costs 3,578 exact comparisons, now more than
+its cached ordering uses. This bounds the cache claim; this campaign does not
+change that policy or promise that every preparation step is profitable.
+
+Allocation counts, owned/scratch/plan peaks, tracked copies, indexes, backing
+and virtual reservations are unchanged for every short configuration. Whole
+allocation counts are 366/370 (chain/CDRA single), 426/432 (repeated), 332/338
+(overlap) and 186/190 (tied). The scratch peaks remain 1,460,160 / 1,460,160 /
+911,650 / 80,647 B respectively. ID writes are separate from the unchanged
+tracked-copy totals, not a hardware-memory-traffic claim. RSS can rise despite
+unchanged charged memory: tied medians are 5,872 → 6,044 KiB on chain and
+6,956 → 7,000 KiB on CDRA. Tied chain's snapshot and CDRA's whole-operation
+times regress slightly despite cheaper ordering; retain these small-case
+counterexamples rather than claiming universal improvement.
+
+Short evidence: [single](results/campaign7-repeated-single.tsv),
+[repeated](results/campaign7-repeated-snapshots.tsv),
+[growth](results/campaign7-overlap-snapshots.tsv),
+[tied](results/campaign7-tied-256.tsv). Each TSV has adjacent `.manifest.json`
+and `.runs.jsonl` retaining identities, exact proof results, commands and all
+warm/observed raw fields.
+
+Real10k retains 9,984 samples, seed1979, 32 accepted moves, cadence/check16,
+original plus two variants and final 13,507 nodes / 17,049 edges. All eight
+configurations pass exact proofs, 16 whole-variant replays, four fresh inventory
+checks and bounded actual-larch2 merged equality; 24 observations and eight
+warmups are retained. Median milliseconds:
+
+| Real10k | Genome mode | Total ms, baseline → candidate | Snapshot ms | Order ms |
+| --- | --- | ---: | ---: | ---: |
+| chain | shared | 310.10 → 304.07 | 67.99 → 53.66 | 21.259 → 10.635 |
+| chain | copied | 304.59 → 298.10 | 61.57 → 51.38 | 17.187 → 9.591 |
+| CDRA | shared | 310.46 → 300.36 | 65.62 → 57.11 | 19.766 → 10.796 |
+| CDRA | copied | 314.59 → 305.33 | 60.41 → 52.02 | 17.046 → 9.888 |
+
+Direct genome comparisons fall 71,684 → 36,379 and direct partition comparisons
+262 → 248. Candidate sorting has 36,627 comparator invocations, twelve passes,
+21,132 primary plus 21,132 auxiliary writes, no copyback and 28,176 B reused
+workspace. The coverage gate still rejects sparse ranks; no policy changes
+explain these results. Allocation, owned/scratch/plan/copy/index/backing/VA
+counters are unchanged. Retained evidence:
+[TSV](results/campaign7-spr-10k.tsv),
+[manifest](results/campaign7-spr-10k.tsv.manifest.json),
+[raw](results/campaign7-spr-10k.tsv.runs.jsonl).
+
+### Full20B acceptance and decision
+
+The unchanged full workload retains all 588,825 samples, seed1979, sixteen
+accepted moves at cadence/check8, the original and two complete variants, and
+final 772,948 nodes / 799,262 edges. Four configurations pass fresh exact
+proofs, eight independent complete variant replays and two current-verifier
+checks against the independent source inventory. Every accepted log and the
+corresponding native exports (twelve total) are byte-identical across
+baseline/current and backings.
+Twelve observations and four warmups complete without failures or restarts.
+Median seconds, baseline `f132482` → candidate `df3e5b0`:
+
+| Full20B phase | chain | CDRA |
+| --- | ---: | ---: |
+| Whole operation | 30.89975 → 30.12090 | 31.45584 → 31.10911 |
+| Child process wall | 31.12609 → 30.33601 | 31.67975 → 31.31852 |
+| Snapshot | 5.84215 → 5.46829 | 6.02458 → 5.79276 |
+| Key preparation | 0.01351 → 0.01246 | 0.01267 → 0.01200 |
+| Placement/order/remap | 2.13655 → 1.72359 | 2.19000 → 1.80810 |
+| Mutation count | 0.44700 → 0.44807 | 0.45350 → 0.48422 |
+| Mutation write | 0.46902 → 0.46070 | 0.48241 → 0.48128 |
+| Clade assignment | 0.19553 → 0.19053 | 0.19173 → 0.19961 |
+| Integer edge sort | 0.17303 → 0.17002 | 0.18351 → 0.19627 |
+| Output allocation and node/text emission | 0.68184 → 0.68554 | 0.68419 → 0.71635 |
+| Output genome reconstruction | 1.53821 → 1.48658 | 1.56794 → 1.63028 |
+| Structural finalization | 0.24009 → 0.23639 | 0.23820 → 0.24719 |
+
+Phase medians need not add to another median. The output-genome reconstruction
+row is the existing `merge_snapshot_genome_seconds` scope, not all
+comparison/query genome work.
+Ordering improves about 19%/17%, while total medians improve only about
+2.5%/1.1% on chain/CDRA. Neighboring exact comparisons still visit substantial
+genome prefixes, and unrelated phases vary. The first full round is a retained
+counterexample for both totals: chain 30.02177 → 30.12090 s and CDRA
+31.54181 → 31.83705 s. Three alternating observations are useful paired
+application evidence, not a claim of statistical significance or universal
+speedup. Fewer comparisons do not halve ordering or complete-operation time.
+
+Deterministic semantic work agrees across backings and rounds:
+
+| Full20B order work | Baseline → candidate |
+| --- | ---: |
+| Direct genome comparisons | 5,892,273 → 2,943,231 |
+| Genome identity / direct partition comparisons | 1,406 → 1,347 each |
+| Total exact sort comparator invocations | 5,893,679 → 2,944,578 |
+| Order-phase genome branch pairs | 60,094,074 → 29,401,236 |
+| Order-phase genome leaf pairs | 5,911,807 → 2,961,500 |
+| Shared subtree skips | 8,239,547 → 5,542,752 |
+| Skipped entries | 23,675,183 → 21,843,968 |
+
+Cached comparisons remain zero and the sparse-rank rejection remains one;
+there is no new cache policy. For 184,122 internal IDs, the candidate starts
+eighteen passes, writes 1,657,098 primary plus 1,657,098 auxiliary IDs, performs
+no copyback and reuses 1,472,976 B. These 3,314,196 writes are not extra tracked
+copies or an estimate of total hardware traffic. The baseline total-comparison
+row is derived from its old semantic categories; its new movement fields stay
+blank. Both unchanged mutation passes visit 7,954,336 branch pairs and
+1,049,290 leaf pairs and count/write 1,046,984 mutations over 799,262 edges.
+
+Whole-operation allocation counts are unchanged at 32,392/32,398 for
+chain/CDRA. Owned peak remains 1,974,712,951 / 2,531,928,415 B; owned live is
+1,809,261,111 / 2,366,476,575 B. Both retain 57,331,332 B scratch peak,
+38,716,500 B snapshot plan peak, 4,418,928 B key-plan peak and 224,045,798 B
+tracked copies. Reused ordering payload does not add to those historical peaks.
+Indexes remain 486,834,200 B, including the separately reported 33,554,432 B
+leaf index; the SPR index remains 12,361,552 B. Pool metadata remains
+2,016 / 2,099,168 B and reserved backing 1,319,566,744 / 1,875,034,112 B.
+Virtual-address peak remains zero / 17,179,869,184 B, distinct from owned
+memory or RSS. Median child RSS is 2,049,832 → 2,049,744 KiB on chain and
+1,992,540 → 1,992,480 KiB on CDRA, not an allocator-owned-memory reduction.
+
+Retain the fixed merge ordering as the default: exact semantics, independent
+output ownership, budget admission and all charged allocation/copy peaks are
+preserved; the measured target phase and full-operation medians improve on
+both backings. The bounded movement and tied-time counterexamples remain
+explicit. This decision does not establish that CDRA should replace chain.
+Full retained evidence: [TSV](results/campaign7-spr-20b.tsv),
+[manifest](results/campaign7-spr-20b.tsv.manifest.json),
+[raw](results/campaign7-spr-20b.tsv.runs.jsonl).
+
+### Reproduction and proof boundaries
+
+Reuse the verified campaign4 native conversions and their independently
+prepared scientific inventories; no new subset or conversion is substituted.
+The full input is 56,181,107 B with all 588,825 samples; its inventory is
+369,553,350 B. Source inventory checks use the current verifier per storage/
+genome policy, not an independently implemented decoder. Separate complete
+variant replay and bounded actual-larch2 merged comparison provide independent
+models. Full source inventories, accepted logs and every native export are
+checked exactly; a count/digest alone is not a scientific-equivalence proof.
+
+Build the recorded baseline and candidate in distinct directories; do not
+overwrite the measured campaign6 `build` or old baseline/profile directories.
+Use exclusive fresh measurement/evidence paths. For example, full20B:
+
+```sh
+python3 tools/benchmark_spr.py \
+  --ogi build-campaign7/ogi-phylo \
+  --verifier build-campaign7/ogi_phylo_verify_native \
+  --runner build-campaign7/ogi_phylo_measure \
+  --baseline ../ogi-phylo-baseline-campaign7/build/ogi-phylo \
+  --baseline-source ../ogi-phylo-baseline-campaign7 \
+  --conversion-manifest results/campaign4-convert-20b.json \
+  --full-scale --storage chain,cdra --genomes shared --workers 1 \
+  --seeds 1979 --moves 16 --snapshot-every 8 --validate-every 8 \
+  --rounds 3 --warmups 1 --memory-bytes 8589934592 \
+  --address-space-bytes 34359738368 \
+  --evidence-directory build/workloads/campaign7/proof-fresh \
+  --output results/campaign7-spr-fresh.tsv \
+  build/workloads/campaign4/20b.native.pb
+```
+
+Real10k uses its campaign4 manifest/input, both genome modes, 32 moves,
+cadence/check16 and `--larch2 build-campaign7/ogi_phylo_larch2_reference` instead
+of `--full-scale`. Short frontier commands retain both backings/shared genomes,
+the same warmup/rounds and optional `--snapshot-each`; raw/manifests preserve
+each complete invocation. Full runs omit large graph text and full-size larch2
+merged-DAG equality, not the exact inventories/replays/exports. Export/log writes
+are outside timed observations; runtime checks, variant construction, merging,
+final snapshot construction and validation remain inside.
+
+Large inputs/proofs remain under ignored `build/workloads/campaign7`; TSVs,
+raw records and manifests retain identities and exact paths. Both harnesses
+postcheck binaries and inputs; SPR also checks the scientific inventory.
+Candidate code/binaries stay frozen through all six matrices, with source,
+compiler, CMake/cache/build and input identities retained. Documentation-only
+dirty status in manifests does not represent an unrecorded code change.
+
+Independent final audit passes across all six matrices: 84 observations,
+28 warmups, twelve SPR proof configurations, 24 complete variant replays,
+six fresh source-inventory checks, sixteen control canonical comparisons and
+five bounded actual-larch2 comparisons. Raw-to-TSV rows, alternating order,
+explicit required signatures, all seven blank baseline sort fields,
+comparison/movement/workspace arithmetic and reported tables agree. Actual
+source epochs, compiler/build/cache identities and 713 unique retained-file
+hashes (about 1.18 GiB) match; accepted logs and corresponding exports compare
+byte-for-byte, including agreement with campaign6 final science. Earlier
+measured binaries remain unchanged. No acquisition failure or restart was
+discarded, and no compiled source changed after verification.
+
+### Recommended next implementation boundary
+
+Evaluate budgeted, snapshot-local **batch transfer of known genomes into
+independently owned output storage**, with private seeded finalization. Current
+full reconstruction still costs 1.487 / 1.630 s on chain/CDRA, roughly 27–28%
+of snapshot time and 5% of the whole operation. These are opportunity sizes,
+not predicted savings: mapping, transfer and exact destination interning have
+real costs. Ordering remains substantial, but further sorting machinery is
+not the next recommendation.
+
+The merger already owns canonical genomes and checks alternative incoming
+edges during addition; snapshot edge differences come from those same handles.
+The normal finalizer then reconstructs genomes from the first incoming edge.
+A private snapshot path could reuse that knowledge while preserving all normal
+payload, edge, adjacency and topology checks. Leave the public/untrusted loader
+reconstruction path unchanged; add no public "trust these genomes" option.
+UA stays empty, destination handles must belong to the output store, and
+`finalized` is published only after complete success.
+
+Do not call existing `import_from` independently for every node: its recursive
+shared import repeatedly walks shared subtries. Plan a temporary source-branch
+ID → destination-owned-ID map and visit each reachable branch once, preserving
+exact collision-resolving interning. Leaf encodings are values, not borrowed
+source pointers. Release the map before returning and prove that output remains
+usable after destroying both source and merger. A dense map scales with all
+stored historical branches, not merely reachable ones; charge and measure its
+bound, construction/zeroing, visits, target storage and lifetime overlap.
+
+Initially keep copied/cross-mode reconstruction and mutation count/write
+unchanged to isolate the experiment. Count plus write currently costs about
+0.91 / 0.97 s; staging all 1,046,984 mutation triples would add at least
+12,563,808 B plus headers/offsets and another copy to avoid one traversal.
+Independent materialized genomes, exact exports/inventories, collisions,
+empty/singleton/shared subtries, repeated/add-after snapshots, separate/tight
+budgets, failure/retry and output lifetime are essential acceptance checks.
+Include all transfer costs in the same paired workloads; do not promise
+unchanged budget admission, fewer retained nodes or faster execution before
+measurement. This is a separate candidate, not implemented by campaign7.

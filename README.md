@@ -498,8 +498,9 @@ Genome query counters aggregate key construction, internal-node sorting and
 both count/write passes over successful snapshots, with skipped entries counted
 on one side of equal pairs. Their success-only scope is preserved.
 `snapshot_clade_assignments` counts edge plans across snapshot attempts;
-`snapshot_plan_bytes` is maximum observed simultaneous base-plus-key or
-base-plus-edge plan payload, including partial attempts but excluding headers.
+`snapshot_plan_bytes` is maximum observed simultaneous base-plus-key,
+base-plus-live-ranks/reused-sort-workspace, or base-plus-edge plan payload,
+including partial attempts but excluding headers.
 Key arrays are released before edge/output construction; their separate maxima
 must not be added as if they were live together.
 `scratch_owned_peak_bytes` includes allocation headers
