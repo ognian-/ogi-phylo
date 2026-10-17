@@ -258,7 +258,7 @@ explicit set cursor output; the merge path does not enumerate whole sets.
 Genome query counters aggregate node sorting and both count/write passes over
 successful snapshots, with skipped entries counted on one side of equal pairs.
 `snapshot_clade_assignments` counts edge plans across snapshot attempts;
-`snapshot_plan_bytes` is maximum requested live plan-buffer capacity, excluding
+`snapshot_plan_bytes` is maximum completed plan-buffer payload capacity, excluding
 headers/transient growth. `scratch_owned_peak_bytes` includes allocation headers
 and overlapping growth of tagged temporary importer/genome/merge/finalization
 buffers. Retained index growth, explicit worker stacks and codecs are accounted
@@ -282,6 +282,12 @@ python3 tools/benchmark_merge.py \
   --operation merge --format native --storage chain,cdra \
   --genomes copied,shared --workers 1,4 --rounds 3 \
   --output results/merge-run.tsv a.pb b.pb
+
+python3 tools/benchmark_frontier.py \
+  --baseline ../ogi-phylo-baseline-campaign3/build/ogi-phylo \
+  --current build/ogi-phylo --larch2 build/ogi_phylo_larch2_reference \
+  --operation merge --format native --storage chain,cdra --genomes shared \
+  --output results/frontier-run.tsv a.pb b.pb
 ```
 
 For UShER add `--reference reference.fa`. The output parent directory must
@@ -316,9 +322,15 @@ The generator writes expected-count/hash metadata and a reference FASTA
 sidecar. These synthetic inputs complement real fixtures; they do not establish
 performance on datasets larger than RAM.
 
-The generator also accepts native `--workload inheritance|repeated|alternatives|overlap`,
+The generator also accepts native `--workload inheritance|repeated|alternatives|overlap|fanout`,
 `--inherited-sites N` and topology/weight `--variant 0|1|2`. These add cumulative
 changes, recurrent positions/reversions, long unchanged inheritance and
 compatible quartet alternatives. Use the merge harness's `--operation load`
 with one input to isolate genome representation. It retains all reported
 metrics, flushed raw observations and a source/input/build identity manifest.
+`--source-id-seed N` bijectively permutes nonterminal source IDs for ordering
+regressions. The frontier harness compares a separately built frozen checkout
+(campaign 3 uses `1588d15`) with the current executable, requiring byte-identical
+canonical dumps as well as semantic equality. `--larch2` adds the independent
+scientific oracle; without it the manifest explicitly labels baseline equivalence
+only. Outputs, raw JSONL, manifests and failure identities are created exclusively.

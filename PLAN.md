@@ -5,10 +5,10 @@ initial measurements. See [README.md](README.md) for usage and contracts, and
 [RESULTS.md](RESULTS.md) for evidence, limitations, and the remaining frontier.
 The shared-genome and incremental whole-input MergeDAG campaign in section 3
 is complete, with exact reference checks and retained measurements. Section 3
-still has leaf-set/snapshot efficiency, further graph operations and shard
-scaling work; sections 4–5 remain planned. See the current frontier in RESULTS.md.
-The next campaign is active: persistent exact leaf sets and shared-subtree-aware
-snapshot construction, starting from `1588d15`.
+still has batch/region planning, further graph operations and shard scaling work;
+sections 4–5 remain planned. See the current frontier in RESULTS.md.
+The persistent exact leaf-set and shared-subtree snapshot campaign is complete,
+compared against `1588d15`, with measurements of `c94aa92` and all checks retained.
 
 Date: 2026-10-17.
 
@@ -163,7 +163,14 @@ reversion, collision, lifetime, budget and growth cases before drawing conclusio
 This slice is implemented and measured; [RESULTS.md](RESULTS.md) records the
 benefits, counterexamples, alignment correction and next leaf-set/snapshot work.
 
-### Active campaign: persistent sets and cheaper snapshots
+### Delivered campaign: persistent sets and cheaper snapshots
+
+Implemented and independently checked. All six build/test profiles pass; the
+eight final matrices retain 108 timed observations and 36 warmups, plus an
+isolated leaf-set/clade stage. [RESULTS.md](RESULTS.md#third-campaign-persistent-sets-and-cheaper-snapshots)
+records structural scaling, complete-operation improvements, memory/snapshot
+counterexamples and the next batch-construction opportunity. This does not mark
+every operation in section 3 complete.
 
 Replace flattened descendant lists with immutable canonical sets. Establish
 sample-byte lexical ranks from the first complete input universe; subsequent

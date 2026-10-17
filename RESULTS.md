@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [shared genomes and incremental merge](#second-campaign-shared-genomes-and-incremental-merge).
+Latest: [persistent sets and cheaper snapshots](#third-campaign-persistent-sets-and-cheaper-snapshots).
 
 ## First campaign: implementation and measurements
 
@@ -385,7 +385,7 @@ retained hashes. These are three-round
 warm-cache development measurements on a shared host, not confidence bounds,
 universal speedup promises or evidence about datasets larger than RAM.
 
-### Current remaining frontier
+### Frontier after the second campaign
 
 This campaign delivers the shared-genome and whole-input incremental-merge
 slice of plan section 3, not every future mutable graph operation. The next
@@ -406,3 +406,218 @@ scaling beyond the current per-owner CDRA arena, shared lock-free allocation,
 full ambiguity/contextual nucleotide semantics, dagbin and out-of-core caching
 remain explicit later work. There are no production/release qualification gates
 attached to this completed development campaign.
+
+## Third campaign: persistent sets and cheaper snapshots
+
+Completed 2026-10-17. Frozen comparison: `1588d15`; leaf-set/clade-plan
+stage: `23a7f2c`; final measured implementation: `c94aa92`. Changes are in
+ogi-phylo; libogi and both larch reference checkouts remain unchanged.
+
+### Delivered behavior and correctness
+
+Merge-owned leaf sets now use immutable exactly interned Patricia branches and
+encoded singleton ranks. The first complete input establishes sample-byte lexical
+ranks. Exact union detects overlap across clades, alternatives require exactly
+equal sets, and semantic comparisons skip shared subtrees instead of enumerating
+every ancestor's descendant list. Arrival-order/source IDs are not lexical keys.
+Partition sequences remain explicit; no general graph deletion or version GC
+was introduced.
+
+Genome ordering and ordered differences align Patricia prefix ranges and skip
+only identical same-owner canonical subtrees. Copied and foreign-store operations
+retain exact scans. Presence flags remain separate from bases: the adapter maps
+missing entries to the reference, including non-A reference bases and reversions.
+Snapshot plans compute clade assignments once per edge with partition binary
+search and cache remapped integer sort keys. Mutation count/write use allocation-
+free ordered differences; no complete duplicated mutation staging is needed.
+Normal structural finalization and independent owned genome reconstruction remain
+in the complete snapshot time. Stable merge records, independent snapshots,
+canonical output/weights, failure poisoning and retry contracts are unchanged.
+
+| Configuration | Current result |
+| --- | --- |
+| Release, gzip and actual larch2 reference | 12/12 CTest entries pass |
+| Debug, reference disabled | 9/9 pass |
+| Release, zlib/reference disabled | 9/9 pass |
+| Debug ASan, reference disabled | 9/9 pass |
+| Debug fail-fast UBSan, reference disabled | 9/9 pass |
+| Debug TSan, reference disabled | 9/9 pass |
+
+The frozen baseline builds independently and passes its original 8/8 core/
+comparator entries. Default CLI dependencies remain C libc plus optional C zlib;
+the no-zlib CLI needs only libc. No hosted C++ runtime/header dependency was added.
+
+New set tests use an independent exact oracle for every pair of six-rank subsets,
+random unions, overlap, union order, forced collisions, both pools, old handles,
+rank 0/INT64_MAX, maximum depth, exhausted budgets and cleanup. Genome tests
+compare ordering/differences against flat entries, randomized versions and foreign
+stores with coincident IDs; cover empty/prefix/boundary/reversion/unequal-shape
+cases; and check allocation-free queries and structural prefix skipping.
+A complete one-site difference traversal across 64/512/4,096/16,384-entry genomes
+visits at most 62 branches and two leaves while skipping at least N−1 equal entries.
+Ordering can stop at its first difference and need not skip that many. Foreign equality
+instead scans 2N leaves with zero ID-based skips.
+
+Four new integration groups compare the actual larch2 merge, including NUL/UTF-8/
+proper-prefix sample names, permuted source IDs/clades, addition order, quartet
+alternatives, long-prefix high fanout and a small lineage series. They require
+byte-identical canonical snapshots across policies/orders as well as semantic
+equivalence. Existing 10-group importer and 14-group merge checks, represented-tree
+counts, lifetime/growth/conflict/exhaustion tests remain green.
+
+### Measurement scope and stage separation
+
+There are eight final matrices: four inherited caterpillars (250/500/1,000/2,000
+leaves, each added twice), a 2,048-leaf high-fanout input added twice, the prior
+4,096-taxon overlap sequence a,b,a,b, the prior 10,000-leaf terminal input added
+twice, and the same real UShER pair from campaign 2. The final real matrix includes
+both genome modes; other matrices use shared genomes. All use one actual decoder
+worker and serial reconciliation, both backing policies, one warmup and three
+alternating-order measured rounds. This is 108 timed runs plus 36 warmups.
+An additional isolated stage-1 matrix retains six runs and two warmups.
+
+Every final configuration passes actual larch2 exact scientific comparison and
+byte-for-byte frozen-baseline dump equality before timing. Raw observations,
+commands, source/compiler/build/binary/input/reference identities and all reported
+metrics are retained. No failures or performance-selected reruns occurred.
+Generated inputs remain outside git; their five new count/hash sidecars are in
+[results/workloads](results/workloads). Overlap, terminal and real inputs retain
+their previous identities. Large-size oracle costs are not included in child
+measurements. The ordinary shared host, warm process-independent file cache and
+native RSS measurement helper are the same development setup as earlier.
+
+The [stage-1 matrix](results/campaign3-stage1-inheritance-1000.tsv) separates
+persistent sets/cached clade plans from genome-query integration. Chain/shared
+add time falls from 392.44 to 3.71 ms, while snapshot time is essentially unchanged
+(81.18 to 80.70 ms); complete time is 481.35 → 90.34 ms. Final query integration
+reduces the corresponding snapshot to 7.37 ms and complete time to 17.74 ms.
+These are separate acquisition epochs (their baseline medians differ); do not
+subtract independently measured medians to claim an exact causal time budget.
+
+### Final chain results
+
+Medians, baseline → current. Times are milliseconds; memory is MiB. Complete
+time includes all input loads, add/reconciliation and the final independent
+snapshot. Stage medians need not sum to the median complete time.
+
+| Inherited leaves | Add ms | Snapshot ms | Complete ms | Owned peak MiB | Peak RSS MiB |
+| --- | --- | --- | --- | --- | --- |
+| 250 | 19.40 → 1.12 | 9.06 → 1.85 | 32.39 → 5.35 | 1.09 → 0.92 | 1.98 → 2.07 |
+| 500 | 87.31 → 2.16 | 25.84 → 3.73 | 116.38 → 9.74 | 2.22 → 1.40 | 3.37 → 2.54 |
+| 1,000 | 411.15 → 4.39 | 85.89 → 7.37 | 504.53 → 17.74 | 6.07 → 2.51 | 7.81 → 3.64 |
+| 2,000 | 1779.45 → 7.99 | 300.49 → 15.87 | 2088.67 → 33.33 | 19.62 → 4.92 | 23.01 → 6.12 |
+
+The 2,000-leaf case is 62.66× faster overall, with 74.9% lower owned peak and
+73.4% lower RSS. This is an algorithm/representation improvement on an inherited
+caterpillar, not a universal library or allocator speedup. The 250-leaf case
+uses slightly more RSS despite lower owned storage.
+
+| Workload | Genomes | Complete ms | Snapshot ms | Owned peak MiB | Peak RSS MiB |
+| --- | --- | --- | --- | --- | --- |
+| Fanout, 2,048 leaves | shared | 94.96 → 19.64 | 79.81 → 4.55 | 2.40 → 2.97 | 3.52 → 4.15 |
+| Overlap, a,b,a,b | shared | 175.48 → 73.22 | 109.42 → 24.47 | 8.04 → 8.73 | 9.16 → 9.55 |
+| Terminal, 10,000 leaves | shared | 200.76 → 126.80 | 34.23 → 45.17 | 18.03 → 18.30 | 20.86 → 20.58 |
+| Real UShER | copied | 93.79 → 77.74 | 16.01 → 17.73 | 8.50 → 9.87 | 10.79 → 12.38 |
+| Real UShER | shared | 105.27 → 85.66 | 22.68 → 23.29 | 10.93 → 12.22 | 13.27 → 14.48 |
+
+High fanout improves complete time 4.84×, mostly in snapshot work, but raises
+owned peak 23.7%. Overlap improves complete time 2.40× while raising owned peak
+8.6%. Terminal-only total improves 1.58× through cheaper addition, but snapshot
+time regresses (34.23 → 45.17 ms). No genome entries can be skipped in that
+terminal workload. Real chain snapshot medians also regress modestly, despite
+better complete merges. Current copied UShER remains faster and smaller than
+shared (77.74 versus 85.66 ms, 9.87 versus 12.22 MiB owned). Keep both modes.
+
+### CDRA control
+
+The logical operations and records are identical; this remains a backing-policy
+comparison, not a distinct chain-versus-dyadic merge algorithm.
+
+| Workload | Genomes | Complete ms, baseline → current | Owned peak MiB, baseline → current |
+| --- | --- | --- | --- |
+| Inherited 250 | shared | 32.35 → 5.97 | 2.38 → 2.24 |
+| Inherited 500 | shared | 120.32 → 9.59 | 3.62 → 2.88 |
+| Inherited 1000 | shared | 509.75 → 17.94 | 7.85 → 4.34 |
+| Inherited 2000 | shared | 2117.71 → 34.89 | 21.99 → 7.42 |
+| Fanout 2048 | shared | 96.35 → 20.75 | 4.03 → 4.80 |
+| Overlap | shared | 175.45 → 76.19 | 10.73 → 11.57 |
+| Terminal | shared | 205.88 → 125.91 | 23.23 → 23.79 |
+| Real UShER | copied | 93.31 → 77.39 | 10.98 → 13.09 |
+| Real UShER | shared | 105.71 → 87.48 | 15.66 → 17.69 |
+
+Both policies benefit from the representation changes. Current shared timings
+are generally close; CDRA has larger claimed/metadata charges on these cases.
+Chain remains the default, without a host-qualified tiebreaker or a universal
+replacement decision. CDRA still reserves 4 GiB virtual address space per owner,
+not resident RAM; the normal final merger/snapshot coexistence reserves 8 GiB.
+
+### Structural scaling and resource interpretation
+
+Integrated inherited inputs retain the following exact counts (same for both
+backing policies). Logical memberships sum the sizes of distinct complete sets;
+they are counters, not stored member arrays.
+
+| Leaves | Logical memberships | Retained set branches | Branch payload bytes | Set index bytes | Union node visits |
+| --- | --- | --- | --- | --- | --- |
+| 250 | 31,624 | 1,013 | 40,520 | 16,384 | 2,526 |
+| 500 | 125,749 | 2,276 | 91,040 | 32,768 | 5,552 |
+| 1,000 | 501,499 | 5,052 | 202,080 | 65,536 | 12,104 |
+| 2,000 | 2,002,999 | 11,104 | 444,160 | 131,072 | 26,208 |
+
+Memberships grow quadratically, whereas retained branches and union visits track
+changed bounded-depth paths; no set members are enumerated by these merge/
+snapshot operations. Separate store tests extend the series to 1,024/2,048/
+4,096/8,192 members with 5,120/11,264/24,576/53,248 retained branches. This
+establishes the targeted caterpillar improvement, not a complexity guarantee
+for every arbitrary DAG union.
+
+At 2,000 inherited leaves, sorting plus the two difference passes skip
+31,508,981 equal genome entries while inspecting 57,920 leaves. Skips count one
+side of equal pairs and accumulate across comparisons/passes, not unique sites.
+The snapshot assigns 3,999 clades once, uses 199,072 bytes of requested plan
+capacity and reaches 295,264 bytes of tagged owned workspace (including headers/
+growth overlap). Normal snapshot genome reconstruction takes 1.14 ms and
+structural finalization 0.36 ms, both included in its 15.87 ms snapshot time.
+
+Memory counterexamples are expected consequences of this initial persistent
+construction, not hidden allocator faults. A 2,048-leaf fanout has only 4,096
+logical complete-set memberships but retains 11,264 branches: successive unions
+leave intermediate versions until owner destruction. Overlap retains 10,240
+branches for 20,480 memberships; flat member storage was already economical
+there. Branch/index overhead and retained versions can outweigh sharing.
+
+`snapshot_plan_bytes` describes completed plan-buffer payload capacity, excluding
+allocation headers/transient growth. `scratch_owned_peak_bytes` measures tagged
+temporary importer/genome/merge/finalization allocations, including overlapping
+old/new buffers and headers. It is an opt-in subset, not all temporary process
+memory: retained index growth, stacks, codecs, mappings and allocator bookkeeping
+have their separately documented accounting. Owned peak still includes all
+charged storage; neither measure is an RSS ceiling.
+
+### Retained evidence and current frontier
+
+- [Inherited 250](results/campaign3-merge-inheritance-250.tsv),
+  [500](results/campaign3-merge-inheritance-500.tsv),
+  [1,000](results/campaign3-merge-inheritance-1000.tsv),
+  [2,000](results/campaign3-merge-inheritance-2000.tsv)
+- [High fanout](results/campaign3-merge-fanout-2048.tsv)
+- [Overlapping alternatives](results/campaign3-merge-overlap.tsv)
+- [Terminal control](results/campaign3-merge-terminal.tsv)
+- [Real UShER, copied/shared](results/campaign3-merge-real-usher.tsv)
+- [Isolated leaf-set/clade-plan stage](results/campaign3-stage1-inheritance-1000.tsv)
+
+Adjacent manifests and flushed JSONL retain every configuration/observation.
+All final rows, warmups, commands, source/build/binary/compiler/input hashes and
+table medians were independently audited. Three rounds on a shared host are
+development evidence, not confidence bounds or production/greater-than-RAM
+qualification.
+
+This completes the bounded persistent-set/snapshot campaign, not all of section 3.
+The next concrete implementation opportunity is planned multiway/batch set
+construction: avoid retaining unnecessary singleton-union intermediates, especially
+at high fanout, without introducing per-version GC or weakening overlap checks.
+Region/chunk planning and owned interning/heterogeneous exact lookup remain
+candidate upstream primitives only after application evidence. Further isolated
+timing tiebreakers are not a prerequisite. Broader graph operations, shard/arena
+scaling, parallel reconciliation, dagbin and out-of-core/Bloom caching remain
+separate later campaigns.
