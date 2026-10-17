@@ -17,6 +17,9 @@ The fifth campaign from `be1249e` is complete, measured at `05e03d6`: planned
 multiway leaf-set construction and initialization-time SPR inventory planning,
 with exact paired comparisons on the same full 20B workload. Both backings
 reduce complete-operation time and owned peak; snapshot work remains a frontier.
+The sixth campaign is active from `1605327`: direct canonical leaf placement,
+phase-attributed snapshot work and budgeted snapshot-local ranks for reused
+internal ordering keys, evaluated against the same exact full workload.
 
 Date: 2026-10-17.
 
@@ -369,6 +372,98 @@ scratch costs and unchanged snapshot times are retained as counterexamples.
 See the fifth campaign in RESULTS.md for contracts, raw evidence, reproduction
 and the recommended planned-canonical-snapshot-key boundary. This closes the
 bounded campaign, not every remaining graph/storage operation in section 3.
+
+### Active campaign: planned canonical snapshot keys
+
+Start from `1605327`, preserving all earlier evidence, verified conversions,
+reference checkouts and libogi. Campaign5's final snapshot still costs about
+8.5 s on full 20B; existing genome-work counters combine ordering and mutation
+count/write work, so they do not establish that sorting alone dominates.
+Improve this bounded path without changing scientific identity, canonical
+output, independently owned snapshots or the default no-hosted-C++ core.
+
+1. Separate snapshot phases and work before attributing bottlenecks. Report
+   key preparation, node ordering/remapping, active-edge/clade planning, edge
+   ordering, mutation counting, output allocation/node-text emission and mutation
+   writing. Preserve the existing meanings of final genome reconstruction,
+   structural finalization and aggregate work counters. Use separate work
+   accumulators and phase-boundary clocks, not a clock on each edge/comparison.
+   Include exact comparison categories, selected/reused keys, clade probes,
+   mutation totals and planned/peak scratch; report failed work honestly.
+2. Place leaves directly using the already established dense lexical sample
+   ranks. Keep UA at zero, count internal/leaf ranges and sort only internal
+   nodes. A successful owner has one canonical leaf per rank: the partition
+   contains its singleton leaf set and sample registration fixes its genome.
+   Check counts, arithmetic, sample/rank bounds, unique destinations and complete
+   placement. Reuse order/remap storage where appropriate. Interner/source IDs
+   and hashes must never replace semantic ordering; invalid plans fail the
+   snapshot without poisoning the owner.
+3. Implement and evaluate a small budgeted snapshot-local exact-rank helper for
+   reused internal keys. Select repeated genome IDs referenced by internal
+   nodes; partition candidates must additionally participate in equal-genome
+   groups where partition ordering is actually needed. Use cheap numeric IDs
+   only for grouping/counting, then exact existing comparators to order selected
+   keys. Cached ordinals are comparable only when both operands are selected;
+   otherwise use the exact direct comparator. Do not rank leaf-only genomes,
+   every partition or descendant members. Publish helper outputs only on success,
+   check sizes and charge all scratch to the snapshot's output budget, which may
+   differ from the merger's budget. Rebuild/discard per snapshot: no persistent
+   cache, owner generations, retained source pointers or cross-snapshot rank
+   invalidation mechanism. Include all selection/build cost in whole-operation
+   measurements. Keep straightforward direct paths for absent/unhelpful reuse;
+   retain cache use only where structural/equivalent-work evidence justifies it,
+   rather than imposing a universal cache or a percentage-win gate.
+4. Test exact order against independent materialized genome/partition/sample
+   comparators, frozen canonical bytes and bounded actual-larch2 merges. Cover
+   binary/UTF-8/NUL/long-prefix names, proper-prefix/empty/extreme genomes, tied
+   genomes with distinct and reused partitions, many alternatives, both genome
+   modes/backings and forced collisions. Test cold/unchanged repeated snapshots,
+   arbitrary add/source-ID/clade order, additions introducing earlier keys, an
+   existing leaf-only genome becoming internal, duplicate/weight-only additions,
+   distinct owners with coincident IDs, separate owner/output budgets, helper
+   and later-output exhaustion, retry and complete cleanup. Preserve stable
+   merge records, old published snapshots, source-destruction safety and snapshots
+   outliving the merger. Keep all earlier leaf-set, validation and SPR tests;
+   pass Release, Debug, no-zlib, ASan, fail-fast UBSan and relevant TSan profiles.
+5. Freeze `1605327` in a new baseline worktree. Reuse the existing paired SPR
+   and frontier harnesses, extending only missing observability/proof checks.
+   Cover one versus repeated materialization using the repeated-genome input,
+   snapshot-after-growth using the overlapping inputs, and a bounded tied-key
+   fixture exercising reused internal genome/partition keys. Explain that
+   `--snapshot-each` includes the final extra snapshot. Use modest alternating
+   baseline/current observations (normally one warmup and three rounds), both
+   backing policies with shared genomes on the short controls, and the real
+   9,984-sample SPR input with both backings/genome modes (seed 1979, 32 moves,
+   cadence/check 16). Count key preparation and reconstruction, not just warm
+   cache lookup; retain counterexamples and any rejected strategy's evidence.
+6. Full acceptance repeats the unchanged complete 20B workload: seed 1979,
+   16 moves, cadence/check 8, original plus two variants, shared genomes on
+   chain/CDRA, all 588,825 samples and equivalent 772,948 nodes/799,262 edges.
+   Freshly check exact scientific inventories, independently replay each whole
+   variant, and require byte-identical baseline/current move logs and every
+   native export. Full runs must not dump giant graphs or replace exact proof
+   with counts/digests. Keep bounded actual-larch2 comparisons and fresh exclusive
+   `results/campaign6-*` raw/TSV/manifests with source/build/compiler/binary/input
+   identities, new metrics blank rather than fabricated on the old baseline,
+   RSS/owned/scratch/index/backing/VA distinctions and failures. Do not overlap
+   timed acquisitions with builds or other benchmarks. Independently audit
+   fields/order, complete required signatures and exact proof artifacts.
+
+Root owns integration/acceptance, CLI metric plumbing and documentation. Agree
+the helper/metric interface before edits, then delegate disjoint rank-helper/
+primitive tests, merger/independent-regression tests and proof/evidence work.
+Avoid concurrent edits to shared files and concurrent large builds. Finish
+README/PLAN/RESULTS, coherent commits and a clean worktree before completing
+the goal. Success is exact unchanged contracts/results, removal of unnecessary
+leaf comparison sorting, justified bounded internal-key reuse and honest paired
+full-workload evidence—not a promise that every phase or allocator wins.
+
+Keep persistent cross-snapshot caching, mutation-payload caching, clade-index
+redesign, broad allocator/workspace tuning, scoring/Fitch/ML, reticulate SPR,
+fragment/delta merging, GC, parallel reconciliation/sharding, broad upstreaming,
+dagbin/out-of-core/Bloom, allocator replacement and production qualification
+outside this campaign. Phase evidence may motivate those later; it does not
+expand the present goal automatically.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
