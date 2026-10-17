@@ -22,6 +22,9 @@ The sixth campaign from `1605327` is complete, with initial implementation
 phase-attributed snapshot work and budgeted snapshot-local ranks for completely
 reused eligible internal keys. The same exact full workload is retained;
 snapshot time improves while whole-operation owned peaks remain unchanged.
+The seventh campaign is active from `f132482`: comparison-efficient internal-node
+ordering using an allocation-free merge sort and reused key-reference scratch,
+with the exact comparator and the same complete-workload proof requirements.
 
 Date: 2026-10-17.
 
@@ -501,6 +504,114 @@ RESULTS.md campaign for artifacts, provenance limits, counterexamples and
 reproduction. The next bounded candidate is comparison-efficient internal-node
 sorting with the unchanged exact comparator, not broader caching or host
 qualification. This closes this campaign, not the remaining section 3–5 work.
+
+### Active campaign: comparison-efficient internal-node ordering
+
+Start from `f132482`, preserving all prior evidence, verified conversions,
+scientific inventories, baselines, measured binaries and reference/libogi
+checkouts. Campaign6 attributes about 2.05/2.33 seconds of the full20B snapshot
+to node placement/internal ordering/remapping on chain/CDRA. It makes 5,892,273
+direct genome comparisons for 184,122 internal nodes. Clade planning is only
+about 0.19 seconds. Evaluate a simpler comparison-efficient ordering algorithm
+without changing canonical identity or introducing another key/cache strategy.
+
+1. Replace only the internal-node ID heap sort in `merge_dag::snapshot` with a
+   private, allocation-free, iterative bottom-up merge helper. Keep UA at zero,
+   direct lexical-rank leaf placement, the exact genome/partition comparator,
+   complete-eligible-coverage rank policy and all unrelated sorts unchanged.
+   IDs/hashes remain grouping accelerators, never semantic tie-breakers.
+   Keep `remap[nodeID]` as the original internal-reference index while sorting:
+   cached rank lookups depend on it. Publish the final inverse remap afterward.
+2. Reuse the existing `refs` buffer: every successful key-preparation path
+   already allocates exactly one uint64 ID per internal node, and the rank
+   helper retains no references to it. Move/retain that buffer after both rank
+   builders and overwrite it as sorting scratch. Release it and both rank
+   arrays immediately after ordering/remap, before active-edge/output allocation.
+   This adds no allocation or budget admission: all sort-time live storage was
+   already live during successful key preparation, and comparisons allocate
+   nothing. Keep output-budget charging, including a separate owner/output
+   budget, and prove this lifetime claim in tests. Do not add a speculative
+   heap-fallback policy, public strategy knob or adaptive threshold.
+3. Give the helper an explicit disjoint input/scratch-span contract, checked
+   count/byte/run-boundary arithmetic and a fallible exact comparator. Zero and
+   singleton inputs need no scratch or comparisons. Diagnose invalid spans and
+   overflow before reading/mutating data; handle width doubling without overflow.
+   Comparator failure stops immediately and remains an error, never a retry
+   with another algorithm. Private arrays may be partially modified on failure
+   and are discarded; the owner and published snapshots remain untouched and
+   usable. No transactional duplicate ID buffer, retained pointers or persistent
+   sorter state is required. Prefer left on equal merge keys if convenient,
+   but add no new public stability promise; canonical internal keys are unique.
+4. Preserve existing phase/aggregate scopes and comparator/genome-work counters.
+   Add only observability needed to explain the algorithm: sort calls/passes,
+   sort comparator invocations, primary/auxiliary ID-array writes including tails and
+   final copyback, and reused workspace payload. Exclude local temporaries and
+   allocation zero-initialization from ID movement; do not silently redefine
+   `tracked_copy_bytes`. New attempted-work counters include failed calls;
+   older snapshot/genome/finalization aggregates stay success-only. Observe
+   actual base + live ranks + reused workspace for plan peaks, not the sum of
+   historical key-plan and sort maxima. Surface fields in both merge and SPR.
+5. Test the helper against independent flat ordering/multiset oracles: zero/one,
+   sorted/reverse/random inputs, equal semantic keys under distinct IDs, odd
+   lengths and boundaries around powers of two, invalid/short/overlapping spans,
+   overflow-before-read, every bounded comparator-failure position, no hidden
+   allocations and exact pass/write accounting. A bounded test-only model of
+   the frozen heap algorithm can compare matched comparison/movement counts;
+   do not instrument/relabel the frozen executable or add production modes for
+   this purpose. Baseline movement fields unavailable in `f132482` stay blank.
+   Extend existing independent materialized consumer tests across cached and
+   direct paths, pools/modes/collisions, source/add permutations, repeated and
+   add-after snapshots, separate/tight budgets, later-output failure/retry,
+   stable records, prior snapshots and source/owner/output lifetimes. Preserve
+   all existing tests; pass Release, Debug, no-zlib, ASan, fail-fast UBSan and
+   relevant TSan, without changing the default no-hosted-C++ runtime profile.
+6. Freeze `f132482` in a fresh campaign7 baseline worktree/build. Use a separate
+   candidate build directory (for example `build-campaign7`) and fresh profile
+   directories so earlier measured binaries/logs remain intact. Freeze each
+   measured source/binary epoch; never overwrite it during acquisition. Reuse
+   the existing six-matrix suite, not a new dataset or tuning sweep: repeated
+   genome input twice with one final snapshot; the same with three snapshots
+   (`--snapshot-each` includes the final extra call); overlap A/B with growth/
+   repeated snapshots; tied C/G fixtures A/B; real 9,984-sample SPR on both
+   backings/genome modes, seed1979, 32 moves, cadence/check16; and full20B below.
+   Short controls use both backings/shared genomes. All six matrices use one
+   warmup per configuration and three alternating measured rounds. Include
+   ordering, snapshot and whole-operation
+   time, semantic comparison categories and genome work, ID movement, scratch,
+   owned/RSS/index/backing/VA distinctions and counterexamples. Fewer comparisons
+   do not prove faster execution: neighboring keys may have expensive prefixes,
+   and repeated cached-key cases may gain little. Investigate material
+   regressions; retain the default change only when the evidence justifies it.
+7. Mandatory full acceptance keeps all 588,825 samples: seed1979, 16 moves,
+   cadence/check8, original plus two complete variants, shared genomes on
+   chain/CDRA and final 772,948 nodes/799,262 edges. Freshly verify the exact
+   independently prepared scientific inventories per backing/genome policy,
+   independently replay every full variant and require byte-identical accepted
+   logs/every native export across baseline/current and policies. Retain bounded
+   actual-larch2 checks on controls/real10k, not a giant full graph dump or a
+   claim of full-size larch2 DAG equality. Counts/digests do not replace exact
+   proof. Store fresh exclusive `results/campaign7-*` TSV/raw/manifests and proof
+   artifacts with complete source/build/compiler/binary/input identities and
+   failures. If extending a harness, keep it small: frontier end-of-acquisition
+   executable/input digest rechecks are useful, not a new benchmark framework.
+   Never overlap timed acquisitions with builds, other benchmarks or heavy
+   artifact audits. Independently audit every row/order, explicit required
+   signatures, work/movement arithmetic, identities and exact proof files.
+
+Root owns coordination, interfaces, CMake/CLI plumbing, baseline/acceptance and
+documentation. Delegate disjoint helper/unit tests, consumer/independent
+regressions and evidence/audit work after agreeing interfaces; do not let agents
+edit shared files or perform large builds/acquisitions concurrently. Finish
+README/PLAN/RESULTS, coherent commits and a clean tree before completing the
+goal. Success is a correct, budget-preserving implementation and honest paired
+evaluation, not a guaranteed percentage gain; report a rejected candidate
+honestly rather than retaining it solely for lower comparison counts.
+
+Keep adaptive/galloping/parallel sorting, other sort sites, broader rank or
+genome/mutation caches, genome transfer/finalizer redesign, clade-index changes,
+scoring, reticulate SPR, delta merging, reclamation, sharding, broad upstreaming,
+dagbin/out-of-core/Bloom storage, allocator replacement and production/host
+qualification outside this campaign.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
