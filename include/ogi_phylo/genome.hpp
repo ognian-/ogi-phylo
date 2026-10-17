@@ -82,6 +82,11 @@ class genome_store {
   bool next(genome_cursor&, genome_entry&) const noexcept;
   bool exact_equal(genome_handle, genome_handle) const noexcept;
   uint64_t fingerprint(genome_handle) const noexcept;
+  // Read-only exact point lookup. Absence is explicit (base is zero then),
+  // because this store has no reference sequence. Invalid input leaves both
+  // output arguments untouched; successful lookup performs no allocation.
+  bool lookup(genome_handle, int32_t position, bool& present, int32_t& base,
+              error&, genome_work* = nullptr) const noexcept;
   // Compare sparse entry sequences lexicographically by (position,base), with
   // a shorter equal prefix ordered first. Only same-store shared subtree IDs
   // establish exact range equality; copied or foreign stores use ordered scans.

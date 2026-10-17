@@ -1,0 +1,421 @@
+#include <ogi_phylo/spr.hpp>
+
+namespace ogi_phylo {
+namespace {
+constexpr uint64_t none = spr_no_id;
+void add(uint64_t& value, uint64_t amount = 1) noexcept {
+  value = amount > __UINT64_MAX__ - value ? __UINT64_MAX__ : value + amount;
+}
+int ref_base(uint8_t value) noexcept {
+  switch (value) {
+    case 'C': case 'c': return 1;
+    case 'G': case 'g': return 2;
+    case 'T': case 't': return 3;
+    default: return 0;
+  }
+}
+bool same_float(float a, float b) noexcept {
+  uint32_t x{}, y{}; memcpy(&x, &a, sizeof(x)); memcpy(&y, &b, sizeof(y)); return x == y;
+}
+bool finite(float value) noexcept {
+  uint32_t bits{}; memcpy(&bits, &value, sizeof(bits)); return (bits & 0x7f800000U) != 0x7f800000U;
+}
+bool same_text(const graph& a, text_ref x, const graph& b, text_ref y) noexcept {
+  if (x.size != y.size || x.offset > a.strings.size() || x.size > a.strings.size() - x.offset ||
+      y.offset > b.strings.size() || y.size > b.strings.size() - y.offset) return false;
+  for (uint64_t i = 0; i < x.size; ++i) if (a.strings[x.offset + i] != b.strings[y.offset + i]) return false;
+  return true;
+}
+uint64_t random_value(uint64_t& state) noexcept {
+  if (!state) state = 0x9e3779b97f4a7c15ULL;
+  state ^= state >> 12; state ^= state << 25; state ^= state >> 27;
+  return state * 2685821657736338717ULL;
+}
+text_ref sample_name(const graph& g, uint64_t id) noexcept {
+  const auto& n = g.nodes[id];
+  return n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+}
+bool unique_samples(const graph& g, memory_budget& memory, error& err) noexcept {
+  uint64_t leaves = 0;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) leaves += g.nodes[i].kind == node_kind::leaf;
+  if (leaves > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "SPR sample index overflow");
+  size_t capacity = 1;
+  while (capacity < leaves * 2) {
+    if (capacity > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "SPR sample index overflow");
+    capacity *= 2;
+  }
+  buffer<uint64_t> index{memory, true};
+  if (!index.resize(capacity, err)) return false;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf) {
+    const auto text = sample_name(g, i);
+    if (!text.size) return fail(err, errc::unsupported, i, "SPR requires nonempty explicit sample names; CG-derived fallback is not used");
+    uint64_t hash = 0xcbf29ce484222325ULL;
+    for (uint64_t j = 0; j < text.size; ++j) hash = (hash ^ g.strings[text.offset+j]) * 0x100000001b3ULL;
+    size_t slot = size_t(hash) & (capacity-1);
+    while (index[slot]) {
+      if (same_text(g,text,g,sample_name(g,index[slot]-1)))
+        return fail(err, errc::invalid_graph, i, "SPR sample identities must be unique");
+      slot = (slot+1) & (capacity-1);
+    }
+    index[slot] = i+1;
+  }
+  return true;
+}
+}
+
+struct spr_impl {
+  const graph& base;
+  load_options options;
+  storage_pool pool{};
+  append_table<spr_node> nodes{};
+  append_table<spr_edge> edges{};
+  buffer<uint64_t> active_ids{}, active_positions{};
+  uint64_t root{}, live_nodes{}, live_edges{};
+  bool okay{};
+  spr_impl(const graph& source, const load_options& requested)
+      : base{source}, options{requested}, active_ids{*requested.memory}, active_positions{*requested.memory}, root{source.root} {}
+  void refresh(spr_metrics& metrics) const noexcept {
+    metrics.live_nodes = live_nodes; metrics.live_edges = live_edges;
+    metrics.node_slots = nodes.size(); metrics.edge_slots = edges.size();
+    metrics.planned_bytes = pool.metrics.planned_bytes; metrics.reserved_bytes = pool.metrics.reserved_bytes;
+    metrics.metadata_bytes = pool.metrics.metadata_bytes; metrics.virtual_bytes = pool.metrics.virtual_bytes;
+    metrics.working_index_bytes = (active_ids.capacity()+active_positions.capacity())*sizeof(uint64_t);
+  }
+  void link(uint64_t id) noexcept {
+    auto& e = edges[id]; auto& p = nodes[e.parent];
+    e.previous = p.last_child; e.next = none; e.active = true;
+    if (p.last_child != none) edges[p.last_child].next = id; else p.first_child = id;
+    p.last_child = id; ++p.child_count; nodes[e.child].parent_edge = id; ++live_edges;
+  }
+  void unlink(uint64_t id) noexcept {
+    auto& e = edges[id]; auto& p = nodes[e.parent];
+    if (e.previous != none) edges[e.previous].next = e.next; else p.first_child = e.next;
+    if (e.next != none) edges[e.next].previous = e.previous; else p.last_child = e.previous;
+    --p.child_count; nodes[e.child].parent_edge = none;
+    e.active = false; e.previous = e.next = none; --live_edges;
+  }
+  template<class Emit> bool differences(const spr_edge& e, Emit emit, genome_work& work, error& err) const noexcept {
+    genome_difference_cursor cursor{};
+    if (!base.genome_storage.begin_difference(nodes[e.parent].genome, nodes[e.child].genome, cursor, err)) return false;
+    genome_difference difference{};
+    while (base.genome_storage.next_difference(cursor, difference, &work)) {
+      if (difference.position <= 0 || uint64_t(difference.position) > base.reference_sequence.size)
+        return fail(err, errc::invalid_graph, e.child, "SPR genome position exceeds reference");
+      const auto reference = ref_base(base.strings[base.reference_sequence.offset + uint64_t(difference.position - 1)]);
+      const auto from = difference.left_present ? difference.left_base : reference;
+      const auto to = difference.right_present ? difference.right_base : reference;
+      if (from != to && !emit(difference.position, from, to)) return false;
+    }
+    return true;
+  }
+};
+
+working_tree::~working_tree() {
+  if (impl_) { impl_->~spr_impl(); memory_->deallocate(impl_); }
+}
+bool working_tree::usable() const noexcept { return impl_ && impl_->okay; }
+uint64_t working_tree::root() const noexcept { return usable() ? impl_->root : none; }
+uint64_t working_tree::tree_root() const noexcept {
+  return usable() ? impl_->edges[impl_->nodes[impl_->root].first_child].child : none;
+}
+uint64_t working_tree::node_slots() const noexcept { return impl_ ? impl_->nodes.size() : 0; }
+uint64_t working_tree::edge_slots() const noexcept { return impl_ ? impl_->edges.size() : 0; }
+const spr_node& working_tree::node_at(uint64_t id) const noexcept { return impl_->nodes[id]; }
+const spr_edge& working_tree::edge_at(uint64_t id) const noexcept { return impl_->edges[id]; }
+
+bool working_tree::initialize(const graph& base, const load_options& options, error& err) noexcept {
+  if (impl_ || !options.memory || !base.finalized || base.root >= base.nodes.size())
+    return fail(err, errc::invalid_graph, 0, "SPR requires a fresh owner and finalized source tree");
+  if (!validate_semantics(base, options, err)) return false;
+  if (base.nodes[base.root].outgoing_count != 1)
+    return fail(err, errc::unsupported, base.root, "SPR requires exactly one UA-to-tree-root edge");
+  for (uint64_t i = 0; i < base.nodes.size(); ++i) {
+    const auto& n = base.nodes[i];
+    if (i != base.root && (n.incoming_count != 1 || (n.outgoing_count && n.outgoing_count < 2)))
+      return fail(err, errc::unsupported, i, "SPR requires a single-parent tree without unary inner nodes");
+  }
+  if (base.nodes.size() > options.max_nodes || base.edges.size() > options.max_edges)
+    return fail(err, errc::resource_limit, 0, "SPR source exceeds graph limits");
+  for (uint64_t i = 0; i < base.edges.size(); ++i)
+    if (!finite(base.edges[i].weight)) return fail(err, errc::invalid_graph, i, "SPR requires finite edge weights");
+  if (!unique_samples(base,*options.memory,err)) return false;
+  memory_ = options.memory;
+  auto* allocation = memory_->allocate(sizeof(spr_impl), err);
+  if (!allocation) return false;
+  impl_ = ::new (allocation) spr_impl{base, options}; auto& m = *impl_;
+  if (!m.pool.initialize(*memory_, options.storage, err) || !m.nodes.initialize(m.pool, *memory_, err) ||
+      !m.edges.initialize(m.pool, *memory_, err)) return false;
+  if (!m.active_ids.resize(size_t(base.nodes.size()),err) || !m.active_positions.resize(size_t(base.nodes.size()),err)) return false;
+  for (uint64_t i = 0; i < base.nodes.size(); ++i) {
+    uint64_t id{};
+    const spr_node n{.source_node = i, .genome = base.nodes[i].genome, .kind = base.nodes[i].kind, .active = true};
+    if (!m.nodes.push(n, id, err)) return false;
+    m.active_ids[size_t(i)] = m.active_positions[size_t(i)] = i;
+  }
+  for (uint64_t i = 0; i < base.edges.size(); ++i) {
+    uint64_t id{}; const auto& source = base.edges[i];
+    if (!m.edges.push({.parent = source.parent, .child = source.child, .weight = source.weight}, id, err)) return false;
+  }
+  for (uint64_t i = 0; i < base.nodes.size(); ++i) {
+    const auto& n = base.nodes[i];
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) m.link(base.outgoing[n.outgoing_begin + j]);
+  }
+  m.live_nodes = base.nodes.size(); m.okay = true;
+  metrics.initial_nodes = m.live_nodes; metrics.initial_edges = m.live_edges; m.refresh(metrics);
+  return true;
+}
+
+bool working_tree::apply(uint64_t src, uint64_t dst, spr_result& out, error& err) noexcept {
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "SPR owner is uninitialized");
+  auto& m = *impl_; const auto start = clock_ns(); add(metrics.attempted);
+  auto rejected = [&](const char* message, uint64_t id = 0) {
+    add(metrics.rejected); add(metrics.apply_ns, clock_ns() - start);
+    return fail(err, errc::invalid_graph, id, message);
+  };
+  auto failed_allocation = [&] {
+    add(metrics.budget_failures); add(metrics.apply_ns, clock_ns() - start); m.refresh(metrics); return false;
+  };
+  if (src >= m.nodes.size() || dst >= m.nodes.size() || !m.nodes[src].active || !m.nodes[dst].active ||
+      src == m.root || dst == m.root || src == dst || src == tree_root())
+    return rejected("invalid SPR source or destination", src);
+  const auto source_edge = m.nodes[src].parent_edge, destination_edge = m.nodes[dst].parent_edge;
+  const auto old_parent = m.edges[source_edge].parent, destination_parent = m.edges[destination_edge].parent;
+  const bool suppress = m.nodes[old_parent].child_count == 2;
+  if (suppress && (dst == old_parent || destination_parent == old_parent))
+    return rejected("SPR binary sibling/removed-parent move is a topology no-op", dst);
+  uint64_t current = dst, walked = 0;
+  while (current != m.root) {
+    add(metrics.ancestor_steps);
+    if (current == src) return rejected("SPR destination lies inside the pruned subtree", dst);
+    if (++walked > m.nodes.size()) return rejected("SPR topology contains a cycle", current);
+    current = m.edges[m.nodes[current].parent_edge].parent;
+  }
+  add(metrics.local_checks);
+  if ((!suppress && m.live_nodes >= m.options.max_nodes) || (!suppress && m.live_edges >= m.options.max_edges)) {
+    fail(err, errc::resource_limit, 0, "SPR live graph limit exceeded"); return failed_allocation();
+  }
+  const uint64_t added_edges = suppress ? 4 : 3;
+  if (m.nodes.size() >= uint64_t(__INT64_MAX__) || m.edges.size() > uint64_t(__INT64_MAX__) - added_edges) {
+    fail(err, errc::overflow, 0, "SPR stable ID space exhausted"); return failed_allocation();
+  }
+  spr_result result{.src = src, .dst = dst, .old_parent = old_parent,
+                    .old_destination_parent = destination_parent, .suppressed = suppress};
+  result.removed_edges[result.removed_count++] = source_edge;
+  uint64_t grandparent = none;
+  if (suppress) {
+    const auto parent_edge = m.nodes[old_parent].parent_edge;
+    const auto sibling_edge = m.nodes[old_parent].first_child == source_edge ?
+      m.nodes[old_parent].last_child : m.nodes[old_parent].first_child;
+    grandparent = m.edges[parent_edge].parent;
+    result.bridge_child = m.edges[sibling_edge].child;
+    result.removed_edges[result.removed_count++] = parent_edge;
+    result.removed_edges[result.removed_count++] = sibling_edge;
+  }
+  result.removed_edges[result.removed_count++] = destination_edge;
+  // Every fallible allocation happens before touching published adjacency.
+  if (m.active_positions.size() == m.active_positions.capacity()) {
+    const auto size = m.active_positions.size();
+    if (size > __SIZE_MAX__/2) { fail(err,errc::overflow,0,"SPR inverse ID index overflow"); return failed_allocation(); }
+    if (!m.active_positions.reserve(size ? size*2 : 16,err)) return failed_allocation();
+  }
+  if (!suppress && m.active_ids.size() == m.active_ids.capacity()) {
+    const auto size = m.active_ids.size();
+    if (size > __SIZE_MAX__/2) { fail(err,errc::overflow,0,"SPR live ID index overflow"); return failed_allocation(); }
+    if (!m.active_ids.reserve(size ? size*2 : 16,err)) return failed_allocation();
+  }
+  const spr_node graft{.genome = m.nodes[destination_parent].genome, .kind = node_kind::inner};
+  if (!m.nodes.push(graft, result.new_parent, err)) return failed_allocation();
+  (void)m.active_positions.push(none,err); // Reserved above; cannot allocate/fail.
+  auto stage_edge = [&](uint64_t parent, uint64_t child) {
+    uint64_t id{};
+    if (!m.edges.push({.parent = parent, .child = child, .weight = 1.0f}, id, err)) return false;
+    result.new_edges[result.new_count++] = id; return true;
+  };
+  if ((suppress && !stage_edge(grandparent, result.bridge_child)) ||
+      !stage_edge(destination_parent, result.new_parent) || !stage_edge(result.new_parent, dst) ||
+      !stage_edge(result.new_parent, src)) return failed_allocation();
+  for (uint32_t i = 0; i < result.removed_count; ++i) m.unlink(result.removed_edges[i]);
+  if (suppress) {
+    m.nodes[old_parent].active = false; --m.live_nodes;
+    const auto position = m.active_positions[size_t(old_parent)], last = m.active_ids[m.active_ids.size()-1];
+    m.active_ids[size_t(position)] = last; m.active_positions[size_t(last)] = position;
+    m.active_ids.pop(); m.active_positions[size_t(old_parent)] = none;
+  }
+  m.nodes[result.new_parent].active = true; ++m.live_nodes;
+  m.active_positions[size_t(result.new_parent)] = m.active_ids.size();
+  (void)m.active_ids.push(result.new_parent,err); // Commit has guaranteed capacity.
+  for (uint32_t i = 0; i < result.new_count; ++i) m.link(result.new_edges[i]);
+  out = result; err = {}; add(metrics.accepted); add(metrics.apply_ns, clock_ns() - start); m.refresh(metrics);
+  return true;
+}
+
+bool working_tree::random_step(uint64_t& state, uint64_t max_attempts, spr_result& out, error& err) noexcept {
+  if (!usable() || !max_attempts) return fail(err, errc::unsupported, 0, "SPR needs a usable owner and positive attempt bound");
+  for (uint64_t attempt = 0; attempt < max_attempts; ++attempt) {
+    const auto& active = impl_->active_ids;
+    const auto src = active[size_t(random_value(state) % active.size())], dst = active[size_t(random_value(state) % active.size())];
+    spr_result result{}; error rejected{};
+    if (apply(src, dst, result, rejected)) { out = result; err = {}; return true; }
+    if (rejected.code != errc::invalid_graph) { err = rejected; return false; }
+  }
+  add(metrics.exhausted);
+  return fail(err, errc::unsupported, 0, "SPR random proposal attempt bound exhausted");
+}
+
+bool working_tree::validate(error& err) const noexcept {
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "SPR owner is uninitialized");
+  const auto start = clock_ns(); const auto& m = *impl_;
+  buffer<uint8_t> reached{*memory_, true}, seen_edges{*memory_, true}; buffer<uint64_t> queue{*memory_, true};
+  if (m.nodes.size() > __SIZE_MAX__ || m.edges.size() > __SIZE_MAX__ ||
+      !reached.resize(size_t(m.nodes.size()), err) || !seen_edges.resize(size_t(m.edges.size()), err)) return false;
+  if (!m.nodes[m.root].active || m.nodes[m.root].parent_edge != none || m.nodes[m.root].child_count != 1)
+    return fail(err, errc::invalid_graph, m.root, "invalid SPR UA");
+  reached[size_t(m.root)] = 1; if (!queue.push(m.root, err)) return false;
+  uint64_t nodes = 0, edges = 0;
+  if (m.active_ids.size() != m.live_nodes || m.active_positions.size() != m.nodes.size())
+    return fail(err,errc::invalid_graph,0,"SPR active ID inventory counts disagree");
+  for (size_t i=0;i<m.active_ids.size();++i) {
+    auto id=m.active_ids[i];
+    if (id>=m.nodes.size() || !m.nodes[id].active || m.active_positions[size_t(id)]!=i)
+      return fail(err,errc::invalid_graph,id,"SPR active ID inventory differs");
+  }
+  for (size_t head = 0; head < queue.size(); ++head) {
+    auto id = queue[head]; const auto& n = m.nodes[id]; ++nodes;
+    if (!n.active || (id != m.root && ((n.kind == node_kind::leaf && n.child_count) ||
+        (n.kind == node_kind::inner && n.child_count < 2))))
+      return fail(err, errc::invalid_graph, id, "invalid SPR node degree");
+    if (n.source_node != none && (n.source_node >= m.base.nodes.size() ||
+        n.genome.id != m.base.nodes[n.source_node].genome.id || n.genome.count != m.base.nodes[n.source_node].genome.count))
+      return fail(err, errc::invalid_graph, id, "SPR changed an original node genome");
+    uint64_t count = 0, previous = none;
+    for (auto edge = n.first_child; edge != none;) {
+      if (edge >= m.edges.size() || seen_edges[size_t(edge)]) return fail(err, errc::invalid_graph, edge, "invalid SPR child edge chain");
+      const auto& e = m.edges[edge];
+      if (!e.active || e.parent != id || e.previous != previous || e.child >= m.nodes.size() ||
+          !m.nodes[e.child].active || m.nodes[e.child].parent_edge != edge || reached[size_t(e.child)])
+        return fail(err, errc::invalid_graph, edge, "invalid SPR adjacency or cycle");
+      seen_edges[size_t(edge)] = 1; reached[size_t(e.child)] = 1;
+      if (!queue.push(e.child, err)) return false;
+      ++count; ++edges; previous = edge; edge = e.next;
+    }
+    if (count != n.child_count || previous != n.last_child)
+      return fail(err, errc::invalid_graph, id, "SPR degree and adjacency disagree");
+  }
+  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active != bool(reached[size_t(i)]))
+    return fail(err, errc::invalid_graph, i, "unreachable SPR node");
+  for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].active != bool(seen_edges[size_t(i)]))
+    return fail(err, errc::invalid_graph, i, "unreachable SPR edge");
+  if (nodes != m.live_nodes || edges != m.live_edges || nodes != edges + 1)
+    return fail(err, errc::invalid_graph, 0, "SPR live counts disagree");
+  add(metrics.validation_ns, clock_ns() - start); return true;
+}
+
+bool working_tree::snapshot(graph& result, const load_options& options, error& err) const noexcept {
+  if (!usable() || !options.memory || result.memory || result.finalized || result.nodes.size())
+    return fail(err, errc::invalid_graph, 0, "SPR snapshot needs a fresh graph and usable owner");
+  const auto start = clock_ns(); const auto& m = *impl_; const auto& base = m.base;
+  buffer<uint64_t> remap{*options.memory, true};
+  if (m.nodes.size() > __SIZE_MAX__ || !remap.resize(size_t(m.nodes.size()), err)) return false;
+  uint64_t node_count = 0, mutations = 0; genome_work work{};
+  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) remap[size_t(i)] = node_count++;
+  for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].active)
+    if (!m.differences(m.edges[i], [&](int32_t, int32_t, int32_t) {
+      if (mutations == __UINT64_MAX__) return fail(err, errc::overflow, i, "SPR snapshot mutation overflow");
+      ++mutations; return true;
+    }, work, err)) return false;
+  graph_plan plan{.nodes = m.live_nodes, .edges = m.live_edges, .mutations = mutations, .alleles = mutations,
+                  .strings = base.strings.size(), .samples = base.samples.size(), .annotations = base.annotations.size()};
+  if (node_count != m.live_nodes) return fail(err, errc::invalid_graph, 0, "SPR snapshot live count mismatch");
+  if (!result.initialize(plan, options, err)) return false;
+  result.format = base.format; result.reference_id = base.reference_id; result.reference_sequence = base.reference_sequence;
+  for (uint64_t i = 0; i < base.strings.size(); ++i) result.strings[i] = base.strings[i];
+  for (uint64_t i = 0; i < base.samples.size(); ++i) result.samples[i] = base.samples[i];
+  for (uint64_t i = 0; i < base.annotations.size(); ++i) result.annotations[i] = base.annotations[i];
+  options.memory->note_copy(base.strings.size() + (base.samples.size() + base.annotations.size()) * sizeof(text_ref));
+  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
+    const auto& source = m.nodes[i]; auto& target = result.nodes[remap[size_t(i)]];
+    if (source.source_node != none) target = base.nodes[source.source_node];
+    target.source_id = int64_t(i); target.kind = source.kind; target.genome = {};
+    target.incoming_begin = target.incoming_count = target.outgoing_begin = target.outgoing_count = 0;
+  }
+  uint64_t edge_offset = 0, mutation_offset = 0;
+  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
+    uint64_t clade = 0;
+    for (auto edge = m.nodes[i].first_child; edge != none; edge = m.edges[edge].next) {
+      const auto& source = m.edges[edge]; auto& target = result.edges[edge_offset++];
+      target = {.source_id = int64_t(edge), .parent = remap[size_t(source.parent)], .child = remap[size_t(source.child)],
+                .clade = clade++, .mutation_begin = mutation_offset, .weight = source.weight};
+      if (!m.differences(source, [&](int32_t position, int32_t parent, int32_t child) {
+        if (mutation_offset >= mutations) return fail(err, errc::invalid_graph, edge, "SPR snapshot mutation plan mismatch");
+        result.mutations[mutation_offset] = {.position = position, .parent = parent,
+          .alleles_begin = mutation_offset, .allele_count = 1};
+        result.alleles[mutation_offset++] = child; ++target.mutation_count; return true;
+      }, work, err)) return false;
+    }
+  }
+  if (edge_offset != m.live_edges || mutation_offset != mutations)
+    return fail(err, errc::invalid_graph, 0, "SPR snapshot payload plan mismatch");
+  if (!finalize_graph(result, options, err)) return false;
+  add(metrics.genome_branch_visits, work.branch_visits); add(metrics.genome_leaf_visits, work.leaf_visits);
+  add(metrics.genome_shared_subtrees_skipped, work.shared_subtrees_skipped);
+  add(metrics.genome_shared_entries_skipped, work.shared_entries_skipped);
+  add(metrics.snapshot_ns, clock_ns() - start); return true;
+}
+
+bool working_tree::verify_snapshot(const graph& candidate, error& err) const noexcept {
+  if (!usable() || !candidate.finalized) return fail(err, errc::invalid_graph, 0, "SPR verification requires a finalized snapshot");
+  const auto start = clock_ns(); const auto& m = *impl_; const auto& base = m.base;
+  if (candidate.nodes.size() != m.live_nodes || candidate.edges.size() != m.live_edges ||
+      !same_text(candidate, candidate.reference_sequence, base, base.reference_sequence))
+    return fail(err, errc::invalid_graph, 0, "SPR snapshot counts or reference differ");
+  buffer<uint8_t> nodes{*memory_, true}, edges{*memory_, true}; buffer<uint64_t> clades{*memory_, true};
+  if (!nodes.resize(size_t(m.nodes.size()), err) || !edges.resize(size_t(m.edges.size()), err) ||
+      !clades.resize(size_t(m.edges.size()), err)) return false;
+  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
+    uint64_t clade = 0;
+    for (auto e = m.nodes[i].first_child; e != none; e = m.edges[e].next) clades[size_t(e)] = clade++;
+  }
+  for (uint64_t i = 0; i < candidate.nodes.size(); ++i) {
+    const auto& actual = candidate.nodes[i];
+    if (actual.source_id < 0 || uint64_t(actual.source_id) >= m.nodes.size())
+      return fail(err, errc::invalid_graph, i, "SPR snapshot node ID is not a working ID");
+    const auto id = uint64_t(actual.source_id); const auto& expected = m.nodes[id];
+    if (!expected.active || nodes[size_t(id)] || actual.kind != expected.kind)
+      return fail(err, errc::invalid_graph, i, "SPR snapshot node kind or identity differs");
+    nodes[size_t(id)] = 1; int order{};
+    if (!base.genome_storage.compare(expected.genome, candidate.genome_storage, actual.genome, order, err)) return false;
+    if (order) return fail(err, errc::invalid_graph, id, "SPR snapshot changed a node genome");
+    if (expected.source_node != none) {
+      const auto& old = base.nodes[expected.source_node];
+      if (actual.compat_sample_present != old.compat_sample_present ||
+          !same_text(candidate, actual.compat_sample, base, old.compat_sample) ||
+          !same_text(candidate, actual.label, base, old.label) || actual.sample_count != old.sample_count ||
+          actual.annotation_count != old.annotation_count || actual.samples_begin > candidate.samples.size() ||
+          actual.sample_count > candidate.samples.size() - actual.samples_begin ||
+          actual.annotations_begin > candidate.annotations.size() || actual.annotation_count > candidate.annotations.size() - actual.annotations_begin)
+        return fail(err, errc::invalid_graph, id, "SPR snapshot changed original sample payloads");
+      for (uint64_t j = 0; j < old.sample_count; ++j)
+        if (!same_text(candidate, candidate.samples[actual.samples_begin + j], base, base.samples[old.samples_begin + j]))
+          return fail(err, errc::invalid_graph, id, "SPR snapshot changed a sample name");
+      for (uint64_t j = 0; j < old.annotation_count; ++j)
+        if (!same_text(candidate, candidate.annotations[actual.annotations_begin + j], base, base.annotations[old.annotations_begin + j]))
+          return fail(err, errc::invalid_graph, id, "SPR snapshot changed a node annotation");
+    } else if (actual.sample_count || actual.annotation_count || actual.compat_sample_present || actual.label.size)
+      return fail(err, errc::invalid_graph, id, "SPR graft has unexpected sample payloads");
+  }
+  for (uint64_t i = 0; i < candidate.edges.size(); ++i) {
+    const auto& actual = candidate.edges[i];
+    if (actual.source_id < 0 || uint64_t(actual.source_id) >= m.edges.size() ||
+        actual.parent >= candidate.nodes.size() || actual.child >= candidate.nodes.size())
+      return fail(err, errc::invalid_graph, i, "SPR snapshot edge identity or endpoints invalid");
+    const auto id = uint64_t(actual.source_id); const auto& expected = m.edges[id];
+    if (!expected.active || edges[size_t(id)] || candidate.nodes[actual.parent].source_id != int64_t(expected.parent) ||
+        candidate.nodes[actual.child].source_id != int64_t(expected.child) || actual.clade != clades[size_t(id)] ||
+        !same_float(actual.weight, expected.weight))
+      return fail(err, errc::invalid_graph, i, "SPR snapshot topology, clade or weight differs");
+    edges[size_t(id)] = 1;
+  }
+  add(metrics.verification_ns, clock_ns() - start); return true;
+}
+
+}  // namespace ogi_phylo

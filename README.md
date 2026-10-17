@@ -2,8 +2,9 @@
 
 Phylogenetic DAG storage, loading and incremental merging built on libogi.
 Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
-input buffering. Shared inherited genomes and appendable merge-owned storage
-extend that foundation. The broader
+input buffering. Shared inherited genomes, appendable merge-owned storage and
+exploratory rooted subtree-prune-regraft (SPR) operations extend that foundation.
+The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
@@ -101,20 +102,50 @@ positions; explicit source sample names avoid that ambiguity.
 
 Every successful load checks payload ranges, mutation scalar bounds, one root,
 acyclicity/reachability, contiguous clade indices, and duplicate children, then
-reconstructs compact genomes. `--validate` additionally checks all incoming
-genome projections and exact leaf-set equality within clade alternatives, with
-disjoint leaf identities across different clades. Its leaf-set workspace is
-O(nodes × leaves) bits and is charged to the memory budget. It is intended for
-bounded correctness fixtures rather than extreme-scale validation. Parent and
-reference nucleotide fields are retained/range-checked, but their contextual
-consistency is not yet independently verified. Full ambiguity semantics,
-appendable dagbin and out-of-core algorithms remain later campaigns.
+reconstructs compact genomes. `--validate` additionally runs the exact semantic
+validator described below. Parent and reference nucleotide fields are
+retained/range-checked, but their contextual consistency is not yet independently
+verified. Full ambiguity semantics, appendable dagbin and out-of-core algorithms
+remain later campaigns.
 
 Inconsistent source DAGs can produce traversal-dependent compatibility genomes.
 For example, larch2's `data/madag/fluC_PB2_10taxa.pb` is an inconsistent-clade
 reproducer: its topology and source payloads match, but `--validate` rejects
 conflicting incoming genomes. It is a negative semantic fixture, not a
 performance-equivalence workload.
+
+## Exact semantic validation
+
+`validate_semantics` in [graph.hpp](include/ogi_phylo/graph.hpp) is read-only and
+budgeted. It checks actual edge records, payload ranges, adjacency coverage,
+node kinds, clade ordering and the supplied topological order; it does not treat
+the finalized flag or `edges = nodes - 1` alone as proof of valid structure.
+All incoming edges must derive their stored child genome under the documented
+first-allele, last-write-wins and reference projection.
+
+A verified tree has one parent per non-UA node and one edge per parent/clade.
+Its distinct child subtrees are structurally disjoint, so validation needs no
+descendant sets. General DAGs use the persistent exact set engine to check
+equal leaf sets within alternatives and disjoint leaf sets across clades.
+These validation sets identify runtime leaf nodes, preserving the original
+validator's behavior; unique sample names are a separate merge/SPR policy.
+Validation's temporary set store uses malloc-backed scratch storage regardless
+of the graph's backing policy and is charged to the caller's owned-memory
+budget.
+
+Genome checks normalize each edge's effective writes and use read-only point
+lookups and exact parent/child differences. They neither copy full inherited
+genomes nor add versions to the source store. Shared subtrees can be skipped
+exactly; copied-mode or substantially different genomes can still require
+long scans. Unsorted mutation lists require sorting, and arbitrary DAG set
+unions can visit substantial structure. This removes the dense matrix, not
+every workload-dependent cost. Optional `validation_metrics` report the tree
+path, checked records, set storage/union work and genome-query work.
+
+`validate_semantics_dense` retains the independent full-copy/bit-matrix oracle
+for small tests. Its explicit matrix cap defaults to 64 MiB, in addition to the
+caller budget. It is an API-only diagnostic, not an automatic large-input
+fallback or the implementation behind `--validate`.
 
 ## Shared inherited genomes
 
@@ -147,6 +178,9 @@ Copied and foreign-store queries use exact cursor fallbacks; neither coincident
 foreign IDs nor fingerprints justify a skip. Both owners must outlive a query
 cursor. Queries allocate no memory; optional caller-owned work counters report
 expanded branches, inspected leaves and skipped subtrees/entries.
+`genome_store::lookup` checks a single position without allocation or mutation;
+its presence flag distinguishes an absent entry from a stored A code. The
+store does not supply a biological reference base on the caller's behalf.
 
 ## Incremental merging
 
@@ -211,8 +245,87 @@ solution to all extreme-scale memory limits. Snapshot planning caches each
 edge's clade and remapped endpoints once, then sorts integer keys. Genome
 ordering and both mutation count/write passes use the subtree-aware operations.
 The resulting graph still receives normal structural validation and independent
-owned genome reconstruction. `--validate` remains optional on snapshots and
-retains its documented dense-workspace cost.
+owned genome reconstruction. `--validate` remains optional on ordinary merge
+snapshots and now uses the scalable exact validator.
+
+## Exploratory tree SPR
+
+```sh
+mkdir -p build/spr-run
+build/ogi-phylo --format native --genomes shared \
+  --spr-moves 10 --spr-seed 1979 --spr-attempts 1000 \
+  --spr-snapshot-every 5 --spr-validate-every 1 --spr-merge \
+  --spr-move-log build/spr-run/moves.tsv \
+  --spr-save-prefix build/spr-run/variant input.native.pb
+```
+
+SPR mode accepts one input; UShER additionally needs `--reference`. It cannot be
+combined with the ordinary `--merge`/`--snapshot-each` mode. It always validates
+the base and emitted snapshots, independently of the optional loading flag
+`--validate`. Moves and reconciliation are serial; `--workers` only controls
+initial native decoding.
+
+The [working_tree API](include/ogi_phylo/spr.hpp) borrows a frozen base graph,
+including its genome store. That base must outlive the working owner and its
+queries. The source must have exactly one UA-to-tree-root edge, one parent per
+non-UA node, no unary inner nodes, finite edge weights, and nonempty, exactly
+unique primary sample names. The primary name is the explicit compatibility
+sample when present, otherwise the first stored sample. Name comparisons use
+complete bytes, including embedded NUL; missing names are not synthesized or
+renamed. Duplicate names are rejected even when their genomes agree.
+Polytomies are supported directly; the input is not silently binarized.
+
+`apply` names the pruned subtree and the child endpoint of the destination
+branch by stable working IDs. It rejects the UA, pruning the current tree root,
+destinations inside the pruned subtree, and binary-parent sibling/removed-parent
+no-ops. Regrafting above the tree root is supported. Pruning from a binary
+parent suppresses that parent and bridges its remaining child; a multifurcating
+parent remains. Initial IDs equal base runtime IDs. New IDs never recycle;
+removed records become tombstones, and record addresses stay stable. Failed
+edits leave active topology and the result argument unchanged, but allocation
+failure may retain inactive staged slots/capacity. The owner can be retried.
+
+All pre-existing working-node genomes stay fixed, including earlier grafts.
+A new graft inherits the destination parent's genome at creation; regrafting
+above the root therefore uses the UA's reference state. Changed edges are
+replaced by new unit-weight edges, while untouched weight bits remain intact.
+Snapshots rebuild mutations from exact endpoint states. This preserves sample
+genomes but does not infer new Fitch states or optimize parsimony, likelihood,
+or sampling weights. Existing node labels/annotations remain provenance, not
+new clade annotations inferred for the changed topology.
+
+`--spr-seed` defaults to 1979. `--spr-attempts` bounds proposals per accepted
+move (default 1000); proposals sample the current live-ID inventory and reject
+invalid source/destination pairs without selecting tombstones. Rejected proposals advance the RNG. Exhausting
+the bound reports an error without applying that step. Zero moves are allowed
+for a validate/snapshot-only run.
+
+`--spr-snapshot-every K` emits every K accepted steps plus the final step;
+zero means final only. `--spr-validate-every K` adds periodic complete
+working-topology checks; zero disables those extra traversals. Every emitted
+snapshot still receives exact topology/weight/sample/all-node-genome
+verification against the working owner and full semantic validation of its
+mutation transitions. `--spr-merge` incrementally adds the original graph and
+each emitted variant to a MergeDAG, then validates the final merged snapshot.
+These are exploratory random topology variants, not a scored SPR search.
+
+Snapshots own all their graph storage and may outlive both base and working
+owner. Their dense IDs differ from working IDs; node/edge `source_id` records
+the working ID. Original sample/label/annotation arrays and reference are
+copied, new grafts have no invented sample metadata, and stale Newick is cleared.
+Snapshot allocation failures can be destroyed and retried into a fresh graph.
+
+With the example above, the native outputs are `variant.step-5.pb`,
+`variant.step-10.pb` and `variant.merged.pb`; `.merged.pb` is written only with
+`--spr-merge`. The move log contains accepted steps and their working IDs.
+Logs and native outputs are created exclusively, so use fresh paths on a
+repeat run. Native output is plain protobuf regardless of filename. The
+[save_native API](include/ogi_phylo/save_native.hpp) uses a budgeted 64 KiB
+output buffer and retains dense topology/clades, primary sample names, reference,
+mutation alternatives/chromosomes and weight bits. It is a scientific/native
+projection, not an archival export of MAT-only `ref_nuc`, Newick, node labels,
+annotations or all alternate sample names. A failed write can leave a new
+partial file; existing outputs are never overwritten.
 
 ## Resource and timing metrics
 
@@ -227,6 +340,19 @@ complete `total_seconds`. `--snapshot-each` includes its extra materializations
 in snapshot and total time. `workers_used` is the maximum actual input decoder
 count; `merge_workers_used` is currently one. Inputs are loaded/added/destroyed
 in sequence; the final snapshot coexists with its merger.
+
+SPR mode separately reports input/load/initialization, accepted/rejected
+proposals, local/ancestor work, periodic topology checking, variant snapshots,
+exact snapshot verification, merge, final validation and export. Its total time
+includes requested logging and exports. Live counts exclude tombstones; slot
+counts include retained removed/unpublished records. The borrowed base, working
+owner and final snapshot coexist, with a MergeDAG additionally live when
+requested. `validation_tree_fast_path` and validation set/query counters explain
+the final validator path; a merged DAG can require sets even when every emitted
+variant is a tree.
+`spr_working_index_bytes` reports retained live-ID inventory capacity and is
+included in the aggregate `index_bytes`. `initial_merge_seconds` excludes log
+setup and is a subset of `merge_seconds`, not another additive phase.
 
 `owned_peak_bytes` covers requested backing/scratch storage, allocation
 headers, CDRA metadata and claimed capacity, explicit worker stacks, and zlib

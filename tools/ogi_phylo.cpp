@@ -1,6 +1,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/merge.hpp>
+#include "spr_cli.hpp"
 #include <stdio.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -24,6 +25,14 @@ void usage(FILE* destination) {
     "  --genomes copied|shared  genome representation (default shared)\n"
     "  --merge                incrementally merge all positional inputs\n"
     "  --snapshot-each        also materialize after each addition\n"
+    "  --spr-moves N          seeded legal tree SPR (0 allowed); one input\n"
+    "  --spr-seed N           reproducible RNG seed (default 1979)\n"
+    "  --spr-attempts N       maximum proposals per accepted move (default 1000)\n"
+    "  --spr-snapshot-every N  emit every N steps plus final (0: final only)\n"
+    "  --spr-validate-every N  full working-tree checks every N steps (0: emissions)\n"
+    "  --spr-merge            merge original and emitted SPR variants\n"
+    "  --spr-move-log PATH    exclusive accepted-move TSV (outside timing controls)\n"
+    "  --spr-save-prefix PATH exclusive PATH.step-N.pb and PATH.merged.pb outputs\n"
     "  --workers N            requested coarse decoding workers (1..64)\n"
     "  --memory-bytes N       owned-storage budget, not an RSS cap (default 512 MiB)\n"
     "  --max-input-bytes N    encoded and decoded input cap (default 1 TiB)\n"
@@ -193,6 +202,8 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
 int main(int argc, char** argv) {
   const char* format = nullptr; const char* reference_path = nullptr;
   bool dump = false, validate = false, merge = false, snapshot_each = false;
+  bool spr_enabled = false;
+  spr_run_options spr{};
   int path_count = 0;
   uint64_t memory_limit = uint64_t{512} << 20;
   load_options options{}; input_limits input_options{};
@@ -203,6 +214,9 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--validate")) { validate = true; continue; }
     if (!strcmp(arg, "--merge")) { merge = true; continue; }
     if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
+    if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }
+    if (!strcmp(arg, "--spr-move-log") && i + 1 < argc) { spr.move_log = argv[++i]; spr_enabled = true; continue; }
+    if (!strcmp(arg, "--spr-save-prefix") && i + 1 < argc) { spr.save_prefix = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--format") && i + 1 < argc) { format = argv[++i]; continue; }
     if (!strcmp(arg, "--reference") && i + 1 < argc) { reference_path = argv[++i]; continue; }
     if (!strcmp(arg, "--storage") && i + 1 < argc) {
@@ -220,14 +234,20 @@ int main(int argc, char** argv) {
       continue;
     }
     uint64_t* destination = nullptr, value{};
+    bool allow_zero = false;
     if (!strcmp(arg, "--memory-bytes")) destination = &memory_limit;
     else if (!strcmp(arg, "--max-input-bytes")) destination = &input_options.max_input_bytes;
     else if (!strcmp(arg, "--max-spool-bytes")) destination = &input_options.max_spool_bytes;
     else if (!strcmp(arg, "--max-record-bytes")) destination = &options.max_record_bytes;
     else if (!strcmp(arg, "--max-nodes")) destination = &options.max_nodes;
     else if (!strcmp(arg, "--max-edges")) destination = &options.max_edges;
+    else if (!strcmp(arg, "--spr-moves")) { destination = &spr.moves; spr_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--spr-seed")) { destination = &spr.seed; spr_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--spr-attempts")) { destination = &spr.attempts; spr_enabled = true; }
+    else if (!strcmp(arg, "--spr-snapshot-every")) { destination = &spr.snapshot_every; spr_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--spr-validate-every")) { destination = &spr.validate_every; spr_enabled = true; allow_zero = true; }
     if (destination || !strcmp(arg, "--workers")) {
-      if (i + 1 >= argc || !number(argv[++i], value) || !value) { usage(stderr); return 2; }
+      if (i + 1 >= argc || !number(argv[++i], value) || (!value && !allow_zero)) { usage(stderr); return 2; }
       if (destination) *destination = value;
       else if (value <= 64) options.workers = uint32_t(value);
       else { usage(stderr); return 2; }
@@ -240,9 +260,11 @@ int main(int argc, char** argv) {
   }
   if (!path_count || (!merge && path_count != 1) || (snapshot_each && !merge) || !format ||
       (strcmp(format, "native") && strcmp(format, "usher")) ||
-      (!strcmp(format, "usher") && !reference_path)) { usage(stderr); return 2; }
+      (!strcmp(format, "usher") && !reference_path) ||
+      (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__))) { usage(stderr); return 2; }
 
   memory_budget memory{memory_limit}; options.memory = &memory;
+  if (spr_enabled) return run_spr(argv[0], format, reference_path, options, input_options, memory, spr, dump);
   if (merge) return run_merge(argv, path_count, format, reference_path, options, input_options, memory, dump, validate, snapshot_each);
   const char* path = argv[0];
   error err{}; input_source input, reference_input; buffer<uint8_t> reference{memory};
@@ -261,7 +283,8 @@ int main(int argc, char** argv) {
     load_usher(input.view(), {reference.data(), reference.size(), 0}, options, g, err);
   if (!loaded || !finalize_graph(g, options, err)) return failed();
   auto load_done = clock_ns();
-  if (validate && !validate_semantics(g, options, err)) return failed();
+  validation_metrics validation{};
+  if (validate && !validate_semantics(g, options, err, &validation)) return failed();
   auto validation_done = clock_ns();
   rusage usage_metrics{};
   if (getrusage(RUSAGE_SELF, &usage_metrics)) { fail(err, errc::io, 0, "getrusage failed"); return failed(); }
@@ -306,6 +329,14 @@ int main(int argc, char** argv) {
       (unsigned long long)g.genome_storage.stored_nodes(), (unsigned long long)g.genome_storage.index_bytes(),
       (unsigned long long)g.genome_storage.sharing_hits(), (unsigned long long)parent_reuses);
   fprintf(report, "scratch_owned_peak_bytes\t%llu\n", (unsigned long long)memory.scratch_peak());
+  fprintf(report, "validation_inclusive_seconds\t%.9f\nvalidation_tree_fast_path\t%u\n"
+      "validation_leaf_set_nodes\t%llu\nvalidation_leaf_union_visits\t%llu\n"
+      "validation_genome_branch_visits\t%llu\nvalidation_genome_leaf_visits\t%llu\n"
+      "validation_genome_shared_entries_skipped\t%llu\n",
+      double(validation_done-start)/1e9, unsigned(validation.tree_fast_path),
+      (unsigned long long)validation.leaf_set_nodes, (unsigned long long)validation.leaf_union_visits,
+      (unsigned long long)validation.genome_branch_visits, (unsigned long long)validation.genome_leaf_visits,
+      (unsigned long long)validation.genome_shared_entries_skipped);
   if (dump && !dump_graph(g, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }

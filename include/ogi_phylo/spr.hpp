@@ -1,0 +1,81 @@
+#pragma once
+
+#include <ogi_phylo/graph.hpp>
+
+namespace ogi_phylo {
+
+inline constexpr uint64_t spr_no_id = __UINT64_MAX__;
+struct spr_node {
+  uint64_t source_node{spr_no_id};
+  uint64_t parent_edge{spr_no_id}, first_child{spr_no_id}, last_child{spr_no_id}, child_count{};
+  genome_handle genome{};
+  node_kind kind{node_kind::inner};
+  bool active{};
+};
+struct spr_edge {
+  uint64_t parent{}, child{}, previous{spr_no_id}, next{spr_no_id};
+  float weight{};
+  bool active{};
+};
+struct spr_result {
+  uint64_t src{}, dst{}, old_parent{}, old_destination_parent{}, new_parent{};
+  uint64_t bridge_child{spr_no_id};
+  uint64_t removed_edges[4]{}, new_edges[4]{};
+  uint32_t removed_count{}, new_count{};
+  bool suppressed{};
+};
+struct spr_metrics {
+  uint64_t attempted{}, accepted{}, rejected{}, budget_failures{}, exhausted{};
+  uint64_t local_checks{}, ancestor_steps{};
+  uint64_t initial_nodes{}, initial_edges{}, live_nodes{}, live_edges{}, node_slots{}, edge_slots{};
+  uint64_t apply_ns{}, snapshot_ns{}, validation_ns{}, verification_ns{};
+  uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
+  uint64_t working_index_bytes{};
+  uint64_t genome_branch_visits{}, genome_leaf_visits{}, genome_shared_subtrees_skipped{}, genome_shared_entries_skipped{};
+};
+struct spr_impl;
+
+// A serial mutable topology owner borrowing a frozen validated base graph. The
+// base (including its genome store) must outlive this owner and all its queries.
+// Original working IDs equal base runtime indices; appended IDs never recycle.
+// Records keep their addresses, including tombstones, until owner destruction.
+// Existing node genomes never change. A graft inherits its destination parent's
+// genome at creation; changed edges receive unit weights, untouched weights stay.
+class working_tree {
+  memory_budget* memory_{};
+  spr_impl* impl_{};
+ public:
+  mutable spr_metrics metrics{};
+  working_tree() noexcept = default;
+  ~working_tree();
+  working_tree(const working_tree&) = delete;
+  working_tree& operator=(const working_tree&) = delete;
+  // Leaves require unique nonempty explicit names: compatibility sample when
+  // present, otherwise the first retained name. No CG-derived renaming/fallback.
+  bool initialize(const graph&, const load_options&, error&) noexcept;
+  bool usable() const noexcept;
+  uint64_t root() const noexcept;
+  uint64_t tree_root() const noexcept;
+  uint64_t node_slots() const noexcept;
+  uint64_t edge_slots() const noexcept;
+  const spr_node& node_at(uint64_t) const noexcept;
+  const spr_edge& edge_at(uint64_t) const noexcept;
+  // Destination is the child endpoint of the regraft branch, not an adjacency
+  // slot. Invalid/budget failures leave active topology and out unchanged; a
+  // budget failure can retain inactive unpublished slots/capacity. Retry is safe.
+  bool apply(uint64_t src, uint64_t destination_child, spr_result& out, error&) noexcept;
+  // Draw ordered pairs from active IDs and reject invalid pairs. This
+  // reproducible bounded rejection sampler is not a scored SPR search. State
+  // advances for rejected proposals too; exhaustion does not change topology.
+  bool random_step(uint64_t& state, uint64_t max_attempts, spr_result& out, error&) noexcept;
+  // Fresh outputs only. Snapshots own reference/text/payload/adjacency/genomes,
+  // may outlive both owners, and use working IDs as source_id provenance.
+  // Mutations are rebuilt from exact endpoint states, not transplanted records.
+  bool snapshot(graph&, const load_options&, error&) const noexcept;
+  bool validate(error&) const noexcept;
+  // Exact complete topology, weights, samples/reference and ALL node genomes.
+  // validate_semantics independently checks snapshot mutation transitions.
+  bool verify_snapshot(const graph&, error&) const noexcept;
+};
+
+}  // namespace ogi_phylo

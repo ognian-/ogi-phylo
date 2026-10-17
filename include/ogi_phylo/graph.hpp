@@ -71,8 +71,22 @@ bool load_native(byte_view, const load_options&, graph&, error&) noexcept;
 bool load_usher(byte_view, byte_view reference, const load_options&, graph&, error&) noexcept;
 bool finalize_graph(graph&, const load_options&, error&) noexcept;
 bool materialize_genome(const graph&, uint64_t node_id, buffer<genome_entry>&, error&) noexcept;
+struct validation_metrics {
+  bool tree_fast_path{};
+  uint64_t nodes_checked{}, edges_checked{};
+  uint64_t leaf_set_nodes{}, leaf_set_index_bytes{}, leaf_union_visits{};
+  uint64_t genome_branch_visits{}, genome_leaf_visits{};
+  uint64_t genome_shared_subtrees_skipped{}, genome_shared_entries_skipped{};
+};
 bool validate_genome_consistency(const graph&, const load_options&, error&) noexcept;
-bool validate_semantics(const graph&, const load_options&, error&) noexcept;
+// Read-only exact validation, including adjacency/topological integrity. Tree
+// inputs need no descendant sets; general DAGs use persistent runtime-leaf sets.
+// Sample-name uniqueness is a separate merge/application policy, not this API.
+bool validate_semantics(const graph&, const load_options&, error&, validation_metrics* = nullptr) noexcept;
+// Independent bounded oracle retained for small tests, never an automatic
+// large-input fallback. The explicit cap applies to its dense leaf-set matrix.
+bool validate_semantics_dense(const graph&, const load_options&, error&,
+                             uint64_t max_matrix_bytes = uint64_t{64} << 20) noexcept;
 bool dump_graph(const graph&, int fd, error&) noexcept;
 
 }  // namespace ogi_phylo

@@ -264,6 +264,36 @@ uint64_t genome_store::fingerprint(genome_handle handle) const noexcept {
   while (next(cursor, value)) hash ^= mix(make_leaf(uint32_t(value.position), uint8_t(value.base)));
   return hash;
 }
+bool genome_store::lookup(genome_handle handle, int32_t position, bool& present,
+                           int32_t& base, error& err, genome_work* work) const noexcept {
+  if (!valid(handle) || position <= 0)
+    return fail(err, errc::invalid_graph, 0, "invalid genome lookup handle or position");
+  bool found = false; int32_t value{};
+  if (mode_ == genome_mode::copied) {
+    uint64_t lo{}, hi = handle.count, begin = handle.id ? handle.id - 1 : 0;
+    while (lo < hi) {
+      auto mid = lo + (hi - lo) / 2;
+      if (work) record_work(work->leaf_visits);
+      const auto& candidate = entries_[begin + mid];
+      if (candidate.position < position) lo = mid + 1;
+      else if (candidate.position > position) hi = mid;
+      else { found = true; value = candidate.base; break; }
+    }
+  } else {
+    auto root = handle.id;
+    while (root && !leaf(root)) {
+      if (work) record_work(work->branch_visits);
+      const auto& node = nodes_[root - 1];
+      root = (uint32_t(position) >> node.split) & 1 ? node.right : node.left;
+    }
+    if (root) {
+      if (work) record_work(work->leaf_visits);
+      found = leaf_position(root) == uint32_t(position);
+      if (found) value = leaf_base(root);
+    }
+  }
+  present = found; base = value; return true;
+}
 
 bool genome_store::begin_difference(genome_handle left, const genome_store& other,
                                     genome_handle right, genome_difference_cursor& out, error& err) const noexcept {

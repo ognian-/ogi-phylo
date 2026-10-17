@@ -1,4 +1,5 @@
 #include <ogi_phylo/graph.hpp>
+#include <ogi_phylo/leaf_set.hpp>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -280,14 +281,179 @@ bool materialize_genome(const graph& g, uint64_t node_id, buffer<genome_entry>& 
   return g.genome_storage.materialize(g.nodes[node_id].genome, result, err);
 }
 
-bool validate_genome_consistency(const graph& g, const load_options& options, error& err) noexcept {
-  if (!g.finalized) return fail(err, errc::invalid_graph, 0, "semantic validation requires a finalized graph");
+namespace {
+bool validation_structure(const graph& g, const load_options& options,
+                           validation_metrics& metrics, error& err) noexcept {
+  if (!g.finalized || !g.nodes.size())
+    return fail(err, errc::invalid_graph, 0, "semantic validation requires a finalized graph");
   if (!options.memory) return fail(err, errc::resource_limit, 0, "missing validation budget");
+  if (g.nodes.size() >= __SIZE_MAX__ || g.edges.size() > __SIZE_MAX__)
+    return fail(err, errc::overflow, 0, "validation workspace size overflow");
+  if (g.root >= g.nodes.size() || !valid_text(g, g.reference_sequence) || !g.reference_sequence.size ||
+      !valid_text(g, g.reference_id) || !valid_text(g, g.newick) ||
+      g.outgoing.size() != g.edges.size() || g.incoming.size() != g.edges.size() ||
+      g.topological.size() != g.nodes.size())
+    return fail(err, errc::invalid_graph, 0, "invalid finalized graph metadata");
+  for (uint64_t i = 0; i < g.samples.size(); ++i) if (!valid_text(g, g.samples[i]))
+    return fail(err, errc::invalid_graph, i, "invalid sample text range");
+  for (uint64_t i = 0; i < g.annotations.size(); ++i) if (!valid_text(g, g.annotations[i]))
+    return fail(err, errc::invalid_graph, i, "invalid annotation text range");
+  for (uint64_t i = 0; i < g.mutations.size(); ++i) {
+    const auto& m = g.mutations[i];
+    if (!valid_text(g, m.chromosome) || m.alleles_begin > g.alleles.size() ||
+        m.allele_count > g.alleles.size() - m.alleles_begin || m.position <= 0 ||
+        uint64_t(m.position) > g.reference_sequence.size || m.parent < 0 || m.parent > 3 ||
+        (m.has_reference && (m.reference < 0 || m.reference > 3)))
+      return fail(err, errc::invalid_graph, i, "invalid mutation payload");
+    for (uint64_t j = 0; j < m.allele_count; ++j)
+      if (g.alleles[m.alleles_begin + j] < 0 || g.alleles[m.alleles_begin + j] > 3)
+        return fail(err, errc::invalid_graph, i, "invalid mutation allele");
+  }
+  buffer<uint64_t> degree{*options.memory, true};
+  buffer<uint8_t> seen{*options.memory, true};
+  if (!degree.resize(size_t(g.nodes.size()), err) || !seen.resize(size_t(g.edges.size()), err)) return false;
+  for (uint64_t i = 0; i < g.edges.size(); ++i) {
+    const auto& e = g.edges[i];
+    if (e.parent >= g.nodes.size() || e.child >= g.nodes.size() || e.parent == e.child ||
+        e.mutation_begin > g.mutations.size() || e.mutation_count > g.mutations.size() - e.mutation_begin)
+      return fail(err, errc::invalid_graph, i, "invalid edge endpoint or mutation range");
+    ++degree[size_t(e.child)];
+  }
+  bool tree = true; uint64_t outgoing{}, incoming{}, roots{};
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    if (!valid_text(g, n.label) || !valid_text(g, n.compat_sample) ||
+        n.samples_begin > g.samples.size() || n.sample_count > g.samples.size() - n.samples_begin ||
+        n.annotations_begin > g.annotations.size() || n.annotation_count > g.annotations.size() - n.annotations_begin ||
+        n.outgoing_begin != outgoing || n.incoming_begin != incoming ||
+        n.outgoing_count > g.edges.size() - outgoing || n.incoming_count > g.edges.size() - incoming ||
+        n.incoming_count != degree[size_t(i)] || (n.outgoing_count && n.sample_count))
+      return fail(err, errc::invalid_graph, i, "invalid node payload or adjacency range");
+    if (!degree[size_t(i)]) {
+      ++roots;
+      if (i != g.root || n.kind != node_kind::ua)
+        return fail(err, errc::invalid_graph, i, "invalid universal ancestor metadata");
+    } else {
+      if (n.kind != (n.outgoing_count ? node_kind::inner : node_kind::leaf))
+        return fail(err, errc::invalid_graph, i, "node kind disagrees with its adjacency");
+      if (degree[size_t(i)] != 1) tree = false;
+    }
+    uint64_t previous_clade{};
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      auto id = g.outgoing[outgoing + j];
+      if (id >= g.edges.size() || (seen[size_t(id)] & 1) || g.edges[id].parent != i)
+        return fail(err, errc::invalid_graph, i, "outgoing adjacency does not match edge records");
+      seen[size_t(id)] |= 1;
+      auto clade = g.edges[id].clade;
+      if ((!j && clade) || (j && clade != previous_clade &&
+          (previous_clade == __UINT64_MAX__ || clade != previous_clade + 1)))
+        return fail(err, errc::invalid_graph, i, "invalid finalized clade ordering");
+      if (j && clade == previous_clade) tree = false;
+      previous_clade = clade;
+    }
+    for (uint64_t j = 0; j < n.incoming_count; ++j) {
+      auto id = g.incoming[incoming + j];
+      if (id >= g.edges.size() || (seen[size_t(id)] & 2) || g.edges[id].child != i)
+        return fail(err, errc::invalid_graph, i, "incoming adjacency does not match edge records");
+      seen[size_t(id)] |= 2;
+    }
+    outgoing += n.outgoing_count; incoming += n.incoming_count;
+  }
+  if (roots != 1 || outgoing != g.edges.size() || incoming != g.edges.size())
+    return fail(err, errc::invalid_graph, 0, "invalid finalized graph roots or edge coverage");
+  for (uint64_t i = 0; i < g.edges.size(); ++i) if (seen[size_t(i)] != 3)
+    return fail(err, errc::invalid_graph, i, "edge missing from adjacency");
+  // Verify the supplied topological array against actual indegrees; do not
+  // trust finalized=true or edge/node counts as proof of a tree or a DAG.
+  for (uint64_t ti = 0; ti < g.nodes.size(); ++ti) {
+    auto id = g.topological[ti];
+    if (id >= g.nodes.size() || degree[size_t(id)] || (!ti && id != g.root))
+      return fail(err, errc::invalid_graph, ti, "invalid topological order, cycle or disconnected component");
+    degree[size_t(id)] = __UINT64_MAX__;
+    const auto& n = g.nodes[id];
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      auto child = g.edges[g.outgoing[n.outgoing_begin + j]].child;
+      if (!degree[size_t(child)] || degree[size_t(child)] == __UINT64_MAX__)
+        return fail(err, errc::invalid_graph, child, "cycle or invalid topological order");
+      --degree[size_t(child)];
+    }
+  }
+  for (auto& value : degree) value = 0;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      auto child = g.edges[g.outgoing[n.outgoing_begin + j]].child;
+      if (degree[size_t(child)] == i + 1)
+        return fail(err, errc::invalid_graph, i, "duplicate child under one parent");
+      degree[size_t(child)] = i + 1;
+    }
+  }
+  metrics.tree_fast_path = tree;
+  metrics.nodes_checked = g.nodes.size(); metrics.edges_checked = g.edges.size();
+  return true;
+}
+void validation_genome_metrics(validation_metrics& metrics, const genome_work& work) noexcept {
+  metrics.genome_branch_visits = work.branch_visits; metrics.genome_leaf_visits = work.leaf_visits;
+  metrics.genome_shared_subtrees_skipped = work.shared_subtrees_skipped;
+  metrics.genome_shared_entries_skipped = work.shared_entries_skipped;
+}
+bool validation_genomes(const graph& g, const load_options& options, genome_work& work, error& err) noexcept {
+  int root_order{};
+  if (!g.genome_storage.compare({}, g.nodes[g.root].genome, root_order, err, &work)) return false;
+  if (root_order) return fail(err, errc::invalid_graph, g.root, "universal ancestor genome must be the reference");
+  buffer<adjacency_item> writes{*options.memory, true};
+  for (uint64_t i = 0; i < g.edges.size(); ++i) {
+    const auto& e = g.edges[i]; writes.clear(); bool ordered = true;
+    if (e.mutation_count > __SIZE_MAX__)
+      return fail(err, errc::overflow, i, "mutation validation workspace overflow");
+    if (!writes.reserve(size_t(e.mutation_count), err)) return false;
+    uint64_t previous_position{};
+    for (uint64_t j = 0; j < e.mutation_count; ++j) {
+      auto id = e.mutation_begin + j; auto position = uint64_t(g.mutations[id].position);
+      if (j && position <= previous_position) ordered = false;
+      if (!writes.push({position, id}, err)) return false;
+      previous_position = position;
+    }
+    if (!ordered) sort_adjacency(writes.data(), writes.size());
+    size_t unique{};
+    for (size_t j = 0; j < writes.size();) {
+      auto last = j;
+      while (last + 1 < writes.size() && writes[last + 1].clade == writes[j].clade) ++last;
+      writes[unique++] = writes[last]; j = last + 1;
+    }
+    if (!writes.resize(unique, err)) return false;
+    const auto child = g.nodes[e.child].genome;
+    for (const auto& write : writes) {
+      const auto& mutation = g.mutations[write.edge];
+      auto expected = mutation.allele_count ? g.alleles[mutation.alleles_begin] : 0;
+      auto ref = reference_base(g.strings[g.reference_sequence.offset + write.clade - 1]);
+      bool present{}; int32_t actual{};
+      if (!g.genome_storage.lookup(child, mutation.position, present, actual, err, &work)) return false;
+      if (present != (expected != ref) || (present && actual != expected))
+        return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
+    }
+    genome_difference_cursor cursor{};
+    if (!g.genome_storage.begin_difference(g.nodes[e.parent].genome, child, cursor, err)) return false;
+    genome_difference difference{}; size_t at{};
+    while (g.genome_storage.next_difference(cursor, difference, &work)) {
+      while (at < writes.size() && writes[at].clade < uint64_t(difference.position)) ++at;
+      if (at == writes.size() || writes[at].clade != uint64_t(difference.position))
+        return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
+    }
+  }
+  return true;
+}
+bool validation_genomes_dense(const graph& g, const load_options& options, error& err) noexcept {
+  int root_order{};
+  if (!g.genome_storage.compare({}, g.nodes[g.root].genome, root_order, err)) return false;
+  if (root_order) return fail(err, errc::invalid_graph, g.root, "universal ancestor genome must be the reference");
   buffer<genome_entry> candidate{*options.memory, true};
   for (uint64_t i = 0; i < g.edges.size(); ++i) {
     const auto& e = g.edges[i];
     if (!apply_edge(g, e, candidate, err)) return false;
     const auto& child = g.nodes[e.child];
+    int same{};
+    if (!g.genome_storage.compare(child.genome, child.genome, same, err)) return false;
     if (child.genome.count != candidate.size()) return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
     auto cursor = g.genome_storage.begin(child.genome);
     genome_entry b{};
@@ -298,14 +464,67 @@ bool validate_genome_consistency(const graph& g, const load_options& options, er
   }
   return true;
 }
+} // namespace
 
-bool validate_semantics(const graph& g, const load_options& options, error& err) noexcept {
-  if (!validate_genome_consistency(g, options, err)) return false;
+bool validate_genome_consistency(const graph& g, const load_options& options, error& err) noexcept {
+  validation_metrics metrics{}; genome_work work{};
+  return validation_structure(g, options, metrics, err) && validation_genomes(g, options, work, err);
+}
+bool validate_semantics(const graph& g, const load_options& options, error& err, validation_metrics* statistics) noexcept {
+  validation_metrics local{};
+  if (statistics) *statistics = {};
+  auto& metrics = statistics ? *statistics : local;
+  genome_work work{};
+  if (!validation_structure(g, options, metrics, err)) return false;
+  bool genomes_okay = validation_genomes(g, options, work, err);
+  validation_genome_metrics(metrics, work);
+  if (!genomes_okay) return false;
+  if (metrics.tree_fast_path) return true;
+  // Validation is transient scratch, so a malloc-backed pool avoids reserving
+  // another CDRA arena simply to validate a graph backed by either policy.
+  storage_pool pool{}; leaf_set_store sets{};
+  if (!pool.initialize(*options.memory, storage_backend::chain, err) ||
+      !sets.initialize(*options.memory, pool, err, options.force_hash_collisions)) return false;
+  buffer<leaf_set_handle> descendants{*options.memory, true};
+  if (!descendants.resize(size_t(g.nodes.size()), err)) return false;
+  uint64_t rank{};
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf)
+    if (!sets.singleton(rank++, descendants[size_t(i)], err)) return false;
+  for (uint64_t ti = g.nodes.size(); ti-- > 0;) {
+    auto id = g.topological[ti]; const auto& n = g.nodes[id];
+    if (!n.outgoing_count) continue;
+    leaf_set_handle combined{}, clade_set{}; uint64_t previous = __UINT64_MAX__;
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      const auto& e = g.edges[g.outgoing[n.outgoing_begin + j]];
+      auto child = descendants[size_t(e.child)];
+      if (e.clade == previous) {
+        if (!sets.exact_equal(clade_set, child))
+          return fail(err, errc::invalid_graph, id, "clade alternatives have different leaf sets");
+      } else {
+        bool overlap{};
+        if (!sets.unite(combined, child, combined, overlap, err)) return false;
+        if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in leaf identities");
+        clade_set = child;
+      }
+      previous = e.clade;
+    }
+    descendants[size_t(id)] = combined;
+  }
+  metrics.leaf_set_nodes = sets.stored_nodes(); metrics.leaf_set_index_bytes = sets.index_bytes();
+  metrics.leaf_union_visits = sets.metrics().union_node_visits;
+  return true;
+}
+
+bool validate_semantics_dense(const graph& g, const load_options& options, error& err, uint64_t max_matrix_bytes) noexcept {
+  validation_metrics metrics{};
+  if (!validation_structure(g, options, metrics, err) || !validation_genomes_dense(g, options, err)) return false;
   uint64_t leaf_count = 0;
   for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf) ++leaf_count;
   uint64_t words = (leaf_count + 63) / 64, cells{};
   if (!checked_mul(words, g.nodes.size(), cells) || cells > __SIZE_MAX__ / sizeof(uint64_t))
     return fail(err, errc::overflow, 0, "leaf-set validation workspace overflow");
+  if (cells > max_matrix_bytes / sizeof(uint64_t))
+    return fail(err, errc::resource_limit, 0, "dense validation oracle matrix exceeds its explicit bound");
   buffer<uint64_t> sets{*options.memory, true};
   if (!sets.resize(size_t(cells), err)) return false;
   uint64_t leaf_index = 0;
