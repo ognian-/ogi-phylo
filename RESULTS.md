@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [planned multiway construction](#fifth-campaign-planned-multiway-construction).
+Latest: [planned canonical snapshot keys](#sixth-campaign-planned-canonical-snapshot-keys).
 
 ## First campaign: implementation and measurements
 
@@ -1174,3 +1174,417 @@ Scoring/Fitch/ML, reticulate SPR, fragment/delta merging, reclamation, parallel
 reconciliation/sharding, broad upstreaming, dagbin/out-of-core/Bloom caching,
 allocator replacement and production qualification remain deferred. This
 campaign neither implements nor adds prerequisites for those separate goals.
+
+## Sixth campaign: planned canonical snapshot keys
+
+Plan `41aebb9`, initial implementation `a9de0df`, final coverage refinement
+`68a741b`, against the frozen `1605327` baseline in
+`/home/ogi-agent/github/ogi-phylo-baseline-campaign6`. Earlier results, source
+conversions, scientific inventories and reference/libogi checkouts are preserved.
+The six initial matrices measure `a9de0df`; the three `campaign6-final-*`
+matrices measure `68a741b`. They are separate acquisitions, not pooled samples
+or results relabeled after a source change.
+
+### Implementation and contracts
+
+Canonical snapshots no longer comparison-sort leaf nodes. The merger's existing
+dense sample-byte lexical ranks place each leaf directly after the internal-node
+range, leaving UA at zero. Counts, sample/rank bounds, singleton partitions,
+unique destinations and complete coverage are checked. Only internal nodes are
+comparison-sorted. Source/interner arrival IDs never substitute for semantic
+sample, genome or partition order.
+
+The private snapshot-local rank helper groups opaque IDs to select genuinely
+reused internal keys, then orders only selected keys with exact comparators.
+The generic helper permits partial ordinal caches, used only when both operands
+are selected; mixed cases retain exact direct comparison. Final snapshot
+consumers additionally require complete eligible-reference coverage before
+semantic ranking: if any eligible ID occurs only once, that batch uses direct
+comparison instead. Candidate counts survive this rejection, while selected
+counts and rank comparisons are zero. Numeric grouping still costs time and
+budgeted scratch. This conservative policy can reject useful partial reuse;
+it is not a universal optimal-strategy claim. Distinct IDs with equal semantic values
+receive equal ordinals. Partition candidates additionally belong to tied-genome
+groups. Leaf-only genomes and unrelated dictionaries are not ranked. Identical
+references all sharing one genome ID bypass both builders. A single repeated
+candidate among otherwise unique IDs is rejected by the final coverage gate;
+no exact ranking or partition-ranking pass is needed. These decisions
+use exact structural invariants, not a timing threshold.
+
+All key arrays/helper staging use the snapshot output budget, which may differ
+from the merge-owner budget. Helper rank-output publication is transactional,
+including input/output aliasing; no borrowed inputs or caches survive the attempt.
+Repeated snapshots and snapshots after additions rebuild their plans, including
+the case where an already interned leaf-only genome becomes an internal key.
+This avoids persistent-cache invalidation machinery and counts all construction
+costs rather than timing only warm lookups.
+
+Snapshot reporting separates key preparation, node order/remap, clade/active-edge
+planning, integer edge sort, mutation count, output allocation/node-text emission
+and mutation write. The existing final genome reconstruction and structural
+finalization meanings remain unchanged. Four per-phase genome-work groups
+distinguish preparation/ordering/count/write; comparison categories, candidate/
+selected keys/references, coverage rejections, clade probes, emitted mutation
+totals and plan payload expose
+the work behind the times. Phase-boundary clocks avoid per-edge timing overhead.
+
+New clocks/counters include failed attempts. Older aggregate snapshot/query/
+finalization counters retain their success-only scope; all-success query totals
+equal the sum of the four new work groups. Selected-key counters describe
+accepted rank-construction work, including failed attempts, not necessarily
+published ranks. Snapshot failure leaves the merger
+usable; destroy any partial destination before retrying. Plan counters include
+partial allocations, not just successful complete plans. Key arrays are released
+before active-edge/output construction, so separate phase maxima are not added
+as though simultaneously live. Owned/scratch accounting includes allocations
+and headers; payload metrics exclude headers and are not retained index bytes.
+
+The active-edge upper bound is now reserved once rather than grown repeatedly,
+and mutation counting is a separate pass over that plan before output allocation.
+Counting and writing still traverse exact endpoint differences independently;
+no persistent mutation cache, general reclamation or borrowed output was added.
+
+### Independent verification
+
+| Build/profile, final source | Result |
+| --- | --- |
+| Current Release, reference + zlib | 20/20 CTest entries pass |
+| Frozen baseline Release, same compiler/reference | 18/18 pass |
+| Current Debug, reference off | 15/15 pass |
+| Current no-zlib Release, reference off | 15/15 pass |
+| Current ASan, reference off | 15/15 pass |
+| Current fail-fast UBSan, reference off | 15/15 pass |
+| Current TSan, reference off | 15/15 pass |
+
+Main and baseline use `cmake --build build -j3` and
+`ctest --test-dir build --output-on-failure -j2`. Auxiliary profiles rebuild
+sequentially with `-j2` and run sequential tests; UBSan retains
+`-fno-sanitize-recover=undefined`. All final-source profiles have no sanitizer
+diagnostics or startup failures. These profiles were rerun after the final
+coverage gate, not just on the initial measured implementation. A review caught omitted partial base-allocation
+payload in the plan metric; the observer fix and exact-budget regressions were
+included before the final six-profile test rerun and source freeze. Default strict binaries
+still use C/POSIX plus optional C-zlib, without a hosted C++ runtime; no-zlib
+links only musl libc. No reference or libogi source changes were needed.
+
+The helper is checked against a flat semantic-order oracle, including exhaustive
+small inputs, permutations, random partial eligibility, mixed cached/direct
+comparisons, equal values under distinct IDs, empty/NUL/UTF-8/long-prefix keys,
+opaque `UINT64_MAX`, complete versus partial eligible coverage, skipped exact
+callbacks, callback failures, aliasing, per-byte budget boundaries,
+overflow-before-read, temporary input/comparator lifetimes and cleanup.
+
+Consumer tests materialize genomes and flat bitset partitions independently,
+then check canonical sample/genome/partition order without using the new helper
+or Patricia comparators. They cover both genome modes/backings and collisions,
+repeated/add-after snapshots, earlier keys, a leaf-only genome becoming internal,
+reversed add order, stable records, separate budgets, staged exhaustion/retry,
+invalid rank diagnostics and snapshots outliving sources and merger. Explicit
+23-node partial-plan limits 199/200/400/439 bytes observe 0/184/368/391 bytes
+of base payload respectively, with complete cleanup and no successful-work
+counter inflation. Existing genome, weight/minimum/signed-zero, high-fanout,
+import/validation and SPR regressions remain in the suite.
+
+The SPR harness now requires every one of its 16 output-signature fields to be
+present and nonblank in every proof, warmup and observation. Missing values on
+both programs can no longer compare equal by accident. Regression tests reject
+omissions in each phase and retain partial artifacts/raw records; an exit-42
+child with no exports retains its original failure diagnostic.
+
+A new bounded independent fixture has 256 binary/UTF-8/long-prefix sample names,
+767 nodes and 1,530 edges. Every internal clade has C/G alternatives with
+128-entry genomes differing only at the last site; two keys are referenced
+255 times each, and 255 partition keys twice each. Seeds 1979/2718 vary IDs,
+clades and wire order
+without changing science. The Python differential test uses a 32-leaf/16-site
+instance across both pools/modes and addition orders, including all names/genomes
+and the represented tree count of 2^31. Separate consumer regressions exercise
+genome-only and partition-only coverage rejection against materialized order.
+The retained 256-leaf control compares
+both pools with shared genomes against frozen canonical bytes and actual larch2;
+its expected represented tree count is 2^255. Generator/input identities and shape are
+retained in [fixture A](results/workloads/campaign6-tied-256-a.json) and
+[fixture B](results/workloads/campaign6-tied-256-b.json).
+
+### Measurement scope and initial controls
+
+All paired matrices use GCC 17/C++26 Release, one warmup per configuration and
+three alternating measured rounds, one decode worker, warm process-independent
+file caches without flushing, and the same frozen baseline. Native
+`ogi_phylo_measure` reports child RSS through a separate metrics descriptor;
+application stdout is not treated as measurement output. Complete-operation
+time includes key grouping/ranking, reconstruction and fresh snapshot plans.
+Acquisitions did not overlap builds, other benchmarks or heavy artifact audits.
+This is ordinary-host application evidence, not production host qualification
+or a minimum-percentage acceptance gate.
+
+The three all-identical-genome controls below measure `a9de0df`, not the final
+gate. Their unchanged bypass path invokes neither rank builder. Each control
+has 12 observations and four warmups across baseline/current and chain/CDRA,
+with frozen canonical-byte and actual-larch2 checks. Values are medians;
+arrows are baseline → prototype. Times are milliseconds, owned peaks MiB.
+
+| Control | Backing | Total ms | Snapshot ms | Owned peak MiB |
+| --- | --- | ---: | ---: | ---: |
+| Repeated genome, one snapshot | chain | 146.80 → 137.63 | 61.05 → 49.43 | 15.89 → 15.50 |
+| Same | CDRA | 150.03 → 138.32 | 62.48 → 48.68 | 20.86 → 20.47 |
+| Repeated genome, three snapshots | chain | 285.87 → 240.90 | 192.70 → 152.79 | 20.53 → 20.14 |
+| Same | CDRA | 273.34 → 241.20 | 185.47 → 153.97 | 28.87 → 28.48 |
+| Overlap/addition, three snapshots | chain | 124.00 → 115.71 | 86.41 → 77.07 | 10.50 → 10.44 |
+| Same | CDRA | 127.78 → 121.55 | 88.20 → 81.04 | 14.25 → 14.19 |
+
+The repeated input has 20,000 merged nodes, 19,999 edges, 10,000 leaves and
+512-entry inherited genomes. Two additions plus `--snapshot-each` produce
+three calls: after each addition and a final extra snapshot of the unchanged
+owner. One-call leaf placements are 10,000, three-call placements 30,000;
+internal nodes alone are sorted. Snapshot scratch falls 1,912,944 → 1,460,160 B;
+the three-call tracked copies fall 5,591,950 → 2,447,758 B. The overlap fixture
+finishes with 10,242 nodes, 14,337 edges and 4,096 leaves; scratch falls
+977,154 → 911,650 B and copies 2,650,366 → 1,341,182 B. These are transient
+plan/copy savings, not removal of the whole merger index. RSS can move the other
+way: repeated-snapshot chain medians are 22,932 → 22,996 KiB, and overlap chain
+12,276 → 12,380 KiB despite lower charged owned peaks.
+
+Initial evidence:
+[single](results/campaign6-repeated-single.tsv),
+[repeated](results/campaign6-repeated-snapshots.tsv),
+[overlap](results/campaign6-overlap-snapshots.tsv),
+[tied keys](results/campaign6-tied-256.tsv),
+[10k SPR](results/campaign6-spr-10k.tsv),
+[full20B SPR](results/campaign6-spr-20b.tsv).
+Every TSV has adjacent `.manifest.json` and `.runs.jsonl` files retaining commands,
+identities, proof/warmup/observation order, raw fields and failures.
+
+### Why the initial partial-rank policy was narrowed
+
+The initial tied-key control gives complete reuse: two genome keys cover 510
+references and 255 partition keys cover 510 references. Genome preparation uses
+two exact comparisons in place of 2,168 cached ordering comparisons; partition
+preparation uses 3,578 in place of 5,539. Both direct comparison counts are zero.
+Key-plan payload is 24,990 B and preparation about 0.43–0.45 ms. Whole-pipeline
+times are about 58–60 ms on either version; this small difference does not
+establish a meaningful general speedup from key caching alone.
+
+Real inputs expose a counterexample to indiscriminate partial caching:
+
+| Initial prototype, per snapshot | Repeated genome keys / refs | Exact key comparisons | Cached comparisons | Direct comparisons |
+| --- | ---: | ---: | ---: | ---: |
+| Real 9,984-sample SPR | 150 / 362 | 1,886 | 1,349 | 70,335 |
+| Full 588,825-sample SPR | 1,038 / 2,220 | 18,250 | 2,787 | 5,889,486 |
+
+No partition ranks were selected on these real cases. Counts alone do not prove
+a runtime regression—comparison costs differ—but the cache preparation is
+sparse and unconvincing. The final gate rejects these partial genome batches
+before semantic ranking and rank-array allocation; it retains the complete
+repeated-motif path. This is a bounded structural decision, with no public
+tuning switches, persistent cache or percentage-win threshold. The initial
+matrices remain available rather than hiding the rejected policy.
+
+### Final-source paired measurements
+
+The final tied-key acquisition preserves all scientific checks and the same
+deterministic work counts: G 2/510 and P 255/510 candidates are all selected,
+neither batch is rejected, and direct comparisons remain zero. Genome key
+preparation costs two comparisons versus 2,168 cached comparisons; partition
+preparation costs 3,578 versus 5,539. Key-plan payload remains 24,990 B. Median
+key preparation is 0.312/0.317 ms and internal order 0.070/0.074 ms on chain/CDRA.
+
+| Final tied control | Total ms, baseline → final | Snapshot ms | Owned peak B |
+| --- | ---: | ---: | ---: |
+| chain | 42.95 → 41.80 | 9.79 → 8.92 | 4,488,487 → 4,471,911 |
+| CDRA | 42.94 → 42.33 | 9.96 → 9.02 | 7,016,791 → 7,000,215 |
+
+Scratch falls 111,423 → 80,647 B, plan payload 78,575 → 61,999 B and tracked
+copies 361,060 → 296,036 B. Whole-operation differences are small; compare
+contemporary paired baseline/final observations, not final times against the
+earlier prototype's different acquisition period. Retained final control:
+[TSV](results/campaign6-final-tied-256.tsv),
+[manifest](results/campaign6-final-tied-256.tsv.manifest.json),
+[raw records](results/campaign6-final-tied-256.tsv.runs.jsonl).
+
+The real10k acquisition retains all 9,984 leaves, 32 accepted moves, seed 1979,
+cadence/check 16, original plus two variants and the same final 13,507-node /
+17,049-edge DAG. Its eight configurations have 24 observations and eight
+warmups, with complete inventories, independent variant replay, actual-larch2
+merged equality and byte-identical logs/exports.
+
+| Final real10k SPR | Genome mode | Total ms, baseline → final | Snapshot ms | Owned peak MiB, unchanged |
+| --- | --- | ---: | ---: | ---: |
+| chain | shared | 278.59 → 272.75 | 63.18 → 56.46 | 33.71 |
+| chain | copied | 271.00 → 271.15 | 59.16 → 53.49 | 38.56 |
+| CDRA | shared | 282.36 → 274.88 | 65.77 → 59.31 | 46.26 |
+| CDRA | copied | 281.49 → 279.16 | 58.84 → 52.92 | 45.86 |
+
+All final policies reject the sparse genome batch: 150 candidate keys / 362
+references out of 3,522 eligible references, one coverage rejection, zero
+selected keys, zero exact preparation comparisons and zero cached comparisons.
+The direct ordering comparator makes 71,684 genome and 262 partition comparisons;
+no partition builder runs. Key-plan payload is 84,528 B and key preparation
+0.149–0.156 ms. Order costs 14.15–17.30 ms. Scratch falls 1,802,563 → 1,104,891 B,
+plan payload 1,278,195 → 775,187 B and tracked copies by 1,048,064 B on every
+policy. Whole-operation peaks remain unchanged; chain/copied total is slightly
+higher even with a faster snapshot. RSS medians are 37,772 → 37,648 KiB for
+chain/shared but 44,320 → 44,400 KiB for chain/copied. These counterexamples
+preclude a claim that every metric improves. Evidence:
+[TSV](results/campaign6-final-spr-10k.tsv),
+[manifest](results/campaign6-final-spr-10k.tsv.manifest.json),
+[raw](results/campaign6-final-spr-10k.tsv.runs.jsonl).
+
+The unchanged full20B acquisition completes all four proofs, eight independent
+whole-variant replays, two fresh inventory checks, four warmups and twelve
+observations. All accepted logs, both variants and the final DAG are
+byte-identical across baseline/current and chain/CDRA, with all 588,825 samples.
+
+| Final full20B, shared | Total s, baseline → final | Snapshot s | Owned peak B, unchanged | RSS KiB, baseline → final |
+| --- | ---: | ---: | ---: | ---: |
+| chain | 32.716 → 30.573 | 8.368 → 5.886 | 1,974,712,951 | 2,050,144 → 2,049,864 |
+| CDRA | 34.630 → 31.737 | 9.032 → 6.207 | 2,531,928,415 | 1,992,336 → 1,992,532 |
+
+Snapshot medians improve about 30–31%, whole-operation medians about 7–8%.
+The last CDRA pair was slower on both programs (42.698 → 39.430 s total,
+12.145 → 7.747 s snapshot); both observations remain in the matrix. Three
+rounds on an ordinary shared host are not a broad speedup guarantee, and the
+separate prototype/final acquisitions do not isolate the guard's runtime effect.
+
+The final guard sees 1,038 repeated genome candidates / 2,220 references out of
+184,122 eligible references and rejects the batch once. Selected keys, exact
+preparation comparisons and cached comparisons are all zero; ordering performs
+5,892,273 direct genome and 1,406 direct partition comparisons. No partition
+builder runs. All 588,825 leaves are placed directly and only 184,122 internal
+nodes are sorted. Mutation count and write each report 1,046,984 mutations over
+799,262 active edges; clade planning uses 3,003,006 probes. There is one snapshot
+call and no failed attempt in each successful full observation.
+
+Final median phase seconds:
+
+| Phase | chain | CDRA |
+| --- | ---: | ---: |
+| Numeric key preparation / coverage decision | 0.012 | 0.014 |
+| Node placement, internal order and remap | 2.051 | 2.328 |
+| Active-edge/clade plan | 0.192 | 0.194 |
+| Integer edge sort | 0.166 | 0.203 |
+| Mutation count | 0.439 | 0.483 |
+| Output allocation and node/text emission | 0.684 | 0.702 |
+| Mutation write | 0.475 | 0.491 |
+| Final genome reconstruction, existing metric | 1.549 | 1.568 |
+| Structural finalization, existing metric | 0.241 | 0.243 |
+
+These are separately computed medians, not values that must sum to the median
+snapshot time. Missing phase metrics on the baseline remain blank. Ordering
+is still the largest individual measured phase; clade lookup is not the
+dominant cost. Final genome reconstruction also remains substantial.
+
+Full snapshot scratch falls 65,309,380 → 57,331,332 B, plan payload
+46,694,548 → 38,716,500 B and tracked copies 257,599,718 → 224,045,798 B.
+The final key-plan maximum is 4,418,928 B. These transient savings do not lower
+the earlier whole-operation owned maximum. Final index bytes stay 486,834,200
+on either backing; backing reservation stays 1,319,566,744 B on chain and
+1,875,034,112 B on CDRA. CDRA reserves 16 GiB of virtual arena, chain zero;
+neither value is RSS, and the mapped 56,181,107 B input is separate. These
+overlapping live/peak/payload categories must not be added as independent costs.
+No allocator replacement conclusion follows. Full evidence:
+[TSV](results/campaign6-final-spr-20b.tsv),
+[manifest](results/campaign6-final-spr-20b.tsv.manifest.json),
+[raw records](results/campaign6-final-spr-20b.tsv.runs.jsonl).
+
+### Acceptance audit
+
+An independent agent audited all nine matrices, not just selected medians:
+132 measured observations, 44 warmups, 24 SPR proof configurations, 48 complete
+variant replays, 12 fresh inventory checks, 20 control canonical validations
+and seven actual-larch2 invocations. Raw records reconstruct every TSV row and
+execution order; every SPR record explicitly has all 16 required signature
+fields. All 56 new metrics are blank on the frozen baseline in final-source
+matrices (50 in the prototype matrices), not fabricated zero values. Phase/work
+arithmetic, candidate/selected/rejection counts, finite timings and all published
+tables agree. No acquisition child failed or timed out.
+
+Source hashes match their frozen committed blobs; final actual executables,
+compiler/build identities, input/inventory identities and retained proof files
+match the manifests, subject to the old overwritten-executable limitation below.
+Every complete SPR log and all three exports per proof configuration are
+byte-identical across implementations, requested storage/genome policies and
+initial/final acquisitions. All six final-source build profiles pass. The plan's
+bounded implementation/evaluation scope is complete; broader graph/storage
+work and production qualification remain deferred.
+
+### Reproduction and proof boundaries
+
+The verified campaign4 conversions are reused, not regenerated: real10k is
+956,827 B and full20B 56,181,107 B. The full source inventory is 369,553,350 B.
+Each SPR acquisition freshly checks that independently prepared inventory with
+the current verifier for every backing/genome policy, independently replays
+every emitted complete variant, and compares accepted
+move logs and every native export byte-for-byte before/current/across backings.
+Export/log writing is outside the timed observations; all runtime graph checks,
+merge additions, final snapshot construction and validation remain inside.
+
+The full benchmark keeps all 588,825 samples, seed 1979, 16 accepted moves,
+cadence/check 8, original plus two variants, shared genomes and both backings.
+Its final merge has 772,948 nodes and 799,262 edges. No full graph text dump or
+large independent larch2 merged-DAG equality is claimed; exact source inventories,
+whole-variant independent replay, runtime exact snapshot checks and byte-equal
+exports/logs are distinct checks, not replaced by a digest/count assertion.
+Bounded actual-larch2 checks remain on short controls and the real10k merge.
+
+Build the two recorded source revisions with the README configuration, then
+use fresh output/evidence paths. For example, full20B:
+
+```sh
+python3 tools/benchmark_spr.py \
+  --ogi build/ogi-phylo --verifier build/ogi_phylo_verify_native \
+  --baseline ../ogi-phylo-baseline-campaign6/build/ogi-phylo \
+  --baseline-source ../ogi-phylo-baseline-campaign6 \
+  --conversion-manifest results/campaign4-convert-20b.json \
+  --full-scale --storage chain,cdra --genomes shared --seeds 1979 --moves 16 \
+  --snapshot-every 8 --validate-every 8 --rounds 3 --warmups 1 \
+  --memory-bytes 8589934592 --address-space-bytes 34359738368 \
+  --evidence-directory build/workloads/campaign6/proof-fresh \
+  --output results/campaign6-spr-fresh.tsv \
+  build/workloads/campaign4/20b.native.pb
+```
+
+For real10k use its conversion manifest/native input, `--genomes shared,copied`,
+32 moves, cadence/check 16 and `--larch2 build/ogi_phylo_larch2_reference` instead
+of `--full-scale`. For the bounded tied control:
+
+```sh
+python3 tools/benchmark_frontier.py \
+  --baseline ../ogi-phylo-baseline-campaign6/build/ogi-phylo \
+  --baseline-source ../ogi-phylo-baseline-campaign6 \
+  --current build/ogi-phylo --larch2 build/ogi_phylo_larch2_reference \
+  --format native --operation merge --storage chain,cdra --genomes shared \
+  --workers 1 --rounds 3 --warmups 1 \
+  --output results/campaign6-tied-fresh.tsv \
+  build/workloads/campaign6/tied-256-a.pb build/workloads/campaign6/tied-256-b.pb
+```
+
+Large inputs/proofs stay under ignored `build/workloads/campaign6`; retained
+manifests give exact paths, sizes/hashes and commands. Adjacent raw records keep
+all signatures and native measurement fields. SPR executables are hashed
+before and after acquisition; frontier controls retain pre-acquisition hashes
+under the frozen-build workflow, not a harness postcheck. Both retain source-file,
+compiler, CMake/cache/build and input identities. Initial `a9de0df` binary hashes remain recorded; that build
+directory was subsequently rebuilt for `68a741b`, so the current binary on disk
+must not be described as the old executable. The initial source hashes can be
+checked against their committed blobs. Dirty status in later manifests is
+documentation/evidence only, not an unrecorded code change.
+
+### Recommended next implementation boundary
+
+The measured ordering phase, not clade lookup, is the next bounded candidate:
+evaluate comparison-efficient internal-node sorting with the same exact
+genome/partition comparator. The current heap sort repeatedly invokes expensive
+semantic comparisons on mostly unique internal keys, where reuse ranks cannot
+help. A straightforward iterative merge sort would need at most one auxiliary
+internal-ID array (about 1.47 MB for 184,122 IDs); compare its exact-comparison
+count, ID movement, scratch/owned peak and complete-operation time against the
+current path. Define and test allocation-pressure behavior, canonical-byte
+identity and failure/retry before retaining it. This is a candidate to measure,
+not a promised improvement or authorization to add adaptive sorting machinery.
+
+Keep final-genome transfer/reconstruction, mutation-payload caching, persistent
+ranks, clade-index redesign, reclamation, parallel merge/sharding, reticulate SPR,
+scoring, dagbin/out-of-core/Bloom storage, upstreaming and allocator replacement
+as separate frontiers. This campaign does not establish that CDRA should replace
+chain, and it adds no production host-qualification requirement.

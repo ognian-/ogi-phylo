@@ -516,9 +516,9 @@ including helper scratch and caller arrays, but excluding allocation headers.
 It is transient, not retained `index_bytes`; it is already covered by charged
 owned/scratch peaks. Key-selection comparisons and preparation time are real
 costs, not excluded warm-cache setup. When all internal references share one
-genome ID, both rank builders are bypassed; a single selected genome key among
-otherwise unique IDs is discarded rather than used for
-comparisons already handled by identity. Missing metrics from older benchmark
+genome ID, both rank builders are bypassed; a single repeated candidate among
+otherwise unique IDs is rejected by the coverage gate before compilation.
+Missing metrics from older benchmark
 baselines remain empty, not zero.
 
 Candidate counters describe repeated groups found by the numeric pass;

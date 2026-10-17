@@ -17,9 +17,11 @@ The fifth campaign from `be1249e` is complete, measured at `05e03d6`: planned
 multiway leaf-set construction and initialization-time SPR inventory planning,
 with exact paired comparisons on the same full 20B workload. Both backings
 reduce complete-operation time and owned peak; snapshot work remains a frontier.
-The sixth campaign is active from `1605327`: direct canonical leaf placement,
-phase-attributed snapshot work and budgeted snapshot-local ranks for reused
-internal ordering keys, evaluated against the same exact full workload.
+The sixth campaign from `1605327` is complete, with initial implementation
+`a9de0df` and final coverage refinement `68a741b`: direct canonical leaf placement,
+phase-attributed snapshot work and budgeted snapshot-local ranks for completely
+reused eligible internal keys. The same exact full workload is retained;
+snapshot time improves while whole-operation owned peaks remain unchanged.
 
 Date: 2026-10-17.
 
@@ -373,7 +375,7 @@ See the fifth campaign in RESULTS.md for contracts, raw evidence, reproduction
 and the recommended planned-canonical-snapshot-key boundary. This closes the
 bounded campaign, not every remaining graph/storage operation in section 3.
 
-### Active campaign: planned canonical snapshot keys
+### Delivered campaign: planned canonical snapshot keys
 
 Start from `1605327`, preserving all earlier evidence, verified conversions,
 reference checkouts and libogi. Campaign5's final snapshot still costs about
@@ -480,6 +482,25 @@ fragment/delta merging, GC, parallel reconciliation/sharding, broad upstreaming,
 dagbin/out-of-core/Bloom, allocator replacement and production qualification
 outside this campaign. Phase evidence may motivate those later; it does not
 expand the present goal automatically.
+
+Acceptance delivered: final-source Release passes 20/20 CTest entries, and
+Debug/no-zlib/ASan/fail-fast UBSan/TSan each pass 15/15. Nine retained paired
+matrices distinguish the initial six `a9de0df` acquisitions from three final
+`68a741b` acquisitions: 132 observations, 44 warmups, 24 SPR proofs, 48 complete
+independent variant replays and 12 fresh scientific-inventory checks, alongside
+20 control canonical validations and seven actual-larch2 invocations. Full
+20B logs/every export remain byte-identical across implementations, both
+backings and initial/final acquisitions, keeping all 588,825 samples and the
+same final 772,948 nodes / 799,262 edges. Final snapshot medians fall
+8.368→5.886 s on chain and 9.032→6.207 s on CDRA; total medians fall
+32.716→30.573 s and 34.630→31.737 s. Owned peaks remain unchanged; transient
+snapshot scratch and tracked copies decrease. Sparse automatic partial ranking
+was rejected, not hidden: the final gate avoids exact preparation on the real
+inputs while retaining useful complete repeated-motif ranks. See the sixth
+RESULTS.md campaign for artifacts, provenance limits, counterexamples and
+reproduction. The next bounded candidate is comparison-efficient internal-node
+sorting with the unchanged exact comparator, not broader caching or host
+qualification. This closes this campaign, not the remaining section 3–5 work.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
