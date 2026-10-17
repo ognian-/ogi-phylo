@@ -1,0 +1,277 @@
+# ogi-phylo development plan
+
+Status: initial plan; implementation has not started.
+
+Date: 2026-10-17.
+
+## Purpose
+
+Build a phylogenetic DAG application that drives libogi through real loading,
+construction, merging, and storage workloads. Start with faster, more
+memory-efficient import of the native larch and UShER protobuf formats, then
+develop MADAG and MergeDAG storage, an appendable dagbin format, and processing
+with datasets larger than RAM.
+
+The project should expose where explicit memory planning, stable addresses,
+reduced copying, and bounded parallelism help. Use libogi's chain containers
+and Cooperative Dyadic Region Allocator (CDRA) where their contracts fit, and
+measure equivalent application work before choosing between them.
+
+Generic components may mature here before moving upstream to libogi. Keep
+phylogenetic semantics, file schemas, and application policy in ogi-phylo.
+
+## Starting point
+
+The inspected local checkouts are:
+
+| Project | Local path | Reviewed commit |
+| --- | --- | --- |
+| libogi | `/home/ogi-agent/github/libogi` | `c6f7707cf883174560501abb54c8f19d26f3c76a` |
+| larch2 | `/home/ogi-agent/matsen/larch2-vcf-bug` | `3108f4cc0b6cad0b45b75cf87213da6f65b7d012` |
+| older larch | `/home/ogi-agent/matsen/larch` | `4300de4eda7e0980d485e009985a6b9c5909e878` |
+
+larch2 is the behavioral reference for the current import and merge semantics.
+Its native DAG loader already mmaps plain files and decodes edges in parallel.
+It also retains nested temporary edge/mutation objects, builds several hash
+indexes, and sorts twice to construct adjacency. Gzip input is fully
+decompressed into memory before parsing. The UShER loader additionally scans
+the graph for condensed-node names during expansion.
+
+The current larch2 representation suggests other opportunities: small chain
+elements occupy padded slots, mutation collections use individual map nodes,
+and genome reconstruction copies parent mutation state. These are observations
+from source inspection, not measured bottlenecks or promised speedups.
+
+The older dagbin implementation provides working batching and append examples.
+It serializes native C++ widths and representations, walks linked sections,
+materializes the whole graph, and updates header counts before appending data.
+Use it as a source of requirements and fixtures rather than as the new format's
+binary compatibility contract.
+
+Relevant starting files include:
+
+- larch2: `proto/dag.proto`, `proto/parsimony.proto`,
+  `include/larch/load_proto_dag.hpp`, `load_parsimony.hpp`, `dag.hpp`,
+  `compact_genome.hpp`, `leaf_set.hpp`, and `merge.hpp`;
+- older larch: `include/larch/dagbin_fileio.hpp`,
+  `include/larch/impl/dagbin_fileio_impl.hpp`, and
+  `test/test_fileio_dagbin.cpp`; and
+- libogi: `common/include/ogi/chain.hpp`, `flat_map.hpp`, `hash_map.hpp`,
+  `common/experimental/include/ogi/experimental/cdra.hpp`, and
+  `cdra_planned_builder.hpp`.
+
+## Engineering direction
+
+- Keep source data, graph semantics, storage ownership, and execution policy
+  separable. File IDs and runtime IDs are explicit; neither is a raw pointer.
+- Make memory and worker budgets observable. Include scratch, indexes,
+  dictionaries, queued work, pinned cache blocks, and allocator metadata.
+- Use existing libogi facilities first. It already provides maps, sets,
+  strings/views, hashing, thread pools, and executors. Add missing operations
+  when a real caller needs them.
+- Keep the core compatible with libogi's no-hosted-C++-library direction.
+  Decode protobuf wire data without a generated protobuf runtime dependency.
+  Put gzip compatibility behind an explicit codec boundary; an optional zlib
+  adapter must not become a libogi dependency.
+- Work in useful vertical slices. Run correctness checks and application
+  measurements as each slice becomes usable. Specialized benchmark-host
+  qualification is not a prerequisite for this project.
+
+## 1. Build a faithful native protobuf importer and minimal MADAG
+
+Create a CMake project using the existing GCC-trunk C++26 reflection toolchain.
+A hardcoded local `add_subdirectory` connection to libogi is acceptable for
+now. Use its explicit core, threading/executor, and experimental CDRA targets
+as needed; avoid enabling libogi's entire test suite as a consumer side effect.
+
+Implement a checked wire reader for the two existing protobuf schemas. Handle
+bounds, varint overflow, field wire types, packed and unpacked repeated scalar
+fields, reordered fields, and unknown fields. Report malformed/truncated input
+with useful locations. Protobuf field order is not guaranteed; see the
+[wire-format specification](https://protobuf.dev/programming-guides/encoding/).
+
+Start with native DAG input:
+
+1. Scan IDs, record counts, mutation/string sizes, and node degrees.
+2. Produce an explicit storage plan and deterministic source-to-runtime ID map.
+3. Acquire node, edge, adjacency, mutation, and string storage.
+4. Decode into final storage without retaining a complete second graph of
+   nested protobuf objects.
+5. Construct incoming adjacency and outgoing parent/clade groups through
+   counts and offsets. Give workers disjoint output ranges or local batches
+   with deterministic assembly.
+
+Use chain-backed storage as the initial flexible implementation. Add CDRA
+bulk-region storage where planned record pages and payload slabs fit naturally.
+CDRA is not a drop-in chain allocator: chain supports byte allocations and
+subrange returns, while CDRA owns complete region/composite tokens. Its current
+typed builder also imposes element/leaf geometry restrictions. Do not pad the
+logical graph model merely to fit that prototype.
+
+Preserve source IDs independently from dense runtime IDs. Retain all condensed
+sample names, mutation alternatives, chromosome/reference information, and
+weights in the ingest representation. larch2 currently projects away some of
+these fields; make any equivalent compatibility projection explicit. Unknown
+protobuf extensions can be skipped without claiming byte-for-byte archival
+roundtripping.
+
+## 2. Add UShER import and bounded input processing
+
+Implement Newick topology and preorder mutation association for UShER input.
+Use iterative traversal where depth could exhaust the call stack and a direct
+name index for condensed-sample expansion.
+
+Preserve the actual DAG semantics:
+
+- a parent's clades are simultaneous child groups; edges within a clade are
+  alternative choices;
+- alternatives within a clade reach the same leaf set;
+- condensed UShER samples expand with the correct separate clade memberships;
+- sample identity is distinct from sequence identity; and
+- reference state, mutations, ambiguity, edge weights, and root conventions
+  have documented meanings.
+
+Support bounded decompression and complete-record batches. Seekable inputs
+may use multiple scans; non-seekable or compressed inputs may spool to temporary
+block storage when planning needs a later pass. Account for that disk usage
+and I/O. Bound queues and individual record sizes as well as buffer sizes.
+
+Distinguish bounded importer overhead from bounded total graph memory: this
+first implementation may still retain the final graph in RAM. Larger-than-RAM
+graph and merge operations are a later explicit capability.
+
+The first milestone is complete when both importers produce validated MADAGs,
+support planned/limited importer resources, and report complete load time and
+peak memory against larch2 on the same inputs.
+
+## 3. Develop useful MADAG and MergeDAG storage
+
+Build stable node/edge handles, chunk traversal, append/growth, and explicit
+reclamation around real graph operations. Separate immutable loaded payloads
+from mutable adjacency or merge additions where that simplifies ownership.
+
+Start mutation payloads with compact ordered sequences. Intern sample strings
+in owned byte slabs and use IDs for repeated labels. Evaluate shared compact
+genomes and leaf-set representations to reduce repeated expansion and copying.
+Any content hash is an index accelerator: resolve collisions through exact
+equality before deduplicating scientific data.
+
+Implement incremental merging with explicit canonicalization of compact
+genomes, leaf identities, clades, node labels, and edge labels. Match documented
+larch2 behavior, including the minimum stored weight for duplicate merged
+edges, while retaining source information needed for other policies.
+
+Use independent worker-owned regions and container shards first. Parallelize
+coarse batches and partitionable merge work; measure the serial reconciliation
+cost. Shared lock-free CDRA is a separate follow-up if this workload establishes
+that shared allocator mutation is necessary.
+
+Compare the same graph operations and payloads with chain and CDRA storage.
+Retain both when their useful workload ranges differ. Watch per-arena limits
+and metadata costs; use global 64-bit IDs with bounded shards rather than
+assuming a default allocator arena can hold every dataset.
+
+## 4. Introduce an appendable block-based dagbin
+
+Write a small format specification alongside the first implementation. Begin
+with uncompressed blocks and reserve explicit codec/version identifiers.
+
+Each independent block should identify its type, version, logical ID range,
+record count, encoded/decoded lengths, and checksum. Use defined byte order,
+fixed-width envelope fields, and checked offsets. Variable-length payloads
+need explicit boundaries, such as offset tables and dictionaries.
+
+Preserve logical relationships, including parent/child endpoints and clade
+membership. Permit parallel encoding/decoding with private worker buffers and
+deterministic offset assignment/publication. Disk block sizes need not equal
+allocator leaf sizes, and files must not serialize pointers or allocator
+metadata.
+
+Provide sequential block consumption plus a seekable ID/range directory.
+Append immutable blocks and publish a commit footer/checkpoint only when its
+referenced data is complete. Readers should retain access to the previous
+committed snapshot when an append is interrupted. Appending edges to existing
+nodes must update the logical adjacency through explicit additions/deltas;
+concatenating unrelated input IDs is not a merge protocol.
+
+Test write/read equivalence, multiple appends, forward references where
+supported, missing references, corrupt lengths/checksums, truncated tails, and
+reopening the last committed snapshot. Use stable identities and graph
+relationships in comparisons; the old dagbin comparator's counts and payload
+collections do not prove topology equality.
+
+## 5. Extend to partial caching and datasets larger than RAM
+
+Add exact on-disk lookup for graph records and content-deduplication keys.
+Budget directory/index memory as well as cached payloads. Merge algorithms
+must avoid requiring every compact genome, transitive leaf set, or hash table
+to be expanded in memory simultaneously. Measure external sorting/partitioning
+or shared representations as the actual access patterns require.
+
+Expose permanent logical handles and explicit cache pins/read guards. Resident
+addresses remain valid while pinned; eviction requires releasing those pins.
+A bounded cache cannot promise permanent raw pointers to every graph record.
+
+Start dense node/edge lookup with direct ID/range indexes. Add Bloom filters
+where content membership or deduplication creates enough absent-key probes to
+justify them:
+
+- a filter over stored keys can reject a definitely absent key;
+- a positive filter result still requires exact lookup and equality;
+- a filter over previous misses cannot prove absence merely because it reports
+  a hit; and
+- an exact negative cache must be associated with the snapshot/generation in
+  which the absence was established.
+
+The proposed positive/negative filter sandwich is an optimization around
+authoritative lookup, never a source of approximate graph identity. Measure
+hit rates, false-positive I/O, cache churn, pin pressure, and index/filter bytes
+before adding more layers. The
+[RocksDB filter description](https://github.com/facebook/rocksdb/wiki/RocksDB-Bloom-Filter)
+provides a useful reference for these membership semantics; it is not a
+proposed dependency.
+
+## Verification and application measurements
+
+Use larch2 as an independent reference executable and existing fixtures as
+starting oracles. Its hosted C++ implementation does not need to be linked
+into the libogi-based core. Differential checks must account for intentional
+source-field preservation and unspecified internal ID order.
+
+Check topology, clade alternatives, sample identities, reconstructed sequences,
+mutation/weight semantics, and small-graph tree counts. Validate exact equality
+on bounded fixtures; fingerprints are useful diagnostics, not the sole proof.
+Include malformed wire data and graph invariants in focused tests.
+
+Measure scanning, decompression, materialization, genome reconstruction, and
+merging separately, alongside complete end-to-end wall time. Report peak RSS,
+live/reserved/planned bytes, metadata and directory bytes, scratch/queue limits,
+copied bytes, and thread scaling. Later add read/write amplification and cache
+metrics. Keep input identity, build settings, worker count, and warm/cold cache
+conditions with results.
+
+Existing fixtures establish correctness, not extreme-scale performance. Add
+synthetic skewed-degree, deep-lineage, fragmented, repeated-label, and
+mutation-heavy cases, then validate on genuine large datasets. Test deliberate
+memory limits and graceful exhaustion. Do not introduce tiny percentage-win
+gates or prepared-host requirements for ordinary development decisions.
+
+## Upstreaming and scope
+
+Develop interning, string operations, bulk maps/sets, segmented storage,
+buffer ownership, and executor improvements in ogi-phylo when demanded by its
+callers. Reuse existing libogi components where possible. Promote a generic
+component upstream after its resource/lifetime contract, tests, dependency
+closure, and application benefit are clear; remove duplicated implementations
+after the application adopts the upstream version.
+
+The initial campaign covers the build, minimal MADAG, both protobuf importers,
+semantic checks, and application measurements in sections 1 and 2. Subsequent
+campaigns implement merging, dagbin, and partial caching in that order, using
+the findings to refine details. A full optimizer port, universal chain
+replacement, shared lock-free allocation, format permanence, and production
+release qualification are not prerequisites for that first campaign.
+
+Success means a correct and useful application, measured improvements in work
+or resource use where they exist, and clearly documented tradeoffs where they
+do not. It does not require every workload to favor CDRA.
