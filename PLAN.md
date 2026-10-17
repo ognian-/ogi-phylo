@@ -13,6 +13,9 @@ The native 20B/scalable-validation/multifurcating-SPR campaign from `bb03025`
 is complete, with implementation measured at `cff2878`. It delivers full-tree
 SPR variants and exact large MergeDAG validation, not just subset results.
 See the fourth campaign in RESULTS.md for retained evidence and next frontier.
+The fifth campaign is active from `be1249e`: planned multiway leaf-set
+construction and initialization-time SPR inventory planning, with exact
+baseline/current comparisons on the same full 20B workload.
 
 Date: 2026-10-17.
 
@@ -262,6 +265,95 @@ profiles pass. Contracts/results and coherent commits close this campaign.
 Scoring/Fitch/ML, SPR on reticulate DAGs, general deletion/GC, fragment/delta merge,
 parallelism/sharding, broad upstreaming, dagbin/out-of-core and release work stay
 separate. Batch set construction follows only if this workload motivates it.
+
+### Active campaign: planned multiway leaf sets and SPR inventory
+
+Start from `be1249e`. The full 20B path stores 7,361,043 merge-owned set
+branches and constructs 7,392,434 temporary validation branches; whole-graph
+merge/snapshot/validation work dominates local edits. The existing pairwise
+fold retains immutable intermediate versions at high fanout. This campaign
+targets that construction work, plus the avoidable first-edit ID-buffer copy,
+without changing graph identity, scientific projection or SPR semantics.
+
+1. Add an explicit planned, budgeted multiway union beside the binary API.
+   Borrow same-owner operand handles and reuse a caller-owned workspace.
+   Partition all roots by Patricia prefixes, reuse unchanged subtrees and
+   intern completed result branches rather than successive fold versions.
+   A straightforward bound is 64 root-ID slots per operand, from the 63-bit
+   rank universe; check all size/capacity arithmetic. Do not flatten descendant
+   members or use hashes as equality proofs. Empty/sole/identical-root cases
+   remain cheap; any shared member across operands reports exact overlap,
+   including equal repeated sets. Preserve canonical roots, stable old handles
+   and unchanged output/overlap on failure; document any retained unpublished
+   branches. `UINT64_MAX` remains a valid singleton handle, not a sentinel.
+2. Integrate one multiway call per parent in MergeDAG construction and general
+   DAG validation. Check alternatives for equality first and pass exactly one
+   operand per distinct clade, not every alternative edge. Plan/reuse workspace
+   across the stage and release it afterward. Preserve lexical sample ranks in
+   merging versus runtime-leaf ranks in validation, partition ordering,
+   same-universe policy and failure contracts. Verified trees must still avoid
+   descendant-set construction and its workspace. Keep the dense oracle and
+   binary primitive for independent tests and useful small-operand fast paths.
+3. Give working-tree initialization an optional additional-slot capacity plan.
+   Reserve both live-ID and inverse buffers before filling them, using checked
+   `base nodes + planned appended slots`; the CLI knows the requested accepted
+   move count. Binary suppression still appends a graft ID, and failed staged
+   edits can consume extra slots. Zero/insufficient plans retain safe growth
+   and retry behavior. This plans metadata capacity, not allocation-free edits
+   or unbounded tombstone retention. Preserve record addresses and seeded
+   accepted traces/snapshots exactly.
+4. Make the effects observable: distinguish multiway calls/operands/descriptor
+   visits, newly retained branches and planned/peak workspace from existing
+   binary-union counters. Expose merge/set-index and existing snapshot work in
+   the SPR report; add dedicated inventory growth/copy counters so savings are
+   not inferred solely from the aggregate copy counter. Budget all scratch and
+   keep index/backing/owned/RSS/VA meanings distinct. Preserve the default
+   no-hosted-C++ core and optional C-zlib boundary.
+5. Test against independent flat-set oracles, not just the old union routine:
+   empties, permutations, repeated inputs, nonadjacent overlaps, extreme ranks
+   and depth, output aliasing, forced collisions, both backings, exhaustion,
+   retry, old-handle/source lifetimes and complete cleanup. In fresh stores,
+   union of n distinct singletons should retain exactly n-1 branches; an
+   already interned canonical result should add none. Test reusable prefix
+   blocks and high-fanout equal alternatives, dense/new validator equivalence,
+   invalid overlaps/alternatives, addition-order invariance and actual larch2
+   merged-DAG comparisons. Planned/unplanned SPR must produce identical traces
+   and owned snapshots, including insufficient hints and staged failures.
+   Run Release, Debug, no-zlib, ASan, fail-fast UBSan and relevant TSan suites.
+6. Freeze `be1249e` in a separate baseline worktree and extend the existing SPR
+   harness minimally to interleave baseline/current runs. Preserve campaign4
+   results, native conversions, inventories and proof exports. Freshly verify
+   scientific inventories, replay every emitted whole-tree variant, and require
+   exact before/after move-log and native-output equivalence; full checks must
+   not require giant text dumps or weaken to counts/digests. Retain bounded
+   actual-larch2 comparisons on the real 9,984-sample clade. Use the 996-sample
+   clade for additional correctness, plus existing high-fanout and low-fanout
+   controls to attribute construction effects.
+
+Full-scale acceptance repeats the unchanged seed-1979 20B workload: 16 accepted
+moves, snapshots/topology checks every 8, original plus two variants, shared
+genomes on chain and CDRA. It must still retain all 588,825 samples and produce
+the equivalent 772,948-node/799,262-edge DAG. Retain modest paired observations
+(normally one warmup and three alternating-order measured rounds), raw phases,
+structural work, memory/copying, failed attempts and source/build/compiler/
+binary/input identities in fresh `results/campaign5-*` artifacts. Do not compare
+only historical timing medians or impose host/percentage-win gates.
+
+Success requires exact unchanged results/contracts, fewer unnecessary retained
+branches on the targeted high-fanout workloads, elimination of planned initial
+inventory growth/copying, and honest full-20B time/memory evidence. Investigate
+material real-workload regressions and retain/select the binary path where
+appropriate; a structural improvement need not win every elapsed-time row.
+Finish README/PLAN/RESULTS, independent evidence review, coherent commits and
+a clean worktree before completing the goal.
+
+Root owns integration, SPR planning/CLI metrics, baseline/measurement plumbing
+and acceptance. Delegate disjoint primitive/tests, consumer/regression, and
+independent oracle/evidence workstreams after agreeing the workspace interface.
+Reuse existing libogi primitives; broad upstreaming is not required. Keep
+scoring/Fitch/ML, reticulate-DAG SPR, fragment/delta merging, general GC,
+parallel reconciliation/sharding, dagbin/out-of-core/Bloom caching, allocator
+replacement and release qualification outside this campaign.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
