@@ -248,11 +248,44 @@ The resulting graph still receives normal structural validation and independent
 owned genome reconstruction. `--validate` remains optional on ordinary merge
 snapshots and now uses the scalable exact validator.
 
+## Preparing the real 20B workload
+
+The optional hosted converter loads the original MAT with larch2 and saves plain
+native protobuf directly. It does **not** use a utility's implicit one-input
+merge, trim or binarization. Preparation is separate from timed application work:
+
+```sh
+python3 tools/convert_20b.py \
+  --converter build/ogi_phylo_convert_reference \
+  --verifier build/ogi_phylo_verify_native \
+  --input /home/ogi-agent/matsen/larch/data/20B/20B_start_tree_no_ancestral.pb.gz \
+  --reference /home/ogi-agent/matsen/larch/data/20B/ref_seq_noancestral.txt.gz \
+  --directory build/workloads/campaign4 --prefix 20b \
+  --manifest results/campaign4-convert-20b.json
+```
+
+Use fresh output/manifest paths. Original inputs are never overwritten. The
+driver retains hashes, source/build/binary identities, resource caps and native
+process measurements. The independently loaded larch2 graph also produces a
+streamed binary inventory; the strict verifier compares every mapped node,
+sample, genome entry, edge endpoint/clade, weight bit and projected mutation,
+not just hashes or totals. This is the existing first-allele scientific
+projection, not an archival MAT conversion: MAT-only annotations, condensed
+groups, original numbering/Newick and mutation `ref_nuc` are not preserved by
+the reference native saver.
+
+`--subtree-leaves N` explicitly chooses the largest complete existing clade at
+or below that cap (source-index tie break), retaining original ancestral states
+and adding a reference-to-subtree-root anchor. It is a derivative benchmark,
+not a replacement for full-data acceptance. The 20B dataset has 588,825 samples;
+its name does not mean twenty billion records.
+
 ## Exploratory tree SPR
 
 ```sh
 mkdir -p build/spr-run
 build/ogi-phylo --format native --genomes shared \
+  --memory-bytes 8589934592 \
   --spr-moves 10 --spr-seed 1979 --spr-attempts 1000 \
   --spr-snapshot-every 5 --spr-validate-every 1 --spr-merge \
   --spr-move-log build/spr-run/moves.tsv \
@@ -296,7 +329,8 @@ new clade annotations inferred for the changed topology.
 
 `--spr-seed` defaults to 1979. `--spr-attempts` bounds proposals per accepted
 move (default 1000); proposals sample the current live-ID inventory and reject
-invalid source/destination pairs without selecting tombstones. Rejected proposals advance the RNG. Exhausting
+invalid source/destination pairs without selecting tombstones. Rejected
+proposals advance the RNG. Exhausting
 the bound reports an error without applying that step. Zero moves are allowed
 for a validate/snapshot-only run.
 
@@ -308,6 +342,10 @@ verification against the working owner and full semantic validation of its
 mutation transitions. `--spr-merge` incrementally adds the original graph and
 each emitted variant to a MergeDAG, then validates the final merged snapshot.
 These are exploratory random topology variants, not a scored SPR search.
+The 8 GiB owned-memory cap above leaves headroom for the full 20B pipeline; it
+is not a required allocation or an RSS ceiling. CDRA's four simultaneous owners
+can reserve 16 GiB of virtual address space even when resident/owned storage is
+much smaller. Keep any external address-space cap above that reservation.
 
 Snapshots own all their graph storage and may outlive both base and working
 owner. Their dense IDs differ from working IDs; node/edge `source_id` records

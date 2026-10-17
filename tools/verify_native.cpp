@@ -70,6 +70,10 @@ bool verify(const graph& g, inventory_reader& reader, uint64_t& genome_entries,
   uint8_t magic[8]; uint64_t nodes{}, edges{}, reference_bytes{};
   if (!reader.read(magic, sizeof(magic), err)) return false;
   if (memcmp(magic, "OGISCI01", 8)) return fail(err, errc::unsupported, 0, "unknown scientific inventory version");
+  // OGISCI01 comes from larch2 save_proto_dag, which leaves reference_id
+  // empty. Version 1 therefore has a known-empty ID contract, not an
+  // unspecified ID that could silently differ from the independent source.
+  if (g.reference_id.size) return fail(err, errc::invalid_graph, 0, "scientific inventory requires empty reference ID");
   if (!reader.u64(nodes, err) || !reader.u64(edges, err) || !reader.u64(reference_bytes, err)) return false;
   if (nodes != g.nodes.size() || edges != g.edges.size()) return fail(err, errc::invalid_graph, reader.position(), "scientific node/edge counts differ");
   if (!reader.text(g, g.reference_sequence, reference_bytes, err)) return false;
@@ -235,7 +239,8 @@ bool replay(const graph& base, const graph& candidate, const char* log_path,
     }
   }
   if (live != candidate.nodes.size() || !live || live - 1 != candidate.edges.size() || candidate.root != remap[size_t(base.root)] ||
-      !same_text(base, base.reference_sequence, candidate, candidate.reference_sequence))
+      !same_text(base, base.reference_sequence, candidate, candidate.reference_sequence) ||
+      !same_text(base, base.reference_id, candidate, candidate.reference_id))
     return fail(err, errc::invalid_graph, step_limit, "SPR replay final reference/topology counts differ");
   auto reference_base = [&](int32_t position) {
     auto byte = base.strings[base.reference_sequence.offset + uint64_t(position - 1)];

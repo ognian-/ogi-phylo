@@ -21,7 +21,7 @@ bool fixture(graph& g, const load_options& options, error& err) {
   if (!g.initialize(plan, options, err)) return false;
   const char text[] = "ACGTabcdefclade";
   for (uint64_t i = 0; i < 15; ++i) g.strings[i] = uint8_t(text[i]);
-  g.reference_sequence = {0,4}; g.annotations[0] = {10,5};
+  g.reference_sequence = {0,4}; g.reference_id = {10,5}; g.annotations[0] = {10,5};
   g.nodes[3].annotations_begin = 0; g.nodes[3].annotation_count = 1;
   uint64_t mutations = 0, clades[10]{};
   for (uint64_t i = 0; i < 10; ++i) {
@@ -125,6 +125,15 @@ void matrix(storage_backend backend, genome_mode mode, bool collisions) {
       if (i % 23 == 0) {
         CHECK(tree.validate(err)); graph snapshot{}; CHECK(tree.snapshot(snapshot,options,err));
         CHECK(tree.verify_snapshot(snapshot,err)); CHECK(validate_semantics(snapshot,options,err));
+        if (!i) {
+          const auto saved_root = snapshot.root;
+          snapshot.root = snapshot.nodes.size(); CHECK(!tree.verify_snapshot(snapshot,err));
+          snapshot.root = (saved_root+1)%snapshot.nodes.size(); CHECK(!tree.verify_snapshot(snapshot,err));
+          snapshot.root = saved_root;
+          const auto saved_id = snapshot.reference_id;
+          snapshot.reference_id = {0,5}; CHECK(!tree.verify_snapshot(snapshot,err));
+          snapshot.reference_id = saved_id; CHECK(tree.verify_snapshot(snapshot,err));
+        }
         if (snapshot.edges.size()) {
           auto saved = snapshot.edges[0].weight; snapshot.edges[0].weight = 42;
           CHECK(!tree.verify_snapshot(snapshot,err)); snapshot.edges[0].weight = saved;
@@ -236,10 +245,10 @@ void exhausted_sampler() {
 void identities() {
   const uint8_t a[]{'a'}, a_zero[]{'a',0}, a_zero_b[]{'a',0,'b'}, unicode[]{0xc3,0xa9};
   const byte_view names[]{{a,1},{a_zero,2},{a_zero_b,3},{unicode,2}};
-  for (unsigned variant=0;variant<3;++variant) {
+  for (unsigned collisions=0;collisions<2;++collisions) for (unsigned variant=0;variant<3;++variant) {
     memory_budget memory{uint64_t{8}<<20};
     {
-      load_options options{.memory=&memory}; error err{}; graph base{};
+      load_options options{.memory=&memory,.force_hash_collisions=collisions!=0}; error err{}; graph base{};
       graph_plan plan{.nodes=6,.edges=5,.strings=9,.samples=4};
       CHECK(base.initialize(plan,options,err)); base.strings[0]='A';base.reference_sequence={0,1};
       base.edges[0]={.parent=0,.child=1};uint64_t offset=1;

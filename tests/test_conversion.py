@@ -147,6 +147,10 @@ class Conversion(unittest.TestCase):
         bad = self.directory / "bad-sample.pb"
         bad.write_bytes(encoded.replace(b"\x12\x01A", b"\x12\x01Z", 1))
         self.verify(bad, inventory, okay=False)
+        bad_reference = self.directory / "bad-reference-id.pb"
+        bad_reference.write_bytes(encoded + text(3, "unexpected-reference"))
+        failure = self.verify(bad_reference, inventory, okay=False)
+        self.assertIn("reference ID", failure.stderr)
         previous = native.read_bytes()
         _, _, process = self.convert("sample-corrupt", okay=False)
         self.assertIn("exclusively", process.stderr)

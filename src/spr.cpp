@@ -35,7 +35,7 @@ text_ref sample_name(const graph& g, uint64_t id) noexcept {
   const auto& n = g.nodes[id];
   return n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
 }
-bool unique_samples(const graph& g, memory_budget& memory, error& err) noexcept {
+bool unique_samples(const graph& g, memory_budget& memory, bool force_collisions, error& err) noexcept {
   uint64_t leaves = 0;
   for (uint64_t i = 0; i < g.nodes.size(); ++i) leaves += g.nodes[i].kind == node_kind::leaf;
   if (leaves > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "SPR sample index overflow");
@@ -51,6 +51,7 @@ bool unique_samples(const graph& g, memory_budget& memory, error& err) noexcept 
     if (!text.size) return fail(err, errc::unsupported, i, "SPR requires nonempty explicit sample names; CG-derived fallback is not used");
     uint64_t hash = 0xcbf29ce484222325ULL;
     for (uint64_t j = 0; j < text.size; ++j) hash = (hash ^ g.strings[text.offset+j]) * 0x100000001b3ULL;
+    if (force_collisions) hash = 0;
     size_t slot = size_t(hash) & (capacity-1);
     while (index[slot]) {
       if (same_text(g,text,g,sample_name(g,index[slot]-1)))
@@ -138,7 +139,7 @@ bool working_tree::initialize(const graph& base, const load_options& options, er
     return fail(err, errc::resource_limit, 0, "SPR source exceeds graph limits");
   for (uint64_t i = 0; i < base.edges.size(); ++i)
     if (!finite(base.edges[i].weight)) return fail(err, errc::invalid_graph, i, "SPR requires finite edge weights");
-  if (!unique_samples(base,*options.memory,err)) return false;
+  if (!unique_samples(base,*options.memory,options.force_hash_collisions,err)) return false;
   memory_ = options.memory;
   auto* allocation = memory_->allocate(sizeof(spr_impl), err);
   if (!allocation) return false;
@@ -366,8 +367,10 @@ bool working_tree::verify_snapshot(const graph& candidate, error& err) const noe
   if (!usable() || !candidate.finalized) return fail(err, errc::invalid_graph, 0, "SPR verification requires a finalized snapshot");
   const auto start = clock_ns(); const auto& m = *impl_; const auto& base = m.base;
   if (candidate.nodes.size() != m.live_nodes || candidate.edges.size() != m.live_edges ||
+      candidate.root >= candidate.nodes.size() || candidate.nodes[candidate.root].source_id != int64_t(m.root) ||
+      !same_text(candidate, candidate.reference_id, base, base.reference_id) ||
       !same_text(candidate, candidate.reference_sequence, base, base.reference_sequence))
-    return fail(err, errc::invalid_graph, 0, "SPR snapshot counts or reference differ");
+    return fail(err, errc::invalid_graph, 0, "SPR snapshot counts, root or reference differ");
   buffer<uint8_t> nodes{*memory_, true}, edges{*memory_, true}; buffer<uint64_t> clades{*memory_, true};
   if (!nodes.resize(size_t(m.nodes.size()), err) || !edges.resize(size_t(m.edges.size()), err) ||
       !clades.resize(size_t(m.edges.size()), err)) return false;

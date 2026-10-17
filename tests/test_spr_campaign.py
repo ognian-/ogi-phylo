@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Independent exact SPR replay and actual-larch merge integration evidence."""
+
+import argparse
+import csv
+from io import BytesIO
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from benchmark_spr import emission_steps, files_equal, run_command
+from compare_loaders import compare
+from generate_workloads import reference_sequence, write_native
+from test_conversion import mat_fixture
+from test_merge_campaign import dump, tree_count_and_validate
+
+
+def metrics(stdout):
+    return dict(line.split("\t", 1) for line in stdout.splitlines() if "\t" in line)
+
+
+class SprCampaign(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory(prefix="ogi-phylo-spr-evidence-")
+        cls.directory = Path(cls.temporary.name)
+        cls.native = cls.directory / "base.pb"
+        value = BytesIO()
+        write_native(value, 16, "balanced", reference_sequence(64), 1979)
+        cls.native.write_bytes(value.getvalue())
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temporary.cleanup()
+
+    def run_spr(self, name, storage="chain", genomes="shared", moves=8, every=4, merge=True):
+        prefix = self.directory / name
+        log = self.directory / (name + ".moves.tsv")
+        command = [str(OPTIONS.ogi), "--format", "native", "--storage", storage, "--genomes", genomes,
+            "--spr-moves", str(moves), "--spr-seed", "1979", "--spr-attempts", "1000",
+            "--spr-snapshot-every", str(every), "--spr-validate-every", "2",
+            "--spr-save-prefix", str(prefix), "--spr-move-log", str(log)]
+        if merge:
+            command.append("--spr-merge")
+        process = subprocess.run([*command, str(self.native)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        values = metrics(process.stdout)
+        self.assertEqual(values["spr_moves_accepted"], str(moves))
+        self.assertEqual(values["spr_variants_emitted"], str(len(emission_steps(moves, every))))
+        self.assertEqual(values["semantic_validation"], "pass")
+        self.assertEqual(values["exact_snapshot_verification"], "pass")
+        return prefix, log, values
+
+    def replay(self, log, step, variant, storage="chain", genomes="shared", okay=True):
+        process = subprocess.run([str(OPTIONS.verifier), "--storage", storage, "--genomes", genomes,
+            "--replay-log", str(log), "--replay-step", str(step), str(self.native), str(variant)],
+            capture_output=True, text=True, timeout=60)
+        if okay:
+            self.assertEqual(process.returncode, 0, process.stderr)
+            self.assertEqual(metrics(process.stdout)["verified"], "exact_spr_replay")
+            self.assertEqual(metrics(process.stdout)["replayed_moves"], str(step))
+        else:
+            self.assertNotEqual(process.returncode, 0)
+            self.assertTrue(process.stderr)
+        return process
+
+    def test_every_variant_exact_replay_actual_merge_and_policy_determinism(self):
+        first = None
+        original = self.native.read_bytes()
+        for storage in ("chain", "cdra"):
+            for genomes in ("shared", "copied"):
+                with self.subTest(storage=storage, genomes=genomes):
+                    prefix, log, values = self.run_spr(f"exact-{storage}-{genomes}", storage, genomes)
+                    variants = [Path(f"{prefix}.step-{step}.pb") for step in (4, 8)]
+                    for step, variant in zip((4, 8), variants):
+                        self.replay(log, step, variant, storage, genomes)
+                        graph, _ = dump(OPTIONS.ogi, [variant], merge=False, extra=("--validate",))
+                        self.assertEqual(tree_count_and_validate(graph), 1)
+                    merged = Path(f"{prefix}.merged.pb")
+                    self.assertEqual(values["merge_graphs_added"], "3")
+                    oracle, _ = dump(OPTIONS.larch2, [self.native, *variants])
+                    candidate, _ = dump(OPTIONS.ogi, [merged], merge=False, extra=("--validate",))
+                    compare(candidate, oracle)
+                    self.assertGreater(tree_count_and_validate(candidate), 1)
+                    files = [log, *variants, merged]
+                    if first is None:
+                        first = files
+                    else:
+                        self.assertTrue(all(files_equal(a, b) for a, b in zip(files, first)))
+        self.assertEqual(self.native.read_bytes(), original)
+
+    def test_replay_rejects_wrong_move_history_sample_and_weight(self):
+        prefix, log, _ = self.run_spr("corruption")
+        variant = Path(f"{prefix}.step-8.pb")
+        with log.open() as source:
+            rows = list(csv.reader(source, delimiter="\t"))
+        rows[1][3] = str(int(rows[1][3]) + 1000)
+        bad_log = self.directory / "wrong.moves.tsv"
+        with bad_log.open("w", newline="") as output:
+            csv.writer(output, delimiter="\t", lineterminator="\n").writerows(rows)
+        self.replay(bad_log, 8, variant, okay=False)
+        self.replay(log, 9, variant, okay=False)
+        encoded = variant.read_bytes()
+        for name, old, new in (("sample", b"sample_000000000", b"sample_00000000Z"),
+                               ("reference-id", b"synthetic-reference", b"synthetic-referencZ"),
+                               ("weight", b"\x35\x00\x00\x80\x3f", b"\x35\x00\x00\x00\x40")):
+            self.assertIn(old, encoded)
+            changed = self.directory / f"wrong-{name}.pb"
+            changed.write_bytes(encoded.replace(old, new, 1))
+            self.replay(log, 8, changed, okay=False)
+
+    def test_zero_move_and_final_only_edit_control(self):
+        self.assertEqual(emission_steps(0, 4), [0])
+        self.assertEqual(emission_steps(8, 4), [4, 8])
+        self.assertEqual(emission_steps(9, 4), [4, 8, 9])
+        for moves in (0, 5):
+            prefix, log, values = self.run_spr(f"control-{moves}", moves=moves, every=0, merge=False)
+            self.replay(log, moves, Path(f"{prefix}.step-{moves}.pb"))
+            self.assertFalse(Path(f"{prefix}.merged.pb").exists())
+            self.assertEqual(values["merge_graphs_added"], "0")
+
+    def test_exclusive_logs_and_variant_exports_preserve_previous_bytes(self):
+        prefix, log, _ = self.run_spr("exclusive")
+        old_log, old_variant = log.read_bytes(), Path(f"{prefix}.step-8.pb").read_bytes()
+        process = subprocess.run([str(OPTIONS.ogi), "--format", "native", "--spr-moves", "8",
+            "--spr-seed", "1979", "--spr-move-log", str(log), "--spr-save-prefix", str(prefix), str(self.native)],
+            capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(process.returncode, 0)
+        self.assertEqual(log.read_bytes(), old_log)
+        self.assertEqual(Path(f"{prefix}.step-8.pb").read_bytes(), old_variant)
+
+    def test_harness_retains_exact_proof_raw_observations_and_failure(self):
+        source, reference = self.directory / "source.mat.pb", self.directory / "source.ref"
+        source.write_bytes(mat_fixture())
+        reference.write_text("ACGT")
+        preparation = self.directory / "preparation.json"
+        driver = Path(__file__).resolve().parents[1] / "tools"
+        command = [sys.executable, str(driver / "convert_20b.py"), "--converter", str(OPTIONS.converter),
+            "--verifier", str(OPTIONS.verifier), "--input", str(source), "--reference", str(reference),
+            "--directory", str(self.directory / "prepared"), "--prefix", "small", "--manifest", str(preparation)]
+        process = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        output = self.directory / "observations.tsv"
+        base = [sys.executable, str(driver / "benchmark_spr.py"), "--ogi", str(OPTIONS.ogi),
+            "--verifier", str(OPTIONS.verifier), "--larch2", str(OPTIONS.larch2),
+            "--conversion-manifest", str(preparation), "--storage", "chain", "--genomes", "shared",
+            "--seeds", "1979", "--moves", "0", "--rounds", "1", "--warmups", "1"]
+        native = self.directory / "prepared/small.native.pb"
+        process = subprocess.run([*base, "--evidence-directory", str(self.directory / "proof"),
+            "--output", str(output), str(native)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        manifest = json.loads(Path(str(output) + ".manifest.json").read_text())
+        self.assertEqual(manifest["status"], "complete")
+        self.assertEqual((manifest["timed_rows"], manifest["warmup_rows"]), (1, 1))
+        self.assertEqual(len(manifest["current_source_inventory_verification"]), 1)
+        self.assertEqual(manifest["current_source_inventory_verification"][0]["run"]["metrics"]["verified"], "exact")
+        self.assertIn("independent_larch2_comparison", manifest["prevalidation"][0])
+        records = [json.loads(line) for line in Path(str(output) + ".runs.jsonl").read_text().splitlines()]
+        self.assertEqual(sum(row["phase"] == "warmup" for row in records), 1)
+        self.assertEqual(sum(row["phase"] == "measured" for row in records), 1)
+        measured, = [row for row in records if row["phase"] == "measured"]
+        self.assertEqual((measured["round"], measured["order"]), (1, 1))
+        with output.open() as source:
+            row, = list(csv.DictReader(source, delimiter="\t"))
+        self.assertGreater(float(row["process_wall_seconds"]), 0)
+        self.assertGreater(int(row["peak_rss_kib"]), 0)
+        self.assertIn("spr_edit_seconds", row)
+        failed = self.directory / "failed.tsv"
+        process = subprocess.run([*base, "--memory-bytes", "1024", "--evidence-directory", str(self.directory / "failed-proof"),
+            "--output", str(failed), str(native)], capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(process.returncode, 0)
+        failure = json.loads(Path(str(failed) + ".failure.json").read_text())
+        self.assertEqual(failure["status"], "failed")
+        raw = [json.loads(line) for line in Path(str(failed) + ".runs.jsonl").read_text().splitlines()]
+        self.assertEqual(len(raw), 1)
+        self.assertNotEqual(raw[0]["returncode"], 0)
+        self.assertFalse(failed.exists())
+        full_base = base.copy()
+        index = full_base.index("--larch2")
+        del full_base[index:index + 2]
+        full = self.directory / "explicit-full-control.tsv"
+        process = subprocess.run([*full_base, "--full-scale", "--no-merge",
+            "--evidence-directory", str(self.directory / "full-control-proof"),
+            "--output", str(full), str(native)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        checked = json.loads(Path(str(full) + ".manifest.json").read_text())
+        self.assertTrue(checked["full_scale"])
+        self.assertFalse(checked["merge"])
+        self.assertNotIn("independent_larch2_comparison", checked["prevalidation"][0])
+        self.assertIn("independent full-size", checked["not_claimed"])
+        missing = run_command(["unused"], self.directory / "no-such-launcher", 1, 32 << 30)
+        self.assertEqual(missing["returncode"], 127)
+        self.assertTrue(missing["startup_error"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--ogi", type=Path, required=True)
+    parser.add_argument("--verifier", type=Path, required=True)
+    parser.add_argument("--converter", type=Path, required=True)
+    parser.add_argument("--larch2", type=Path, required=True)
+    OPTIONS, remaining = parser.parse_known_args()
+    OPTIONS.ogi, OPTIONS.verifier = OPTIONS.ogi.resolve(), OPTIONS.verifier.resolve()
+    OPTIONS.converter, OPTIONS.larch2 = OPTIONS.converter.resolve(), OPTIONS.larch2.resolve()
+    unittest.main(argv=[sys.argv[0], *remaining])

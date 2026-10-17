@@ -104,5 +104,9 @@ if(BUILD_TESTING)
       --converter "$<TARGET_FILE:ogi_phylo_convert_reference>" --verifier "$<TARGET_FILE:ogi_phylo_verify_native>"
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>")
     set_tests_properties(test_conversion PROPERTIES TIMEOUT 180)
+    add_test(NAME test_spr_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_spr_campaign.py"
+      --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_native>"
+      --converter "$<TARGET_FILE:ogi_phylo_convert_reference>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>")
+    set_tests_properties(test_spr_campaign PROPERTIES TIMEOUT 180)
   endif()
 endif()
