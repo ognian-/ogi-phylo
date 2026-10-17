@@ -116,6 +116,10 @@ void merge_roundtrip(storage_backend backend, genome_mode mode, bool collisions)
     CHECK(forward.metrics.snapshot_genome_key_selected_keys == 0 && forward.metrics.snapshot_genome_key_comparisons == 0);
     CHECK(forward.metrics.snapshot_partition_key_selected_keys == 0 && forward.metrics.snapshot_partition_key_comparisons == 0);
     CHECK(forward.metrics.snapshot_genome_cached_comparisons == 0 && forward.metrics.snapshot_key_plan_bytes == 2 * sizeof(uint64_t));
+    CHECK(forward.metrics.snapshot_sort_calls == 1 && forward.metrics.snapshot_sort_passes == 1 &&
+          forward.metrics.snapshot_sort_comparisons == 1);
+    CHECK(forward.metrics.snapshot_sort_primary_writes == 2 && forward.metrics.snapshot_sort_auxiliary_writes == 2 &&
+          forward.metrics.snapshot_sort_copyback_writes == 2 && forward.metrics.snapshot_sort_workspace_bytes == 2 * sizeof(uint64_t));
     CHECK(forward.add(b, err)); CHECK(forward.add(a, err));
     CHECK(reverse.add(b, err)); CHECK(reverse.add(a, err));
     graph x{}, y{}, repeated{};

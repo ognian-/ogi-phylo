@@ -3,7 +3,9 @@
 
 import argparse
 from collections import Counter
-from io import BytesIO
+from contextlib import redirect_stderr
+import csv
+from io import BytesIO, StringIO
 import json
 import math
 from pathlib import Path
@@ -12,10 +14,13 @@ import struct
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import benchmark_frontier
 from compare_loaders import Graph, compare
 from generate_workloads import integer, message, reference_sequence, text, varint, write_campaign_native
 from generate_snapshot_keys import sample_names, tied_fixture
@@ -75,6 +80,71 @@ class FrontierCampaign(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.temporary.cleanup()
+
+    def test_harness_rechecks_acquisition_identities_and_retains_exclusive_evidence(self):
+        for mutation in (None, "executable", "input", "reference"):
+            with self.subTest(mutation=mutation):
+                directory = self.directory / f"harness-{mutation}"
+                directory.mkdir()
+                baseline, current, runner, source, reference = [directory / name for name in
+                    ("baseline", "current", "runner", "input.pb", "reference.txt")]
+                for path in (baseline, current, runner, source, reference):
+                    path.write_bytes(f"initial {path.name}\n".encode())
+                original = {path: benchmark_frontier.file_sha256(path)
+                            for path in (baseline, current, runner, source, reference)}
+                output = directory / "measurement.tsv"
+                manifest = Path(str(output) + ".manifest.json")
+                raw = Path(str(output) + ".runs.jsonl")
+                failure = Path(str(output) + ".failure.json")
+                arguments = ["benchmark_frontier.py", "--baseline", str(baseline), "--current", str(current),
+                    "--runner", str(runner), "--baseline-source", str(directory), "--current-source", str(directory),
+                    "--format", "native", "--storage", "chain", "--genomes", "shared", "--workers", "1",
+                    "--rounds", "1", "--warmups", "1", "--reference", str(reference),
+                    "--output", str(output), str(source)]
+                calls = []
+
+                def measure(command, helper):
+                    calls.append(command)
+                    if len(calls) == 1 and mutation:
+                        target = {"executable": current, "input": source, "reference": reference}[mutation]
+                        target.write_bytes(target.read_bytes() + b"changed\n")
+                    metrics = {"nodes": "2", "edges": "1", "total_seconds": "0.1"}
+                    if command[0] == str(current):
+                        metrics["snapshot_sort_primary_writes"] = "7"
+                    return 0.1, SimpleNamespace(ru_maxrss=42, ru_utime=0.05, ru_stime=0.01), metrics
+
+                with patch.object(sys, "argv", arguments), \
+                     patch.object(benchmark_frontier, "graph_dump", return_value=(object(), b"canonical\n")), \
+                     patch.object(benchmark_frontier, "compare", side_effect=lambda *_: {"exact": True}), \
+                     patch.object(benchmark_frontier, "source_identity", return_value={"commit": "mock"}), \
+                     patch.object(benchmark_frontier, "build_identity", return_value={}), \
+                     patch.object(benchmark_frontier, "measure", side_effect=measure), redirect_stderr(StringIO()):
+                    self.assertEqual(benchmark_frontier.main(), int(mutation is not None))
+                    self.assertEqual(len(calls), 4)
+                    self.assertTrue(manifest.is_file())
+                    observations = [json.loads(line) for line in raw.read_text().splitlines()]
+                    self.assertEqual([row["phase"] for row in observations], ["warmup"] * 2 + ["measured"] * 2)
+                    recorded = json.loads(manifest.read_text())
+                    self.assertEqual(recorded["input_identities"][0]["sha256"], original[source])
+                    self.assertEqual(recorded["reference"]["sha256"], original[reference])
+                    self.assertEqual(recorded["executables"][str(current)]["sha256"], original[current])
+                    if mutation:
+                        self.assertFalse(output.exists())
+                        rejected = json.loads(failure.read_text())
+                        category = "executable" if mutation == "executable" else "input"
+                        self.assertIn(f"an {category} changed during acquisition", rejected["error"])
+                        self.assertEqual(rejected["input_identities"], recorded["input_identities"])
+                        self.assertEqual(rejected["reference"], recorded["reference"])
+                    else:
+                        self.assertFalse(failure.exists())
+                        with output.open(newline="") as stream:
+                            rows = list(csv.DictReader(stream, delimiter="\t"))
+                        self.assertEqual(len(rows), 2)
+                        self.assertEqual([row["snapshot_sort_primary_writes"] for row in rows], ["", "7"])
+                    retained = {path: path.read_bytes() for path in (output, manifest, raw, failure) if path.exists()}
+                    self.assertEqual(benchmark_frontier.main(), 1)
+                    self.assertEqual(len(calls), 4)
+                    self.assertEqual({path: path.read_bytes() for path in retained}, retained)
 
     def test_lexical_sample_clades_ignore_source_ids_clades_and_addition_order(self):
         paths = []

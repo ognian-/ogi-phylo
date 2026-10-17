@@ -50,6 +50,11 @@ struct merge_metrics {
   uint64_t snapshot_partition_key_candidate_keys{}, snapshot_partition_key_candidate_references{}, snapshot_partition_key_coverage_rejections{};
   uint64_t snapshot_partition_key_selected_keys{}, snapshot_partition_key_selected_references{}, snapshot_partition_key_comparisons{};
   uint64_t snapshot_key_plan_bytes{}, snapshot_clade_searches{}, snapshot_clade_probes{};
+  // Sort work includes attempted calls. Primary writes include copyback;
+  // workspace is the maximum reused payload, not an additional allocation.
+  uint64_t snapshot_sort_calls{}, snapshot_sort_passes{}, snapshot_sort_comparisons{};
+  uint64_t snapshot_sort_primary_writes{}, snapshot_sort_auxiliary_writes{}, snapshot_sort_copyback_writes{};
+  uint64_t snapshot_sort_workspace_bytes{};
   uint64_t snapshot_mutation_count_edges{}, snapshot_mutation_write_edges{}, snapshot_mutation_count{}, snapshot_mutation_write{};
   genome_work snapshot_key_work{}, snapshot_order_work{}, snapshot_mutation_count_work{}, snapshot_mutation_write_work{};
 };

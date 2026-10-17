@@ -32,6 +32,13 @@ inline void report_snapshot_metrics(FILE* out, const merge_metrics& m) noexcept 
   seconds("snapshot_mutation_write_seconds", m.snapshot_mutation_write_ns);
   integer("snapshot_leaf_placements", m.snapshot_leaf_placements);
   integer("snapshot_internal_nodes", m.snapshot_internal_nodes);
+  integer("snapshot_sort_calls", m.snapshot_sort_calls);
+  integer("snapshot_sort_passes", m.snapshot_sort_passes);
+  integer("snapshot_sort_comparisons", m.snapshot_sort_comparisons);
+  integer("snapshot_sort_primary_writes", m.snapshot_sort_primary_writes);
+  integer("snapshot_sort_auxiliary_writes", m.snapshot_sort_auxiliary_writes);
+  integer("snapshot_sort_copyback_writes", m.snapshot_sort_copyback_writes);
+  integer("snapshot_sort_workspace_bytes", m.snapshot_sort_workspace_bytes);
   integer("snapshot_genome_identity_comparisons", m.snapshot_genome_identity_comparisons);
   integer("snapshot_genome_cached_comparisons", m.snapshot_genome_cached_comparisons);
   integer("snapshot_genome_direct_comparisons", m.snapshot_genome_direct_comparisons);

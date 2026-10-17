@@ -1,6 +1,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/leaf_set.hpp>
 #include "snapshot_keys.hpp"
+#include "snapshot_order.hpp"
 #include <stdio.h>
 
 namespace ogi_phylo {
@@ -644,9 +645,9 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     return invalid("snapshot destination must be a fresh graph");
   auto& m = *impl_;
   snapshot_account account{metrics, m.leaf_storage, result};
-  bool valid_order = true;
   buffer<uint64_t> order{*options.memory, true}, remap{*options.memory, true};
   buffer<uint64_t> genome_ranks{*options.memory, true}, partition_ranks{*options.memory, true};
+  buffer<uint64_t> sort_workspace{*options.memory, true};
   buffer<snapshot_edge> active{*options.memory, true};
   buffer<uint8_t> has_parent{*options.memory, true};
   uint64_t internal_count{}, sample_count{}, base_plan_bytes{};
@@ -763,24 +764,34 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       genome_ranks = buffer<uint64_t>{*options.memory, true};
       accumulate(metrics.snapshot_partition_key_references, internal_count);
     }
+    // Rank outputs own their storage; references are no longer borrowed after
+    // both builders return. Reuse these exact ID slots without a new allocation.
+    if (internal_count > 1) sort_workspace = static_cast<buffer<uint64_t>&&>(refs);
   }
   {
     snapshot_timer timer{metrics.snapshot_order_ns};
-    if (internal_count > 1) heap_sort(order.data() + 1, size_t(internal_count), [&](uint64_t a, uint64_t b) {
-      if (!valid_order) return false;
+    const auto sort_plan = base_plan_bytes +
+      (sort_workspace.capacity() + genome_ranks.capacity() + partition_ranks.capacity()) * sizeof(uint64_t);
+    if (sort_plan > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = sort_plan;
+    snapshot_detail::order_metrics sort_stats{};
+    const auto ordered = snapshot_detail::merge_ids(order.data() + 1, size_t(internal_count),
+      sort_workspace.data(), sort_workspace.size(), sort_stats,
+      [&](uint64_t a, uint64_t b, int& compared, error& failure) {
       const auto& x = m.nodes[a]; const auto& y = m.nodes[b];
+      // This remains the original key-reference map until sorting completes.
       const auto ai = size_t(remap[size_t(a)]), bi = size_t(remap[size_t(b)]);
-      int compared{};
+      compared = 0;
       if (x.genome == y.genome) accumulate(metrics.snapshot_genome_identity_comparisons);
       else if (!genome_ranks.empty() && genome_ranks[ai] != snapshot_detail::unranked && genome_ranks[bi] != snapshot_detail::unranked) {
         accumulate(metrics.snapshot_genome_cached_comparisons);
         compared = genome_ranks[ai] == genome_ranks[bi] ? 0 : genome_ranks[ai] < genome_ranks[bi] ? -1 : 1;
       } else {
         accumulate(metrics.snapshot_genome_direct_comparisons);
-        compared = m.compare_genome(x.genome, y.genome, account.order, valid_order, err);
+        bool valid = true;
+        compared = m.compare_genome(x.genome, y.genome, account.order, valid, failure);
+        if (!valid) return false;
       }
-      if (!valid_order) return false;
-      if (compared) return compared < 0;
+      if (compared) return true;
       if (x.partition == y.partition) accumulate(metrics.snapshot_partition_identity_comparisons);
       else if (!partition_ranks.empty() && partition_ranks[ai] != snapshot_detail::unranked && partition_ranks[bi] != snapshot_detail::unranked) {
         accumulate(metrics.snapshot_partition_cached_comparisons);
@@ -788,11 +799,20 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       } else {
         accumulate(metrics.snapshot_partition_direct_comparisons); compared = m.compare_partition(x.partition, y.partition);
       }
-      return compared < 0;
-    });
-    if (!valid_order) return false;
+      return true;
+    }, err);
+    accumulate(metrics.snapshot_sort_calls, sort_stats.calls);
+    accumulate(metrics.snapshot_sort_passes, sort_stats.passes);
+    accumulate(metrics.snapshot_sort_comparisons, sort_stats.comparisons);
+    accumulate(metrics.snapshot_sort_primary_writes, sort_stats.primary_writes);
+    accumulate(metrics.snapshot_sort_auxiliary_writes, sort_stats.auxiliary_writes);
+    accumulate(metrics.snapshot_sort_copyback_writes, sort_stats.copyback_writes);
+    if (sort_stats.workspace_bytes > metrics.snapshot_sort_workspace_bytes)
+      metrics.snapshot_sort_workspace_bytes = sort_stats.workspace_bytes;
+    if (!ordered) return false;
     for (size_t i = 0; i < order.size(); ++i) remap[size_t(order[i])] = i;
   }
+  sort_workspace = buffer<uint64_t>{*options.memory, true};
   genome_ranks = buffer<uint64_t>{*options.memory, true}; partition_ranks = buffer<uint64_t>{*options.memory, true};
   {
     snapshot_timer timer{metrics.snapshot_clade_ns};

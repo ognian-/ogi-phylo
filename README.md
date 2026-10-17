@@ -272,6 +272,14 @@ sample ranks, keeping UA first and comparing only internal nodes. Counts,
 rank bounds, unique destinations and coverage are checked. Numeric interner
 IDs never substitute for sample/genome/partition order.
 
+Internal IDs use a fixed bottom-up merge sort with the same exact comparator.
+The key-preparation reference buffer becomes disjoint sorting scratch once the
+rank builders finish; no new allocation, budget admission or fallback policy is
+added. The original reference-index remap stays valid until ordering completes.
+Scratch and ranks are released before active-edge/output allocation. A failed
+comparison discards the private partial order without poisoning the merger or
+changing previously published snapshots.
+
 Snapshot-local rank plans select genuinely repeated internal genome keys and
 partition keys used in tied-genome groups. Selected keys are ordered with exact
 comparators; cached ordinals are used only when both operands are selected,
@@ -510,6 +518,19 @@ the older aggregate `snapshot_seconds` and query/finalization counters still
 cover successful snapshots. They need not equal attempted-phase sums after
 failure. `snapshot_genome_seconds` (SPR: `merge_snapshot_genome_seconds`) still
 means final genome reconstruction, not all genome-related work.
+
+`snapshot_sort_calls/passes/comparisons` count helper invocations, started merge
+passes and sorter-comparator calls, including failed work. The comparator may
+take identity, cached-rank or direct semantic paths; existing category/work
+counters distinguish them. Zero/singleton calls need no passes or scratch.
+`snapshot_sort_primary_writes` and `snapshot_sort_auxiliary_writes` count array
+slot writes, including merged tails; their sum is total ID movement.
+`snapshot_sort_copyback_writes` is a subset of primary writes, not another term
+to add. Local temporaries and allocation initialization do not count, and
+`tracked_copy_bytes` retains its earlier meaning. `snapshot_sort_workspace_bytes`
+is the maximum reused payload touched by sorting, not a new allocation or
+retained index. The plan peak observes its actual overlap with live rank arrays;
+historical key-plan and sort-workspace maxima must not be added together.
 
 `snapshot_key_plan_bytes` is maximum simultaneously live key-plan payload,
 including helper scratch and caller arrays, but excluding allocation headers.

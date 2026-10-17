@@ -108,13 +108,15 @@ def main():
         executables = {baseline, current, runner} | ({larch2} if larch2 else set())
         hashes = {path: file_sha256(path) for path in executables}
         identities = [{"path": str(path), "bytes": path.stat().st_size, "sha256": file_sha256(path)} for path in inputs]
+        reference_identity = {"path": str(reference), "sha256": file_sha256(reference)} if reference else None
         sources = {"baseline": source_identity(args.baseline_source), "current": source_identity(args.current_source),
                    "libogi": source_identity(args.libogi_source)}
         if larch2:
             sources["larch2"] = source_identity(args.larch2_source)
         failure_context = {"schema": "ogi-phylo-frozen-frontier-failure-v1",
             "started_utc": datetime.now(timezone.utc).isoformat(), "sources": sources,
-            "input_identities": identities, "executables": {str(path): {"sha256": value, "build": build_identity(path)}
+            "input_identities": identities, "reference": reference_identity,
+            "executables": {str(path): {"sha256": value, "build": build_identity(path)}
                 for path, value in hashes.items()},
             "configurations": [{key: value for key, value in config.items() if key != "executable"}
                 | {"executable": str(config["executable"]), "command": command_for(config["executable"], config["options"])}
@@ -153,7 +155,7 @@ def main():
             "independent_larch2_validation": independent,
             "baseline_dump_sha256": oracle_dump_hash,
             "input_identities": identities,
-            "reference": {"path": str(reference), "sha256": file_sha256(reference)} if reference else None,
+            "reference": reference_identity,
             "sources": sources, "validation": validations,
             "executables": {str(path): {"sha256": value, "build": build_identity(path)} for path, value in hashes.items()},
             "configurations": [{key: value for key, value in config.items() if key != "executable"}
@@ -191,6 +193,12 @@ def main():
                     raw.flush()
                     print(f"round {number}: {config['implementation']}/{config['storage']}/{config['genomes']}/{config['workers']}: "
                           f"{wall:.6f}s {usage.ru_maxrss} KiB", file=sys.stderr)
+        for path, expected in hashes.items():
+            if file_sha256(path) != expected:
+                raise RuntimeError(f"an executable changed during acquisition: {path}")
+        for identity in identities + ([reference_identity] if reference_identity else []):
+            if file_sha256(Path(identity["path"])) != identity["sha256"]:
+                raise RuntimeError(f"an input changed during acquisition: {identity['path']}")
         leading = ["round", "order", "operation", "implementation", "storage", "genomes", "workers", "format",
                    "input_count", "input_identities_json", "executable_sha256", "process_wall_seconds", "load_seconds",
                    "merge_seconds", "snapshot_seconds", "total_seconds", "peak_rss_kib", "user_seconds", "system_seconds", "nodes", "edges"]

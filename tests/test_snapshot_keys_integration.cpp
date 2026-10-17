@@ -1,5 +1,7 @@
 #include <ogi_phylo/merge.hpp>
+#include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
+#include <unistd.h>
 
 using namespace ogi_phylo;
 namespace {
@@ -168,6 +170,45 @@ bool equal_dump(const graph& left, const graph& right, error& err) {
   return equal;
 }
 
+bool equal_native(const graph& left, const graph& right, error& err) {
+  char directory[]="/tmp/ogi-phylo-snapshot-order-XXXXXX";
+  if (!mkdtemp(directory)) return false;
+  char a_path[128], b_path[128];
+  snprintf(a_path,sizeof(a_path),"%s/a.pb",directory);
+  snprintf(b_path,sizeof(b_path),"%s/b.pb",directory);
+  memory_budget writer{uint64_t{1}<<20};
+  bool equal=save_native(left,a_path,writer,err) && save_native(right,b_path,writer,err);
+  FILE* a=equal?fopen(a_path,"rb"):nullptr; FILE* b=equal?fopen(b_path,"rb"):nullptr;
+  equal=equal && a && b;
+  while (equal) {
+    const auto x=fgetc(a), y=fgetc(b);
+    if (x!=y) { equal=false; break; }
+    if (x==EOF) { equal=!ferror(a)&&!ferror(b); break; }
+  }
+  if (a && fclose(a)) equal=false;
+  if (b && fclose(b)) equal=false;
+  unlink(a_path); unlink(b_path);
+  return !rmdir(directory) && equal && !writer.current();
+}
+
+void sort_delta(const merge_metrics& before, const merge_metrics& after, uint64_t count) {
+  uint64_t passes{};
+  for (uint64_t width=1; width<count; width*=2) ++passes;
+  const auto copyback=(passes%2)*count;
+  CHECK(after.snapshot_sort_calls==before.snapshot_sort_calls+1);
+  CHECK(after.snapshot_sort_passes==before.snapshot_sort_passes+passes);
+  CHECK(after.snapshot_sort_primary_writes==before.snapshot_sort_primary_writes+(passes/2)*count+copyback);
+  CHECK(after.snapshot_sort_auxiliary_writes==before.snapshot_sort_auxiliary_writes+((passes+1)/2)*count);
+  CHECK(after.snapshot_sort_copyback_writes==before.snapshot_sort_copyback_writes+copyback);
+  const auto workspace=count>1?count*sizeof(uint64_t):0;
+  CHECK(after.snapshot_sort_workspace_bytes==(before.snapshot_sort_workspace_bytes>workspace?before.snapshot_sort_workspace_bytes:workspace));
+  const auto comparisons=after.snapshot_genome_identity_comparisons-before.snapshot_genome_identity_comparisons+
+    after.snapshot_genome_cached_comparisons-before.snapshot_genome_cached_comparisons+
+    after.snapshot_genome_direct_comparisons-before.snapshot_genome_direct_comparisons;
+  CHECK(after.snapshot_sort_comparisons==before.snapshot_sort_comparisons+comparisons);
+  CHECK(count>1?comparisons>0:comparisons==0);
+}
+
 void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
   memory_budget owner_memory{uint64_t{16}<<20}, output_memory{uint64_t{32}<<20}; error err{};
   load_options owner{.memory=&owner_memory,.storage=backend,.genomes=mode,.force_hash_collisions=collision};
@@ -179,7 +220,9 @@ void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
       { graph source{}; CHECK(fixture(source,owner,err)); CHECK(merged.add(source,err)); }
       const auto* stable_node=&merged.node_at(1); const auto* stable_edge=&merged.edge_at(0);
       const auto owner_bytes=owner_memory.current(), owner_allocs=owner_memory.allocation_count();
+      const auto initial_metrics=merged.metrics;
       graph first{}, repeated{}; CHECK(merged.snapshot(first,output,err)); independent_order(first,output_memory,err);
+      sort_delta(initial_metrics,merged.metrics,14);
       CHECK(merged.metrics.snapshot_leaf_placements==8 && merged.metrics.snapshot_internal_nodes==14);
       CHECK(merged.metrics.snapshot_genome_key_selected_keys==2 && merged.metrics.snapshot_genome_key_selected_references==14);
       CHECK(merged.metrics.snapshot_genome_key_candidate_keys==2 && merged.metrics.snapshot_genome_key_candidate_references==14);
@@ -193,7 +236,9 @@ void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
       CHECK(merged.metrics.genome_branch_visits==merged.metrics.snapshot_key_work.branch_visits+merged.metrics.snapshot_order_work.branch_visits+
         merged.metrics.snapshot_mutation_count_work.branch_visits+merged.metrics.snapshot_mutation_write_work.branch_visits);
       CHECK(merged.metrics.snapshot_key_plan_bytes>0 && output_memory.scratch_peak()>=merged.metrics.snapshot_key_plan_bytes);
+      const auto first_metrics=merged.metrics;
       CHECK(merged.snapshot(repeated,output,err)); CHECK(equal_dump(first,repeated,err));
+      CHECK(equal_native(first,repeated,err)); sort_delta(first_metrics,merged.metrics,14);
       CHECK(merged.metrics.snapshot_genome_key_selected_keys==4 && merged.metrics.snapshot_partition_key_selected_keys==14);
       CHECK(owner_memory.current()==owner_bytes && owner_memory.allocation_count()==owner_allocs && output_memory.scratch_current()==0);
       const auto successful_ns=merged.metrics.snapshot_ns, successful_work=merged.metrics.genome_branch_visits;
@@ -212,7 +257,9 @@ void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
         CHECK(limited.current()==0 && limited.scratch_current()==0);
       }
       CHECK(merged.metrics.snapshot_failures==failures_before+2);
+      const auto failed_metrics=merged.metrics;
       graph retry{}; CHECK(merged.snapshot(retry,output,err)); CHECK(equal_dump(first,retry,err));
+      CHECK(equal_native(first,retry,err)); sort_delta(failed_metrics,merged.metrics,14);
       // Corrupted private-plan diagnostics fail before dereferencing a bad rank.
       uint64_t leaf=0;
       for (uint64_t i=1;i<merged.node_count();++i) if (merged.node_at(i).kind==node_kind::leaf) { leaf=i; break; }
@@ -233,7 +280,9 @@ void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
       const auto direct_before=merged.metrics.snapshot_genome_direct_comparisons;
       const auto rejected_before=merged.metrics.snapshot_genome_key_coverage_rejections;
       const auto partition_candidates_before=merged.metrics.snapshot_partition_key_candidate_keys;
+      const auto before_growth_snapshot=merged.metrics;
       graph grown{}; CHECK(merged.snapshot(grown,output,err)); independent_order(grown,output_memory,err);
+      sort_delta(before_growth_snapshot,merged.metrics,15);
       CHECK(grown.nodes.size()==24 && grown.edges.size()==47);
       // The new singleton internal genome makes coverage partial (14/15 refs).
       // Reject speculative ranks before exact ordering, use direct queries,
@@ -252,6 +301,7 @@ void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
       { graph x{},y{},z{}; CHECK(fixture(x,owner,err,true,true)); CHECK(fixture(y,owner,err,true)); CHECK(fixture(z,owner,err));
         CHECK(reverse.add(x,err)); CHECK(reverse.add(y,err)); CHECK(reverse.add(z,err)); }
       graph opposite{}; CHECK(reverse.snapshot(opposite,output,err)); CHECK(equal_dump(saved,opposite,err));
+      CHECK(equal_native(saved,opposite,err));
     }
     independent_order(saved,output_memory,err); CHECK(owner_memory.current()==0 && output_memory.scratch_current()==0);
   }
@@ -303,6 +353,80 @@ void partial_partition_plan(storage_backend backend, genome_mode mode, bool coll
   }
   CHECK(memory.current()==0 && memory.scratch_current()==0);
 }
+
+void exact_budget_reuse(storage_backend backend, genome_mode mode, bool cached) {
+  memory_budget owner_memory{uint64_t{16}<<20}, generous{uint64_t{32}<<20}, oracle{uint64_t{4}<<20};
+  error err{};
+  {
+    load_options owner{.memory=&owner_memory,.storage=backend,.genomes=mode};
+    graph source{}; CHECK(fixture(source,owner,err,!cached));
+    merge_dag merged{}; CHECK(merged.initialize(owner,err)); CHECK(merged.add(source,err));
+    const auto owner_bytes=owner_memory.current(), owner_allocations=owner_memory.allocation_count();
+    load_options output{.memory=&generous,.storage=backend,.genomes=mode};
+    graph reference{}; CHECK(merged.snapshot(reference,output,err));
+    // Capture snapshot-only peaks/counts before any independent oracle work.
+    const auto peak=generous.peak(), allocations=generous.allocation_count(), scratch_peak=generous.scratch_peak();
+    CHECK(peak>0 && merged.metrics.snapshot_sort_workspace_bytes==14*sizeof(uint64_t));
+    CHECK(merged.metrics.snapshot_key_plan_bytes>=merged.metrics.snapshot_sort_workspace_bytes);
+    CHECK(cached?merged.metrics.snapshot_genome_cached_comparisons>0:merged.metrics.snapshot_genome_direct_comparisons>0);
+    independent_order(reference,oracle,err);
+    const auto before_failure=merged.metrics;
+    memory_budget too_small{peak-1};
+    {
+      load_options bounded{.memory=&too_small,.storage=backend,.genomes=mode}; graph failed{};
+      CHECK(!merged.snapshot(failed,bounded,err)); CHECK(err.code==errc::resource_limit && merged.usable());
+      // Reused workspace still permits the complete ordering phase; the real
+      // output allocation/finalization failure must not become a sort failure.
+      sort_delta(before_failure,merged.metrics,14);
+      CHECK(merged.metrics.snapshot_failures==before_failure.snapshot_failures+1);
+      CHECK(merged.metrics.snapshot_ns==before_failure.snapshot_ns &&
+        merged.metrics.genome_branch_visits==before_failure.genome_branch_visits &&
+        merged.metrics.genome_leaf_visits==before_failure.genome_leaf_visits &&
+        merged.metrics.snapshot_genome_ns==before_failure.snapshot_genome_ns &&
+        merged.metrics.snapshot_structure_ns==before_failure.snapshot_structure_ns);
+    }
+    CHECK(too_small.current()==0 && too_small.scratch_current()==0);
+    memory_budget exact{peak};
+    {
+      load_options bounded{.memory=&exact,.storage=backend,.genomes=mode}; graph retry{};
+      const auto before_retry=merged.metrics;
+      CHECK(merged.snapshot(retry,bounded,err)); sort_delta(before_retry,merged.metrics,14);
+      CHECK(exact.peak()==peak && exact.scratch_peak()==scratch_peak && exact.allocation_count()==allocations);
+      CHECK(exact.scratch_current()==0);
+      CHECK(equal_dump(reference,retry,err) && equal_native(reference,retry,err)); independent_order(retry,oracle,err);
+    }
+    CHECK(exact.current()==0 && exact.scratch_current()==0);
+    CHECK(owner_memory.current()==owner_bytes && owner_memory.allocation_count()==owner_allocations);
+  }
+  CHECK(owner_memory.current()==0 && generous.current()==0 && oracle.current()==0);
+}
+
+void trivial_ordering(storage_backend backend, genome_mode mode, bool internal) {
+  memory_budget memory{uint64_t{8}<<20}; error err{};
+  {
+    load_options options{.memory=&memory,.storage=backend,.genomes=mode}; graph source{};
+    const uint64_t leaves=internal?2:1, first_leaf=internal?2:1;
+    CHECK(source.initialize({.nodes=first_leaf+leaves,.edges=first_leaf+leaves-1,
+      .strings=1+leaves,.samples=leaves},options,err));
+    source.strings[0]='A'; source.reference_sequence={0,1};
+    for (uint64_t i=0;i<source.nodes.size();++i) source.nodes[i].source_id=int64_t(100-i*13);
+    source.edges[0]={.parent=0,.child=1,.weight=1.0f};
+    for (uint64_t i=0;i<leaves;++i) {
+      const auto id=first_leaf+i; auto& n=source.nodes[id]; const text_ref sample{1+i,1};
+      source.strings[1+i]=uint8_t('a'+i); source.samples[i]=sample;
+      n.compat_sample_present=true; n.compat_sample=sample; n.samples_begin=i; n.sample_count=1;
+      if (internal) source.edges[i+1]={.parent=1,.child=id,.clade=i,.weight=1.0f};
+    }
+    CHECK(finalize_graph(source,options,err));
+    merge_dag merged{}; CHECK(merged.initialize(options,err)); CHECK(merged.add(source,err));
+    const auto before=merged.metrics; graph result{}; CHECK(merged.snapshot(result,options,err));
+    sort_delta(before,merged.metrics,internal?1:0);
+    CHECK(merged.metrics.snapshot_sort_workspace_bytes==0 && merged.metrics.snapshot_internal_nodes==uint64_t(internal));
+    CHECK(validate_semantics(result,options,err) && validate_semantics_dense(result,options,err));
+    CHECK(memory.scratch_current()==0);
+  }
+  CHECK(memory.current()==0 && memory.scratch_current()==0);
+}
 } // namespace
 
 int main() {
@@ -310,6 +434,10 @@ int main() {
     lifecycle(backend,mode,collision); partial_partition_plan(backend,mode,collision);
   }
   for (auto backend:backends) partial_base_plans(backend);
+  for (auto backend:backends) for (auto mode:modes) {
+    for (auto cached:collisions) exact_budget_reuse(backend,mode,cached);
+    trivial_ordering(backend,mode,false); trivial_ordering(backend,mode,true);
+  }
   if (!failures) printf("snapshot key integration tests passed\n");
   return failures ? 1 : 0;
 }
