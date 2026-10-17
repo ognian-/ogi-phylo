@@ -9,6 +9,8 @@ still has batch/region planning, further graph operations and shard scaling work
 sections 4–5 remain planned. See the current frontier in RESULTS.md.
 The persistent exact leaf-set and shared-subtree snapshot campaign is complete,
 compared against `1588d15`, with measurements of `c94aa92` and all checks retained.
+The next campaign is active from `bb03025`: native 20B conversion, scalable
+exact validation, multifurcating random SPR and large MergeDAG measurements.
 
 Date: 2026-10-17.
 
@@ -203,6 +205,58 @@ independent correctness, Release/Debug/no-zlib/sanitizer checks, retained eviden
 updated contracts/results and coherent commits with a clean tree. No percentage
 win or prepared-host qualification gate applies. Broader section 3 operations,
 parallel reconciliation, dagbin and out-of-core work remain deferred.
+
+### Active campaign: 20B, scalable validation and random SPR
+
+Use the original `~/matsen/larch/data/20B/20B_start_tree_no_ancestral.pb.gz`
+and `ref_seq_noancestral.txt.gz` as authoritative input. The inspected tree has
+588,825 leaves and 772,581 nodes including UA, maximum depth 65 and fanout 2,738.
+20B is a dataset name, not a move-count target. Keep generated binaries outside
+git and preserve original/reference checkouts and previous evidence.
+
+1. Convert once to plain native protobuf through neutral larch2 load/save, not
+   a utility that implicitly merges even one input. Retain source/reference/
+   converter identities and an exact streamed scientific inventory. Verify every
+   mapped node, sample, genome, reference, edge, clade, weight and mutation against
+   the independently loaded source. Document the compatibility projection and
+   metadata losses, not an archival MAT roundtrip. Smaller derivatives must be
+   explicitly selected complete real clades with inherited state preserved.
+2. Make scalable exact validation normal, keeping the dense checker as a bounded
+   small-fixture oracle. A verified tree needs no descendant-set matrix; a DAG
+   uses exact persistent sets for alternative equality and clade disjointness.
+   Preserve runtime leaf identity semantics. Replace per-edge genome copies with
+   readonly exact comparisons/differences and normalized edge changes. All
+   workspace is budgeted; do not run the 53 GiB dense 20B check or weaken equality
+   to a digest/sample test.
+3. Add a separate budgeted working-tree view with stable IDs, preserving original
+   polytomies. Seeded unscored SPR rejects cycles/illegal/no-op proposals, suppresses
+   unary parents and defines root-adjacent cases. Keep sample identities, leaf
+   genomes and existing ancestral states fixed; choose a documented graft state
+   and recompute changed boundary mutations from endpoints. No whole-tree or
+   genome clone per proposal. Failed edits leave a usable unchanged topology.
+4. Check edits incrementally from a validated base and fully at configurable
+   intervals. Materialize independently owned complete snapshots at configurable
+   cadence and merge original plus genuine variants with the same taxa/reference.
+   Exact snapshot verification checks all live mapped topology and states. Measure
+   edit, validation, snapshot and whole-input reconciliation separately.
+
+Subagents own validator/tests, working-tree SPR/tests and independent conversion/
+oracles/evidence; root integrates API/CLI, budgets/lifetimes, CMake and acceptance.
+Keep dense/new equivalence and independent small topology/sequence oracles,
+including malformed graphs, forced collisions, root/polytomy/descendant cases,
+reversions, stable handles, source/snapshot lifetime and allocation exhaustion.
+Run all importer/merge regressions and Release/Debug/no-zlib/ASan/UBSan/relevant
+TSan profiles while preserving the default no-hosted-C++ core.
+
+Completion requires actual full-20B exact validation, successful seeded SPR and
+alternative MergeDAG construction, not only subset success. Retain modest raw
+measurements and identities for full/subset workloads, useful backing/genome
+controls, memory/scratch/index/copying, move outcomes and resulting DAG growth.
+Report resource failures without hiding them or imposing percentage-win/host
+qualification gates. Finish contracts/results, coherent commits and a clean tree.
+Scoring/Fitch/ML, SPR on reticulate DAGs, general deletion/GC, fragment/delta merge,
+parallelism/sharding, broad upstreaming, dagbin/out-of-core and release work stay
+separate. Batch set construction follows only if this workload motivates it.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
