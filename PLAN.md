@@ -7,6 +7,8 @@ The shared-genome and incremental whole-input MergeDAG campaign in section 3
 is complete, with exact reference checks and retained measurements. Section 3
 still has leaf-set/snapshot efficiency, further graph operations and shard
 scaling work; sections 4–5 remain planned. See the current frontier in RESULTS.md.
+The next campaign is active: persistent exact leaf sets and shared-subtree-aware
+snapshot construction, starting from `1588d15`.
 
 Date: 2026-10-17.
 
@@ -160,6 +162,40 @@ verify them together. Include inherited-mutation, repeated-genome, alternative,
 reversion, collision, lifetime, budget and growth cases before drawing conclusions.
 This slice is implemented and measured; [RESULTS.md](RESULTS.md) records the
 benefits, counterexamples, alignment correction and next leaf-set/snapshot work.
+
+### Active campaign: persistent sets and cheaper snapshots
+
+Replace flattened descendant lists with immutable canonical sets. Establish
+sample-byte lexical ranks from the first complete input universe; subsequent
+inputs must name the same universe. A numeric rank trie must never substitute
+arrival-order IDs for semantic lexical ordering. Support exact union, overlap
+rejection and comparison without flattening every ancestor's members.
+
+Split implementation across subagents: one owns the leaf-set store and tests,
+one owns shared-subtree genome comparison/difference primitives and tests, and
+one owns independent reference/scaling workloads and baseline measurements.
+Root integrates bottom-up canonicalization, budgeted snapshot plans and metrics.
+Compute edge clades once and reuse integer sort keys. Preserve all scientific,
+ownership, stable-address and failure/retry contracts. Do not bypass snapshot
+validation or transfer borrowed source state to make assembly look cheaper.
+
+Check exact set operations against a simple independent oracle, genome ordering
+and differences against materialized entries, forced collisions and varied trie
+shapes, and the actual larch2 merge on compatible generated/real fixtures. Keep
+all importer, lifetime, exhaustion and sanitizer regressions. Demonstrate
+nonquadratic physical leaf-set storage on a caterpillar size series and skipped
+unchanged genome ranges using structural counters, not timing thresholds.
+
+Compare an isolated `1588d15` baseline against the new implementation on inherited
+size series, repeated/overlapping alternatives, high fanout and short real genomes.
+Use informative copied/shared and chain/CDRA controls without multiplying every
+axis. Retain stage/complete times, owned/index/scratch/backing bytes, RSS, raw runs
+and source/build/input identities; keep previous evidence intact. Record costs
+and counterexamples as well as improvements. Completion requires implementation,
+independent correctness, Release/Debug/no-zlib/sanitizer checks, retained evidence,
+updated contracts/results and coherent commits with a clean tree. No percentage
+win or prepared-host qualification gate applies. Broader section 3 operations,
+parallel reconciliation, dagbin and out-of-core work remain deferred.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
