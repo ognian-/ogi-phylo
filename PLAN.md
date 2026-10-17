@@ -13,9 +13,10 @@ The native 20B/scalable-validation/multifurcating-SPR campaign from `bb03025`
 is complete, with implementation measured at `cff2878`. It delivers full-tree
 SPR variants and exact large MergeDAG validation, not just subset results.
 See the fourth campaign in RESULTS.md for retained evidence and next frontier.
-The fifth campaign is active from `be1249e`: planned multiway leaf-set
-construction and initialization-time SPR inventory planning, with exact
-baseline/current comparisons on the same full 20B workload.
+The fifth campaign from `be1249e` is complete, measured at `05e03d6`: planned
+multiway leaf-set construction and initialization-time SPR inventory planning,
+with exact paired comparisons on the same full 20B workload. Both backings
+reduce complete-operation time and owned peak; snapshot work remains a frontier.
 
 Date: 2026-10-17.
 
@@ -266,7 +267,7 @@ Scoring/Fitch/ML, SPR on reticulate DAGs, general deletion/GC, fragment/delta me
 parallelism/sharding, broad upstreaming, dagbin/out-of-core and release work stay
 separate. Batch set construction follows only if this workload motivates it.
 
-### Active campaign: planned multiway leaf sets and SPR inventory
+### Delivered campaign: planned multiway leaf sets and SPR inventory
 
 Start from `be1249e`. The full 20B path stores 7,361,043 merge-owned set
 branches and constructs 7,392,434 temporary validation branches; whole-graph
@@ -313,7 +314,7 @@ without changing graph identity, scientific projection or SPR semantics.
    empties, permutations, repeated inputs, nonadjacent overlaps, extreme ranks
    and depth, output aliasing, forced collisions, both backings, exhaustion,
    retry, old-handle/source lifetimes and complete cleanup. In fresh stores,
-   union of n distinct singletons should retain exactly n-1 branches; an
+   union of n distinct singletons (n>=1) should retain exactly n-1 branches; an
    already interned canonical result should add none. Test reusable prefix
    blocks and high-fanout equal alternatives, dense/new validator equivalence,
    invalid overlaps/alternatives, addition-order invariance and actual larch2
@@ -354,6 +355,20 @@ Reuse existing libogi primitives; broad upstreaming is not required. Keep
 scoring/Fitch/ML, reticulate-DAG SPR, fragment/delta merging, general GC,
 parallel reconciliation/sharding, dagbin/out-of-core/Bloom caching, allocator
 replacement and release qualification outside this campaign.
+
+Acceptance delivered: all six build/test profiles pass, with 18/18 entries in
+the main Release suite. The five independently audited evidence matrices retain
+62 observations, 20 warmups, 14 SPR proofs, 28 exact variant replays and seven
+fresh inventory checks, plus bounded actual-larch2 comparisons. Full 20B exports
+and accepted traces remain byte-identical across baseline/current and both
+backings, retaining all 588,825 samples. Merge-owned set branches decrease
+7,361,043→2,941,636; planned inventories have zero later growth/copying. Full
+median total time decreases 36.51→32.50 s on chain and 38.32→32.81 s on CDRA;
+owned peaks decrease 2.39→1.84 GiB and 3.01→2.36 GiB respectively. Small-control
+scratch costs and unchanged snapshot times are retained as counterexamples.
+See the fifth campaign in RESULTS.md for contracts, raw evidence, reproduction
+and the recommended planned-canonical-snapshot-key boundary. This closes the
+bounded campaign, not every remaining graph/storage operation in section 3.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root

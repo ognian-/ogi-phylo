@@ -247,7 +247,8 @@ of alternative edges. A verified tree still needs no descendant-set workspace.
 Multiway construction partitions Patricia prefixes and interns only completed
 result branches, reusing intact input subtrees. It does not retain successive
 prefix-fold versions or materialize descendant members. A fresh union of n
-singletons needs n-1 branches; already interned canonical results add none.
+distinct singletons needs n-1 branches for n>=1; already interned canonical
+results add none.
 The binary `unite` API remains available. Both operations report exact overlap,
 including repeated equal operands; failed publication leaves prior handles
 and output arguments usable, but staged branches can remain owned.

@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [20B validation and exploratory SPR](#fourth-campaign-20b-validation-and-exploratory-spr).
+Latest: [planned multiway construction](#fifth-campaign-planned-multiway-construction).
 
 ## First campaign: implementation and measurements
 
@@ -897,3 +897,280 @@ general reclamation, parallel reconciliation/sharding, broader upstreaming,
 appendable dagbin/out-of-core/Bloom caching and production qualification remain
 later work. This campaign establishes a correct in-RAM real-data workload that
 can drive those decisions; it does not claim those larger goals are solved.
+
+## Fifth campaign: planned multiway construction
+
+Plan `f0d6723`, implementation measured at `05e03d6`, against a newly built
+detached `be1249e` baseline in
+`/home/ogi-agent/github/ogi-phylo-baseline-campaign5`. Campaign4 datasets,
+inventories, proof exports and measurements are preserved. The new paired
+acquisition compares implementations on the same host and unchanged inputs,
+not just against historical medians.
+
+### What changed and what did not
+
+`leaf_set_workspace` explicitly plans reusable scratch for a multiway Patricia
+union. Prefix partitioning reuses intact input roots and interns completed
+output branches instead of retaining successive fold versions. Active and
+pending frontiers are consumed in their own slices without relocation copies.
+The conservative checked bound is 64 root-ID slots per operand, independent
+of descendant-member count. Inputs/results stay store-local and immutable;
+workspace holds no borrowed owner pointers. Exact overlap, including repeated
+equal inputs, is retained. Failures leave published handles/outputs unchanged,
+although staged exact branches can survive until store destruction.
+
+Merge and general-DAG validation now gather one operand per distinct clade,
+after checking all equal alternatives. Scratch planning uses actual distinct
+clades, not alternative-edge count. The verified-tree fast path remains free
+of descendant sets. Merger lexical sample ranks, validator runtime-leaf ranks,
+canonical partition order, same-universe policy and all scientific/SPR state
+semantics remain unchanged. Binary union and the bounded dense oracle remain
+available; no descendant member lists or approximate equality were introduced.
+
+SPR initialization additionally plans appended stable-ID slots before filling
+its live/inverse inventories. The CLI supplies its accepted-move request;
+binary suppression still appends a graft ID. Missing/insufficient hints retain
+safe budgeted growth and staged-failure retry. This plans metadata buffers, not
+all graph pages or allocation-free edits. New counters distinguish that initial
+planning and later inventory growth/copying from ordinary snapshot copies.
+
+Multiway descriptor visits and binary recursion visits are separate work units,
+not interchangeable speedup counters. New branches include staged unsuccessful
+work. Workspace bytes are maximum reserved frontier payload, excluding separate
+operand handles/headers/stack frames; charged owned/scratch peaks include the
+actual heap allocations and overlap. Temporary workspace is not a persistent
+index. Old baseline metric cells that did not exist remain blank, not zero.
+
+### Verification
+
+| Build/profile | Result |
+| --- | --- |
+| Current Release, zlib + hosted reference | 18/18 CTest entries pass |
+| Frozen baseline Release, same compiler/reference | 17/17 pass |
+| Current Debug, reference off | 13/13 pass |
+| Current no-zlib Release, reference off | 13/13 pass |
+| Current ASan, reference off | 13/13 pass |
+| Current fail-fast UBSan, reference off | 13/13 pass |
+| Current TSan, reference off | 13/13 pass |
+
+Commands are `cmake --build build[-PROFILE] -j2` (main/baseline used `-j3`)
+and `ctest --test-dir build[-PROFILE] --output-on-failure`; main/baseline tests
+used `-j2`. Sanitizer suites were sequential with no diagnostics or startup
+failures. The default executable still links C/POSIX and optional zlib symbols,
+not a hosted C++ runtime; no-zlib links only musl libc. Reference checkouts and
+libogi sources remain unchanged.
+
+Independent boolean/flat-set oracles cover exhaustive triples and operand
+permutations, random sets, empty/repeated/nonadjacent overlapping operands,
+aliasing, extreme ranks and full 63-bit depth, forced collisions, both backing
+pools, scratch/input/store lifetimes, overflow/exhaustion, unchanged failure
+outputs, old handles and successful retry/cleanup. A fresh 4,096-singleton
+construction retains exactly 4,095 branches; shuffled/preinterned results add
+none. Reusable prefix blocks add only connecting branches. A dedicated guard
+checks that the fresh construction does not copy frontier buffers.
+
+Consumer tests independently compare dense/scalable semantics, canonical
+snapshots under add-order/source-ID/clade permutation, unequal alternatives,
+overlapping clades and different universes across genome modes/backings and
+collision settings. Sixty-four root alternatives sharing two leaf clades need
+only 1,024 frontier bytes; the one-clade case needs zero. A separate 64 KiB
+validation budget succeeds, guarding against accidental edge-count planning.
+SPR planned/unplanned/short-hint owners produce identical seeded full records
+and exactly verified owned snapshots, with stable addresses, hint
+overflow, budget failure, staged-failure retry and complete cleanup coverage.
+The paired harness additionally rejects scientifically valid but byte-different
+exports, preserves partial proof/failure evidence, and tests missing old metrics
+and the explicit full-scale no-dump policy.
+
+### Isolated construction controls
+
+Both controls merge the identical input twice. Baseline/current graph dumps
+match byte-for-byte and pass exact comparison with actual larch2 before timing.
+Each backing/implementation has one warmup and three alternating-order measured
+fresh processes. The ordinary shared host, GCC17/C++26 Release `-O3 -DNDEBUG`,
+warm file cache and native fork/exec/wait4 RSS policy match the earlier campaign.
+No other agent builds or benchmark acquisitions overlap these timed runs.
+
+| Control | Backing | Total ms, before → after | Retained branches, before → after | Owned peak MiB, before → after |
+| --- | --- | --- | --- | --- |
+| 2,048-leaf fanout | chain | 18.96 → 20.28 | 11,264 → 2,047 | 2.97 → 3.49 |
+| 2,048-leaf fanout | CDRA | 21.20 → 20.52 | 11,264 → 2,047 | 4.80 → 5.14 |
+| 1,000-leaf inherited | chain | 16.50 → 15.90 | 5,052 → 5,052 | 2.51 → 2.51 |
+| 1,000-leaf inherited | CDRA | 17.74 → 18.10 | 5,052 → 5,052 | 4.34 → 4.34 |
+
+The high-fanout construction reaches the exact n-1 final-branch bound, but its
+conservative 1 MiB frontier workspace costs more than the retained branches it
+saves on this small graph. Owned/RSS can therefore increase while persistent
+storage decreases. The binary inherited shape has no fold intermediates to
+remove and uses only 1,024 frontier bytes. These short timings show no universal
+runtime or memory win and do not justify a percentage threshold or allocator
+replacement. They are controls for the larger real-data evaluation below.
+
+### Paired real-clade SPR control
+
+The original complete 9,984-sample clade uses the unchanged campaign4 conversion,
+seed 1979, 32 accepted moves, two emitted variants at steps 16/32 and periodic
+topology checks every 16 moves. Both genome modes/backings run frozen and current
+programs: eight configurations, one warmup and three interleaved measured rounds.
+Four fresh source-inventory checks cover backing × genome mode, shared between
+baseline/current. Every native tree variant receives complete independent
+replay, all same-seed logs/exports match byte-for-byte
+before/after, and the small merged graph matches actual larch2 exactly.
+
+| Backing | Genomes | Total ms, before → after | Owned peak MiB, before → after | RSS MiB, before → after |
+| --- | --- | --- | --- | --- |
+| chain | shared | 275.73 → 256.83 | 42.62 → 33.71 | 45.65 → 36.75 |
+| chain | copied | 267.88 → 253.77 | 47.47 → 38.56 | 52.29 → 43.46 |
+| CDRA | shared | 279.91 → 263.24 | 56.62 → 46.26 | 46.38 → 37.65 |
+| CDRA | copied | 275.01 → 259.38 | 56.21 → 45.86 | 51.21 → 42.55 |
+
+Merge-owned branches decrease 98,975→34,992; final validator branches decrease
+98,610→34,992. The maximum frontier is 115,712 bytes. Aggregate live index
+capacity in shared-genome mode (including working inventories) decreases
+9,942,624→8,157,488 bytes. Working inventories decrease
+425,568→213,296 bytes and show zero post-initialization growth/copying when
+planned. Whole-pipeline tracked copies decrease 5,311,583→5,081,775 shared
+and 62,766,719→62,536,911 copied. These are aggregate instrumented copies, not
+only inventory payloads or a count of all scalar descriptor assignments.
+
+The retained 996-sample derivative additionally passes paired exact proofs,
+actual-larch comparison and one correctness observation per implementation
+(16 moves, cadence 8, chain/shared). Those two rows have no warmup and are not
+used to make a timing comparison. The larger clade remains an in-RAM control,
+not a substitute for the full 588,825-sample acceptance below.
+
+### Full 20B: unchanged outputs and lower retained construction
+
+Two fresh source-inventory checks cover chain/CDRA with shared genomes.
+All four full proof configurations (baseline/current × chain/CDRA) pass
+complete independent replay of both step-8/16 variants, exact runtime
+final-DAG validation, and streaming
+byte-for-byte comparison of accepted logs, every variant and the merged native
+protobuf. The run remains seed 1979, 16 accepted moves, cadence/checks 8,
+original plus two variants, **772,948 nodes/799,262 edges/588,825 samples**.
+The full path never produces a graph text dump or substitutes a clade derivative.
+It still does not claim an independent full-size larch2 merge comparison.
+
+| Counter | Baseline | Current |
+| --- | --- | --- |
+| Merge-owned set branches | 7,361,043 | 2,941,636 |
+| Final-validator set branches | 7,392,434 | 2,941,636 |
+| Logical complete-set memberships | 40,738,980 | 40,738,980 |
+| Aggregate live index bytes, including working IDs | 599,858,536 | 486,834,200 |
+| Working-ID index bytes | 24,722,592 | 12,361,552 |
+| Tracked copy bytes | 270,779,830 | 257,599,718 |
+
+The after-build frontier is 1,401,856 bytes (2,738 operands ×64 root IDs ×8
+bytes); it does not scale with 40.7 million logical memberships. It consumes
+41,525,179 merge and 24,582,083 validator frontier descriptors; these are **not**
+comparable to the old binary recursion-visit unit. No descendant-member lists
+are materialized; the explicit set-cursor enumeration counter remains zero.
+The successful full planned inventory has zero growths and zero
+inventory-copy bytes; unavailable old counters remain blank. The API tests
+separately prove safe ordinary growth and failure/retry when planning is absent
+or insufficient. Aggregate copy savings also include other changed buffer/
+directory growth; they are not all attributed to SPR metadata.
+
+This removes retained construction intermediates without general reclamation,
+changed identity or new scoring semantics. Node/edge addresses and fixed source
+genomes stay stable, and each exported snapshot remains independently owned.
+
+Medians of three fresh-process paired observations per configuration, after one
+warmup each; rounds alternate execution order:
+
+| Backing | Total s, before → after | Merge adds s, before → after | Final validation s, before → after | Owned peak GiB, before → after | RSS GiB, before → after |
+| --- | --- | --- | --- | --- | --- |
+| chain | 36.51 → 32.50 | 12.89 → 10.37 | 4.21 → 2.28 | 2.39 → 1.84 | 2.51 → 1.96 |
+| CDRA | 38.32 → 32.81 | 13.96 → 10.69 | 4.20 → 2.35 | 3.01 → 2.36 | 2.45 → 1.90 |
+
+The 16 local edits decrease 6.97→0.17 ms on chain and 6.55→0.18 ms on CDRA,
+but they remain a tiny fraction of the complete workload. Final merge snapshot
+time does **not** improve: chain is 8.24→8.53 s and CDRA 8.59→8.58 s. The
+two variant snapshots are likewise approximately unchanged (chain 5.19→5.25 s,
+CDRA 5.27→5.22 s). The targeted gains are in set construction/validation and
+avoided inventory growth, not a general acceleration of every phase.
+Process-wall medians including startup/cleanup are 36.71→32.67 s on chain
+and 38.51→32.97 s on CDRA. Phase medians need not sum to median total.
+
+Final-live-owner requested backing decreases 1,496,350,104→1,319,566,744 bytes
+for both policies. Chain reserves those exact spans; CDRA rounded reservations
+decrease 2,157,887,488→1,875,034,112 bytes. Those counters accumulate backing
+acquisitions within the reported live owners, excluding destroyed variants;
+they are not instantaneous peak footprint. CDRA still has four live 4 GiB
+arenas (16 GiB VA, not RSS). The 8 GiB owned/32 GiB address-space limits are
+caps, not minimum requirements or measured memory use. Tagged scratch peak is
+65,309,380 bytes for both implementations; temporary set-store backing is also
+included in owned peak, not necessarily tagged as scratch.
+
+There are no child failures, timeouts or output mismatches in these retained
+acquisitions. One initial 996-sample invocation named a nonexistent input and
+was rejected in preflight before launching children or creating outputs; the
+corrected input came from its retained conversion manifest. Three ordinary
+shared-host observations are descriptive evidence,
+not confidence bounds. Both allocators benefit, but chain still uses less owned
+memory here; this supplies no basis for replacing it universally with CDRA.
+
+### Reproduction and retained evidence
+
+- [High-fanout control](results/campaign5-fanout-2048.tsv)
+- [Inherited binary control](results/campaign5-inheritance-1000.tsv)
+- [996-sample correctness check](results/campaign5-spr-1k-check.tsv)
+- [9,984-sample paired control](results/campaign5-spr-10k.tsv)
+- [Full 20B paired acquisition](results/campaign5-spr-20b.tsv)
+
+Each TSV has adjacent `.manifest.json` and `.runs.jsonl` files retaining
+configuration/order, raw observations, independent proof commands, exact input/
+source/build/compiler/binary identities and resource policies. The unchanged
+native conversions and scientific inventories remain under campaign4; fresh
+campaign5 proof outputs and accepted-move logs remain in ignored
+`build/workloads/campaign5`. Do not overwrite either evidence generation.
+
+Together the five matrices retain 62 observations (including two 996-sample
+correctness rows not used for performance claims), 20 warmups, 14 SPR proofs,
+28 independent variant replays and seven fresh source-inventory checks.
+Four actual-larch2 merge oracle invocations cover the two construction controls
+and two bounded SPR inputs; the full-size run intentionally does not invoke it.
+Every requested configuration completes. Raw-to-TSV fields/order, all 16 output
+signature fields, exact proof artifacts and source/build/binary/input identities
+were independently reviewed. No subset is substituted for full acceptance.
+
+To repeat the full paired acquisition after building the frozen baseline and
+current program, use fresh output and evidence paths:
+
+```sh
+python3 tools/benchmark_spr.py \
+  --ogi build/ogi-phylo --verifier build/ogi_phylo_verify_native \
+  --baseline ../ogi-phylo-baseline-campaign5/build/ogi-phylo \
+  --baseline-source ../ogi-phylo-baseline-campaign5 \
+  --conversion-manifest results/campaign4-convert-20b.json \
+  --full-scale --genomes shared --seeds 1979 --moves 16 \
+  --snapshot-every 8 --validate-every 8 --rounds 3 --warmups 1 \
+  --memory-bytes 8589934592 --address-space-bytes 34359738368 \
+  --evidence-directory build/workloads/campaign5/proof-fresh \
+  --output results/campaign5-spr-fresh.tsv \
+  build/workloads/campaign4/20b.native.pb
+```
+
+### Recommended next implementation boundary
+
+The next bounded candidate is **planned canonical snapshot keys**, not a host
+tiebreaker or allocator replacement. First distinguish node ordering, clade
+lookup, and mutation count/write work inside snapshot planning/emission; the
+existing aggregate genome-visit counter does not identify which pass dominates.
+Use the already established exact lexical sample ranks instead of repeatedly
+comparing leaf-name bytes. Evaluate cached exact order only for reused internal
+genome/partition keys, including construction, scratch and invalidation costs.
+Globally ranking every dictionary could simply add work: leaf-only genomes are
+never genome-compared by node ordering, and partitions are compared only when
+internal genomes tie.
+
+Require unchanged canonical exports, independent reference/replay checks,
+budget/failure/lifetime coverage, single/repeated-snapshot controls and paired
+whole-operation measurements. Reducing the conservative 64-level frontier bound
+is a useful secondary small-graph refinement, not the principal full-20B memory
+target: that frontier is about 1.4 MB here.
+
+Scoring/Fitch/ML, reticulate SPR, fragment/delta merging, reclamation, parallel
+reconciliation/sharding, broad upstreaming, dagbin/out-of-core/Bloom caching,
+allocator replacement and production qualification remain deferred. This
+campaign neither implements nor adds prerequisites for those separate goals.
