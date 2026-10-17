@@ -3,8 +3,10 @@
 Status: first campaign complete (sections 1 and 2), including verification and
 initial measurements. See [README.md](README.md) for usage and contracts, and
 [RESULTS.md](RESULTS.md) for evidence, limitations, and the remaining frontier.
-The next campaign is in progress on section 3: shared inherited genomes and
-appendable merge-owned MADAG/MergeDAG storage. Sections 4–5 remain planned.
+The shared-genome and incremental whole-input MergeDAG campaign in section 3
+is complete, with exact reference checks and retained measurements. Section 3
+still has leaf-set/snapshot efficiency, further graph operations and shard
+scaling work; sections 4–5 remain planned. See the current frontier in RESULTS.md.
 
 Date: 2026-10-17.
 
@@ -150,12 +152,14 @@ peak memory against larch2 on the same inputs.
 
 ## 3. Develop useful MADAG and MergeDAG storage
 
-Current campaign: retain copied genomes as a comparison mode, add a shared
+Delivered campaign: retain copied genomes as a comparison mode, add a shared
 immutable genome handle/cursor contract, and build incremental merge ownership
 separately from imported fixed-size tables. Split genome storage, merge storage,
 and independent larch2 merge/workload checks across subagents; integrate and
 verify them together. Include inherited-mutation, repeated-genome, alternative,
 reversion, collision, lifetime, budget and growth cases before drawing conclusions.
+This slice is implemented and measured; [RESULTS.md](RESULTS.md) records the
+benefits, counterexamples, alignment correction and next leaf-set/snapshot work.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root

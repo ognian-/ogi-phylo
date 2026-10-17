@@ -4,8 +4,8 @@ Phylogenetic DAG storage, loading and incremental merging built on libogi.
 Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
 input buffering. Shared inherited genomes and appendable merge-owned storage
 extend that foundation. The broader
-direction is recorded in [PLAN.md](PLAN.md). The completed campaign's checks,
-measurements, and next frontier are recorded in [RESULTS.md](RESULTS.md).
+direction is recorded in [PLAN.md](PLAN.md). Both completed campaigns' checks,
+measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
 ## Build and test
 
