@@ -26,6 +26,8 @@ class storage_pool {
   void* arena_{};
   void* metadata_{};
  public:
+  // malloc/header alignment and every CDRA leaf both meet this guarantee.
+  static constexpr size_t minimum_alignment = 16;
   graph_metrics metrics{};
   ~storage_pool();
   bool initialize(memory_budget&, storage_backend, error&) noexcept;
@@ -109,7 +111,8 @@ template<class T, size_t ChunkElements = 1024> class append_table {
     if (size_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "append handle overflow");
     if (size_ % ChunkElements == 0) {
       uint64_t bytes{}, request{};
-      if (!checked_mul(ChunkElements, sizeof(T), bytes) || !checked_add(bytes, alignof(T) - 1, request))
+      constexpr auto padding = alignof(T) > storage_pool::minimum_alignment ? alignof(T) - 1 : 0;
+      if (!checked_mul(ChunkElements, sizeof(T), bytes) || !checked_add(bytes, padding, request))
         return fail(err, errc::overflow, 0, "append chunk size overflow");
       chunk next{};
       if (!pool_->acquire(request, next.block, err)) return false;

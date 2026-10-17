@@ -171,3 +171,26 @@ Shared lock-free allocation is not the immediate constraint demonstrated by
 these imports. MergeDAG, appendable dagbin, out-of-core caching, full ambiguity
 semantics, and contextual parent/reference nucleotide consistency remain
 explicit later work; none is claimed by this first campaign.
+
+## Second campaign: shared genomes and incremental merge (in progress)
+
+The implementation is recorded at `697cdde`. An initial collection completed
+four load matrices (15 observations each), retained as
+`results/campaign2-load-{inheritance,repeated,terminal,alternatives}.tsv`, with
+adjacent manifests and raw JSONL. These are **pre-alignment-fix** evidence, not
+the final allocator comparison.
+
+Source review found that append chunks always added alignment padding despite
+both backing pools already guaranteeing 16-byte alignment. An 8,192-byte
+genome-entry chunk requested 8,195 bytes and consequently reserved a 16-KiB CDRA
+region; 32-KiB edge/member chunks similarly crossed a dyadic boundary. The
+correction uses exact sizes for types meeting the pool guarantee and preserves
+the checked alignment fallback for over-aligned types. Regression tests cover
+the exact 8-KiB reservation and 64-byte-aligned records on both backing policies.
+
+The initial batch was deliberately stopped during pre-timing validation of its
+fifth dataset to apply this source-level correction. No fifth timing rows were
+produced, and the remaining two acquisitions had not started. All four completed
+matrices are preserved, with their original source/binary identities. Fresh
+post-fix matrices will use distinct `campaign2-aligned-*` filenames. No rows or
+rounds are selected by favorable performance.

@@ -242,6 +242,32 @@ void budgets_and_cleanup() {
   }
   CHECK(bounded.current() == 0);
 }
+
+void append_alignment() {
+  const storage_backend backends[] = {storage_backend::chain, storage_backend::cdra};
+  for (auto backend : backends) {
+    memory_budget memory{uint64_t{4} << 20};
+    {
+      storage_pool pool; error err{};
+      CHECK(pool.initialize(memory, backend, err));
+      append_table<genome_entry> entries;
+      CHECK(entries.initialize(pool, memory, err));
+      uint64_t id{};
+      CHECK(entries.push({1, 2}, id, err));
+      CHECK(pool.metrics.planned_bytes == 1024 * sizeof(genome_entry));
+      CHECK(pool.metrics.reserved_bytes == 1024 * sizeof(genome_entry));
+      CHECK(reinterpret_cast<uintptr_t>(&entries[0]) % alignof(genome_entry) == 0);
+      struct alignas(64) wide { uint64_t value{}; };
+      append_table<wide, 2> aligned;
+      CHECK(aligned.initialize(pool, memory, err));
+      CHECK(aligned.push({17}, id, err));
+      CHECK(aligned.push({23}, id, err));
+      CHECK(reinterpret_cast<uintptr_t>(&aligned[0]) % 64 == 0);
+      CHECK(aligned[0].value == 17 && aligned[1].value == 23);
+    }
+    CHECK(memory.current() == 0);
+  }
+}
 }
 
 int main() {
@@ -253,7 +279,7 @@ int main() {
     branching_oracle(backend, mode, false);
     branching_oracle(backend, mode, true);
   }
-  cross_store_import(); maximum_trie_depth(); invalid_inputs(); budgets_and_cleanup();
+  cross_store_import(); maximum_trie_depth(); invalid_inputs(); budgets_and_cleanup(); append_alignment();
   if (!failures) printf("persistent genome tests passed\n");
   return failures ? 1 : 0;
 }
