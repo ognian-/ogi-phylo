@@ -152,14 +152,19 @@ def write_usher(destination, leaves, reference, seed, metadata):
 
 
 def write_campaign_native(destination, leaves, workload, reference, inherited_sites,
-                          variant, sample_offset):
+                          variant, sample_offset, source_id_seed=None):
     """Return exact source counts; no library/importer code is reused here."""
     edges, names = [], {}
     next_node = 2  # UA 0, root 1.
     genomes = {0: {}, 1: {}}
 
     def identifier(value):
-        return 1_000_000_007 + (value + variant * 10_000_000) * 104_729
+        ordinal = value + variant * 10_000_000
+        if source_id_seed is not None:
+            # Odd multiplication is a bijection modulo 2**32, unlike truncating
+            # a hash. It changes dense import order without changing identities.
+            ordinal = (ordinal * 2_654_435_761 + source_id_seed) & 0xffffffff
+        return 1_000_000_007 + ordinal * 104_729
 
     def add(parent, clade, child, changes=()):
         # Generator states are immutable after insertion. Broad unchanged
@@ -211,6 +216,14 @@ def write_campaign_native(destination, leaves, workload, reference, inherited_si
                 names[child] = sample_name(sample_offset + leaves - 1)
             else:
                 parent = child
+    elif workload == "fanout":
+        for leaf in range(leaves):
+            child = next_node
+            next_node += 1
+            position = inherited_sites + leaf % min(32, len(reference) - inherited_sites)
+            allele = (position % 4 + 1 + (sample_offset + leaf) % 3) % 4
+            add(1, leaf, child, [(position, allele)])
+            names[child] = sample_name(sample_offset + leaf)
     elif workload == "repeated":
         ordinal_to_id = {0: 1}
         for ordinal, first, end, parent, clade in nodes(leaves, "balanced"):
@@ -273,10 +286,12 @@ def main():
     parser.add_argument("--reference-bases", type=int, default=30_000)
     parser.add_argument("--seed", type=int, default=1979)
     parser.add_argument("--metadata", action="store_true", help="include sparse UShER annotations")
-    parser.add_argument("--workload", choices=("terminal", "inheritance", "repeated", "alternatives", "overlap"), default="terminal")
+    parser.add_argument("--workload", choices=("terminal", "inheritance", "repeated", "alternatives", "overlap", "fanout"), default="terminal")
     parser.add_argument("--inherited-sites", type=int, default=256)
     parser.add_argument("--variant", type=int, choices=(0, 1, 2), default=0)
     parser.add_argument("--sample-offset", type=int, default=0)
+    parser.add_argument("--source-id-seed", type=int,
+                        help="permute nonterminal source IDs bijectively using this unsigned 32-bit seed")
     args = parser.parse_args()
     if args.leaves < 2 or args.leaves > 100_000_000:
         parser.error("--leaves must be in 2..100000000")
@@ -296,6 +311,8 @@ def main():
         parser.error("--inherited-sites must be in 0..reference-bases-1")
     if args.sample_offset < 0:
         parser.error("--sample-offset must be nonnegative")
+    if args.source_id_seed is not None and (args.workload == "terminal" or not 0 <= args.source_id_seed <= 0xffffffff):
+        parser.error("--source-id-seed requires a nonterminal workload and a value in 0..2**32-1")
     metadata_path = Path(str(args.output) + ".json")
     reference_path = Path(str(args.output) + ".reference.fa") if args.format == "usher" else None
     targets = [args.output, metadata_path] + ([reference_path] if reference_path else [])
@@ -311,7 +328,7 @@ def main():
             counts = None
             if args.workload != "terminal":
                 counts = write_campaign_native(destination, args.leaves, args.workload, reference,
-                                               args.inherited_sites, args.variant, args.sample_offset)
+                                               args.inherited_sites, args.variant, args.sample_offset, args.source_id_seed)
             elif args.format == "native":
                 write_native(destination, args.leaves, args.shape, reference, args.seed)
             else:
@@ -348,7 +365,12 @@ def main():
                         mutation_distribution=("inherited root prefix; cumulative lineage changes, repeated positions and reversions"
                             if args.workload == "inheritance" else
                             "inherited root prefix; unchanged branches" if args.workload == "repeated" else
+                            "inherited root prefix; high-fanout clades and sparse terminal changes" if args.workload == "fanout" else
                             "inherited root prefix; quartet alternatives with consistent terminal genomes"))
+        if args.source_id_seed is not None:
+            metadata["source_id_seed"] = args.source_id_seed
+        if args.workload == "fanout":
+            metadata["shape"] = "star"
     with metadata_path.open("x") as destination:
         json.dump(metadata, destination, indent=2, sort_keys=True)
         destination.write("\n")
