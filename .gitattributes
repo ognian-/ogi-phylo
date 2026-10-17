@@ -1,0 +1,2 @@
+# Trailing tabs retain empty columns in raw measurement tables.
+results/*.tsv whitespace=-blank-at-eol

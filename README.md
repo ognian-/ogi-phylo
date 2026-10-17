@@ -3,7 +3,8 @@
 Phylogenetic DAG storage and loading built on libogi. The first campaign
 implements native larch DAG and UShER protobuf import, planned MADAG storage,
 bounded input buffering, and application comparisons with larch2. The broader
-direction is recorded in [PLAN.md](PLAN.md).
+direction is recorded in [PLAN.md](PLAN.md). The completed campaign's checks,
+measurements, and next frontier are recorded in [RESULTS.md](RESULTS.md).
 
 ## Build and test
 
@@ -79,8 +80,9 @@ their source node ID as provenance; runtime handles remain distinct.
 
 The compatibility projection reconstructs sparse compact genomes using the
 first mutant allele, matching larch2. It preserves other alternatives in the
-source model. Mutation records at the same position use last-write-wins in
-this projection. Native sample selection follows the first name from the last
+source model. Reference letters outside A/C/G/T project to A; the original
+reference bytes remain available. Mutation records at the same position use
+last-write-wins in this projection. Native sample selection follows the first name from the last
 nonempty source name record while retaining all names. Missing sample labels
 use compact-genome text; native duplicates receive deterministic numeric
 suffixes. Assignment of these synthetic suffixes can differ from larch2's

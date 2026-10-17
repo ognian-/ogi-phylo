@@ -1,7 +1,9 @@
 # ogi-phylo development plan
 
-Status: first campaign implemented; final verification and measurements underway.
-See [README.md](README.md) for the implementation and its explicit boundaries.
+Status: first campaign complete (sections 1 and 2), including verification and
+initial measurements. See [README.md](README.md) for usage and contracts, and
+[RESULTS.md](RESULTS.md) for evidence, limitations, and the remaining frontier.
+Sections 3–5 remain planned, not implemented.
 
 Date: 2026-10-17.
 

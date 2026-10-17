@@ -1,0 +1,173 @@
+# First campaign: implementation and measurements
+
+Completed 2026-10-17. Implementation measured at commit
+`f7a5d918a8b0d2e8f0a00d8a97e03c679d6a5fff`.
+
+The first campaign in [PLAN.md](PLAN.md) is complete: a checked native/UShER
+protobuf importer, minimal planned MADAG representation, chain and CDRA backing
+policies, bounded input transport, independent comparisons, and initial
+application measurements. Build/use instructions and semantic limits are in
+[README.md](README.md).
+
+## Verification
+
+| Configuration | Result |
+| --- | --- |
+| Release, gzip and independent larch2 reference | 7/7 CTest entries pass |
+| Debug, reference disabled | 6/6 pass |
+| Release, zlib and reference disabled | 6/6 pass |
+| AddressSanitizer, reference disabled | 6/6 pass |
+| UndefinedBehaviorSanitizer, fail-fast, reference disabled | 6/6 pass |
+| ThreadSanitizer, native importer | Targeted test passes, including actual three-worker decoding on both backends |
+
+The Release integration entry contains ten end-to-end test groups. Together
+with the unit tests, they cover
+both backends, serial/parallel equivalence with actual four-worker decoding,
+shared DAGs and clade alternatives, condensed UShER samples, source payload
+preservation, real fixtures, stdin/FIFO/gzip transport, corruption, and explicit
+memory/input/spool/record/worker-stack limits. Separate tests cover wire
+overflow/reordering/packed fields, deterministic native byte corruption, graph
+invariants, quoted/scientific Newick syntax, and deeply nested topology.
+
+The independent comparator checks an exact edge-preserving bijection, including
+clade groups and DAG sharing, not just counts, hashes, or unfolded subtrees.
+Its regression suite distinguishes regular DAGs with equal unfolded types but
+different sharing and fails as unproven when its exact-search bound is exhausted.
+
+Real positive fixtures include native `data/testcase/full_dag.pb.gz` (228 nodes,
+2,308 edges) and UShER `data/20D_from_fasta/1final-tree-1.nh1.pb.gz` with that
+directory's `refseq.txt` (5,436 nodes, 5,435 edges). Both pass differential and
+semantic checks. Native `data/madag/fluC_PB2_10taxa.pb` is deliberately retained
+as a negative semantic fixture: source topology/payloads match, but inconsistent
+incoming genomes make reconstruction traversal-dependent. `--validate` rejects
+it on both backends; it is not used for performance-equivalence claims.
+
+Default core builds use `-nostdinc++` and explicit runtime linkage. The CLI's
+dynamic dependencies are libc and optional zlib; the no-zlib CLI depends only
+on libc. The separate larch2 executable and development sanitizer runtimes do
+not define the core dependency contract. No libogi or larch source was changed.
+
+## Measurement conditions
+
+Release builds used GCC trunk 17.0.0, C++26 reflection, and `-O3 -DNDEBUG` on
+Linux x86-64/musl, AMD Ryzen 7 7730U, 8 cores/16 hardware threads. This was an
+ordinary shared development host, not a specially qualified benchmark machine.
+
+Each dataset was compared exactly against larch2 for chain/CDRA with one/four
+requested workers before timing. Each configuration then received one warmup
+and three measured runs, with configuration order reversed every other round.
+The file cache was warm; no cache flushing was attempted. The Python oracle was
+released before measurements. A small native fork/exec launcher measured the
+loader's peak RSS without inheriting the Python driver's RSS high-water mark.
+
+Load time includes input/reference I/O, decompression/spooling, planning,
+materialization, structural checks, and compact-genome reconstruction. Full
+optional leaf-set semantic validation and graph dumping are outside this timed
+work. Process wall time, including startup and teardown, is retained separately.
+larch2 uses its existing native-loader default thread pool, labeled `default`;
+this is an application comparison, not an equal-worker-count control.
+
+All numbers below are medians of three observations. These are initial
+development measurements, not statistical confidence claims or universal
+speedup guarantees.
+
+## Complete load and peak RSS
+
+The ogi-phylo columns request four workers. Native decoding actually uses four;
+UShER remains serial, and its `workers_used` is one. Raw results also retain
+every one-worker observation.
+
+| Input | Nodes / edges | larch2 load ms / RSS MiB | chain load ms / RSS MiB | CDRA load ms / RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Synthetic native balanced, 100k leaves | 200,000 / 199,999 | 1,246.91 / 222.0 | 232.41 / 76.1 | 235.39 / 76.8 |
+| Synthetic native star, gzip, 100k leaves | 100,002 / 100,001 | 591.13 / 154.6 | 157.44 / 52.5 | 154.75 / 53.0 |
+| Synthetic UShER balanced, 20k leaves | 40,000 / 39,999 | 94.70 / 40.1 | 42.17 / 17.0 | 42.42 / 17.4 |
+| Real UShER 20D fixture, gzip | 5,436 / 5,435 | 30.47 / 18.0 | 18.99 / 5.4 | 19.03 / 5.9 |
+| Real native full DAG fixture, gzip | 228 / 2,308 | 11.66 / 4.2 | 1.41 / 1.3 | 1.49 / 1.7 |
+
+On the largest synthetic input, chain/four-worker loading is approximately
+5.37× faster than larch2 with 65.7% lower peak RSS. The valid real fixtures also
+favor this loader, but they are small; especially the sub-2-ms native result
+should not drive fine-grained allocator decisions.
+
+The generated trees use two terminal mutations per leaf and no internal-edge
+mutations. They exercise planned loading, sparse IDs, broad topology, and gzip
+transport, but intentionally avoid cumulative inherited-genome growth. They
+are not representative evidence for inheritance-heavy DAGs or extreme scale.
+
+## What the measurements say about storage and parallelism
+
+Both policies use the same libogi chain tables and bump suballocation. CDRA
+provides whole dyadic backing reservations; it is not being used as an
+arbitrary-byte chain allocator or as a different graph container.
+
+On the 200,000-node input, one/four-worker chain load medians are 262.41/232.41
+ms; CDRA medians are 256.43/235.39 ms. Four workers improve complete loading by
+only 1.13×/1.09×. Chain materialization falls from 142.49 to 115.28 ms, while
+scanning stays around 44 ms, structural checking around 44 ms, and genome
+reconstruction around 30 ms. Materialization includes serial table setup and
+other work, not just parallel edge decoding.
+
+CDRA's timing difference changes sign between configurations/workloads, and
+the balanced-input timing ranges overlap. No useful allocator speed ranking
+has been established here. Its reservation cost is clearer: on that input,
+peak owned-budget usage is 89.21 MB versus chain's 67.18 MB, with 80.74 MB versus
+59.23 MB of table backing. CDRA's resident RSS increases by less than 1 MiB
+because much of its rounding slack is untouched. Its arena reserves 4 GiB of
+virtual address space, not 4 GiB of resident memory. Keep chain as the default
+and retain CDRA for subsequent growth/lifetime experiments.
+
+The compressed star input uses a 10,403,571-byte temporary spool and 39,960
+bytes of peak codec allocations. This demonstrates bounded extra input
+buffering, not an out-of-core graph: the final graph and compact genomes still
+reside in RAM. Tracked copying, owned budgets, stage timings, codec/spool bytes,
+and virtual/reserved/metadata bytes are retained in the raw observations;
+tracked copies are not a hardware memory-traffic counter.
+
+## Reproduction and retained evidence
+
+Each TSV retains all 15 timed observations (reference plus four ogi-phylo
+configurations, three rounds). Its adjacent `.manifest.json` records source,
+compiler, build-cache, executable and input hashes, complete commands, cache
+policy, and CPU affinity. Later manifests correctly show untracked result
+artifacts from earlier collections; the hashed implementation sources are
+unchanged at the commit above.
+
+- [Native balanced observations](results/native-balanced-100k.tsv)
+- [Native gzip star observations](results/native-star-100k-gzip.tsv)
+- [UShER balanced observations](results/usher-balanced-20k.tsv)
+- [Real UShER observations](results/usher-real-20D.tsv)
+- [Real native observations](results/native-real-full-dag.tsv)
+
+Generated inputs are not committed. Their expected counts and identities are
+retained in `results/workloads/`. Recreate them with the committed generator:
+
+```sh
+mkdir -p build/workloads
+python3 tools/generate_workloads.py --format native --leaves 100000 \
+  --output build/workloads/native-100k.pb
+python3 tools/generate_workloads.py --format native --shape star --leaves 100000 \
+  --gzip --output build/workloads/native-star-100k.pb.gz
+python3 tools/generate_workloads.py --format usher --leaves 20000 \
+  --output build/workloads/usher-20k.pb
+```
+
+The benchmark commands are recorded verbatim as argument arrays in the
+manifests. Choose fresh output paths when repeating them; collection refuses
+to overwrite existing evidence.
+
+## Remaining frontier
+
+The next campaign remains section 3 of the plan: useful mutable MADAG and
+incremental MergeDAG storage with exact canonicalization. The first workload
+should add inherited-mutation lineages and alternative-heavy DAG motifs,
+alongside real datasets, rather than extrapolating from terminal-only trees.
+Use those operations to drive shared/interned compact genomes, owned string
+interning, stable append/growth handles, and chunk-oriented table/payload
+operations. Replace quadratic leaf-set workspace when larger validation or
+merging actually needs it. Resolve hash collisions by exact equality.
+
+Shared lock-free allocation is not the immediate constraint demonstrated by
+these imports. MergeDAG, appendable dagbin, out-of-core caching, full ambiguity
+semantics, and contextual parent/reference nucleotide consistency remain
+explicit later work; none is claimed by this first campaign.
