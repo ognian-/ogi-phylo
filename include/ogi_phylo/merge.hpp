@@ -27,6 +27,10 @@ struct merge_metrics {
   uint64_t index_bytes{}, stored_genome_nodes{}, stored_genome_entries{}, sharing_hits{};
   uint64_t add_ns{}, snapshot_ns{};
   uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
+  uint64_t stored_leaf_set_nodes{}, stored_leaf_set_bytes{}, leaf_set_index_bytes{};
+  uint64_t logical_leaf_memberships{}, leaf_union_calls{}, leaf_union_visits{}, leaf_sharing_hits{};
+  uint64_t snapshot_clade_assignments{}, snapshot_plan_bytes{};
+  uint64_t genome_branch_visits{}, genome_leaf_visits{}, genome_shared_subtrees_skipped{}, genome_shared_entries_skipped{};
 };
 
 struct merge_impl;

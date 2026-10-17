@@ -268,6 +268,194 @@ void append_alignment() {
     CHECK(memory.current() == 0);
   }
 }
+
+int flat_compare(const genome_entry* a, size_t an, const genome_entry* b, size_t bn) {
+  size_t i = 0;
+  while (i < an && i < bn) {
+    if (a[i].position != b[i].position) return a[i].position < b[i].position ? -1 : 1;
+    if (a[i].base != b[i].base) return a[i].base < b[i].base ? -1 : 1;
+    ++i;
+  }
+  return an == bn ? 0 : an < bn ? -1 : 1;
+}
+bool flat_next_difference(const genome_entry* a, size_t an, size_t& ai,
+                          const genome_entry* b, size_t bn, size_t& bi, genome_difference& out) {
+  while (ai < an || bi < bn) {
+    if (ai < an && bi < bn && a[ai].position == b[bi].position) {
+      auto left = a[ai++], right = b[bi++];
+      if (left.base == right.base) continue;
+      out = {left.position, left.base, right.base, true, true}; return true;
+    }
+    if (ai < an && (bi == bn || a[ai].position < b[bi].position)) {
+      auto left = a[ai++]; out = {left.position, left.base, 0, true, false}; return true;
+    }
+    auto right = b[bi++]; out = {right.position, 0, right.base, false, true}; return true;
+  }
+  return false;
+}
+void check_operations(const genome_store& a, genome_handle ah, const genome_entry* av, size_t an,
+                       const genome_store& b, genome_handle bh, const genome_entry* bv, size_t bn) {
+  error err{}; genome_work work{}; int compared = 777;
+  CHECK(a.compare(ah, b, bh, compared, err, &work));
+  CHECK(compared == flat_compare(av, an, bv, bn));
+  int reverse = 777;
+  CHECK(b.compare(bh, a, ah, reverse, err)); CHECK(compared == -reverse);
+  genome_difference_cursor cursor{};
+  CHECK(a.begin_difference(ah, b, bh, cursor, err));
+  size_t ai = 0, bi = 0; int32_t previous = 0;
+  genome_difference actual{}, expected{};
+  while (flat_next_difference(av, an, ai, bv, bn, bi, expected)) {
+    CHECK(a.next_difference(cursor, actual, &work));
+    CHECK(actual.position > previous); previous = actual.position;
+    CHECK(actual.position == expected.position && actual.left_present == expected.left_present &&
+          actual.right_present == expected.right_present &&
+          (!actual.left_present || actual.left_base == expected.left_base) &&
+          (!actual.right_present || actual.right_base == expected.right_base));
+  }
+  actual = {777, 888, 999, true, true};
+  CHECK(!a.next_difference(cursor, actual, &work));
+  CHECK(actual.position == 777 && actual.left_base == 888 && actual.right_base == 999);
+  CHECK(!a.next_difference(cursor, actual));
+  if (&a != &b) CHECK(!work.shared_subtrees_skipped && !work.shared_entries_skipped);
+}
+size_t version_entries(const version& v, genome_entry* out) {
+  size_t count = 0;
+  for (int32_t p = 1; p <= 128; ++p) if (v.bases[p]) out[count++] = {p, v.bases[p]};
+  return count;
+}
+void comparison_oracle(storage_backend backend, genome_mode mode, bool collisions) {
+  fixture f, foreign;
+  CHECK(f.initialize(backend, mode, collisions));
+  CHECK(foreign.initialize(backend, mode == genome_mode::shared ? genome_mode::copied : genome_mode::shared, collisions));
+  buffer<version> versions{f.memory}; version empty{};
+  CHECK(versions.push(empty, f.err));
+  uint64_t random = 0x8efc193047aaULL;
+  for (size_t trial = 0; trial < 384; ++trial) {
+    const auto parent = versions[size_t(random_step(random) % versions.size())];
+    auto current = parent;
+    const auto position = int32_t(1 + random_step(random) % 128);
+    const auto base = int32_t(random_step(random) % 4);
+    CHECK(f.store.update(parent.handle, position, base, 0, current.handle, f.err));
+    current.bases[position] = int8_t(base);
+    const auto other = versions[size_t(random_step(random) % versions.size())];
+    genome_entry av[128]{}, bv[128]{}, cv[128]{};
+    const auto an = version_entries(parent, av), bn = version_entries(current, bv), cn = version_entries(other, cv);
+    const auto before = f.memory.current(), allocations = f.memory.allocation_count();
+    check_operations(f.store, parent.handle, av, an, f.store, current.handle, bv, bn);
+    check_operations(f.store, current.handle, bv, bn, f.store, other.handle, cv, cn);
+    CHECK(f.memory.current() == before && f.memory.allocation_count() == allocations);
+    int ab{}, bc{}, ac{};
+    CHECK(f.store.compare(parent.handle, current.handle, ab, f.err));
+    CHECK(f.store.compare(current.handle, other.handle, bc, f.err));
+    CHECK(f.store.compare(parent.handle, other.handle, ac, f.err));
+    if (ab <= 0 && bc <= 0) CHECK(ac <= 0);
+    if (ab >= 0 && bc >= 0) CHECK(ac >= 0);
+    if (trial % 16 == 0) {
+      genome_handle foreign_current{};
+      CHECK(foreign.store.from_entries(bv, bn, foreign_current, foreign.err));
+      check_operations(f.store, parent.handle, av, an, foreign.store, foreign_current, bv, bn);
+      check_operations(f.store, current.handle, bv, bn, foreign.store, foreign_current, bv, bn);
+    }
+    CHECK(versions.push(current, f.err));
+  }
+  // Sparse lexicographic ordering is not ordering of full reference-expanded
+  // strings: an omitted position is not necessarily base zero.
+  const genome_entry a[] = {{1, 0}, {2, 3}, {128, 2}, {__INT32_MAX__, 0}};
+  const genome_entry b[] = {{1, 0}, {3, 0}, {127, 1}, {__INT32_MAX__, 3}};
+  genome_handle ah{}, bh{};
+  CHECK(f.store.from_entries(a, 4, ah, f.err)); CHECK(f.store.from_entries(b, 4, bh, f.err));
+  check_operations(f.store, ah, a, 4, f.store, bh, b, 4);
+  check_operations(f.store, {}, nullptr, 0, f.store, ah, a, 4);
+  check_operations(f.store, ah, a, 4, f.store, {}, nullptr, 0);
+  check_operations(f.store, {}, nullptr, 0, f.store, {}, nullptr, 0);
+  genome_entry deep[32]{}, changed[32]{};
+  for (uint32_t bit = 0; bit < 31; ++bit)
+    deep[bit] = changed[bit] = {int32_t(uint32_t{1} << bit), 1};
+  deep[31] = changed[31] = {__INT32_MAX__, 2};
+  changed[0].base = 3;
+  CHECK(f.store.from_entries(deep, 32, ah, f.err));
+  CHECK(f.store.from_entries(changed, 32, bh, f.err));
+  check_operations(f.store, ah, deep, 32, f.store, bh, changed, 32);
+}
+void foreign_numeric_ids() {
+  fixture a, b;
+  CHECK(a.initialize(storage_backend::chain, genome_mode::shared, true));
+  CHECK(b.initialize(storage_backend::cdra, genome_mode::shared, true));
+  const genome_entry av[] = {{1, 1}, {1000, 2}}, bv[] = {{2, 1}, {2000, 2}};
+  genome_handle ah{}, bh{};
+  CHECK(a.store.from_entries(av, 2, ah, a.err)); CHECK(b.store.from_entries(bv, 2, bh, b.err));
+  CHECK(ah.id == bh.id); // Unrelated internal branches receive the same index.
+  check_operations(a.store, ah, av, 2, b.store, bh, bv, 2);
+  genome_handle equal{};
+  CHECK(b.store.from_entries(av, 2, equal, b.err));
+  check_operations(a.store, ah, av, 2, b.store, equal, av, 2);
+}
+void subtree_work(storage_backend backend) {
+  const size_t lengths[] = {64, 512, 4096, 16384};
+  for (auto length : lengths) {
+    fixture f;
+    CHECK(f.initialize(backend, genome_mode::shared));
+    buffer<genome_entry> entries{f.memory};
+    CHECK(entries.resize(length, f.err));
+    for (size_t i = 0; i < length; ++i) entries[i] = {int32_t(i * 2 + 2), 1};
+    genome_handle original{};
+    CHECK(f.store.from_entries(entries.data(), length, original, f.err));
+    genome_work same{}; genome_difference_cursor cursor{}; genome_difference difference{};
+    CHECK(f.store.begin_difference(original, original, cursor, f.err));
+    CHECK(!f.store.next_difference(cursor, difference, &same));
+    CHECK(same.shared_entries_skipped == length && same.shared_subtrees_skipped == 1);
+    CHECK(same.branch_visits == 0 && same.leaf_visits == 0);
+    const int32_t positions[] = {2, int32_t(length + 1), int32_t(length * 2), int32_t(uint32_t{1} << 30)};
+    const int32_t bases[] = {0, 2, 3, 1}; // Delete, insert, replace and widen the root prefix.
+    for (size_t mutation = 0; mutation < 4; ++mutation) {
+      genome_handle changed{};
+      CHECK(f.store.update(original, positions[mutation], bases[mutation], 0, changed, f.err));
+      genome_work work{};
+      const auto before = f.memory.current(), allocations = f.memory.allocation_count();
+      CHECK(f.store.begin_difference(original, changed, cursor, f.err));
+      CHECK(f.store.next_difference(cursor, difference, &work));
+      CHECK(difference.position == positions[mutation]);
+      CHECK(!f.store.next_difference(cursor, difference, &work));
+      CHECK(work.branch_visits <= 62 && work.leaf_visits <= 2);
+      CHECK(work.shared_entries_skipped >= length - 1);
+      CHECK(f.memory.current() == before && f.memory.allocation_count() == allocations);
+      genome_work ordering{}; int compared{};
+      CHECK(f.store.compare(original, changed, compared, f.err, &ordering));
+      CHECK(compared != 0 && ordering.branch_visits <= 62 && ordering.leaf_visits <= 2);
+      if (mutation >= 2) CHECK(ordering.shared_entries_skipped >= length - 1);
+    }
+    fixture foreign;
+    CHECK(foreign.initialize(backend, genome_mode::shared)); genome_handle other{};
+    CHECK(foreign.store.from_entries(entries.data(), length, other, foreign.err));
+    genome_work fallback{}; int equal{};
+    CHECK(f.store.compare(original, foreign.store, other, equal, f.err, &fallback));
+    CHECK(equal == 0 && fallback.shared_entries_skipped == 0 && fallback.leaf_visits == length * 2);
+  }
+}
+void operation_failures() {
+  fixture f;
+  CHECK(f.initialize(storage_backend::chain, genome_mode::shared));
+  genome_handle one{}; CHECK(f.store.update({}, 1, 1, 0, one, f.err));
+  const genome_handle invalid[] = {{0, 1}, {777, 2}, {one.id, 0}, {__UINT64_MAX__, 1}};
+  for (auto bad : invalid) {
+    int result = 777; genome_work work{};
+    CHECK(!f.store.compare(bad, one, result, f.err, &work)); CHECK(result == 777);
+    CHECK(!f.store.compare(one, bad, result, f.err, &work)); CHECK(result == 777);
+    CHECK(work.branch_visits == 0 && work.leaf_visits == 0 && work.shared_subtrees_skipped == 0);
+    genome_difference_cursor cursor{}; cursor.owner = &f.store; cursor.left_done = true;
+    cursor.left.pending_count = 17;
+    CHECK(!f.store.begin_difference(one, bad, cursor, f.err));
+    CHECK(cursor.owner == &f.store && cursor.left_done && cursor.left.pending_count == 17);
+  }
+  genome_store uninitialized; int result = 777;
+  CHECK(!f.store.compare(one, uninitialized, {}, result, f.err)); CHECK(result == 777);
+  genome_difference_cursor cursor{}; genome_difference unchanged{777, 888, 999, true, true};
+  CHECK(!f.store.next_difference(cursor, unchanged)); CHECK(unchanged.position == 777);
+  // Work counters aggregate and saturate rather than wrapping on repeated use.
+  genome_work accumulated{__UINT64_MAX__, __UINT64_MAX__, __UINT64_MAX__, __UINT64_MAX__};
+  CHECK(f.store.compare(one, one, result, f.err, &accumulated)); CHECK(result == 0);
+  CHECK(accumulated.shared_entries_skipped == __UINT64_MAX__ && accumulated.shared_subtrees_skipped == __UINT64_MAX__);
+}
 }
 
 int main() {
@@ -278,7 +466,10 @@ int main() {
     basic_versions(backend, mode, true);
     branching_oracle(backend, mode, false);
     branching_oracle(backend, mode, true);
+    comparison_oracle(backend, mode, false);
+    comparison_oracle(backend, mode, true);
   }
+  foreign_numeric_ids(); subtree_work(storage_backend::chain); subtree_work(storage_backend::cdra); operation_failures();
   cross_store_import(); maximum_trie_depth(); invalid_inputs(); budgets_and_cleanup(); append_alignment();
   if (!failures) printf("persistent genome tests passed\n");
   return failures ? 1 : 0;

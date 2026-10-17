@@ -18,6 +18,23 @@ struct genome_cursor {
 struct genome_metrics {
   uint64_t updates{}, unchanged_updates{}, intern_hits{};
 };
+struct genome_work {
+  // Expanded branches and inspected leaves count both sides. Skipped entries
+  // count one side of an exactly identical pair of shared subtree ranges.
+  uint64_t branch_visits{}, leaf_visits{}, shared_subtrees_skipped{}, shared_entries_skipped{};
+};
+struct genome_difference {
+  int32_t position{}, left_base{}, right_base{};
+  bool left_present{}, right_present{};
+};
+class genome_store;
+struct genome_difference_cursor {
+  genome_cursor left{}, right{};
+  const genome_store* owner{};
+  const genome_store* other{};
+  genome_entry left_entry{}, right_entry{};
+  bool shared{}, left_ready{}, right_ready{}, left_done{}, right_done{};
+};
 
 // Append-only persistent Patricia tries. Leaves encode a position and base
 // directly in their IDs. Internal nodes are hash-consed using exact child-ID
@@ -65,6 +82,27 @@ class genome_store {
   bool next(genome_cursor&, genome_entry&) const noexcept;
   bool exact_equal(genome_handle, genome_handle) const noexcept;
   uint64_t fingerprint(genome_handle) const noexcept;
+  // Compare sparse entry sequences lexicographically by (position,base), with
+  // a shorter equal prefix ordered first. Only same-store shared subtree IDs
+  // establish exact range equality; copied or foreign stores use ordered scans.
+  // Checked operations leave their output untouched on invalid handles.
+  bool compare(genome_handle left, const genome_store& other, genome_handle right,
+               int& result, error&, genome_work* = nullptr) const noexcept;
+  bool compare(genome_handle left, genome_handle right, int& result, error& err,
+               genome_work* work = nullptr) const noexcept {
+    return compare(left, *this, right, result, err, work);
+  }
+  // Differences are sorted unique positions. Presence is explicit: the store
+  // has no reference sequence, so an omitted entry is not a nucleotide code.
+  // After a successful begin, next is allocation-free and cannot fail. Both
+  // stores must outlive the cursor and it must be consumed through its owner.
+  bool begin_difference(genome_handle left, const genome_store& other, genome_handle right,
+                        genome_difference_cursor&, error&) const noexcept;
+  bool begin_difference(genome_handle left, genome_handle right,
+                        genome_difference_cursor& cursor, error& err) const noexcept {
+    return begin_difference(left, *this, right, cursor, err);
+  }
+  bool next_difference(genome_difference_cursor&, genome_difference&, genome_work* = nullptr) const noexcept;
   genome_mode mode() const noexcept { return mode_; }
   uint64_t stored_nodes() const noexcept { return nodes_.size(); }
   uint64_t stored_entries() const noexcept { return entries_.size(); }

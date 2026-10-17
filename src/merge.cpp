@@ -1,4 +1,5 @@
 #include <ogi_phylo/merge.hpp>
+#include <ogi_phylo/leaf_set.hpp>
 #include <stdio.h>
 
 namespace ogi_phylo {
@@ -67,6 +68,7 @@ struct sequence_record { uint64_t begin{}, count{}, hash{}; };
 struct genome_record { genome_handle value{}; uint64_t hash{}; };
 struct sample_record { uint64_t sample{}, genome{}; };
 struct local_node { uint64_t genome{}, sample{none}, leaves{}, canonical{none}; };
+struct snapshot_edge { uint64_t source{}, parent{}, child{}, clade{}; };
 
 int reference_base(uint8_t ch) noexcept {
   switch (ch) {
@@ -89,20 +91,25 @@ struct merge_impl {
   // Every dependent owner is destroyed before the pool.
   storage_pool pool{};
   genome_store genome_storage{};
+  leaf_set_store leaf_storage{};
   append_table<merge_node> nodes{};
   append_table<merge_edge> edges{};
   append_table<uint8_t, 16384> bytes{};
   append_table<text_record> texts{};
   append_table<uint64_t, 4096> sequence_values{};
-  append_table<sequence_record> leaf_sets{}, partitions{};
+  append_table<leaf_set_handle> leaf_sets{};
+  append_table<sequence_record> partitions{};
   append_table<genome_record> genomes{};
   append_table<sample_record> samples{};
   buffer<uint8_t> reference;
+  // Fixed lexical ranks belong to this complete sample universe, not to the
+  // source's or interner's arrival-order IDs. No descendant list is flattened.
+  buffer<uint64_t> sample_ranks;
   hash_index text_index, leaf_index, partition_index, genome_index, sample_index, node_index, edge_index;
   uint64_t universe{none};
 
   explicit merge_impl(const load_options& requested)
-      : memory{*requested.memory}, options{requested}, reference{memory},
+      : memory{*requested.memory}, options{requested}, reference{memory}, sample_ranks{memory},
         text_index{memory}, leaf_index{memory}, partition_index{memory},
         genome_index{memory}, sample_index{memory}, node_index{memory}, edge_index{memory} {
     text_index.memory = leaf_index.memory = partition_index.memory = genome_index.memory =
@@ -112,6 +119,7 @@ struct merge_impl {
   bool initialize(error& err) noexcept {
     if (!pool.initialize(memory, options.storage, err) ||
         !genome_storage.initialize(memory, pool, options.genomes, err, options.force_hash_collisions) ||
+        !leaf_storage.initialize(memory, pool, err, options.force_hash_collisions) ||
         !nodes.initialize(pool, memory, err) || !edges.initialize(pool, memory, err) ||
         !bytes.initialize(pool, memory, err) || !texts.initialize(pool, memory, err) ||
         !sequence_values.initialize(pool, memory, err) || !leaf_sets.initialize(pool, memory, err) ||
@@ -170,13 +178,29 @@ struct merge_impl {
   }
   int compare_leaf_set(uint64_t a, uint64_t b) const noexcept {
     if (a == b) return 0;
-    const auto& x = leaf_sets[a]; const auto& y = leaf_sets[b];
-    auto count = x.count < y.count ? x.count : y.count;
-    for (uint64_t i = 0; i < count; ++i) {
-      auto compared = compare_text(sequence_values[x.begin + i], sequence_values[y.begin + i]);
-      if (compared) return compared;
+    return leaf_storage.compare(leaf_sets[a], leaf_sets[b]);
+  }
+  bool intern_leaf_set(leaf_set_handle value, uint64_t& id, error& err) noexcept {
+    auto hash = hashed(mix(0x13de8c57ULL, value.id));
+    id = leaf_index.find(hash, [&](uint64_t candidate) {
+      return leaf_sets[candidate].id == value.id;
+    });
+    if (id != none) return true;
+    return leaf_sets.push(value, id, err) && leaf_index.insert(hash, id, err);
+  }
+  bool rank_samples(error& err) noexcept {
+    if (universe != none) {
+      if (texts.size() != sample_ranks.size())
+        return fail(err, errc::unsupported, 0, "complete-DAG merge requires the same sample identity universe; fragment grafting is not implemented");
+      return true;
     }
-    return x.count == y.count ? 0 : x.count < y.count ? -1 : 1;
+    if (texts.size() > __SIZE_MAX__) return fail(err, errc::overflow, 0, "sample rank overflow");
+    buffer<uint64_t> ordered{memory, true};
+    if (!sample_ranks.resize(size_t(texts.size()), err) || !ordered.resize(size_t(texts.size()), err)) return false;
+    for (size_t i = 0; i < ordered.size(); ++i) ordered[i] = i;
+    heap_sort(ordered.data(), ordered.size(), [&](uint64_t a, uint64_t b) { return compare_text(a, b) < 0; });
+    for (size_t i = 0; i < ordered.size(); ++i) sample_ranks[size_t(ordered[i])] = i;
+    return true;
   }
   int compare_partition(uint64_t a, uint64_t b) const noexcept {
     if (a == b) return 0;
@@ -202,7 +226,7 @@ struct merge_impl {
     if (e.mutation_begin > g.mutations.size() || e.mutation_count > g.mutations.size() - e.mutation_begin)
       return fail(err, errc::invalid_graph, 0, "invalid merge mutation range");
     if (!e.mutation_count) { out = parent; return true; }
-    buffer<genome_entry> copied{memory};
+    buffer<genome_entry> copied{memory, true};
     if (options.genomes == genome_mode::copied && !genome_storage.materialize(parent, copied, err)) return false;
     for (uint64_t j = 0; j < e.mutation_count; ++j) {
       const auto& mutation = g.mutations[e.mutation_begin + j];
@@ -297,7 +321,7 @@ struct merge_impl {
     if (!unary) return true;
     if (nodes.size() >= __SIZE_MAX__ || edges.size() > __SIZE_MAX__)
       return fail(err, errc::overflow, 0, "canonical cycle workspace overflow");
-    buffer<uint64_t> indegree{memory}, offsets{memory}, cursors{memory}, adjacency{memory}, queue{memory};
+    buffer<uint64_t> indegree{memory, true}, offsets{memory, true}, cursors{memory, true}, adjacency{memory, true}, queue{memory, true};
     if (!indegree.resize(size_t(nodes.size()), err) || !offsets.resize(size_t(nodes.size() + 1), err) ||
         !cursors.resize(size_t(nodes.size()), err) || !adjacency.resize(size_t(edges.size()), err) ||
         !queue.resize(size_t(nodes.size()), err)) return false;
@@ -348,9 +372,13 @@ struct merge_impl {
     if (!e.parent) return 0;
     const auto& partition = partitions[nodes[e.parent].partition];
     auto flat = nodes[e.child].leaves;
-    for (uint64_t i = 0; i < partition.count; ++i)
-      if (sequence_values[partition.begin + i] == flat) return i;
-    return none;
+    uint64_t lo{}, hi = partition.count;
+    while (lo < hi) {
+      auto mid = lo + (hi - lo) / 2;
+      if (compare_leaf_set(sequence_values[partition.begin + mid], flat) < 0) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < partition.count && sequence_values[partition.begin + lo] == flat ? lo : none;
   }
   template<class Emit> bool differences(const merge_edge& e, Emit emit, error& err) const noexcept {
     const auto parent_handle = e.parent ? genomes[nodes[e.parent].genome].value : genome_handle{};
@@ -420,9 +448,9 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
     for (size_t i = 0; i < m.reference.size(); ++i) m.reference[i] = g.strings[g.reference_sequence.offset + i];
     m.memory.note_copy(m.reference.size());
   }
-  buffer<local_node> local{m.memory};
-  buffer<uint8_t> name{m.memory};
-  buffer<uint64_t> generated{m.memory}, clades{m.memory}, flat{m.memory};
+  buffer<local_node> local{m.memory, true};
+  buffer<uint8_t> name{m.memory, true};
+  buffer<uint64_t> generated{m.memory, true}, clades{m.memory, true};
   if (g.nodes.size() > __SIZE_MAX__ || !local.resize(size_t(g.nodes.size()), err)) return false;
   // Build directly from the source projection, sharing inherited state. This
   // avoids visiting/copying every ancestor entry merely to change one site.
@@ -478,17 +506,20 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
     if (!m.intern_text(name.data(), name.size(), value.sample, err) ||
         !m.register_sample(value.sample, value.genome, err)) return false;
   }
-  // A sparse bottom-up exact validation, reused directly for canonicalization.
-  // Only represented members are stored; no nodes-by-leaves bit matrix.
+  if (!m.rank_samples(err)) return false;
+  // Exact persistent bottom-up validation/canonicalization. Shared set roots
+  // replace repeated ancestor member arrays, including validation scratch.
   for (uint64_t order = g.topological.size(); order-- > 0;) {
     auto id = g.topological[order];
     const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
     uint64_t partition{};
     if (n.kind == node_kind::leaf) {
-      if (!m.intern_sequence(m.leaf_sets, m.leaf_index, &value.sample, 1, value.leaves, err) ||
+      leaf_set_handle singleton{};
+      if (!m.leaf_storage.singleton(m.sample_ranks[size_t(value.sample)], singleton, err) ||
+          !m.intern_leaf_set(singleton, value.leaves, err) ||
           !m.intern_sequence(m.partitions, m.partition_index, &value.leaves, 1, partition, err)) return false;
     } else {
-      clades.clear(); flat.clear();
+      clades.clear();
       uint64_t current_clade = none, current_leaves = none;
       for (uint64_t k = 0; k < n.outgoing_count; ++k) {
         const auto& e = g.edges[g.outgoing[n.outgoing_begin + k]];
@@ -499,15 +530,13 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
         } else if (current_leaves != child_leaves)
           return fail(err, errc::invalid_graph, id, "clade alternatives have different sample identity sets");
       }
+      leaf_set_handle combined{};
       for (auto clade : clades) {
-        const auto& record = m.leaf_sets[clade];
-        for (uint64_t k = 0; k < record.count; ++k)
-          if (!flat.push(m.sequence_values[record.begin + k], err)) return false;
+        bool overlap{};
+        if (!m.leaf_storage.unite(combined, m.leaf_sets[clade], combined, overlap, err)) return false;
+        if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in sample identities");
       }
-      heap_sort(flat.data(), flat.size(), [&](uint64_t a, uint64_t b) { return m.compare_text(a, b) < 0; });
-      for (size_t k = 1; k < flat.size(); ++k) if (flat[k - 1] == flat[k])
-        return fail(err, errc::invalid_graph, id, "different clades overlap in sample identities");
-      if (!m.intern_sequence(m.leaf_sets, m.leaf_index, flat.data(), flat.size(), value.leaves, err)) return false;
+      if (!m.intern_leaf_set(combined, value.leaves, err)) return false;
       heap_sort(clades.data(), clades.size(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
       if (!m.intern_sequence(m.partitions, m.partition_index, clades.data(), clades.size(), partition, err)) return false;
     }
@@ -536,7 +565,20 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   metrics.unique_leaf_sets = m.leaf_sets.size(); metrics.unique_partitions = m.partitions.size();
   metrics.index_bytes = (m.text_index.slots.capacity() + m.leaf_index.slots.capacity() +
     m.partition_index.slots.capacity() + m.genome_index.slots.capacity() + m.sample_index.slots.capacity() +
-    m.node_index.slots.capacity() + m.edge_index.slots.capacity()) * sizeof(hash_index::slot) + m.genome_storage.index_bytes();
+    m.node_index.slots.capacity() + m.edge_index.slots.capacity()) * sizeof(hash_index::slot) +
+    m.genome_storage.index_bytes() + m.leaf_storage.index_bytes() + m.sample_ranks.capacity() * sizeof(uint64_t);
+  metrics.stored_leaf_set_nodes = m.leaf_storage.stored_nodes();
+  metrics.stored_leaf_set_bytes = m.leaf_storage.stored_node_bytes();
+  metrics.leaf_set_index_bytes = m.leaf_storage.index_bytes();
+  metrics.logical_leaf_memberships = 0;
+  for (uint64_t i = 0; i < m.leaf_sets.size(); ++i) {
+    auto count = m.leaf_sets[i].count;
+    if (!checked_add(metrics.logical_leaf_memberships, count, metrics.logical_leaf_memberships))
+      return fail(err, errc::overflow, i, "logical leaf membership count overflow");
+  }
+  metrics.leaf_union_calls = m.leaf_storage.metrics().union_calls;
+  metrics.leaf_union_visits = m.leaf_storage.metrics().union_node_visits;
+  metrics.leaf_sharing_hits = m.leaf_storage.sharing_hits();
   metrics.stored_genome_nodes = m.genome_storage.stored_nodes();
   metrics.stored_genome_entries = m.genome_storage.stored_entries();
   metrics.sharing_hits = m.genome_storage.sharing_hits();
@@ -553,8 +595,9 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
   if (result.memory || result.finalized || result.nodes.size())
     return fail(err, errc::invalid_graph, 0, "snapshot destination must be a fresh graph");
   auto start = clock_ns(); const auto& m = *impl_;
-  buffer<uint64_t> order{*options.memory}, remap{*options.memory}, active{*options.memory};
-  buffer<uint8_t> has_parent{*options.memory};
+  buffer<uint64_t> order{*options.memory, true}, remap{*options.memory, true};
+  buffer<snapshot_edge> active{*options.memory, true};
+  buffer<uint8_t> has_parent{*options.memory, true};
   if (m.nodes.size() > __SIZE_MAX__ || m.nodes.size() > uint64_t(__INT64_MAX__) ||
       !order.resize(size_t(m.nodes.size()), err) || !remap.resize(size_t(m.nodes.size()), err) ||
       !has_parent.resize(size_t(m.nodes.size()), err)) return false;
@@ -567,19 +610,21 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
   for (uint64_t i = 0; i < m.edges.size(); ++i) {
     const auto& e = m.edges[i];
     if (!e.parent && has_parent[size_t(e.child)]) continue;
-    if (m.edge_clade(e) == none) return fail(err, errc::invalid_graph, i, "merged child does not match a parent clade");
-    if (!active.push(i, err) || !m.differences(e, [&](int32_t, int32_t, int32_t) {
+    auto clade = m.edge_clade(e);
+    if (clade == none) return fail(err, errc::invalid_graph, i, "merged child does not match a parent clade");
+    ++metrics.snapshot_clade_assignments;
+    if (!active.push({i, remap[size_t(e.parent)], remap[size_t(e.child)], clade}, err) || !m.differences(e, [&](int32_t, int32_t, int32_t) {
       if (mutation_count == __UINT64_MAX__) return fail(err, errc::overflow, 0, "snapshot mutation count overflow");
       ++mutation_count; return true;
     }, err)) return false;
   }
-  heap_sort(active.data(), active.size(), [&](uint64_t a, uint64_t b) {
-    const auto& x = m.edges[a]; const auto& y = m.edges[b];
-    auto px = remap[size_t(x.parent)], py = remap[size_t(y.parent)];
-    if (px != py) return px < py;
-    auto cx = m.edge_clade(x), cy = m.edge_clade(y);
-    return cx != cy ? cx < cy : remap[size_t(x.child)] < remap[size_t(y.child)];
+  heap_sort(active.data(), active.size(), [](const snapshot_edge& x, const snapshot_edge& y) {
+    if (x.parent != y.parent) return x.parent < y.parent;
+    return x.clade != y.clade ? x.clade < y.clade : x.child < y.child;
   });
+  const uint64_t plan_bytes = (order.capacity() + remap.capacity()) * sizeof(uint64_t) +
+    active.capacity() * sizeof(snapshot_edge) + has_parent.capacity();
+  if (plan_bytes > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = plan_bytes;
   for (uint64_t i = 1; i < m.nodes.size(); ++i) if (m.nodes[i].kind == node_kind::leaf) {
     if (!checked_add(string_count, m.texts[m.nodes[i].sample].count, string_count))
       return fail(err, errc::overflow, 0, "snapshot strings overflow");
@@ -604,9 +649,10 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
   }
   uint64_t mutation_offset{};
   for (size_t i = 0; i < active.size(); ++i) {
-    const auto& source = m.edges[active[i]]; auto& target = result.edges[i];
-    target = {.source_id = int64_t(i), .parent = remap[size_t(source.parent)],
-              .child = remap[size_t(source.child)], .clade = m.edge_clade(source),
+    const auto& planned = active[i];
+    const auto& source = m.edges[planned.source]; auto& target = result.edges[i];
+    target = {.source_id = int64_t(i), .parent = planned.parent,
+              .child = planned.child, .clade = planned.clade,
               .mutation_begin = mutation_offset, .weight = source.weight};
     if (!m.differences(source, [&](int32_t position, int32_t parent, int32_t child) {
       result.mutations[mutation_offset] = {.position = position, .parent = parent,

@@ -15,6 +15,9 @@ uint64_t make_leaf(uint32_t position, uint8_t base) noexcept {
 uint32_t leaf_position(uint64_t value) noexcept { return uint32_t((value & ~leaf_tag) >> 2); }
 uint8_t leaf_base(uint64_t value) noexcept { return uint8_t(value & 3); }
 uint8_t highest_bit(uint32_t value) noexcept { return uint8_t(31 - __builtin_clz(value)); }
+void record_work(uint64_t& counter, uint64_t amount = 1) noexcept {
+  counter = amount > __UINT64_MAX__ - counter ? __UINT64_MAX__ : counter + amount;
+}
 }
 
 bool genome_store::initialize(memory_budget& memory, storage_pool& pool,
@@ -143,7 +146,7 @@ bool genome_store::update(genome_handle parent, int32_t position, int32_t base,
   if ((erase && !present) || (present && !erase && entries_[begin + lo].base == base)) {
     ++metrics_.unchanged_updates; out = parent; return true;
   }
-  buffer<genome_entry> scratch{*memory_};
+  buffer<genome_entry> scratch{*memory_, true};
   if (!materialize(parent, scratch, err)) return false;
   if (erase) {
     for (size_t i = size_t(lo) + 1; i < scratch.size(); ++i) scratch[i - 1] = scratch[i];
@@ -208,7 +211,7 @@ bool genome_store::import_from(const genome_store& source, genome_handle handle,
     if (!import_root(source, handle.id, root, err)) return false;
     out = {root, handle.count}; return true;
   }
-  buffer<genome_entry> scratch{*memory_};
+  buffer<genome_entry> scratch{*memory_, true};
   if (!source.materialize(handle, scratch, err)) return false;
   return from_entries(scratch.data(), scratch.size(), out, err);
 }
@@ -260,6 +263,155 @@ uint64_t genome_store::fingerprint(genome_handle handle) const noexcept {
   uint64_t hash = 0; auto cursor = begin(handle); genome_entry value{};
   while (next(cursor, value)) hash ^= mix(make_leaf(uint32_t(value.position), uint8_t(value.base)));
   return hash;
+}
+
+bool genome_store::begin_difference(genome_handle left, const genome_store& other,
+                                    genome_handle right, genome_difference_cursor& out, error& err) const noexcept {
+  if (!valid(left) || !other.valid(right))
+    return fail(err, errc::invalid_graph, 0, "invalid compared genome handle");
+  genome_difference_cursor cursor{};
+  cursor.owner = this; cursor.other = &other;
+  cursor.shared = this == &other && mode_ == genome_mode::shared;
+  cursor.left = begin(left); cursor.right = other.begin(right);
+  out = cursor;
+  return true;
+}
+
+bool genome_store::next_difference(genome_difference_cursor& cursor, genome_difference& out,
+                                   genome_work* work) const noexcept {
+  if (cursor.owner != this || !cursor.other) return false;
+  auto expand = [&](genome_cursor& pending) {
+    const auto root = pending.pending[--pending.pending_count];
+    const auto& node = nodes_[root - 1];
+    pending.pending[pending.pending_count++] = node.right;
+    pending.pending[pending.pending_count++] = node.left;
+    if (work) record_work(work->branch_visits);
+  };
+  auto read = [&](const genome_store& store, genome_cursor& pending, genome_entry& value) {
+    if (store.mode_ == genome_mode::copied) {
+      if (pending.copied_index == pending.copied_end) return false;
+      value = store.entries_[pending.copied_index++];
+      if (work) record_work(work->leaf_visits);
+      return true;
+    }
+    while (pending.pending_count) {
+      const auto root = pending.pending[--pending.pending_count];
+      if (leaf(root)) {
+        value = {int32_t(leaf_position(root)), int32_t(leaf_base(root))};
+        if (work) record_work(work->leaf_visits);
+        return true;
+      }
+      const auto& node = store.nodes_[root - 1];
+      pending.pending[pending.pending_count++] = node.right;
+      pending.pending[pending.pending_count++] = node.left;
+      if (work) record_work(work->branch_visits);
+    }
+    return false;
+  };
+  if (!cursor.shared) {
+    // This fallback deliberately never compares IDs, even if unrelated stores
+    // happened to assign equal numeric root IDs or encoded leaf IDs.
+    for (;;) {
+      if (!cursor.left_ready && !cursor.left_done) {
+        cursor.left_ready = read(*this, cursor.left, cursor.left_entry);
+        cursor.left_done = !cursor.left_ready;
+      }
+      if (!cursor.right_ready && !cursor.right_done) {
+        cursor.right_ready = read(*cursor.other, cursor.right, cursor.right_entry);
+        cursor.right_done = !cursor.right_ready;
+      }
+      if (!cursor.left_ready && !cursor.right_ready) return false;
+      const auto a = cursor.left_entry, b = cursor.right_entry;
+      if (cursor.left_ready && cursor.right_ready && a.position == b.position) {
+        cursor.left_ready = cursor.right_ready = false;
+        if (a.base == b.base) continue;
+        out = {a.position, a.base, b.base, true, true}; return true;
+      }
+      if (cursor.left_ready && (!cursor.right_ready || a.position < b.position)) {
+        cursor.left_ready = false;
+        out = {a.position, a.base, 0, true, false}; return true;
+      }
+      cursor.right_ready = false;
+      out = {b.position, 0, b.base, false, true}; return true;
+    }
+  }
+  // Patricia branches may cover unequal prefixes after an insertion/deletion.
+  // Refine only the wider overlapping prefix until the frontiers align. A
+  // blind paired descent could split a shared subtree before finding its ID.
+  for (;;) {
+    if (!cursor.left.pending_count && !cursor.right.pending_count) return false;
+    if (!cursor.left.pending_count || !cursor.right.pending_count) {
+      const bool have_left = cursor.left.pending_count;
+      genome_entry value{};
+      if (have_left) (void)read(*this, cursor.left, value);
+      else (void)read(*this, cursor.right, value);
+      out = {value.position, have_left ? value.base : 0, have_left ? 0 : value.base, have_left, !have_left};
+      return true;
+    }
+    const auto left = cursor.left.pending[cursor.left.pending_count - 1];
+    const auto right = cursor.right.pending[cursor.right.pending_count - 1];
+    if (left == right) {
+      --cursor.left.pending_count; --cursor.right.pending_count;
+      if (work) {
+        record_work(work->shared_subtrees_skipped);
+        record_work(work->shared_entries_skipped, count(left));
+      }
+      continue;
+    }
+    if (leaf(left) && leaf(right)) {
+      const auto a = leaf_position(left), b = leaf_position(right);
+      if (a == b) {
+        --cursor.left.pending_count; --cursor.right.pending_count;
+        if (work) record_work(work->leaf_visits, 2);
+        out = {int32_t(a), int32_t(leaf_base(left)), int32_t(leaf_base(right)), true, true};
+      } else if (a < b) {
+        --cursor.left.pending_count;
+        if (work) record_work(work->leaf_visits);
+        out = {int32_t(a), int32_t(leaf_base(left)), 0, true, false};
+      } else {
+        --cursor.right.pending_count;
+        if (work) record_work(work->leaf_visits);
+        out = {int32_t(b), 0, int32_t(leaf_base(right)), false, true};
+      }
+      return true;
+    }
+    const int left_bit = leaf(left) ? -1 : int(nodes_[left - 1].split);
+    const int right_bit = leaf(right) ? -1 : int(nodes_[right - 1].split);
+    const uint64_t left_width = uint64_t{1} << (left_bit + 1);
+    const uint64_t right_width = uint64_t{1} << (right_bit + 1);
+    const auto left_begin = uint64_t(representative(left)) & ~(left_width - 1);
+    const auto right_begin = uint64_t(representative(right)) & ~(right_width - 1);
+    if (left_begin + left_width <= right_begin || right_begin + right_width <= left_begin) {
+      const bool take_left = left_begin < right_begin;
+      genome_entry value{};
+      if (take_left) (void)read(*this, cursor.left, value);
+      else (void)read(*this, cursor.right, value);
+      out = {value.position, take_left ? value.base : 0, take_left ? 0 : value.base, take_left, !take_left};
+      return true;
+    }
+    if (left_bit >= right_bit) expand(cursor.left);
+    if (right_bit >= left_bit) expand(cursor.right);
+  }
+}
+
+bool genome_store::compare(genome_handle left, const genome_store& other, genome_handle right,
+                           int& result, error& err, genome_work* work) const noexcept {
+  genome_difference_cursor cursor{};
+  if (!begin_difference(left, other, right, cursor, err)) return false;
+  genome_difference difference{};
+  if (!next_difference(cursor, difference, work)) { result = 0; return true; }
+  if (difference.left_present && difference.right_present) {
+    result = difference.left_base < difference.right_base ? -1 : 1;
+  } else if (difference.left_present) {
+    // A position present only on the left precedes the next right position,
+    // unless the right sequence ended at their equal prefix (shorter first).
+    const bool right_remaining = cursor.shared ? cursor.right.pending_count != 0 : cursor.right_ready;
+    result = right_remaining ? -1 : 1;
+  } else {
+    const bool left_remaining = cursor.shared ? cursor.left.pending_count != 0 : cursor.left_ready;
+    result = left_remaining ? 1 : -1;
+  }
+  return true;
 }
 
 }  // namespace ogi_phylo

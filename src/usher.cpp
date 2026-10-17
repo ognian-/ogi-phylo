@@ -202,7 +202,7 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
   const auto scan_start = clock_ns();
   graph_plan plan{};
   wire::slice newick{};
-  buffer<condensed_group> groups(*options.memory);
+  buffer<condensed_group> groups(*options.memory, true);
   uint64_t mutation_lists = 0, metadata_lists = 0;
   write_positions positions{};
   wire::reader reader(input.data, input.size, input.offset);
@@ -235,10 +235,10 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
     return fail(err, errc::resource_limit, newick.offset, "UShER node limit exceeded");
   if (mutation_lists > topology.count || metadata_lists > topology.count)
     return fail(err, errc::invalid_graph, input.offset, "UShER preorder table has more entries than Newick nodes");
-  buffer<newick_entry> entries(*options.memory);
-  buffer<newick_frame> frames(*options.memory);
-  buffer<label_index> index(*options.memory);
-  buffer<uint64_t> group_for_node(*options.memory);
+  buffer<newick_entry> entries(*options.memory, true);
+  buffer<newick_frame> frames(*options.memory, true);
+  buffer<label_index> index(*options.memory, true);
+  buffer<uint64_t> group_for_node(*options.memory, true);
   if (!entries.resize(topology.count, err) || !frames.resize(topology.depth, err) ||
       !group_for_node.resize(topology.count, err)) return false;
   if (!scan_newick(newick, entries.data(), entries.size(), frames.data(), frames.size(), topology))
@@ -285,8 +285,8 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
   if (plan.nodes > options.max_nodes || plan.edges > options.max_edges)
     return fail(err, errc::resource_limit, input.offset, "expanded UShER graph exceeds node or edge limit");
   // Neither lookup nor parsing stacks overlap the graph's backing allocations.
-  index = buffer<label_index>{*options.memory};
-  frames = buffer<newick_frame>{*options.memory};
+  index = buffer<label_index>{*options.memory, true};
+  frames = buffer<newick_frame>{*options.memory, true};
   out.metrics.scan_ns = clock_ns() - scan_start;
   const auto materialize_start = clock_ns();
   if (!out.initialize(plan, options, err)) return false;
@@ -310,7 +310,7 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
   out.nodes[out.root].source_id = -1;
   out.nodes[out.root].kind = node_kind::ua;
   out.nodes[out.root].outgoing_count = 1;
-  entries = buffer<newick_entry>{*options.memory};
+  entries = buffer<newick_entry>{*options.memory, true};
   // Preorder tables are decoded directly into final edge/node ranges. Missing
   // trailing records mean empty mutations/metadata; excess records were rejected.
   wire::reader fill(input.data, input.size, input.offset);

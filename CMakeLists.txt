@@ -20,7 +20,7 @@ function(add_local_libogi)
 endfunction()
 add_local_libogi()
 
-add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/merge.cpp)
+add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
 target_link_libraries(ogi_phylo PUBLIC ogi::core ogi_cdra_experiment Threads::Threads)
 if(OGI_PHYLO_SANITIZER STREQUAL "none")
@@ -90,5 +90,8 @@ if(BUILD_TESTING)
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>"
       --larch2-source "${OGI_PHYLO_LARCH2_SOURCE}")
     set_tests_properties(test_merge_campaign PROPERTIES TIMEOUT 180)
+    add_test(NAME test_frontier_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_frontier_campaign.py"
+      --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>")
+    set_tests_properties(test_frontier_campaign PROPERTIES TIMEOUT 180)
   endif()
 endif()

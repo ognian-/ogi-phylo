@@ -1,0 +1,179 @@
+#include <ogi_phylo/leaf_set.hpp>
+
+namespace ogi_phylo {
+namespace {
+constexpr uint64_t leaf_tag = uint64_t{1} << 63;
+bool leaf(uint64_t id) noexcept { return id & leaf_tag; }
+uint64_t rank_of(uint64_t id) noexcept { return id & ~leaf_tag; }
+uint8_t highest_bit(uint64_t value) noexcept { return uint8_t(63 - __builtin_clzll(value)); }
+uint64_t mix(uint64_t value) noexcept {
+  value ^= value >> 30; value *= 0xbf58476d1ce4e5b9ULL;
+  value ^= value >> 27; value *= 0x94d049bb133111ebULL;
+  return value ^ (value >> 31);
+}
+}  // namespace
+
+bool leaf_set_store::initialize(memory_budget& memory, storage_pool& pool,
+                                error& err, bool force_hash_collisions) noexcept {
+  if (memory_) return fail(err, errc::invalid_graph, 0, "leaf-set store initialized twice");
+  memory_ = &memory; force_collisions_ = force_hash_collisions;
+  index_ = buffer<uint64_t>{memory};
+  return nodes_.initialize(pool, memory, err);
+}
+bool leaf_set_store::valid(leaf_set_handle handle) const noexcept {
+  if (!memory_) return false;
+  if (!handle.id) return !handle.count;
+  if (leaf(handle.id)) return handle.count == 1;
+  return handle.id <= nodes_.size() && handle.count == nodes_[handle.id - 1].count;
+}
+uint64_t leaf_set_store::representative(uint64_t id) const noexcept {
+  return leaf(id) ? rank_of(id) : nodes_[id - 1].representative;
+}
+uint64_t leaf_set_store::count(uint64_t id) const noexcept {
+  return !id ? 0 : leaf(id) ? 1 : nodes_[id - 1].count;
+}
+uint64_t leaf_set_store::key_hash(uint64_t left, uint64_t right) const noexcept {
+  return force_collisions_ ? 0 : mix(left) ^ mix(right + 0x9e3779b97f4a7c15ULL);
+}
+bool leaf_set_store::grow_index(error& err) noexcept {
+  if (index_.size() > __SIZE_MAX__ / 2)
+    return fail(err, errc::overflow, 0, "leaf-set interning index overflow");
+  const size_t capacity = index_.empty() ? 64 : index_.size() * 2;
+  buffer<uint64_t> next{*memory_};
+  if (!next.resize(capacity, err)) return false;
+  for (uint64_t i = 0; i < nodes_.size(); ++i) {
+    const auto& node = nodes_[i];
+    size_t slot = size_t(key_hash(node.left, node.right)) & (capacity - 1);
+    while (next[slot]) slot = (slot + 1) & (capacity - 1);
+    next[slot] = i + 1;
+  }
+  index_ = static_cast<buffer<uint64_t>&&>(next);
+  return true;
+}
+bool leaf_set_store::intern(uint64_t left, uint64_t right, uint64_t& out, error& err) noexcept {
+  if (!left || !right) { out = left ? left : right; return true; }
+  size_t slot{};
+  if (!index_.empty()) {
+    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
+    while (index_[slot]) {
+      const auto id = index_[slot]; const auto& old = nodes_[id - 1];
+      if (old.left == left && old.right == right) { ++metrics_.intern_hits; out = id; return true; }
+      slot = (slot + 1) & (index_.size() - 1);
+    }
+  }
+  if (nodes_.size() >= leaf_tag - 1)
+    return fail(err, errc::overflow, 0, "leaf-set branch handle overflow");
+  if (index_.empty() || nodes_.size() + 1 > index_.size() - index_.size() / 4) {
+    if (!grow_index(err)) return false;
+    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
+    while (index_[slot]) slot = (slot + 1) & (index_.size() - 1);
+  }
+  auto first = representative(left), last_prefix = representative(right);
+  auto differing = first ^ last_prefix;
+  uint64_t members{};
+  if (!differing || first >= last_prefix || !checked_add(count(left), count(right), members))
+    return fail(err, errc::invalid_graph, 0, "invalid leaf-set radix branch");
+  branch node{left, right, first, members, highest_bit(differing)};
+  uint64_t index{};
+  if (!nodes_.push(node, index, err)) return false;
+  out = index + 1; index_[slot] = out;
+  return true;
+}
+bool leaf_set_store::singleton(uint64_t rank, leaf_set_handle& out, error& err) noexcept {
+  if (!memory_ || rank > uint64_t(__INT64_MAX__))
+    return fail(err, errc::invalid_graph, rank, "leaf-set rank exceeds the supported lexical universe");
+  out = {leaf_tag | rank, 1}; return true;
+}
+bool leaf_set_store::unite_roots(uint64_t a, uint64_t b, uint64_t& out,
+                                bool& overlap, error& err) noexcept {
+  ++metrics_.union_node_visits;
+  if (!a || !b) { out = a ? a : b; overlap = false; return true; }
+  if (a == b) { ++metrics_.identity_shortcuts; out = a; overlap = true; return true; }
+  auto first_a = representative(a), first_b = representative(b);
+  const int split_a = leaf(a) ? -1 : nodes_[a - 1].split;
+  const int split_b = leaf(b) ? -1 : nodes_[b - 1].split;
+  auto differing = first_a ^ first_b;
+  const int differing_bit = differing ? highest_bit(differing) : -1;
+  if (differing_bit > split_a && differing_bit > split_b) {
+    ++metrics_.disjoint_shortcuts;
+    overlap = false;
+    return first_a < first_b ? intern(a, b, out, err) : intern(b, a, out, err);
+  }
+  if (split_a == split_b) {
+    // Equal singleton ranks were handled by root identity above.
+    const auto left_a = nodes_[a - 1].left, right_a = nodes_[a - 1].right;
+    const auto left_b = nodes_[b - 1].left, right_b = nodes_[b - 1].right;
+    uint64_t left{}, right{}; bool left_overlap{}, right_overlap{};
+    if (!unite_roots(left_a, left_b, left, left_overlap, err) ||
+        !unite_roots(right_a, right_b, right, right_overlap, err) || !intern(left, right, out, err)) return false;
+    overlap = left_overlap || right_overlap; return true;
+  }
+  if (split_a > split_b) {
+    // Copy descriptors before appending, since only their directory can move.
+    const auto old_left = nodes_[a - 1].left, old_right = nodes_[a - 1].right;
+    bool insert_right = (first_b >> split_a) & 1;
+    uint64_t merged{};
+    if (!unite_roots(insert_right ? old_right : old_left, b, merged, overlap, err)) return false;
+    return insert_right ? intern(old_left, merged, out, err) : intern(merged, old_right, out, err);
+  }
+  const auto old_left = nodes_[b - 1].left, old_right = nodes_[b - 1].right;
+  bool insert_right = (first_a >> split_b) & 1;
+  uint64_t merged{};
+  if (!unite_roots(a, insert_right ? old_right : old_left, merged, overlap, err)) return false;
+  return insert_right ? intern(old_left, merged, out, err) : intern(merged, old_right, out, err);
+}
+bool leaf_set_store::unite(leaf_set_handle a, leaf_set_handle b, leaf_set_handle& out,
+                          bool& overlap, error& err) noexcept {
+  if (!valid(a) || !valid(b)) return fail(err, errc::invalid_graph, 0, "invalid leaf-set union handle");
+  ++metrics_.union_calls;
+  uint64_t root{}; bool intersection{};
+  if (!unite_roots(a.id, b.id, root, intersection, err)) return false;
+  out = {root, count(root)}; overlap = intersection; return true;
+}
+bool leaf_set_store::exact_equal(leaf_set_handle a, leaf_set_handle b) const noexcept {
+  return valid(a) && valid(b) && a.id == b.id && a.count == b.count;
+}
+leaf_set_cursor leaf_set_store::begin(leaf_set_handle handle) const noexcept {
+  leaf_set_cursor cursor{};
+  if (valid(handle) && handle.id) cursor.pending[cursor.pending_count++] = handle.id;
+  return cursor;
+}
+bool leaf_set_store::next(leaf_set_cursor& cursor, uint64_t& rank) const noexcept {
+  while (cursor.pending_count) {
+    auto root = cursor.pending[--cursor.pending_count];
+    if (leaf(root)) { rank = rank_of(root); ++metrics_.cursor_members; return true; }
+    const auto& node = nodes_[root - 1];
+    cursor.pending[cursor.pending_count++] = node.right;
+    cursor.pending[cursor.pending_count++] = node.left;
+  }
+  return false;
+}
+int leaf_set_store::compare(leaf_set_handle a, leaf_set_handle b) const noexcept {
+  // Same-owner valid handles are the public precondition. Keep malformed
+  // diagnostic callers bounded as well; equality never accepts invalid IDs.
+  if (!valid(a) || !valid(b)) return a.id == b.id ? 0 : a.id < b.id ? -1 : 1;
+  auto left = begin(a), right = begin(b);
+  auto expand = [&](leaf_set_cursor& cursor) {
+    auto id = cursor.pending[--cursor.pending_count];
+    const auto& node = nodes_[id - 1];
+    cursor.pending[cursor.pending_count++] = node.right;
+    cursor.pending[cursor.pending_count++] = node.left;
+  };
+  while (left.pending_count && right.pending_count) {
+    ++metrics_.comparison_node_visits;
+    auto x = left.pending[left.pending_count - 1], y = right.pending[right.pending_count - 1];
+    if (x == y) {
+      --left.pending_count; --right.pending_count; ++metrics_.comparison_shared_skips; continue;
+    }
+    auto first_x = representative(x), first_y = representative(y);
+    if (first_x != first_y) return first_x < first_y ? -1 : 1;
+    if (leaf(x)) { expand(right); continue; }
+    if (leaf(y)) { expand(left); continue; }
+    auto split_x = nodes_[x - 1].split, split_y = nodes_[y - 1].split;
+    if (split_x >= split_y) expand(left);
+    if (split_y >= split_x) expand(right);
+  }
+  return left.pending_count == right.pending_count ? 0 : left.pending_count ? 1 : -1;
+}
+
+}  // namespace ogi_phylo

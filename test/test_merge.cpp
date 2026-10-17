@@ -10,7 +10,7 @@ void check(bool value, int line) { if (!value) { printf("merge assertion failed 
 #define CHECK(expression) check(bool(expression), __LINE__)
 
 bool tree(graph& g, const load_options& options, error& err, bool alternate = false,
-          float weight = 1, bool equal_sequences = false, char first_sample = 'a', char ref = 'A') {
+          float weight = 1, bool equal_sequences = false, char first_sample = 'a', char ref = 'A', bool reverse_names = false) {
   graph_plan plan{.nodes = 6, .edges = 5, .mutations = 4, .alleles = 4, .strings = 7, .samples = 3};
   if (!g.initialize(plan, options, err)) return false;
   for (uint64_t i = 0; i < 4; ++i) g.strings[i] = i ? 'A' : uint8_t(ref);
@@ -18,7 +18,7 @@ bool tree(graph& g, const load_options& options, error& err, bool alternate = fa
   for (uint64_t i = 0; i < 6; ++i) g.nodes[i].source_id = int64_t(100 + i * 7);
   for (uint64_t i = 3; i < 6; ++i) {
     auto text = text_ref{4 + i - 3, 1};
-    g.strings[text.offset] = uint8_t(first_sample + i - 3);
+    g.strings[text.offset] = uint8_t(first_sample + (reverse_names ? 5 - i : i - 3));
     g.nodes[i].samples_begin = i - 3; g.nodes[i].sample_count = 1;
     g.nodes[i].compat_sample_present = true; g.nodes[i].compat_sample = text;
     g.samples[i - 3] = text;
@@ -121,11 +121,54 @@ void merge_roundtrip(storage_backend backend, genome_mode mode, bool collisions)
     CHECK(forward.metrics.graphs_added == 3 && forward.metrics.unique_strings == 3);
     CHECK(forward.metrics.duplicate_nodes > 0 && forward.metrics.duplicate_edges > 0);
     CHECK(forward.metrics.index_bytes > 0);
+    CHECK(forward.metrics.snapshot_clade_assignments == first.edges.size() + x.edges.size() + repeated.edges.size());
+    CHECK(forward.metrics.logical_leaf_memberships >= 3);
+    CHECK(forward.metrics.stored_leaf_set_nodes > 0 && forward.metrics.leaf_union_visits > 0);
     // Previously published snapshots remain independent after further adds.
     CHECK(first.nodes.size() == 6 && first.edges.size() == 5);
     CHECK(validate_semantics(first, options, err));
   }
   CHECK(memory.current() == 0);
+}
+
+void lexical_ranks(storage_backend backend, bool collisions) {
+  memory_budget memory{uint64_t{64} << 20};
+  {
+    load_options options{.memory = &memory, .storage = backend, .force_hash_collisions = collisions};
+    error err{}; graph a{}, b{};
+    CHECK(tree(a, options, err, false, 1, true));
+    CHECK(tree(b, options, err, true, 1, true, 'a', 'A', true));
+    merge_dag first{}, reversed{};
+    CHECK(first.initialize(options, err)); CHECK(reversed.initialize(options, err));
+    CHECK(first.add(a, err)); CHECK(first.add(b, err));
+    CHECK(reversed.add(b, err)); CHECK(reversed.add(a, err));
+    graph x{}, y{};
+    CHECK(first.snapshot(x, options, err)); CHECK(reversed.snapshot(y, options, err));
+    CHECK(same_snapshot(x, y, memory));
+    CHECK(validate_semantics(x, options, err)); CHECK(validate_semantics(y, options, err));
+    CHECK(memory.scratch_current() == 0);
+    CHECK(memory.scratch_peak() > 0 && memory.scratch_peak() <= memory.peak());
+  }
+  CHECK(memory.current() == 0 && memory.scratch_current() == 0);
+}
+
+void scratch_accounting() {
+  memory_budget memory{4096}; error err{};
+  {
+    buffer<uint8_t> scratch{memory, true};
+    CHECK(scratch.reserve(100, err));
+    CHECK(memory.scratch_current() == 116);
+    CHECK(scratch.reserve(200, err));
+    CHECK(memory.scratch_current() == 216 && memory.scratch_peak() == 332);
+    buffer<uint8_t> owned{memory}; CHECK(owned.reserve(100, err));
+    owned = static_cast<buffer<uint8_t>&&>(scratch);
+    CHECK(memory.scratch_current() == 216);
+    CHECK(owned.reserve(300, err));
+    CHECK(memory.scratch_current() == 316 && memory.scratch_peak() == 532);
+    CHECK(!owned.reserve(8192, err));
+    CHECK(memory.scratch_current() == 316);
+  }
+  CHECK(memory.current() == 0 && memory.scratch_current() == 0);
 }
 
 void ownership_growth(storage_backend backend) {
@@ -355,7 +398,9 @@ void snapshot_outlives_owner(storage_backend backend) {
 }  // namespace
 
 int main() {
+  scratch_accounting();
   for (auto backend : backends) {
+    lexical_ranks(backend, false); lexical_ranks(backend, true);
     for (auto mode : modes) {
       merge_roundtrip(backend, mode, false); merge_roundtrip(backend, mode, true);
     }

@@ -187,7 +187,7 @@ bool finalize_graph(graph& g, const load_options& options, error& err) noexcept 
     ++g.nodes[e.parent].outgoing_count; ++g.nodes[e.child].incoming_count;
   }
   uint64_t out = 0, in = 0, roots = 0;
-  buffer<uint64_t> out_cursor{*options.memory}, in_cursor{*options.memory}, degree{*options.memory};
+  buffer<uint64_t> out_cursor{*options.memory, true}, in_cursor{*options.memory, true}, degree{*options.memory, true};
   if (!out_cursor.resize(size_t(g.nodes.size()), err) || !in_cursor.resize(size_t(g.nodes.size()), err) || !degree.resize(size_t(g.nodes.size()), err)) return false;
   for (uint64_t i = 0; i < g.nodes.size(); ++i) {
     auto& n = g.nodes[i];
@@ -204,7 +204,7 @@ bool finalize_graph(graph& g, const load_options& options, error& err) noexcept 
     g.outgoing[out_cursor[size_t(e.parent)]++] = i;
     g.incoming[in_cursor[size_t(e.child)]++] = i;
   }
-  buffer<adjacency_item> sort_scratch{*options.memory};
+  buffer<adjacency_item> sort_scratch{*options.memory, true};
   for (uint64_t i = 0; i < g.nodes.size(); ++i) {
     const auto& n = g.nodes[i];
     if (!sort_scratch.resize(size_t(n.outgoing_count), err)) return false;
@@ -246,7 +246,7 @@ bool finalize_graph(graph& g, const load_options& options, error& err) noexcept 
   }
   g.metrics.validation_ns = clock_ns() - start;
   start = clock_ns();
-  buffer<genome_entry> current{*options.memory};
+  buffer<genome_entry> current{*options.memory, true};
   for (uint64_t i = 0; i < g.nodes.size(); ++i) {
     auto index = g.topological[i]; auto& n = g.nodes[index];
     n.genome = {};
@@ -283,7 +283,7 @@ bool materialize_genome(const graph& g, uint64_t node_id, buffer<genome_entry>& 
 bool validate_genome_consistency(const graph& g, const load_options& options, error& err) noexcept {
   if (!g.finalized) return fail(err, errc::invalid_graph, 0, "semantic validation requires a finalized graph");
   if (!options.memory) return fail(err, errc::resource_limit, 0, "missing validation budget");
-  buffer<genome_entry> candidate{*options.memory};
+  buffer<genome_entry> candidate{*options.memory, true};
   for (uint64_t i = 0; i < g.edges.size(); ++i) {
     const auto& e = g.edges[i];
     if (!apply_edge(g, e, candidate, err)) return false;
@@ -306,7 +306,7 @@ bool validate_semantics(const graph& g, const load_options& options, error& err)
   uint64_t words = (leaf_count + 63) / 64, cells{};
   if (!checked_mul(words, g.nodes.size(), cells) || cells > __SIZE_MAX__ / sizeof(uint64_t))
     return fail(err, errc::overflow, 0, "leaf-set validation workspace overflow");
-  buffer<uint64_t> sets{*options.memory};
+  buffer<uint64_t> sets{*options.memory, true};
   if (!sets.resize(size_t(cells), err)) return false;
   uint64_t leaf_index = 0;
   for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf) {
@@ -359,7 +359,7 @@ bool emit_text(const graph& g, text_ref text, int fd, error& err) {
 bool dump_graph(const graph& g, int fd, error& err) noexcept {
   if (!g.finalized || !g.memory) return fail(err, errc::invalid_graph, 0, "dump requires a finalized graph");
   struct name_slot { uint64_t representative{}, count{}; bool occupied{}; };
-  buffer<name_slot> generated_names{*g.memory};
+  buffer<name_slot> generated_names{*g.memory, true};
   uint64_t unnamed = 0;
   for (uint64_t i = 0; i < g.nodes.size(); ++i) {
     const auto& n = g.nodes[i];

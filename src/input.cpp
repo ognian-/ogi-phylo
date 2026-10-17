@@ -210,8 +210,8 @@ bool input_source::open(const char* path, const input_limits& limits,
     return fail(out, errc::io, 0, "cannot unlink input spool");
   ::fcntl(spool.value, F_SETFD, FD_CLOEXEC);
   metrics_.spooled = true;
-  buffer<uint8_t> input{budget};
-  buffer<uint8_t> output{budget};
+  buffer<uint8_t> input{budget, true};
+  buffer<uint8_t> output{budget, true};
   size_t capacity = limits.buffer_bytes < 2 ? 2 : limits.buffer_bytes;
   if (!input.resize(capacity, out)) return false;
   for (size_t i = 0; i < prefix_size; ++i) input[i] = prefix[i];

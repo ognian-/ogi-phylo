@@ -408,8 +408,8 @@ bool load_native(byte_view input, const load_options& options, graph& output,
   if (input.size && !input.data)
     return fail(err, errc::malformed, input.offset, "null native input");
   const auto start = clock_ns();
-  buffer<int64_t> source_ids(*options.memory);
-  buffer<decode_batch> batches(*options.memory);
+  buffer<int64_t> source_ids(*options.memory, true);
+  buffer<decode_batch> batches(*options.memory, true);
   decoder scan{options, err, nullptr, &source_ids,
                options.workers > 1 ? &batches : nullptr};
   const wire::slice raw{input.data, input.size, input.offset};

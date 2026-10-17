@@ -168,6 +168,17 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
       (unsigned long long)merged.metrics.index_bytes, (unsigned long long)virtual_peak,
       (unsigned long long)logical_entries, (unsigned long long)merged.node_count(), (unsigned long long)merged.edge_count(),
       (unsigned long long)merged.metrics.stored_genome_nodes, (unsigned long long)merged.metrics.stored_genome_entries);
+  fprintf(report, "stored_leaf_set_nodes\t%llu\nstored_leaf_set_bytes\t%llu\nleaf_set_index_bytes\t%llu\n"
+      "logical_leaf_memberships\t%llu\nleaf_union_calls\t%llu\nleaf_union_visits\t%llu\nleaf_sharing_hits\t%llu\n"
+      "snapshot_clade_assignments\t%llu\nsnapshot_plan_bytes\t%llu\nscratch_owned_peak_bytes\t%llu\n"
+      "genome_branch_visits\t%llu\ngenome_leaf_visits\t%llu\ngenome_shared_subtrees_skipped\t%llu\ngenome_shared_entries_skipped\t%llu\n",
+      (unsigned long long)merged.metrics.stored_leaf_set_nodes, (unsigned long long)merged.metrics.stored_leaf_set_bytes,
+      (unsigned long long)merged.metrics.leaf_set_index_bytes, (unsigned long long)merged.metrics.logical_leaf_memberships,
+      (unsigned long long)merged.metrics.leaf_union_calls, (unsigned long long)merged.metrics.leaf_union_visits,
+      (unsigned long long)merged.metrics.leaf_sharing_hits, (unsigned long long)merged.metrics.snapshot_clade_assignments,
+      (unsigned long long)merged.metrics.snapshot_plan_bytes, (unsigned long long)memory.scratch_peak(),
+      (unsigned long long)merged.metrics.genome_branch_visits, (unsigned long long)merged.metrics.genome_leaf_visits,
+      (unsigned long long)merged.metrics.genome_shared_subtrees_skipped, (unsigned long long)merged.metrics.genome_shared_entries_skipped);
   if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }
@@ -288,6 +299,7 @@ int main(int argc, char** argv) {
       (unsigned long long)logical_entries, (unsigned long long)g.genome_storage.stored_entries(),
       (unsigned long long)g.genome_storage.stored_nodes(), (unsigned long long)g.genome_storage.index_bytes(),
       (unsigned long long)g.genome_storage.sharing_hits(), (unsigned long long)parent_reuses);
+  fprintf(report, "scratch_owned_peak_bytes\t%llu\n", (unsigned long long)memory.scratch_peak());
   if (dump && !dump_graph(g, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }
