@@ -7,6 +7,7 @@ namespace ogi_phylo::snapshot_detail {
 inline constexpr uint64_t unranked = __UINT64_MAX__;
 struct rank_metrics {
   uint64_t references{}, eligible_references{}, selected_keys{}, selected_references{};
+  uint64_t candidate_keys{}, candidate_references{}, coverage_rejections{};
   uint64_t key_comparisons{}, payload_bytes{};
 };
 
@@ -39,6 +40,13 @@ template<class T, class Less> void sort(T* values, size_t count, Less less) noex
 // empty and means every position uses direct comparison. Otherwise the result
 // has count elements and unselected/ineligible positions are unranked;
 // even UINT64_MAX is supported as an opaque input ID, not an input sentinel.
+// require_complete_coverage optionally rejects partial eligible reuse: every
+// eligible reference must belong to an ID repeated at least twice. A rejected
+// batch succeeds with empty ranks and zero selected counts, before any semantic
+// comparisons or result allocation. Candidate counts retain the grouped repeat
+// counts, and coverage_rejections reports that bypass. Ineligible positions do
+// not participate in the coverage requirement. The default permits partial
+// reuse and retains unranked markers for its unselected positions.
 //
 // compare(a,b,compared,err) must return an exact, consistent total preorder and
 // report failure with false. Results are meaningful only for this reference
@@ -55,7 +63,8 @@ template<class T, class Less> void sort(T* values, size_t count, Less less) noex
 template<class Compare>
 bool rank_reused(const uint64_t* references, const uint8_t* eligible, size_t count,
                  memory_budget& memory, buffer<uint64_t>& ranks,
-                 rank_metrics& metrics, Compare compare, error& err) noexcept {
+                 rank_metrics& metrics, Compare compare, error& err,
+                 bool require_complete_coverage = false) noexcept {
   metrics = {}; metrics.references = uint64_t(count);
   uint64_t maximum_payload{};
   // At most count*8 result bytes, count*16 references and count/2*16
@@ -83,7 +92,14 @@ bool rank_reused(const uint64_t* references, const uint8_t* eligible, size_t cou
     if (end - begin >= 2) { ++metrics.selected_keys; metrics.selected_references += end - begin; }
     begin = end;
   }
+  metrics.candidate_keys = metrics.selected_keys;
+  metrics.candidate_references = metrics.selected_references;
   if (!metrics.selected_keys) {
+    ranks = buffer<uint64_t>{memory, true}; return true;
+  }
+  if (require_complete_coverage && metrics.selected_references != metrics.eligible_references) {
+    metrics.coverage_rejections = 1;
+    metrics.selected_keys = metrics.selected_references = 0;
     ranks = buffer<uint64_t>{memory, true}; return true;
   }
 

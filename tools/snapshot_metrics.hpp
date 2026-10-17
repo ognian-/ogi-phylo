@@ -40,11 +40,17 @@ inline void report_snapshot_metrics(FILE* out, const merge_metrics& m) noexcept 
   integer("snapshot_partition_direct_comparisons", m.snapshot_partition_direct_comparisons);
   integer("snapshot_genome_key_references", m.snapshot_genome_key_references);
   integer("snapshot_genome_key_eligible_references", m.snapshot_genome_key_eligible_references);
+  integer("snapshot_genome_key_candidate_keys", m.snapshot_genome_key_candidate_keys);
+  integer("snapshot_genome_key_candidate_references", m.snapshot_genome_key_candidate_references);
+  integer("snapshot_genome_key_coverage_rejections", m.snapshot_genome_key_coverage_rejections);
   integer("snapshot_genome_key_selected_keys", m.snapshot_genome_key_selected_keys);
   integer("snapshot_genome_key_selected_references", m.snapshot_genome_key_selected_references);
   integer("snapshot_genome_key_comparisons", m.snapshot_genome_key_comparisons);
   integer("snapshot_partition_key_references", m.snapshot_partition_key_references);
   integer("snapshot_partition_key_eligible_references", m.snapshot_partition_key_eligible_references);
+  integer("snapshot_partition_key_candidate_keys", m.snapshot_partition_key_candidate_keys);
+  integer("snapshot_partition_key_candidate_references", m.snapshot_partition_key_candidate_references);
+  integer("snapshot_partition_key_coverage_rejections", m.snapshot_partition_key_coverage_rejections);
   integer("snapshot_partition_key_selected_keys", m.snapshot_partition_key_selected_keys);
   integer("snapshot_partition_key_selected_references", m.snapshot_partition_key_selected_references);
   integer("snapshot_partition_key_comparisons", m.snapshot_partition_key_comparisons);

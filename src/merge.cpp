@@ -711,10 +711,15 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     auto record_keys = [&](const snapshot_detail::rank_metrics& stats, bool genome, uint64_t caller_bytes) {
       auto& references = genome ? metrics.snapshot_genome_key_references : metrics.snapshot_partition_key_references;
       auto& eligible_refs = genome ? metrics.snapshot_genome_key_eligible_references : metrics.snapshot_partition_key_eligible_references;
+      auto& candidate_keys = genome ? metrics.snapshot_genome_key_candidate_keys : metrics.snapshot_partition_key_candidate_keys;
+      auto& candidate_refs = genome ? metrics.snapshot_genome_key_candidate_references : metrics.snapshot_partition_key_candidate_references;
+      auto& coverage_rejections = genome ? metrics.snapshot_genome_key_coverage_rejections : metrics.snapshot_partition_key_coverage_rejections;
       auto& selected = genome ? metrics.snapshot_genome_key_selected_keys : metrics.snapshot_partition_key_selected_keys;
       auto& selected_refs = genome ? metrics.snapshot_genome_key_selected_references : metrics.snapshot_partition_key_selected_references;
       auto& comparisons = genome ? metrics.snapshot_genome_key_comparisons : metrics.snapshot_partition_key_comparisons;
       accumulate(references, stats.references); accumulate(eligible_refs, stats.eligible_references);
+      accumulate(candidate_keys, stats.candidate_keys); accumulate(candidate_refs, stats.candidate_references);
+      accumulate(coverage_rejections, stats.coverage_rejections);
       accumulate(selected, stats.selected_keys); accumulate(selected_refs, stats.selected_references);
       accumulate(comparisons, stats.key_comparisons);
       const auto payload = caller_bytes + stats.payload_bytes;
@@ -731,7 +736,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     } else ranked_genomes = snapshot_detail::rank_reused(refs.data(), nullptr, refs.size(), *options.memory,
         genome_ranks, genome_stats, [&](uint64_t a, uint64_t b, int& compared, error& failure) {
           bool valid = true; compared = m.compare_genome(a, b, account.key, valid, failure); return valid;
-        }, err);
+        }, err, true);
     record_keys(genome_stats, true, refs.capacity() * sizeof(uint64_t));
     if (!ranked_genomes) return false;
     if (genome_stats.selected_keys > 1) {
@@ -746,7 +751,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       const auto ranked_partitions = snapshot_detail::rank_reused(refs.data(), eligible.data(), refs.size(), *options.memory,
         partition_ranks, partition_stats, [&](uint64_t a, uint64_t b, int& compared, error&) {
           compared = m.compare_partition(a, b); return true;
-        }, err);
+        }, err, true);
       record_keys(partition_stats, false, (refs.capacity() + genome_ranks.capacity()) * sizeof(uint64_t) + eligible.capacity());
       if (!ranked_partitions) return false;
       if (!partition_ranks.empty() && partition_ranks.size() != refs.size())

@@ -19,7 +19,8 @@ struct planned_edge { uint64_t parent{}, child{}, clade{}; };
 // A balanced DAG with two genomic alternatives at each inner group. The two
 // genomes [(1,C)] and [(1,C),(2,G)] exercise proper-prefix entry ordering. Every
 // partition occurs twice, and every named leaf has the empty reference genome.
-bool fixture(graph& g, const load_options& options, error& err, bool earlier = false, bool permute = false) {
+bool fixture(graph& g, const load_options& options, error& err, bool earlier = false, bool permute = false,
+             bool sparse_partition = false) {
   planned_edge edges[42]{}; uint64_t used{};
   auto append = [&](uint64_t parent, uint64_t child, uint64_t clade) { edges[used++] = {parent,child,clade}; };
   auto node = [](uint64_t group, uint64_t variant) { return 1 + (group-1)*2 + variant; };
@@ -34,27 +35,37 @@ bool fixture(graph& g, const load_options& options, error& err, bool earlier = f
         append(node(group,variant),15+leaf,clade);
       }
     }
+  if (sparse_partition) {
+    // Remove just the G alternative of the final cherry. Its C alternative
+    // still reaches both leaves, but that one partition now occurs only once.
+    uint64_t retained{};
+    for (uint64_t i=0;i<used;++i) if (edges[i].parent!=14 && edges[i].child!=14) edges[retained++]=edges[i];
+    used=retained;
+  }
   auto base = [&](uint64_t id, uint64_t site) -> int32_t {
     if (!id || id >= 15 || (earlier && id == 1)) return 0;
     return site == 0 ? 1 : (id-1)%2 ? 2 : 0;
   };
   uint64_t changes{}, strings = 2;
-  for (const auto& e : edges) for (uint64_t site = 0; site < 2; ++site) changes += base(e.parent,site) != base(e.child,site);
+  for (uint64_t i=0;i<used;++i) for (uint64_t site = 0; site < 2; ++site)
+    changes += base(edges[i].parent,site) != base(edges[i].child,site);
   for (auto text : names) strings += text.size;
-  if (used != 42 || !g.initialize({.nodes = 23,.edges = used,.mutations = changes,.alleles = changes,
+  const uint64_t nodes=sparse_partition?22:23;
+  if (used != (sparse_partition?38:42) || !g.initialize({.nodes = nodes,.edges = used,.mutations = changes,.alleles = changes,
                                   .strings = strings,.samples = 8},options,err)) return false;
   g.strings[0] = g.strings[1] = 'A'; g.reference_sequence = {0,2};
   uint64_t offset = 2;
   for (uint64_t i = 0; i < 8; ++i) {
-    auto& n = g.nodes[15+i]; n.compat_sample_present = true; n.compat_sample = {offset,names[i].size};
+    auto& n = g.nodes[15+i-uint64_t(sparse_partition)]; n.compat_sample_present = true; n.compat_sample = {offset,names[i].size};
     n.samples_begin = i; n.sample_count = 1; g.samples[i] = n.compat_sample;
     for (uint64_t j = 0; j < names[i].size; ++j) g.strings[offset++] = names[i].data[j];
   }
-  for (uint64_t i = 0; i < 23; ++i) g.nodes[i].source_id = int64_t(permute ? 700000-i*17 : 1000+i*19);
+  for (uint64_t i = 0; i < nodes; ++i) g.nodes[i].source_id = int64_t(permute ? 700000-i*17 : 1000+i*19);
   uint64_t mutation{};
   for (uint64_t i = 0; i < used; ++i) {
     const auto& source = edges[permute ? used-i-1 : i]; auto& e = g.edges[i];
-    e = {.source_id = int64_t(3000+i*7),.parent = source.parent,.child = source.child,.clade = source.clade,
+    e = {.source_id = int64_t(3000+i*7),.parent = source.parent-uint64_t(sparse_partition&&source.parent>14),
+         .child = source.child-uint64_t(sparse_partition&&source.child>14),.clade = source.clade,
          .mutation_begin = mutation,.weight = 1.0f};
     for (uint64_t site = 0; site < 2; ++site) if (base(source.parent,site) != base(source.child,site)) {
       g.mutations[mutation] = {.position = int32_t(site+1),.parent = base(source.parent,site),
@@ -171,7 +182,11 @@ void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
       graph first{}, repeated{}; CHECK(merged.snapshot(first,output,err)); independent_order(first,output_memory,err);
       CHECK(merged.metrics.snapshot_leaf_placements==8 && merged.metrics.snapshot_internal_nodes==14);
       CHECK(merged.metrics.snapshot_genome_key_selected_keys==2 && merged.metrics.snapshot_genome_key_selected_references==14);
+      CHECK(merged.metrics.snapshot_genome_key_candidate_keys==2 && merged.metrics.snapshot_genome_key_candidate_references==14);
+      CHECK(merged.metrics.snapshot_genome_key_coverage_rejections==0);
       CHECK(merged.metrics.snapshot_partition_key_selected_keys==7 && merged.metrics.snapshot_partition_key_selected_references==14);
+      CHECK(merged.metrics.snapshot_partition_key_candidate_keys==7 && merged.metrics.snapshot_partition_key_candidate_references==14);
+      CHECK(merged.metrics.snapshot_partition_key_coverage_rejections==0);
       CHECK(merged.metrics.snapshot_genome_cached_comparisons>0 && merged.metrics.snapshot_partition_cached_comparisons>0);
       CHECK(merged.metrics.snapshot_mutation_count_edges==first.edges.size() && merged.metrics.snapshot_mutation_write_edges==first.edges.size());
       CHECK(merged.metrics.snapshot_mutation_count==first.mutations.size() && merged.metrics.snapshot_mutation_write==first.mutations.size());
@@ -210,9 +225,25 @@ void lifecycle(storage_backend backend, genome_mode mode, bool collision) {
       const auto prior_genomes=merged.metrics.unique_genomes;
       { graph earlier{}; CHECK(fixture(earlier,owner,err,true)); CHECK(merged.add(earlier,err)); }
       CHECK(merged.metrics.unique_genomes==prior_genomes);
+      const auto candidate_keys_before=merged.metrics.snapshot_genome_key_candidate_keys;
+      const auto candidate_refs_before=merged.metrics.snapshot_genome_key_candidate_references;
+      const auto selected_before=merged.metrics.snapshot_genome_key_selected_keys;
+      const auto comparisons_before=merged.metrics.snapshot_genome_key_comparisons;
+      const auto cached_before=merged.metrics.snapshot_genome_cached_comparisons;
+      const auto direct_before=merged.metrics.snapshot_genome_direct_comparisons;
+      const auto rejected_before=merged.metrics.snapshot_genome_key_coverage_rejections;
+      const auto partition_candidates_before=merged.metrics.snapshot_partition_key_candidate_keys;
       graph grown{}; CHECK(merged.snapshot(grown,output,err)); independent_order(grown,output_memory,err);
       CHECK(grown.nodes.size()==24 && grown.edges.size()==47);
-      CHECK(merged.metrics.snapshot_genome_direct_comparisons>0);
+      // The new singleton internal genome makes coverage partial (14/15 refs).
+      // Reject speculative ranks before exact ordering, use direct queries,
+      // and retain the discovered repeated-key counts for honest accounting.
+      CHECK(merged.metrics.snapshot_genome_key_candidate_keys==candidate_keys_before+2);
+      CHECK(merged.metrics.snapshot_genome_key_candidate_references==candidate_refs_before+14);
+      CHECK(merged.metrics.snapshot_genome_key_coverage_rejections==rejected_before+1);
+      CHECK(merged.metrics.snapshot_genome_key_selected_keys==selected_before && merged.metrics.snapshot_genome_key_comparisons==comparisons_before);
+      CHECK(merged.metrics.snapshot_genome_cached_comparisons==cached_before && merged.metrics.snapshot_genome_direct_comparisons>direct_before);
+      CHECK(merged.metrics.snapshot_partition_key_candidate_keys==partition_candidates_before);
       { graph permuted{}; CHECK(fixture(permuted,owner,err,true,true)); CHECK(merged.add(permuted,err)); CHECK(merged.add(permuted,err)); }
       CHECK(merged.snapshot(saved,output,err)); independent_order(saved,output_memory,err);
       CHECK(stable_node==&merged.node_at(1) && stable_edge==&merged.edge_at(0));
@@ -251,10 +282,33 @@ void partial_base_plans(storage_backend backend) {
   }
   CHECK(memory.current()==0 && memory.scratch_current()==0);
 }
+
+void partial_partition_plan(storage_backend backend, genome_mode mode, bool collision) {
+  memory_budget memory{uint64_t{16}<<20};
+  {
+    load_options options{.memory=&memory,.storage=backend,.genomes=mode,.force_hash_collisions=collision};
+    error err{}; graph source{}; CHECK(fixture(source,options,err,false,false,true));
+    merge_dag merged{}; CHECK(merged.initialize(options,err)); CHECK(merged.add(source,err));
+    graph result{}; CHECK(merged.snapshot(result,options,err)); independent_order(result,memory,err);
+    CHECK(result.nodes.size()==22 && result.edges.size()==38);
+    CHECK(merged.metrics.snapshot_genome_key_candidate_keys==2 && merged.metrics.snapshot_genome_key_candidate_references==13);
+    CHECK(merged.metrics.snapshot_genome_key_selected_keys==2 && merged.metrics.snapshot_genome_key_coverage_rejections==0);
+    CHECK(merged.metrics.snapshot_genome_cached_comparisons>0);
+    CHECK(merged.metrics.snapshot_partition_key_eligible_references==13);
+    CHECK(merged.metrics.snapshot_partition_key_candidate_keys==6 && merged.metrics.snapshot_partition_key_candidate_references==12);
+    CHECK(merged.metrics.snapshot_partition_key_coverage_rejections==1);
+    CHECK(merged.metrics.snapshot_partition_key_selected_keys==0 && merged.metrics.snapshot_partition_key_comparisons==0);
+    CHECK(merged.metrics.snapshot_partition_cached_comparisons==0 && merged.metrics.snapshot_partition_direct_comparisons>0);
+    CHECK(memory.scratch_current()==0);
+  }
+  CHECK(memory.current()==0 && memory.scratch_current()==0);
+}
 } // namespace
 
 int main() {
-  for (auto backend:backends) for (auto mode:modes) for (auto collision:collisions) lifecycle(backend,mode,collision);
+  for (auto backend:backends) for (auto mode:modes) for (auto collision:collisions) {
+    lifecycle(backend,mode,collision); partial_partition_plan(backend,mode,collision);
+  }
   for (auto backend:backends) partial_base_plans(backend);
   if (!failures) printf("snapshot key integration tests passed\n");
   return failures ? 1 : 0;

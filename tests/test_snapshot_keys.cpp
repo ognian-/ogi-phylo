@@ -58,7 +58,9 @@ bool oracle_matches(const uint64_t* references, const uint8_t* eligible, size_t 
     selected_keys += !earlier;
   }
   if (metrics.references != count || metrics.eligible_references != eligible_references ||
-      metrics.selected_keys != selected_keys || metrics.selected_references != selected_references) return false;
+      metrics.selected_keys != selected_keys || metrics.selected_references != selected_references ||
+      metrics.candidate_keys != selected_keys || metrics.candidate_references != selected_references ||
+      metrics.coverage_rejections != 0) return false;
   if (!selected_keys) return ranks.empty();
   if (ranks.size() != count) return false;
   error err{};
@@ -84,9 +86,9 @@ bool oracle_matches(const uint64_t* references, const uint8_t* eligible, size_t 
 }
 bool build(const uint64_t* refs, const uint8_t* eligible, size_t count,
            memory_budget& memory, buffer<uint64_t>& ranks, rank_metrics& metrics,
-           error& err, flat_order order = small_order) {
+           error& err, flat_order order = small_order, bool complete = false) {
   return rank_reused(refs, eligible, count, memory, ranks, metrics,
-    [&](uint64_t a, uint64_t b, int& compared, error& problem) { return order.compare(a, b, compared, problem); }, err);
+    [&](uint64_t a, uint64_t b, int& compared, error& problem) { return order.compare(a, b, compared, problem); }, err, complete);
 }
 
 void exhaustive_and_empty() {
@@ -268,11 +270,98 @@ void budgets_overflow_aliasing_and_lifetimes() {
   }
   CHECK(memory.current() == 0 && memory.scratch_current() == 0);
 }
+
+void complete_eligible_coverage() {
+  constexpr uint64_t sparse[]{91, 6, 91, 75, 6};
+  constexpr uint64_t covered[]{6, 91, 0, 6, 0, 91, __UINT64_MAX__};
+  constexpr uint8_t eligible[]{1, 1, 1, 1, 1, 1, 0};
+  memory_budget memory{uint64_t{1} << 20};
+  {
+    buffer<uint64_t> ranks{memory}; rank_metrics metrics{}; error err{}; uint64_t calls{};
+    auto forbidden = [&](uint64_t, uint64_t, int&, error& problem) {
+      ++calls; return fail(problem, errc::io, 0, "coverage bypass must not compare keys");
+    };
+    CHECK(ranks.resize(3, err)); ranks[0] = 777;
+    CHECK(rank_reused(sparse, nullptr, 5, memory, ranks, metrics, forbidden, err, true));
+    CHECK(ranks.empty() && calls == 0 && metrics.key_comparisons == 0);
+    CHECK(metrics.references == 5 && metrics.eligible_references == 5);
+    CHECK(metrics.candidate_keys == 2 && metrics.candidate_references == 4 && metrics.coverage_rejections == 1);
+    CHECK(metrics.selected_keys == 0 && metrics.selected_references == 0 && metrics.payload_bytes == 5 * 16);
+    CHECK(memory.current() == 0 && memory.scratch_current() == 0);
+    // Omitting the optional gate preserves the original partial-rank contract.
+    CHECK(build(sparse, nullptr, 5, memory, ranks, metrics, err));
+    CHECK(oracle_matches(sparse, nullptr, 5, ranks, metrics) && ranks[3] == unranked);
+    // The unique maximum ID is INELIGIBLE. Both distinct IDs for semantic "a"
+    // still receive the same ordinal once every eligible ID is reused.
+    CHECK(build(covered, eligible, 7, memory, ranks, metrics, err, small_order, true));
+    CHECK(oracle_matches(covered, eligible, 7, ranks, metrics));
+    CHECK(metrics.candidate_keys == 3 && metrics.candidate_references == 6 && metrics.eligible_references == 6);
+    CHECK(ranks.size() == 7 && ranks[0] == ranks[2] && ranks[6] == unranked && ranks[1] < ranks[0]);
+    auto* pointer = ranks.data(); const auto current = memory.current();
+    CHECK(!rank_reused(covered, eligible, 7, memory, ranks, metrics, forbidden, err, true));
+    CHECK(err.code == errc::io && ranks.data() == pointer && memory.current() == current);
+    CHECK(ranks.size() == 7 && ranks[0] == 1 && ranks[1] == 0 && ranks[6] == unranked);
+    calls = 0;
+    const uint64_t unique[]{91, 6, __UINT64_MAX__};
+    CHECK(rank_reused(unique, nullptr, 3, memory, ranks, metrics, forbidden, err, true));
+    CHECK(ranks.empty() && calls == 0 && metrics.coverage_rejections == 0 && metrics.candidate_keys == 0);
+    CHECK(rank_reused(nullptr, nullptr, 0, memory, ranks, metrics, forbidden, err, true));
+    CHECK(ranks.empty() && metrics.payload_bytes == 0 && metrics.coverage_rejections == 0);
+    CHECK(rank_reused(unique, nullptr, 1, memory, ranks, metrics, forbidden, err, true));
+    CHECK(ranks.empty() && metrics.payload_bytes == 0 && calls == 0);
+    // Successful strict bypass may publish over the entire borrowed ID array.
+    CHECK(ranks.resize(5, err)); for (size_t i = 0; i < 5; ++i) ranks[i] = sparse[i];
+    CHECK(rank_reused(ranks.data(), nullptr, ranks.size(), memory, ranks, metrics, forbidden, err, true));
+    CHECK(ranks.empty() && calls == 0 && metrics.coverage_rejections == 1);
+    // Eligibility can also borrow output storage, for accepted and rejected
+    // plans. All input reads finish before the old output is released.
+    CHECK(ranks.resize(7, err)); auto* mask = reinterpret_cast<uint8_t*>(ranks.data());
+    for (size_t i = 0; i < 7; ++i) mask[i] = eligible[i];
+    CHECK(build(covered, mask, 7, memory, ranks, metrics, err, small_order, true));
+    CHECK(oracle_matches(covered, eligible, 7, ranks, metrics));
+    mask = reinterpret_cast<uint8_t*>(ranks.data()); for (size_t i = 0; i < 7; ++i) mask[i] = 1;
+    CHECK(rank_reused(covered, mask, 7, memory, ranks, metrics, forbidden, err, true));
+    CHECK(ranks.empty() && calls == 0 && metrics.coverage_rejections == 1 && metrics.candidate_references == 6);
+  }
+  CHECK(memory.current() == 0 && memory.scratch_current() == 0);
+  bool failed{}, bypassed{};
+  for (uint64_t cap = 0; cap <= 128; ++cap) {
+    memory_budget source{4096}, limited{cap};
+    {
+      buffer<uint64_t> ranks{source}; rank_metrics metrics{}; error err{};
+      CHECK(ranks.resize(3, err)); ranks[0] = 777; ranks[1] = 888; ranks[2] = 999;
+      auto* pointer = ranks.data(); const auto before = source.current();
+      if (build(sparse, nullptr, 5, limited, ranks, metrics, err, small_order, true)) {
+        bypassed = true; CHECK(ranks.empty() && source.current() == 0 && metrics.coverage_rejections == 1);
+        CHECK(metrics.payload_bytes == 80 && metrics.key_comparisons == 0);
+      } else {
+        failed = true; CHECK(err.code == errc::resource_limit && ranks.data() == pointer && source.current() == before);
+        CHECK(ranks.size() == 3 && ranks[0] == 777 && ranks[1] == 888 && ranks[2] == 999);
+      }
+      CHECK(limited.current() == 0 && limited.scratch_current() == 0);
+    }
+    CHECK(source.current() == 0 && limited.current() == 0);
+  }
+  CHECK(failed && bypassed);
+  memory_budget source{4096}, insufficient{95}, retry{4096};
+  {
+    buffer<uint64_t> ranks{source}; rank_metrics metrics{}; error err{};
+    CHECK(ranks.resize(3, err)); ranks[0] = 777;
+    auto* pointer = ranks.data();
+    CHECK(!build(sparse, nullptr, 5, insufficient, ranks, metrics, err, small_order, true));
+    CHECK(err.code == errc::resource_limit && ranks.data() == pointer && ranks[0] == 777);
+    CHECK(build(sparse, nullptr, 5, retry, ranks, metrics, err, small_order, true));
+    CHECK(ranks.empty() && source.current() == 0 && metrics.coverage_rejections == 1);
+    CHECK(build(covered, eligible, 7, retry, ranks, metrics, err, small_order, true));
+    CHECK(oracle_matches(covered, eligible, 7, ranks, metrics));
+  }
+  CHECK(source.current() == 0 && insufficient.current() == 0 && retry.current() == 0 && retry.scratch_current() == 0);
+}
 }  // namespace
 
 int main() {
   exhaustive_and_empty(); eligibility_equal_keys_and_payload(); random_permutations_and_long_prefix();
-  callbacks_fail_transactionally(); budgets_overflow_aliasing_and_lifetimes();
+  callbacks_fail_transactionally(); budgets_overflow_aliasing_and_lifetimes(); complete_eligible_coverage();
   if (!failures) printf("snapshot-local key rank tests passed\n");
   return failures ? 1 : 0;
 }

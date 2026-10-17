@@ -276,7 +276,13 @@ Snapshot-local rank plans select genuinely repeated internal genome keys and
 partition keys used in tied-genome groups. Selected keys are ordered with exact
 comparators; cached ordinals are used only when both operands are selected,
 with exact fallback otherwise. Leaf-only genomes and unrelated dictionaries
-are not ranked. Selection, construction and result buffers use the snapshot
+are not ranked. Snapshot consumers conservatively compile a key batch only when
+every eligible reference belongs to a repeated ID group. Partial coverage takes
+the direct path before exact ranking or rank-array allocation, while the
+private generic helper still supports partial ranks. Numeric grouping remains
+budgeted and timed. This policy can reject useful partial reuse; it targets
+complete repeated motifs rather than claiming optimal automatic selection.
+Selection, construction and result buffers use the snapshot
 output budget, which may differ from the merger budget. Plans are discarded
 after each attempt and rebuilt after additions or repeated snapshots: there
 is no persistent cache or borrowed source/snapshot pointer to invalidate.
@@ -495,7 +501,7 @@ in total owned memory, not this scratch subset. Snapshot genome/structure times
 are subsets of snapshot time, not additional complete-operation costs.
 
 Both merge and SPR reports expose `snapshot_calls/failures`, directly placed
-leaves/internal nodes, exact versus cached comparisons, eligible/selected key
+leaves/internal nodes, exact versus cached comparisons, eligible/candidate/selected key
 references, clade searches/probes and mutation count/write totals. The new
 `snapshot_{key,order,clade,edge_sort,mutation_count,emit,mutation_write}_seconds`
 separate phase-boundary durations, and the key/order/count/write genome-work
@@ -509,10 +515,18 @@ means final genome reconstruction, not all genome-related work.
 including helper scratch and caller arrays, but excluding allocation headers.
 It is transient, not retained `index_bytes`; it is already covered by charged
 owned/scratch peaks. Key-selection comparisons and preparation time are real
-costs, not excluded warm-cache setup. Identical internal genomes bypass both
-rank builders; a single selected genome key is discarded rather than used for
+costs, not excluded warm-cache setup. When all internal references share one
+genome ID, both rank builders are bypassed; a single selected genome key among
+otherwise unique IDs is discarded rather than used for
 comparisons already handled by identity. Missing metrics from older benchmark
 baselines remain empty, not zero.
+
+Candidate counters describe repeated groups found by the numeric pass;
+`snapshot_{genome,partition}_key_coverage_rejections` counts partial batches
+deliberately sent to direct comparison. Selected counters describe accepted
+rank-construction work, including attempts that later fail. A successful
+coverage rejection publishes empty ranks and zero selections; its grouping
+payload/cost remains reported.
 
 ## Differential checks and benchmarks
 

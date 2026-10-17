@@ -44,8 +44,10 @@ struct merge_metrics {
   uint64_t snapshot_genome_identity_comparisons{}, snapshot_genome_cached_comparisons{}, snapshot_genome_direct_comparisons{};
   uint64_t snapshot_partition_identity_comparisons{}, snapshot_partition_cached_comparisons{}, snapshot_partition_direct_comparisons{};
   uint64_t snapshot_genome_key_references{}, snapshot_genome_key_eligible_references{};
+  uint64_t snapshot_genome_key_candidate_keys{}, snapshot_genome_key_candidate_references{}, snapshot_genome_key_coverage_rejections{};
   uint64_t snapshot_genome_key_selected_keys{}, snapshot_genome_key_selected_references{}, snapshot_genome_key_comparisons{};
   uint64_t snapshot_partition_key_references{}, snapshot_partition_key_eligible_references{};
+  uint64_t snapshot_partition_key_candidate_keys{}, snapshot_partition_key_candidate_references{}, snapshot_partition_key_coverage_rejections{};
   uint64_t snapshot_partition_key_selected_keys{}, snapshot_partition_key_selected_references{}, snapshot_partition_key_comparisons{};
   uint64_t snapshot_key_plan_bytes{}, snapshot_clade_searches{}, snapshot_clade_probes{};
   uint64_t snapshot_mutation_count_edges{}, snapshot_mutation_write_edges{}, snapshot_mutation_count{}, snapshot_mutation_write{};

@@ -449,6 +449,22 @@ output, independently owned snapshots or the default no-hosted-C++ core.
    timed acquisitions with builds or other benchmarks. Independently audit
    fields/order, complete required signatures and exact proof artifacts.
 
+Evaluation refinement within this campaign: prototype `a9de0df` completes the
+initial matrices but exposes sparse rank preparation: 1,886 key comparisons for
+1,349 cached comparisons on real 10k, and 18,250 for 2,787 on full 20B. Counts
+alone are not a runtime-loss theorem; retain their phase/whole-pipeline evidence.
+Apply a conservative private complete-eligible-coverage gate before exact key
+ranking: snapshot consumers compile only batches whose eligible IDs all repeat,
+otherwise use the direct comparator. Keep generic partial-helper semantics as
+the default and test them independently. Expose candidate versus selected
+rank-construction work and coverage rejections. This preserves the complete repeated-motif
+path without public tuning flags or percentage thresholds, but can reject useful
+partial reuse; document that tradeoff rather than claiming optimal selection.
+Preserve the initial matrices as source-attributed prototype evidence. Retest
+all six profiles and acquire fresh final-source tied-key and real 10k/full-20B
+matrices against the same baseline; the earlier all-identical-genome controls
+remain explicitly attributed to their unchanged prototype bypass path.
+
 Root owns integration/acceptance, CLI metric plumbing and documentation. Agree
 the helper/metric interface before edits, then delegate disjoint rank-helper/
 primitive tests, merger/independent-regression tests and proof/evidence work.
