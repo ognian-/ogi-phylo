@@ -179,6 +179,12 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
       (unsigned long long)merged.metrics.snapshot_plan_bytes, (unsigned long long)memory.scratch_peak(),
       (unsigned long long)merged.metrics.genome_branch_visits, (unsigned long long)merged.metrics.genome_leaf_visits,
       (unsigned long long)merged.metrics.genome_shared_subtrees_skipped, (unsigned long long)merged.metrics.genome_shared_entries_skipped);
+  fprintf(report, "leaf_comparison_visits\t%llu\nleaf_comparison_shared_skips\t%llu\nleaf_members_enumerated\t%llu\n"
+      "snapshot_genome_seconds\t%.9f\nsnapshot_structure_seconds\t%.9f\n",
+      (unsigned long long)merged.metrics.leaf_comparison_visits,
+      (unsigned long long)merged.metrics.leaf_comparison_shared_skips,
+      (unsigned long long)merged.metrics.leaf_members_enumerated,
+      double(merged.metrics.snapshot_genome_ns) / 1e9, double(merged.metrics.snapshot_structure_ns) / 1e9);
   if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }

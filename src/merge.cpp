@@ -345,25 +345,20 @@ struct merge_impl {
     return written == nodes.size() || fail(err, errc::unsupported, 0,
       "scientific node canonicalization creates a cycle; degenerate unary histories are not supported");
   }
-  int compare_genome(uint64_t a, uint64_t b) const noexcept {
+  int compare_genome(uint64_t a, uint64_t b, genome_work& work, bool& valid_order, error& err) const noexcept {
     if (a == b) return 0;
-    auto x = genome_storage.begin(genomes[a].value), y = genome_storage.begin(genomes[b].value);
-    genome_entry p{}, q{};
-    for (;;) {
-      bool have_p = genome_storage.next(x, p), have_q = genome_storage.next(y, q);
-      if (!have_p || !have_q) return have_p == have_q ? 0 : have_p ? 1 : -1;
-      if (p.position != q.position) return p.position < q.position ? -1 : 1;
-      if (p.base != q.base) return p.base < q.base ? -1 : 1;
-    }
+    int compared{};
+    if (!genome_storage.compare(genomes[a].value, genomes[b].value, compared, err, &work)) valid_order = false;
+    return compared;
   }
-  bool node_less(uint64_t a, uint64_t b) const noexcept {
+  bool node_less(uint64_t a, uint64_t b, genome_work& work, bool& valid_order, error& err) const noexcept {
     const auto& x = nodes[a]; const auto& y = nodes[b];
     if (x.kind != y.kind) return uint8_t(x.kind) < uint8_t(y.kind);
     if (x.kind == node_kind::leaf) {
       int compared = compare_text(x.sample, y.sample);
       if (compared) return compared < 0;
     } else {
-      int compared = compare_genome(x.genome, y.genome);
+      int compared = compare_genome(x.genome, y.genome, work, valid_order, err);
       if (compared) return compared < 0;
     }
     return compare_partition(x.partition, y.partition) < 0;
@@ -380,24 +375,22 @@ struct merge_impl {
     }
     return lo < partition.count && sequence_values[partition.begin + lo] == flat ? lo : none;
   }
-  template<class Emit> bool differences(const merge_edge& e, Emit emit, error& err) const noexcept {
+  template<class Emit> bool differences(const merge_edge& e, Emit emit, error& err, genome_work& work) const noexcept {
     const auto parent_handle = e.parent ? genomes[nodes[e.parent].genome].value : genome_handle{};
     const auto child_handle = genomes[nodes[e.child].genome].value;
-    if (parent_handle.id == child_handle.id && parent_handle.count == child_handle.count) return true;
-    auto parent = genome_storage.begin(parent_handle);
-    auto child = genome_storage.begin(child_handle);
-    genome_entry a{}, b{};
-    bool have_a = genome_storage.next(parent, a), have_b = genome_storage.next(child, b);
-    while (have_a || have_b) {
-      int32_t position = !have_a ? b.position : !have_b ? a.position : a.position < b.position ? a.position : b.position;
+    if (genome_storage.mode() == genome_mode::copied &&
+        parent_handle.id == child_handle.id && parent_handle.count == child_handle.count) return true;
+    genome_difference_cursor cursor{};
+    if (!genome_storage.begin_difference(parent_handle, child_handle, cursor, err)) return false;
+    genome_difference difference{};
+    while (genome_storage.next_difference(cursor, difference, &work)) {
+      const auto position = difference.position;
       if (position <= 0 || uint64_t(position) > reference.size())
         return fail(err, errc::invalid_graph, 0, "owned genome position exceeds reference");
       auto ref = reference_base(reference[size_t(position - 1)]);
-      auto from = have_a && a.position == position ? a.base : ref;
-      auto to = have_b && b.position == position ? b.base : ref;
+      auto from = difference.left_present ? difference.left_base : ref;
+      auto to = difference.right_present ? difference.right_base : ref;
       if (from != to && !emit(position, from, to)) return false;
-      if (have_a && a.position == position) have_a = genome_storage.next(parent, a);
-      if (have_b && b.position == position) have_b = genome_storage.next(child, b);
     }
     return true;
   }
@@ -579,6 +572,9 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   metrics.leaf_union_calls = m.leaf_storage.metrics().union_calls;
   metrics.leaf_union_visits = m.leaf_storage.metrics().union_node_visits;
   metrics.leaf_sharing_hits = m.leaf_storage.sharing_hits();
+  metrics.leaf_comparison_visits = m.leaf_storage.metrics().comparison_node_visits;
+  metrics.leaf_comparison_shared_skips = m.leaf_storage.metrics().comparison_shared_skips;
+  metrics.leaf_members_enumerated = m.leaf_storage.metrics().cursor_members;
   metrics.stored_genome_nodes = m.genome_storage.stored_nodes();
   metrics.stored_genome_entries = m.genome_storage.stored_entries();
   metrics.sharing_hits = m.genome_storage.sharing_hits();
@@ -595,6 +591,8 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
   if (result.memory || result.finalized || result.nodes.size())
     return fail(err, errc::invalid_graph, 0, "snapshot destination must be a fresh graph");
   auto start = clock_ns(); const auto& m = *impl_;
+  genome_work work{};
+  bool valid_order = true;
   buffer<uint64_t> order{*options.memory, true}, remap{*options.memory, true};
   buffer<snapshot_edge> active{*options.memory, true};
   buffer<uint8_t> has_parent{*options.memory, true};
@@ -603,7 +601,10 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       !has_parent.resize(size_t(m.nodes.size()), err)) return false;
   for (uint64_t i = 0; i < m.nodes.size(); ++i) order[size_t(i)] = i;
   if (order.size() > 1)
-    heap_sort(order.data() + 1, order.size() - 1, [&](uint64_t a, uint64_t b) { return m.node_less(a, b); });
+    heap_sort(order.data() + 1, order.size() - 1, [&](uint64_t a, uint64_t b) {
+      return valid_order && m.node_less(a, b, work, valid_order, err);
+    });
+  if (!valid_order) return false;
   for (size_t i = 0; i < order.size(); ++i) remap[size_t(order[i])] = i;
   for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].parent) has_parent[size_t(m.edges[i].child)] = 1;
   uint64_t mutation_count{}, string_count = m.reference.size(), sample_count{};
@@ -616,7 +617,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     if (!active.push({i, remap[size_t(e.parent)], remap[size_t(e.child)], clade}, err) || !m.differences(e, [&](int32_t, int32_t, int32_t) {
       if (mutation_count == __UINT64_MAX__) return fail(err, errc::overflow, 0, "snapshot mutation count overflow");
       ++mutation_count; return true;
-    }, err)) return false;
+    }, err, work)) return false;
   }
   heap_sort(active.data(), active.size(), [](const snapshot_edge& x, const snapshot_edge& y) {
     if (x.parent != y.parent) return x.parent < y.parent;
@@ -658,10 +659,22 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       result.mutations[mutation_offset] = {.position = position, .parent = parent,
                                           .alleles_begin = mutation_offset, .allele_count = 1};
       result.alleles[mutation_offset++] = child; ++target.mutation_count; return true;
-    }, err)) return false;
+    }, err, work)) return false;
   }
   options.memory->note_copy(string_count);
   if (!finalize_graph(result, options, err)) return false;
+  auto accumulate = [](uint64_t& target, uint64_t value) {
+    target = value > __UINT64_MAX__ - target ? __UINT64_MAX__ : target + value;
+  };
+  accumulate(metrics.genome_branch_visits, work.branch_visits);
+  accumulate(metrics.genome_leaf_visits, work.leaf_visits);
+  accumulate(metrics.genome_shared_subtrees_skipped, work.shared_subtrees_skipped);
+  accumulate(metrics.genome_shared_entries_skipped, work.shared_entries_skipped);
+  accumulate(metrics.snapshot_genome_ns, result.metrics.genome_ns);
+  accumulate(metrics.snapshot_structure_ns, result.metrics.validation_ns);
+  metrics.leaf_comparison_visits = m.leaf_storage.metrics().comparison_node_visits;
+  metrics.leaf_comparison_shared_skips = m.leaf_storage.metrics().comparison_shared_skips;
+  metrics.leaf_members_enumerated = m.leaf_storage.metrics().cursor_members;
   metrics.snapshot_ns += clock_ns() - start;
   return true;
 }

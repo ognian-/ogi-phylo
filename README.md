@@ -4,7 +4,7 @@ Phylogenetic DAG storage, loading and incremental merging built on libogi.
 Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
 input buffering. Shared inherited genomes and appendable merge-owned storage
 extend that foundation. The broader
-direction is recorded in [PLAN.md](PLAN.md). Both completed campaigns' checks,
+direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
 ## Build and test
@@ -138,6 +138,16 @@ until owner destruction. This is an explicit lifetime tradeoff, not a garbage
 collector. Materialization is optional and charged to the supplied budget;
 hot paths can use ordered cursors instead.
 
+`genome_store::compare` compares sparse `(position, base)` entry sequences;
+`begin_difference`/`next_difference` yield ordered differences with explicit
+presence flags. Missing entries are not a nucleotide value: the graph adapter
+supplies the reference base when producing biological mutations. Same-owner
+shared queries align Patricia ranges and skip exactly identical subtrees.
+Copied and foreign-store queries use exact cursor fallbacks; neither coincident
+foreign IDs nor fingerprints justify a skip. Both owners must outlive a query
+cursor. Queries allocate no memory; optional caller-owned work counters report
+expanded branches, inspected leaves and skipped subtrees/entries.
+
 ## Incremental merging
 
 ```sh
@@ -151,8 +161,9 @@ The [merge_dag API](include/ogi_phylo/merge.hpp) provides `initialize`, `add`,
 data: input maps and graphs may be destroyed immediately afterward. Snapshots
 own separate graph storage and remain valid after further additions or merger
 destruction. Their IDs are not the merger's IDs. Public merge record addresses
-and handles do not move as chunks or indexes grow; additions are serial, not
-concurrent with readers. Reclamation is destruction of the complete owner.
+and handles do not move as chunks or indexes grow. Serialize owner operations,
+including snapshots and additions; diagnostic counters are not concurrent
+atomics. Reclamation is destruction of the complete owner.
 
 Merge identity uses exact compact genomes, sample identities and canonical
 clade leaf sets, following larch2's scientific projection. Strings are interned
@@ -183,11 +194,25 @@ ambiguity alternatives, annotations and original IDs remain in imported source
 graphs; the merged snapshot is a compatibility projection, not an archive.
 
 Merging checks alternative incoming genomes and canonical leaf/clade sets
-without the optional dense validator. Exact sorted member sets use
-O(sum of represented descendant memberships) storage, which can still be
-quadratic for caterpillar trees. They are not a general solution to extreme-scale
-leaf-set representation. `--validate` remains optional on snapshots and retains
-its documented dense-workspace cost.
+without the optional dense validator. [Persistent leaf sets](include/ogi_phylo/leaf_set.hpp)
+use exactly interned Patricia branches, canonical union and exact overlap
+detection instead of flattening descendant lists at each ancestor. The first
+complete sample universe establishes immutable sample-byte lexical ranks;
+arrival-order IDs never stand in for this order. Subsequent inputs must name
+the same universe. Singleton ranks are encoded directly in handles; branches
+and indexes remain owned until merger destruction. Failed unions preserve old
+handles/outputs but may retain unpublished branches until that destruction.
+
+Set union and ordering reuse shared subtrees, including when sorting clade
+partitions. On caterpillars, retained set branches grow with changed trie paths
+rather than the sum of descendant memberships. Arbitrary unions can still visit
+large structures: this is not a universal linear-time graph algorithm or a
+solution to all extreme-scale memory limits. Snapshot planning caches each
+edge's clade and remapped endpoints once, then sorts integer keys. Genome
+ordering and both mutation count/write passes use the subtree-aware operations.
+The resulting graph still receives normal structural validation and independent
+owned genome reconstruction. `--validate` remains optional on snapshots and
+retains its documented dense-workspace cost.
 
 ## Resource and timing metrics
 
@@ -224,6 +249,21 @@ concurrently, or 12 GiB with `--snapshot-each`, without those bytes being RSS.
 Genome counters distinguish logical entries from copied entries, persistent
 branches, index capacity and reuse. `source_genome_logical_entries` counts all
 input versions, while final logical entries describe the snapshot.
+
+Leaf-set metrics separate `logical_leaf_memberships` (summed over distinct
+canonical complete sets) from physical branch payloads and index capacity;
+singleton leaves do not allocate branch records. Union/comparison visits and
+shared skips describe actual structural work. `leaf_members_enumerated` counts
+explicit set cursor output; the merge path does not enumerate whole sets.
+Genome query counters aggregate node sorting and both count/write passes over
+successful snapshots, with skipped entries counted on one side of equal pairs.
+`snapshot_clade_assignments` counts edge plans across snapshot attempts;
+`snapshot_plan_bytes` is maximum requested live plan-buffer capacity, excluding
+headers/transient growth. `scratch_owned_peak_bytes` includes allocation headers
+and overlapping growth of tagged temporary importer/genome/merge/finalization
+buffers. Retained index growth, explicit worker stacks and codecs are accounted
+in total owned memory, not this scratch subset. Snapshot genome/structure times
+are subsets of snapshot time, not additional complete-operation costs.
 
 ## Differential checks and benchmarks
 
