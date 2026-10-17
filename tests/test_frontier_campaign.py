@@ -2,7 +2,10 @@
 """Independent ordering, high-fanout and lineage frontier regressions."""
 
 import argparse
+from collections import Counter
 from io import BytesIO
+import json
+import math
 from pathlib import Path
 import random
 import struct
@@ -15,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from compare_loaders import Graph, compare
 from generate_workloads import integer, message, reference_sequence, text, varint, write_campaign_native
+from generate_snapshot_keys import sample_names, tied_fixture
 from test_merge_campaign import command, dump, tree_count_and_validate
 
 
@@ -49,13 +53,17 @@ def lexical_fixture(seed, variant):
     return message(4, reference_sequence(64)) + b"".join(records)
 
 
-def candidate_bytes(inputs, backend, genomes, extra=()):
+def candidate_result(inputs, backend, genomes, extra=()):
     arguments = command(OPTIONS.ogi, inputs,
                         extra=("--storage", backend, "--genomes", genomes, "--validate", *extra))
     process = subprocess.run(arguments, capture_output=True, timeout=60)
     if process.returncode:
         raise AssertionError(f"{' '.join(arguments)}\n{process.stderr.decode(errors='replace')}")
-    return process.stdout
+    return process
+
+
+def candidate_bytes(inputs, backend, genomes, extra=()):
+    return candidate_result(inputs, backend, genomes, extra).stdout
 
 
 class FrontierCampaign(unittest.TestCase):
@@ -139,6 +147,90 @@ class FrontierCampaign(unittest.TestCase):
                 self.assertEqual(tree_count_and_validate(oracle), 1)
                 for backend in ("chain", "cdra"):
                     compare(Graph(candidate_bytes([path, path], backend, "shared").decode("ascii")), oracle)
+
+    def test_reused_internal_genomes_and_partitions_have_independent_exact_order(self):
+        leaves, sites, prefix = 32, 16, 128
+        paths = []
+        for seed in (1979, 2718):
+            payload, metadata = tied_fixture(leaves, sites, prefix, seed)
+            self.assertEqual((metadata["nodes_including_ua"], metadata["edges"]), (3 * leaves - 1, 6 * leaves - 6))
+            self.assertEqual(metadata["reused_partition_keys"], leaves - 1)
+            self.assertEqual(tied_fixture(leaves, sites, prefix, seed)[0], payload)
+            path = self.directory / f"tied-{seed}.pb"
+            path.write_bytes(payload)
+            paths.append(path)
+        self.assertNotEqual(paths[0].read_bytes(), paths[1].read_bytes())
+        oracle, _ = dump(OPTIONS.larch2, paths)
+        self.assertEqual(tree_count_and_validate(oracle), 1 << (leaves - 1))
+        expected_genomes = [tuple((position, 1 if position < sites else final)
+                                 for position in range(1, sites + 1)) for final in (1, 2)]
+        internal_genomes = Counter(label[2] for label in oracle.labels.values() if label[0] == "inner")
+        self.assertEqual(internal_genomes, Counter({genome: leaves - 1 for genome in expected_genomes}))
+        names = sample_names(leaves, prefix)
+        self.assertEqual({label[1] for label in oracle.labels.values() if label[0] == "leaf"}, set(names))
+        self.assertTrue(all(not label[2] for label in oracle.labels.values() if label[0] == "leaf"))
+        first = None
+        for backend in ("chain", "cdra"):
+            for genomes in ("copied", "shared"):
+                for order in (paths, paths[::-1]):
+                    with self.subTest(backend=backend, genomes=genomes, order=order):
+                        result = candidate_bytes(order, backend, genomes, ("--snapshot-each",))
+                        graph = Graph(result.decode("ascii"))
+                        compare(graph, oracle)
+                        self.assertEqual(tree_count_and_validate(graph), 1 << (leaves - 1))
+                        ordered_names = [label[1] for _, label in sorted(graph.labels.items()) if label[0] == "leaf"]
+                        self.assertEqual(ordered_names, sorted(names))
+                        if first is None:
+                            first = result
+                        self.assertEqual(result, first)
+
+    def test_tied_fixture_generator_outputs_are_exclusive_and_bounded(self):
+        output = self.directory / "generated-tied.pb"
+        metadata = self.directory / "generated-tied.json"
+        command = [sys.executable, str(Path(__file__).resolve().parents[1] / "tools/generate_snapshot_keys.py"),
+            "--output", str(output), "--metadata", str(metadata), "--leaves", "8",
+            "--inherited-sites", "3", "--name-prefix-bytes", "4", "--seed", "13"]
+        generated = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        self.assertEqual(generated.returncode, 0, generated.stderr)
+        self.assertEqual(output.read_bytes(), tied_fixture(8, 3, 4, 13)[0])
+        recorded = json.loads(metadata.read_text())
+        self.assertEqual(recorded["internal_references_per_partition"], 2)
+        self.assertIn("generate_snapshot_keys.py", recorded["generator_sources"])
+        before = output.read_bytes(), metadata.read_bytes()
+        rejected = subprocess.run(command, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertEqual((output.read_bytes(), metadata.read_bytes()), before)
+        for invalid in ((3, 16, 0, 1), (2, 0, 0, 1), (2, 1, 4097, 1), (2, 1, 0, -1)):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                tied_fixture(*invalid)
+
+    def test_snapshot_phase_metrics_reconcile_single_and_repeated_materialization(self):
+        leaves = 8
+        paths = []
+        for seed in (13, 29):
+            path = self.directory / f"metric-tied-{seed}.pb"
+            path.write_bytes(tied_fixture(leaves, 7, 96, seed)[0])
+            paths.append(path)
+        phases = ("key", "order", "clade", "edge_sort", "mutation_count", "emit", "mutation_write")
+        work_phases = ("key", "order", "mutation_count", "mutation_write")
+        work_fields = ("branch_visits", "leaf_visits", "shared_subtrees_skipped", "shared_entries_skipped")
+        for backend in ("chain", "cdra"):
+            for genomes in ("copied", "shared"):
+                for extra, calls in (((), 1), (("--snapshot-each",), 3)):
+                    with self.subTest(backend=backend, genomes=genomes, calls=calls):
+                        process = candidate_result(paths, backend, genomes, extra)
+                        report = dict(line.split("\t", 1) for line in process.stderr.decode().splitlines() if "\t" in line)
+                        self.assertEqual(int(report["snapshot_calls"]), calls)
+                        self.assertEqual(int(report["snapshot_failures"]), 0)
+                        self.assertEqual(int(report["snapshot_leaf_placements"]), calls * leaves)
+                        for phase in phases:
+                            value = float(report[f"snapshot_{phase}_seconds"])
+                            self.assertTrue(math.isfinite(value) and value >= 0)
+                        for field in work_fields:
+                            total = sum(int(report[f"snapshot_{phase}_genome_{field}"]) for phase in work_phases)
+                            self.assertEqual(total, int(report[f"genome_{field}"]))
+                        self.assertEqual(report["snapshot_mutation_count_edges"], report["snapshot_mutation_write_edges"])
+                        self.assertEqual(report["snapshot_mutation_count"], report["snapshot_mutation_write"])
 
 
 if __name__ == "__main__":

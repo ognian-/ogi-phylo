@@ -1,10 +1,51 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include "snapshot_keys.hpp"
 #include <stdio.h>
 
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none = merge_no_id;
+void accumulate(uint64_t& target, uint64_t value = 1) noexcept {
+  target = value > __UINT64_MAX__ - target ? __UINT64_MAX__ : target + value;
+}
+void accumulate(genome_work& target, const genome_work& value) noexcept {
+  accumulate(target.branch_visits, value.branch_visits); accumulate(target.leaf_visits, value.leaf_visits);
+  accumulate(target.shared_subtrees_skipped, value.shared_subtrees_skipped);
+  accumulate(target.shared_entries_skipped, value.shared_entries_skipped);
+}
+struct snapshot_timer {
+  uint64_t& total;
+  uint64_t start{clock_ns()};
+  ~snapshot_timer() { accumulate(total, clock_ns() - start); }
+};
+struct snapshot_account {
+  merge_metrics& target;
+  const leaf_set_store& sets;
+  const graph& result;
+  uint64_t start{clock_ns()};
+  genome_work key{}, order{}, count{}, write{};
+  bool succeeded{};
+  ~snapshot_account() {
+    if (!succeeded) accumulate(target.snapshot_failures);
+    accumulate(target.snapshot_key_work, key); accumulate(target.snapshot_order_work, order);
+    accumulate(target.snapshot_mutation_count_work, count); accumulate(target.snapshot_mutation_write_work, write);
+    // Preserve the older successful-snapshot aggregate scope. Failed work is
+    // observable in the new phase counters without changing these meanings.
+    if (!succeeded) return;
+    accumulate(target.snapshot_ns, clock_ns() - start);
+    genome_work total{};
+    accumulate(total, key); accumulate(total, order); accumulate(total, count); accumulate(total, write);
+    accumulate(target.genome_branch_visits, total.branch_visits); accumulate(target.genome_leaf_visits, total.leaf_visits);
+    accumulate(target.genome_shared_subtrees_skipped, total.shared_subtrees_skipped);
+    accumulate(target.genome_shared_entries_skipped, total.shared_entries_skipped);
+    accumulate(target.snapshot_genome_ns, result.metrics.genome_ns);
+    accumulate(target.snapshot_structure_ns, result.metrics.validation_ns);
+    target.leaf_comparison_visits = sets.metrics().comparison_node_visits;
+    target.leaf_comparison_shared_skips = sets.metrics().comparison_shared_skips;
+    target.leaf_members_enumerated = sets.metrics().cursor_members;
+  }
+};
 uint64_t mix(uint64_t hash, uint64_t value) noexcept {
   value ^= value >> 30; value *= 0xbf58476d1ce4e5b9ULL;
   value ^= value >> 27; value *= 0x94d049bb133111ebULL;
@@ -351,24 +392,13 @@ struct merge_impl {
     if (!genome_storage.compare(genomes[a].value, genomes[b].value, compared, err, &work)) valid_order = false;
     return compared;
   }
-  bool node_less(uint64_t a, uint64_t b, genome_work& work, bool& valid_order, error& err) const noexcept {
-    const auto& x = nodes[a]; const auto& y = nodes[b];
-    if (x.kind != y.kind) return uint8_t(x.kind) < uint8_t(y.kind);
-    if (x.kind == node_kind::leaf) {
-      int compared = compare_text(x.sample, y.sample);
-      if (compared) return compared < 0;
-    } else {
-      int compared = compare_genome(x.genome, y.genome, work, valid_order, err);
-      if (compared) return compared < 0;
-    }
-    return compare_partition(x.partition, y.partition) < 0;
-  }
-  uint64_t edge_clade(const merge_edge& e) const noexcept {
+  uint64_t edge_clade(const merge_edge& e, uint64_t& probes) const noexcept {
     if (!e.parent) return 0;
     const auto& partition = partitions[nodes[e.parent].partition];
     auto flat = nodes[e.child].leaves;
     uint64_t lo{}, hi = partition.count;
     while (lo < hi) {
+      accumulate(probes);
       auto mid = lo + (hi - lo) / 2;
       if (compare_leaf_set(sequence_values[partition.begin + mid], flat) < 0) lo = mid + 1;
       else hi = mid;
@@ -604,96 +634,241 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
 }
 
 bool merge_dag::snapshot(graph& result, const load_options& options, error& err) const noexcept {
+  accumulate(metrics.snapshot_calls);
+  auto invalid = [&](const char* message) {
+    accumulate(metrics.snapshot_failures); return fail(err, errc::invalid_graph, 0, message);
+  };
   if (!usable() || !metrics.graphs_added || !options.memory)
-    return fail(err, errc::invalid_graph, 0, "snapshot requires a nonempty usable merge owner");
+    return invalid("snapshot requires a nonempty usable merge owner");
   if (result.memory || result.finalized || result.nodes.size())
-    return fail(err, errc::invalid_graph, 0, "snapshot destination must be a fresh graph");
-  auto start = clock_ns(); const auto& m = *impl_;
-  genome_work work{};
+    return invalid("snapshot destination must be a fresh graph");
+  auto& m = *impl_;
+  snapshot_account account{metrics, m.leaf_storage, result};
   bool valid_order = true;
   buffer<uint64_t> order{*options.memory, true}, remap{*options.memory, true};
+  buffer<uint64_t> genome_ranks{*options.memory, true}, partition_ranks{*options.memory, true};
   buffer<snapshot_edge> active{*options.memory, true};
   buffer<uint8_t> has_parent{*options.memory, true};
-  if (m.nodes.size() > __SIZE_MAX__ || m.nodes.size() > uint64_t(__INT64_MAX__) ||
-      !order.resize(size_t(m.nodes.size()), err) || !remap.resize(size_t(m.nodes.size()), err) ||
-      !has_parent.resize(size_t(m.nodes.size()), err)) return false;
-  for (uint64_t i = 0; i < m.nodes.size(); ++i) order[size_t(i)] = i;
-  if (order.size() > 1)
-    heap_sort(order.data() + 1, order.size() - 1, [&](uint64_t a, uint64_t b) {
-      return valid_order && m.node_less(a, b, work, valid_order, err);
+  uint64_t internal_count{}, sample_count{}, base_plan_bytes{};
+  {
+    snapshot_timer timer{metrics.snapshot_order_ns};
+    auto observe_base = [&] {
+      base_plan_bytes = (order.capacity() + remap.capacity()) * sizeof(uint64_t) + has_parent.capacity();
+      if (base_plan_bytes > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = base_plan_bytes;
+    };
+    if (m.nodes.size() > __SIZE_MAX__ || m.nodes.size() > uint64_t(__INT64_MAX__))
+      return fail(err, errc::overflow, 0, "snapshot node plan size overflow");
+    const auto order_ready = order.resize(size_t(m.nodes.size()), err); observe_base();
+    if (!order_ready) return false;
+    const auto remap_ready = remap.resize(size_t(m.nodes.size()), err); observe_base();
+    if (!remap_ready) return false;
+    const auto parent_ready = has_parent.resize(size_t(m.nodes.size()), err); observe_base();
+    if (!parent_ready) return false;
+    if (m.nodes[0].kind != node_kind::ua) return fail(err, errc::invalid_graph, 0, "invalid merged UA ordering key");
+    for (uint64_t i = 1; i < m.nodes.size(); ++i) {
+      if (m.nodes[i].kind == node_kind::inner) ++internal_count;
+      else if (m.nodes[i].kind == node_kind::leaf) ++sample_count;
+      else return fail(err, errc::invalid_graph, i, "invalid merged node kind");
+    }
+    if (sample_count != m.sample_ranks.size() || sample_count != m.samples.size() || sample_count != m.texts.size())
+      return fail(err, errc::invalid_graph, 0, "merged leaf ranks do not cover the sample universe");
+    for (size_t i = 0; i < order.size(); ++i) order[i] = remap[i] = none;
+    order[0] = 0; uint64_t inner{};
+    for (uint64_t i = 1; i < m.nodes.size(); ++i) {
+      const auto& n = m.nodes[i];
+      if (n.genome >= m.genomes.size() || n.partition >= m.partitions.size())
+        return fail(err, errc::invalid_graph, i, "invalid merged ordering key");
+      if (n.kind == node_kind::inner) {
+        order[size_t(inner+1)] = i; remap[size_t(i)] = inner++;
+        accumulate(metrics.snapshot_internal_nodes); continue;
+      }
+      if (n.sample >= m.sample_ranks.size() || n.leaves >= m.leaf_sets.size())
+        return fail(err, errc::invalid_graph, i, "invalid merged leaf rank key");
+      const auto rank = m.sample_ranks[size_t(n.sample)];
+      const auto& partition = m.partitions[n.partition]; leaf_set_handle singleton{};
+      if (rank >= sample_count || partition.count != 1 || partition.begin >= m.sequence_values.size() ||
+          m.sequence_values[partition.begin] != n.leaves ||
+          !m.leaf_storage.singleton(rank, singleton, err) || !m.leaf_storage.exact_equal(m.leaf_sets[n.leaves], singleton))
+        return fail(err, errc::invalid_graph, i, "merged leaf does not have its ranked singleton partition");
+      const auto destination = internal_count + 1 + rank;
+      if (destination >= order.size() || order[size_t(destination)] != none)
+        return fail(err, errc::invalid_graph, i, "duplicate or invalid merged leaf placement");
+      order[size_t(destination)] = i; accumulate(metrics.snapshot_leaf_placements);
+    }
+    if (inner != internal_count) return fail(err, errc::invalid_graph, 0, "incomplete merged internal placement");
+    for (size_t i = 0; i < order.size(); ++i) if (order[i] == none)
+      return fail(err, errc::invalid_graph, i, "incomplete merged canonical placement");
+  }
+  {
+    snapshot_timer timer{metrics.snapshot_key_ns};
+    buffer<uint64_t> refs{*options.memory, true}; buffer<uint8_t> eligible{*options.memory, true};
+    if (!refs.resize(size_t(internal_count), err)) return false;
+    bool one_genome = true;
+    for (size_t i = 0; i < refs.size(); ++i) {
+      refs[i] = m.nodes[order[i+1]].genome;
+      if (i && refs[i] != refs[0]) one_genome = false;
+    }
+    auto record_keys = [&](const snapshot_detail::rank_metrics& stats, bool genome, uint64_t caller_bytes) {
+      auto& references = genome ? metrics.snapshot_genome_key_references : metrics.snapshot_partition_key_references;
+      auto& eligible_refs = genome ? metrics.snapshot_genome_key_eligible_references : metrics.snapshot_partition_key_eligible_references;
+      auto& selected = genome ? metrics.snapshot_genome_key_selected_keys : metrics.snapshot_partition_key_selected_keys;
+      auto& selected_refs = genome ? metrics.snapshot_genome_key_selected_references : metrics.snapshot_partition_key_selected_references;
+      auto& comparisons = genome ? metrics.snapshot_genome_key_comparisons : metrics.snapshot_partition_key_comparisons;
+      accumulate(references, stats.references); accumulate(eligible_refs, stats.eligible_references);
+      accumulate(selected, stats.selected_keys); accumulate(selected_refs, stats.selected_references);
+      accumulate(comparisons, stats.key_comparisons);
+      const auto payload = caller_bytes + stats.payload_bytes;
+      if (payload > metrics.snapshot_key_plan_bytes) metrics.snapshot_key_plan_bytes = payload;
+      if (base_plan_bytes + payload > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = base_plan_bytes + payload;
+    };
+    snapshot_detail::rank_metrics genome_stats{};
+    bool ranked_genomes = true;
+    if (one_genome) {
+      // No key ordering is needed inside a single identity group, and each
+      // canonical (genome,partition) pair occurs only once. Do not construct
+      // ordinals that neither genome nor partition comparisons can consume.
+      genome_stats.references = genome_stats.eligible_references = refs.size();
+    } else ranked_genomes = snapshot_detail::rank_reused(refs.data(), nullptr, refs.size(), *options.memory,
+        genome_ranks, genome_stats, [&](uint64_t a, uint64_t b, int& compared, error& failure) {
+          bool valid = true; compared = m.compare_genome(a, b, account.key, valid, failure); return valid;
+        }, err);
+    record_keys(genome_stats, true, refs.capacity() * sizeof(uint64_t));
+    if (!ranked_genomes) return false;
+    if (genome_stats.selected_keys > 1) {
+      if (genome_ranks.size() != refs.size())
+        return fail(err, errc::invalid_graph, 0, "incomplete snapshot genome ranks");
+      if (!eligible.resize(refs.size(), err)) return false;
+      for (size_t i = 0; i < refs.size(); ++i) {
+        refs[i] = m.nodes[order[i+1]].partition;
+        eligible[i] = genome_ranks[i] != snapshot_detail::unranked;
+      }
+      snapshot_detail::rank_metrics partition_stats{};
+      const auto ranked_partitions = snapshot_detail::rank_reused(refs.data(), eligible.data(), refs.size(), *options.memory,
+        partition_ranks, partition_stats, [&](uint64_t a, uint64_t b, int& compared, error&) {
+          compared = m.compare_partition(a, b); return true;
+        }, err);
+      record_keys(partition_stats, false, (refs.capacity() + genome_ranks.capacity()) * sizeof(uint64_t) + eligible.capacity());
+      if (!ranked_partitions) return false;
+      if (!partition_ranks.empty() && partition_ranks.size() != refs.size())
+        return fail(err, errc::invalid_graph, 0, "incomplete snapshot partition ranks");
+    } else {
+      // One repeated genome can only compare with itself (the identity fast
+      // path) or an unranked key. Canonical nodes in that one group already
+      // have distinct partitions, so partition ranking cannot help either.
+      genome_ranks = buffer<uint64_t>{*options.memory, true};
+      accumulate(metrics.snapshot_partition_key_references, internal_count);
+    }
+  }
+  {
+    snapshot_timer timer{metrics.snapshot_order_ns};
+    if (internal_count > 1) heap_sort(order.data() + 1, size_t(internal_count), [&](uint64_t a, uint64_t b) {
+      if (!valid_order) return false;
+      const auto& x = m.nodes[a]; const auto& y = m.nodes[b];
+      const auto ai = size_t(remap[size_t(a)]), bi = size_t(remap[size_t(b)]);
+      int compared{};
+      if (x.genome == y.genome) accumulate(metrics.snapshot_genome_identity_comparisons);
+      else if (!genome_ranks.empty() && genome_ranks[ai] != snapshot_detail::unranked && genome_ranks[bi] != snapshot_detail::unranked) {
+        accumulate(metrics.snapshot_genome_cached_comparisons);
+        compared = genome_ranks[ai] == genome_ranks[bi] ? 0 : genome_ranks[ai] < genome_ranks[bi] ? -1 : 1;
+      } else {
+        accumulate(metrics.snapshot_genome_direct_comparisons);
+        compared = m.compare_genome(x.genome, y.genome, account.order, valid_order, err);
+      }
+      if (!valid_order) return false;
+      if (compared) return compared < 0;
+      if (x.partition == y.partition) accumulate(metrics.snapshot_partition_identity_comparisons);
+      else if (!partition_ranks.empty() && partition_ranks[ai] != snapshot_detail::unranked && partition_ranks[bi] != snapshot_detail::unranked) {
+        accumulate(metrics.snapshot_partition_cached_comparisons);
+        compared = partition_ranks[ai] == partition_ranks[bi] ? 0 : partition_ranks[ai] < partition_ranks[bi] ? -1 : 1;
+      } else {
+        accumulate(metrics.snapshot_partition_direct_comparisons); compared = m.compare_partition(x.partition, y.partition);
+      }
+      return compared < 0;
     });
-  if (!valid_order) return false;
-  for (size_t i = 0; i < order.size(); ++i) remap[size_t(order[i])] = i;
-  for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].parent) has_parent[size_t(m.edges[i].child)] = 1;
-  uint64_t mutation_count{}, string_count = m.reference.size(), sample_count{};
-  for (uint64_t i = 0; i < m.edges.size(); ++i) {
-    const auto& e = m.edges[i];
-    if (!e.parent && has_parent[size_t(e.child)]) continue;
-    auto clade = m.edge_clade(e);
-    if (clade == none) return fail(err, errc::invalid_graph, i, "merged child does not match a parent clade");
-    ++metrics.snapshot_clade_assignments;
-    if (!active.push({i, remap[size_t(e.parent)], remap[size_t(e.child)], clade}, err) || !m.differences(e, [&](int32_t, int32_t, int32_t) {
-      if (mutation_count == __UINT64_MAX__) return fail(err, errc::overflow, 0, "snapshot mutation count overflow");
-      ++mutation_count; return true;
-    }, err, work)) return false;
+    if (!valid_order) return false;
+    for (size_t i = 0; i < order.size(); ++i) remap[size_t(order[i])] = i;
   }
-  heap_sort(active.data(), active.size(), [](const snapshot_edge& x, const snapshot_edge& y) {
-    if (x.parent != y.parent) return x.parent < y.parent;
-    return x.clade != y.clade ? x.clade < y.clade : x.child < y.child;
-  });
-  const uint64_t plan_bytes = (order.capacity() + remap.capacity()) * sizeof(uint64_t) +
-    active.capacity() * sizeof(snapshot_edge) + has_parent.capacity();
-  if (plan_bytes > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = plan_bytes;
-  for (uint64_t i = 1; i < m.nodes.size(); ++i) if (m.nodes[i].kind == node_kind::leaf) {
-    if (!checked_add(string_count, m.texts[m.nodes[i].sample].count, string_count))
-      return fail(err, errc::overflow, 0, "snapshot strings overflow");
-    ++sample_count;
+  genome_ranks = buffer<uint64_t>{*options.memory, true}; partition_ranks = buffer<uint64_t>{*options.memory, true};
+  {
+    snapshot_timer timer{metrics.snapshot_clade_ns};
+    for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].parent) has_parent[size_t(m.edges[i].child)] = 1;
+    if (m.edges.size() > __SIZE_MAX__ || !active.reserve(size_t(m.edges.size()), err)) return false;
+    const auto plan_bytes = base_plan_bytes + active.capacity() * sizeof(snapshot_edge);
+    if (plan_bytes > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = plan_bytes;
+    for (uint64_t i = 0; i < m.edges.size(); ++i) {
+      const auto& e = m.edges[i];
+      if (!e.parent && has_parent[size_t(e.child)]) continue;
+      accumulate(metrics.snapshot_clade_searches);
+      const auto clade = m.edge_clade(e, metrics.snapshot_clade_probes);
+      if (clade == none) return fail(err, errc::invalid_graph, i, "merged child does not match a parent clade");
+      accumulate(metrics.snapshot_clade_assignments);
+      if (!active.push({i, remap[size_t(e.parent)], remap[size_t(e.child)], clade}, err)) return false;
+    }
   }
-  graph_plan plan{.nodes = m.nodes.size(), .edges = active.size(), .mutations = mutation_count,
-                  .alleles = mutation_count, .strings = string_count, .samples = sample_count};
-  if (!result.initialize(plan, options, err)) return false;
-  result.format = source_format::native;
-  for (size_t i = 0; i < m.reference.size(); ++i) result.strings[i] = m.reference[i];
-  result.reference_sequence = {0, m.reference.size()};
-  uint64_t string_offset = m.reference.size(), sample_offset{};
-  for (size_t i = 0; i < order.size(); ++i) {
-    const auto& source = m.nodes[order[i]]; auto& target = result.nodes[i];
-    target.source_id = int64_t(i); target.kind = source.kind;
-    if (source.kind != node_kind::leaf) continue;
-    const auto& text = m.texts[source.sample];
-    target.compat_sample_present = true; target.compat_sample = {string_offset, text.count};
-    target.samples_begin = sample_offset; target.sample_count = 1;
-    result.samples[sample_offset++] = target.compat_sample;
-    for (uint64_t j = 0; j < text.count; ++j) result.strings[string_offset++] = m.bytes[text.begin + j];
+  {
+    snapshot_timer timer{metrics.snapshot_edge_sort_ns};
+    heap_sort(active.data(), active.size(), [](const snapshot_edge& x, const snapshot_edge& y) {
+      if (x.parent != y.parent) return x.parent < y.parent;
+      return x.clade != y.clade ? x.clade < y.clade : x.child < y.child;
+    });
+  }
+  uint64_t mutation_count{};
+  {
+    snapshot_timer timer{metrics.snapshot_mutation_count_ns};
+    for (const auto& e : active) {
+      accumulate(metrics.snapshot_mutation_count_edges);
+      if (!m.differences(m.edges[e.source], [&](int32_t, int32_t, int32_t) {
+        if (mutation_count == __UINT64_MAX__) return fail(err, errc::overflow, 0, "snapshot mutation count overflow");
+        ++mutation_count; accumulate(metrics.snapshot_mutation_count); return true;
+      }, err, account.count)) return false;
+    }
+  }
+  {
+    snapshot_timer timer{metrics.snapshot_emit_ns};
+    uint64_t string_count = m.reference.size();
+    for (uint64_t i = internal_count + 1; i < m.nodes.size(); ++i)
+      if (!checked_add(string_count, m.texts[m.nodes[order[size_t(i)]].sample].count, string_count))
+        return fail(err, errc::overflow, 0, "snapshot strings overflow");
+    const graph_plan plan{.nodes = m.nodes.size(), .edges = active.size(), .mutations = mutation_count,
+                          .alleles = mutation_count, .strings = string_count, .samples = sample_count};
+    if (!result.initialize(plan, options, err)) return false;
+    result.format = source_format::native;
+    for (size_t i = 0; i < m.reference.size(); ++i) result.strings[i] = m.reference[i];
+    result.reference_sequence = {0, m.reference.size()};
+    uint64_t string_offset = m.reference.size(), sample_offset{};
+    for (size_t i = 0; i < order.size(); ++i) {
+      const auto& source = m.nodes[order[i]]; auto& target = result.nodes[i];
+      target.source_id = int64_t(i); target.kind = source.kind;
+      if (source.kind != node_kind::leaf) continue;
+      const auto& text = m.texts[source.sample];
+      target.compat_sample_present = true; target.compat_sample = {string_offset, text.count};
+      target.samples_begin = sample_offset; target.sample_count = 1;
+      result.samples[sample_offset++] = target.compat_sample;
+      for (uint64_t j = 0; j < text.count; ++j) result.strings[string_offset++] = m.bytes[text.begin + j];
+    }
+    options.memory->note_copy(string_count);
   }
   uint64_t mutation_offset{};
-  for (size_t i = 0; i < active.size(); ++i) {
-    const auto& planned = active[i];
-    const auto& source = m.edges[planned.source]; auto& target = result.edges[i];
-    target = {.source_id = int64_t(i), .parent = planned.parent,
-              .child = planned.child, .clade = planned.clade,
-              .mutation_begin = mutation_offset, .weight = source.weight};
-    if (!m.differences(source, [&](int32_t position, int32_t parent, int32_t child) {
-      result.mutations[mutation_offset] = {.position = position, .parent = parent,
-                                          .alleles_begin = mutation_offset, .allele_count = 1};
-      result.alleles[mutation_offset++] = child; ++target.mutation_count; return true;
-    }, err, work)) return false;
+  {
+    snapshot_timer timer{metrics.snapshot_mutation_write_ns};
+    for (size_t i = 0; i < active.size(); ++i) {
+      const auto& planned = active[i];
+      const auto& source = m.edges[planned.source]; auto& target = result.edges[i];
+      target = {.source_id = int64_t(i), .parent = planned.parent,
+                .child = planned.child, .clade = planned.clade,
+                .mutation_begin = mutation_offset, .weight = source.weight};
+      accumulate(metrics.snapshot_mutation_write_edges);
+      if (!m.differences(source, [&](int32_t position, int32_t parent, int32_t child) {
+        if (mutation_offset >= mutation_count) return fail(err, errc::invalid_graph, i, "snapshot mutation plan changed during emission");
+        result.mutations[mutation_offset] = {.position = position, .parent = parent,
+                                            .alleles_begin = mutation_offset, .allele_count = 1};
+        result.alleles[mutation_offset++] = child; ++target.mutation_count; accumulate(metrics.snapshot_mutation_write); return true;
+      }, err, account.write)) return false;
+    }
+    if (mutation_offset != mutation_count) return fail(err, errc::invalid_graph, 0, "snapshot mutation count/write mismatch");
   }
-  options.memory->note_copy(string_count);
   if (!finalize_graph(result, options, err)) return false;
-  auto accumulate = [](uint64_t& target, uint64_t value) {
-    target = value > __UINT64_MAX__ - target ? __UINT64_MAX__ : target + value;
-  };
-  accumulate(metrics.genome_branch_visits, work.branch_visits);
-  accumulate(metrics.genome_leaf_visits, work.leaf_visits);
-  accumulate(metrics.genome_shared_subtrees_skipped, work.shared_subtrees_skipped);
-  accumulate(metrics.genome_shared_entries_skipped, work.shared_entries_skipped);
-  accumulate(metrics.snapshot_genome_ns, result.metrics.genome_ns);
-  accumulate(metrics.snapshot_structure_ns, result.metrics.validation_ns);
-  metrics.leaf_comparison_visits = m.leaf_storage.metrics().comparison_node_visits;
-  metrics.leaf_comparison_shared_skips = m.leaf_storage.metrics().comparison_shared_skips;
-  metrics.leaf_members_enumerated = m.leaf_storage.metrics().cursor_members;
-  metrics.snapshot_ns += clock_ns() - start;
+  account.succeeded = true;
   return true;
 }
 

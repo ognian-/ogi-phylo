@@ -13,7 +13,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from benchmark_spr import emission_steps, files_equal, run_command
+from benchmark_spr import OUTPUT_SIGNATURE_KEYS, check_spr, emission_steps, files_equal, run_command
 from compare_loaders import compare
 from generate_workloads import reference_sequence, write_native
 from test_conversion import mat_fixture
@@ -137,6 +137,22 @@ class SprCampaign(unittest.TestCase):
             self.replay(log, moves, Path(f"{prefix}.step-{moves}.pb"))
             self.assertFalse(Path(f"{prefix}.merged.pb").exists())
             self.assertEqual(values["merge_graphs_added"], "0")
+
+    def test_every_output_signature_is_required_and_nonblank(self):
+        values = {key: "0" for key in OUTPUT_SIGNATURE_KEYS}
+        values.update(spr_variants_emitted="1", merge_graphs_added="2",
+                      semantic_validation="pass", exact_snapshot_verification="pass")
+        record = {"returncode": 0, "timed_out": False, "command": ["fixture"], "stderr": "", "metrics": values}
+        check_spr(record, 0, 1, True)
+        for key in OUTPUT_SIGNATURE_KEYS:
+            for blank in (None, "", " \t"):
+                changed = values.copy()
+                if blank is None:
+                    changed.pop(key)
+                else:
+                    changed[key] = blank
+                with self.subTest(key=key, blank=blank), self.assertRaisesRegex(RuntimeError, key):
+                    check_spr(record | {"metrics": changed}, 0, 1, True)
 
     def test_exclusive_logs_and_variant_exports_preserve_previous_bytes(self):
         prefix, log, _ = self.run_spr("exclusive")
@@ -289,6 +305,78 @@ class SprCampaign(unittest.TestCase):
         failed_raw = [json.loads(line) for line in Path(str(failed) + ".runs.jsonl").read_text().splitlines()]
         self.assertFalse(any(run["phase"] in ("warmup", "measured") for run in failed_raw))
         self.assertFalse(failed.exists())
+
+    def test_harness_rejects_signatures_missing_on_both_programs_and_retains_failed_phase(self):
+        preparation, native = self.prepare_harness_input("missing-signature")
+        driver = Path(__file__).resolve().parents[1] / "tools"
+        for phase in ("prevalidation", "warmup", "measured"):
+            with self.subTest(phase=phase):
+                wrapper = self.directory / ("missing-signature-" + phase)
+                wrapper.write_text("#!/usr/bin/env python3\nimport subprocess\nimport sys\n"
+                    f"process = subprocess.run([{str(OPTIONS.ogi)!r}, *sys.argv[1:]], capture_output=True, text=True)\n"
+                    "sys.stderr.write(process.stderr)\n"
+                    f"drop = '--spr-moves' in sys.argv and ({phase == 'prevalidation'!r} or '--spr-save-prefix' not in sys.argv)\n"
+                    "for line in process.stdout.splitlines(keepends=True):\n"
+                    "    if not drop or line.split('\\t', 1)[0] not in ('nodes', 'spr_node_slots'):\n"
+                    "        sys.stdout.write(line)\n"
+                    "sys.exit(process.returncode)\n")
+                wrapper.chmod(0o700)
+                output = self.directory / ("missing-" + phase + ".tsv")
+                command = [sys.executable, str(driver / "benchmark_spr.py"), "--ogi", str(wrapper),
+                    "--baseline", str(wrapper), "--baseline-source", str(driver.parent),
+                    "--runner", str(OPTIONS.ogi.parent / "ogi_phylo_measure"), "--verifier", str(OPTIONS.verifier),
+                    "--conversion-manifest", str(preparation), "--full-scale", "--storage", "chain",
+                    "--genomes", "shared", "--seeds", "1979", "--moves", "0", "--rounds", "1",
+                    "--warmups", "1" if phase == "warmup" else "0", "--evidence-directory",
+                    str(self.directory / ("missing-" + phase + "-proof")), "--output", str(output), str(native)]
+                process = subprocess.run(command, capture_output=True, text=True, timeout=60)
+                self.assertNotEqual(process.returncode, 0)
+                self.assertIn("missing required output signature: nodes", process.stderr)
+                failure = json.loads(Path(str(output) + ".failure.json").read_text())
+                self.assertEqual(failure["status"], "failed")
+                self.assertFalse(output.exists())
+                records = [json.loads(line) for line in Path(str(output) + ".runs.jsonl").read_text().splitlines()]
+                rejected = records[-1]
+                self.assertEqual(rejected["phase"], "prevalidation_spr" if phase == "prevalidation" else phase)
+                self.assertEqual(rejected["returncode"], 0)
+                self.assertNotIn("nodes", rejected["metrics"])
+                self.assertNotIn("spr_node_slots", rejected["metrics"])
+                if phase == "prevalidation":
+                    self.assertEqual(len(failure["prevalidation"]), 1)
+                    proof = failure["prevalidation"][0]
+                    self.assertEqual(proof["status"], "checking")
+                    self.assertNotIn("nodes", proof["output_signature"])
+                    self.assertEqual(len(proof["exports"]), 2)
+                else:
+                    self.assertEqual(len(failure["prevalidation"]), 2)
+                    self.assertTrue(all(proof["status"] == "exact" for proof in failure["prevalidation"]))
+
+    def test_failed_spr_child_diagnostic_precedes_missing_artifacts(self):
+        preparation, native = self.prepare_harness_input("failed-child")
+        driver = Path(__file__).resolve().parents[1] / "tools"
+        # invoke() records/raises the original child failure before any code
+        # tries to identify absent exports. Do not mask its stderr/exit status.
+        failing = self.directory / "failed-spr-no-exports"
+        failing.write_text("#!/usr/bin/env python3\nimport sys\n"
+                           "sys.stderr.write('intentional SPR child failure\\n')\nsys.exit(42)\n")
+        failing.chmod(0o700)
+        output = self.directory / "failed-spr-no-exports.tsv"
+        process = subprocess.run([sys.executable, str(driver / "benchmark_spr.py"), "--ogi", str(failing),
+            "--runner", str(OPTIONS.ogi.parent / "ogi_phylo_measure"), "--verifier", str(OPTIONS.verifier),
+            "--conversion-manifest", str(preparation), "--full-scale", "--storage", "chain", "--genomes", "shared",
+            "--seeds", "1979", "--moves", "0", "--rounds", "1", "--warmups", "0", "--evidence-directory",
+            str(self.directory / "failed-spr-no-exports-proof"), "--output", str(output), str(native)],
+            capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(process.returncode, 0)
+        self.assertIn("prevalidation_spr child failed (42)", process.stderr)
+        self.assertIn("intentional SPR child failure", process.stderr)
+        failure = json.loads(Path(str(output) + ".failure.json").read_text())
+        self.assertNotIn("FileNotFoundError", failure["error"])
+        self.assertEqual(failure["prevalidation"], [])
+        records = [json.loads(line) for line in Path(str(output) + ".runs.jsonl").read_text().splitlines()]
+        self.assertEqual(records[-1]["phase"], "prevalidation_spr")
+        self.assertEqual(records[-1]["returncode"], 42)
+        self.assertIn("intentional SPR child failure", records[-1]["stderr"])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 #include "spr_cli.hpp"
+#include "snapshot_metrics.hpp"
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/spr.hpp>
@@ -210,6 +211,7 @@ int run_spr(const char* path, const char* format, const char* reference_path,
   integer(out, "validation_genome_shared_entries_skipped", validation.genome_shared_entries_skipped);
   integer(out, "validation_genome_leaf_visits", validation.genome_leaf_visits);
   integer(out, "peak_rss_kib", uint64_t(usage.ru_maxrss));
+  report_snapshot_metrics(out, merger.metrics);
   fprintf(out, "semantic_validation\tpass\nexact_snapshot_verification\tpass\n");
   if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
   return ferror(out) ? 1 : 0;

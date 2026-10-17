@@ -2,6 +2,7 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/merge.hpp>
 #include "spr_cli.hpp"
+#include "snapshot_metrics.hpp"
 #include <stdio.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -203,6 +204,7 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
       (unsigned long long)merged.metrics.leaf_multiway_workspace_bytes,
       (unsigned long long)validation.leaf_set_nodes, (unsigned long long)validation.leaf_multiway_node_visits,
       (unsigned long long)validation.leaf_multiway_workspace_bytes);
+  report_snapshot_metrics(report, merged.metrics);
   if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }

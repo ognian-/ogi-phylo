@@ -267,6 +267,20 @@ large structures: this is not a universal linear-time graph algorithm or a
 solution to all extreme-scale memory limits. Snapshot planning caches each
 edge's clade and remapped endpoints once, then sorts integer keys. Genome
 ordering and both mutation count/write passes use the subtree-aware operations.
+Canonical snapshots place leaves directly using the existing dense lexical
+sample ranks, keeping UA first and comparing only internal nodes. Counts,
+rank bounds, unique destinations and coverage are checked. Numeric interner
+IDs never substitute for sample/genome/partition order.
+
+Snapshot-local rank plans select genuinely repeated internal genome keys and
+partition keys used in tied-genome groups. Selected keys are ordered with exact
+comparators; cached ordinals are used only when both operands are selected,
+with exact fallback otherwise. Leaf-only genomes and unrelated dictionaries
+are not ranked. Selection, construction and result buffers use the snapshot
+output budget, which may differ from the merger budget. Plans are discarded
+after each attempt and rebuilt after additions or repeated snapshots: there
+is no persistent cache or borrowed source/snapshot pointer to invalidate.
+
 The resulting graph still receives normal structural validation and independent
 owned genome reconstruction. `--validate` remains optional on ordinary merge
 snapshots and now uses the scalable exact validator.
@@ -466,15 +480,39 @@ canonical complete sets) from physical branch payloads and index capacity;
 singleton leaves do not allocate branch records. Union/comparison visits and
 shared skips describe actual structural work. `leaf_members_enumerated` counts
 explicit set cursor output; the merge path does not enumerate whole sets.
-Genome query counters aggregate node sorting and both count/write passes over
-successful snapshots, with skipped entries counted on one side of equal pairs.
+Genome query counters aggregate key construction, internal-node sorting and
+both count/write passes over successful snapshots, with skipped entries counted
+on one side of equal pairs. Their success-only scope is preserved.
 `snapshot_clade_assignments` counts edge plans across snapshot attempts;
-`snapshot_plan_bytes` is maximum completed plan-buffer payload capacity, excluding
-headers/transient growth. `scratch_owned_peak_bytes` includes allocation headers
+`snapshot_plan_bytes` is maximum observed simultaneous base-plus-key or
+base-plus-edge plan payload, including partial attempts but excluding headers.
+Key arrays are released before edge/output construction; their separate maxima
+must not be added as if they were live together.
+`scratch_owned_peak_bytes` includes allocation headers
 and overlapping growth of tagged temporary importer/genome/merge/finalization
 buffers. Retained index growth, explicit worker stacks and codecs are accounted
 in total owned memory, not this scratch subset. Snapshot genome/structure times
 are subsets of snapshot time, not additional complete-operation costs.
+
+Both merge and SPR reports expose `snapshot_calls/failures`, directly placed
+leaves/internal nodes, exact versus cached comparisons, eligible/selected key
+references, clade searches/probes and mutation count/write totals. The new
+`snapshot_{key,order,clade,edge_sort,mutation_count,emit,mutation_write}_seconds`
+separate phase-boundary durations, and the key/order/count/write genome-work
+groups separate query costs. New phase counters include attempted failed work;
+the older aggregate `snapshot_seconds` and query/finalization counters still
+cover successful snapshots. They need not equal attempted-phase sums after
+failure. `snapshot_genome_seconds` (SPR: `merge_snapshot_genome_seconds`) still
+means final genome reconstruction, not all genome-related work.
+
+`snapshot_key_plan_bytes` is maximum simultaneously live key-plan payload,
+including helper scratch and caller arrays, but excluding allocation headers.
+It is transient, not retained `index_bytes`; it is already covered by charged
+owned/scratch peaks. Key-selection comparisons and preparation time are real
+costs, not excluded warm-cache setup. Identical internal genomes bypass both
+rank builders; a single selected genome key is discarded rather than used for
+comparisons already handled by identity. Missing metrics from older benchmark
+baselines remain empty, not zero.
 
 ## Differential checks and benchmarks
 

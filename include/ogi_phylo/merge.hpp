@@ -35,6 +35,21 @@ struct merge_metrics {
   uint64_t leaf_comparison_visits{}, leaf_comparison_shared_skips{}, leaf_members_enumerated{};
   uint64_t snapshot_genome_ns{}, snapshot_structure_ns{};
   uint64_t genome_branch_visits{}, genome_leaf_visits{}, genome_shared_subtrees_skipped{}, genome_shared_entries_skipped{};
+  // Snapshot-local work includes failed attempts; durations are disjoint phase
+  // totals. Older aggregate/finalization counters above remain success-only.
+  uint64_t snapshot_calls{}, snapshot_failures{};
+  uint64_t snapshot_key_ns{}, snapshot_order_ns{}, snapshot_clade_ns{}, snapshot_edge_sort_ns{};
+  uint64_t snapshot_mutation_count_ns{}, snapshot_emit_ns{}, snapshot_mutation_write_ns{};
+  uint64_t snapshot_leaf_placements{}, snapshot_internal_nodes{};
+  uint64_t snapshot_genome_identity_comparisons{}, snapshot_genome_cached_comparisons{}, snapshot_genome_direct_comparisons{};
+  uint64_t snapshot_partition_identity_comparisons{}, snapshot_partition_cached_comparisons{}, snapshot_partition_direct_comparisons{};
+  uint64_t snapshot_genome_key_references{}, snapshot_genome_key_eligible_references{};
+  uint64_t snapshot_genome_key_selected_keys{}, snapshot_genome_key_selected_references{}, snapshot_genome_key_comparisons{};
+  uint64_t snapshot_partition_key_references{}, snapshot_partition_key_eligible_references{};
+  uint64_t snapshot_partition_key_selected_keys{}, snapshot_partition_key_selected_references{}, snapshot_partition_key_comparisons{};
+  uint64_t snapshot_key_plan_bytes{}, snapshot_clade_searches{}, snapshot_clade_probes{};
+  uint64_t snapshot_mutation_count_edges{}, snapshot_mutation_write_edges{}, snapshot_mutation_count{}, snapshot_mutation_write{};
+  genome_work snapshot_key_work{}, snapshot_order_work{}, snapshot_mutation_count_work{}, snapshot_mutation_write_work{};
 };
 
 struct merge_impl;

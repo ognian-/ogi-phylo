@@ -98,6 +98,11 @@ def check_spr(record, moves, variants, merged):
     if record["returncode"] or record["timed_out"]:
         raise RuntimeError(f"SPR child failed: {record['command']}: {record['stderr']}")
     values = record["metrics"]
+    # A missing value on both sides is not an established output signature.
+    # Apply this check to prevalidation, warmups and measured observations alike.
+    for key in OUTPUT_SIGNATURE_KEYS:
+        if key not in values or not isinstance(values[key], str) or not values[key].strip():
+            raise RuntimeError(f"SPR missing required output signature: {key}")
     expected = {"spr_moves_accepted": str(moves), "spr_variants_emitted": str(variants),
                 "semantic_validation": "pass", "exact_snapshot_verification": "pass"}
     if merged:
@@ -284,17 +289,18 @@ def main():
             command = command_for(config)
             command[-1:-1] = ["--spr-move-log", str(log), "--spr-save-prefix", str(prefix)]
             record = invoke(command, "prevalidation_spr", config)
-            check_spr(record, args.moves, len(steps), not args.no_merge)
-            prevalidated_metrics[configuration_key(config)] = record["metrics"]
             variants = [Path(f"{prefix}.step-{step}.pb") for step in steps]
             exports = variants + ([] if args.no_merge else [Path(f"{prefix}.merged.pb")])
-            proof = {"configuration": config, "status": "checking", "run": record, "move_log": identity(log),
-                     "exports": [identity(path) for path in exports], "independent_replay": [],
+            proof = {"configuration": config, "status": "checking", "run": record, "independent_replay": [],
                      "output_signature": {key: record["metrics"][key] for key in OUTPUT_SIGNATURE_KEYS
                                           if key in record["metrics"]}}
             # Keep the attempted proof and already completed replay records even
             # if a later scientific or byte-exact comparison rejects it.
             manifest["prevalidation"].append(proof)
+            proof["move_log"] = identity(log)
+            proof["exports"] = [identity(path) for path in exports]
+            check_spr(record, args.moves, len(steps), not args.no_merge)
+            prevalidated_metrics[configuration_key(config)] = record["metrics"]
             for step, variant in zip(steps, variants):
                 replay = invoke([str(verifier), "--storage", config["storage"], "--genomes", config["genomes"],
                     "--memory-bytes", str(args.memory_bytes), "--replay-log", str(log), "--replay-step", str(step),
@@ -333,7 +339,7 @@ def main():
             check_spr(record, args.moves, len(steps), not args.no_merge)
             prior = prevalidated_metrics[configuration_key(config)]
             for key in OUTPUT_SIGNATURE_KEYS:
-                if record["metrics"].get(key) != prior.get(key):
+                if record["metrics"][key] != prior[key]:
                     raise RuntimeError(f"timed {key} differs from exactly prevalidated run")
 
         for config in configurations:

@@ -110,6 +110,12 @@ void merge_roundtrip(storage_backend backend, genome_mode mode, bool collisions)
     graph first{}; CHECK(forward.snapshot(first, options, err));
     CHECK(first.nodes.size() == 6 && first.edges.size() == 5);
     CHECK(validate_semantics(first, options, err));
+    // These two internal nodes share one genome. Identity comparisons and
+    // unique canonical partitions make constructing either key rank useless.
+    CHECK(forward.metrics.snapshot_genome_key_references == 2 && forward.metrics.snapshot_genome_key_eligible_references == 2);
+    CHECK(forward.metrics.snapshot_genome_key_selected_keys == 0 && forward.metrics.snapshot_genome_key_comparisons == 0);
+    CHECK(forward.metrics.snapshot_partition_key_selected_keys == 0 && forward.metrics.snapshot_partition_key_comparisons == 0);
+    CHECK(forward.metrics.snapshot_genome_cached_comparisons == 0 && forward.metrics.snapshot_key_plan_bytes == 2 * sizeof(uint64_t));
     CHECK(forward.add(b, err)); CHECK(forward.add(a, err));
     CHECK(reverse.add(b, err)); CHECK(reverse.add(a, err));
     graph x{}, y{}, repeated{};
