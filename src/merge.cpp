@@ -444,7 +444,23 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   buffer<local_node> local{m.memory, true};
   buffer<uint8_t> name{m.memory, true};
   buffer<uint64_t> generated{m.memory, true}, clades{m.memory, true};
+  buffer<leaf_set_handle> operands{m.memory, true};
+  leaf_set_workspace workspace{m.memory};
   if (g.nodes.size() > __SIZE_MAX__ || !local.resize(size_t(g.nodes.size()), err)) return false;
+  // Finalized adjacency is sorted into contiguous clades. Plan distinct clades,
+  // not outgoing edges: arbitrarily many alternatives still need one operand.
+  uint64_t max_operands{};
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    if (!n.outgoing_count) continue;
+    uint64_t distinct{};
+    if (!checked_add(g.edges[g.outgoing[n.outgoing_begin + n.outgoing_count - 1]].clade, 1, distinct))
+      return fail(err, errc::overflow, i, "merge leaf-set operand count overflow");
+    if (distinct > max_operands) max_operands = distinct;
+  }
+  if (max_operands > __SIZE_MAX__) return fail(err, errc::overflow, 0, "merge leaf-set workspace overflow");
+  if (!clades.reserve(size_t(max_operands), err) || !operands.reserve(size_t(max_operands), err) ||
+      (max_operands > 1 && !workspace.reserve(size_t(max_operands), err))) return false;
   // Build directly from the source projection, sharing inherited state. This
   // avoids visiting/copying every ancestor entry merely to change one site.
   for (uint64_t order = 0; order < g.topological.size(); ++order) {
@@ -512,23 +528,20 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
           !m.intern_leaf_set(singleton, value.leaves, err) ||
           !m.intern_sequence(m.partitions, m.partition_index, &value.leaves, 1, partition, err)) return false;
     } else {
-      clades.clear();
+      clades.clear(); operands.clear();
       uint64_t current_clade = none, current_leaves = none;
       for (uint64_t k = 0; k < n.outgoing_count; ++k) {
         const auto& e = g.edges[g.outgoing[n.outgoing_begin + k]];
         auto child_leaves = local[size_t(e.child)].leaves;
         if (e.clade != current_clade) {
           current_clade = e.clade; current_leaves = child_leaves;
-          if (!clades.push(child_leaves, err)) return false;
+          if (!clades.push(child_leaves, err) || !operands.push(m.leaf_sets[child_leaves], err)) return false;
         } else if (current_leaves != child_leaves)
           return fail(err, errc::invalid_graph, id, "clade alternatives have different sample identity sets");
       }
-      leaf_set_handle combined{};
-      for (auto clade : clades) {
-        bool overlap{};
-        if (!m.leaf_storage.unite(combined, m.leaf_sets[clade], combined, overlap, err)) return false;
-        if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in sample identities");
-      }
+      leaf_set_handle combined{}; bool overlap{};
+      if (!m.leaf_storage.unite_many(operands.data(), operands.size(), workspace, combined, overlap, err)) return false;
+      if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in sample identities");
       if (!m.intern_leaf_set(combined, value.leaves, err)) return false;
       heap_sort(clades.data(), clades.size(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
       if (!m.intern_sequence(m.partitions, m.partition_index, clades.data(), clades.size(), partition, err)) return false;
@@ -571,6 +584,11 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   }
   metrics.leaf_union_calls = m.leaf_storage.metrics().union_calls;
   metrics.leaf_union_visits = m.leaf_storage.metrics().union_node_visits;
+  metrics.leaf_multiway_calls = m.leaf_storage.metrics().multiway_calls;
+  metrics.leaf_multiway_operands = m.leaf_storage.metrics().multiway_operands;
+  metrics.leaf_multiway_node_visits = m.leaf_storage.metrics().multiway_node_visits;
+  metrics.leaf_multiway_new_branches = m.leaf_storage.metrics().multiway_new_branches;
+  metrics.leaf_multiway_workspace_bytes = m.leaf_storage.metrics().multiway_workspace_bytes;
   metrics.leaf_sharing_hits = m.leaf_storage.sharing_hits();
   metrics.leaf_comparison_visits = m.leaf_storage.metrics().comparison_node_visits;
   metrics.leaf_comparison_shared_skips = m.leaf_storage.metrics().comparison_shared_skips;

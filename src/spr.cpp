@@ -124,9 +124,14 @@ uint64_t working_tree::edge_slots() const noexcept { return impl_ ? impl_->edges
 const spr_node& working_tree::node_at(uint64_t id) const noexcept { return impl_->nodes[id]; }
 const spr_edge& working_tree::edge_at(uint64_t id) const noexcept { return impl_->edges[id]; }
 
-bool working_tree::initialize(const graph& base, const load_options& options, error& err) noexcept {
+bool working_tree::initialize(const graph& base, const load_options& options, error& err,
+                              const spr_capacity_plan& plan) noexcept {
   if (impl_ || !options.memory || !base.finalized || base.root >= base.nodes.size())
     return fail(err, errc::invalid_graph, 0, "SPR requires a fresh owner and finalized source tree");
+  uint64_t index_capacity{};
+  if (!checked_add(base.nodes.size(), plan.additional_node_slots, index_capacity) ||
+      index_capacity > uint64_t(__INT64_MAX__) || index_capacity > __SIZE_MAX__/(2*sizeof(uint64_t)))
+    return fail(err, errc::overflow, 0, "SPR planned index capacity overflow");
   if (!validate_semantics(base, options, err)) return false;
   if (base.nodes[base.root].outgoing_count != 1)
     return fail(err, errc::unsupported, base.root, "SPR requires exactly one UA-to-tree-root edge");
@@ -146,7 +151,8 @@ bool working_tree::initialize(const graph& base, const load_options& options, er
   impl_ = ::new (allocation) spr_impl{base, options}; auto& m = *impl_;
   if (!m.pool.initialize(*memory_, options.storage, err) || !m.nodes.initialize(m.pool, *memory_, err) ||
       !m.edges.initialize(m.pool, *memory_, err)) return false;
-  if (!m.active_ids.resize(size_t(base.nodes.size()),err) || !m.active_positions.resize(size_t(base.nodes.size()),err)) return false;
+  if (!m.active_ids.reserve(size_t(index_capacity),err) || !m.active_positions.reserve(size_t(index_capacity),err) ||
+      !m.active_ids.resize(size_t(base.nodes.size()),err) || !m.active_positions.resize(size_t(base.nodes.size()),err)) return false;
   for (uint64_t i = 0; i < base.nodes.size(); ++i) {
     uint64_t id{};
     const spr_node n{.source_node = i, .genome = base.nodes[i].genome, .kind = base.nodes[i].kind, .active = true};
@@ -162,7 +168,8 @@ bool working_tree::initialize(const graph& base, const load_options& options, er
     for (uint64_t j = 0; j < n.outgoing_count; ++j) m.link(base.outgoing[n.outgoing_begin + j]);
   }
   m.live_nodes = base.nodes.size(); m.okay = true;
-  metrics.initial_nodes = m.live_nodes; metrics.initial_edges = m.live_edges; m.refresh(metrics);
+  metrics.initial_nodes = m.live_nodes; metrics.initial_edges = m.live_edges;
+  metrics.planned_additional_node_slots = plan.additional_node_slots; m.refresh(metrics);
   return true;
 }
 
@@ -218,11 +225,13 @@ bool working_tree::apply(uint64_t src, uint64_t dst, spr_result& out, error& err
     const auto size = m.active_positions.size();
     if (size > __SIZE_MAX__/2) { fail(err,errc::overflow,0,"SPR inverse ID index overflow"); return failed_allocation(); }
     if (!m.active_positions.reserve(size ? size*2 : 16,err)) return failed_allocation();
+    add(metrics.inventory_growths); add(metrics.inventory_copied_bytes,size*sizeof(uint64_t));
   }
   if (!suppress && m.active_ids.size() == m.active_ids.capacity()) {
     const auto size = m.active_ids.size();
     if (size > __SIZE_MAX__/2) { fail(err,errc::overflow,0,"SPR live ID index overflow"); return failed_allocation(); }
     if (!m.active_ids.reserve(size ? size*2 : 16,err)) return failed_allocation();
+    add(metrics.inventory_growths); add(metrics.inventory_copied_bytes,size*sizeof(uint64_t));
   }
   const spr_node graft{.genome = m.nodes[destination_parent].genome, .kind = node_kind::inner};
   if (!m.nodes.push(graft, result.new_parent, err)) return failed_allocation();

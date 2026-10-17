@@ -13,6 +13,17 @@ uint64_t mix(uint64_t value) noexcept {
 }
 }  // namespace
 
+bool leaf_set_workspace::reserve(size_t max_operands, error& err) noexcept {
+  if (max_operands <= capacity_) return true;
+  uint64_t slots{}, bytes{};
+  if (!checked_mul(uint64_t(max_operands), 64, slots) ||
+      !checked_mul(slots, sizeof(uint64_t), bytes) || bytes > __SIZE_MAX__)
+    return fail(err, errc::overflow, 0, "leaf-set multiway workspace overflow");
+  if (!roots_.resize(size_t(slots), err)) return false;
+  capacity_ = max_operands;
+  return true;
+}
+
 bool leaf_set_store::initialize(memory_budget& memory, storage_pool& pool,
                                 error& err, bool force_hash_collisions) noexcept {
   if (memory_) return fail(err, errc::invalid_graph, 0, "leaf-set store initialized twice");
@@ -129,6 +140,90 @@ bool leaf_set_store::unite(leaf_set_handle a, leaf_set_handle b, leaf_set_handle
   uint64_t root{}; bool intersection{};
   if (!unite_roots(a.id, b.id, root, intersection, err)) return false;
   out = {root, count(root)}; overlap = intersection; return true;
+}
+bool leaf_set_store::unite_frontier(leaf_set_workspace& workspace, uint64_t* roots,
+                                   size_t operands, unsigned depth, uint64_t& out,
+                                   bool& overlap, error& err) noexcept {
+  metrics_.multiway_node_visits += operands;
+  if (!operands) { out = 0; overlap = false; return true; }
+  if (operands == 1) { out = roots[0]; overlap = false; return true; }
+  const auto first = roots[0];
+  auto minimum = representative(first), maximum = minimum;
+  int split = -1;
+  bool identical = true;
+  for (size_t i = 0; i < operands; ++i) {
+    auto root = roots[i], prefix = representative(root);
+    identical &= root == first;
+    if (prefix < minimum) minimum = prefix;
+    if (prefix > maximum) maximum = prefix;
+    if (!leaf(root) && int(nodes_[root - 1].split) > split) split = nodes_[root - 1].split;
+  }
+  if (identical) { out = first; overlap = true; return true; }
+  if (auto differing = minimum ^ maximum) {
+    auto prefix_split = int(highest_bit(differing));
+    if (prefix_split > split) split = prefix_split;
+  }
+  // All ranks have at most 63 bits. Every nontrivial partition consumes one
+  // strictly decreasing split, and both resulting frontiers are nonempty.
+  if (split < 0 || depth >= 63)
+    return fail(err, errc::invalid_graph, 0, "invalid leaf-set multiway radix depth");
+  auto* pending = workspace.roots_.data() + (size_t(depth) + 1) * workspace.capacity_;
+  size_t left_count{}, right_count{};
+  for (size_t i = 0; i < operands; ++i) {
+    const auto root = roots[i];
+    if (!leaf(root) && int(nodes_[root - 1].split) == split) {
+      // Read both descriptors before compacting over the active frontier.
+      const auto left = nodes_[root - 1].left, right = nodes_[root - 1].right;
+      roots[left_count++] = left; pending[right_count++] = right;
+    } else if ((representative(root) >> split) & 1) {
+      pending[right_count++] = root;
+    } else {
+      roots[left_count++] = root;
+    }
+  }
+  if (!left_count || !right_count)
+    return fail(err, errc::invalid_graph, 0, "invalid leaf-set multiway radix partition");
+  uint64_t left{}, right{}; bool left_overlap{}, right_overlap{};
+  // The active slice is at most depth; pending siblings occupy depth+1.
+  // Neither child can touch any still-pending ancestor frontier. Consume the
+  // right slice directly rather than copying it back to the active slice.
+  if (!unite_frontier(workspace, roots, left_count, depth + 1, left, left_overlap, err)) return false;
+  if (!unite_frontier(workspace, pending, right_count, depth + 1, right, right_overlap, err) ||
+      !intern(left, right, out, err)) return false;
+  overlap = left_overlap || right_overlap;
+  return true;
+}
+bool leaf_set_store::unite_many(const leaf_set_handle* operands, size_t operand_count,
+                               leaf_set_workspace& workspace, leaf_set_handle& out,
+                               bool& overlap, error& err) noexcept {
+  if (!memory_ || (operand_count && !operands))
+    return fail(err, errc::invalid_graph, 0, "invalid leaf-set multiway operands");
+  // Do not modify even scratch before validating the complete input range;
+  // publishing only at the end also permits out to alias any input handle.
+  for (size_t i = 0; i < operand_count; ++i)
+    if (!valid(operands[i])) return fail(err, errc::invalid_graph, i, "invalid leaf-set multiway handle");
+  ++metrics_.multiway_calls; metrics_.multiway_operands += operand_count;
+  if (operand_count <= 1) {
+    out = operand_count ? operands[0] : leaf_set_handle{};
+    overlap = false;
+    metrics_.multiway_node_visits += operand_count;
+    return true;
+  }
+  if (workspace.capacity_ < operand_count)
+    return fail(err, errc::resource_limit, 0, "leaf-set multiway workspace was not reserved");
+  if (workspace.workspace_bytes() > metrics_.multiway_workspace_bytes)
+    metrics_.multiway_workspace_bytes = workspace.workspace_bytes();
+  size_t active{};
+  for (size_t i = 0; i < operand_count; ++i)
+    if (operands[i].id) workspace.roots_[active++] = operands[i].id;
+  const auto before = nodes_.size();
+  uint64_t root{}; bool intersection{};
+  const auto okay = unite_frontier(workspace, workspace.roots_.data(), active, 0, root, intersection, err);
+  // Include unpublished branches from failures: they remain genuinely owned.
+  metrics_.multiway_new_branches += nodes_.size() - before;
+  if (!okay) return false;
+  out = {root, count(root)}; overlap = intersection;
+  return true;
 }
 bool leaf_set_store::exact_equal(leaf_set_handle a, leaf_set_handle b) const noexcept {
   return valid(a) && valid(b) && a.id == b.id && a.count == b.count;

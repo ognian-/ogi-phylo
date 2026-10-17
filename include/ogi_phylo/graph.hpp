@@ -75,6 +75,8 @@ struct validation_metrics {
   bool tree_fast_path{};
   uint64_t nodes_checked{}, edges_checked{};
   uint64_t leaf_set_nodes{}, leaf_set_index_bytes{}, leaf_union_visits{};
+  uint64_t leaf_multiway_calls{}, leaf_multiway_operands{}, leaf_multiway_node_visits{};
+  uint64_t leaf_multiway_new_branches{}, leaf_multiway_workspace_bytes{};
   uint64_t genome_branch_visits{}, genome_leaf_visits{};
   uint64_t genome_shared_subtrees_skipped{}, genome_shared_entries_skipped{};
 };

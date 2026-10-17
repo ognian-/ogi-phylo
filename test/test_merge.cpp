@@ -123,7 +123,10 @@ void merge_roundtrip(storage_backend backend, genome_mode mode, bool collisions)
     CHECK(forward.metrics.index_bytes > 0);
     CHECK(forward.metrics.snapshot_clade_assignments == first.edges.size() + x.edges.size() + repeated.edges.size());
     CHECK(forward.metrics.logical_leaf_memberships >= 3);
-    CHECK(forward.metrics.stored_leaf_set_nodes > 0 && forward.metrics.leaf_union_visits > 0);
+    CHECK(forward.metrics.stored_leaf_set_nodes > 0 && forward.metrics.leaf_multiway_node_visits > 0);
+    CHECK(forward.metrics.leaf_union_calls == 0 && forward.metrics.leaf_union_visits == 0);
+    CHECK(forward.metrics.leaf_multiway_calls > 0 && forward.metrics.leaf_multiway_operands > 0 &&
+          forward.metrics.leaf_multiway_new_branches > 0 && forward.metrics.leaf_multiway_workspace_bytes > 0);
     // Previously published snapshots remain independent after further adds.
     CHECK(first.nodes.size() == 6 && first.edges.size() == 5);
     CHECK(validate_semantics(first, options, err));

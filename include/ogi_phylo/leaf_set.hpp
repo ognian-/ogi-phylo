@@ -16,6 +16,28 @@ struct leaf_set_metrics {
   uint64_t union_calls{}, union_node_visits{}, intern_hits{};
   uint64_t identity_shortcuts{}, disjoint_shortcuts{};
   uint64_t comparison_node_visits{}, comparison_shared_skips{}, cursor_members{};
+  // Binary union counters above retain their meaning. Multiway node visits
+  // count consumed frontier descriptors, not enumerated set members.
+  uint64_t multiway_calls{}, multiway_operands{}, multiway_node_visits{};
+  uint64_t multiway_new_branches{}, multiway_workspace_bytes{};
+};
+
+// Explicit, reusable union scratch. reserve() plans for at most max_operands
+// roots and charges every allocation to the supplied budget as scratch. It
+// retains no store, input or result pointers, so it can outlive/reuse stores.
+// A union never grows this workspace implicitly. At most 63 pending radix
+// levels plus one active frontier require 64 root slots per operand.
+class leaf_set_workspace {
+  friend class leaf_set_store;
+  buffer<uint64_t> roots_;
+  size_t capacity_{};
+ public:
+  explicit leaf_set_workspace(memory_budget& memory) noexcept : roots_{memory, true} {}
+  leaf_set_workspace(const leaf_set_workspace&) = delete;
+  leaf_set_workspace& operator=(const leaf_set_workspace&) = delete;
+  bool reserve(size_t max_operands, error&) noexcept;
+  size_t capacity() const noexcept { return capacity_; }
+  uint64_t workspace_bytes() const noexcept { return roots_.capacity() * sizeof(uint64_t); }
 };
 
 // Exact hash-consed persistent Patricia sets. A union visits radix prefixes,
@@ -41,6 +63,8 @@ class leaf_set_store {
   bool grow_index(error&) noexcept;
   bool intern(uint64_t, uint64_t, uint64_t&, error&) noexcept;
   bool unite_roots(uint64_t, uint64_t, uint64_t&, bool&, error&) noexcept;
+  bool unite_frontier(leaf_set_workspace&, uint64_t*, size_t, unsigned, uint64_t&,
+                      bool&, error&) noexcept;
  public:
   leaf_set_store() noexcept = default;
   leaf_set_store(const leaf_set_store&) = delete;
@@ -52,6 +76,16 @@ class leaf_set_store {
   // unpublished exact branches may remain charged until store destruction.
   bool unite(leaf_set_handle, leaf_set_handle, leaf_set_handle& out,
              bool& overlap, error&) noexcept;
+  // Union borrowed same-owner handles using already-reserved workspace. Empty
+  // input produces empty; overlap means any member occurs in two operands.
+  // The result is independent of operand order/grouping, and no member arrays
+  // or successive union versions are built. All handles are validated before
+  // scratch writes. count>1 requires workspace.capacity()>=count; count 0/1
+  // needs no workspace. Failure preserves out/overlap and all existing handles,
+  // but unpublished exact branches may remain charged. out may alias an input.
+  bool unite_many(const leaf_set_handle* operands, size_t count,
+                  leaf_set_workspace&, leaf_set_handle& out,
+                  bool& overlap, error&) noexcept;
   // Valid same-owner handles are required. Comparison follows the ascending
   // rank sequence, including ordinary lexicographic proper-prefix ordering.
   int compare(leaf_set_handle, leaf_set_handle) const noexcept;

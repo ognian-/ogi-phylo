@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exact-prevalidated seeded SPR observations, with preparation kept separate.
+"""Exact-prevalidated seeded SPR observations, optionally paired with a baseline.
 
 Small matrices compare the actual exported alternatives with actual larch2
 merge. Full-size matrices never materialize a graph text dump: they require
@@ -7,6 +7,11 @@ source-inventory evidence, independent complete move replay for every emitted
 tree, the runtime's complete merged-DAG validation, and byte-exact exports
 across the requested allocator/genome policies. That is deliberately not a
 claim of a full-size independent larch2 merge comparison.
+
+With --baseline, every requested policy runs both frozen and current programs.
+Accepted move logs and every native export must match byte-for-byte before
+timing; rounds interleave implementations within each policy. Older programs
+need not emit newly added work metrics: their missing TSV cells remain empty.
 """
 
 import argparse
@@ -27,6 +32,14 @@ from datetime import datetime, timezone
 
 from benchmark_loaders import build_identity, file_sha256, source_identity
 from compare_loaders import ComparisonError, Graph, compare
+
+
+OUTPUT_SIGNATURE_KEYS = (
+    "nodes", "edges", "leaves", "baseline_nodes", "baseline_edges", "baseline_leaves",
+    "spr_final_rng_state", "spr_moves_attempted", "spr_moves_accepted", "spr_moves_rejected",
+    "spr_live_nodes", "spr_live_edges", "spr_node_slots", "spr_edge_slots", "spr_ancestor_steps",
+    "merge_graphs_added",
+)
 
 
 def emission_steps(moves, every):
@@ -99,6 +112,8 @@ def check_spr(record, moves, variants, merged):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ogi", type=Path, required=True)
+    parser.add_argument("--baseline", type=Path, help="frozen executable for paired before/after observations")
+    parser.add_argument("--baseline-source", type=Path, help="source checkout used to build --baseline")
     parser.add_argument("--verifier", type=Path, required=True)
     parser.add_argument("--larch2", type=Path)
     parser.add_argument("--runner", type=Path)
@@ -143,7 +158,10 @@ def main():
             raise ValueError("invalid cadence, rounds or resource cap")
         if not args.full_scale and not args.larch2:
             raise ValueError("bounded small matrices require --larch2; use --full-scale explicitly otherwise")
+        if bool(args.baseline) != bool(args.baseline_source):
+            raise ValueError("--baseline and --baseline-source must be provided together")
         ogi, verifier, native = args.ogi.resolve(), args.verifier.resolve(), args.input.resolve()
+        baseline = args.baseline.resolve() if args.baseline else None
         larch2 = args.larch2.resolve() if args.larch2 else None
         runner = args.runner.resolve() if args.runner else ogi.parent / "ogi_phylo_measure"
         conversion_path = args.conversion_manifest.resolve()
@@ -172,14 +190,23 @@ def main():
         if not output.parent.is_dir():
             raise ValueError("measurement parent directory is missing")
         evidence.mkdir(parents=True)
-        executables = {ogi, verifier, runner} | ({larch2} if larch2 else set())
+        executables = {ogi, verifier, runner} | ({larch2} if larch2 else set()) | ({baseline} if baseline else set())
         identities = {str(path): identity(path) | {"build": build_identity(path)} for path in executables}
-        configurations = [{"storage": storage, "genomes": genome, "seed": seed, "workers": args.workers}
-                          for seed in seeds for storage in storages for genome in genomes]
+        programs = {"baseline": baseline, "current": ogi} if baseline else {"current": ogi}
+        configurations = [{"storage": storage, "genomes": genome, "seed": seed, "workers": args.workers,
+                           **({"implementation": implementation} if baseline else {})}
+                          for seed in seeds for storage in storages for genome in genomes
+                          for implementation in programs]
         steps = emission_steps(args.moves, args.snapshot_every)
 
+        def executable_for(config):
+            return programs[config.get("implementation", "current")]
+
+        def configuration_key(config):
+            return config.get("implementation", "current"), config["seed"], config["storage"], config["genomes"]
+
         def command_for(config):
-            command = [str(ogi), "--format", "native", "--storage", config["storage"],
+            command = [str(executable_for(config)), "--format", "native", "--storage", config["storage"],
                 "--genomes", config["genomes"], "--workers", str(config["workers"]),
                 "--memory-bytes", str(args.memory_bytes), "--spr-moves", str(args.moves),
                 "--spr-seed", str(config["seed"]), "--spr-attempts", str(args.attempts),
@@ -187,16 +214,21 @@ def main():
                 "--spr-validate-every", str(args.validate_every)]
             return command + ([] if args.no_merge else ["--spr-merge"]) + [str(native)]
 
+        sources = {"ogi_phylo": source_identity(args.source), "libogi": source_identity(args.libogi_source),
+                   "larch2": source_identity(args.larch2_source) if larch2 else None}
+        if baseline:
+            sources["baseline"] = source_identity(args.baseline_source)
         manifest = {"schema": "ogi-phylo-spr-measurement-v1", "status": "prevalidating",
             "started_utc": datetime.now(timezone.utc).isoformat(), "platform": platform.platform(),
             "python": sys.version, "cpu_affinity": sorted(os.sched_getaffinity(0)),
-            "sources": {"ogi_phylo": source_identity(args.source), "libogi": source_identity(args.libogi_source),
-                        "larch2": source_identity(args.larch2_source) if larch2 else None},
+            "sources": sources, "paired_baseline": bool(baseline),
+            "implementations": {name: str(path) for name, path in programs.items()},
             "executables": identities, "input": identity(native), "conversion_manifest": identity(conversion_path),
             "scientific_inventory": identity(inventory), "current_source_inventory_verification": [],
             "preparation_policy": conversion["policy"], "full_scale": args.full_scale,
             "validation_policy": "exact source inventory; independent complete SPR replay for every emitted tree; "
                 "full runtime final-graph validation; byte-exact exports across requested policies" +
+                (" and frozen/current implementations" if baseline else "") +
                 ("; actual independent larch2 merge on emitted alternatives" if not args.full_scale and not args.no_merge else ""),
             "not_claimed": "independent full-size larch2 merged-DAG equality" if args.full_scale else None,
             "resource_caps": {"owned_bytes": args.memory_bytes, "address_space_bytes": args.address_space_bytes,
@@ -205,7 +237,8 @@ def main():
             "attempts_per_step": args.attempts, "merge": not args.no_merge, "emission_steps": steps,
             "rounds": args.rounds, "warmups_per_configuration": args.warmups,
             "rss_policy": "native helper fork/exec wait4; Python driver RSS history excluded",
-            "order": "listed on odd rounds, reversed on even rounds; fresh process per observation",
+            "order": "listed on odd rounds, reversed on even rounds; " +
+                ("baseline/current interleaved per policy; " if baseline else "") + "fresh process per observation",
             "cache_policy": "warm process-independent file cache; no cache flushing",
             "timed_io_policy": "move logs and variant exports disabled; preparation and prevalidation are separate",
             "configurations": [config | {"command": command_for(config)} for config in configurations],
@@ -245,16 +278,23 @@ def main():
                     "genomes": config["genomes"], "run": source_proof})
                 source_checked.add(policy)
             name = f"seed-{config['seed']}-{config['storage']}-{config['genomes']}"
+            if baseline:
+                name = config["implementation"] + "-" + name
             prefix, log = evidence / name, evidence / (name + ".moves.tsv")
             command = command_for(config)
             command[-1:-1] = ["--spr-move-log", str(log), "--spr-save-prefix", str(prefix)]
             record = invoke(command, "prevalidation_spr", config)
             check_spr(record, args.moves, len(steps), not args.no_merge)
-            prevalidated_metrics[(config["seed"], config["storage"], config["genomes"])] = record["metrics"]
+            prevalidated_metrics[configuration_key(config)] = record["metrics"]
             variants = [Path(f"{prefix}.step-{step}.pb") for step in steps]
             exports = variants + ([] if args.no_merge else [Path(f"{prefix}.merged.pb")])
-            proof = {"configuration": config, "run": record, "move_log": identity(log),
-                     "exports": [identity(path) for path in exports], "independent_replay": []}
+            proof = {"configuration": config, "status": "checking", "run": record, "move_log": identity(log),
+                     "exports": [identity(path) for path in exports], "independent_replay": [],
+                     "output_signature": {key: record["metrics"][key] for key in OUTPUT_SIGNATURE_KEYS
+                                          if key in record["metrics"]}}
+            # Keep the attempted proof and already completed replay records even
+            # if a later scientific or byte-exact comparison rejects it.
+            manifest["prevalidation"].append(proof)
             for step, variant in zip(steps, variants):
                 replay = invoke([str(verifier), "--storage", config["storage"], "--genomes", config["genomes"],
                     "--memory-bytes", str(args.memory_bytes), "--replay-log", str(log), "--replay-step", str(step),
@@ -263,12 +303,16 @@ def main():
                     raise RuntimeError("independent replay did not establish exact full scientific equality")
                 proof["independent_replay"].append(replay)
             if config["seed"] in canonical:
-                prior_log, prior_exports = canonical[config["seed"]]
+                prior_log, prior_exports, prior_signature = canonical[config["seed"]]
                 if not files_equal(log, prior_log) or any(not files_equal(a, b) for a, b in zip(exports, prior_exports)):
-                    raise ComparisonError("same-seed policy outputs differ byte-for-byte")
+                    raise ComparisonError("same-seed policy/implementation outputs differ byte-for-byte")
+                if proof["output_signature"] != prior_signature:
+                    raise ComparisonError("same-seed policy/implementation output signatures differ")
                 proof["byte_identical_first_policy"] = True
+                if baseline and config["implementation"] == "current":
+                    proof["byte_identical_frozen_baseline"] = True
             else:
-                canonical[config["seed"]] = log, exports
+                canonical[config["seed"]] = log, exports, proof["output_signature"]
                 if not args.full_scale and not args.no_merge:
                     oracle_run = invoke([str(larch2), "--format", "native", "--merge", "--dump",
                         str(native), *map(str, variants)], "prevalidation_actual_larch2_merge", config, dump=True)
@@ -277,7 +321,7 @@ def main():
                     proof["independent_larch2_comparison"] = compare(Graph(candidate_run["stdout"]), Graph(oracle_run["stdout"]))
                     del oracle_run, candidate_run
                     gc.collect()
-            manifest["prevalidation"].append(proof)
+            proof["status"] = "exact"
             with manifest_path.open("w") as destination:
                 json.dump(manifest, destination, indent=2, sort_keys=True)
                 destination.write("\n")
@@ -287,9 +331,8 @@ def main():
 
         def check_timed(record, config):
             check_spr(record, args.moves, len(steps), not args.no_merge)
-            prior = prevalidated_metrics[(config["seed"], config["storage"], config["genomes"])]
-            for key in ("nodes", "edges", "leaves", "spr_final_rng_state", "spr_moves_attempted",
-                        "spr_live_nodes", "spr_live_edges", "merge_graphs_added"):
+            prior = prevalidated_metrics[configuration_key(config)]
+            for key in OUTPUT_SIGNATURE_KEYS:
                 if record["metrics"].get(key) != prior.get(key):
                     raise RuntimeError(f"timed {key} differs from exactly prevalidated run")
 
@@ -302,7 +345,7 @@ def main():
                 record = invoke(command_for(config), "measured", config, sequence={"round": number, "order": order})
                 check_timed(record, config)
                 row = {"round": number, "order": order, "operation": "spr", **config,
-                    "executable_sha256": identities[str(ogi)]["sha256"], "input_sha256": original["sha256"],
+                    "executable_sha256": identities[str(executable_for(config))]["sha256"], "input_sha256": original["sha256"],
                     **record["metrics"], **record["native_measurements"]}
                 rows.append(row)
                 print(f"round {number}: {config}: {row.get('total_seconds')}s {row.get('peak_rss_kib')} KiB", file=sys.stderr)
@@ -316,6 +359,8 @@ def main():
         leading = ["round", "order", "operation", "storage", "genomes", "workers", "seed", "executable_sha256",
                    "input_sha256", "process_wall_seconds", "total_seconds", "load_seconds", "spr_edit_seconds",
                    "merge_seconds", "snapshot_seconds", "owned_peak_bytes", "peak_rss_kib"]
+        if baseline:
+            leading.insert(3, "implementation")
         fields = leading + sorted(set().union(*(row.keys() for row in rows)) - set(leading))
         with output.open("x", newline="") as destination:
             writer = csv.DictWriter(destination, fields, delimiter="\t", lineterminator="\n")

@@ -190,12 +190,13 @@ void high_fanout(storage_backend backend) {
   }
   CHECK(memory.current()==0);
 }
-void budget_retry(storage_backend backend) {
+void budget_retry(storage_backend backend, uint64_t planned = 0) {
   memory_budget source_memory{uint64_t{64}<<20}; load_options source_options{.memory=&source_memory};
   graph base{}; error err{}; CHECK(fixture(base,source_options,err));
   memory_budget memory{backend==storage_backend::chain ? 240*1024ULL : 1024*1024ULL};
   {
-    load_options options{.memory=&memory,.storage=backend}; working_tree tree{}; CHECK(tree.initialize(base,options,err));
+    load_options options{.memory=&memory,.storage=backend}; working_tree tree{};
+    CHECK(tree.initialize(base,options,err,{.additional_node_slots=planned}));
     buffer<uint8_t> ballast{memory}; CHECK(ballast.resize(backend==storage_backend::chain ? 80*1024 : 256*1024,err));
     bool failed=false; uint64_t state=17;
     for(uint64_t i=0;i<2000;++i) {
@@ -275,11 +276,72 @@ void identities() {
     CHECK(memory.current()==0 && memory.scratch_current()==0);
   }
 }
+void same_records(const working_tree& a, const working_tree& b) {
+  CHECK(a.node_slots()==b.node_slots() && a.edge_slots()==b.edge_slots());
+  if(a.node_slots()!=b.node_slots() || a.edge_slots()!=b.edge_slots())return;
+  for(uint64_t i=0;i<a.node_slots();++i){
+    const auto& x=a.node_at(i); const auto& y=b.node_at(i);
+    CHECK(x.source_node==y.source_node && x.parent_edge==y.parent_edge && x.first_child==y.first_child &&
+      x.last_child==y.last_child && x.child_count==y.child_count && x.genome.id==y.genome.id &&
+      x.genome.count==y.genome.count && x.kind==y.kind && x.active==y.active);
+  }
+  for(uint64_t i=0;i<a.edge_slots();++i){
+    const auto& x=a.edge_at(i); const auto& y=b.edge_at(i);
+    uint32_t xb{},yb{};memcpy(&xb,&x.weight,4);memcpy(&yb,&y.weight,4);
+    CHECK(x.parent==y.parent && x.child==y.child && x.previous==y.previous && x.next==y.next &&
+      xb==yb && x.active==y.active);
+  }
+}
+void capacity_plans(storage_backend backend, genome_mode mode) {
+  memory_budget memory{uint64_t{128}<<20};
+  {
+    load_options options{.memory=&memory,.storage=backend,.genomes=mode};error err{};graph base{};
+    CHECK(fixture(base,options,err));
+    constexpr uint64_t moves=64;
+    working_tree plain{},planned{},short_plan{};
+    CHECK(plain.initialize(base,options,err));
+    CHECK(planned.initialize(base,options,err,{.additional_node_slots=moves}));
+    CHECK(short_plan.initialize(base,options,err,{.additional_node_slots=1}));
+    CHECK(planned.metrics.working_index_bytes==2*(base.nodes.size()+moves)*sizeof(uint64_t));
+    CHECK(planned.metrics.planned_additional_node_slots==moves);
+    const auto* stable_node=&planned.node_at(5);const auto* stable_edge=&planned.edge_at(0);
+    uint64_t a=1979,b=1979,c=1979;
+    for(uint64_t i=0;i<moves;++i){
+      spr_result x{},y{},z{};
+      CHECK(plain.random_step(a,1000,x,err));CHECK(planned.random_step(b,1000,y,err));CHECK(short_plan.random_step(c,1000,z,err));
+      CHECK(a==b && a==c && x.src==y.src && x.src==z.src && x.dst==y.dst && x.dst==z.dst &&
+        x.new_parent==y.new_parent && x.new_parent==z.new_parent && x.suppressed==y.suppressed && x.suppressed==z.suppressed);
+      same_records(plain,planned);same_records(plain,short_plan);
+    }
+    CHECK(planned.metrics.inventory_growths==0 && planned.metrics.inventory_copied_bytes==0);
+    CHECK(plain.metrics.inventory_growths>0 && plain.metrics.inventory_copied_bytes>0);
+    CHECK(short_plan.metrics.inventory_growths>0 && short_plan.metrics.inventory_copied_bytes>0);
+    CHECK(stable_node==&planned.node_at(5) && stable_edge==&planned.edge_at(0));
+    CHECK(plain.validate(err));CHECK(planned.validate(err));CHECK(short_plan.validate(err));
+    graph a_snapshot{},b_snapshot{},c_snapshot{};
+    CHECK(plain.snapshot(a_snapshot,options,err));CHECK(planned.snapshot(b_snapshot,options,err));CHECK(short_plan.snapshot(c_snapshot,options,err));
+    CHECK(plain.verify_snapshot(a_snapshot,err));CHECK(planned.verify_snapshot(b_snapshot,err));CHECK(short_plan.verify_snapshot(c_snapshot,err));
+    CHECK(validate_semantics(a_snapshot,options,err));CHECK(validate_semantics(b_snapshot,options,err));CHECK(validate_semantics(c_snapshot,options,err));
+    working_tree overflow{};auto allocations=memory.allocation_count();
+    CHECK(!overflow.initialize(base,options,err,{.additional_node_slots=__UINT64_MAX__}));
+    CHECK(err.code==errc::overflow && !overflow.usable() && memory.allocation_count()==allocations);
+    CHECK(!overflow.initialize(base,options,err,{.additional_node_slots=uint64_t(__INT64_MAX__)}));
+    CHECK(err.code==errc::overflow && memory.allocation_count()==allocations);
+    memory_budget tiny{uint64_t{1}<<20};
+    {
+      load_options small{.memory=&tiny,.storage=backend};working_tree failed{};
+      CHECK(!failed.initialize(base,small,err,{.additional_node_slots=1000000}));
+      CHECK(err.code==errc::resource_limit && !failed.usable());
+    }
+    CHECK(tiny.current()==0 && tiny.scratch_current()==0);
+  }
+  CHECK(memory.current()==0 && memory.scratch_current()==0);
+}
 }
 int main(){
   for(auto backend:backends){
-    for(auto mode:modes){matrix(backend,mode,false);matrix(backend,mode,true);lifetime_and_snapshot_retry(backend,mode);}
-    high_fanout(backend);budget_retry(backend);
+    for(auto mode:modes){matrix(backend,mode,false);matrix(backend,mode,true);lifetime_and_snapshot_retry(backend,mode);capacity_plans(backend,mode);}
+    high_fanout(backend);budget_retry(backend);budget_retry(backend,16);
   }
   invalid_and_reproducible();exhausted_sampler();identities();
   if(!failures)printf("multifurcating SPR tests passed\n");

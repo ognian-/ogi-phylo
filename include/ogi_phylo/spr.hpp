@@ -24,6 +24,9 @@ struct spr_result {
   uint32_t removed_count{}, new_count{};
   bool suppressed{};
 };
+// Plans appended stable IDs, not net live-node growth: suppression still
+// appends a graft, and failed staged edits can retain unpublished slots.
+struct spr_capacity_plan { uint64_t additional_node_slots{}; };
 struct spr_metrics {
   uint64_t attempted{}, accepted{}, rejected{}, budget_failures{}, exhausted{};
   uint64_t local_checks{}, ancestor_steps{};
@@ -31,6 +34,7 @@ struct spr_metrics {
   uint64_t apply_ns{}, snapshot_ns{}, validation_ns{}, verification_ns{};
   uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
   uint64_t working_index_bytes{};
+  uint64_t planned_additional_node_slots{}, inventory_growths{}, inventory_copied_bytes{};
   uint64_t genome_branch_visits{}, genome_leaf_visits{}, genome_shared_subtrees_skipped{}, genome_shared_entries_skipped{};
 };
 struct spr_impl;
@@ -52,7 +56,9 @@ class working_tree {
   working_tree& operator=(const working_tree&) = delete;
   // Leaves require unique nonempty explicit names: compatibility sample when
   // present, otherwise the first retained name. No CG-derived renaming/fallback.
-  bool initialize(const graph&, const load_options&, error&) noexcept;
+  // Index capacity is reserved before initial IDs are filled. An exhausted
+  // hint falls back to ordinary budgeted growth; edits may still allocate.
+  bool initialize(const graph&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
   bool usable() const noexcept;
   uint64_t root() const noexcept;
   uint64_t tree_root() const noexcept;

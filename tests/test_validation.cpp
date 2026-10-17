@@ -61,8 +61,11 @@ void equivalence(storage_backend backend, genome_mode mode, bool collisions) {
       CHECK(validate_semantics(g, options, err, &metrics));
       CHECK(metrics.tree_fast_path == !diamond);
       CHECK(metrics.nodes_checked == g.nodes.size() && metrics.edges_checked == g.edges.size());
-      if (diamond) CHECK(metrics.leaf_set_nodes > 0 && metrics.leaf_union_visits > 0);
-      else CHECK(metrics.leaf_set_nodes == 0 && metrics.leaf_set_index_bytes == 0 && metrics.leaf_union_visits == 0);
+      CHECK(metrics.leaf_union_visits == 0);
+      if (diamond) CHECK(metrics.leaf_set_nodes > 0 && metrics.leaf_multiway_node_visits > 0 &&
+                         metrics.leaf_multiway_calls > 0 && metrics.leaf_multiway_workspace_bytes > 0);
+      else CHECK(metrics.leaf_set_nodes == 0 && metrics.leaf_set_index_bytes == 0 &&
+                 metrics.leaf_multiway_calls == 0 && metrics.leaf_multiway_workspace_bytes == 0);
       CHECK(validate_semantics_dense(g, options, err)); CHECK(validate_genome_consistency(g, options, err));
       // Duplicate sample labels on distinct runtime leaves remain legitimate
       // here. Name uniqueness belongs to merging/SPR policy, not validation.
@@ -215,6 +218,7 @@ void long_inheritance(storage_backend backend, genome_mode mode) {
     auto copies = memory.tracked_copy_bytes();
     validation_metrics metrics{}; CHECK(validate_semantics(g, options, err, &metrics));
     CHECK(metrics.tree_fast_path && !metrics.leaf_set_nodes && !metrics.leaf_union_visits);
+    CHECK(!metrics.leaf_multiway_calls && !metrics.leaf_multiway_workspace_bytes);
     if (mode == genome_mode::shared) CHECK(metrics.genome_shared_entries_skipped >= length * 2 - 1);
     CHECK(memory.current() == live && g.genome_storage.stored_nodes() == nodes && g.genome_storage.stored_entries() == entries);
     CHECK(memory.tracked_copy_bytes() == copies);

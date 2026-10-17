@@ -184,16 +184,245 @@ void budget_exhaustion(storage_backend backend) {
   }
   CHECK(memory.current() == 0);
 }
+
+void exhaustive_multiway(storage_backend backend, bool collisions) {
+  memory_budget memory{uint64_t{64} << 20};
+  {
+    storage_pool pool{}; leaf_set_store store{}; error err{};
+    leaf_set_workspace workspace{memory};
+    CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err, collisions));
+    CHECK(workspace.reserve(4, err));
+    leaf_set_handle handles[16]{}; bool members[16][4]{};
+    for (uint64_t mask = 0; mask < 16; ++mask) for (uint64_t bit = 0; bit < 4; ++bit) if ((mask >> bit) & 1) {
+      bool overlap{}; CHECK(add_rank(store, handles[mask], bit, handles[mask], overlap, err));
+      members[mask][bit] = true;
+    }
+    const auto before = store.stored_nodes(), binary_calls = store.metrics().union_calls;
+    for (uint64_t a = 0; a < 16; ++a) for (uint64_t b = 0; b < 16; ++b) for (uint64_t c = 0; c < 16; ++c) {
+      const uint64_t indices[6][3]{{a,b,c},{a,c,b},{b,a,c},{b,c,a},{c,a,b},{c,b,a}};
+      for (const auto& order : indices) {
+        leaf_set_handle inputs[4]{handles[order[0]], {}, handles[order[1]], handles[order[2]]};
+        bool overlap{}; leaf_set_handle result{};
+        CHECK(store.unite_many(inputs, 4, workspace, result, overlap, err));
+        CHECK(result.id == handles[a | b | c].id && result.count == handles[a | b | c].count);
+        CHECK(overlap == bool((a & b) | (a & c) | (b & c)));
+        CHECK(matches(store, result, members[a | b | c], 4));
+      }
+    }
+    CHECK(store.stored_nodes() == before && store.metrics().multiway_new_branches == 0);
+    CHECK(store.metrics().union_calls == binary_calls && store.metrics().multiway_calls == 24576);
+    CHECK(store.metrics().multiway_workspace_bytes == workspace.workspace_bytes());
+    CHECK(workspace.workspace_bytes() == 4 * 64 * sizeof(uint64_t));
+    CHECK(memory.scratch_current() == workspace.workspace_bytes() + 16);
+  }
+  CHECK(memory.current() == 0);
+}
+
+void random_multiway(storage_backend backend, bool collisions) {
+  memory_budget memory{uint64_t{64} << 20};
+  {
+    storage_pool pool{}; leaf_set_store store{}; error err{};
+    leaf_set_workspace workspace{memory};
+    CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err, collisions));
+    CHECK(workspace.reserve(12, err));
+    constexpr size_t sets = 32, ranks = 96;
+    leaf_set_handle handles[sets]{}; bool members[sets][ranks]{};
+    for (size_t i = 1; i < sets; ++i) for (uint64_t rank = 0; rank < ranks; ++rank) if (random_value() % 7 == 0) {
+      bool overlap{}; CHECK(add_rank(store, handles[i], rank, handles[i], overlap, err)); members[i][rank] = true;
+    }
+    const auto binary_calls = store.metrics().union_calls;
+    for (unsigned round = 0; round < 240; ++round) {
+      const auto arity = size_t(random_value() % 13);
+      leaf_set_handle inputs[12]{}; bool expected[ranks]{}, expected_overlap{};
+      for (size_t j = 0; j < arity; ++j) {
+        auto index = size_t(random_value() % sets); inputs[j] = handles[index];
+        for (size_t rank = 0; rank < ranks; ++rank) {
+          expected_overlap |= expected[rank] && members[index][rank];
+          expected[rank] |= members[index][rank];
+        }
+      }
+      leaf_set_handle result{}; bool overlap{};
+      const auto cursor_visits = store.metrics().cursor_members;
+      CHECK(store.unite_many(inputs, arity, workspace, result, overlap, err));
+      CHECK(store.metrics().cursor_members == cursor_visits);
+      CHECK(overlap == expected_overlap && matches(store, result, expected, ranks));
+      const auto nodes = store.stored_nodes();
+      for (size_t j = 0; j < arity / 2; ++j) {
+        auto swap = inputs[j]; inputs[j] = inputs[arity - 1 - j]; inputs[arity - 1 - j] = swap;
+      }
+      leaf_set_handle reversed{}; bool reverse_overlap{};
+      CHECK(store.unite_many(inputs, arity, workspace, reversed, reverse_overlap, err));
+      CHECK(reversed.id == result.id && reverse_overlap == overlap && store.stored_nodes() == nodes);
+      // Publish over the first borrowed handle only after consuming all inputs.
+      if (arity) {
+        CHECK(store.unite_many(inputs, arity, workspace, inputs[0], reverse_overlap, err));
+        CHECK(inputs[0].id == result.id && reverse_overlap == overlap);
+      }
+    }
+    CHECK(store.metrics().union_calls == binary_calls);
+  }
+  CHECK(memory.current() == 0);
+}
+
+void multiway_fresh_construction(storage_backend backend) {
+  memory_budget memory{uint64_t{64} << 20};
+  {
+    storage_pool pool{}; leaf_set_store store{}; error err{};
+    leaf_set_workspace workspace{memory};
+    CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err));
+    constexpr size_t size = 4096;
+    CHECK(workspace.reserve(size, err));
+    leaf_set_handle inputs[size]{};
+    for (size_t i = 0; i < size; ++i) CHECK(store.singleton(i, inputs[i], err));
+    leaf_set_handle result{}; bool overlap = true;
+    const auto copies = memory.tracked_copy_bytes();
+    CHECK(store.unite_many(inputs, size, workspace, result, overlap, err));
+    CHECK(memory.tracked_copy_bytes() == copies);
+    CHECK(!overlap && result.count == size && store.stored_nodes() == size - 1);
+    CHECK(store.metrics().multiway_new_branches == size - 1 && store.metrics().cursor_members == 0);
+    CHECK(store.metrics().union_calls == 0 && store.metrics().union_node_visits == 0);
+    auto cursor = store.begin(result); uint64_t value{};
+    for (uint64_t i = 0; i < size; ++i) CHECK(store.next(cursor, value) && value == i);
+    CHECK(!store.next(cursor, value));
+    for (size_t i = 0; i < size; ++i) {
+      auto other = size_t(random_value() % size); auto swap = inputs[i]; inputs[i] = inputs[other]; inputs[other] = swap;
+    }
+    leaf_set_handle shuffled{};
+    CHECK(store.unite_many(inputs, size, workspace, shuffled, overlap, err));
+    CHECK(!overlap && shuffled.id == result.id && store.stored_nodes() == size - 1);
+    leaf_set_handle repeated[3]{result, {}, result};
+    CHECK(store.unite_many(repeated, 3, workspace, shuffled, overlap, err));
+    CHECK(overlap && shuffled.id == result.id && store.stored_nodes() == size - 1);
+    // The oldest singleton and the previously published complete set survive.
+    CHECK(inputs[0].count == 1 && store.compare(result, shuffled) == 0);
+  }
+  CHECK(memory.current() == 0);
+  {
+    storage_pool pool{}; leaf_set_store store{}; error err{};
+    leaf_set_workspace workspace{memory};
+    CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err));
+    CHECK(workspace.reserve(16, err));
+    leaf_set_handle blocks[16]{};
+    for (uint64_t block = 0; block < 16; ++block) for (uint64_t i = 0; i < 16; ++i) {
+      bool overlap{}; CHECK(add_rank(store, blocks[block], block * 16 + i, blocks[block], overlap, err));
+    }
+    const auto before = store.stored_nodes(); leaf_set_handle result{}; bool overlap{};
+    CHECK(store.unite_many(blocks, 16, workspace, result, overlap, err));
+    CHECK(!overlap && result.count == 256 && store.stored_nodes() == before + 15);
+    for (auto block : blocks) CHECK(block.count == 16 && store.compare(block, result) != 0);
+  }
+  CHECK(memory.current() == 0);
+}
+
+void multiway_extremes_and_workspace(storage_backend backend) {
+  memory_budget memory{uint64_t{64} << 20};
+  {
+    leaf_set_workspace workspace{memory}; error err{};
+    {
+      storage_pool pool{}; leaf_set_store store{}; leaf_set_handle single{}, result{123, 7}; bool overlap = true;
+      CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err));
+      CHECK(store.singleton(9, single, err));
+      CHECK(store.unite_many(nullptr, 0, workspace, result, overlap, err)); CHECK(!result.id && !overlap);
+      CHECK(store.unite_many(&single, 1, workspace, result, overlap, err));
+      CHECK(result.id == single.id && !overlap && workspace.capacity() == 0 && memory.scratch_current() == 0);
+    }
+    CHECK(workspace.reserve(1, err)); CHECK(workspace.reserve(0, err));
+    CHECK(workspace.capacity() == 1 && workspace.workspace_bytes() == 512);
+    CHECK(!workspace.reserve(__SIZE_MAX__, err) && err.code == errc::overflow);
+    CHECK(workspace.capacity() == 1 && workspace.workspace_bytes() == 512);
+    {
+      storage_pool pool{}; leaf_set_store store{};
+      CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err));
+      leaf_set_handle inputs[64]{}; CHECK(store.singleton(0, inputs[0], err));
+      for (unsigned i = 1; i <= 63; ++i) CHECK(store.singleton((uint64_t{1} << i) - 1, inputs[i], err));
+      CHECK(inputs[63].id == __UINT64_MAX__);
+      leaf_set_handle result{123, 7}; bool overlap = true;
+      CHECK(store.unite_many(nullptr, 0, workspace, result, overlap, err)); CHECK(!result.id && !overlap);
+      CHECK(store.unite_many(inputs + 63, 1, workspace, result, overlap, err));
+      CHECK(result.id == __UINT64_MAX__ && result.count == 1 && !overlap);
+      auto old = result; overlap = true;
+      CHECK(!store.unite_many(inputs, 64, workspace, result, overlap, err) && err.code == errc::resource_limit);
+      CHECK(result.id == old.id && result.count == old.count && overlap && store.stored_nodes() == 0);
+      leaf_set_handle invalid[2]{inputs[0], {0, 1}};
+      overlap = false;
+      CHECK(!store.unite_many(invalid, 2, workspace, result, overlap, err) && err.code == errc::invalid_graph);
+      CHECK(result.id == old.id && !overlap);
+      CHECK(!store.unite_many(nullptr, 1, workspace, result, overlap, err) && err.code == errc::invalid_graph);
+      CHECK(workspace.reserve(64, err));
+      CHECK(store.unite_many(inputs, 64, workspace, result, overlap, err));
+      CHECK(result.count == 64 && !overlap && store.stored_nodes() == 63);
+      const auto nodes = store.stored_nodes();
+      leaf_set_handle duplicate[3]{inputs[63], inputs[0], inputs[63]};
+      CHECK(store.unite_many(duplicate, 3, workspace, duplicate[2], overlap, err));
+      CHECK(overlap && duplicate[2].count == 2 && inputs[63].id == __UINT64_MAX__);
+      CHECK(store.stored_nodes() <= nodes + 1);
+    }
+    CHECK(memory.current() == memory.scratch_current());
+    // Reusing scratch after its first store dies must not retain that owner.
+    {
+      storage_pool pool{}; leaf_set_store store{}; leaf_set_handle result{};
+      CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err));
+      {
+        leaf_set_handle temporary[3]{}; bool overlap{};
+        CHECK(store.singleton(11, temporary[0], err)); CHECK(store.singleton(12, temporary[1], err));
+        CHECK(store.unite_many(temporary, 3, workspace, result, overlap, err)); CHECK(!overlap);
+      }
+      auto cursor = store.begin(result); uint64_t rank{};
+      CHECK(store.next(cursor, rank) && rank == 11); CHECK(store.next(cursor, rank) && rank == 12);
+      CHECK(!store.next(cursor, rank));
+    }
+  }
+  CHECK(memory.current() == 0);
+  { memory_budget small{128}; leaf_set_workspace workspace{small}; error err{};
+    CHECK(!workspace.reserve(2, err) && err.code == errc::resource_limit);
+    CHECK(!workspace.capacity() && !workspace.workspace_bytes() && small.current() == 0); }
+}
+
+void multiway_failure_retry(storage_backend backend) {
+  memory_budget memory{uint64_t{64} << 20};
+  {
+    storage_pool pool{}; leaf_set_store store{}; error err{};
+    leaf_set_workspace workspace{memory};
+    CHECK(pool.initialize(memory, backend, err)); CHECK(store.initialize(memory, pool, err));
+    constexpr size_t size = 2048;
+    CHECK(workspace.reserve(size, err));
+    leaf_set_handle inputs[size]{}, old{}; bool overlap{};
+    for (size_t i = 0; i < size; ++i) CHECK(store.singleton(i, inputs[i], err));
+    CHECK(store.unite(inputs[0], inputs[1], old, overlap, err));
+    auto* blocker = memory.allocate(size_t(memory.limit() - memory.current() - 16384), err);
+    CHECK(blocker != nullptr);
+    auto output = old; overlap = true; const auto before = store.stored_nodes();
+    CHECK(!store.unite_many(inputs, size, workspace, output, overlap, err));
+    CHECK(err.code == errc::resource_limit && output.id == old.id && output.count == old.count && overlap);
+    CHECK(store.stored_nodes() > before && store.metrics().multiway_new_branches > 0);
+    auto cursor = store.begin(old); uint64_t rank{};
+    CHECK(store.next(cursor, rank) && rank == 0); CHECK(store.next(cursor, rank) && rank == 1);
+    CHECK(!store.next(cursor, rank));
+    memory.deallocate(blocker);
+    CHECK(store.unite_many(inputs, size, workspace, output, overlap, err));
+    CHECK(output.count == size && !overlap && store.stored_nodes() == size - 1);
+    CHECK(store.metrics().multiway_new_branches == size - 2);
+    cursor = store.begin(output);
+    for (uint64_t i = 0; i < size; ++i) CHECK(store.next(cursor, rank) && rank == i);
+    CHECK(!store.next(cursor, rank));
+  }
+  CHECK(memory.current() == 0);
+}
 }  // namespace
 
 int main() {
   { leaf_set_store uninitialized{}; error err{}; leaf_set_handle out{123, 7}; bool overlap = true;
+    memory_budget memory{4096}; leaf_set_workspace workspace{memory};
     CHECK(!uninitialized.singleton(0, out, err)); CHECK(out.id == 123 && out.count == 7);
-    CHECK(!uninitialized.unite({}, {}, out, overlap, err)); CHECK(out.id == 123 && overlap); }
+    CHECK(!uninitialized.unite({}, {}, out, overlap, err)); CHECK(out.id == 123 && overlap);
+    CHECK(!uninitialized.unite_many(nullptr, 0, workspace, out, overlap, err)); CHECK(out.id == 123 && overlap); }
   for (auto backend : backends) {
     exhaustive(backend, false); exhaustive(backend, true);
     random_unions(backend, false); random_unions(backend, true);
     extreme_ranks_and_depth(backend); caterpillar_growth(backend); budget_exhaustion(backend);
+    exhaustive_multiway(backend, false); exhaustive_multiway(backend, true);
+    random_multiway(backend, false); random_multiway(backend, true);
+    multiway_fresh_construction(backend); multiway_extremes_and_workspace(backend); multiway_failure_retry(backend);
   }
   if (!failures) printf("leaf-set tests passed\n");
   return failures ? 1 : 0;

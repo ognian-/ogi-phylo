@@ -237,6 +237,28 @@ the same universe. Singleton ranks are encoded directly in handles; branches
 and indexes remain owned until merger destruction. Failed unions preserve old
 handles/outputs but may retain unpublished branches until that destruction.
 
+Merge construction and general DAG validation use planned multiway union:
+check equal alternatives, then combine one set per distinct clade. The
+`leaf_set_workspace` explicitly reserves capacity for `unite_many`; calls do
+not grow it implicitly. The workspace is reused across a stage and released
+afterward. Planning follows the largest distinct-clade count, not the number
+of alternative edges. A verified tree still needs no descendant-set workspace.
+
+Multiway construction partitions Patricia prefixes and interns only completed
+result branches, reusing intact input subtrees. It does not retain successive
+prefix-fold versions or materialize descendant members. A fresh union of n
+singletons needs n-1 branches; already interned canonical results add none.
+The binary `unite` API remains available. Both operations report exact overlap,
+including repeated equal operands; failed publication leaves prior handles
+and output arguments usable, but staged branches can remain owned.
+
+The reusable workspace reserves at most 64 root-ID slots per planned operand
+(63 rank bits plus the active frontier). At 2,738 operands that is 1,401,856
+payload bytes, plus a separate operand-handle buffer and bounded stack frames.
+All allocations are budgeted/scratch-tagged. Zero/one-operand calls need no
+frontier storage. The workspace retains no input/store pointers, and can be
+reused after those owners die; results belong to their set store, not scratch.
+
 Set union and ordering reuse shared subtrees, including when sorting clade
 partitions. On caterpillars, retained set branches grow with changed trie paths
 rather than the sum of descendant memberships. Arbitrary unions can still visit
@@ -318,6 +340,15 @@ removed records become tombstones, and record addresses stay stable. Failed
 edits leave active topology and the result argument unchanged, but allocation
 failure may retain inactive staged slots/capacity. The owner can be retried.
 
+`working_tree::initialize` accepts an optional `spr_capacity_plan` with
+`additional_node_slots`. It reserves both ID inventories before filling them;
+the CLI supplies the requested accepted-move count. Suppressed parents still
+require an appended graft ID, so plan appended slots rather than net live-node
+growth. A zero or exhausted hint falls back to ordinary budgeted growth, and
+failed staged edits can consume extra slots. This avoids initial inventory
+relocation/copying when sufficiently planned; it does not preallocate all
+node/edge pages or promise allocation-free edits. Record addresses stay stable.
+
 All pre-existing working-node genomes stay fixed, including earlier grafts.
 A new graft inherits the destination parent's genome at creation; regrafting
 above the root therefore uses the UA's reference state. Changed edges are
@@ -392,6 +423,20 @@ variant is a tree.
 included in the aggregate `index_bytes`. `initial_merge_seconds` includes
 merger initialization plus the first add, excluding log setup. It overlaps
 `merge_seconds`; the two are not additive phases.
+`spr_planned_additional_node_slots` records the initialization hint;
+`spr_inventory_growths` counts successful post-initialization buffer growths
+(one per buffer), and `spr_inventory_copied_bytes` counts those relocations,
+including capacity retained by an edit that later fails. Initial fill and
+unrelated snapshot/genome copies are not inventory-growth copies.
+
+`leaf_multiway_*` counters separately report calls, operand handles, consumed
+frontier descriptors, new branches (including staged failed work), and maximum
+frontier payload capacity. `leaf_union_calls/visits` retain their binary-only
+meaning; descriptor visits are not the same work unit as binary recursive calls.
+`validation_leaf_multiway_*` describes the final semantic validator. Workspace
+is transient scratch, not retained `index_bytes`; all workspace/operand backing
+is nevertheless included in owned memory. Snapshot subphase/work counters are
+reported separately from total merge/snapshot time and must not be added twice.
 
 `owned_peak_bytes` covers requested backing/scratch storage, allocation
 headers, CDRA metadata and claimed capacity, explicit worker stacks, and zlib

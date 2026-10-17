@@ -126,7 +126,8 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
   if (final_virtual > virtual_peak) virtual_peak = final_virtual;
   snapshot_ns += clock_ns() - stage;
   const auto done = clock_ns();
-  if (validate && !validate_semantics(result, options, err)) return failed();
+  validation_metrics validation{};
+  if (validate && !validate_semantics(result, options, err, &validation)) return failed();
   const auto validated = clock_ns();
   uint64_t result_logical_entries = 0;
   for (uint64_t i = 0; i < result.nodes.size(); ++i) result_logical_entries += result.nodes[i].genome.count;
@@ -194,6 +195,14 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
       (unsigned long long)merged.metrics.leaf_comparison_shared_skips,
       (unsigned long long)merged.metrics.leaf_members_enumerated,
       double(merged.metrics.snapshot_genome_ns) / 1e9, double(merged.metrics.snapshot_structure_ns) / 1e9);
+  fprintf(report, "leaf_multiway_calls\t%llu\nleaf_multiway_operands\t%llu\nleaf_multiway_node_visits\t%llu\n"
+      "leaf_multiway_new_branches\t%llu\nleaf_multiway_workspace_bytes\t%llu\n"
+      "validation_leaf_set_nodes\t%llu\nvalidation_leaf_multiway_node_visits\t%llu\nvalidation_leaf_multiway_workspace_bytes\t%llu\n",
+      (unsigned long long)merged.metrics.leaf_multiway_calls, (unsigned long long)merged.metrics.leaf_multiway_operands,
+      (unsigned long long)merged.metrics.leaf_multiway_node_visits, (unsigned long long)merged.metrics.leaf_multiway_new_branches,
+      (unsigned long long)merged.metrics.leaf_multiway_workspace_bytes,
+      (unsigned long long)validation.leaf_set_nodes, (unsigned long long)validation.leaf_multiway_node_visits,
+      (unsigned long long)validation.leaf_multiway_workspace_bytes);
   if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }

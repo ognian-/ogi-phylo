@@ -486,14 +486,29 @@ bool validate_semantics(const graph& g, const load_options& options, error& err,
   if (!pool.initialize(*options.memory, storage_backend::chain, err) ||
       !sets.initialize(*options.memory, pool, err, options.force_hash_collisions)) return false;
   buffer<leaf_set_handle> descendants{*options.memory, true};
+  buffer<leaf_set_handle> operands{*options.memory, true};
+  leaf_set_workspace workspace{*options.memory};
   if (!descendants.resize(size_t(g.nodes.size()), err)) return false;
+  uint64_t max_operands{};
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    if (!n.outgoing_count) continue;
+    uint64_t distinct{};
+    if (!checked_add(g.edges[g.outgoing[n.outgoing_begin + n.outgoing_count - 1]].clade, 1, distinct))
+      return fail(err, errc::overflow, i, "validation leaf-set operand count overflow");
+    if (distinct > max_operands) max_operands = distinct;
+  }
+  if (max_operands > __SIZE_MAX__) return fail(err, errc::overflow, 0, "validation leaf-set workspace overflow");
+  if (!operands.reserve(size_t(max_operands), err) ||
+      (max_operands > 1 && !workspace.reserve(size_t(max_operands), err))) return false;
   uint64_t rank{};
   for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf)
     if (!sets.singleton(rank++, descendants[size_t(i)], err)) return false;
   for (uint64_t ti = g.nodes.size(); ti-- > 0;) {
     auto id = g.topological[ti]; const auto& n = g.nodes[id];
     if (!n.outgoing_count) continue;
-    leaf_set_handle combined{}, clade_set{}; uint64_t previous = __UINT64_MAX__;
+    operands.clear();
+    leaf_set_handle clade_set{}; uint64_t previous = __UINT64_MAX__;
     for (uint64_t j = 0; j < n.outgoing_count; ++j) {
       const auto& e = g.edges[g.outgoing[n.outgoing_begin + j]];
       auto child = descendants[size_t(e.child)];
@@ -501,17 +516,23 @@ bool validate_semantics(const graph& g, const load_options& options, error& err,
         if (!sets.exact_equal(clade_set, child))
           return fail(err, errc::invalid_graph, id, "clade alternatives have different leaf sets");
       } else {
-        bool overlap{};
-        if (!sets.unite(combined, child, combined, overlap, err)) return false;
-        if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in leaf identities");
+        if (!operands.push(child, err)) return false;
         clade_set = child;
       }
       previous = e.clade;
     }
+    leaf_set_handle combined{}; bool overlap{};
+    if (!sets.unite_many(operands.data(), operands.size(), workspace, combined, overlap, err)) return false;
+    if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in leaf identities");
     descendants[size_t(id)] = combined;
   }
   metrics.leaf_set_nodes = sets.stored_nodes(); metrics.leaf_set_index_bytes = sets.index_bytes();
   metrics.leaf_union_visits = sets.metrics().union_node_visits;
+  metrics.leaf_multiway_calls = sets.metrics().multiway_calls;
+  metrics.leaf_multiway_operands = sets.metrics().multiway_operands;
+  metrics.leaf_multiway_node_visits = sets.metrics().multiway_node_visits;
+  metrics.leaf_multiway_new_branches = sets.metrics().multiway_new_branches;
+  metrics.leaf_multiway_workspace_bytes = sets.metrics().multiway_workspace_bytes;
   return true;
 }
 

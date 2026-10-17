@@ -69,6 +69,20 @@ class SprCampaign(unittest.TestCase):
             self.assertTrue(process.stderr)
         return process
 
+    def prepare_harness_input(self, name):
+        source, reference = self.directory / (name + ".mat.pb"), self.directory / (name + ".ref")
+        source.write_bytes(mat_fixture())
+        reference.write_text("ACGT")
+        preparation = self.directory / (name + ".preparation.json")
+        driver = Path(__file__).resolve().parents[1] / "tools"
+        prepared = self.directory / (name + ".prepared")
+        command = [sys.executable, str(driver / "convert_20b.py"), "--converter", str(OPTIONS.converter),
+            "--verifier", str(OPTIONS.verifier), "--input", str(source), "--reference", str(reference),
+            "--directory", str(prepared), "--prefix", "small", "--manifest", str(preparation)]
+        process = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        return preparation, prepared / "small.native.pb"
+
     def test_every_variant_exact_replay_actual_merge_and_policy_determinism(self):
         first = None
         original = self.native.read_bytes()
@@ -135,22 +149,13 @@ class SprCampaign(unittest.TestCase):
         self.assertEqual(Path(f"{prefix}.step-8.pb").read_bytes(), old_variant)
 
     def test_harness_retains_exact_proof_raw_observations_and_failure(self):
-        source, reference = self.directory / "source.mat.pb", self.directory / "source.ref"
-        source.write_bytes(mat_fixture())
-        reference.write_text("ACGT")
-        preparation = self.directory / "preparation.json"
+        preparation, native = self.prepare_harness_input("single-harness")
         driver = Path(__file__).resolve().parents[1] / "tools"
-        command = [sys.executable, str(driver / "convert_20b.py"), "--converter", str(OPTIONS.converter),
-            "--verifier", str(OPTIONS.verifier), "--input", str(source), "--reference", str(reference),
-            "--directory", str(self.directory / "prepared"), "--prefix", "small", "--manifest", str(preparation)]
-        process = subprocess.run(command, capture_output=True, text=True, timeout=60)
-        self.assertEqual(process.returncode, 0, process.stderr)
         output = self.directory / "observations.tsv"
         base = [sys.executable, str(driver / "benchmark_spr.py"), "--ogi", str(OPTIONS.ogi),
             "--verifier", str(OPTIONS.verifier), "--larch2", str(OPTIONS.larch2),
             "--conversion-manifest", str(preparation), "--storage", "chain", "--genomes", "shared",
             "--seeds", "1979", "--moves", "0", "--rounds", "1", "--warmups", "1"]
-        native = self.directory / "prepared/small.native.pb"
         process = subprocess.run([*base, "--evidence-directory", str(self.directory / "proof"),
             "--output", str(output), str(native)], capture_output=True, text=True, timeout=60)
         self.assertEqual(process.returncode, 0, process.stderr)
@@ -196,6 +201,94 @@ class SprCampaign(unittest.TestCase):
         missing = run_command(["unused"], self.directory / "no-such-launcher", 1, 32 << 30)
         self.assertEqual(missing["returncode"], 127)
         self.assertTrue(missing["startup_error"])
+
+    def test_paired_harness_interleaves_exact_proofs_preserves_missing_metrics_and_rejects_byte_drift(self):
+        preparation, native = self.prepare_harness_input("paired-harness")
+        driver = Path(__file__).resolve().parents[1] / "tools"
+        current = self.directory / "current-metric-wrapper"
+        altered = self.directory / "altered-export-wrapper"
+        for path, tamper in ((current, False), (altered, True)):
+            path.write_text("#!/usr/bin/env python3\n"
+                "from pathlib import Path\nimport subprocess\nimport sys\n"
+                f"process = subprocess.run([{str(OPTIONS.ogi)!r}, *sys.argv[1:]], capture_output=True, text=True)\n"
+                "sys.stdout.write(process.stdout)\nsys.stderr.write(process.stderr)\n"
+                "if process.returncode:\n    sys.exit(process.returncode)\n"
+                "if '--spr-moves' in sys.argv:\n    print('test_current_only_work\\t17')\n"
+                f"if {tamper!r} and '--spr-save-prefix' in sys.argv:\n"
+                "    prefix = Path(sys.argv[sys.argv.index('--spr-save-prefix') + 1])\n"
+                "    for variant in prefix.parent.glob(prefix.name + '.step-*.pb'):\n"
+                "        with variant.open('ab') as output:\n"
+                "            output.write(b'\\x98\\x06\\x01')\n")
+            path.chmod(0o700)
+        output, evidence = self.directory / "paired.tsv", self.directory / "paired-proof"
+        base = [sys.executable, str(driver / "benchmark_spr.py"), "--ogi", str(current),
+            "--baseline", str(OPTIONS.ogi), "--baseline-source", str(driver.parent),
+            "--runner", str(OPTIONS.ogi.parent / "ogi_phylo_measure"), "--verifier", str(OPTIONS.verifier),
+            "--larch2", str(OPTIONS.larch2), "--conversion-manifest", str(preparation),
+            "--storage", "chain,cdra", "--genomes", "shared", "--seeds", "1979", "--moves", "4",
+            "--snapshot-every", "2", "--validate-every", "2", "--rounds", "2", "--warmups", "1"]
+        process = subprocess.run([*base, "--evidence-directory", str(evidence), "--output", str(output), str(native)],
+            capture_output=True, text=True, timeout=90)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        manifest = json.loads(Path(str(output) + ".manifest.json").read_text())
+        self.assertEqual(manifest["status"], "complete")
+        self.assertTrue(manifest["paired_baseline"])
+        self.assertIn("baseline", manifest["sources"])
+        self.assertEqual(manifest["implementations"], {"baseline": str(OPTIONS.ogi), "current": str(current)})
+        self.assertEqual((manifest["timed_rows"], manifest["warmup_rows"]), (8, 4))
+        self.assertEqual(len(manifest["current_source_inventory_verification"]), 2)
+        self.assertEqual(len(manifest["prevalidation"]), 4)
+        self.assertEqual(sum("independent_larch2_comparison" in proof for proof in manifest["prevalidation"]), 1)
+        for proof in manifest["prevalidation"]:
+            self.assertEqual(proof["status"], "exact")
+            self.assertEqual(len(proof["independent_replay"]), 2)
+            self.assertEqual(proof["output_signature"]["spr_moves_accepted"], "4")
+            if proof["configuration"]["implementation"] == "current":
+                self.assertTrue(proof["byte_identical_frozen_baseline"])
+        raw = [json.loads(line) for line in Path(str(output) + ".runs.jsonl").read_text().splitlines()]
+        observed = [row for row in raw if row["phase"] == "measured"]
+        expected = [("baseline", "chain"), ("current", "chain"), ("baseline", "cdra"), ("current", "cdra")]
+        self.assertEqual([(row["configuration"]["implementation"], row["configuration"]["storage"])
+                          for row in observed], expected + list(reversed(expected)))
+        self.assertEqual([(row["round"], row["order"]) for row in observed],
+                         [(number, order) for number in (1, 2) for order in range(1, 5)])
+        with output.open() as source:
+            rows = list(csv.DictReader(source, delimiter="\t"))
+        for row in rows:
+            implementation = row["implementation"]
+            self.assertEqual(row["test_current_only_work"], "17" if implementation == "current" else "")
+            binary = current if implementation == "current" else OPTIONS.ogi
+            self.assertEqual(row["executable_sha256"], manifest["executables"][str(binary)]["sha256"])
+        full = self.directory / "paired-full-control.tsv"
+        process = subprocess.run([*base, "--full-scale", "--no-merge", "--storage", "chain",
+            "--rounds", "1", "--warmups", "0", "--evidence-directory", str(self.directory / "paired-full-proof"),
+            "--output", str(full), str(native)], capture_output=True, text=True, timeout=90)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        full_manifest = json.loads(Path(str(full) + ".manifest.json").read_text())
+        self.assertTrue(full_manifest["full_scale"])
+        self.assertEqual(len(full_manifest["prevalidation"]), 2)
+        self.assertTrue(full_manifest["prevalidation"][1]["byte_identical_frozen_baseline"])
+        full_raw = [json.loads(line) for line in Path(str(full) + ".runs.jsonl").read_text().splitlines()]
+        self.assertFalse(any(run["phase"] in ("prevalidation_actual_larch2_merge", "prevalidation_merged_dump")
+                             for run in full_raw))
+        self.assertEqual(sum(run["phase"] == "prevalidation_replay" for run in full_raw), 4)
+        failed = self.directory / "paired-drift.tsv"
+        changed = base.copy()
+        changed[changed.index("--ogi") + 1] = str(altered)
+        process = subprocess.run([*changed, "--evidence-directory", str(self.directory / "paired-drift-proof"),
+            "--output", str(failed), str(native)], capture_output=True, text=True, timeout=90)
+        self.assertNotEqual(process.returncode, 0)
+        self.assertIn("outputs differ byte-for-byte", process.stderr)
+        failure = json.loads(Path(str(failed) + ".failure.json").read_text())
+        self.assertEqual(failure["status"], "failed")
+        self.assertEqual(len(failure["prevalidation"]), 2)
+        rejected = failure["prevalidation"][-1]
+        self.assertEqual(rejected["status"], "checking")
+        self.assertEqual(len(rejected["independent_replay"]), 2)
+        self.assertTrue(all(run["metrics"]["verified"] == "exact_spr_replay" for run in rejected["independent_replay"]))
+        failed_raw = [json.loads(line) for line in Path(str(failed) + ".runs.jsonl").read_text().splitlines()]
+        self.assertFalse(any(run["phase"] in ("warmup", "measured") for run in failed_raw))
+        self.assertFalse(failed.exists())
 
 
 if __name__ == "__main__":
