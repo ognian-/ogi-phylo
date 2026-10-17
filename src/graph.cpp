@@ -1,0 +1,448 @@
+#include <ogi_phylo/graph.hpp>
+#include <sys/mman.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <errno.h>
+
+namespace ogi_phylo {
+
+storage_pool::~storage_pool() {
+  if (arena_) munmap(arena_, cdra_type::arena_size);
+  if (memory_) memory_->deallocate(metadata_);
+}
+bool storage_pool::initialize(memory_budget& memory, storage_backend backend, error& err) noexcept {
+  if (memory_) return fail(err, errc::invalid_graph, 0, "storage pool initialized twice");
+  memory_ = &memory; backend_ = backend;
+  if (backend == storage_backend::chain) return true;
+  metadata_ = memory.allocate(cdra_type::metadata_size, err);
+  if (!metadata_) return false;
+  arena_ = mmap(nullptr, cdra_type::arena_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (arena_ == MAP_FAILED) {
+    arena_ = nullptr;
+    return fail(err, errc::resource_limit, 0, "CDRA virtual arena mapping failed");
+  }
+  if (!cdra_.initialize(static_cast<ogi::byte*>(arena_), cdra_type::arena_size, metadata_, cdra_type::metadata_size))
+    return fail(err, errc::invalid_graph, 0, "CDRA initialization failed");
+  metrics.metadata_bytes = cdra_type::metadata_size;
+  metrics.virtual_bytes = cdra_type::arena_size;
+  return true;
+}
+bool storage_pool::acquire(uint64_t bytes, storage_block& block, error& err) noexcept {
+  if (!bytes || !memory_) return fail(err, errc::invalid_graph, 0, "invalid backing request");
+  if (backend_ == storage_backend::chain) {
+    if (bytes > __SIZE_MAX__) return fail(err, errc::overflow, 0, "backing size overflow");
+    block.data = memory_->allocate(size_t(bytes), err);
+    if (!block.data) return false;
+    block.bytes = bytes;
+  } else {
+    unsigned order = 0;
+    uint64_t capacity = cdra_type::leaf_size;
+    while (capacity < bytes && order < cdra_type::height) { capacity *= 2; ++order; }
+    if (capacity < bytes) return fail(err, errc::resource_limit, 0, "CDRA table exceeds arena capacity");
+    if (!memory_->charge(capacity, err)) return false;
+    auto acquired = cdra_.try_acquire({order, order, order});
+    if (!acquired) {
+      memory_->uncharge(capacity);
+      return fail(err, errc::resource_limit, 0, "CDRA backing exhausted");
+    }
+    block.token = *acquired; block.data = acquired->data; block.bytes = acquired->size;
+  }
+  metrics.planned_bytes += bytes;
+  metrics.reserved_bytes += block.bytes;
+  return true;
+}
+void storage_pool::release(storage_block& block) noexcept {
+  if (!block.data) return;
+  if (backend_ == storage_backend::chain) memory_->deallocate(block.data);
+  else {
+    (void)cdra_.release(block.token);
+    memory_->uncharge(block.bytes);
+  }
+  block = {};
+}
+bool graph::initialize(const graph_plan& requested, const load_options& options, error& err) noexcept {
+  if (!options.memory || !options.workers || options.workers > 256)
+    return fail(err, errc::resource_limit, 0, "invalid memory or worker budget");
+  if (!requested.nodes || requested.nodes > options.max_nodes || requested.edges > options.max_edges)
+    return fail(err, errc::resource_limit, 0, "node or edge limit exceeded");
+  if (!pool.initialize(*options.memory, options.storage, err)) return false;
+  plan = requested;
+  memory = options.memory;
+  genomes = buffer<genome_entry>{*options.memory};
+  if (!nodes.initialize(plan.nodes, pool, err) || !edges.initialize(plan.edges, pool, err) ||
+      !mutations.initialize(plan.mutations, pool, err) || !alleles.initialize(plan.alleles, pool, err) ||
+      !strings.initialize(plan.strings, pool, err) || !samples.initialize(plan.samples, pool, err) ||
+      !annotations.initialize(plan.annotations, pool, err) || !outgoing.initialize(plan.edges, pool, err) ||
+      !incoming.initialize(plan.edges, pool, err) || !topological.initialize(plan.nodes, pool, err)) return false;
+  metrics.planned_bytes = pool.metrics.planned_bytes;
+  metrics.reserved_bytes = pool.metrics.reserved_bytes;
+  metrics.metadata_bytes = pool.metrics.metadata_bytes;
+  metrics.virtual_bytes = pool.metrics.virtual_bytes;
+  return true;
+}
+bool graph::text_equal(text_ref text, byte_view bytes) const noexcept {
+  if (text.size != bytes.size || text.offset > strings.size() || text.size > strings.size() - text.offset) return false;
+  for (uint64_t i = 0; i < text.size; ++i) if (strings[text.offset + i] != bytes.data[i]) return false;
+  return true;
+}
+
+namespace {
+bool valid_text(const graph& g, text_ref text) noexcept {
+  return text.offset <= g.strings.size() && text.size <= g.strings.size() - text.offset;
+}
+struct adjacency_item { uint64_t clade, edge; };
+bool adjacency_less(adjacency_item a, adjacency_item b) {
+  return a.clade < b.clade || (a.clade == b.clade && a.edge < b.edge);
+}
+void sort_adjacency(adjacency_item* values, size_t count) {
+  auto sift = [&](size_t start, size_t end) {
+    size_t root = start;
+    while (root < end / 2) {
+      size_t child = root * 2 + 1;
+      if (child + 1 < end && adjacency_less(values[child], values[child + 1])) ++child;
+      if (!adjacency_less(values[root], values[child])) break;
+      auto tmp = values[root]; values[root] = values[child]; values[child] = tmp;
+      root = child;
+    }
+  };
+  for (size_t i = count / 2; i-- > 0;) sift(i, count);
+  for (size_t end = count; end > 1; --end) {
+    auto tmp = values[0]; values[0] = values[end - 1]; values[end - 1] = tmp;
+    sift(0, end - 1);
+  }
+}
+int reference_base(uint8_t ch) {
+  switch (ch) {
+    case 'A': case 'a': return 0;
+    case 'C': case 'c': return 1;
+    case 'G': case 'g': return 2;
+    case 'T': case 't': return 3;
+    default: return 0; // Explicit larch-compatible projection; raw reference is retained.
+  }
+}
+bool apply_edge(const graph& g, const edge& e, buffer<genome_entry>& genome, error& err) {
+  const auto& parent = g.nodes[e.parent];
+  if (!genome.resize(size_t(parent.genome_count), err)) return false;
+  for (uint64_t i = 0; i < parent.genome_count; ++i) genome[size_t(i)] = g.genomes[size_t(parent.genome_begin + i)];
+  g.memory->note_copy(parent.genome_count * sizeof(genome_entry));
+  for (uint64_t j = 0; j < e.mutation_count; ++j) {
+    const auto& mut = g.mutations[e.mutation_begin + j];
+    if (mut.position <= 0 || uint64_t(mut.position) > g.reference_sequence.size || mut.parent < 0 || mut.parent > 3)
+      return fail(err, errc::invalid_graph, e.mutation_begin + j, "mutation position or nucleotide out of range");
+    for (uint64_t k = 0; k < mut.allele_count; ++k)
+      if (g.alleles[mut.alleles_begin + k] < 0 || g.alleles[mut.alleles_begin + k] > 3)
+        return fail(err, errc::invalid_graph, e.mutation_begin + j, "mutant nucleotide out of range");
+    int32_t base = mut.allele_count ? g.alleles[mut.alleles_begin] : 0;
+    size_t lo = 0, hi = genome.size();
+    while (lo < hi) { size_t mid = lo + (hi - lo) / 2; if (genome[mid].position < mut.position) lo = mid + 1; else hi = mid; }
+    bool present = lo < genome.size() && genome[lo].position == mut.position;
+    auto ref = reference_base(g.strings[g.reference_sequence.offset + uint64_t(mut.position - 1)]);
+    if (base == ref) {
+      if (present) {
+        for (size_t k = lo + 1; k < genome.size(); ++k) genome[k - 1] = genome[k];
+        genome.pop();
+      }
+    } else if (present) genome[lo].base = base;
+    else {
+      auto old_size = genome.size();
+      if (!genome.push({mut.position, base}, err)) return false;
+      for (size_t k = old_size; k > lo; --k) genome[k] = genome[k - 1];
+      genome[lo] = {mut.position, base};
+    }
+  }
+  return true;
+}
+}
+
+bool finalize_graph(graph& g, const load_options& options, error& err) noexcept {
+  auto start = clock_ns();
+  if (g.finalized) return fail(err, errc::invalid_graph, 0, "graph finalized twice");
+  if (!options.memory || !g.nodes.size() || !valid_text(g, g.reference_sequence) || !g.reference_sequence.size)
+    return fail(err, errc::invalid_graph, 0, "graph requires a nonempty reference sequence");
+  if (!valid_text(g, g.reference_id) || !valid_text(g, g.newick))
+    return fail(err, errc::invalid_graph, 0, "invalid reference text range");
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    auto& n = g.nodes[i];
+    if (!valid_text(g, n.label) || !valid_text(g, n.compat_sample) || n.samples_begin > g.samples.size() || n.sample_count > g.samples.size() - n.samples_begin ||
+        n.annotations_begin > g.annotations.size() || n.annotation_count > g.annotations.size() - n.annotations_begin)
+      return fail(err, errc::invalid_graph, i, "invalid node payload range");
+    n.incoming_count = n.outgoing_count = 0;
+  }
+  for (uint64_t i = 0; i < g.samples.size(); ++i) if (!valid_text(g, g.samples[i])) return fail(err, errc::invalid_graph, i, "invalid sample text range");
+  for (uint64_t i = 0; i < g.annotations.size(); ++i) if (!valid_text(g, g.annotations[i])) return fail(err, errc::invalid_graph, i, "invalid annotation text range");
+  for (uint64_t i = 0; i < g.mutations.size(); ++i) {
+    const auto& m = g.mutations[i];
+    if (!valid_text(g, m.chromosome) || m.alleles_begin > g.alleles.size() || m.allele_count > g.alleles.size() - m.alleles_begin)
+      return fail(err, errc::invalid_graph, i, "invalid mutation payload range");
+    if (m.position <= 0 || uint64_t(m.position) > g.reference_sequence.size || m.parent < 0 || m.parent > 3 ||
+        (m.has_reference && (m.reference < 0 || m.reference > 3)))
+      return fail(err, errc::invalid_graph, i, "mutation position or nucleotide out of range");
+    for (uint64_t k = 0; k < m.allele_count; ++k)
+      if (g.alleles[m.alleles_begin + k] < 0 || g.alleles[m.alleles_begin + k] > 3)
+        return fail(err, errc::invalid_graph, i, "mutant nucleotide out of range");
+  }
+  for (uint64_t i = 0; i < g.edges.size(); ++i) {
+    const auto& e = g.edges[i];
+    if (e.parent >= g.nodes.size() || e.child >= g.nodes.size() || e.parent == e.child ||
+        e.mutation_begin > g.mutations.size() || e.mutation_count > g.mutations.size() - e.mutation_begin)
+      return fail(err, errc::invalid_graph, i, "invalid edge endpoint or mutation range");
+    ++g.nodes[e.parent].outgoing_count; ++g.nodes[e.child].incoming_count;
+  }
+  uint64_t out = 0, in = 0, roots = 0;
+  buffer<uint64_t> out_cursor{*options.memory}, in_cursor{*options.memory}, degree{*options.memory};
+  if (!out_cursor.resize(size_t(g.nodes.size()), err) || !in_cursor.resize(size_t(g.nodes.size()), err) || !degree.resize(size_t(g.nodes.size()), err)) return false;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    auto& n = g.nodes[i];
+    n.outgoing_begin = out; n.incoming_begin = in;
+    out_cursor[size_t(i)] = out; in_cursor[size_t(i)] = in; degree[size_t(i)] = n.incoming_count;
+    out += n.outgoing_count; in += n.incoming_count;
+    if (!n.incoming_count) { ++roots; g.root = i; n.kind = node_kind::ua; }
+    else n.kind = n.outgoing_count ? node_kind::inner : node_kind::leaf;
+    if (n.outgoing_count && n.sample_count) return fail(err, errc::invalid_graph, i, "sample annotation on non-leaf node");
+  }
+  if (roots != 1) return fail(err, errc::invalid_graph, 0, "graph must have exactly one root");
+  for (uint64_t i = 0; i < g.edges.size(); ++i) {
+    const auto& e = g.edges[i];
+    g.outgoing[out_cursor[size_t(e.parent)]++] = i;
+    g.incoming[in_cursor[size_t(e.child)]++] = i;
+  }
+  buffer<adjacency_item> sort_scratch{*options.memory};
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    if (!sort_scratch.resize(size_t(n.outgoing_count), err)) return false;
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      auto e = g.outgoing[n.outgoing_begin + j];
+      sort_scratch[size_t(j)] = {g.edges[e].clade, e};
+    }
+    if (sort_scratch.size() > 1) sort_adjacency(sort_scratch.data(), sort_scratch.size());
+    uint64_t clade = 0;
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      if (sort_scratch[size_t(j)].clade != clade) {
+        if (sort_scratch[size_t(j)].clade != clade + 1) return fail(err, errc::invalid_graph, i, "noncontiguous clade indices");
+        ++clade;
+      }
+      if (!j && sort_scratch[0].clade != 0) return fail(err, errc::invalid_graph, i, "clades must begin at zero");
+      g.outgoing[n.outgoing_begin + j] = sort_scratch[size_t(j)].edge;
+    }
+  }
+  uint64_t head = 0, tail = 0;
+  g.topological[tail++] = g.root;
+  while (head < tail) {
+    auto index = g.topological[head++];
+    const auto& n = g.nodes[index];
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      auto child = g.edges[g.outgoing[n.outgoing_begin + j]].child;
+      if (!--degree[size_t(child)]) g.topological[tail++] = child;
+    }
+  }
+  if (tail != g.nodes.size()) return fail(err, errc::invalid_graph, 0, "cycle or disconnected component");
+  // Kahn's counters are all zero now; reuse them as per-parent child stamps.
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      auto child = g.edges[g.outgoing[n.outgoing_begin + j]].child;
+      if (degree[size_t(child)] == i + 1)
+        return fail(err, errc::invalid_graph, i, "duplicate child under one parent");
+      degree[size_t(child)] = i + 1;
+    }
+  }
+  g.metrics.validation_ns = clock_ns() - start;
+  start = clock_ns();
+  buffer<genome_entry> current{*options.memory};
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    auto index = g.topological[i]; auto& n = g.nodes[index];
+    n.genome_begin = g.genomes.size(); n.genome_count = 0;
+    if (index == g.root) continue;
+    if (!apply_edge(g, g.edges[g.incoming[n.incoming_begin]], current, err)) return false;
+    n.genome_count = current.size();
+    for (const auto& value : current) if (!g.genomes.push(value, err)) return false;
+    options.memory->note_copy(current.size() * sizeof(genome_entry));
+  }
+  g.metrics.genome_ns = clock_ns() - start;
+  g.finalized = true;
+  return true;
+}
+
+bool validate_semantics(const graph& g, const load_options& options, error& err) noexcept {
+  if (!g.finalized) return fail(err, errc::invalid_graph, 0, "semantic validation requires a finalized graph");
+  if (!options.memory) return fail(err, errc::resource_limit, 0, "missing validation budget");
+  buffer<genome_entry> candidate{*options.memory};
+  for (uint64_t i = 0; i < g.edges.size(); ++i) {
+    const auto& e = g.edges[i];
+    if (!apply_edge(g, e, candidate, err)) return false;
+    const auto& child = g.nodes[e.child];
+    if (child.genome_count != candidate.size()) return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
+    for (uint64_t j = 0; j < child.genome_count; ++j) {
+      const auto& a = candidate[size_t(j)]; const auto& b = g.genomes[size_t(child.genome_begin + j)];
+      if (a.position != b.position || a.base != b.base) return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
+    }
+  }
+  uint64_t leaf_count = 0;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf) ++leaf_count;
+  uint64_t words = (leaf_count + 63) / 64, cells{};
+  if (!checked_mul(words, g.nodes.size(), cells) || cells > __SIZE_MAX__ / sizeof(uint64_t))
+    return fail(err, errc::overflow, 0, "leaf-set validation workspace overflow");
+  buffer<uint64_t> sets{*options.memory};
+  if (!sets.resize(size_t(cells), err)) return false;
+  uint64_t leaf_index = 0;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf) {
+    if (words) sets[size_t(i * words + leaf_index / 64)] |= uint64_t{1} << (leaf_index % 64);
+    ++leaf_index;
+  }
+  for (uint64_t ti = g.nodes.size(); ti-- > 0;) {
+    auto ni = g.topological[ti]; const auto& n = g.nodes[ni];
+    if (!n.outgoing_count) continue;
+    uint64_t previous_child = __UINT64_MAX__, previous_clade = __UINT64_MAX__;
+    for (uint64_t j = 0; j < n.outgoing_count; ++j) {
+      const auto& e = g.edges[g.outgoing[n.outgoing_begin + j]];
+      if (e.clade == previous_clade) {
+        for (uint64_t w = 0; w < words; ++w)
+          if (sets[size_t(previous_child * words + w)] != sets[size_t(e.child * words + w)])
+            return fail(err, errc::invalid_graph, ni, "clade alternatives have different leaf sets");
+      } else {
+        for (uint64_t w = 0; w < words; ++w) {
+          auto bits = sets[size_t(e.child * words + w)];
+          if (sets[size_t(ni * words + w)] & bits) return fail(err, errc::invalid_graph, ni, "different clades overlap in leaf identities");
+          sets[size_t(ni * words + w)] |= bits;
+        }
+      }
+      previous_child = e.child; previous_clade = e.clade;
+    }
+  }
+  return true;
+}
+
+namespace {
+bool write_all(int fd, const char* data, size_t size, error& err) {
+  while (size) {
+    auto n = write(fd, data, size);
+    if (n < 0) { if (errno == EINTR) continue; return fail(err, errc::io, 0, "dump write failed"); }
+    if (!n) return fail(err, errc::io, 0, "dump write made no progress");
+    data += n; size -= size_t(n);
+  }
+  return true;
+}
+bool emit_text(const graph& g, text_ref text, int fd, error& err) {
+  static constexpr char hex[] = "0123456789abcdef";
+  char out[4096]; size_t used = 0;
+  for (uint64_t i = 0; i < text.size; ++i) {
+    auto ch = g.strings[text.offset + i]; out[used++] = hex[ch >> 4]; out[used++] = hex[ch & 15];
+    if (used == sizeof(out)) { if (!write_all(fd, out, used, err)) return false; used = 0; }
+  }
+  return write_all(fd, out, used, err);
+}
+}
+bool dump_graph(const graph& g, int fd, error& err) noexcept {
+  if (!g.finalized || !g.memory) return fail(err, errc::invalid_graph, 0, "dump requires a finalized graph");
+  struct name_slot { uint64_t representative{}, count{}; bool occupied{}; };
+  buffer<name_slot> generated_names{*g.memory};
+  uint64_t unnamed = 0;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    auto text = n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+    if (n.kind == node_kind::leaf && !text.size) ++unnamed;
+  }
+  if (unnamed && g.format == source_format::native) {
+    size_t capacity = 1;
+    if (unnamed > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "generated sample index overflow");
+    while (capacity < unnamed * 2) {
+      if (capacity > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "generated sample index overflow");
+      capacity *= 2;
+    }
+    if (!generated_names.resize(capacity, err)) return false;
+  }
+  char line[256];
+  if (!write_all(fd, "R\t", 2, err) || !emit_text(g, g.reference_sequence, fd, err) || !write_all(fd, "\n", 1, err)) return false;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i];
+    auto kind = n.kind == node_kind::ua ? "ua" : n.kind == node_kind::inner ? "inner" : "leaf";
+    auto length = snprintf(line, sizeof(line), "N\t%llu\t%s\t", (unsigned long long)i, kind);
+    if (!write_all(fd, line, size_t(length), err)) return false;
+    auto sample = n.compat_sample_present ? n.compat_sample :
+      n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+    if (sample.size && !emit_text(g, sample, fd, err)) return false;
+    if (!sample.size && n.kind == node_kind::leaf) {
+      // Missing labels follow larch's explicit compact-genome string fallback.
+      // A suffix distinguishes identical unlabeled sequences in native input.
+      if (!write_all(fd, "3c", 2, err)) return false;
+      for (uint64_t j = 0; j < n.genome_count; ++j) {
+        const auto& v = g.genomes[size_t(n.genome_begin + j)];
+        char raw[64];
+        int count = snprintf(raw, sizeof(raw), "%d%c,", v.position, "ACGT"[v.base]);
+        for (int k = 0; k < count; ++k) {
+          static constexpr char hex[] = "0123456789abcdef";
+          char pair[] = {hex[uint8_t(raw[k]) >> 4], hex[uint8_t(raw[k]) & 15]};
+          if (!write_all(fd, pair, 2, err)) return false;
+        }
+      }
+      if (!write_all(fd, "3e", 2, err)) return false;
+      if (generated_names.size()) {
+        uint64_t hash = 14695981039346656037ULL;
+        for (uint64_t j = 0; j < n.genome_count; ++j) {
+          const auto& value = g.genomes[size_t(n.genome_begin + j)];
+          hash = (hash ^ uint32_t(value.position)) * 1099511628211ULL;
+          hash = (hash ^ uint32_t(value.base)) * 1099511628211ULL;
+        }
+        auto index = size_t(hash) & (generated_names.size() - 1);
+        for (;;) {
+          auto& slot = generated_names[index];
+          if (!slot.occupied) { slot = {i, 1, true}; break; }
+          const auto& previous = g.nodes[slot.representative];
+          bool equal = previous.genome_count == n.genome_count;
+          for (uint64_t j = 0; equal && j < n.genome_count; ++j) {
+            const auto& a = g.genomes[size_t(previous.genome_begin + j)];
+            const auto& b = g.genomes[size_t(n.genome_begin + j)];
+            equal = a.position == b.position && a.base == b.base;
+          }
+          if (equal) {
+            char suffix[64]; int count = snprintf(suffix, sizeof(suffix), "#%llu", (unsigned long long)slot.count++);
+            static constexpr char hex[] = "0123456789abcdef";
+            for (int k = 0; k < count; ++k) {
+              char pair[] = {hex[uint8_t(suffix[k]) >> 4], hex[uint8_t(suffix[k]) & 15]};
+              if (!write_all(fd, pair, 2, err)) return false;
+            }
+            break;
+          }
+          index = (index + 1) & (generated_names.size() - 1);
+        }
+      }
+    }
+    if (!write_all(fd, "\t", 1, err)) return false;
+    for (uint64_t j = 0; j < n.genome_count; ++j) {
+      const auto& v = g.genomes[size_t(n.genome_begin + j)];
+      length = snprintf(line, sizeof(line), "%s%d:%d", j ? "," : "", v.position, v.base);
+      if (!write_all(fd, line, size_t(length), err)) return false;
+    }
+    if (!write_all(fd, "\n", 1, err)) return false;
+  }
+  for (uint64_t i = 0; i < g.edges.size(); ++i) {
+    const auto& e = g.edges[i]; uint32_t bits{}; memcpy(&bits, &e.weight, sizeof(bits));
+    auto length = snprintf(line, sizeof(line), "E\t%llu\t%llu\t%llu\t%08x\t", (unsigned long long)e.parent,
+      (unsigned long long)e.clade, (unsigned long long)e.child, bits);
+    if (!write_all(fd, line, size_t(length), err)) return false;
+    // Compatibility projection: repeated positions are emitted in source order;
+    // the differential adapter normalizes last-write-wins mutation maps.
+    int64_t last_position = -1;
+    bool first = true;
+    for (;;) {
+      uint64_t chosen = __UINT64_MAX__;
+      int64_t position = __INT64_MAX__;
+      for (uint64_t j = 0; j < e.mutation_count; ++j) {
+        const auto& value = g.mutations[e.mutation_begin + j];
+        if (value.position > last_position && value.position <= position) {
+          chosen = j; position = value.position;
+        }
+      }
+      if (chosen == __UINT64_MAX__) break;
+      const auto& m = g.mutations[e.mutation_begin + chosen];
+      int32_t allele = m.allele_count ? g.alleles[m.alleles_begin] : 0;
+      length = snprintf(line, sizeof(line), "%s%d:%d:%d", first ? "" : ",", m.position, m.parent, allele);
+      if (!write_all(fd, line, size_t(length), err)) return false;
+      first = false; last_position = position;
+    }
+    if (!write_all(fd, "\n", 1, err)) return false;
+  }
+  return true;
+}
+
+}  // namespace ogi_phylo

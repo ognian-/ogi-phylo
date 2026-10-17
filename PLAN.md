@@ -1,6 +1,7 @@
 # ogi-phylo development plan
 
-Status: initial plan; implementation has not started.
+Status: first campaign implemented; final verification and measurements underway.
+See [README.md](README.md) for the implementation and its explicit boundaries.
 
 Date: 2026-10-17.
 
