@@ -1,0 +1,77 @@
+#pragma once
+
+#include <ogi_phylo/storage.hpp>
+
+namespace ogi_phylo {
+
+struct genome_entry { int32_t position{}; int32_t base{}; };
+enum class genome_mode { copied, shared };
+// Handles belong to one store and remain valid until its destruction. Empty
+// genomes use the zero handle. Neither handle IDs nor fingerprints are portable
+// identifiers; compare entries when crossing store boundaries.
+struct genome_handle { uint64_t id{}, count{}; };
+struct genome_cursor {
+  uint64_t pending[32]{};
+  uint64_t copied_index{}, copied_end{};
+  uint32_t pending_count{};
+};
+struct genome_metrics {
+  uint64_t updates{}, unchanged_updates{}, intern_hits{};
+};
+
+// Append-only persistent Patricia tries. Leaves encode a position and base
+// directly in their IDs. Internal nodes are hash-consed using exact child-ID
+// equality, so fingerprints are never evidence of biological equality.
+// There is no per-handle reclamation: versions live with the store. A failed
+// update leaves its output untouched but can retain unpublished path nodes.
+class genome_store {
+  struct trie_node {
+    uint64_t left{}, right{}, fingerprint{};
+    uint32_t representative{}, count{};
+    uint8_t split{};
+  };
+  memory_budget* memory_{};
+  genome_mode mode_{genome_mode::copied};
+  bool force_collisions_{};
+  append_table<genome_entry> entries_{};
+  append_table<trie_node> nodes_{};
+  buffer<uint64_t> index_{};
+  genome_metrics metrics_{};
+
+  bool valid(genome_handle) const noexcept;
+  uint32_t representative(uint64_t) const noexcept;
+  uint64_t count(uint64_t) const noexcept;
+  uint64_t root_fingerprint(uint64_t) const noexcept;
+  uint64_t key_hash(uint64_t, uint64_t) const noexcept;
+  bool grow_index(error&) noexcept;
+  bool intern(uint64_t, uint64_t, uint64_t&, error&) noexcept;
+  bool update_root(uint64_t, uint32_t, uint8_t, bool, uint64_t&, error&) noexcept;
+  bool build(const genome_entry*, size_t, uint64_t&, error&) noexcept;
+  bool import_root(const genome_store&, uint64_t, uint64_t&, error&) noexcept;
+ public:
+  genome_store() noexcept = default;
+  genome_store(const genome_store&) = delete;
+  genome_store& operator=(const genome_store&) = delete;
+  bool initialize(memory_budget&, storage_pool&, genome_mode, error&,
+                  bool force_hash_collisions = false) noexcept;
+  bool update(genome_handle parent, int32_t position, int32_t base,
+              int32_t reference_base, genome_handle& out, error&) noexcept;
+  // Entries must be positive, strictly sorted positions and A/C/G/T codes
+  // 0..3, with reference-identical entries already removed by the caller.
+  bool from_entries(const genome_entry*, size_t, genome_handle&, error&) noexcept;
+  bool import_from(const genome_store&, genome_handle, genome_handle&, error&) noexcept;
+  bool materialize(genome_handle, buffer<genome_entry>&, error&) const noexcept;
+  genome_cursor begin(genome_handle) const noexcept;
+  bool next(genome_cursor&, genome_entry&) const noexcept;
+  bool exact_equal(genome_handle, genome_handle) const noexcept;
+  uint64_t fingerprint(genome_handle) const noexcept;
+  genome_mode mode() const noexcept { return mode_; }
+  uint64_t stored_nodes() const noexcept { return nodes_.size(); }
+  uint64_t stored_entries() const noexcept { return entries_.size(); }
+  uint64_t index_bytes() const noexcept { return index_.capacity() * sizeof(uint64_t); }
+  uint64_t stored_node_bytes() const noexcept { return nodes_.size() * sizeof(trie_node); }
+  uint64_t sharing_hits() const noexcept { return metrics_.intern_hits + metrics_.unchanged_updates; }
+  const genome_metrics& metrics() const noexcept { return metrics_; }
+};
+
+}  // namespace ogi_phylo

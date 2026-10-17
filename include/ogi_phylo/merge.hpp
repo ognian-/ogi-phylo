@@ -1,0 +1,61 @@
+#pragma once
+
+#include <ogi_phylo/graph.hpp>
+
+namespace ogi_phylo {
+
+inline constexpr uint64_t merge_no_id = __UINT64_MAX__;
+
+// IDs index this merge owner, not an imported graph or a transient snapshot.
+// Records do not move when subsequent inputs grow the owner. Counts retain
+// multiplicity, not original protobuf payloads: this is the documented
+// larch-compatible scientific projection, not an archival merge format.
+struct merge_node {
+  uint64_t genome{}, partition{}, sample{merge_no_id}, leaves{};
+  node_kind kind{node_kind::inner};
+  uint64_t source_count{};
+};
+struct merge_edge {
+  uint64_t parent{}, child{};
+  float weight{};
+  uint64_t source_count{};
+};
+struct merge_metrics {
+  uint64_t graphs_added{}, source_nodes{}, source_edges{};
+  uint64_t duplicate_nodes{}, duplicate_edges{};
+  uint64_t unique_strings{}, unique_genomes{}, unique_leaf_sets{}, unique_partitions{};
+  uint64_t index_bytes{}, stored_genome_nodes{}, stored_genome_entries{}, sharing_hits{};
+  uint64_t add_ns{}, snapshot_ns{};
+  uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
+};
+
+struct merge_impl;
+class merge_dag {
+  memory_budget* memory_{};
+  merge_impl* impl_{};
+ public:
+  mutable merge_metrics metrics{};
+  merge_dag() noexcept = default;
+  ~merge_dag();
+  merge_dag(const merge_dag&) = delete;
+  merge_dag& operator=(const merge_dag&) = delete;
+  bool initialize(const load_options&, error&) noexcept;
+  // Complete semantically valid inputs only. References must match byte for
+  // byte, and one sample identity must have one genome. An unsuccessful add
+  // poisons the owner: destruction is safe, further additions/snapshots fail.
+  // This deliberately simple failure contract avoids publishing partial work.
+  bool add(const graph&, error&) noexcept;
+  // Canonical structural ordering is independent of input IDs and add order.
+  // Equal-weight ties retain the first stored float, including its zero sign,
+  // matching larch2. Repeated snapshots of a fixed owner are deterministic.
+  // The destination must be a fresh graph; snapshot failure does not poison
+  // this owner. Destroy a partially initialized destination before retrying.
+  bool snapshot(graph&, const load_options&, error&) const noexcept;
+  bool usable() const noexcept;
+  uint64_t node_count() const noexcept;
+  uint64_t edge_count() const noexcept;
+  const merge_node& node_at(uint64_t) const noexcept;
+  const merge_edge& edge_at(uint64_t) const noexcept;
+};
+
+}  // namespace ogi_phylo

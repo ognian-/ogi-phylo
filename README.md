@@ -1,8 +1,9 @@
 # ogi-phylo
 
-Phylogenetic DAG storage and loading built on libogi. The first campaign
-implements native larch DAG and UShER protobuf import, planned MADAG storage,
-bounded input buffering, and application comparisons with larch2. The broader
+Phylogenetic DAG storage, loading and incremental merging built on libogi.
+Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
+input buffering. Shared inherited genomes and appendable merge-owned storage
+extend that foundation. The broader
 direction is recorded in [PLAN.md](PLAN.md). The completed campaign's checks,
 measurements, and next frontier are recorded in [RESULTS.md](RESULTS.md).
 
@@ -40,6 +41,7 @@ closure. UndefinedBehaviorSanitizer failures stop execution.
 build/ogi-phylo --format native --storage chain --workers 4 input.pb.gz
 build/ogi-phylo --format usher --reference reference.fa --validate tree.pb
 build/ogi-phylo --format native --storage cdra --memory-bytes 268435456 input.pb
+build/ogi-phylo --format native --genomes copied input.pb
 ```
 
 The reference accepts a raw sequence or a single-record FASTA. Input may be
@@ -62,13 +64,20 @@ requested and actually used workers.
 
 ## Storage and semantics
 
-Both storage policies use libogi `chain` tables with capacity acquired before
+Both import storage policies use libogi `chain` tables with capacity acquired before
 materialization. The `chain` policy obtains exact planned backing spans from
 the owned-memory budget. The `cdra` policy obtains whole dyadic reservations
 from a 4 GiB virtual arena with 4 KiB leaves, then uses a bump allocator inside
 each reservation for the normal chain block layout. The CDRA token is released
 only after its table is destroyed. This compares coarse backing policies; it
 does not establish a general `chain_allocator` replacement.
+
+Growing genome and merge records use fixed-size append-only chunks, obtained
+from the same backing pool. Their descriptor arrays can grow without moving
+published records. This remains a comparison of backing policies with the same
+logical layout, not a claim that CDRA replaces arbitrary chain allocation.
+For growing records, `--storage chain` names the exact malloc-backed pool
+policy; the append chunks themselves are not internally `ogi::chain`.
 
 Nodes, edges, mutations, alternative alleles, strings, sample names, and clade
 annotations have separate stores. Incoming and outgoing adjacency use planned
@@ -82,7 +91,8 @@ The compatibility projection reconstructs sparse compact genomes using the
 first mutant allele, matching larch2. It preserves other alternatives in the
 source model. Reference letters outside A/C/G/T project to A; the original
 reference bytes remain available. Mutation records at the same position use
-last-write-wins in this projection. Native sample selection follows the first name from the last
+last-write-wins in this projection. Native sample selection follows the first
+name from the last
 nonempty source name record while retaining all names. Missing sample labels
 use compact-genome text; native duplicates receive deterministic numeric
 suffixes. Assignment of these synthetic suffixes can differ from larch2's
@@ -98,13 +108,86 @@ O(nodes × leaves) bits and is charged to the memory budget. It is intended for
 bounded correctness fixtures rather than extreme-scale validation. Parent and
 reference nucleotide fields are retained/range-checked, but their contextual
 consistency is not yet independently verified. Full ambiguity semantics,
-MergeDAG, appendable dagbin, and out-of-core algorithms remain later campaigns.
+appendable dagbin and out-of-core algorithms remain later campaigns.
 
 Inconsistent source DAGs can produce traversal-dependent compatibility genomes.
 For example, larch2's `data/madag/fluC_PB2_10taxa.pb` is an inconsistent-clade
 reproducer: its topology and source payloads match, but `--validate` rejects
 conflicting incoming genomes. It is a negative semantic fixture, not a
 performance-equivalence workload.
+
+## Shared inherited genomes
+
+`--genomes shared` is the default; `--genomes copied` retains the full-copy
+algorithm for comparison. Both expose a store-owned `genome_handle`, ordered
+cursor, materialization and exact equality through
+[genome.hpp](include/ogi_phylo/genome.hpp). Graph nodes hold handles rather than
+offsets into one moving flat buffer.
+
+Shared mode uses immutable, exactly interned Patricia branches and encoded
+leaves. An unchanged branch reuses its parent's handle; a site change creates
+only its changed search path. Reversions remove that site. Different mutation
+histories reaching equal states canonicalize exactly. Hash collisions do not
+establish equality. Copied mode batches a whole edge's mutations in scratch
+before retaining its complete result; it does not create a copy per mutation.
+
+Handles and cursors belong to their store. Published versions remain valid
+until that owner is destroyed, with no per-version collection. Failed updates
+leave outputs and old versions intact, but may retain unpublished path nodes
+until owner destruction. This is an explicit lifetime tradeoff, not a garbage
+collector. Materialization is optional and charged to the supplied budget;
+hot paths can use ordered cursors instead.
+
+## Incremental merging
+
+```sh
+build/ogi-phylo --merge --format native --storage chain --genomes shared a.pb b.pb
+build/ogi-phylo --merge --format usher --reference reference.fa a.pb.gz b.pb.gz
+build/ogi-phylo --merge --snapshot-each --format native --dump a.pb b.pb
+```
+
+The [merge_dag API](include/ogi_phylo/merge.hpp) provides `initialize`, `add`,
+`snapshot`, and stable owner-local node/edge access. `add` owns its canonical
+data: input maps and graphs may be destroyed immediately afterward. Snapshots
+own separate graph storage and remain valid after further additions or merger
+destruction. Their IDs are not the merger's IDs. Public merge record addresses
+and handles do not move as chunks or indexes grow; additions are serial, not
+concurrent with readers. Reclamation is destruction of the complete owner.
+
+Merge identity uses exact compact genomes, sample identities and canonical
+clade leaf sets, following larch2's scientific projection. Strings are interned
+in owned slabs. Input source IDs and clade numbers are not canonical identity.
+Equal sequences with different sample names remain different leaves. Duplicate
+nodes/edges retain source occurrence counts; duplicate edge and synthesized
+root-edge weights keep the minimum. Equal-weight ties retain the first source's
+bits, including signed zero, matching larch2. Snapshot ordering is canonical;
+bitwise determinism assumes a fixed input sequence when such ties differ.
+
+Inputs must be finalized, subsequently unmodified, semantically valid complete
+DAGs with byte-identical references and the same sample-identity universe.
+Different topologies on the same taxa are supported. Conflicting genomes for
+one named sample, differing/partial sample universes, nonfinite weights, and
+canonicalization that creates self-edges or cycles are rejected explicitly.
+The reference tool checks reference/sample compatibility around its actual
+larch2 merge implementation. It does not silently rename conflicting samples
+to their sequences. larch2's canonicalization can itself produce invalid unary
+self-edges/cycles; that behavior is not treated as a valid-output oracle.
+Fragment/forest union and degenerate unary-history normalization are not implemented.
+
+An unsuccessful `add` poisons the merge owner: destruction is safe, but later
+additions/snapshots fail. There is no rollback promise. A snapshot requires a
+fresh output graph; failed snapshots can be destroyed and retried into a new
+graph without poisoning the merger. Source occurrence counts are the retained
+merge provenance, not complete original protobuf records. Chromosome strings,
+ambiguity alternatives, annotations and original IDs remain in imported source
+graphs; the merged snapshot is a compatibility projection, not an archive.
+
+Merging checks alternative incoming genomes and canonical leaf/clade sets
+without the optional dense validator. Exact sorted member sets use
+O(sum of represented descendant memberships) storage, which can still be
+quadratic for caterpillar trees. They are not a general solution to extreme-scale
+leaf-set representation. `--validate` remains optional on snapshots and retains
+its documented dense-workspace cost.
 
 ## Resource and timing metrics
 
@@ -113,6 +196,12 @@ stdout and sends metrics to stderr. Complete load time includes opening,
 decompression/spooling, planning, materialization, structural checks, and
 compact-genome reconstruction. Optional exact semantic checks and dumping are
 timed separately or excluded from load time.
+
+Merge mode additionally reports input load, canonicalization/add, snapshot and
+complete `total_seconds`. `--snapshot-each` includes its extra materializations
+in snapshot and total time. `workers_used` is the maximum actual input decoder
+count; `merge_workers_used` is currently one. Inputs are loaded/added/destroyed
+in sequence; the final snapshot coexists with its merger.
 
 `owned_peak_bytes` covers requested backing/scratch storage, allocation
 headers, CDRA metadata and claimed capacity, explicit worker stacks, and zlib
@@ -128,6 +217,14 @@ compact-genome copying; it is not a hardware memory-traffic measurement.
 and its allocator/container overhead, while owned peak also includes other
 resources. Linux `peak_rss_kib` observes the complete process.
 
+In merge mode, backing/index/virtual fields describe the live merger plus final
+snapshot; `merge_owner_*` fields isolate retained merge storage. Virtual peak
+also includes source/intermediate snapshot overlap: CDRA may reserve 8 GiB
+concurrently, or 12 GiB with `--snapshot-each`, without those bytes being RSS.
+Genome counters distinguish logical entries from copied entries, persistent
+branches, index capacity and reuse. `source_genome_logical_entries` counts all
+input versions, while final logical entries describe the snapshot.
+
 ## Differential checks and benchmarks
 
 ```sh
@@ -139,6 +236,12 @@ python3 tools/benchmark_loaders.py \
   --ogi build/ogi-phylo --larch2 build/ogi_phylo_larch2_reference \
   --format native --storage chain,cdra --workers 1,4 \
   --rounds 5 --output results/run.tsv input.pb
+
+python3 tools/benchmark_merge.py \
+  --ogi build/ogi-phylo --larch2 build/ogi_phylo_larch2_reference \
+  --operation merge --format native --storage chain,cdra \
+  --genomes copied,shared --workers 1,4 --rounds 3 \
+  --output results/merge-run.tsv a.pb b.pb
 ```
 
 For UShER add `--reference reference.fa`. The output parent directory must
@@ -172,3 +275,10 @@ python3 tools/generate_workloads.py --format usher --leaves 20000 \
 The generator writes expected-count/hash metadata and a reference FASTA
 sidecar. These synthetic inputs complement real fixtures; they do not establish
 performance on datasets larger than RAM.
+
+The generator also accepts native `--workload inheritance|repeated|alternatives|overlap`,
+`--inherited-sites N` and topology/weight `--variant 0|1|2`. These add cumulative
+changes, recurrent positions/reversions, long unchanged inheritance and
+compatible quartet alternatives. Use the merge harness's `--operation load`
+with one input to isolate genome representation. It retains all reported
+metrics, flushed raw observations and a source/input/build identity manifest.

@@ -1,0 +1,265 @@
+#include <ogi_phylo/genome.hpp>
+
+namespace ogi_phylo {
+namespace {
+constexpr uint64_t leaf_tag = uint64_t{1} << 63;
+uint64_t mix(uint64_t value) noexcept {
+  value ^= value >> 30; value *= 0xbf58476d1ce4e5b9ULL;
+  value ^= value >> 27; value *= 0x94d049bb133111ebULL;
+  return value ^ (value >> 31);
+}
+bool leaf(uint64_t value) noexcept { return value & leaf_tag; }
+uint64_t make_leaf(uint32_t position, uint8_t base) noexcept {
+  return leaf_tag | (uint64_t(position) << 2) | base;
+}
+uint32_t leaf_position(uint64_t value) noexcept { return uint32_t((value & ~leaf_tag) >> 2); }
+uint8_t leaf_base(uint64_t value) noexcept { return uint8_t(value & 3); }
+uint8_t highest_bit(uint32_t value) noexcept { return uint8_t(31 - __builtin_clz(value)); }
+}
+
+bool genome_store::initialize(memory_budget& memory, storage_pool& pool,
+                              genome_mode mode, error& err, bool force_hash_collisions) noexcept {
+  if (memory_) return fail(err, errc::invalid_graph, 0, "genome store initialized twice");
+  memory_ = &memory; mode_ = mode; force_collisions_ = force_hash_collisions;
+  index_ = buffer<uint64_t>{memory};
+  return entries_.initialize(pool, memory, err) && nodes_.initialize(pool, memory, err);
+}
+uint32_t genome_store::representative(uint64_t id) const noexcept {
+  return leaf(id) ? leaf_position(id) : nodes_[id - 1].representative;
+}
+uint64_t genome_store::count(uint64_t id) const noexcept {
+  return !id ? 0 : leaf(id) ? 1 : nodes_[id - 1].count;
+}
+uint64_t genome_store::root_fingerprint(uint64_t id) const noexcept {
+  return !id ? 0 : leaf(id) ? mix(id) : nodes_[id - 1].fingerprint;
+}
+bool genome_store::valid(genome_handle handle) const noexcept {
+  if (!memory_) return false;
+  if (!handle.id) return !handle.count;
+  if (mode_ == genome_mode::copied)
+    return handle.id - 1 <= entries_.size() && handle.count &&
+      handle.count <= entries_.size() - (handle.id - 1);
+  if (leaf(handle.id))
+    return handle.count == 1 && leaf_position(handle.id) &&
+      leaf_position(handle.id) <= uint32_t(__INT32_MAX__) &&
+      !(handle.id & ~(leaf_tag | ((uint64_t{1} << 33) - 1)));
+  return handle.id <= nodes_.size() && handle.count == nodes_[handle.id - 1].count;
+}
+uint64_t genome_store::key_hash(uint64_t left, uint64_t right) const noexcept {
+  return force_collisions_ ? 0 : mix(left) ^ mix(right + 0x9e3779b97f4a7c15ULL);
+}
+bool genome_store::grow_index(error& err) noexcept {
+  if (index_.size() > __SIZE_MAX__ / 2)
+    return fail(err, errc::overflow, 0, "genome interning index overflow");
+  const size_t capacity = index_.size() ? index_.size() * 2 : 64;
+  buffer<uint64_t> next{*memory_};
+  if (!next.resize(capacity, err)) return false;
+  for (uint64_t i = 0; i < nodes_.size(); ++i) {
+    const auto& node = nodes_[i];
+    size_t slot = size_t(key_hash(node.left, node.right)) & (capacity - 1);
+    while (next[slot]) slot = (slot + 1) & (capacity - 1);
+    next[slot] = i + 1;
+  }
+  index_ = static_cast<buffer<uint64_t>&&>(next);
+  return true;
+}
+bool genome_store::intern(uint64_t left, uint64_t right, uint64_t& out, error& err) noexcept {
+  if (!left || !right) { out = left ? left : right; return true; }
+  size_t slot = 0;
+  if (index_.size()) {
+    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
+    while (index_[slot]) {
+      const auto id = index_[slot]; const auto& existing = nodes_[id - 1];
+      if (existing.left == left && existing.right == right) {
+        ++metrics_.intern_hits; out = id; return true;
+      }
+      slot = (slot + 1) & (index_.size() - 1);
+    }
+  }
+  if (!index_.size() || nodes_.size() + 1 > index_.size() - index_.size() / 4) {
+    if (!grow_index(err)) return false;
+    slot = size_t(key_hash(left, right)) & (index_.size() - 1);
+    while (index_[slot]) slot = (slot + 1) & (index_.size() - 1);
+  }
+  const auto position = representative(left);
+  const auto differing = position ^ representative(right);
+  if (!differing || count(left) + count(right) > uint64_t(__INT32_MAX__))
+    return fail(err, errc::invalid_graph, 0, "invalid genome trie branch");
+  const trie_node node{left, right, root_fingerprint(left) ^ root_fingerprint(right),
+                       position, uint32_t(count(left) + count(right)), highest_bit(differing)};
+  uint64_t index{};
+  if (!nodes_.push(node, index, err)) return false;
+  out = index + 1; index_[slot] = out;
+  return true;
+}
+bool genome_store::update_root(uint64_t root, uint32_t position, uint8_t base,
+                               bool erase, uint64_t& out, error& err) noexcept {
+  if (!root) { out = erase ? 0 : make_leaf(position, base); return true; }
+  const auto existing_position = representative(root);
+  const auto differing = position ^ existing_position;
+  if (leaf(root)) {
+    if (!differing) { out = erase ? 0 : make_leaf(position, base); return true; }
+    if (erase) { out = root; return true; }
+    const auto bit = highest_bit(differing);
+    const auto added = make_leaf(position, base);
+    return (position >> bit) & 1 ? intern(root, added, out, err) : intern(added, root, out, err);
+  }
+  // Copy only the small branch descriptor; appending a path can grow the
+  // chunk-directory, although the nodes themselves have stable addresses.
+  const auto node = nodes_[root - 1];
+  if (differing && highest_bit(differing) > node.split) {
+    if (erase) { out = root; return true; }
+    const auto bit = highest_bit(differing);
+    const auto added = make_leaf(position, base);
+    return (position >> bit) & 1 ? intern(root, added, out, err) : intern(added, root, out, err);
+  }
+  const bool right = (position >> node.split) & 1;
+  const auto previous = right ? node.right : node.left;
+  uint64_t replacement{};
+  if (!update_root(previous, position, base, erase, replacement, err)) return false;
+  if (replacement == previous) { out = root; return true; }
+  return right ? intern(node.left, replacement, out, err) : intern(replacement, node.right, out, err);
+}
+bool genome_store::update(genome_handle parent, int32_t position, int32_t base,
+                          int32_t reference_base, genome_handle& out, error& err) noexcept {
+  if (!valid(parent) || position <= 0 || base < 0 || base > 3 || reference_base < 0 || reference_base > 3)
+    return fail(err, errc::invalid_graph, 0, "invalid genome handle or mutation");
+  ++metrics_.updates;
+  if (mode_ == genome_mode::shared) {
+    uint64_t root{};
+    if (!update_root(parent.id, uint32_t(position), uint8_t(base), base == reference_base, root, err)) return false;
+    if (root == parent.id) ++metrics_.unchanged_updates;
+    out = {root, count(root)};
+    return true;
+  }
+  const uint64_t begin = parent.id ? parent.id - 1 : 0;
+  uint64_t lo = 0, hi = parent.count;
+  while (lo < hi) {
+    const auto mid = lo + (hi - lo) / 2;
+    if (entries_[begin + mid].position < position) lo = mid + 1; else hi = mid;
+  }
+  const bool present = lo < parent.count && entries_[begin + lo].position == position;
+  const bool erase = base == reference_base;
+  if ((erase && !present) || (present && !erase && entries_[begin + lo].base == base)) {
+    ++metrics_.unchanged_updates; out = parent; return true;
+  }
+  buffer<genome_entry> scratch{*memory_};
+  if (!materialize(parent, scratch, err)) return false;
+  if (erase) {
+    for (size_t i = size_t(lo) + 1; i < scratch.size(); ++i) scratch[i - 1] = scratch[i];
+    scratch.pop();
+  } else if (present) scratch[size_t(lo)].base = base;
+  else {
+    const auto previous = scratch.size();
+    if (!scratch.push({position, base}, err)) return false;
+    for (size_t i = previous; i > size_t(lo); --i) scratch[i] = scratch[i - 1];
+    scratch[size_t(lo)] = {position, base};
+  }
+  return from_entries(scratch.data(), scratch.size(), out, err);
+}
+bool genome_store::build(const genome_entry* entries, size_t size, uint64_t& out, error& err) noexcept {
+  if (!size) { out = 0; return true; }
+  if (size == 1) { out = make_leaf(uint32_t(entries[0].position), uint8_t(entries[0].base)); return true; }
+  const auto bit = highest_bit(uint32_t(entries[0].position) ^ uint32_t(entries[size - 1].position));
+  size_t lo = 0, hi = size;
+  while (lo < hi) {
+    const auto mid = lo + (hi - lo) / 2;
+    if ((uint32_t(entries[mid].position) >> bit) & 1) hi = mid; else lo = mid + 1;
+  }
+  uint64_t left{}, right{};
+  return build(entries, lo, left, err) && build(entries + lo, size - lo, right, err) && intern(left, right, out, err);
+}
+bool genome_store::from_entries(const genome_entry* entries, size_t size,
+                                genome_handle& out, error& err) noexcept {
+  if (!memory_ || (size && !entries) || size > size_t(__INT32_MAX__))
+    return fail(err, errc::invalid_graph, 0, "invalid genome entries");
+  for (size_t i = 0; i < size; ++i)
+    if (entries[i].position <= 0 || entries[i].base < 0 || entries[i].base > 3 ||
+        (i && entries[i - 1].position >= entries[i].position))
+      return fail(err, errc::invalid_graph, i, "genome entries must have sorted unique positive positions and valid bases");
+  if (!size) { out = {}; return true; }
+  if (mode_ == genome_mode::shared) {
+    uint64_t root{};
+    if (!build(entries, size, root, err)) return false;
+    out = {root, size}; return true;
+  }
+  const uint64_t first = entries_.size();
+  for (size_t i = 0; i < size; ++i) {
+    uint64_t index{};
+    if (!entries_.push(entries[i], index, err)) return false;
+  }
+  memory_->note_copy(size * sizeof(genome_entry));
+  out = {first + 1, size};
+  return true;
+}
+bool genome_store::import_root(const genome_store& source, uint64_t root,
+                               uint64_t& out, error& err) noexcept {
+  if (!root || leaf(root)) { out = root; return true; }
+  const auto node = source.nodes_[root - 1];
+  uint64_t left{}, right{};
+  return import_root(source, node.left, left, err) && import_root(source, node.right, right, err) && intern(left, right, out, err);
+}
+bool genome_store::import_from(const genome_store& source, genome_handle handle,
+                          genome_handle& out, error& err) noexcept {
+  if (!memory_ || !source.valid(handle)) return fail(err, errc::invalid_graph, 0, "invalid imported genome handle");
+  if (this == &source) { out = handle; return true; }
+  if (mode_ == genome_mode::shared && source.mode_ == genome_mode::shared) {
+    uint64_t root{};
+    if (!import_root(source, handle.id, root, err)) return false;
+    out = {root, handle.count}; return true;
+  }
+  buffer<genome_entry> scratch{*memory_};
+  if (!source.materialize(handle, scratch, err)) return false;
+  return from_entries(scratch.data(), scratch.size(), out, err);
+}
+genome_cursor genome_store::begin(genome_handle handle) const noexcept {
+  genome_cursor cursor{};
+  if (!valid(handle) || !handle.id) return cursor;
+  if (mode_ == genome_mode::copied) {
+    cursor.copied_index = handle.id - 1;
+    cursor.copied_end = cursor.copied_index + handle.count;
+  } else cursor.pending[cursor.pending_count++] = handle.id;
+  return cursor;
+}
+bool genome_store::next(genome_cursor& cursor, genome_entry& out) const noexcept {
+  if (mode_ == genome_mode::copied) {
+    if (cursor.copied_index == cursor.copied_end) return false;
+    out = entries_[cursor.copied_index++]; return true;
+  }
+  while (cursor.pending_count) {
+    const auto root = cursor.pending[--cursor.pending_count];
+    if (leaf(root)) { out = {int32_t(leaf_position(root)), int32_t(leaf_base(root))}; return true; }
+    const auto& node = nodes_[root - 1];
+    cursor.pending[cursor.pending_count++] = node.right;
+    cursor.pending[cursor.pending_count++] = node.left;
+  }
+  return false;
+}
+bool genome_store::materialize(genome_handle handle, buffer<genome_entry>& out, error& err) const noexcept {
+  if (!valid(handle) || handle.count > __SIZE_MAX__)
+    return fail(err, errc::invalid_graph, 0, "invalid materialized genome handle");
+  if (!out.resize(size_t(handle.count), err)) return false;
+  auto cursor = begin(handle); genome_entry entry{}; size_t index = 0;
+  while (next(cursor, entry)) out[index++] = entry;
+  memory_->note_copy(handle.count * sizeof(genome_entry));
+  return true;
+}
+bool genome_store::exact_equal(genome_handle left, genome_handle right) const noexcept {
+  if (!valid(left) || !valid(right) || left.count != right.count) return false;
+  if (left.id == right.id) return true;
+  if (mode_ == genome_mode::shared) return false; // Canonical, exactly interned trie roots.
+  auto a = begin(left), b = begin(right); genome_entry av{}, bv{};
+  while (next(a, av)) {
+    if (!next(b, bv) || av.position != bv.position || av.base != bv.base) return false;
+  }
+  return !next(b, bv);
+}
+uint64_t genome_store::fingerprint(genome_handle handle) const noexcept {
+  if (!valid(handle)) return 0;
+  if (mode_ == genome_mode::shared) return root_fingerprint(handle.id);
+  uint64_t hash = 0; auto cursor = begin(handle); genome_entry value{};
+  while (next(cursor, value)) hash ^= mix(make_leaf(uint32_t(value.position), uint8_t(value.base)));
+  return hash;
+}
+
+}  // namespace ogi_phylo

@@ -117,12 +117,14 @@ void successful(storage_backend backend) {
     // exactly one edge, so the expanded graph represents one tree.
     for (uint64_t i = 0; i < g.nodes[0].outgoing_count; ++i)
       CHECK(g.edges[g.outgoing[g.nodes[0].outgoing_begin + i]].clade == i);
-    CHECK(g.nodes[0].genome_count == 1);
+    CHECK(g.nodes[0].genome.count == 1);
     const uint64_t condensed_nodes[] = {2, 4, 5};
     for (uint64_t i : condensed_nodes) {
-      CHECK(g.nodes[i].genome_count == 2);
-      CHECK(g.genomes[g.nodes[i].genome_begin].position == 2);
-      CHECK(g.genomes[g.nodes[i].genome_begin + 1].position == 4);
+      CHECK(g.nodes[i].genome.count == 2);
+      auto cursor = g.genome_storage.begin(g.nodes[i].genome);
+      genome_entry value{};
+      CHECK(g.genome_storage.next(cursor, value) && value.position == 2);
+      CHECK(g.genome_storage.next(cursor, value) && value.position == 4);
     }
   }
   CHECK(memory.current() == 0);

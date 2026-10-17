@@ -3,7 +3,8 @@
 Status: first campaign complete (sections 1 and 2), including verification and
 initial measurements. See [README.md](README.md) for usage and contracts, and
 [RESULTS.md](RESULTS.md) for evidence, limitations, and the remaining frontier.
-Sections 3–5 remain planned, not implemented.
+The next campaign is in progress on section 3: shared inherited genomes and
+appendable merge-owned MADAG/MergeDAG storage. Sections 4–5 remain planned.
 
 Date: 2026-10-17.
 
@@ -148,6 +149,22 @@ support planned/limited importer resources, and report complete load time and
 peak memory against larch2 on the same inputs.
 
 ## 3. Develop useful MADAG and MergeDAG storage
+
+Current campaign: retain copied genomes as a comparison mode, add a shared
+immutable genome handle/cursor contract, and build incremental merge ownership
+separately from imported fixed-size tables. Split genome storage, merge storage,
+and independent larch2 merge/workload checks across subagents; integrate and
+verify them together. Include inherited-mutation, repeated-genome, alternative,
+reversion, collision, lifetime, budget and growth cases before drawing conclusions.
+
+Whole-input merging initially requires identical complete sample universes.
+The reference's differing-universe union can emit unequal leaf sets in root
+alternatives, so reject that case explicitly instead of claiming valid MADAG
+union. Different topologies/edge sets on the same taxa are supported. Keep
+fragment/forest union, general deletion, dagbin and shared lock-free allocation
+outside this campaign. An unsuccessful merge addition poisons its owner;
+destruction remains safe, but snapshots/additions then fail rather than expose
+a partially accepted input. Snapshots own their data and do not borrow sources.
 
 Build stable node/edge handles, chunk traversal, append/growth, and explicit
 reclamation around real graph operations. Separate immutable loaded payloads

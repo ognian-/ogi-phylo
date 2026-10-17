@@ -1,5 +1,6 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
+#include <ogi_phylo/merge.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -17,9 +18,12 @@ bool number(const char* input, uint64_t& result) {
 }
 void usage(FILE* destination) {
   fprintf(destination,
-    "usage: ogi-phylo --format native|usher [options] INPUT\n"
+    "usage: ogi-phylo --format native|usher [options] INPUT [INPUT ... with --merge]\n"
     "  --reference PATH       UShER reference, raw sequence or one-record FASTA\n"
     "  --storage chain|cdra   planned backing storage (default chain)\n"
+    "  --genomes copied|shared  genome representation (default shared)\n"
+    "  --merge                incrementally merge all positional inputs\n"
+    "  --snapshot-each        also materialize after each addition\n"
     "  --workers N            requested coarse decoding workers (1..64)\n"
     "  --memory-bytes N       owned-storage budget, not an RSS cap (default 512 MiB)\n"
     "  --max-input-bytes N    encoded and decoded input cap (default 1 TiB)\n"
@@ -47,11 +51,132 @@ bool read_reference(byte_view input, buffer<uint8_t>& output, error& err) {
   if (output.empty()) return fail(err, errc::malformed, 0, "empty reference sequence");
   return true;
 }
+
+int run_merge(char* const* paths, int count, const char* format, const char* reference_path,
+              const load_options& options, const input_limits& limits,
+              memory_budget& memory, bool dump, bool validate, bool snapshot_each) {
+  error err{};
+  auto failed = [&] {
+    fprintf(stderr, "ogi-phylo: %s (code %u, offset %llu)\n", err.message, unsigned(err.code), (unsigned long long)err.offset);
+    return 1;
+  };
+  const auto start = clock_ns();
+  buffer<uint8_t> reference{memory};
+  uint64_t load_ns = 0, snapshot_ns = 0, input_ns = 0;
+  if (reference_path) {
+    input_source source;
+    if (!source.open(reference_path, limits, memory, err) || !read_reference(source.view(), reference, err)) return failed();
+  }
+  load_ns += clock_ns() - start;
+  input_ns = load_ns;
+  merge_dag merged;
+  if (!merged.initialize(options, err)) return failed();
+  uint64_t virtual_peak = merged.metrics.virtual_bytes;
+  uint64_t source_bytes = 0, decoded_bytes = 0, spool_bytes = 0, codec_peak = 0, mapped_peak = 0;
+  uint64_t scan_ns = 0, materialize_ns = 0, structural_ns = 0, genome_ns = 0;
+  uint64_t payload_copies = 0, logical_entries = 0, input_nodes = 0, input_edges = 0;
+  uint32_t workers_used = 1;
+  for (int index = 0; index < count; ++index) {
+    // Every source can be destroyed after add. The merge owns all canonical
+    // payloads and never keeps views into this map or graph.
+    input_source source;
+    graph input;
+    auto stage = clock_ns();
+    if (!source.open(paths[index], limits, memory, err)) return failed();
+    input_ns += clock_ns() - stage;
+    const bool loaded = !strcmp(format, "native") ? load_native(source.view(), options, input, err) :
+      load_usher(source.view(), {reference.data(), reference.size(), 0}, options, input, err);
+    if (!loaded || !finalize_graph(input, options, err)) return failed();
+    const auto source_virtual = input.metrics.virtual_bytes + merged.metrics.virtual_bytes;
+    if (source_virtual > virtual_peak) virtual_peak = source_virtual;
+    load_ns += clock_ns() - stage;
+    scan_ns += input.metrics.scan_ns; materialize_ns += input.metrics.materialize_ns;
+    structural_ns += input.metrics.validation_ns; genome_ns += input.metrics.genome_ns;
+    payload_copies += input.metrics.copied_bytes;
+    input_nodes += input.nodes.size(); input_edges += input.edges.size();
+    if (input.metrics.workers_used > workers_used) workers_used = input.metrics.workers_used;
+    for (uint64_t i = 0; i < input.nodes.size(); ++i) logical_entries += input.nodes[i].genome.count;
+    source_bytes += source.metrics().source_bytes; decoded_bytes += source.metrics().decoded_bytes;
+    spool_bytes += source.metrics().spool_bytes;
+    if (source.metrics().codec_peak_bytes > codec_peak) codec_peak = source.metrics().codec_peak_bytes;
+    if (source.metrics().mapped_bytes > mapped_peak) mapped_peak = source.metrics().mapped_bytes;
+    if (!merged.add(input, err)) return failed();
+    if (snapshot_each) {
+      graph interim;
+      stage = clock_ns();
+      if (!merged.snapshot(interim, options, err)) return failed();
+      const auto concurrent_virtual = input.metrics.virtual_bytes + merged.metrics.virtual_bytes + interim.metrics.virtual_bytes;
+      if (concurrent_virtual > virtual_peak) virtual_peak = concurrent_virtual;
+      snapshot_ns += clock_ns() - stage;
+    }
+  }
+  graph result;
+  const auto stage = clock_ns();
+  if (!merged.snapshot(result, options, err)) return failed();
+  const auto final_virtual = merged.metrics.virtual_bytes + result.metrics.virtual_bytes;
+  if (final_virtual > virtual_peak) virtual_peak = final_virtual;
+  snapshot_ns += clock_ns() - stage;
+  const auto done = clock_ns();
+  if (validate && !validate_semantics(result, options, err)) return failed();
+  const auto validated = clock_ns();
+  uint64_t result_logical_entries = 0;
+  for (uint64_t i = 0; i < result.nodes.size(); ++i) result_logical_entries += result.nodes[i].genome.count;
+  rusage usage_metrics{};
+  if (getrusage(RUSAGE_SELF, &usage_metrics)) { fail(err, errc::io, 0, "getrusage failed"); return failed(); }
+  FILE* report = dump ? stderr : stdout;
+  fprintf(report, "metric\tvalue\noperation\tmerge\nformat\t%s\nstorage\t%s\ngenomes\t%s\n"
+      "workers_requested\t%u\nworkers_used\t%u\ninputs\t%d\nload_seconds\t%.9f\nmerge_seconds\t%.9f\n"
+      "snapshot_seconds\t%.9f\ntotal_seconds\t%.9f\nsemantic_validation_seconds\t%.9f\n"
+      "input_seconds\t%.9f\nscan_seconds\t%.9f\nmaterialize_seconds\t%.9f\nstructural_validation_seconds\t%.9f\ngenome_seconds\t%.9f\n"
+      "nodes\t%llu\nedges\t%llu\nsource_nodes\t%llu\nsource_edges\t%llu\n"
+      "owned_peak_bytes\t%llu\nowned_live_bytes\t%llu\nallocation_count\t%llu\n"
+      "planned_bytes\t%llu\nreserved_bytes\t%llu\nmetadata_bytes\t%llu\nvirtual_arena_bytes\t%llu\nindex_bytes\t%llu\n"
+      "duplicate_nodes\t%llu\nduplicate_edges\t%llu\nunique_strings\t%llu\nunique_genomes\t%llu\n"
+      "unique_leaf_sets\t%llu\nunique_partitions\t%llu\ngenome_logical_entries\t%llu\ngenome_trie_nodes\t%llu\n"
+      "genome_stored_entries\t%llu\ngenome_sharing_hits\t%llu\n"
+      "string_payload_copied_bytes\t%llu\ntracked_copy_bytes\t%llu\nsource_bytes\t%llu\ndecoded_bytes\t%llu\nspool_bytes\t%llu\n"
+      "codec_peak_bytes\t%llu\nmapped_input_bytes\t%llu\npeak_rss_kib\t%ld\nsemantic_validation\t%s\n",
+      format, options.storage == storage_backend::chain ? "chain" : "cdra",
+      options.genomes == genome_mode::shared ? "shared" : "copied", options.workers, workers_used, count,
+      double(load_ns)/1e9, double(merged.metrics.add_ns)/1e9, double(snapshot_ns)/1e9, double(done-start)/1e9,
+      double(validated-done)/1e9, double(input_ns)/1e9, double(scan_ns)/1e9, double(materialize_ns)/1e9,
+      double(structural_ns)/1e9, double(genome_ns)/1e9,
+      (unsigned long long)result.nodes.size(), (unsigned long long)result.edges.size(),
+      (unsigned long long)input_nodes, (unsigned long long)input_edges,
+      (unsigned long long)memory.peak(), (unsigned long long)memory.current(), (unsigned long long)memory.allocation_count(),
+      (unsigned long long)(merged.metrics.planned_bytes + result.metrics.planned_bytes),
+      (unsigned long long)(merged.metrics.reserved_bytes + result.metrics.reserved_bytes),
+      (unsigned long long)(merged.metrics.metadata_bytes + result.metrics.metadata_bytes), (unsigned long long)final_virtual,
+      (unsigned long long)(merged.metrics.index_bytes + result.genome_storage.index_bytes()),
+      (unsigned long long)merged.metrics.duplicate_nodes, (unsigned long long)merged.metrics.duplicate_edges,
+      (unsigned long long)merged.metrics.unique_strings, (unsigned long long)merged.metrics.unique_genomes,
+      (unsigned long long)merged.metrics.unique_leaf_sets, (unsigned long long)merged.metrics.unique_partitions,
+      (unsigned long long)result_logical_entries,
+      (unsigned long long)(merged.metrics.stored_genome_nodes + result.genome_storage.stored_nodes()),
+      (unsigned long long)(merged.metrics.stored_genome_entries + result.genome_storage.stored_entries()),
+      (unsigned long long)(merged.metrics.sharing_hits + result.genome_storage.sharing_hits()),
+      (unsigned long long)payload_copies, (unsigned long long)(payload_copies + memory.tracked_copy_bytes()),
+      (unsigned long long)source_bytes, (unsigned long long)decoded_bytes, (unsigned long long)spool_bytes,
+      (unsigned long long)codec_peak, (unsigned long long)mapped_peak, usage_metrics.ru_maxrss,
+      validate ? "pass" : "not_requested");
+  fprintf(report, "merge_owner_planned_bytes\t%llu\nmerge_owner_reserved_bytes\t%llu\n"
+      "merge_owner_metadata_bytes\t%llu\nmerge_owner_virtual_arena_bytes\t%llu\nmerge_owner_index_bytes\t%llu\n"
+      "virtual_arena_peak_bytes\t%llu\nmerge_workers_used\t1\nsource_genome_logical_entries\t%llu\n"
+      "merge_owner_nodes\t%llu\nmerge_owner_edges\t%llu\nmerge_owner_genome_trie_nodes\t%llu\nmerge_owner_genome_stored_entries\t%llu\n",
+      (unsigned long long)merged.metrics.planned_bytes, (unsigned long long)merged.metrics.reserved_bytes,
+      (unsigned long long)merged.metrics.metadata_bytes, (unsigned long long)merged.metrics.virtual_bytes,
+      (unsigned long long)merged.metrics.index_bytes, (unsigned long long)virtual_peak,
+      (unsigned long long)logical_entries, (unsigned long long)merged.node_count(), (unsigned long long)merged.edge_count(),
+      (unsigned long long)merged.metrics.stored_genome_nodes, (unsigned long long)merged.metrics.stored_genome_entries);
+  if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
+  return ferror(report) ? 1 : 0;
+}
 }
 
 int main(int argc, char** argv) {
-  const char* format = nullptr; const char* path = nullptr; const char* reference_path = nullptr;
-  bool dump = false, validate = false;
+  const char* format = nullptr; const char* reference_path = nullptr;
+  bool dump = false, validate = false, merge = false, snapshot_each = false;
+  int path_count = 0;
   uint64_t memory_limit = uint64_t{512} << 20;
   load_options options{}; input_limits input_options{};
   for (int i = 1; i < argc; ++i) {
@@ -59,12 +184,21 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--help")) { usage(stdout); return 0; }
     if (!strcmp(arg, "--dump")) { dump = true; continue; }
     if (!strcmp(arg, "--validate")) { validate = true; continue; }
+    if (!strcmp(arg, "--merge")) { merge = true; continue; }
+    if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
     if (!strcmp(arg, "--format") && i + 1 < argc) { format = argv[++i]; continue; }
     if (!strcmp(arg, "--reference") && i + 1 < argc) { reference_path = argv[++i]; continue; }
     if (!strcmp(arg, "--storage") && i + 1 < argc) {
       auto* value = argv[++i];
       if (!strcmp(value, "chain")) options.storage = storage_backend::chain;
       else if (!strcmp(value, "cdra")) options.storage = storage_backend::cdra;
+      else { usage(stderr); return 2; }
+      continue;
+    }
+    if (!strcmp(arg, "--genomes") && i + 1 < argc) {
+      auto* value = argv[++i];
+      if (!strcmp(value, "copied")) options.genomes = genome_mode::copied;
+      else if (!strcmp(value, "shared")) options.genomes = genome_mode::shared;
       else { usage(stderr); return 2; }
       continue;
     }
@@ -82,13 +216,18 @@ int main(int argc, char** argv) {
       else { usage(stderr); return 2; }
       continue;
     }
-    if (!path && (arg[0] != '-' || !strcmp(arg, "-"))) path = arg;
+    // Collect paths in already-consumed argv slots; strings are untouched and
+    // argument parsing needs no unbudgeted allocation.
+    if (arg[0] != '-' || !strcmp(arg, "-")) argv[path_count++] = argv[i];
     else { usage(stderr); return 2; }
   }
-  if (!path || !format || (strcmp(format, "native") && strcmp(format, "usher")) ||
+  if (!path_count || (!merge && path_count != 1) || (snapshot_each && !merge) || !format ||
+      (strcmp(format, "native") && strcmp(format, "usher")) ||
       (!strcmp(format, "usher") && !reference_path)) { usage(stderr); return 2; }
 
   memory_budget memory{memory_limit}; options.memory = &memory;
+  if (merge) return run_merge(argv, path_count, format, reference_path, options, input_options, memory, dump, validate, snapshot_each);
+  const char* path = argv[0];
   error err{}; input_source input, reference_input; buffer<uint8_t> reference{memory};
   auto start = clock_ns();
   auto failed = [&] {
@@ -137,6 +276,18 @@ int main(int argc, char** argv) {
     (unsigned long long)input.metrics().decoded_bytes, (unsigned long long)input.metrics().spool_bytes,
     (unsigned long long)input.metrics().codec_peak_bytes, (unsigned long long)input.metrics().mapped_bytes,
     usage_metrics.ru_maxrss, validate ? "pass" : "not_requested");
+  uint64_t logical_entries = 0, parent_reuses = 0;
+  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+    const auto& n = g.nodes[i]; logical_entries += n.genome.count;
+    if (n.incoming_count && n.genome.count && n.genome.id ==
+        g.nodes[g.edges[g.incoming[n.incoming_begin]].parent].genome.id) ++parent_reuses;
+  }
+  fprintf(report, "genomes\t%s\ngenome_logical_entries\t%llu\ngenome_stored_entries\t%llu\n"
+      "genome_trie_nodes\t%llu\ngenome_index_bytes\t%llu\ngenome_sharing_hits\t%llu\ngenome_parent_reuses\t%llu\n",
+      options.genomes == genome_mode::shared ? "shared" : "copied",
+      (unsigned long long)logical_entries, (unsigned long long)g.genome_storage.stored_entries(),
+      (unsigned long long)g.genome_storage.stored_nodes(), (unsigned long long)g.genome_storage.index_bytes(),
+      (unsigned long long)g.genome_storage.sharing_hits(), (unsigned long long)parent_reuses);
   if (dump && !dump_graph(g, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }

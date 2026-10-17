@@ -51,9 +51,11 @@ void valid_alternatives() {
   CHECK(f.g.nodes[3].incoming_count == 2 && f.g.nodes[4].incoming_count == 2);
   CHECK(f.g.nodes[0].outgoing_count == 2);
   for (uint64_t i = 1; i < 5; ++i) {
-    CHECK(f.g.nodes[i].genome_count == 1);
-    CHECK(f.g.genomes[f.g.nodes[i].genome_begin].position == 1);
-    CHECK(f.g.genomes[f.g.nodes[i].genome_begin].base == 1);
+    CHECK(f.g.nodes[i].genome.count == 1);
+    auto cursor = f.g.genome_storage.begin(f.g.nodes[i].genome);
+    genome_entry value{};
+    CHECK(f.g.genome_storage.next(cursor, value));
+    CHECK(value.position == 1 && value.base == 1);
   }
 }
 
@@ -64,7 +66,7 @@ void independent_equal_genomes() {
   CHECK(finalize_graph(f.g, f.options, f.err));
   CHECK(validate_semantics(f.g, f.options, f.err));
   CHECK(f.g.outgoing[f.g.nodes[0].outgoing_begin] == 1);
-  CHECK(f.g.nodes[1].genome_count == 0 && f.g.nodes[2].genome_count == 0);
+  CHECK(f.g.nodes[1].genome.count == 0 && f.g.nodes[2].genome.count == 0);
 }
 
 void inconsistent_genomes() {

@@ -20,7 +20,7 @@ function(add_local_libogi)
 endfunction()
 add_local_libogi()
 
-add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp)
+add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/merge.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
 target_link_libraries(ogi_phylo PUBLIC ogi::core ogi_cdra_experiment Threads::Threads)
 if(OGI_PHYLO_SANITIZER STREQUAL "none")
@@ -52,6 +52,7 @@ if(NOT OGI_PHYLO_SANITIZER STREQUAL "none")
 endif()
 add_executable(ogi-phylo tools/ogi_phylo.cpp)
 target_link_libraries(ogi-phylo PRIVATE ogi_phylo)
+target_compile_options(ogi-phylo PRIVATE -Wformat=2 -Werror=format)
 add_executable(ogi_phylo_measure tools/measure_process.cpp)
 target_link_libraries(ogi_phylo_measure PRIVATE ogi::strict)
 
@@ -85,5 +86,9 @@ if(BUILD_TESTING)
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>"
       --larch2-source "${OGI_PHYLO_LARCH2_SOURCE}")
     set_tests_properties(test_campaign PROPERTIES TIMEOUT 180)
+    add_test(NAME test_merge_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_merge_campaign.py"
+      --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>"
+      --larch2-source "${OGI_PHYLO_LARCH2_SOURCE}")
+    set_tests_properties(test_merge_campaign PROPERTIES TIMEOUT 180)
   endif()
 endif()

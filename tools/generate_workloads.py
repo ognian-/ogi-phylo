@@ -7,6 +7,11 @@ internal edges carry none, keeping inherited compact-genome growth bounded.
 The native graph has sparse source IDs and an explicit UA-to-tree-root edge.
 UShER mutation lists follow the binary Newick tree's exact preorder.
 
+Additional native scenarios exercise shared inherited prefixes, recurrent
+mutations/reversions, repeated genomes, and quartet topology alternatives.
+`overlap --variant 0|1` produces compatible overlapping inputs with identical
+sample genomes but distinct quartet partitions; variant 2 includes both.
+
 The command creates OUTPUT, OUTPUT.json, and (for UShER) OUTPUT.reference.fa.
 Existing files are never overwritten. Gzip headers have a fixed timestamp.
 """
@@ -146,6 +151,110 @@ def write_usher(destination, leaves, reference, seed, metadata):
             destination.write(message(4, annotation))
 
 
+def write_campaign_native(destination, leaves, workload, reference, inherited_sites,
+                          variant, sample_offset):
+    """Return exact source counts; no library/importer code is reused here."""
+    edges, names = [], {}
+    next_node = 2  # UA 0, root 1.
+    genomes = {0: {}, 1: {}}
+
+    def identifier(value):
+        return 1_000_000_007 + (value + variant * 10_000_000) * 104_729
+
+    def add(parent, clade, child, changes=()):
+        # Generator states are immutable after insertion. Broad unchanged
+        # branches need not inflate generator RAM with repeated prefix copies.
+        state = dict(genomes[parent]) if changes else genomes[parent]
+        records = []
+        for position, allele in changes:
+            reference_base = position % 4
+            old = state.get(position, reference_base)
+            records.append(integer(1, position + 1) + integer(2, old) + message(3, varint(allele))
+                           + text(5, "chromosome_1"))
+            if allele == reference_base:
+                state.pop(position, None)
+            else:
+                state[position] = allele
+        if child in genomes and genomes[child] and genomes[child] != state:
+            raise ValueError("generator created inconsistent incoming genomes")
+        genomes[child] = state
+        # Variants differ in source identifiers and weights as well as topology.
+        # Exact merging must select minimum duplicate and synthesized-root weights.
+        weight = 3.0 - variant * 0.5 + (len(edges) % 3) * 0.25
+        encoded = (integer(1, 8_000_000_011 + len(edges) * 130_363)
+                   + integer(2, identifier(parent)) + integer(3, clade)
+                   + integer(4, identifier(child)))
+        encoded += b"".join(message(5, record) for record in records)
+        encoded += varint((6 << 3) | 5) + struct.pack("<f", weight)
+        edges.append((encoded, len(records)))
+
+    prefix = [(position, (position % 4 + 1) % 4) for position in range(inherited_sites)]
+    add(0, 0, 1, prefix)
+    if workload == "inheritance":
+        parent = 1
+        for leaf in range(leaves - 1):
+            side = next_node
+            next_node += 1
+            add(parent, 0, side)
+            names[side] = sample_name(sample_offset + leaf)
+            child = next_node
+            next_node += 1
+            position = inherited_sites + leaf % (len(reference) - inherited_sites)
+            old = genomes[parent].get(position, position % 4)
+            changes = [(position, (old + 1) % 4)]
+            if leaf % 5 == 0 and inherited_sites:
+                # Explicit repeated positions plus recurrent states and reversions.
+                final = (leaf // 5) % 4
+                changes += [(0, (final + 1) % 4), (0, final)]
+            add(parent, 1, child, changes)
+            if leaf == leaves - 2:
+                names[child] = sample_name(sample_offset + leaves - 1)
+            else:
+                parent = child
+    elif workload == "repeated":
+        ordinal_to_id = {0: 1}
+        for ordinal, first, end, parent, clade in nodes(leaves, "balanced"):
+            if ordinal:
+                current = next_node
+                next_node += 1
+                ordinal_to_id[ordinal] = current
+                add(ordinal_to_id[parent], clade, current)
+            if end - first == 1:
+                names[ordinal_to_id[ordinal]] = sample_name(sample_offset + first)
+    else:
+        partitions = (((0, 1), (2, 3)), ((0, 2), (1, 3)))
+        for first in range(0, leaves, 4):
+            leaf_ids = list(range(next_node, next_node + 4))
+            next_node += 4
+            for offset, leaf in enumerate(leaf_ids):
+                names[leaf] = sample_name(sample_offset + first + offset)
+            alternatives = (0, 1) if workload == "alternatives" or variant == 2 else (variant,)
+            for alternative in alternatives:
+                motif = next_node
+                next_node += 1
+                add(1, first // 4, motif)
+                for clade, pair in enumerate(partitions[alternative]):
+                    inner = next_node
+                    next_node += 1
+                    add(motif, clade, inner)
+                    for slot, offset in enumerate(pair):
+                        position = inherited_sites
+                        allele = (position % 4 + 1 + (sample_offset + first + offset) % 3) % 4
+                        add(inner, slot, leaf_ids[offset], [(position, allele)])
+    for encoded, _ in reversed(edges):  # Decoder must not depend on source order.
+        destination.write(message(1, encoded))
+    for node, name in sorted(names.items(), reverse=True):
+        destination.write(message(2, integer(1, identifier(node)) + text(2, name)))
+    destination.write(text(3, "synthetic-reference"))
+    destination.write(message(4, reference))
+    distinct_states = {id(state): state for state in genomes.values()}
+    return {"nodes_including_ua": len(genomes), "edges": len(edges),
+            "mutations": sum(count for _, count in edges),
+            "alleles": sum(count for _, count in edges), "samples": len(names),
+            "source_genome_entries": sum(len(state) for state in genomes.values()),
+            "distinct_source_genomes": len({tuple(sorted(state.items())) for state in distinct_states.values()})}
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -164,6 +273,10 @@ def main():
     parser.add_argument("--reference-bases", type=int, default=30_000)
     parser.add_argument("--seed", type=int, default=1979)
     parser.add_argument("--metadata", action="store_true", help="include sparse UShER annotations")
+    parser.add_argument("--workload", choices=("terminal", "inheritance", "repeated", "alternatives", "overlap"), default="terminal")
+    parser.add_argument("--inherited-sites", type=int, default=256)
+    parser.add_argument("--variant", type=int, choices=(0, 1, 2), default=0)
+    parser.add_argument("--sample-offset", type=int, default=0)
     args = parser.parse_args()
     if args.leaves < 2 or args.leaves > 100_000_000:
         parser.error("--leaves must be in 2..100000000")
@@ -175,6 +288,14 @@ def main():
         parser.error("UShER workloads use the balanced shape")
     if args.format == "native" and args.metadata:
         parser.error("--metadata is specific to UShER")
+    if args.workload != "terminal" and (args.format != "native" or args.shape != "balanced"):
+        parser.error("nonterminal workloads require native format and the default shape")
+    if args.workload in ("alternatives", "overlap") and args.leaves % 4:
+        parser.error("quartet scenarios require a multiple of four leaves")
+    if args.workload != "terminal" and (args.inherited_sites < 0 or args.inherited_sites >= args.reference_bases):
+        parser.error("--inherited-sites must be in 0..reference-bases-1")
+    if args.sample_offset < 0:
+        parser.error("--sample-offset must be nonnegative")
     metadata_path = Path(str(args.output) + ".json")
     reference_path = Path(str(args.output) + ".reference.fa") if args.format == "usher" else None
     targets = [args.output, metadata_path] + ([reference_path] if reference_path else [])
@@ -187,7 +308,11 @@ def main():
     with args.output.open("xb") as raw:
         destination = gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) if args.gzip else raw
         try:
-            if args.format == "native":
+            counts = None
+            if args.workload != "terminal":
+                counts = write_campaign_native(destination, args.leaves, args.workload, reference,
+                                               args.inherited_sites, args.variant, args.sample_offset)
+            elif args.format == "native":
                 write_native(destination, args.leaves, args.shape, reference, args.seed)
             else:
                 write_usher(destination, args.leaves, reference, args.seed, args.metadata)
@@ -213,6 +338,17 @@ def main():
         "reference_file": str(reference_path) if reference_path else None,
         "reference_file_sha256": sha256(reference_path) if reference_path else None,
     }
+    if counts is not None:
+        metadata.update(counts)
+        metadata.update(schema="ogi-phylo-synthetic-workload-v2", workload=args.workload,
+                        shape=("caterpillar" if args.workload == "inheritance" else
+                               "balanced" if args.workload == "repeated" else "quartet_fanout"),
+                        inherited_sites=args.inherited_sites, variant=args.variant,
+                        sample_offset=args.sample_offset,
+                        mutation_distribution=("inherited root prefix; cumulative lineage changes, repeated positions and reversions"
+                            if args.workload == "inheritance" else
+                            "inherited root prefix; unchanged branches" if args.workload == "repeated" else
+                            "inherited root prefix; quartet alternatives with consistent terminal genomes"))
     with metadata_path.open("x") as destination:
         json.dump(metadata, destination, indent=2, sort_keys=True)
         destination.write("\n")

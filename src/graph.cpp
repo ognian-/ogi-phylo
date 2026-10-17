@@ -68,7 +68,7 @@ bool graph::initialize(const graph_plan& requested, const load_options& options,
   if (!pool.initialize(*options.memory, options.storage, err)) return false;
   plan = requested;
   memory = options.memory;
-  genomes = buffer<genome_entry>{*options.memory};
+  if (!genome_storage.initialize(*options.memory, pool, options.genomes, err, options.force_hash_collisions)) return false;
   if (!nodes.initialize(plan.nodes, pool, err) || !edges.initialize(plan.edges, pool, err) ||
       !mutations.initialize(plan.mutations, pool, err) || !alleles.initialize(plan.alleles, pool, err) ||
       !strings.initialize(plan.strings, pool, err) || !samples.initialize(plan.samples, pool, err) ||
@@ -122,9 +122,7 @@ int reference_base(uint8_t ch) {
 }
 bool apply_edge(const graph& g, const edge& e, buffer<genome_entry>& genome, error& err) {
   const auto& parent = g.nodes[e.parent];
-  if (!genome.resize(size_t(parent.genome_count), err)) return false;
-  for (uint64_t i = 0; i < parent.genome_count; ++i) genome[size_t(i)] = g.genomes[size_t(parent.genome_begin + i)];
-  g.memory->note_copy(parent.genome_count * sizeof(genome_entry));
+  if (!g.genome_storage.materialize(parent.genome, genome, err)) return false;
   for (uint64_t j = 0; j < e.mutation_count; ++j) {
     const auto& mut = g.mutations[e.mutation_begin + j];
     if (mut.position <= 0 || uint64_t(mut.position) > g.reference_sequence.size || mut.parent < 0 || mut.parent > 3)
@@ -251,19 +249,38 @@ bool finalize_graph(graph& g, const load_options& options, error& err) noexcept 
   buffer<genome_entry> current{*options.memory};
   for (uint64_t i = 0; i < g.nodes.size(); ++i) {
     auto index = g.topological[i]; auto& n = g.nodes[index];
-    n.genome_begin = g.genomes.size(); n.genome_count = 0;
+    n.genome = {};
     if (index == g.root) continue;
-    if (!apply_edge(g, g.edges[g.incoming[n.incoming_begin]], current, err)) return false;
-    n.genome_count = current.size();
-    for (const auto& value : current) if (!g.genomes.push(value, err)) return false;
-    options.memory->note_copy(current.size() * sizeof(genome_entry));
+    const auto& e = g.edges[g.incoming[n.incoming_begin]];
+    if (g.genome_storage.mode() == genome_mode::copied) {
+      if (!apply_edge(g, e, current, err) ||
+          !g.genome_storage.from_entries(current.data(), current.size(), n.genome, err)) return false;
+    } else {
+      auto result = g.nodes[e.parent].genome;
+      for (uint64_t j = 0; j < e.mutation_count; ++j) {
+        const auto& m = g.mutations[e.mutation_begin + j];
+        auto ref = reference_base(g.strings[g.reference_sequence.offset + uint64_t(m.position - 1)]);
+        auto base = m.allele_count ? g.alleles[m.alleles_begin] : 0;
+        if (!g.genome_storage.update(result, m.position, base, ref, result, err)) return false;
+      }
+      n.genome = result;
+    }
   }
   g.metrics.genome_ns = clock_ns() - start;
+  g.metrics.planned_bytes = g.pool.metrics.planned_bytes;
+  g.metrics.reserved_bytes = g.pool.metrics.reserved_bytes;
+  g.metrics.metadata_bytes = g.pool.metrics.metadata_bytes;
   g.finalized = true;
   return true;
 }
 
-bool validate_semantics(const graph& g, const load_options& options, error& err) noexcept {
+bool materialize_genome(const graph& g, uint64_t node_id, buffer<genome_entry>& result, error& err) noexcept {
+  if (!g.finalized || node_id >= g.nodes.size())
+    return fail(err, errc::invalid_graph, node_id, "genome access requires a finalized node");
+  return g.genome_storage.materialize(g.nodes[node_id].genome, result, err);
+}
+
+bool validate_genome_consistency(const graph& g, const load_options& options, error& err) noexcept {
   if (!g.finalized) return fail(err, errc::invalid_graph, 0, "semantic validation requires a finalized graph");
   if (!options.memory) return fail(err, errc::resource_limit, 0, "missing validation budget");
   buffer<genome_entry> candidate{*options.memory};
@@ -271,12 +288,19 @@ bool validate_semantics(const graph& g, const load_options& options, error& err)
     const auto& e = g.edges[i];
     if (!apply_edge(g, e, candidate, err)) return false;
     const auto& child = g.nodes[e.child];
-    if (child.genome_count != candidate.size()) return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
-    for (uint64_t j = 0; j < child.genome_count; ++j) {
-      const auto& a = candidate[size_t(j)]; const auto& b = g.genomes[size_t(child.genome_begin + j)];
-      if (a.position != b.position || a.base != b.base) return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
+    if (child.genome.count != candidate.size()) return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
+    auto cursor = g.genome_storage.begin(child.genome);
+    genome_entry b{};
+    for (const auto& a : candidate) {
+      if (!g.genome_storage.next(cursor, b) || a.position != b.position || a.base != b.base)
+        return fail(err, errc::invalid_graph, i, "inconsistent genome across incoming edges");
     }
   }
+  return true;
+}
+
+bool validate_semantics(const graph& g, const load_options& options, error& err) noexcept {
+  if (!validate_genome_consistency(g, options, err)) return false;
   uint64_t leaf_count = 0;
   for (uint64_t i = 0; i < g.nodes.size(); ++i) if (g.nodes[i].kind == node_kind::leaf) ++leaf_count;
   uint64_t words = (leaf_count + 63) / 64, cells{};
@@ -365,8 +389,9 @@ bool dump_graph(const graph& g, int fd, error& err) noexcept {
       // Missing labels follow larch's explicit compact-genome string fallback.
       // A suffix distinguishes identical unlabeled sequences in native input.
       if (!write_all(fd, "3c", 2, err)) return false;
-      for (uint64_t j = 0; j < n.genome_count; ++j) {
-        const auto& v = g.genomes[size_t(n.genome_begin + j)];
+      auto genome_cursor = g.genome_storage.begin(n.genome);
+      genome_entry v{};
+      while (g.genome_storage.next(genome_cursor, v)) {
         char raw[64];
         int count = snprintf(raw, sizeof(raw), "%d%c,", v.position, "ACGT"[v.base]);
         for (int k = 0; k < count; ++k) {
@@ -377,23 +402,13 @@ bool dump_graph(const graph& g, int fd, error& err) noexcept {
       }
       if (!write_all(fd, "3e", 2, err)) return false;
       if (generated_names.size()) {
-        uint64_t hash = 14695981039346656037ULL;
-        for (uint64_t j = 0; j < n.genome_count; ++j) {
-          const auto& value = g.genomes[size_t(n.genome_begin + j)];
-          hash = (hash ^ uint32_t(value.position)) * 1099511628211ULL;
-          hash = (hash ^ uint32_t(value.base)) * 1099511628211ULL;
-        }
+        uint64_t hash = g.genome_storage.fingerprint(n.genome);
         auto index = size_t(hash) & (generated_names.size() - 1);
         for (;;) {
           auto& slot = generated_names[index];
           if (!slot.occupied) { slot = {i, 1, true}; break; }
           const auto& previous = g.nodes[slot.representative];
-          bool equal = previous.genome_count == n.genome_count;
-          for (uint64_t j = 0; equal && j < n.genome_count; ++j) {
-            const auto& a = g.genomes[size_t(previous.genome_begin + j)];
-            const auto& b = g.genomes[size_t(n.genome_begin + j)];
-            equal = a.position == b.position && a.base == b.base;
-          }
+          bool equal = g.genome_storage.exact_equal(previous.genome, n.genome);
           if (equal) {
             char suffix[64]; int count = snprintf(suffix, sizeof(suffix), "#%llu", (unsigned long long)slot.count++);
             static constexpr char hex[] = "0123456789abcdef";
@@ -408,10 +423,13 @@ bool dump_graph(const graph& g, int fd, error& err) noexcept {
       }
     }
     if (!write_all(fd, "\t", 1, err)) return false;
-    for (uint64_t j = 0; j < n.genome_count; ++j) {
-      const auto& v = g.genomes[size_t(n.genome_begin + j)];
-      length = snprintf(line, sizeof(line), "%s%d:%d", j ? "," : "", v.position, v.base);
+    auto genome_cursor = g.genome_storage.begin(n.genome);
+    genome_entry v{};
+    bool first_genome_entry = true;
+    while (g.genome_storage.next(genome_cursor, v)) {
+      length = snprintf(line, sizeof(line), "%s%d:%d", first_genome_entry ? "" : ",", v.position, v.base);
       if (!write_all(fd, line, size_t(length), err)) return false;
+      first_genome_entry = false;
     }
     if (!write_all(fd, "\n", 1, err)) return false;
   }
