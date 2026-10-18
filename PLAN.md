@@ -69,13 +69,17 @@ Campaign13 is complete from
 deterministic DAG tree sampling and explicitly planned parallel extraction/
 exact-validation batches. Independent metadata/profile and all 80 actual-byte
 proof audits pass.
-The next feature slice is fixed-topology Fitch reassignment/scoring with
-worker-private results. Index diagnostics remain a useful next measurement
+Fixed-topology Fitch reassignment/scoring with worker-private results is now
+delivered in campaign14. Index diagnostics remain a useful next measurement
 campaign, not a prerequisite or an abandoned direction.
-Campaign14 is active from `fc065d0`: bounded fixed-topology tree Fitch
-reassignment/scoring and planned parallel independent-tree jobs. Follow its
-complete acceptance record below, not setup alone. Full20B Fitch is not a gate
-for this first slice.
+Campaign14 is complete from `fc065d0`, measured at `908c4f7`: bounded
+fixed-topology tree Fitch reassignment/scoring and planned parallel independent-
+tree jobs. All six profiles, 64 actual-output Sankoff proofs, eight source
+embeddings and the different final auditor pass. Four real9,984 jobs complete
+in 7.65 / 7.70 s whole with four workers and chain/CDRA copied genomes.
+Full20B Fitch is neither measured nor a gate for this first slice. Next is a
+bounded scored-SPR candidate round with private workers and serial merge-back,
+not an unbounded optimizer or compulsory microtuning campaign.
 
 Date: 2026-10-18.
 
@@ -1680,7 +1684,7 @@ primitives are already libogi facilities; do not upstream duplicates or move
 phylogenetic policy into libogi. Promote a genuinely general operation after
 another real caller establishes its contract, not as a campaign13 prerequisite.
 
-### Active campaign14: bounded tree Fitch reassignment and parallel scoring
+### Completed campaign14: bounded tree Fitch reassignment and parallel scoring
 
 Start from clean `fc065d0f9ff1c38bdb12714d1227f5d5ee0516dc`. Complete the whole
 record, including implementation/evaluation, independent audit and clean commits.
@@ -1802,6 +1806,51 @@ anchored fragments and private outer-index diagnostics remain later frontiers.
 Exclude DAG-optimal DP, global-uniform/optimal sampling, weighted/ambiguity-aware
 search, shared-owner mutation, lock-free shared CDRA, allocator replacement/GC,
 dagbin/out-of-core/Bloom and release/production work. Setup alone is not completion.
+
+Campaign14 closeout (2026-10-18): the entire acceptance record above is complete.
+Plan `a2823b9`, frozen implementation/evidence source `908c4f7`; final
+documentation/results commits do not redefine the measured source identity.
+Public API, implementation, CLI, independent verifier, regression fixtures and
+frozen two-phase acquisition harness are delivered. Full details and retained
+TSV/manifests/raw attempts are in the
+[fourteenth campaign](RESULTS.md#fourteenth-campaign-bounded-tree-fitch-and-parallel-scoring).
+
+Release/reference33/33 and Debug/no-zlib/ASan/fail-fast-UBSan/TSan28/28 each pass.
+All64 native/map proof pairs were prepared before timing, followed by16 warmups
+and48 measured runs without failure/restart/discard. A different final auditor
+rechecked every raw/TSV/order/work/resource/identity, all64 actual Sankoff proofs
+and eight source embeddings, six profiles and strict closure. Its terminal report
+is `build/workloads/campaign14/final-audit.json`, SHA256
+`0e9d3b3786a9d35344a84ea86287cd8cc4e10c8bc76e8b9c6a97991e1ac67d21`.
+Older tracked epochs and clean dependency checkouts are unchanged.
+
+Retain the bounded tradeoffs: real9,984 batch speedups3.17–3.35×, whole3.15–3.33×;
+shared copies about80% less but is about37% slower at four workers, and CDRA
+retains more owned bytes than chain. Real score68,887 → 68,875 improves only12
+UA-edge changes, while the tied control degenerates to score0. Four real files
+represent three distinct selections. Tile-bounded memory does not remove dense
+CPU work or imply full20B Fitch readiness. There is no old Fitch timing baseline,
+universal backing winner or production-readiness claim.
+
+Recommended next bounded feature (not started by this closeout): one scored-SPR
+round from a frozen Fitch-normalized incumbent, four deterministic private
+one-move candidates and unchanged incumbent, strict improvement only with
+logical-ID ties, then serial selected-tree merge-back. Respect the working-tree
+API's narrower eligibility contract. Verify each snapshot before Fitch and each
+reassignment afterward; retain proposals/rejections/failures and independent
+replay/Sankoff/selection/merge proofs. Use matched serial/parallel recipes and
+rederive multi-owner budgets/VA. Tiny guaranteed outcomes and bounded real/tied
+controls precede any full-scale requirement; no improvement is a valid outcome.
+This does not promise uniform proposals, exhaustive/local-optimal search,
+incremental scoring or concurrent shared-owner merge.
+
+Private ordered-cursor scans are an optional measured follow-up, not a gate:
+they trade extra per-node/leaf cursor storage for fewer sparse point lookups
+without reducing the dense N×active-site bound. Index diagnostics, further
+intra-graph parallelism and anchored fragments remain explicit later work.
+Generic runtime patterns mature here before libogi promotion; existing pool/
+frame/scope primitives already come from libogi. No new goal is started by
+these recommendations.
 
 ## 4. Introduce an appendable block-based dagbin
 

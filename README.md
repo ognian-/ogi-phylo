@@ -5,6 +5,8 @@ Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
 input buffering. Shared inherited genomes, appendable merge-owned storage and
 exploratory rooted subtree-prune-regraft (SPR) operations extend that foundation.
 Seeded tree sampling adds planned parallel extraction and exact-validation jobs.
+Fixed-topology tree Fitch adds bounded ancestral reassignment and exact unit-cost
+scoring, with planned parallel independent-tree jobs.
 The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
@@ -19,6 +21,13 @@ This is parallel independent-tree work, not intra-DAG parallel validation or
 concurrent mutation of a merge owner. The
 [current direction](PLAN.md#next-campaign-direction-graph-workloads-and-planned-parallel-execution)
 now has a separate bounded fixed-topology Fitch/scoring mode, described below.
+Campaign14 evaluates four retained 9,984-leaf sample-ID jobs (three distinct
+selections): four-worker reassignment plus
+full verification takes 7.54 / 7.58 s on chain/CDRA with copied genomes; whole
+runs take 7.65 / 7.70 s. Shared genomes copy less but are slower here. See
+[the bounded Fitch results](RESULTS.md#fourteenth-campaign-bounded-tree-fitch-and-parallel-scoring)
+for all policies, exact science and resource costs. Full588,825-leaf Fitch has
+not been evaluated; site tiling bounds memory, not CPU work.
 The scored SPR loop, anchored fragments and further validation/merge parallelism
 remain planned. Private merge-index diagnostics remain useful, not a
 prerequisite. Runtime utilities stay libogi-first; mature general additions move

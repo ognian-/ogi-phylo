@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [deterministic sampling and planned parallel batches](#thirteenth-campaign-deterministic-sampling-and-planned-parallel-batches).
+Latest: [bounded tree Fitch and parallel scoring](#fourteenth-campaign-bounded-tree-fitch-and-parallel-scoring).
 
 ## First campaign: implementation and measurements
 
@@ -3538,3 +3538,301 @@ patterns to mature before libogi promotion; existing runtime primitives already
 come from libogi, and phylogenetic policy stays here. No shared-owner merge,
 lock-free shared CDRA, allocator replacement, dagbin/out-of-core/Bloom or
 release/production work was bundled into this campaign.
+
+## Fourteenth campaign: bounded tree Fitch and parallel scoring
+
+Implemented and measured 2026-10-18 from clean
+`fc065d0f9ff1c38bdb12714d1227f5d5ee0516dc`. Plan commit `a2823b9`; measured
+implementation/evidence freeze `908c4f783e49c09e50451e0b42ab75f6f080ebff`.
+There was no earlier Fitch implementation: these are same-work one/four-worker
+measurements of a new feature, not old-version or larch2 Fitch speed comparisons.
+
+### Delivered contract and verification
+
+`tree_fitch` borrows an exactly validated frozen TREE, including unary and hard
+multifurcating trees. It reassigns internal genomes into independently owned
+output while preserving runtime order, topology/clades, original provenance,
+reference/text/sample/annotation payloads, edge-weight bits and EVERY leaf genome.
+Outputs survive sources/executors and retain stable records. Failed unpublished
+outputs are destroy-only; the source and fresh-output retry remain usable.
+
+The exact score is concrete A/C/G/T unit edge changes with the existing reference
+projection, NOT weighted or ambiguity-aware parsimony. UA is fixed to projected
+reference, and ALL its outgoing changes count. Hard-polytomy support masks and
+the parent-in-unconstrained-mask / lowest-A<C<G<T tie rule are specified in
+README. Independent four-state Sankoff and tiny exhaustive enumeration prove
+global fixed-UA optimality and the particular deterministic assignments.
+
+All source mutation positions are discovered, including transient/no-op/
+overwritten records. Two iterative site-tiled passes count then emit exactly
+planned, sorted one-allele endpoint mutations; ordinary graph finalization
+reconstructs genomes. New records contain actual parent, projected reference,
+`has_reference=true` and empty chromosome. Old mutation metadata/alternatives
+are not archival reassignment output; stale Newick is cleared. Source score is
+actual endpoint-genome differences, not old record count. Full old text/sample/
+annotation tables are initially copied, including unused entries.
+
+Actual planned libogi pool/frame-domain/task-scope jobs run BOTH reassignment
+and full exact verification. Each has fresh private output storage/budget, finite
+frames and charged aligned roots/queues/stacks. Different or repeated immutable
+sources are supported; input graph geometry and input/controller budgets are
+deduplicated separately. Admission, deterministic errors, successful siblings,
+phase-boundary cancellation and drain/join/stop ordering are tested. This is
+independent-tree parallelism, not intra-tree/site parallelism or shared merging.
+
+Release/reference passes **33/33** CTest entries. Debug, no-zlib, ASan, fail-fast
+UBSan and TSan each pass **28/28**. Coverage includes all32 source/output pool/
+genome/collision combinations, tiles1/4/16, permuted runtime order, aliases and
+binary labels, deep unary/high-degree trees, all UA outgoing edges, zero sites,
+exact/one-byte-short budgets and admission, overflow/alias failures, partial
+success, repeated cancellation races, stable pointers and independent lifetimes.
+Semantically VALID wrong-tie and extra-inactive-site corruptions are rejected;
+the oracle does not merely reuse the production recurrence. Existing load,
+merge, SPR and sampling suites remain intact. Strict default CLI/verifiers link
+only musl libc and optional C-zlib; no-zlib links libc only. Sanitizer runtime
+linkage is development-only. No hosted STL utility or dependency-source change
+was introduced.
+
+### Exact science and work limits
+
+The four retained campaign13 sample-ID files per dataset are loaded independently,
+with all four inputs and outputs alive through join/reduction at BOTH worker
+counts. They are not four independent biological datasets. The real IDs0 and3
+have identical native bytes, so those four files contain only THREE distinct
+selections. Actual source maps, seed/IDs and upstream DAG proof lineage are bound
+to the complete campaign13 manifests; no SPR/sampling data was regenerated.
+
+| Input / logical ID | Nodes / edges | Leaves | Active sites | Source score → Fitch | Source UA → Fitch UA |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| tied256 / 0 | 512 / 511 | 256 | 128 | 33,014 → 0 | 128 → 0 |
+| tied256 / 1 | 512 / 511 | 256 | 128 | 33,022 → 0 | 128 → 0 |
+| tied256 / 2 | 512 / 511 | 256 | 128 | 32,999 → 0 | 128 → 0 |
+| tied256 / 3 | 512 / 511 | 256 | 128 | 33,018 → 0 | 128 → 0 |
+| real9,984 / 0 | 13,311 / 13,310 | 9,984 | 7,150 | 17,214 → 17,211 | 35 → 32 |
+| real9,984 / 1 | 13,299 / 13,298 | 9,984 | 7,150 | 17,054 → 17,051 | 35 → 32 |
+| real9,984 / 2 | 13,324 / 13,323 | 9,984 | 7,150 | 17,405 → 17,402 | 35 → 32 |
+| real9,984 / 3 | 13,311 / 13,310 | 9,984 | 7,150 | 17,214 → 17,211 | 35 → 32 |
+
+The tied input is a DEGENERATE zero-score control: its leaves permit reference
+everywhere despite numerous ancestral/transient source changes. Keep that
+limitation, rather than interpreting its score collapse as realistic search
+quality. Real total score is 68,887 → 68,875, only12 changes (0.0174%), entirely
+from UA-edge subtotals140 → 128; non-UA total cost is unchanged. This proves
+reassignment/scoring of fixed topologies, not useful topology search or a large
+biological optimization. Every output leaf and internal assignment is checked.
+
+Fixed tile16 requires explicit per-job workspace13,320 B tied and
+348,584 / 348,296 / 348,896 / 348,584 B real. These are maximum simultaneous
+explicit scratch PAYLOAD capacities, not total budget peaks. Headers and other
+validator/finalizer scratch are charged in budget ledgers. Real one-pass
+N×active-site counts are95,173,650 / 95,087,850 / 95,266,600 / 95,173,650 per job.
+Reassignment performs TWO complete passes (894 tiles/job); exact verification
+adds one (447 tiles). Aggregate real node-site cells are761,403,500 plus
+380,701,750 verification cells per invocation. Each node/site is counted once
+per complete bottom-up/top-down pass, not again for the other traversal.
+
+Default one-pass work cap1,000,000,000 and active-site cap1,000,000 are explicit
+admission bounds. Dense node-site work and repeated sparse point lookups remain
+substantial despite bounded tiles. **Full588,825-leaf Fitch was not evaluated
+and is not this first slice's acceptance gate.** No full-scale extrapolation,
+incremental score or DAG-optimal DP claim follows from these measurements.
+
+### Same-work measurements
+
+Use both backing/genome modes and one/four Fitch workers, decoder workers1,
+tile16/default work/site caps, 4 GiB aggregate and512 MiB private limits, and
+64 GiB process address cap. One warmup/configuration and three alternating
+worker-order rounds give16 warmups and48 measured observations across16
+configurations. Both complete preparations and all64 exact native/map proof
+pairs precede ANY timing. Builds/acquisitions are serialized with no competing
+timing/heavy audit, restarts or discarded runs. Cache was warm; there was no
+cache flush or special host qualification. All attempts succeed.
+
+Medians of three observations, seconds. Batch includes reassignment, exact
+verification, join and pool stop. Whole application includes serial input/load/
+owner preparation, dispatch and reduction. Timed recipes disable exports;
+complete in-memory checks remain. Process startup/teardown is separate.
+
+| Input / policy | Batch, 1 → 4 workers | Batch speedup | Whole, 1 → 4 workers | Whole speedup |
+| --- | ---: | ---: | ---: | ---: |
+| tied256 chain/copied | 0.016011 → 0.004603 | 3.48× | 0.041623 → 0.032249 | 1.29× |
+| tied256 chain/shared | 0.015821 → 0.004871 | 3.25× | 0.044699 → 0.034173 | 1.31× |
+| tied256 CDRA/copied | 0.017327 → 0.005291 | 3.28× | 0.044645 → 0.032600 | 1.37× |
+| tied256 CDRA/shared | 0.016613 → 0.005194 | 3.20× | 0.047904 → 0.035321 | 1.36× |
+| real9,984 chain/copied | 24.307690 → 7.536357 | 3.23× | 24.424465 → 7.649881 | 3.19× |
+| real9,984 chain/shared | 32.883987 → 10.359375 | 3.17× | 33.006249 → 10.480519 | 3.15× |
+| real9,984 CDRA/copied | 24.588797 → 7.581148 | 3.24× | 24.711049 → 7.699212 | 3.21× |
+| real9,984 CDRA/shared | 34.998668 → 10.440382 | 3.35× | 35.125531 → 10.559613 | 3.33× |
+
+All24 paired rounds improve BOTH batch and whole latency; there is no observed
+worker-count latency regression to hide or invent. Tiny batch gains become
+small whole gains because serial source-stage medians are25–31 ms. Real source
+stage is115–125 ms, including exact owner preparation about23–27 ms. These
+serial envelopes include more than the named input/load/preparation subscopes;
+do not sum overlapping scopes or per-job work durations as wall time.
+
+| Real policy | Process wall, 1 → 4 workers, s | CPU user+system, s | Peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| chain/copied | 24.434497 → 7.659947 | 24.432983 → 29.964707 | 71,276 → 71,816 |
+| chain/shared | 33.015131 → 10.489277 | 33.011386 → 40.896787 | 69,996 → 70,596 |
+| CDRA/copied | 24.719756 → 7.708228 | 24.716400 → 30.224044 | 70,864 → 71,696 |
+| CDRA/shared | 35.134660 → 10.569236 | 35.127025 → 40.304329 | 72,560 → 73,140 |
+
+Four workers cost more CPU, explicit stacks/control storage and modestly more
+real RSS. Tiny median CPU is roughly43–50 ms, without a uniform worker-count
+increase. Real CDRA/shared four-worker batch spans10.321–13.013 s, whole
+10.443–13.136 s; retain this spread, not a precise universal speedup guarantee.
+Exact verification is deliberately expensive: chain P1 summed validation is
+13.23 s copied /18.57 s shared, versus count+emit about11.08 /14.25 s. Finalization
+is only about31 /41 ms summed across those four jobs. These are work-phase
+observations, not disjoint parallel wall components.
+
+### Owned storage, copies and planned runtime
+
+Bytes below. Owned live is the actual retained SUM; peak is a conservative SUM
+of independent budget peaks, NOT observed simultaneous high-water. Tracked
+copies are software observations, not a hardware memory-traffic census.
+
+| Input / policy | Owned live | Peak envelope, 1 → 4 workers | Tracked copies | Index |
+| --- | ---: | ---: | ---: | ---: |
+| tied256 chain/copied | 9,343,163 | 9,766,568 → 10,553,000 | 3,841,784 | 0 |
+| tied256 chain/shared | 8,516,411 | 8,939,816 → 9,726,248 | 699,128 | 65,536 |
+| tied256 CDRA/copied | 16,824,711 | 17,248,116 → 18,034,548 | 3,841,784 | 0 |
+| tied256 CDRA/shared | 16,098,247 | 16,521,652 → 17,308,084 | 699,128 | 65,536 |
+| real9,984 chain/copied | 66,939,607 | 68,704,092 → 69,490,524 | 75,997,004 | 0 |
+| real9,984 chain/shared | 68,552,087 | 70,316,572 → 71,103,004 | 15,158,508 | 8,388,608 |
+| real9,984 CDRA/copied | 83,611,079 | 85,375,564 → 86,161,996 | 75,997,004 | 0 |
+| real9,984 CDRA/shared | 99,872,327 | 101,636,812 → 102,423,244 | 15,158,508 | 8,388,608 |
+
+Maximum single-job peaks on real input are8,726,179 /8,956,419 B chain copied/
+shared and10,797,904 /12,877,664 B CDRA copied/shared, below512 MiB private caps.
+For example real chain/copied live decomposes into controller/sources33,488,135 B
+plus private outputs33,451,472 B. CDRA/shared is49,954,183 +49,918,144 B.
+Tied peak scratch envelope grows423,405 → 1,209,837 B; real grows
+2,181,144 → 2,550,917 B. Output live/copies do not change with worker count.
+
+| Real policy | Planned bytes, 1 → 4 workers | Reserved backing, 1 → 4 workers | Metadata, 1 → 4 workers | Allocations |
+| --- | ---: | ---: | ---: | ---: |
+| chain/copied | 66,847,248 → 67,633,680 | 66,851,469 → 67,637,901 | 10,288 → 10,336 | 4,111 |
+| chain/shared | 60,391,952 → 61,178,384 | 60,396,173 → 61,182,605 | 10,288 → 10,336 | 995 |
+| CDRA/copied | 66,847,248 → 67,633,680 | 79,389,789 → 80,176,221 | 4,204,592 → 4,204,640 | 4,119 |
+| CDRA/shared | 60,391,952 → 61,178,384 | 87,532,637 → 88,319,069 | 4,204,592 → 4,204,640 | 1,003 |
+
+Backing/planned/metadata include transient released runtime roots, and are NOT
+the complete live ledger. Charged control roots grow369,805 → 1,156,237 B,
+including headers/alignment. Stacks grow262,144 → 1,048,576 B; queue capacity
+AND backing are16,384 B, finite frame backing17,088 B, scope backing288 B.
+The extra786,432 B is three worker stacks. Admission is controller/source
+CURRENT + FOUR512 MiB private LIMITS + charged roots, not allocated memory.
+Real chain/copied reserves2,181,341,588 → 2,182,128,020 B for admission;
+CDRA/shared2,197,807,636 → 2,198,594,068 B, below4 GiB. Do not compare that
+roughly2 GiB reservation as though it were the actual67–100 MB owned live.
+
+Planned virtual span is16,384 B for chain and34,359,754,752 B for CDRA:
+the executor queue in BOTH policies plus EIGHT4 GiB graph arenas for CDRA.
+It is neither resident memory nor process-wide VA. This is why the process
+address cap is64 GiB despite modest owned memory. Other owner counts in future
+workflows must rederive this plan, not inherit the current arena count.
+
+Logical payload copied into four outputs totals633,976 B tied and12,982,124 B
+real. These new payload copies are included ONCE in private budget ledgers;
+synthesized canonical mutations are not counted as copied old payload. Legacy
+source direct-text-copy counters remain separate and need not be a subset of
+tracked budget copies. CLI aggregate/per-ID owned/peak/scratch/copy/allocation
+ledgers are recomputed AFTER optional exports; admission/backing/metadata/index/
+VA fields retain the pre-export batch snapshot. Timed recipes have no exports.
+
+Retain the negative controls. Shared reduces real tracked copies about80% yet
+is about37% slower at four workers and retains MORE owned memory here. CDRA
+retains more owned bytes than chain in every current control; copied four-worker
+latency is close, not evidence for a universal replacement. Stable pointers and
+independent ownership hold for both policies. Neither fewer copies nor dyadic
+backing automatically means faster; no silent fallback or allocator replacement
+is introduced.
+
+### Evidence and independent audit
+
+| Matrix | Measurements | Manifest | Raw attempts |
+| --- | --- | --- | --- |
+| tied256 | [TSV](results/campaign14-fitch-tied-256.tsv) | [manifest](results/campaign14-fitch-tied-256.tsv.manifest.json) | [raw](results/campaign14-fitch-tied-256.tsv.runs.jsonl) |
+| real9,984 | [TSV](results/campaign14-fitch-10k.tsv) | [manifest](results/campaign14-fitch-10k.tsv.manifest.json) | [raw](results/campaign14-fitch-10k.tsv.runs.jsonl) |
+
+Canonical64 native/map proof pairs remain under ignored
+`build/workloads/campaign14/proof-{tied-256,10k}`,32 per dataset. `OGIFMAP1`
+binds output-runtime-order node/edge source-runtime IDs (identity here), not
+archival source_id. Native save is a scientific projection; C++ tests check full
+payloads not serialized natively. Actual outputs AND maps match byte-for-byte
+between worker counts for each policy/ID. Independent exported-byte verification
+uses four-state Sankoff, not `tree_fitch` or just counts/hashes, and checks every
+node genome, leaf, canonical mutation, topology/clade/weight/sample and provenance.
+Sampling embedding is freshly proved BEFORE intentional ancestral reassignment.
+
+All152 raw records are retained:8 source-embedding checks,16 prevalidation CLI
+runs,64 independent output proofs,16 warmups and48 measured runs. Manifests bind
+exact source/compiler/cache/compile-command/binary/input/proof identities,
+commands, limits and order. CLI SHA256 is
+`99c499652782241688e0c56ae4421b7cc46c1d25990c5ec636275683c98c88fa`,
+Fitch verifier `bba6c8d40582b13f96d614313de211be83785744659b209ef4f3d988e52912c7`,
+sampling verifier `efa5f953052d24c7824ac0b5f2182b5c325fa2e255c0948dec87941928f97311`,
+runner `931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13`.
+All older tracked epochs and three clean dependency checkouts are unchanged.
+
+The different final auditor passes all raw/TSV/order/resource/time/identity
+and six-profile checks, strict default/no-zlib closure, actual fail-fast UBSan
+flags and source/proof lineage. Its complete fresh actual-byte science audit
+passes ALL64 Sankoff output proofs and eight source embeddings. Native outputs
+and maps are identical across ALL eight backing/genome/worker configurations
+for each logical ID, not just paired worker counts. The terminal PASS report is
+`build/workloads/campaign14/final-audit.json`, SHA256
+`0e9d3b3786a9d35344a84ea86287cd8cc4e10c8bc76e8b9c6a97991e1ac67d21`.
+The separate metadata report also passes. All audit children are terminal.
+One initial audit-assumption failure is retained: real preparation correctly
+records the earlier tied preparation's untracked result files. Only generated
+campaign14 ledgers are now allowed by that assertion; frozen sources/HEAD and
+all measured artifacts were unchanged. No acquisition failed or was restarted.
+
+Two initial Python integration attempts failed test-only assumptions: a missing
+required `--format native` argument, then an oracle sorting archival edge IDs
+instead of respecting native wire edge order. Both were corrected before the
+final six passing profiles and ALL acquisitions; no runtime kernel correction
+was required. Their original tracebacks remain in the agent tool transcript,
+not separate on-disk full failure logs. A stale CTest failure marker remains
+beside the final passing log; it is not a later failure or a full failure record.
+No broken-version rerun or overwrite of the final passing logs was used to
+reconstruct evidence.
+
+### Retention and next frontier
+
+Retain bounded fixed-topology reassignment/scoring and the private parallel-job
+path. This is useful workload functionality with exact ownership/scientific
+checks and same-work parallel gains, not the end of algorithm development.
+
+Next close ONE bounded scored-SPR round: a frozen Fitch-normalized incumbent,
+four prescribed deterministic one-SPR candidate jobs, unchanged incumbent as
+contender, strict improvement only, logical-ID tie break, then serial merge-back
+of the selected tree. Each worker owns its working tree, independent snapshot
+and Fitch output/budgets. Verify snapshot/topology/leaves BEFORE Fitch; afterward
+prove deterministic assignments/minimum score/full semantics. Enforce SPR's
+narrower input contract (one UA child, no unary inner nodes, unique nonempty
+explicit leaf names), rather than silently relabeling/generalizing inputs.
+
+Start tiny guaranteed improving/worsening/tie/exhaustion fixtures and bounded
+real9,984/tied controls. Retain all proposals/rejections/errors; do not silently
+discard failed contenders while claiming a best-of-prescribed-set result.
+Compare the same composed serial/parallel workflow with independent SPR replay,
+Sankoff and selection/merge proofs. This is neither exhaustive search, uniform
+proposal sampling, local-optimality proof nor incremental Fitch. A no-improvement
+real outcome is valid. Rederive budgets and CDRA arenas for the extra owners.
+
+Ordered sparse-genome cursor reuse is a smaller OPTIONAL measured optimization:
+replace repeated point lookups with private ascending scans while retaining
+exact tie/output/extra-site checks. Its additional cursor arrays cost several
+MiB/tree, and dense DP stays O(N×active_sites); charge/report both honestly.
+It is not a prerequisite for the bounded scored-candidate feature. Private
+merge-index diagnostics, intra-tree/site and intra-DAG validation parallelism,
+private partitioned merge work and anchored fragments remain explicit frontiers.
+Budgeted root binding/admission/reporting patterns can mature toward libogi
+after another real caller; existing runtime primitives already come from libogi,
+and phylogenetic policy stays here. UShER stays serial. No shared-owner merging,
+shared lock-free CDRA, chain replacement, dagbin/out-of-core/Bloom or release/
+production qualification was bundled into this campaign.
