@@ -8,6 +8,13 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
+Campaign9 extends owned genome transfer to SPR snapshots. On the unchanged
+full20B workload, variant snapshot medians improve about 19–20% and whole-run
+medians about 3–4%, with 1,609 fewer allocations per backing; whole owned peaks
+stay unchanged. Small-data regressions and increased SPR-only scratch remain
+documented. The next measured frontier is phase-attributed merge ingestion,
+not an assumption that another batch-transfer path is already justified.
+
 ## Build and test
 
 The current local setup needs CMake 3.31+, the installed GCC-trunk C++26

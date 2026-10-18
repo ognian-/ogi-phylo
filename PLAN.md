@@ -36,9 +36,14 @@ Full owned peaks fall 66.5 / 86.2 MB on chain/CDRA, with 804 fewer allocations;
 whole-operation median gains are modest and control regressions remain explicit.
 The next bounded candidate is the same private transfer for SPR snapshots,
 with phase attribution and the actual base-store ownership/mode boundary.
-The ninth campaign is active from `950f58b`: reuse that private transfer in
-working-tree snapshots, with independent output ownership and phase-attributed
-evaluation on the existing real10k/full20B workloads plus an SPR-only control.
+The ninth campaign from `950f58b` is complete, measured at `0e311cb`: the same
+private transfer now serves shared-base/shared-output working-tree snapshots.
+Exact ownership/failure/scientific checks and all three paired matrices pass.
+Full variant medians improve about 19–20%, whole-operation medians about 3–4%,
+with 1,609 fewer allocations per backing and unchanged full owned peaks.
+Control regressions and increased SPR-only scratch remain explicit. The next
+bounded frontier is phase-attributed merge ingestion, not unmeasured batching;
+see the ninth campaign in RESULTS.md.
 
 Date: 2026-10-18.
 
@@ -827,7 +832,15 @@ README/RESULTS record scope, reproduction, counterexamples and the separately
 recommended SPR snapshot follow-up. This closes campaign8, not the remaining
 project or production backlog, and establishes no allocator replacement claim.
 
-### Active campaign: owned genome transfer for SPR snapshots
+### Completed campaign9: owned genome transfer for SPR snapshots
+
+Completed at implementation `0e311cb`, compared with frozen `950f58b`.
+All nine requirements below remain the historical acceptance contract, not a
+reduced retrospective scope: 24 Release/reference tests and 19 tests in each
+of five auxiliary profiles pass; all 48 observations/16 warmups, 40 complete
+replays, 52 exports and independent actual-file audit pass. README and the
+ninth campaign in RESULTS.md document ownership, phase scopes, full results,
+counterexamples and the next bounded merge-ingestion attribution boundary.
 
 Start from frozen `950f58b`. Preserve all previous inputs, conversions,
 inventories, proofs, measurements, baseline/profile directories and measured

@@ -2349,3 +2349,263 @@ source and working owner. Retain independent complete replays/exports and all
 transfer costs. This is a bounded follow-up candidate, not implemented here;
 copied/cross-mode changes, mutation staging, GC, sharding, dagbin/out-of-core,
 upstreaming and production work remain separate.
+
+## Ninth campaign: owned genome transfer for SPR snapshots
+
+Plan `92ea5ff`, implementation `0e311cb`, compared against frozen `950f58b`
+in `../ogi-phylo-baseline-campaign9/build-campaign9`. Current binaries use
+`build-campaign9`; all earlier measured builds, inputs, conversions, inventories,
+proofs and logs remain intact. libogi and both reference checkouts are unchanged.
+
+### Implementation and independent correctness
+
+`working_tree::snapshot` reuses the existing private batch and bound finalizer
+only when the ACTUAL immutable base and initialized output genome stores are
+shared. Working options do not own a genome store. Copied and both cross-mode
+paths keep public reconstruction. Every active node's actual base-store handle
+is imported directly into remapped output, including UA; runtime ID zero is not
+a UA sentinel. No new transfer algorithm, handle vector, flat expansion,
+persistent memo, borrowed output or public trust/strategy flag is introduced.
+
+Edits, suppression, graft-parent inheritance, RNG, payloads, float bits, topology,
+IDs and both difference passes stay unchanged. Suppressed and failed-staging
+slots are omitted. Output-budget remap and dense historical source map coexist
+only through import; remap is released before common finalization. The session
+survives the bound finalizer, then explicit timed cleanup releases its map on
+every exit. Failure leaves an unpublished destination to destroy, preserves
+the working owner/old outputs, and permits fresh retry and later moves.
+
+Forty new CLI fields have the distinct `spr_snapshot_*` prefix; unprefixed
+`snapshot_*` still describes merger snapshots. Attempted calls/failures/time,
+fixed phases and count/write work survive failures. Existing combined work and
+successful snapshot time, completed reconstruction/structure, and last-output
+storage remain success-only. Source/map/plan bounds are MAX, zeroing/query/import
+work SUM, retained output LAST SUCCESS. Transfer includes prepare/allocation/
+zeroing/import/assignment/cleanup; planning is its subset. Seed checks and
+common structure are inside finalization, not reconstruction or transfer.
+Every new baseline cell is blank, not invented zero or an inferred phase.
+The old aggregate variant time remains the before/after comparison.
+
+`tests/test_spr_snapshot_transfer.cpp` independently exercises 128 combinations
+of actual base/working-option/output modes and backings, with forced collisions.
+Its real runtime permutation has UA7 and nonempty node0. A flat all-node
+sequence/ordered-topology/mutation/float oracle covers initial/repeated outputs,
+rejected moves, deterministic suppression/non-suppression, previous graft as
+destination parent, later graft suppression, regraft below UA and further edits.
+Old records/addresses stay unchanged by snapshots; retained outputs survive
+both owners. Direct snapshots preserve full payloads and pass `verify_snapshot`
+AND semantic validation. Native reload independently reconstructs the documented
+native projection: dense new provenance and omitted labels/annotations are not
+misrepresented as archival preservation or fed to the working-ID verifier.
+Corresponding dumps and native bytes agree with ordinary reconstruction.
+
+Separate budgets prove snapshot allocation uses only the output budget. Tests
+deny the historical map, allow exactly its allocation then deny destination
+growth, fail later common finalization after complete transfer, and check exact
+measured peak versus peak-minus-one, cleanup, unchanged successful/LAST fields,
+failed attempted count/write work, fresh retries and later moves on both pools.
+The staging test actually appends an inactive graft before edge-chunk failure,
+then proves its omission and safe continuation. Fresh-output guard rejection
+preserves the prior graph. Existing helper/bridge/depth/overflow suites remain.
+
+| Frozen build/profile | CTest result | Elapsed s |
+| --- | --- | ---: |
+| Baseline Release/reference | 23/23 pass | 10.72 |
+| Current Release/reference, final assertions | 24/24 pass | 8.90 |
+| Current Debug, reference off, final assertions | 19/19 pass | 4.03 |
+| Current no-zlib Release, reference off | 19/19 pass | 1.36 |
+| Current ASan Release, reference off | 19/19 pass | 3.00 |
+| Current fail-fast UBSan Release, reference off | 19/19 pass | 1.88 |
+| Current TSan Release, reference off | 19/19 pass | 11.96 |
+
+Main/baseline build with `-j3` (initial baseline core `-j4`); auxiliary profiles
+build sequentially with `-j2`. Main/baseline tests use `-j2`, auxiliaries `-j1`.
+Final assertion edits were rebuilt/retested before measurement. UBSan retains
+`-fno-sanitize-recover=undefined`; no sanitizer diagnostics/startup failures
+occurred. Default linkage is musl plus optional C-zlib, no hosted C++ runtime;
+no-zlib links only musl. CTest logs remain in each fresh build directory.
+
+### Paired real10k controls and counterexamples
+
+All rows are medians of three alternating paired rounds, one prior warmup per
+configuration, on the ordinary host. Milliseconds below are aggregate variant
+snapshot / complete application time, baseline → current:
+
+| Workload | Policy | SPR variants ms | Whole ms |
+| --- | --- | ---: | ---: |
+| SPR-only, four variants | chain/shared | 101.153 → 101.290 | 210.560 → 207.834 |
+| SPR-only, four variants | CDRA/shared | 105.699 → 103.298 | 218.016 → 210.564 |
+| Original + two variants merged | chain/shared | 49.750 → 49.487 | 242.581 → 242.185 |
+| Original + two variants merged | CDRA/shared | 51.067 → 50.664 | 247.015 → 247.369 |
+| Original + two variants merged | chain/copied | 47.789 → 48.440 | 240.818 → 243.825 |
+| Original + two variants merged | CDRA/copied | 50.917 → 51.541 | 253.812 → 255.109 |
+
+These retain the chain SPR-only snapshot regression, CDRA merged whole-time
+regression and copied-control regressions. They are small ordinary-host
+observations, not proof of a universal win or a fine-grained allocator verdict.
+Copied transfer/seed work stays zero and its deterministic storage/allocation/
+copy counters are unchanged; attribution adds bookkeeping, not a copied-path
+optimization. The unrelated merger snapshot timings also vary despite unchanged
+merger code/work; do not attribute their variation to this caller change.
+
+SPR-only owned peaks fall 19,288,922 → 19,163,994 B on chain and
+27,998,112 → 27,504,784 B on CDRA, but scratch INCREASES
+786,464 → 925,464 B on both (+139,000 B). Allocations fall by 57 and tracked
+copies by 22,528 B. Native RSS medians are 21,192 → 21,212 KiB chain and
+22,276 → 22,172 KiB CDRA: do not equate owned reduction with RSS reduction.
+Both perform four transfers/53,259 active imports, zero merger work, a
+600,632 B map MAX and 2,402,528 B zeroed SUM. Map/plan bounds are not cumulative
+live storage. Each corresponding variant has an independent complete replay.
+
+Merged10k shared owned/scratch peaks and retained index/backing/VA counters stay
+unchanged; allocations
+fall 973 → 944 chain and 979 → 950 CDRA, tracked copies
+4,028,079 → 4,016,815 B. Copied allocations remain 66,134 / 66,140 and copies
+61,488,847 B. Shared imports total 26,635 active roots, source/map bound 75,079
+branches/600,632 B, zeroing 1,201,264 B, visits/new branches 121,017 and memo
+hits 97,252. Shared LAST output is 60,507 branches/2,420,280 B payload plus
+1,048,576 B index; this is not the sum of two outputs. SPR plan MAX 707,280 B
+includes the real remap/map overlap; copied remap-only MAX 106,648 B.
+
+### Mandatory full20B result
+
+All 588,825 samples, seed1979, sixteen accepted moves, cadence/check8, original
+plus two variants, and final 772,948 nodes/799,262 edges are unchanged.
+Median seconds, frozen baseline → current:
+
+| Policy | SPR variant snapshots | Complete application | Native process wall | Merger snapshot control |
+| --- | ---: | ---: | ---: | ---: |
+| chain/shared | 5.117615 → 4.137132 | 28.847427 → 27.747132 | 29.029228 → 27.929049 | 5.034873 → 5.024697 |
+| CDRA/shared | 5.288831 → 4.244913 | 29.797178 → 28.905501 | 29.963431 → 29.073541 | 5.167521 → 5.158229 |
+
+Aggregate variant time falls 19.2% / 19.7%; whole-operation medians fall 3.8% /
+3.0%. All six full paired observations favor current whole time. Whole ranges
+are 28.499–28.937 → 27.453–27.989 s chain and 29.762–30.355 → 28.154–29.179 s
+CDRA. These support retaining the bounded caller optimization, not a speedup
+guarantee on every tree, allocator replacement or production qualification.
+No percentage or specialized-host threshold was used for acceptance.
+
+Whole owned peaks are UNCHANGED at 1,908,213,815 B chain / 2,445,683,039 B CDRA;
+scratch remains 50,331,680 B. Allocations fall 31,588 → 29,979 /
+31,594 → 29,985 (1,609 fewer each), while tracked copies stay 224,045,798 B.
+Native RSS medians barely change: 1,982,896 → 1,982,864 KiB chain and
+1,927,640 → 1,927,672 KiB CDRA. Index 453,279,768 B, planned payload 1,286,634,904 B,
+backing 1,286,634,904 / 1,822,343,168 B, metadata 2,016 / 2,099,168 B and
+peak VA 0 / 17,179,869,184 B remain unchanged. Retained global peaks can be
+dominated by another pipeline stage; fewer allocations is not lower peak.
+
+Current-only phase medians for TWO variants, chain /CDRA seconds:
+
+| Phase | chain | CDRA |
+| --- | ---: | ---: |
+| Count differences | 0.574555 | 0.591509 |
+| Emit/remap/materialize payloads | 0.986742 | 0.964323 |
+| Write differences/edges | 0.608405 | 0.627057 |
+| Inclusive owned transfer | 1.640999 | 1.721780 |
+| Transfer planning, subset | 0.026805 | 0.026792 |
+| Finalization envelope | 0.335549 | 0.340197 |
+| Completed common structure, subset | 0.298530 | 0.302188 |
+| Seed checks, subset | 0.035445 | 0.035230 |
+| Completed reconstruction | 0 | 0 |
+
+Separately calculated medians need not add to an aggregate median. Per-row
+disjoint/nested envelopes are the accounting checks. Baseline has no detailed
+SPR phase measurement; do not call its entire 5.118 / 5.289 s reconstruction or
+infer old reconstruction cost by subtraction. Current zero reconstruction is
+not zero genome work: inclusive transfer alone costs 1.64 / 1.72 s.
+
+Two batches import 1,545,176 active roots and visit/exact-intern 5,556,956 distinct
+source branches across them, with 5,408,438 memo hits and no intern hits.
+Historical source/map bound is 3,600,851 slots/28,806,808 B MAX; actual zeroing
+is 57,613,616 B SUM. The last destination retains 2,778,477 branches,
+111,139,080 B branch payload and 33,554,432 B index. Actual remap+map peak is
+34,987,584 B, not the sum of historical peaks or two maps. Finalizer scratch
+is separately included in global charged scratch/owned totals. Count AND write
+each process 1,545,174 edges and 2,022,092 mutations; transfer does not remove
+these scientifically required passes in this campaign.
+
+### Acquisition, identities and retained proof
+
+Three existing-harness matrices produce 48 observations/16 warmups. SPR-only
+real9,984 uses both pools/shared, 32 moves, cadence/check8 and four variants;
+merged real9,984 uses both pools/modes, 32 moves, cadence/check16 and two variants;
+full20B uses both pools/shared, 16 moves, cadence/check8 and two variants. Common
+seed1979, one worker, 1,000 attempts/move, 8 GiB owned/32 GiB address caps,
+one warmup/configuration and three alternating listed/reversed rounds remain.
+Verified campaign4 conversions are reused; no dataset/framework/timing sweep
+is introduced. Zero-move/mismatched modes remain unit tests.
+
+| Matrix | Measurements | Manifest | Raw attempts |
+| --- | --- | --- | --- |
+| SPR-only10k | [TSV](results/campaign9-spr-only-10k.tsv) | [manifest](results/campaign9-spr-only-10k.tsv.manifest.json) | [raw](results/campaign9-spr-only-10k.tsv.runs.jsonl) |
+| Merged10k | [TSV](results/campaign9-spr-10k.tsv) | [manifest](results/campaign9-spr-10k.tsv.manifest.json) | [raw](results/campaign9-spr-10k.tsv.runs.jsonl) |
+| Full20B | [TSV](results/campaign9-spr-20b.tsv) | [manifest](results/campaign9-spr-20b.tsv.manifest.json) | [raw](results/campaign9-spr-20b.tsv.runs.jsonl) |
+
+Complete proof files remain under ignored
+`build/workloads/campaign9/proof-{only-10k,10k,20b}`, with exact identities and
+commands in manifests. Inventory checks use freshly run current verifiers
+against independently prepared inventories, not a claim of independent decoding.
+Complete variant replays and bounded actual-larch2 merged equality provide
+independent models. Full/no-merge omit that merged-oracle claim, not samples,
+inventories, exact replay or exports. No count/digest substitutes for science.
+Export/log I/O is outside observations; all replacement work, validation,
+variant construction, merge additions and final snapshot remain inside.
+
+All builds/tests ended before acquisition. Matrices ran sequentially and
+without overlapping timing/builds/heavy audits. All three processes exited 0,
+without failures, timeouts, restarts or measured-source/binary changes. End
+digests match; older epochs remain preserved. Frozen current CLI SHA256 is
+`cd87bc3c83a3ffe2f118a066383606cf7de5759c01e6afab062093a2dbc11e5b`, baseline
+`38b21ecb6bd4df40a98dfccdbee62673e24729221d6349bf18f25be8549e463e`.
+Full compiler/source/CMake-cache/compile-command/input/proof identities are
+retained, rather than reducing identity to a commit label. Later manifests
+record prior result families as untracked data; implementation source is frozen.
+
+Independent final audit passes all three matrices: 48 observations, 16 warmups,
+16 exact configurations, 40 complete independent variant replays, eight fresh
+inventory checks, 16 accepted logs, 52 complete native exports and one bounded
+actual-larch2 comparison (13,507 nodes/17,049 edges). Every TSV cell matches raw
+stdout/native measurements and expected ordering. All 40 new fields have blank
+baseline cells; phase/map/intern/retained-storage arithmetic, full sample coverage,
+unchanged old scientific/RNG/merger work and zero no-merge work pass. The audit
+rehashes 737 actual unique files, including 100 identity checks and 1,845 source
+file checks across the four recorded source epochs. Actual log/export contents
+are byte-compared, not accepted from digest flags alone. Current and baseline
+executables still match their frozen hashes. No required observation/proof is
+missing, substituted by a small fixture, or discarded as a slow outlier.
+
+### Retention and next bounded frontier
+
+Retain the shared-base/shared-output SPR caller path: exact independent science,
+failure/lifetime contracts, full-scale whole-operation improvement and allocation
+reduction justify it. Small/control regressions and extra scratch are retained;
+no whole-input peak-memory improvement or universal speedup is claimed.
+
+Next, investigate phase-attributed merge ingestion. Current full `merge_seconds`
+is 10.382655 / 11.018904 s, about 37–38% of whole time and larger than final
+snapshot (5.024697 / 5.158229 s) or variants (4.137132 / 4.244913 s). The first
+addition is already included in that aggregate. The separately reported initial
+span also includes merger initialization: it overlaps, rather than forming
+another disjoint term to add. Real10k ingestion also remains its largest single
+aggregate. This identifies an operation, not
+its internal dominant cost: `merge_dag::add` mixes first-parent genome
+reconstruction, nonfirst incoming consistency checks, sample/name/rank handling,
+leaf/partition/node canonicalization, and edge/cycle handling.
+
+A bounded follow-up should add a handful of fixed phase clocks and relevant
+mutation/update/intern/alternative counters, preserving existing success-only
+aggregates, then measure unchanged real10k/full20B recipes with exact retained
+science. No new dataset, benchmark framework or host-qualification gate is
+needed. Only then choose the first implementation experiment from measured
+cost. In particular, this path does NOT repeatedly call `import_from`: it
+reconstructs from edges in `src/merge.cpp`. A future batch transfer could replace
+first-parent construction only after resolving the mutation-versus-source-handle
+trust boundary; `finalized=true` is not proof that alternative incoming states
+agree. Preserve all alternative, sample-universe, disjointness, cycle, ownership
+and failure checks. Do not predeclare batching a win or silently add a trust
+flag. This next investigation is not implemented by campaign9.
+
+Sorting/key policy, mutation staging/caches, edit/scoring changes, cross-mode
+generalization, persistent maps, GC/reclamation, concurrency/sharding, allocator
+replacement, loader/public-finalizer policy, dagbin/out-of-core/Bloom storage,
+upstreaming and release/production remain outside this completed campaign.
