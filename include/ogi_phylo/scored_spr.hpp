@@ -20,6 +20,7 @@ struct scored_spr_options {
   // Different from snapshot/source/controller/other-job budgets.
   load_options output{};
   fitch_options algorithm{};
+  // Already-keyed initial RNG state; CLI uses scored_spr_seed(campaign_seed,id).
   uint64_t seed{1979}, max_attempts{64};
   // Optional exact prescribed pairs for callers/tests. Nonnull requires
   // 1..max_attempts pairs; RNG state stays unchanged. Null means keyed random.
@@ -31,6 +32,8 @@ struct scored_spr_metrics {
   spr_result move{};
   // Working pool geometry is acquired history, including its RELEASED arena;
   // it must not be described as simultaneously retained after this call.
+  // Existing SPR metrics need successful initialization to publish complete
+  // geometry; failed-init budget live/peaks still report actual charges.
   spr_metrics working{};
   fitch_metrics reassignment{};
   fitch_validation_metrics validation{};
@@ -52,8 +55,9 @@ struct scored_spr_job {
   scored_spr_status status{scored_spr_status::pending};
 };
 
-// SplitMix64 keyed seed derivation is specified by implementation/docs, independent
-// of execution order. Pair draws match existing one-step SPR xorshift64* over
+// Keyed seed: x = seed + 0x9e3779b97f4a7c15*(id+1), then SplitMix64's
+// xor30/*0xbf58476d1ce4e5b9, xor27/*0x94d049bb133111eb, xor31, all modulo2^64.
+// Independent of execution order. Pair draws match one-step SPR xorshift64* over
 // initial runtime IDs, including zero-state normalization and rejected draws.
 uint64_t scored_spr_seed(uint64_t campaign_seed, uint64_t logical_id) noexcept;
 // Fresh snapshot/output and private budgets. Preserves source and all leaves.

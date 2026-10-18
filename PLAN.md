@@ -1942,11 +1942,24 @@ not merely this plan/goal setup.
    reprove source science, never regenerate old data. One input/round, FOUR
    candidates; chain/CDRA x copied/shared x workers1/4 on BOTH datasets; decoder1,
    seed1979, max_attempts64, tile16 and existing1M-sites/1B-one-pass-work caps.
-   Aggregate8 GiB, per-job work/snapshot512 MiB and Fitch512 MiB, normalization
-   and serial merge use explicitly charged controller budget. Process VA96 GiB.
+   Aggregate8 GiB, per-job work/snapshot512 MiB and Fitch512 MiB. Normalization
+   has a distinct512 MiB budget (required by Fitch source/output isolation).
+   Serial merge uses a fresh budget capped to aggregate minus all other retained
+   budget currents; this enforces the real aggregate bound without fake ledger
+   charges or a new adjustable-budget framework. Account all budgets explicitly.
+   Process VA96 GiB.
    One warmup/config and three alternating worker-order rounds:16 configs,
    16 warmups and48 measured observations. No fabricated old search baseline,
    speedup gate or requirement that random real proposals improve the incumbent.
+   Lightweight independent topology/RNG inspection freezes the accepted source/
+   destination runtime pairs: tied IDs0..3 are (277,263), (160,40), (27,291),
+   (71,56), with attempts1/1/1/2; real IDs0..3 are (6198,7444), (7905,6304),
+   (11514,6516), (3266,1689), all attempt1. This does not predict improved scores.
+   All four are therefore scored in each canonical config: prepare80 actual
+   Fitch proof pairs (16 normalizations +64 candidates),64 independent SPR
+   replays and16 independent final merge comparisons, plus fresh input lineage
+   checks. Complete artifacts include rejected-attempt rows, not only these
+   accepted-pair summaries; any mismatch is retained as failure, not resampled.
 9. Fresh `build-campaign15*`, `build/workloads/campaign15/proof-{tied-256,10k}`
    and `results/campaign15-scored-spr-{tied-256,10k}.tsv` families only. Prepare
    all16 configurations and actual normalization/candidate/selection/merge proofs
