@@ -1,0 +1,15 @@
+#pragma once
+
+#include <ogi_phylo/scored_spr.hpp>
+#include <ogi_phylo/input.hpp>
+
+struct scored_spr_run_options {
+  uint32_t workers{1};
+  uint64_t candidates{4}, job_bytes{uint64_t{128} << 20};
+  uint64_t seed{1979}, max_attempts{64};
+  ogi_phylo::fitch_options algorithm{};
+  const char* save_prefix{};
+};
+int run_scored_spr(const char* path, const char* format, const char* reference,
+                   const ogi_phylo::load_options&, const ogi_phylo::input_limits&,
+                   ogi_phylo::memory_budget&, const scored_spr_run_options&, bool dump);

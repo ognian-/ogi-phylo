@@ -592,6 +592,80 @@ copied old tables/records, not synthesized mutation bytes or hardware traffic;
 budget tracked copies already include those payload copies once. Legacy source
 direct-text copies remain a separate observation, as in sampling.
 
+## One bounded scored-SPR round
+
+```sh
+build/ogi-phylo --format native --scored-spr --scored-spr-workers 4 \
+  --memory-bytes 8589934592 --scored-spr-job-bytes 536870912 tree.pb
+```
+
+This separate single-input mode composes the existing algorithms: exactly
+Fitch-normalize one frozen incumbent, evaluate four independent one-move SPR
+candidates from that SAME incumbent, retain a strict improvement if present,
+then merge back serially. Unchanged incumbent remains a contender. Equal scores
+retain it; equal improved minima choose the lowest logical candidate ID, never
+execution order. With no improvement the merge adds incumbent only once; it
+adds the selected tree only on improvement. This is neither exhaustive/local-
+optimal search, uniform proposal sampling nor incremental parsimony scoring.
+An honest no-improvement result is useful. Full20B scored search is not a gate.
+
+`--scored-spr-candidates` defaults to4, `--scored-spr-max-attempts` to64,
+`--scored-spr-seed` to1979 and worker count to1. Each logical ID derives an
+independent initial RNG state from campaign seed: add
+`0x9e3779b97f4a7c15*(ID+1)` modulo2^64, then the SplitMix64 xor30/multiply
+`0xbf58476d1ce4e5b9`, xor27/multiply `0x94d049bb133111eb`, xor31 mixer.
+Within a candidate, pair draws use the existing xorshift64* SPR stream over
+initial runtime IDs. Every attempted pair and before/after state is retained;
+rejections consume draws. Stop at the first accepted move. Exhaustion is an
+explicit no-candidate outcome, not a resource failure or a hidden redraw.
+
+The public [scored_spr.hpp](include/ogi_phylo/scored_spr.hpp) exposes candidate,
+planned batch and strict selection operations. Callers may supply prescribed
+pairs (without RNG advancement) and stable disjoint preallocated proposal logs.
+API option `seed` is already-keyed initial state; CLI campaign seed is not that
+field. Only ordinary invalid-graph apply results are proposal rejections.
+Resource/science/overflow failure or cancellation invalidates round selection;
+successful siblings remain owned but are not silently called a complete search.
+Cancellation is between synchronous phases, not inside DP kernels.
+
+Inputs must meet the existing working-tree contract: exactly one UA child, no
+unary inner nodes, finite edge weights and unique nonempty explicit leaf names.
+This is narrower than Fitch's general TREE contract. Unsupported inputs are
+rejected, not relabeled or topologically normalized. Each worker validates its
+private working tree, snapshots and verifies ALL pre-Fitch node genomes and
+full semantics. It destroys that working owner BEFORE initializing Fitch on
+the independent snapshot. After reassignment it verifies the new optimum,
+deterministic ties, fixed topology/reference/leaves and canonical mutations.
+Do not use unchanged-ancestor source embedding as a post-Fitch invariant.
+
+SPR snapshots use stable WORKING node/edge IDs as provenance, including the
+appended graft and suppressed-parent tombstones. Those are not old archival
+source IDs. Fitch preserves the snapshot's provenance and runtime order.
+Changed SPR edges use existing unit weights; Fitch minimizes concrete unit
+changes, not those stored weights. All candidate snapshots/outputs own storage,
+retain stable records and may outlive source/executor, with budgets kept alive.
+Destroy partial failed outputs before fresh retry.
+
+Workers use actual planned libogi pool/frame-domain/task-scope primitives, not
+hosted STL. Each has a private work/snapshot budget and a distinct Fitch-output
+budget. Proposal records are allocated before publication; workers do not touch
+their allocation budget. Source and normalized incumbent budgets differ as
+required by Fitch. Serial merge receives a fresh budget capped to aggregate
+minus all other retained budget currents. Default job quota is128 MiB; explicit
+aggregate capacity is normally needed for four pairs of quotas, even when actual
+allocation is much smaller. No silent backing/algorithm fallback changes work.
+
+Metrics distinguish retained live sums, conservative sums of independent budget
+peaks, private LIMITS/admission, acquired backing/history and live-stage virtual
+arena bounds. Released working arenas are history, not retained live VA. Failed
+working initialization may not publish complete pool geometry in existing SPR
+metrics; its actual budget live/peaks still count. Serial preparation/normalization,
+candidate work/verification, reduction and merge-back are distinct stages;
+parallel per-job duration sums are not disjoint wall components. Native proofs
+are scientific projections, not archival metadata roundtrips. See the active
+[campaign15 acceptance record](PLAN.md#active-campaign15-one-bounded-scored-spr-candidate-round)
+for exact bounded inputs, proof requirements and evaluation recipe.
+
 ## Exploratory tree SPR
 
 ```sh

@@ -4,6 +4,7 @@
 #include "spr_cli.hpp"
 #include "sampling_cli.hpp"
 #include "fitch_cli.hpp"
+#include "scored_spr_cli.hpp"
 #include "snapshot_metrics.hpp"
 #include "ingestion_metrics.hpp"
 #include <stdio.h>
@@ -50,6 +51,16 @@ void usage(FILE* destination) {
     "  --fitch-max-active-sites N  site admission cap (default 1000000)\n"
     "  --fitch-max-node-site-work N  one-pass N*sites cap (default 1000000000)\n"
     "  --fitch-save-prefix PATH exclusive PATH.fitch-ID.pb/.map proof outputs\n"
+    "  --scored-spr           one bounded scored-SPR round; one tree input\n"
+    "  --scored-spr-workers N  independent candidate workers (1..64)\n"
+    "  --scored-spr-candidates N  candidate count (default 4)\n"
+    "  --scored-spr-job-bytes N  cap per work/snapshot or Fitch budget (128 MiB)\n"
+    "  --scored-spr-seed N    keyed proposal campaign seed (default 1979)\n"
+    "  --scored-spr-max-attempts N  proposals per candidate (default 64)\n"
+    "  --scored-spr-tile-sites N  bounded Fitch tile width (default 16)\n"
+    "  --scored-spr-max-active-sites N  Fitch site cap (default 1000000)\n"
+    "  --scored-spr-max-node-site-work N  one-pass N*sites cap (1000000000)\n"
+    "  --scored-spr-save-prefix PATH  exclusive complete round proof outputs\n"
     "  --workers N            requested coarse decoding workers (1..64)\n"
     "  --memory-bytes N       owned-storage budget, not an RSS cap (default 512 MiB)\n"
     "  --max-input-bytes N    encoded and decoded input cap (default 1 TiB)\n"
@@ -230,10 +241,11 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
 int main(int argc, char** argv) {
   const char* format = nullptr; const char* reference_path = nullptr;
   bool dump = false, validate = false, merge = false, snapshot_each = false;
-  bool spr_enabled = false, sampling_enabled = false, fitch_enabled = false;
+  bool spr_enabled = false, sampling_enabled = false, fitch_enabled = false, scored_spr_enabled = false;
   spr_run_options spr{};
   sampling_run_options sampling{};
   fitch_run_options fitch{};
+  scored_spr_run_options scored_spr{};
   int path_count = 0;
   uint64_t memory_limit = uint64_t{512} << 20;
   load_options options{}; input_limits input_options{};
@@ -244,12 +256,14 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--validate")) { validate = true; continue; }
     if (!strcmp(arg, "--merge")) { merge = true; continue; }
     if (!strcmp(arg, "--fitch")) { fitch_enabled = true; continue; }
+    if (!strcmp(arg, "--scored-spr")) { scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
     if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-move-log") && i + 1 < argc) { spr.move_log = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-save-prefix") && i + 1 < argc) { spr.save_prefix = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--sample-save-prefix") && i + 1 < argc) { sampling.save_prefix = argv[++i]; sampling_enabled = true; continue; }
     if (!strcmp(arg, "--fitch-save-prefix") && i + 1 < argc) { fitch.save_prefix = argv[++i]; fitch_enabled = true; continue; }
+    if (!strcmp(arg, "--scored-spr-save-prefix") && i + 1 < argc) { scored_spr.save_prefix = argv[++i]; scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--format") && i + 1 < argc) { format = argv[++i]; continue; }
     if (!strcmp(arg, "--reference") && i + 1 < argc) { reference_path = argv[++i]; continue; }
     if (!strcmp(arg, "--storage") && i + 1 < argc) {
@@ -287,12 +301,20 @@ int main(int argc, char** argv) {
     else if (!strcmp(arg, "--fitch-tile-sites")) { destination = &fitch.algorithm.tile_sites; fitch_enabled = true; }
     else if (!strcmp(arg, "--fitch-max-active-sites")) { destination = &fitch.algorithm.max_active_sites; fitch_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--fitch-max-node-site-work")) { destination = &fitch.algorithm.max_node_site_work; fitch_enabled = true; allow_zero = true; }
-    if (destination || !strcmp(arg, "--workers") || !strcmp(arg, "--sample-workers") || !strcmp(arg, "--fitch-workers")) {
+    else if (!strcmp(arg, "--scored-spr-candidates")) { destination = &scored_spr.candidates; scored_spr_enabled = true; }
+    else if (!strcmp(arg, "--scored-spr-job-bytes")) { destination = &scored_spr.job_bytes; scored_spr_enabled = true; }
+    else if (!strcmp(arg, "--scored-spr-seed")) { destination = &scored_spr.seed; scored_spr_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--scored-spr-max-attempts")) { destination = &scored_spr.max_attempts; scored_spr_enabled = true; }
+    else if (!strcmp(arg, "--scored-spr-tile-sites")) { destination = &scored_spr.algorithm.tile_sites; scored_spr_enabled = true; }
+    else if (!strcmp(arg, "--scored-spr-max-active-sites")) { destination = &scored_spr.algorithm.max_active_sites; scored_spr_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--scored-spr-max-node-site-work")) { destination = &scored_spr.algorithm.max_node_site_work; scored_spr_enabled = true; allow_zero = true; }
+    if (destination || !strcmp(arg, "--workers") || !strcmp(arg, "--sample-workers") || !strcmp(arg, "--fitch-workers") || !strcmp(arg, "--scored-spr-workers")) {
       if (i + 1 >= argc || !number(argv[++i], value) || (!value && !allow_zero)) { usage(stderr); return 2; }
       if (destination) *destination = value;
       else if (value <= 64) {
         if (!strcmp(arg, "--sample-workers")) { sampling.workers = uint32_t(value); sampling_enabled = true; }
         else if (!strcmp(arg, "--fitch-workers")) { fitch.workers = uint32_t(value); fitch_enabled = true; }
+        else if (!strcmp(arg, "--scored-spr-workers")) { scored_spr.workers = uint32_t(value); scored_spr_enabled = true; }
         else options.workers = uint32_t(value);
       }
       else { usage(stderr); return 2; }
@@ -311,9 +333,12 @@ int main(int argc, char** argv) {
         !sampling.count || sampling.start > __UINT64_MAX__ - (sampling.count - 1) ||
         (dump && sampling.count != 1))) ||
       (fitch_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled ||
-        (dump && path_count != 1)))) { usage(stderr); return 2; }
+        (dump && path_count != 1))) ||
+      (scored_spr_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled ||
+        fitch_enabled || path_count != 1))) { usage(stderr); return 2; }
 
   memory_budget memory{memory_limit}; options.memory = &memory;
+  if (scored_spr_enabled) return run_scored_spr(argv[0], format, reference_path, options, input_options, memory, scored_spr, dump);
   if (fitch_enabled) return run_fitch(argv, path_count, format, reference_path, options, input_options, memory, fitch, dump);
   if (sampling_enabled) return run_sampling(argv[0], format, reference_path, options, input_options, memory, sampling, dump);
   if (spr_enabled) return run_spr(argv[0], format, reference_path, options, input_options, memory, spr, dump);
