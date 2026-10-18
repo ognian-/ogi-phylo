@@ -4,19 +4,24 @@ Phylogenetic DAG storage, loading and incremental merging built on libogi.
 Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
 input buffering. Shared inherited genomes, appendable merge-owned storage and
 exploratory rooted subtree-prune-regraft (SPR) operations extend that foundation.
+Seeded tree sampling adds planned parallel extraction and exact-validation jobs.
 The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Campaign12 reuses unpublished rank storage for the one-time lexical sample sort.
-On unchanged full20B, rank-construction medians improve about 22–25%, ingestion
-3.3–3.9% and whole-operation time 1.8–2.9%, with exactly unchanged charged storage,
-allocations and copies. Small/control whole-time regressions remain explicit;
-not all whole-time variation is attributable to sorting. The
+Campaign13 samples independently owned trees from a frozen DAG, using libogi's
+planned pool, frame domain and task scope. On the full 588,825-leaf input, four
+workers improve extraction-plus-exact-validation batch medians 3.63× / 3.54×
+on chain/CDRA, and whole runs 2.17× / 2.15×. Serial source preparation, increased
+CPU/RSS and CDRA's larger owned reservations remain explicit in
+[the results](RESULTS.md#thirteenth-campaign-deterministic-sampling-and-planned-parallel-batches).
+This is parallel independent-tree work, not intra-DAG parallel validation or
+concurrent mutation of a merge owner. The
 [current direction](PLAN.md#next-campaign-direction-graph-workloads-and-planned-parallel-execution)
-is DAG sampling, Fitch/scoring and an SPR loop, with parallel validation and
-merging throughout, followed by anchored fragments. These are planned, not
-implemented. Runtime utilities stay libogi-first; mature general additions move
+next adds fixed-topology Fitch/scoring, then an SPR loop and anchored fragments,
+with further validation/merge parallelism throughout. Those later features are
+planned, not implemented. Private merge-index diagnostics remain useful, not a
+prerequisite. Runtime utilities stay libogi-first; mature general additions move
 upstream. UShER loading remains serial.
 
 ## Build and test
@@ -454,7 +459,16 @@ genome work. Per-ID workspace is maximum selection/transfer-map payload,
 excluding headers and finalizer/verification scratch (covered by budget peaks).
 Payload-copy bytes describe logical copied records/tables, not measured hardware
 traffic; tracked copies sum each budget ledger once. Top-level `nodes`, `edges`
-and `leaves` sum all retained outputs, marked by
+and `leaves` sum all retained outputs. The legacy source loader's
+`source_payload_copied_bytes` is a separate direct-text-copy observation, not
+necessarily included in its budget's tracked-copy ledger; it must not be
+silently assumed a subset or added twice. New sampled payload copies are
+included in their private ledgers. The CLI recomputes aggregate owned-live,
+peak/scratch, allocation and tracked-copy ledgers AFTER optional exports, as it
+does per-ID ledgers, so export scratch/allocations are included. Admission and
+planned/backing/metadata/index/VA fields retain the pre-export batch snapshot.
+Timed recipes disable exports.
+Top-level output sums are marked by
 `sampling_output_totals_are_summed=1`; `baseline_*` describes the one source DAG,
 not an older sampling implementation. Failed exports may leave new partial
 files; existing files are never overwritten.

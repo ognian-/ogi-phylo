@@ -64,9 +64,13 @@ as scratch. Full rank medians improve 22–25%, ingestion 3.3–3.9% and whole t
 observations. Small/control whole-time regressions remain explicit. Its original
 index-attribution recommendation is superseded by the current feature/parallelism
 direction below; the measured implementation and evidence are unchanged.
-Campaign13 is active from `5d0ebd26dc9299bc2047856dc238ca699efaf38f`:
+Campaign13 is complete from
+`5d0ebd26dc9299bc2047856dc238ca699efaf38f`, frozen at `815bf43`:
 deterministic DAG tree sampling and explicitly planned parallel extraction/
-exact-validation batches. Index diagnostics remain a useful next measurement
+exact-validation batches. Independent metadata/profile and all 80 actual-byte
+proof audits pass.
+The next feature slice is fixed-topology Fitch reassignment/scoring with
+worker-private results. Index diagnostics remain a useful next measurement
 campaign, not a prerequisite or an abandoned direction.
 
 Date: 2026-10-18.
@@ -150,9 +154,11 @@ Relevant starting files include:
 
 Direction agreed after campaign12, 2026-10-18. This section governs future
 campaign selection; completed campaign exclusions below remain historical.
-It does not claim that the following features or parallel paths exist today,
-or start a new implementation goal. Private index-work attribution remains a
-useful targeted diagnostic when needed, not a prerequisite for feature work.
+Campaign13 now delivers the first sampling/independent-validation batch slice
+below; subsequent features and intra-graph parallel paths remain planned.
+This direction does not itself start another implementation goal. Private
+index-work attribution remains a useful targeted diagnostic when needed,
+not a prerequisite for feature work.
 
 Expand the workload before pursuing further isolated ingestion optimizations:
 
@@ -1504,7 +1510,7 @@ Retain both when their useful workload ranges differ. Watch per-arena limits
 and metadata costs; use global 64-bit IDs with bounded shards rather than
 assuming a default allocator arena can hold every dataset.
 
-### Active campaign13: deterministic tree sampling and planned parallel batches
+### Campaign13: deterministic tree sampling and planned parallel batches
 
 Start from `5d0ebd26dc9299bc2047856dc238ca699efaf38f`. Deliver the first new graph
 workload, not all remaining optimizer/parallel features at once. Follow the
@@ -1627,6 +1633,48 @@ Fitch/scoring, fragments and later SPR-loop stages remain next feature work.
 No shared-owner parallel merge, shared lock-free CDRA, UShER parallelization,
 index redesign, allocator replacement/GC, dagbin/out-of-core/Bloom storage,
 global-uniform sampling/counting or release/production work in campaign13.
+
+Implementation and measurement closeout, 2026-10-18: sampler, CLI and actual
+planned libogi execution are implemented at `3987a28`; the evidence-only queue
+VA correction/regression is frozen at `815bf43`. Release/reference passes all
+30 CTest entries; Debug, no-zlib, ASan, fail-fast UBSan and TSan each pass all
+25. All 80 canonical native/map pairs were independently verified before any
+timing. Three serialized matrices retain 60 measurements and 20 warmups with
+identical per-ID scientific work across worker counts. A different final
+auditor passes all metadata/profile checks and all 80 actual-byte proofs.
+See the thirteenth campaign in [RESULTS.md](RESULTS.md) for exact
+resources, timings, limitations and retained failures. No libogi/reference
+checkout or older source/build/input/result/proof epoch was changed.
+
+The next bounded feature recommendation is fixed-topology TREE Fitch
+reassignment and unit-cost parsimony scoring, not DAG-optimal DP or a scored
+SPR acceptance loop yet. Pin concrete A/C/G/T projection, multifurcations,
+parent-preferred/lowest-base tie rules and the UA/reference-edge score contract.
+Keep topology, reference, sample identities and every leaf genome fixed; rebuild
+ancestral genomes/mutations into independent owned output. Use iterative passes,
+bounded site tiles and worker-private scratch/genome stores; parallelize
+independent trees with the existing planned runtime ownership model. Avoid a
+full nodes-by-sites matrix. Prove tiny cases against an independent exhaustive/
+Sankoff oracle, recompute scores and run full semantic validation. Sampling's
+exact source-embedding verifier runs BEFORE reassignment, because changed
+ancestral genomes/mutations are the point of Fitch, not a valid post-Fitch
+source-embedding invariant. Start bounded and measure before making full20B a
+Fitch acceptance requirement; tiling bounds memory, not total CPU work.
+
+Further intra-DAG validation, private preparation/partitioned merge work and
+the sample/SPR/Fitch/validate/merge loop remain explicit goals. The existing
+full DAG's sampled paths have only one reached alternative group each: scale
+success does not establish broad combinatorial-DAG coverage. Retain the tied
+alternative workload and later enrich the real workload. Private outer
+merge-index probe/growth/exact-predicate attribution is still a useful separate
+bounded diagnostic, without changing equality, redesigning indexes or gating
+feature progress. This recommendation does not start a new goal.
+
+Reusable candidates are budgeted aligned-root binding and independent-job
+admission/reporting patterns. Existing pool/queue/frame/scope/cancellation
+primitives are already libogi facilities; do not upstream duplicates or move
+phylogenetic policy into libogi. Promote a genuinely general operation after
+another real caller establishes its contract, not as a campaign13 prerequisite.
 
 ## 4. Introduce an appendable block-based dagbin
 
