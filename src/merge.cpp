@@ -296,7 +296,7 @@ struct merge_impl {
     if (id != none) return true;
     return leaf_sets.push(value, id, err) && leaf_index.insert(hash, id, err);
   }
-  bool rank_samples(error& err) noexcept {
+  bool rank_samples(merge_metrics& metrics, error& err) noexcept {
     if (universe != none) {
       if (texts.size() != sample_ranks.size())
         return fail(err, errc::unsupported, 0, "complete-DAG merge requires the same sample identity universe; fragment grafting is not implemented");
@@ -306,7 +306,24 @@ struct merge_impl {
     buffer<uint64_t> ordered{memory, true};
     if (!sample_ranks.resize(size_t(texts.size()), err) || !ordered.resize(size_t(texts.size()), err)) return false;
     for (size_t i = 0; i < ordered.size(); ++i) ordered[i] = i;
-    heap_sort(ordered.data(), ordered.size(), [&](uint64_t a, uint64_t b) { return compare_text(a, b) < 0; });
+    // These retained rank slots are not published until the inverse fill below.
+    // Reuse them as disjoint scratch without changing either array's lifetime,
+    // allocation order, scratch tag or memory-budget copy accounting.
+    snapshot_detail::order_metrics sort_stats{};
+    const auto sorted = snapshot_detail::merge_ids(ordered.data(), ordered.size(),
+      sample_ranks.data(), sample_ranks.size(), sort_stats,
+      [&](uint64_t a, uint64_t b, int& compared, error&) {
+        compared = compare_text(a, b); return true;
+      }, err);
+    accumulate(metrics.add_rank_sort_calls, sort_stats.calls);
+    accumulate(metrics.add_rank_sort_passes, sort_stats.passes);
+    accumulate(metrics.add_rank_sort_comparisons, sort_stats.comparisons);
+    accumulate(metrics.add_rank_sort_primary_writes, sort_stats.primary_writes);
+    accumulate(metrics.add_rank_sort_auxiliary_writes, sort_stats.auxiliary_writes);
+    accumulate(metrics.add_rank_sort_copyback_writes, sort_stats.copyback_writes);
+    if (sort_stats.workspace_bytes > metrics.add_rank_sort_workspace_bytes)
+      metrics.add_rank_sort_workspace_bytes = sort_stats.workspace_bytes;
+    if (!sorted) { accumulate(metrics.add_rank_sort_failures); return false; }
     for (size_t i = 0; i < ordered.size(); ++i) sample_ranks[size_t(ordered[i])] = i;
     return true;
   }
@@ -643,7 +660,7 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   sample_names.finish();
   add_timer ranks{metrics.add_ranks_ns};
   if (m.universe == none) accumulate(metrics.add_rank_builds); else accumulate(metrics.add_rank_reuses);
-  if (!m.rank_samples(err)) return false;
+  if (!m.rank_samples(metrics, err)) return false;
   ranks.finish();
   add_timer canonical{metrics.add_canonical_ns};
   // Exact persistent bottom-up validation/canonicalization. Shared set roots

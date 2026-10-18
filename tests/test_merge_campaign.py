@@ -23,7 +23,7 @@ from generate_workloads import integer, message, reference_sequence, text, varin
 
 
 def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, source_edges=None,
-                             source_leaves=None, leaf_reuse=None):
+                             source_leaves=None, leaf_reuse=None, unique_samples=None):
     """Check successful current-CLI observations, not invented baseline fields."""
     phases = ("setup", "projection", "alternative", "samples", "ranks", "canonical", "edges", "cycle", "statistics")
     times = {phase: float(values[f"merge_add_{phase}_seconds"]) for phase in (*phases, "attempt")}
@@ -37,10 +37,14 @@ def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, so
     counts = {field: int(values[f"merge_add_{field}"]) for field in fields}
     work = {path: {field: int(values[f"merge_add_{path}_{field}"]) for field in paths}
             for path in ("projection", "alternative")}
-    test.assertTrue(all(value >= 0 for value in (*counts.values(), *(v for p in work.values() for v in p.values()))))
+    sort = {field: int(values[f"merge_add_rank_sort_{field}"]) for field in
+            ("calls", "failures", "passes", "comparisons", "primary_writes", "auxiliary_writes",
+             "copyback_writes", "workspace_bytes")}
+    test.assertTrue(all(value >= 0 for value in (*counts.values(), *sort.values(),
+                                               *(v for p in work.values() for v in p.values()))))
     test.assertEqual((counts["calls"], counts["successes"], counts["failures"]), (calls, calls, 0))
     if not calls:
-        test.assertTrue(all(value == 0 for value in (*times.values(), *counts.values(),
+        test.assertTrue(all(value == 0 for value in (*times.values(), *counts.values(), *sort.values(),
                             *(v for p in work.values() for v in p.values()))))
         return
     test.assertEqual(counts["alternative_checks"], work["alternative"]["edges"])
@@ -50,6 +54,20 @@ def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, so
     test.assertEqual(counts["clade_edges"], counts["alternative_scanned_edges"])
     test.assertEqual(counts["edge_intern_attempts"], counts["alternative_scanned_edges"])
     test.assertEqual((counts["rank_builds"], counts["rank_reuses"], counts["cycle_checks"]), (1, calls - 1, calls))
+    test.assertEqual((sort["calls"], sort["failures"]), (1, 0))
+    if unique_samples is not None:
+        # Derive movement independently from the unique name count, not source
+        # leaf occurrences, repeated additions, or the CLI's own sort metrics.
+        passes = (unique_samples - 1).bit_length() if unique_samples > 1 else 0
+        copyback = unique_samples if passes % 2 else 0
+        test.assertEqual(sort["passes"], passes)
+        test.assertEqual(sort["primary_writes"], passes // 2 * unique_samples + copyback)
+        test.assertEqual(sort["auxiliary_writes"], (passes + 1) // 2 * unique_samples)
+        test.assertEqual(sort["copyback_writes"], copyback)
+        test.assertEqual(sort["workspace_bytes"], 8 * unique_samples if unique_samples > 1 else 0)
+        test.assertLessEqual(sort["comparisons"], unique_samples * passes)
+        if unique_samples > 1:
+            test.assertGreater(sort["comparisons"], 0)
     test.assertGreaterEqual(counts["samples"], calls)
     test.assertEqual(counts["leaf_reuse_hits"] + counts["leaf_reuse_fallbacks"], counts["samples"])
     if source_leaves is not None:
@@ -164,6 +182,17 @@ def aliased_leaf_fixture():
     return bytes(encoded)
 
 
+def unnamed_star_fixture(leaves):
+    """Distinct leaves with identical empty genomes need generated name suffixes."""
+    encoded = bytearray(message(4, b"ACGT"))
+    for index in range(leaves + 1):
+        parent, clade, child = (0, 0, 1) if not index else (1, index - 1, index + 1)
+        edge = integer(1, index) + integer(2, parent) + integer(3, clade) + integer(4, child)
+        edge += varint((6 << 3) | 5) + struct.pack("<f", 1.0)
+        encoded.extend(message(1, edge))
+    return bytes(encoded)
+
+
 class MergeCampaign(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -196,7 +225,8 @@ class MergeCampaign(unittest.TestCase):
                     self.assertEqual(tree_count_and_validate(candidate), count)
                     if kwargs.get("merge", True):
                         assert_merge_add_metrics(self, report, len(inputs), genomes,
-                            int(report["source_nodes"]), int(report["source_edges"]))
+                            int(report["source_nodes"]), int(report["source_edges"]),
+                            unique_samples=sum(label[0] == "leaf" for label in oracle.labels.values()))
                     else:
                         self.assertFalse(any(key.startswith("merge_add_") for key in report))
         return oracle
@@ -217,7 +247,7 @@ class MergeCampaign(unittest.TestCase):
                             extra=("--storage", backend, "--genomes", genomes, "--validate"))
                         compare(graph, source)
                         assert_merge_add_metrics(self, report, 2, genomes, 2 * nodes, 2 * edges,
-                                                 2 * leaves, (leaves, leaves))
+                                                 2 * leaves, (leaves, leaves), unique_samples=leaves)
                         self.assertEqual(int(report["merge_add_alternative_checks"]), 2 * alternatives)
                         self.assertEqual(int(report["merge_add_samples"]), 2 * leaves)
                         self.assertEqual(report["merge_add_generated_names"], "0")
@@ -260,13 +290,39 @@ class MergeCampaign(unittest.TestCase):
                             extra=("--storage", backend, "--genomes", genomes, "--validate"))
                         compare(graph, oracle)
                         self.assertEqual(tree_count_and_validate(graph), 1)
-                        assert_merge_add_metrics(self, report, len(inputs), genomes, nodes, edges, leaves, reuse)
+                        assert_merge_add_metrics(self, report, len(inputs), genomes, nodes, edges, leaves, reuse,
+                            unique_samples=sum(label[0] == "leaf" for label in oracle.labels.values()))
                         self.assertEqual(report["merge_add_generated_names"], "0")
                         self.assertEqual(int(report["source_nodes"]), nodes)
                         self.assertEqual(int(report["source_edges"]), edges)
                         if inputs[0] == alias:
                             self.assertEqual(int(report["duplicate_nodes"]), leaves - 1 + len(inputs) - 1)
                             self.assertEqual(int(report["duplicate_edges"]), edges - 2)
+
+    def test_generated_sample_ranks_are_lexical_and_sort_once(self):
+        path = self.directory / "unnamed-star.pb"
+        path.write_bytes(unnamed_star_fixture(12))
+        # Explicit byte order puts #10 and #11 before #2, not insertion/numeric
+        # suffix order. All genomes are empty; identities must remain distinct.
+        names = (b"<>", b"<>#1", b"<>#10", b"<>#11",
+                 b"<>#2", b"<>#3", b"<>#4", b"<>#5", b"<>#6", b"<>#7", b"<>#8", b"<>#9")
+        records = ["R\t41434754", "N\t0\tua\t\t", "N\t1\tinner\t\t"]
+        records.extend(f"N\t{rank + 2}\tleaf\t{name.hex()}\t" for rank, name in enumerate(names))
+        records.append("E\t0\t0\t1\t3f800000\t")
+        records.extend(f"E\t1\t{rank}\t{rank + 2}\t3f800000\t" for rank in range(12))
+        oracle = Graph("\n".join(records) + "\n")
+        self.assertEqual(tree_count_and_validate(oracle), 1)
+        for calls in (1, 2):
+            for backend in ("chain", "cdra"):
+                for genomes in ("copied", "shared"):
+                    with self.subTest(calls=calls, backend=backend, genomes=genomes):
+                        graph, report = dump(OPTIONS.ogi, [path] * calls,
+                            extra=("--storage", backend, "--genomes", genomes, "--validate"))
+                        compare(graph, oracle)
+                        self.assertEqual([graph.labels["N", rank + 2][1] for rank in range(12)], list(names))
+                        assert_merge_add_metrics(self, report, calls, genomes, 14 * calls, 13 * calls,
+                                                 12 * calls, (12 * (calls - 1), 12), unique_samples=12)
+                        self.assertEqual(int(report["merge_add_generated_names"]), 12 * calls)
 
     def test_inherited_cumulative_recurrent_reversions_and_repeated_positions(self):
         path = self.inputs["inheritance", 0]

@@ -689,6 +689,28 @@ geometry, so unchanged memory/admission is not promised. Campaign10 already
 reports the earlier 37 ingestion fields; ONLY the two new reuse fields are
 blank when comparing against that frozen executable.
 
+`merge_add_rank_sort_*` describes the initial lexical-rank helper only: `calls`,
+`failures`, `passes`, `comparisons`, `primary_writes`, `auxiliary_writes`,
+`copyback_writes` and `workspace_bytes`. Work/calls/failures are saturating SUM;
+workspace is MAX touched bytes. The helper sorts `ordered` using the already
+allocated, unpublished `sample_ranks` as disjoint scratch, then the caller fills
+the same inverse ranks. No allocation, lifetime, scratch-tag or budgeted-copy
+change accompanies that reuse. Workspace is neither a new allocation nor extra
+charged scratch; it describes only the required prefix, not spare capacity.
+
+Calls count actual helper entries, including zero/singleton entries with no
+sort work. Pre-helper allocation failures and later compatibility checks do not
+invoke sorting or count as sorter failures; failures mean helper false returns.
+Partial helper work is observed before propagating failure. Primary writes
+include copyback as a subset; primary+auxiliary counts movement but excludes ID
+initialization and inverse-rank publication. Rank count is the initial unique
+interned identities, not cumulative source leaf occurrences (aliases can differ).
+The existing rank phase still includes allocation, initialization, sorting,
+inverse fill and cleanup, not isolated sort time. Rank construction is one-time
+per successful owner. Campaign11 baseline already reports the prior 39 ingestion
+fields; ONLY the eight new sort fields are blank there. Baseline heap comparison
+counts are not measured and must not be inferred from its rank envelope.
+
 `snapshot_key_plan_bytes` is maximum simultaneously live key-plan payload,
 including helper scratch and caller arrays, but excluding allocation headers.
 It is transient, not retained `index_bytes`; it is already covered by charged

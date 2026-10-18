@@ -85,7 +85,8 @@ class SprCampaign(unittest.TestCase):
         leaves = int(values["baseline_leaves"])
         assert_merge_add_metrics(self, values, additions, genomes,
                                  source_leaves=additions * leaves,
-                                 leaf_reuse=((additions - 1) * leaves, leaves) if merge else (0, 0))
+                                 leaf_reuse=((additions - 1) * leaves, leaves) if merge else (0, 0),
+                                 unique_samples=leaves if merge else 0)
         self.assertEqual(values["merge_add_alternative_checks"], "0")
         if merge:
             self.assertEqual(int(values["merge_add_samples"]), additions * int(values["baseline_leaves"]))
@@ -325,8 +326,10 @@ class SprCampaign(unittest.TestCase):
         driver = Path(__file__).resolve().parents[1] / "tools"
         current = self.directory / "current-metric-wrapper"
         altered = self.directory / "altered-export-wrapper"
-        baseline = self.directory / "baseline-missing-leaf-reuse"
-        missing_fields = ("merge_add_leaf_reuse_hits", "merge_add_leaf_reuse_fallbacks")
+        baseline = self.directory / "baseline-missing-rank-sort"
+        missing_fields = tuple("merge_add_rank_sort_" + field for field in
+                               ("calls", "failures", "passes", "comparisons", "primary_writes",
+                                "auxiliary_writes", "copyback_writes", "workspace_bytes"))
         baseline.write_text("#!/usr/bin/env python3\nimport subprocess\nimport sys\n"
             f"process = subprocess.run([{str(OPTIONS.ogi)!r}, *sys.argv[1:]], capture_output=True, text=True)\n"
             "sys.stderr.write(process.stderr)\n"
@@ -386,7 +389,7 @@ class SprCampaign(unittest.TestCase):
             implementation = row["implementation"]
             self.assertEqual(row["test_current_only_work"], "17" if implementation == "current" else "")
             ingestion = {key: value for key, value in row.items() if key.startswith("merge_add_")}
-            self.assertEqual(len(ingestion), 39)
+            self.assertEqual(len(ingestion), 47)
             for field, value in ingestion.items():
                 if field not in missing_fields:
                     self.assertNotEqual(value, "", field)

@@ -52,6 +52,13 @@ struct merge_metrics {
   // counts before normal construction; hit selects a constructed owner recipe.
   // Aliased identities may hit within the first add; these are SUM, not storage.
   uint64_t add_leaf_reuse_hits{}, add_leaf_reuse_fallbacks{};
+  // Initial lexical-rank helper attempts only (not later rank reuse/guards).
+  // SUM work, including partial helper failure; workspace is MAX touched
+  // preallocated rank payload, not additional allocation or charged scratch.
+  // Primary writes include copyback; initialization/inverse writes excluded.
+  uint64_t add_rank_sort_calls{}, add_rank_sort_failures{}, add_rank_sort_passes{}, add_rank_sort_comparisons{};
+  uint64_t add_rank_sort_primary_writes{}, add_rank_sort_auxiliary_writes{}, add_rank_sort_copyback_writes{};
+  uint64_t add_rank_sort_workspace_bytes{};
   uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
   uint64_t stored_leaf_set_nodes{}, stored_leaf_set_bytes{}, leaf_set_index_bytes{};
   uint64_t logical_leaf_memberships{}, leaf_union_calls{}, leaf_union_visits{}, leaf_sharing_hits{};

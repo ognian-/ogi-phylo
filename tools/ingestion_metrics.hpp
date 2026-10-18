@@ -25,6 +25,9 @@ inline void report_ingestion_metrics(FILE* out, const merge_metrics& m) noexcept
   INGEST_COUNT(add_canonical_nodes); INGEST_COUNT(add_clade_edges); INGEST_COUNT(add_edge_intern_attempts);
   INGEST_COUNT(add_cycle_checks); INGEST_COUNT(add_statistics_leaf_sets);
   INGEST_COUNT(add_leaf_reuse_hits); INGEST_COUNT(add_leaf_reuse_fallbacks);
+  INGEST_COUNT(add_rank_sort_calls); INGEST_COUNT(add_rank_sort_failures); INGEST_COUNT(add_rank_sort_passes);
+  INGEST_COUNT(add_rank_sort_comparisons); INGEST_COUNT(add_rank_sort_primary_writes); INGEST_COUNT(add_rank_sort_auxiliary_writes);
+  INGEST_COUNT(add_rank_sort_copyback_writes); INGEST_COUNT(add_rank_sort_workspace_bytes);
 #undef INGEST_SECONDS
 #undef INGEST_COUNT
   auto projection = [&](const char* prefix, const merge_add_projection_work& w) {
