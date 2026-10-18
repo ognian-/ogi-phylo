@@ -1752,8 +1752,8 @@ finalization trust bypass, release qualification or host/speedup gate.
    exclusive save prefix. No inline DAG resampling or new RNG in this slice.
    Input loading/owner initialization are serial and separately timed; all inputs
    and four outputs stay alive through join/reduction at BOTH worker counts.
-   Export `PREFIX.fitch-ID.pb` plus `.map`: magic OGiFMAP is spelled `OGIFMAP1`
-   (eight bytes), then LE u64 logicalID, sourceN, sourceE, outputN, outputE,
+   Export `PREFIX.fitch-ID.pb` plus `.map`: eight-byte magic `OGIFMAP1`,
+   then LE u64 logicalID, sourceN, sourceE, outputN, outputE,
    followed by output-runtime-order node and edge source-runtime IDs. Current
    identity-order mapping is explicit and MUST be checked, not inferred from
    archival source_id. Native files remain scientific projections, not metadata
@@ -1770,7 +1770,9 @@ finalization trust bypass, release qualification or host/speedup gate.
    `proof-10k/chain-shared-workers-1.sample-{0,1,2,3}.pb`. Bind actual inputs and
    their maps to complete campaign13 manifests and upstream DAG proof lineage;
    do not regenerate SPR/sampling data. Both storage/genome modes, workers1/4,
-   FOUR distinct input trees per invocation. Fixed tile16 and work/site defaults,
+   FOUR retained sample-ID input files/jobs per invocation, not a requirement
+   for four unique topologies (real9,984 IDs0 and3 have identical native bytes).
+   Fixed tile16 and work/site defaults,
    4 GiB aggregate/512 MiB private caps, 64 GiB process address cap (eight CDRA
    graph arenas can reserve32 GiB). One warmup/config, three alternating worker-
    order rounds:16 configurations,16 warmups,48 measurements. No old Fitch

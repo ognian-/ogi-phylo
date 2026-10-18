@@ -1,0 +1,103 @@
+#pragma once
+
+#include <ogi_phylo/graph.hpp>
+#include <ogi/coro/stop_token.hpp>
+
+namespace ogi_phylo {
+
+// Concrete unit-cost A/C/G/T, with the existing reference projection. UA is
+// fixed to reference; its outgoing changes are INCLUDED in score. Parent wins
+// only inside the unconstrained subtree-optimum mask, else A<C<G<T wins.
+struct fitch_options {
+  // Effective width is min(requested, discovered sites); huge requests on
+  // small inputs are valid. The site/work caps may be zero for zero-site input.
+  uint64_t tile_sites{16};
+  uint64_t max_active_sites{1000000};
+  // One-pass N * active_sites admission bound, NOT actual two-pass work.
+  uint64_t max_node_site_work{1000000000};
+};
+struct fitch_metrics {
+  uint64_t nodes{}, edges{}, leaves{}, active_sites{};
+  // Actual work over TWO DP passes, including partial work on failure.
+  uint64_t tiles{}, dp_passes{}, node_site_cells{}, edge_site_cells{}, leaf_lookups{};
+  uint64_t source_score{}, source_ua_score{}, score{}, ua_score{}, mutations{}, alleles{};
+  // Maximum simultaneous explicit scratch payload; headers and other
+  // finalizer/validator scratch are in budget peaks, not this payload metric.
+  uint64_t workspace_bytes{}, payload_copied_bytes{};
+  genome_work genome{};
+  uint64_t discovery_ns{}, count_ns{}, emit_ns{}, finalize_ns{}, total_ns{};
+};
+struct fitch_validation_metrics {
+  uint64_t nodes{}, edges{}, leaves{}, active_sites{}, score{}, ua_score{};
+  uint64_t tiles{}, node_site_cells{}, edge_site_cells{}, workspace_bytes{};
+  genome_work genome{};
+  uint64_t semantics_ns{}, policy_ns{}, total_ns{};
+};
+
+// Borrows an exactly validated frozen TREE; source and owner outlive calls.
+// Initialization is serial and may use the source budget. Queries require a
+// different private budget; outputs/observations are caller-owned. No source
+// query writes, persistent full ancestry matrix or shared query counters.
+class tree_fitch {
+  const graph* source_{};
+ public:
+  bool initialize(const graph&, const load_options&, error&) noexcept;
+  bool usable() const noexcept { return source_ != nullptr; }
+  const graph* source() const noexcept { return source_; }
+  // Fresh independently owned output; keep its budget alive. Preserve runtime
+  // order/provenance/geometry/payload/leaf genomes/weight bits; rebuild only
+  // ancestors and canonical endpoint mutations. Destroy partial failed output.
+  bool reassign(graph&, const load_options&, const fitch_options&,
+                fitch_metrics&, error&) const noexcept;
+  // Exact post-Fitch policy/leaf/payload/endpoint checks plus full semantics.
+  // NOT the sampler's unchanged-source-ancestral-genome embedding predicate.
+  bool verify(const graph&, const load_options&, const fitch_options&, error&,
+              fitch_validation_metrics* = nullptr) const noexcept;
+};
+
+enum class fitch_job_status { pending, running, succeeded, failed, cancelled };
+struct fitch_job {
+  uint64_t id{};
+  const tree_fitch* owner{};
+  graph* output{};
+  load_options options{};
+  fitch_options algorithm{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  error problem{};
+  fitch_job_status status{fitch_job_status::pending};
+};
+struct fitch_batch_options {
+  memory_budget* memory{};
+  uint32_t workers{1};
+  uint64_t aggregate_owned_bytes{uint64_t{4} << 30};
+  uint64_t worker_stack_bytes{uint64_t{256} << 10};
+  uint64_t maximum_frame_bytes{4096};
+  ogi::stop_token cancellation{};
+};
+struct fitch_batch_metrics {
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t submitted{}, succeeded{}, failed{}, cancelled{};
+  // Both queue fields are BYTES, not slots. Control includes aligned root
+  // payloads/slack/headers. Queue contributes planned virtual span in both pools.
+  uint64_t queue_capacity{}, queue_bytes{}, stack_bytes{}, frame_bytes{}, scope_bytes{}, control_bytes{};
+  // Unique input/controller current charges + private LIMITS + control roots;
+  // admission reservation is neither actual allocation nor retained live.
+  uint64_t aggregate_reserved_bytes{}, owned_live_bytes{};
+  // Conservative SUM of independent peaks, NOT observed simultaneous high-water.
+  uint64_t owned_peak_upper_bound_bytes{}, scratch_peak_upper_bound_bytes{};
+  uint64_t allocation_count{}, tracked_copy_bytes{};
+  // Acquired graph+runtime backing, including transient released runtime roots.
+  uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, index_bytes{}, virtual_bytes{};
+  uint64_t prepare_ns{}, batch_ns{};
+};
+
+// Caller records/owners/inputs/budgets are stable through full join+pool stop.
+// Input graphs/budgets may repeat; private output budgets must be distinct from
+// ALL inputs/controller/other outputs. Both reassignment and exact validation run
+// in workers. Successful siblings survive logical failures; error is smallest
+// failing logical ID then slot. Cancellation is at synchronous phase boundaries.
+bool fitch_batch(fitch_job*, size_t count, const fitch_batch_options&,
+                 fitch_batch_metrics&, error&) noexcept;
+
+}  // namespace ogi_phylo

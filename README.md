@@ -18,9 +18,9 @@ CPU/RSS and CDRA's larger owned reservations remain explicit in
 This is parallel independent-tree work, not intra-DAG parallel validation or
 concurrent mutation of a merge owner. The
 [current direction](PLAN.md#next-campaign-direction-graph-workloads-and-planned-parallel-execution)
-next adds fixed-topology Fitch/scoring, then an SPR loop and anchored fragments,
-with further validation/merge parallelism throughout. Those later features are
-planned, not implemented. Private merge-index diagnostics remain useful, not a
+now has a separate bounded fixed-topology Fitch/scoring mode, described below.
+The scored SPR loop, anchored fragments and further validation/merge parallelism
+remain planned. Private merge-index diagnostics remain useful, not a
 prerequisite. Runtime utilities stay libogi-first; mature general additions move
 upstream. UShER loading remains serial.
 
@@ -71,8 +71,9 @@ the final graph remains resident in memory.
 `--help` lists node, edge, record, encoded/decoded input, temporary-file, and
 owned-memory limits. Input files must remain unchanged during the load.
 
-The native importer sorts source IDs for deterministic dense handles, plans
-all final tables, and decodes edge batches into disjoint ranges. Each batch
+The native importer sorts node source IDs for deterministic dense node handles;
+edge runtime order follows source wire order, not archival edge-ID sorting.
+It plans all final tables and decodes edge batches into disjoint ranges. Each batch
 contains up to 256 edges. Requested workers are capped at 64; small inputs use
 fewer workers. Worker stacks are explicitly budgeted at 256 KiB per additional
 worker, using libogi thread wrappers. UShER import is currently serial; its
@@ -473,9 +474,114 @@ Top-level output sums are marked by
 not an older sampling implementation. Failed exports may leave new partial
 files; existing files are never overwritten.
 
-This is parallel independent-tree extraction/validation, not intra-DAG parallel
-validation, concurrent mutation of a merge owner, Fitch assignment or a scored
-SPR optimizer. Those remain explicit subsequent campaigns.
+Sampling is parallel independent-tree extraction/validation. It does not perform
+ancestral reassignment; the separate Fitch mode below does. Intra-DAG parallel
+validation, concurrent mutation of a merge owner and a scored SPR optimizer
+remain explicit subsequent campaigns.
+
+## Fixed-topology tree Fitch reassignment
+
+```sh
+build/ogi-phylo --format native --fitch --fitch-workers 4 \
+  --memory-bytes 4294967296 --fitch-job-bytes 536870912 \
+  tree-0.pb tree-1.pb tree-2.pb tree-3.pb
+```
+
+This separate mode reassigns ancestral states and scores each input TREE; it
+does not resample a DAG or perform SPR/search. Each input slot is one logical
+job ID, and all inputs/independently owned outputs remain alive through join.
+`--fitch-workers` controls those jobs, not native decoding (`--workers`). UShER
+input also works with its usual reference and serial importer. `--dump` requires
+one input; Fitch cannot combine with merge, SPR or sampling modes. Ordinary
+`--validate` is redundant here: full verification is mandatory in Fitch jobs.
+
+The public [fitch.hpp](include/ogi_phylo/fitch.hpp) exposes `tree_fitch` borrowing
+an exactly validated frozen tree. Initialize serially before publication; the
+source/owner outlive calls. Reassignment and verification require caller-private
+budgets DIFFERENT from the source's budget. Output budgets outlive outputs.
+Runtime order, topology/clades, original node/edge provenance (including aliases
+or negative values), reference/text/sample/annotation payloads and weight bits
+are retained. EVERY leaf genome is unchanged. Only ancestral states and edge
+mutation records change; stale Newick is cleared. Records remain stable, outputs
+survive sources/executors, and failed unpublished outputs must be destroyed
+before fresh-output retry. There is no public finalization bypass.
+
+Scoring is concrete A/C/G/T unit edge changes, not stored edge weights or full
+ambiguity semantics. Reference projection matches reconstruction: A/C/G/T in
+either case, all other bytes to A. UA stays fixed to reference. Its outgoing
+edge changes ARE INCLUDED in total score and also reported separately. For a
+hard multifurcation, subtree-optimum masks contain bases supported by the most
+child optimum masks; local cost is degree minus maximum support. A binary fold
+is not equivalent (A,A,C,C polytomy costs two, not one).
+
+Top-down reconstruction prefers the parent's base ONLY when it belongs to the
+UNCONSTRAINED subtree-optimum mask, otherwise the lowest A<C<G<T mask state.
+This larch-style tie policy can differ from preferring parent among all
+edge-inclusive conditional optima. The resulting full score is nevertheless
+globally minimal with fixed UA. Leaves and topology are fixed, not optimized.
+Source score counts actual endpoint-genome differences, not old mutation records.
+
+All source mutation positions are discovered, including no-ops, overwritten
+records and internal-only transient sites. `--fitch-tile-sites` defaults to 16;
+effective width is min(requested width, discovered sites). One byte per
+node/tile-site stores masks then assignments, with separate bounded counters,
+site bitmap/list and edge counts. The first DP pass counts exact output sizes;
+the second emits position-sorted, one-allele endpoint changes. New mutation
+records contain actual parent, projected reference with `has_reference=true`,
+one child allele and empty chromosome. Old mutation metadata/alternatives are
+not archival reassignment output. Ordinary graph finalization reconstructs
+owned genomes. Full source text/sample/annotation tables are copied initially.
+
+`--fitch-max-active-sites` defaults to 1,000,000 and
+`--fitch-max-node-site-work` to 1,000,000,000, the checked ONE-PASS N×active-sites
+bound. Either cap may be zero to admit zero-site work only; tile width must be
+positive. Reported cells/tiles count TWO actual DP passes; each node/site or
+edge/site is counted once per complete bottom-up/top-down pass, not again for
+the other traversal. Verification work is separate. Tiling bounds memory, NOT
+CPU. Leaf point lookups and double traversal
+remain deliberate initial costs; full20B Fitch is not this campaign's gate.
+
+Planned libogi pool/frame-domain/task-scope jobs perform reassignment AND exact
+verification/full semantics. They borrow frozen inputs and use distinct private
+output budgets/stores, finite frames, charged/aligned roots, queues and stacks.
+Input budgets/graph geometry are deduplicated independently; no non-atomic
+budget is shared by active jobs. Admission includes unique source/controller
+live charges, private LIMITS and control roots—not allocated bytes. Live totals
+are actual retained sums; summed independent peaks are a conservative envelope,
+not simultaneous high-water. Planned/backing/metadata include released runtime
+roots. Virtual span includes the queue even for chain, plus 4 GiB/graph for CDRA:
+four sources plus four outputs reserve 32 GiB of graph arenas, not that much RSS.
+The default private cap is 128 MiB; multiple jobs may require an explicit larger
+aggregate `--memory-bytes`. No silent fallback changes the selected policy.
+
+Accepted tasks are joined/drained before pool stop/frame/root destruction.
+Logical failures retain successful siblings; error selection is lowest failing
+logical ID then slot. Optional caller cancellation acts at phase boundaries,
+not inside synchronous kernels. Owners, inputs, budgets and stop state must
+outlive the batch. Source preparation stays serial; this is independent-tree
+parallelism, not intra-tree/site parallelism or a parallel scored SPR loop.
+
+`--fitch-save-prefix PATH` exclusively creates `PATH.fitch-ID.pb` and `.map`.
+Native save is a scientific projection, not an archive. The map is eight magic
+bytes `OGIFMAP1`, LE u64 logicalID, sourceN, sourceE, outputN, outputE, then node
+and edge source-runtime IDs in output-runtime order. Fitch currently preserves
+runtime order, so mappings are identity; archival source_id is NOT this map.
+The independent `ogi_phylo_verify_fitch` accepts
+`--source TREE --candidate OUT --map MAP --id N`. It checks actual bytes with a
+separate four-state Sankoff recurrence, every
+genome/mutation/leaf/topology/clade/weight/sample and fixed-UA optimum.
+Sampling's unchanged-ancestral-genome embedding verifier applies BEFORE Fitch,
+not after intentional reassignment. Post-Fitch checks prove the new contract.
+
+`fitch_source_stage_seconds` is the serial setup envelope; input/load/owner
+validation are subscopes. Batch wall time includes worker verification/join/stop;
+per-ID phase sums are work observations, not disjoint wall components. Optional
+exports are in total time, excluded from timed recipes. CLI aggregate and per-ID
+owned/copy/allocation/peak ledgers are recomputed after exports; backing/index/
+metadata/VA/admission retain the batch snapshot. Payload-copy bytes describe
+copied old tables/records, not synthesized mutation bytes or hardware traffic;
+budget tracked copies already include those payload copies once. Legacy source
+direct-text copies remain a separate observation, as in sampling.
 
 ## Exploratory tree SPR
 

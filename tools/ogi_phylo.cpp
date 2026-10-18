@@ -3,6 +3,7 @@
 #include <ogi_phylo/merge.hpp>
 #include "spr_cli.hpp"
 #include "sampling_cli.hpp"
+#include "fitch_cli.hpp"
 #include "snapshot_metrics.hpp"
 #include "ingestion_metrics.hpp"
 #include <stdio.h>
@@ -22,7 +23,7 @@ bool number(const char* input, uint64_t& result) {
 }
 void usage(FILE* destination) {
   fprintf(destination,
-    "usage: ogi-phylo --format native|usher [options] INPUT [INPUT ... with --merge]\n"
+    "usage: ogi-phylo --format native|usher [options] INPUT [INPUT ... with --merge/--fitch]\n"
     "  --reference PATH       UShER reference, raw sequence or one-record FASTA\n"
     "  --storage chain|cdra   planned backing storage (default chain)\n"
     "  --genomes copied|shared  genome representation (default shared)\n"
@@ -42,6 +43,13 @@ void usage(FILE* destination) {
     "  --sample-workers N     independent extraction/validation workers (1..64)\n"
     "  --sample-job-bytes N   private output/scratch cap per sample (default 128 MiB)\n"
     "  --sample-save-prefix PATH exclusive PATH.sample-ID.pb/.map proof outputs\n"
+    "  --fitch                fixed-topology Fitch reassignment of each tree input\n"
+    "  --fitch-workers N      independent reassignment/validation workers (1..64)\n"
+    "  --fitch-job-bytes N    private output/scratch cap (default 128 MiB)\n"
+    "  --fitch-tile-sites N   DP sites per bounded tile (default 16)\n"
+    "  --fitch-max-active-sites N  site admission cap (default 1000000)\n"
+    "  --fitch-max-node-site-work N  one-pass N*sites cap (default 1000000000)\n"
+    "  --fitch-save-prefix PATH exclusive PATH.fitch-ID.pb/.map proof outputs\n"
     "  --workers N            requested coarse decoding workers (1..64)\n"
     "  --memory-bytes N       owned-storage budget, not an RSS cap (default 512 MiB)\n"
     "  --max-input-bytes N    encoded and decoded input cap (default 1 TiB)\n"
@@ -222,9 +230,10 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
 int main(int argc, char** argv) {
   const char* format = nullptr; const char* reference_path = nullptr;
   bool dump = false, validate = false, merge = false, snapshot_each = false;
-  bool spr_enabled = false, sampling_enabled = false;
+  bool spr_enabled = false, sampling_enabled = false, fitch_enabled = false;
   spr_run_options spr{};
   sampling_run_options sampling{};
+  fitch_run_options fitch{};
   int path_count = 0;
   uint64_t memory_limit = uint64_t{512} << 20;
   load_options options{}; input_limits input_options{};
@@ -234,11 +243,13 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--dump")) { dump = true; continue; }
     if (!strcmp(arg, "--validate")) { validate = true; continue; }
     if (!strcmp(arg, "--merge")) { merge = true; continue; }
+    if (!strcmp(arg, "--fitch")) { fitch_enabled = true; continue; }
     if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
     if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-move-log") && i + 1 < argc) { spr.move_log = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-save-prefix") && i + 1 < argc) { spr.save_prefix = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--sample-save-prefix") && i + 1 < argc) { sampling.save_prefix = argv[++i]; sampling_enabled = true; continue; }
+    if (!strcmp(arg, "--fitch-save-prefix") && i + 1 < argc) { fitch.save_prefix = argv[++i]; fitch_enabled = true; continue; }
     if (!strcmp(arg, "--format") && i + 1 < argc) { format = argv[++i]; continue; }
     if (!strcmp(arg, "--reference") && i + 1 < argc) { reference_path = argv[++i]; continue; }
     if (!strcmp(arg, "--storage") && i + 1 < argc) {
@@ -272,11 +283,16 @@ int main(int argc, char** argv) {
     else if (!strcmp(arg, "--sample-seed")) { destination = &sampling.seed; sampling_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--sample-start")) { destination = &sampling.start; sampling_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--sample-job-bytes")) { destination = &sampling.job_bytes; sampling_enabled = true; }
-    if (destination || !strcmp(arg, "--workers") || !strcmp(arg, "--sample-workers")) {
+    else if (!strcmp(arg, "--fitch-job-bytes")) { destination = &fitch.job_bytes; fitch_enabled = true; }
+    else if (!strcmp(arg, "--fitch-tile-sites")) { destination = &fitch.algorithm.tile_sites; fitch_enabled = true; }
+    else if (!strcmp(arg, "--fitch-max-active-sites")) { destination = &fitch.algorithm.max_active_sites; fitch_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--fitch-max-node-site-work")) { destination = &fitch.algorithm.max_node_site_work; fitch_enabled = true; allow_zero = true; }
+    if (destination || !strcmp(arg, "--workers") || !strcmp(arg, "--sample-workers") || !strcmp(arg, "--fitch-workers")) {
       if (i + 1 >= argc || !number(argv[++i], value) || (!value && !allow_zero)) { usage(stderr); return 2; }
       if (destination) *destination = value;
       else if (value <= 64) {
         if (!strcmp(arg, "--sample-workers")) { sampling.workers = uint32_t(value); sampling_enabled = true; }
+        else if (!strcmp(arg, "--fitch-workers")) { fitch.workers = uint32_t(value); fitch_enabled = true; }
         else options.workers = uint32_t(value);
       }
       else { usage(stderr); return 2; }
@@ -287,15 +303,18 @@ int main(int argc, char** argv) {
     if (arg[0] != '-' || !strcmp(arg, "-")) argv[path_count++] = argv[i];
     else { usage(stderr); return 2; }
   }
-  if (!path_count || (!merge && path_count != 1) || (snapshot_each && !merge) || !format ||
+  if (!path_count || (!merge && !fitch_enabled && path_count != 1) || (snapshot_each && !merge) || !format ||
       (strcmp(format, "native") && strcmp(format, "usher")) ||
       (!strcmp(format, "usher") && !reference_path) ||
       (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__)) ||
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
         !sampling.count || sampling.start > __UINT64_MAX__ - (sampling.count - 1) ||
-        (dump && sampling.count != 1)))) { usage(stderr); return 2; }
+        (dump && sampling.count != 1))) ||
+      (fitch_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled ||
+        (dump && path_count != 1)))) { usage(stderr); return 2; }
 
   memory_budget memory{memory_limit}; options.memory = &memory;
+  if (fitch_enabled) return run_fitch(argv, path_count, format, reference_path, options, input_options, memory, fitch, dump);
   if (sampling_enabled) return run_sampling(argv[0], format, reference_path, options, input_options, memory, sampling, dump);
   if (spr_enabled) return run_spr(argv[0], format, reference_path, options, input_options, memory, spr, dump);
   if (merge) return run_merge(argv, path_count, format, reference_path, options, input_options, memory, dump, validate, snapshot_each);
