@@ -44,6 +44,11 @@ with 1,609 fewer allocations per backing and unchanged full owned peaks.
 Control regressions and increased SPR-only scratch remain explicit. The next
 bounded frontier is phase-attributed merge ingestion, not unmeasured batching;
 see the ninth campaign in RESULTS.md.
+The tenth campaign is active from `92deab3`: phase-attributed merge ingestion,
+with unchanged algorithms and ownership/validation contracts, evaluated against
+the frozen executable on existing alternative-heavy, real10k and full20B inputs.
+Its deliverable is measured attribution and the next justified implementation
+boundary, not an assumed batch-import optimization.
 
 Date: 2026-10-18.
 
@@ -967,6 +972,143 @@ frontier. Do not extend sorting/rank policy, mutation staging/caches, edit or
 scoring algorithms, general cross-mode transfer, persistent maps, GC/reclamation,
 parallelism/sharding, allocator replacement/concurrency, loader/public-finalizer
 policy, dagbin/out-of-core/Bloom storage, upstreaming or release/production work.
+
+### Active campaign10: phase-attributed merge ingestion
+
+Start from frozen `92deab3`. Preserve every previous input, conversion,
+inventory, proof, result, profile, baseline and measured executable; leave libogi
+and both reference checkouts unchanged. Campaign9 full `merge_seconds` is
+10.382655 / 11.018904 seconds on chain/CDRA, its largest measured aggregate.
+That does not establish which internal phase dominates. Implement only useful
+ingestion observability, then choose the next bounded experiment from evidence.
+
+1. Instrument the existing `merge_dag::add` flow without changing algorithms,
+   iteration/allocation order, validation, representation, copying or strategy.
+   Use fixed scoped clocks for nine existing boundaries: setup/reference/local
+   workspace; first-parent genome projection/interning; alternative incoming
+   reconstruction/equality; sample extraction/text/registration; sample ranks;
+   bottom-up leaf/clade/partition/node canonicalization; universe/edge interning;
+   acyclicity; final statistics/publication. Keep bottom-up work together: no
+   per-node/per-edge/per-mutation/per-branch clocks or rearrangement to invent
+   finer attribution. No new prepass, dynamic counter array, profiling framework,
+   runtime knob, allocations, cache, transfer algorithm or input-handle adoption.
+2. Add minimal attempted calls/successes/failures/elapsed accounting before the
+   usable-owner guard; fixed phase/work observations survive every failure and
+   poisoned/uninitialized-owner rejection. Total attempted time includes temporary
+   cleanup; disjoint fixed phases fit inside it, not necessarily exhaust it.
+   Keep legacy `add_ns` at its existing success-only boundary. Preserve EVERY
+   other old metric/record scope instead of promising rollback: duplicate and
+   occurrence/weight changes can precede failure, and some published summaries
+   advance before the existing late checked membership accumulation. Failure
+   still poisons an entered owner; destruction is safe, reuse is not a retry.
+   Fresh owners may retry. Do not move publication or strengthen validation.
+3. Count actual entered operations with saturating accumulators, including
+   partial failures, rather than summing advertised source sizes. Distinguish
+   first-parent applications from the full alternative-pass edge SCAN and its
+   actual nonfirst reconstructions/equality checks. Tree inputs have zero
+   alternative reconstructions, not zero scan work or necessarily zero phase
+   duration. Track visited mutation records and allele values examined for
+   validation (including a failing value) separately for each projection path;
+   zero/multiple alleles and last-write/reversion
+   semantics must remain visible. Count actual shared update calls versus copied
+   parent materializations/from-entries batches, plus first-path genome-interner
+   attempts; do not label these generic recursive imports or conflate intern
+   calls with new canonical values. Include a small set of existing-loop sample/
+   generated-name, rank-build/reuse, bottom-up/clade, edge-intern, cycle and
+   statistics-visit counters sufficient to explain the phases, not a general
+   counter framework. Count successful outcomes separately only where needed;
+   attempted/completed identities need not hold after partial failure. Define
+   precise entry points/scopes in code/README. On successful complete inputs,
+   first applications=N-1 and nonfirst applications=E-(N-1); record/allele work
+   counts each edge-referenced occurrence, not unique payload-table size.
+4. Expose one minimal `merge_add_*` CLI family through a common reporter used
+   by ordinary merge AND SPR. Do not collide with existing merger `snapshot_*`
+   or variant `spr_snapshot_*`, or change old fields/signatures. New attempted
+   work is SUM; do not recast existing retained/MAX storage as work. Uncalled
+   merger/no-merge and ordinary load reports must not fabricate ingestion work.
+   Frozen baseline lacks these fields: its comparison cells stay BLANK, never
+   zero or inferred from aggregate `merge_seconds`; no instrumented/relabelled
+   baseline. `initial_merge_seconds` includes initialization and the first add,
+   overlapping summed `add_ns`, not a disjoint cost to add or a strict subset.
+   Report instrumentation overhead honestly using paired whole/add totals and
+   existing memory/allocation/copy scopes, not an unsupported optimization win.
+5. Add focused independent ingestion-accounting C++ regressions, retaining all
+   current suites. A 32-case input/owner mode/pool/collision matrix of tiny tree
+   and convergent diamond/DAG fixtures is sufficient; retain independent edge/count
+   and flat scientific oracles, not metrics calculating their own expected work.
+   Cover repeated adds, duplicate canonical values, no-mutation inheritance,
+   zero/multiple alleles, repeated writes/reversions, generated/explicit names and
+   rank creation/reuse. Pin first/nonfirst record/update/batch/interner counts and
+   phase envelopes. After valid finalization, stale/arbitrary/foreign-coincident
+   source node genome handles must not affect mutation-derived ingestion; changing
+   first-path payload must affect its projection, and inconsistent nonfirst
+   payload MUST still reject despite `finalized=true`. Parent/reference checks
+   retain their existing contextual/range scope; do not silently add stronger
+   biology checks. Retain exact sample-universe, clade/disjointness, finite/exact
+   weight, cycle, provenance, source independence, stable records and prior-output
+   lifetime behavior. Reuse existing structural/overflow fixtures where sufficient.
+6. Exercise reachable semantic/budget failures across early setup, first/alternate
+   projection, samples/ranks, canonicalization and edges/cycles; assert only
+   actually entered phase/work counters advance, attempted totals survive and
+   legacy success-time behavior is preserved. Old independently owned snapshots
+   remain valid after a failed add poisons the owner; rejected later calls do no
+   ingestion work; scratch releases and fresh-owner retries succeed. No production
+   fault-injection API or artificial unreachable failure branch is required.
+   Check instrumentation adds no budgeted allocations/copies or workspace and
+   unchanged deterministic retained/owned/scratch/backing/VA geometry against
+   baseline; do not promise identical RSS/timing. Python tests check the shared
+   ordinary/SPR reporter, copied/shared/zero-merger controls, phase/work arithmetic
+   and blank old-program fields. Pass Release/reference, Debug, no-zlib, ASan,
+   fail-fast UBSan and relevant TSan, retaining strict default no-hosted-C++
+   runtime and optional C-zlib.
+7. Use fresh `../ogi-phylo-baseline-campaign10` at `92deab3`, its
+   `build-campaign10`, current `build-campaign10` and fresh auxiliary profiles.
+   Freeze measured source/binary epochs. Acquire THREE existing-harness matrices,
+   one warmup/configuration and three alternating rounds, one worker:
+   (a) `benchmark_frontier.py` merge/final-snapshot-only on existing
+   `build/workloads/campaign6/tied-256-{a,b}.pb`, both pools AND modes, actual
+   larch2 equality, no timed reference or snapshot-each. Both inputs are DAGs,
+   each 767 nodes/1,530 edges: two adds exercise 1,532 first applications and
+   1,528 nonfirst checks. This bounded harness uses its existing default 512 MiB
+   owned budget/normal address space, not invented SPR cap flags;
+   (b) unchanged merged real9,984 via `benchmark_spr.py`, both pools/modes,
+   seed1979, 32 moves, cadence/check16, original+two variants;
+   (c) unchanged full20B ALL 588,825 samples, both pools/shared, seed1979,
+   16 moves, cadence/check8, original+two variants, final 772,948 nodes/799,262
+   edges. SPR matrices retain 1,000 attempts/move, 8 GiB owned/32 GiB address
+   caps and existing verified campaign4 conversions. Total 60 observations and
+   20 warmups. No new dataset, SPR-only timing matrix, parameter sweep or
+   framework; zero-merger behavior belongs in tests.
+8. Fresh exclusive `results/campaign10-{tied-256,spr-10k,spr-20b}.tsv` families
+   retain adjacent manifests/raw/failures. SPR proofs use
+   `build/workloads/campaign10/proof-{10k,20b}`. Require eight exact canonical
+   control comparisons and actual-larch2 equality; twelve exact SPR configurations,
+   six fresh source-inventory checks, 24 complete independent variant replays,
+   36 byte-compared corresponding native exports/twelve accepted logs and bounded
+   real10k actual-larch2 merged equality. No full-size text/larch merge claim or
+   count/digest substitute. Require explicit existing signatures in every SPR
+   proof/warmup/observation, unchanged scientific/RNG/old-work and deterministic
+   memory/allocation/copy counters, and per-row new operation/phase arithmetic
+   (including zero nonfirst applications on tree additions). Preserve all raw
+   attempts, input/proof and source/compiler/build/binary identities and post-run
+   hashes. Never restart because observation expired. Serialize builds and
+   acquisitions; no timing alongside builds, other timings or heavy audits.
+   A different agent must audit EVERY row/order/signature/new-counter/phase/
+   memory scope, actual identities and exact retained proof artifacts after all
+   acquisitions are terminal, not merely trust manifest status or digests.
+
+Root owns interfaces, shared CLI/CMake, frozen baseline, coordination and docs;
+delegate disjoint add instrumentation, independent C++ regressions, Python tests/
+acquisition, then independent audit after agreeing interfaces/file ownership.
+Complete only after full acceptance, README/PLAN/RESULTS, coherent commits and
+clean trees. Report measured dominant/recurring versus one-time ingestion costs,
+instrumentation overhead/counterexamples and the NEXT justified bounded
+implementation experiment. If phases are close, report that uncertainty without
+inventing a host gate. Attribution rather than a percentage speedup is success.
+Do NOT implement batch ingestion, trust shortcuts, caches, mutation staging,
+ordering/rank-policy changes, memory strategies, SPR/scoring changes, parallelism,
+allocator replacement/concurrency, GC, dagbin/out-of-core/Bloom storage, upstreaming
+or release/production work in this campaign.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
