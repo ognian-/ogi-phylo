@@ -88,6 +88,10 @@ copied-genome jobs take 13.89 / 14.10 s whole with four workers on chain/CDRA;
 all four random proposals worsen the incumbent, correctly retained. Next is a
 bounded multi-round session with stable evolving incumbents and serial merge
 accumulation, not unbounded search or production qualification.
+Campaign16 is active from `2094a12`: a bounded evolving-incumbent scored-SPR
+session. Normalize once, execute three rounds of four candidates, promote
+strict winners with stable ownership, and accumulate them in one serial merge
+owner. Follow the complete implementation/evaluation acceptance record below.
 
 Date: 2026-10-18.
 
@@ -2008,6 +2012,102 @@ promotion. Prove at least two tiny generation changes, full independent replay/
 Sankoff/selection/merge, monotone scores and serial/P4 equality. Real no-improvement
 remains valid. Keep cursor tuning and larger fragments/parallelism as separate
 phase-led follow-ups. No new goal is opened by this recommendation.
+
+### Active campaign16: bounded evolving-incumbent scored-SPR sessions
+
+Start from clean `2094a12a2e9f4ee8c94d3b6f5481604dba165e66`. Implement the
+next useful composed workload, not production qualification or an unbounded
+optimizer. Keep libogi and both larch checkouts and all older evidence unchanged.
+
+1. Add a reusable synchronous session owner and CLI session mode. Exactly
+   Fitch-normalize the input ONCE. Default to three search rounds, each with
+   four candidates from the SAME immutable current incumbent. Execute every
+   bounded round even after no improvement; unchanged rounds are not convergence
+   claims. Preserve the existing one-round API/CLI, seed behavior and all old
+   feature modes. Existing SPR eligibility and exact pre-/post-Fitch checks stay.
+2. Freeze zero-based round/ID seed derivation as
+   `scored_spr_seed(scored_spr_seed(campaign_seed, round), logical_id)`.
+   Keep IDs distinct within a round; scheduling/descriptor order never affects
+   streams or equal-improved tie selection. Support per-round prescribed pairs
+   for useful callers/tests. Preallocate complete attempt logs and pointer-free
+   round/candidate history, including rejection/error/exhaustion, previous/new
+   incumbent generation and score, selection and commit outcome. A fresh round
+   must not replay the same random stream merely because incumbent is unchanged.
+3. Reuse actual libogi planned candidate batches, strict improvement against
+   current score and lowest-logical-ID improved ties. Use stable N+1 output-owner
+   slots and N work/snapshot-owner slots with private persistent budgets; never
+   move graphs or budgets on promotion. Retain the last round's source and all
+   candidate views until the NEXT run_round invocation, so callers export/check
+   them synchronously first. Then retire all nonincumbents before publishing new
+   work. Historical journals contain no expired graph pointers. Owned snapshots
+   and final outputs are independent; published records remain stable while owned.
+4. One serial merge accumulator adds the normalized initial incumbent once,
+   then each strict winner once; equal/worse/exhausted rounds add nothing. Publish
+   promotion and completed-round journal only after successful merge.add. Failed
+   or cancelled candidates invalidate the round, even when siblings succeed.
+   Failed merge.add poisons its accumulator under the existing contract: keep
+   the previous incumbent/earlier committed journal accessible, terminate the
+   session, and promise NO rollback/retry/usable merged snapshot. Final snapshot
+   and full semantic/leaf validation happen once after the bounded session;
+   failures there do not turn incomplete output into claimed success.
+5. Use an explicit fixed merge quota, initially 512 MiB in CLI measurements;
+   reserve its LIMIT in aggregate admission, count actual growing merge CURRENT
+   in live metrics, and include all other external/retained owner budgets once.
+   Final output/export get fresh distinct budgets admitted against all retained
+   current charges. No mutable-limit allocator framework, fake charges or shared
+   worker accounting. Reused budgets preserve cumulative copies/allocations and
+   independent peaks; do NOT sum repeated round batch metrics and double-count
+   incumbent/controller storage. Distinguish live retained indexes/arenas from
+   acquired history and conservative stage bounds. Rederive queue/frame/stack,
+   CDRA owner counts and process VA for this session, not inherited C15 counts.
+6. Independently prove at least TWO actual promotions: a three-leaf `AAA` tree
+   with leaf genomes `CAA`, `CCC`, `ACC` has normalized score 6; prescribed
+   rounds (2,3), (3,4), (3,2) should yield 5,4,5, retaining incumbent 4 in round3.
+   Verify this derivation with existing independent tiny replay/Sankoff/exhaustive
+   oracles, not production code alone. Prove all candidate snapshots against THAT
+   round's source, exact output assignments/leaves, winner-to-next-incumbent
+   binding, monotone scores and actual final DAG against serial larch2 merge of
+   initial plus strict winners once. Test reversed descriptor IDs, all-exhausted,
+   equal/worse/no-improvement, later failures/cancellation, exact/short quotas and
+   admission, safe retirement/fresh retry/stable lifetimes, pool/genome crossings
+   and actual workers1/4. Corrupt journals/streams/predecessor/promotions and
+   require rejection. Do not use tree counts/hashes as sole science proofs.
+7. Keep strict libogi-first core/no hosted STL or C++ runtime and unchanged
+   dependencies. Root serializes fresh campaign16 Release/reference, Debug,
+   no-zlib, ASan, fail-fast UBSan and TSan full regressions. Preserve actual logs
+   and failures; no competing builds/workloads or changes to older build epochs.
+8. Proportionate evaluation uses the SAME retained tied256 and real9,984 C14
+   canonical outputs/lineage as C15. Primary timing controls are chain/CDRA,
+   COPIED genomes, candidate workers1/4: four configs/input, eight total. Shared
+   genome and all policy crossings remain functional tests, not another expensive
+   duplicate benchmark matrix. Each invocation runs THREE search rounds × FOUR
+   candidates; distinguish these from three measurement repetitions. Decoder1,
+   seed1979, attempts64, tile16, existing 1M-sites/1B-one-pass-work caps, aggregate
+   8 GiB, private job quotas512 MiB, merge quota512 MiB, process VA96 GiB.
+   One warmup/config then three alternating worker-order repetitions gives eight
+   warmups and24 measured observations. Prepare BOTH complete scientific matrices
+   before ANY timing. Expected maximum104 Fitch pairs (8 normalizations +96
+   candidates),96 SPR replays,8 accumulated-DAG comparisons plus fresh source
+   lineage; retain any valid exhaustion and report actual counts, never redraw
+   to meet an inventory. Freeze exact source/input/binary/recipe/proof identities
+   before acquisition, with complete every-round actual proof exports.
+9. Use fresh build-campaign16*, results/campaign16-session-* and
+   build/workloads/campaign16 paths. Serialize acquisition, no heavy audits beside
+   timing, poll original handles without restarting on observation timeouts.
+   Keep all raw runs/commands/limits/identities, failed attempts, negative costs
+   and no-improvement outcomes. Report candidate work versus serial normalization,
+   merge/final validation and whole time, CPU/RSS/copies/live/admission/peak/VA.
+   A DIFFERENT non-author/acquirer reviewer verifies actual outputs, measurements,
+   resource/lifetime accounting and final documentation after all timing ends.
+
+Root owns plan/coordination, build dispatch, measurement harness and final docs;
+disjoint subagents own session kernel/API/CLI and independent tests/proof helpers;
+another agent owns review. Finish the ENTIRE campaign with coherent commits,
+truthful README/PLAN/RESULTS, clean trees and terminal children before completing
+the goal. No mandatory improvement/speedup, full20B scored search, convergence,
+cursor tuning, allocator replacement, shared lock-free CDRA, dagbin/out-of-core,
+anchored fragments or release/production gate. Recommend the next frontier only
+after this bounded implementation and evaluation are complete.
 
 ## 4. Introduce an appendable block-based dagbin
 
