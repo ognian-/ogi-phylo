@@ -29,8 +29,11 @@ full ordering and whole-operation medians improve on both backings without
 changing allocation, owned/scratch/plan peaks or tracked copies. The next
 bounded candidate is owned batch genome transfer/private snapshot finalization,
 described in RESULTS.md; it is not implemented by this campaign.
+The eighth campaign is active from `5d1ddd5`: evaluate that owned batch transfer
+for shared-to-shared merge snapshots, preserving independent output ownership,
+the public loader reconstruction path and exact complete-workload proofs.
 
-Date: 2026-10-17.
+Date: 2026-10-18.
 
 ## Purpose
 
@@ -647,6 +650,143 @@ do not imply a proportional speedup. Independent source/build/artifact,
 row/order/signature/arithmetic and exact-byte audits pass. README and the
 seventh RESULTS campaign document contracts, reproduction, retained evidence,
 limitations and the separately recommended next implementation boundary.
+
+### Active campaign: owned batch genome transfer for snapshots
+
+Start from frozen `5d1ddd5`, preserving every prior conversion, inventory,
+proof, measurement, baseline and measured executable, and leaving libogi and
+the reference checkouts unchanged. Campaign7 full20B output reconstruction
+still costs 1.487 / 1.630 seconds on chain/CDRA, about 27–28% of snapshot time.
+These are opportunity sizes, not promised savings. The merger already owns
+canonical genomes, reconstructs input genomes and checks every alternative
+incoming edge during addition; snapshot mutation differences use those same
+owned handles. Evaluate replacing only the redundant shared-output genome
+reconstruction with planned, independently owned batch transfer.
+
+1. Agree a small private interface before parallel edits. Use a snapshot-local
+   shared-genome import session bound to one immutable source store and the
+   actual distinct destination store; reject source/destination aliasing on
+   this private path. Memoize source branch ID → destination-owned
+   branch ID, visiting each reachable branch at most once across all output
+   roots. Use a checked, output-budget-charged uint64 dense map; report its
+   historical source bound, not merely reachable work. A checked highest-root
+   prefix is acceptable if naturally available, but add no sparse/adaptive
+   policy or tuning sweep. Empty and encoded-leaf imports need no branch
+   traversal/interning; preparation may still pay for the historical dense map,
+   which must be reported rather than called scratch-free. Assign canonical
+   output-node handles directly; add no whole-node handle
+   vector, flat genome expansion, persistent memo or borrowed source pointer.
+   Destination exact child-ID interning resolves collisions; hashes and numeric
+   IDs never establish cross-store biological equality. Keep the ordinary
+   single-handle import behavior unchanged.
+2. Factor only the common finalization boundary needed by the snapshot. Keep
+   normal payload/range, edge, adjacency, clade, unique-root, topology and
+   duplicate-child checks on both paths. Keep public/untrusted `finalize_graph`
+   reconstruction and existing loader behavior unchanged; do not silently add
+   new finite-weight or alternative-edge rules there. Those trust checks are
+   already performed by merger addition. No public trust flag or arbitrary raw
+   seeded-handle adopter is permitted. Bind private seeded finalization to the
+   successfully prepared batch's actual destination, by construction or a
+   minimal private receipt; reject failed/unprepared or wrong-store sessions;
+   validate handle domain/counts, empty UA and complete node coverage, and
+   publish `finalized` only after complete success. A raw handle has no owner
+   tag: numeric range validation alone cannot prove provenance. Prove output
+   ownership through the transfer boundary and lifetime tests instead.
+3. Optimize shared-owner → shared-output snapshots only. Copied and cross-mode
+   snapshots retain reconstruction. Keep canonical placement/sorting/rank
+   policy, active-edge/clade handling, both mutation count/write passes,
+   finite/minimum/zero-sign weight semantics, addition and public validation
+   unchanged. Release temporary transfer state before returning; do not retain
+   source/session references in the output. Include map planning/allocation and
+   zeroing, traversal, exact interning, output assignments and finalization in
+   measured snapshot/whole-operation time. Release dead local plans at their
+   natural boundaries; do not introduce a general lifetime or planner redesign.
+4. Check map count/bytes, handle/count validity and traversal bounds before
+   indexed access. Keep the bounded Patricia depth explicit. A failure may
+   leave unpublished destination branches and private map entries, not a
+   partially published graph. Stop immediately, discard the partial destination
+   and session, and keep the merger and all earlier snapshots usable. Charge
+   the map and destination allocations to the output budget, including when
+   owner/output budgets differ. Unlike campaign7, unchanged peak or admission
+   is not promised: report a dense-map pressure regression honestly. Add no
+   automatic reconstruction fallback or public strategy knob.
+5. Expose minimal batch observability in both merge and SPR: attempted calls,
+   failures/roots, source branch bound/map slots and peak payload, distinct
+   branch visits/memo hits, exact intern attempts/hits/new destination branches,
+   complete transfer time and its planning/allocation-zeroing subset. Report
+   retained output branch payload/index separately from owner+output totals;
+   distinguish last-result values, cumulative work and maxima. No per-branch
+   clocks or new benchmark framework. Keep old final-genome reconstruction
+   metrics honest (zero reconstruction is not zero replacement cost), old
+   success-only aggregates and tracked-copy meanings unchanged. New attempted
+   transfer metrics include failures. Observe actual simultaneous plan/map
+   payload and charged scratch, not added historical maxima. Sort and mutation
+   count/write semantic/work counters must match the frozen baseline.
+6. Test batch transfer against independent materialized entry oracles, not just
+   hashes or same-store identities: empty/singleton genomes, repeated roots,
+   shared subtries, nested/disjoint roots, historical unreachable branches,
+   boundary positions, invalid handles/counts, overflow-before-access and
+   forced collisions, on both pools. Check each reachable branch is processed
+   once, map/visit/intern arithmetic, no retained session state, and unchanged
+   single-handle and copied/cross-mode behavior. Test private seeded finalization
+   against normal reconstruction with exact genomes, canonical dumps/native
+   bytes and all normal structural-negative fixtures. Cover repeated/add-after
+   snapshots, add/source permutations, separate/tight output budgets, map and
+   destination-growth failure, later finalization failure, cleanup/fresh retry,
+   old outputs and stable owner records. Destroy sources and merger before
+   inspecting/validating/exporting a successful output. Measure exact required
+   peak and one-byte-below failure in bounded fixtures; record matched baseline
+   admission/peak counterexamples rather than asserting budget parity.
+   Explicitly corrupt only a non-first incoming edge's in-range allele: retain
+   public finalization's first-incoming behavior while semantic validation and
+   merger addition reject the inconsistent alternative. Preserve both
+   shared-to-copied and copied-to-shared reconstruction controls.
+7. Pass all existing/new tests in Release/reference, Debug, no-zlib, ASan,
+   fail-fast UBSan and relevant TSan. Keep the default no-hosted-C++ runtime
+   profile unchanged; optional C-zlib remains allowed. Build frozen `5d1ddd5`
+   in fresh `../ogi-phylo-baseline-campaign8`, use `build-campaign8` and fresh
+   auxiliary profile directories, and never overwrite measured campaign7 or
+   earlier executables/logs. Freeze each measured code/binary epoch before
+   acquisition. Keep builds modest and serialized with respect to measurement.
+8. Reuse the same six paired matrices and recipes, with fresh exclusive
+   `results/campaign8-*` families and `build/workloads/campaign8` proof paths:
+   repeated genome twice/final snapshot; the same with three snapshots;
+   overlap-growth A/B with three snapshots; tied C/G 256-leaf fixtures; real
+   9,984-sample SPR both backings/modes, seed1979, 32 moves, cadence/check16;
+   and mandatory full20B shared on both backings, seed1979, sixteen moves,
+   cadence/check8, original plus two complete variants. Keep all 588,825 full
+   samples and final 772,948 nodes / 799,262 edges. One warmup per configuration
+   and three alternating rounds give 84 observations / 28 warmups. Include
+   complete transfer/reconstruction, snapshot and whole runtime, map/scratch/
+   owned/RSS/index/backing/VA distinctions, allocation/copy costs and retained
+   destination branches. Retain copied-mode controls and any regressions.
+9. Freshly verify independent source inventories per backing/genome policy,
+   independently replay every complete SPR variant and compare corresponding
+   accepted logs/all native exports byte-for-byte across baseline/current and
+   policies. Retain bounded actual-larch2 comparisons on controls/real10k; no
+   giant full text dump, full-size larch2 merge claim or count/digest substitute.
+   Use existing harness signatures, exclusive files, raw failures, manifests
+   and post-acquisition identity checks; no harness feature is presently needed.
+   Never overlap timed acquisitions with builds, other benchmarks or heavy
+   artifact audits. Have an agent who did not acquire the evidence independently
+   audit rows/order/signatures, work/map/intern arithmetic, source/build/input
+   identities and exact retained proof files before accepting the result.
+
+Root owns interfaces, shared metrics/CLI/CMake, coordination, baseline and
+acceptance documentation. Delegate disjoint import/session+unit work,
+finalizer/consumer+independent regressions, and acquisition/evidence tasks after
+agreeing their bridge and file ownership. Use README/PLAN/RESULTS and coherent
+commits, preserving a clean tree at completion. Retain the implementation only
+if correctness and complete-operation/memory evidence justify it; an honest
+negative experiment is a successful evaluation, not a reason to claim a win.
+Do not require a percentage improvement, strict host qualification or new
+production gates. Report the next bounded frontier from measured evidence.
+
+Keep mutation staging/caching, other sorting or rank policy, generalized
+cross-mode transfer, persistent maps, reclamation/GC, finalizer public-policy
+redesign, allocator replacement/concurrency, scoring, reticulate SPR,
+parallel merge/sharding, dagbin/out-of-core/Bloom storage, broad upstreaming
+and release/production work outside campaign8.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
