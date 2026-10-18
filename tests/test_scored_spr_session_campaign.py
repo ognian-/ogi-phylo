@@ -65,6 +65,42 @@ class ScoredSprSessionCampaign(unittest.TestCase):
         self.assertEqual(child.returncode, 0, child.stderr)
         return child
 
+    def test_actual_no_export_metrics_and_partial_export_rejection(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-session-no-export-") as temporary:
+            directory = Path(temporary)
+            source = directory / "source.pb"
+            source.write_bytes(native_session_fixture())
+            binding = {"nodes": 5, "edges": 4, "leaves": 3, "score": 6, "ua_score": 3, "topology": tree_topology(source)}
+            for workers in (1, 4):
+                config = {"storage": "chain", "genomes": "copied", "scored_spr_workers": workers}
+                exported = metrics(self.invoke(command(source, directory / f"proof-{workers}", workers=workers)).stdout)
+                timed = metrics(self.invoke(command(source, workers=workers)).stdout)
+                expected = check_session(exported, config, recipe(), binding)
+                self.assertEqual(check_session(timed, config, recipe(), binding), expected)
+                for round_index in range(3):
+                    key = f"session_round_{round_index}_export_budget_bytes"
+                    self.assertNotIn(key, timed)
+                    missing = dict(exported)
+                    del missing[key]
+                    with self.assertRaises(ValueError, msg=key):
+                        check_session(missing, config, recipe(), binding)
+                for key in ("session_initial_export_budget_bytes", "session_final_export_budget_bytes", "session_export_limit_bytes",
+                            "session_export_owned_live_bytes", "session_export_owned_peak_bytes", "session_export_scratch_owned_peak_bytes",
+                            "session_export_allocation_count", "session_export_tracked_copy_bytes"):
+                    self.assertEqual(int(timed[key]), 0)
+                    damaged = {**timed, key: "1"}
+                    with self.assertRaises(ValueError, msg=key):
+                        check_session(damaged, config, recipe(), binding)
+                with self.assertRaises(ValueError):
+                    check_session({**timed, "session_round_0_export_budget_bytes": "0"}, config, recipe(), binding)
+                for key in ("session_initial_export_budget_bytes", "session_final_export_budget_bytes"):
+                    with self.assertRaises(ValueError, msg=key):
+                        check_session({**exported, key: "0"}, config, recipe(), binding)
+                missing = dict(timed)
+                del missing["session_initial_export_budget_bytes"]
+                with self.assertRaises(ValueError):
+                    check_session(missing, config, recipe(), binding)
+
     def test_two_actual_promotions_every_round_science_and_bytes(self):
         with tempfile.TemporaryDirectory(prefix="ogi-session-") as temporary:
             directory = Path(temporary)

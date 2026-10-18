@@ -379,8 +379,24 @@ def check_session(values, config, recipe, binding):
     equals("session_final_limit_bytes", number("session_final_budget_bytes"))
     if number("session_final_owned_peak_bytes") > number("session_final_budget_bytes"):
         raise ValueError("session final graph peak exceeds its actual fresh quota")
-    export_quotas = [number("session_initial_export_budget_bytes"), number("session_final_export_budget_bytes")]
-    export_quotas += [number(f"session_round_{r}_export_budget_bytes") for r in range(rounds)]
+    global_export_fields = ("session_initial_export_budget_bytes", "session_final_export_budget_bytes",
+                            "session_export_limit_bytes") + tuple("session_export_" + field for field in BUDGET_FIELDS)
+    if any(key not in values for key in global_export_fields):
+        raise ValueError("session omits mandatory global export accounting")
+    expected_round_quotas = {f"session_round_{r}_export_budget_bytes" for r in range(rounds)}
+    actual_round_quotas = {key for key in values if key.startswith("session_round_") and key.endswith("_export_budget_bytes")}
+    no_exports = all(number(key) == 0 for key in global_export_fields)
+    if no_exports:
+        if actual_round_quotas:
+            raise ValueError("session without exports invents per-round export quotas")
+        export_quotas = [0]
+    else:
+        if actual_round_quotas != expected_round_quotas:
+            raise ValueError("proof-export session omits or invents a per-round export quota")
+        export_quotas = [number("session_initial_export_budget_bytes"), number("session_final_export_budget_bytes")]
+        export_quotas += [number(f"session_round_{r}_export_budget_bytes") for r in range(rounds)]
+        if not all(export_quotas):
+            raise ValueError("proof-export session has incomplete initial/round/final export accounting")
     equals("session_export_limit_bytes", max(export_quotas))
     if number("session_export_owned_peak_bytes") > max(export_quotas):
         raise ValueError("session disjoint export peak exceeds its actual maximum phase quota")
