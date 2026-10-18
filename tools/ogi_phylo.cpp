@@ -2,6 +2,7 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/merge.hpp>
 #include "spr_cli.hpp"
+#include "sampling_cli.hpp"
 #include "snapshot_metrics.hpp"
 #include "ingestion_metrics.hpp"
 #include <stdio.h>
@@ -35,6 +36,12 @@ void usage(FILE* destination) {
     "  --spr-merge            merge original and emitted SPR variants\n"
     "  --spr-move-log PATH    exclusive accepted-move TSV (outside timing controls)\n"
     "  --spr-save-prefix PATH exclusive PATH.step-N.pb and PATH.merged.pb outputs\n"
+    "  --sample-trees N       extract N locally per-clade sampled trees; one input\n"
+    "  --sample-seed N        reproducible sampling seed (default 1979)\n"
+    "  --sample-start N       first logical sample ID (default 0)\n"
+    "  --sample-workers N     independent extraction/validation workers (1..64)\n"
+    "  --sample-job-bytes N   private output/scratch cap per sample (default 128 MiB)\n"
+    "  --sample-save-prefix PATH exclusive PATH.sample-ID.pb/.map proof outputs\n"
     "  --workers N            requested coarse decoding workers (1..64)\n"
     "  --memory-bytes N       owned-storage budget, not an RSS cap (default 512 MiB)\n"
     "  --max-input-bytes N    encoded and decoded input cap (default 1 TiB)\n"
@@ -215,8 +222,9 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
 int main(int argc, char** argv) {
   const char* format = nullptr; const char* reference_path = nullptr;
   bool dump = false, validate = false, merge = false, snapshot_each = false;
-  bool spr_enabled = false;
+  bool spr_enabled = false, sampling_enabled = false;
   spr_run_options spr{};
+  sampling_run_options sampling{};
   int path_count = 0;
   uint64_t memory_limit = uint64_t{512} << 20;
   load_options options{}; input_limits input_options{};
@@ -230,6 +238,7 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-move-log") && i + 1 < argc) { spr.move_log = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-save-prefix") && i + 1 < argc) { spr.save_prefix = argv[++i]; spr_enabled = true; continue; }
+    if (!strcmp(arg, "--sample-save-prefix") && i + 1 < argc) { sampling.save_prefix = argv[++i]; sampling_enabled = true; continue; }
     if (!strcmp(arg, "--format") && i + 1 < argc) { format = argv[++i]; continue; }
     if (!strcmp(arg, "--reference") && i + 1 < argc) { reference_path = argv[++i]; continue; }
     if (!strcmp(arg, "--storage") && i + 1 < argc) {
@@ -259,10 +268,17 @@ int main(int argc, char** argv) {
     else if (!strcmp(arg, "--spr-attempts")) { destination = &spr.attempts; spr_enabled = true; }
     else if (!strcmp(arg, "--spr-snapshot-every")) { destination = &spr.snapshot_every; spr_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--spr-validate-every")) { destination = &spr.validate_every; spr_enabled = true; allow_zero = true; }
-    if (destination || !strcmp(arg, "--workers")) {
+    else if (!strcmp(arg, "--sample-trees")) { destination = &sampling.count; sampling_enabled = true; }
+    else if (!strcmp(arg, "--sample-seed")) { destination = &sampling.seed; sampling_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--sample-start")) { destination = &sampling.start; sampling_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--sample-job-bytes")) { destination = &sampling.job_bytes; sampling_enabled = true; }
+    if (destination || !strcmp(arg, "--workers") || !strcmp(arg, "--sample-workers")) {
       if (i + 1 >= argc || !number(argv[++i], value) || (!value && !allow_zero)) { usage(stderr); return 2; }
       if (destination) *destination = value;
-      else if (value <= 64) options.workers = uint32_t(value);
+      else if (value <= 64) {
+        if (!strcmp(arg, "--sample-workers")) { sampling.workers = uint32_t(value); sampling_enabled = true; }
+        else options.workers = uint32_t(value);
+      }
       else { usage(stderr); return 2; }
       continue;
     }
@@ -274,9 +290,13 @@ int main(int argc, char** argv) {
   if (!path_count || (!merge && path_count != 1) || (snapshot_each && !merge) || !format ||
       (strcmp(format, "native") && strcmp(format, "usher")) ||
       (!strcmp(format, "usher") && !reference_path) ||
-      (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__))) { usage(stderr); return 2; }
+      (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__)) ||
+      (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
+        !sampling.count || sampling.start > __UINT64_MAX__ - (sampling.count - 1) ||
+        (dump && sampling.count != 1)))) { usage(stderr); return 2; }
 
   memory_budget memory{memory_limit}; options.memory = &memory;
+  if (sampling_enabled) return run_sampling(argv[0], format, reference_path, options, input_options, memory, sampling, dump);
   if (spr_enabled) return run_spr(argv[0], format, reference_path, options, input_options, memory, spr, dump);
   if (merge) return run_merge(argv, path_count, format, reference_path, options, input_options, memory, dump, validate, snapshot_each);
   const char* path = argv[0];

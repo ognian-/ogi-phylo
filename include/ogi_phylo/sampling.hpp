@@ -1,0 +1,95 @@
+#pragma once
+
+#include <ogi_phylo/graph.hpp>
+#include <ogi/coro/stop_token.hpp>
+
+namespace ogi_phylo {
+
+// Per-attempt observations, reset on entry; never stored in the frozen source.
+// Signature is diagnostic only, not proof of embedding/scientific equality.
+struct sampling_metrics {
+  uint64_t selected_nodes{}, selected_edges{}, selected_mutations{}, selected_alleles{};
+  uint64_t clades{}, choice_groups{}, rng_draws{}, source_edges_examined{};
+  uint64_t selection_signature{}, workspace_bytes{}, payload_copied_bytes{};
+  uint64_t plan_ns{}, emit_ns{}, genome_ns{}, finalize_ns{}, total_ns{};
+};
+struct sampling_validation_metrics {
+  uint64_t nodes{}, edges{}, clades{}, leaves{};
+  genome_work genome{};
+  uint64_t semantics_ns{}, embedding_ns{}, total_ns{};
+};
+
+// Borrows an exactly validated, immutable source. Source and sampler must
+// outlive active calls. Initialization is serial; sample/verify are read-only
+// and use caller-private output/options/metrics/error. No shared query counters.
+// Choices are locally uniform per reached clade, NOT uniform over full trees.
+// Fixed source bytes/runtime order + seed + logical ID fix output independently
+// of worker scheduling. Arbitrary source reorderings need not keep seed choices.
+class tree_sampler {
+  const graph* source_{};
+ public:
+  bool initialize(const graph&, const load_options&, error&) noexcept;
+  bool usable() const noexcept { return source_ != nullptr; }
+  const graph* source() const noexcept { return source_; }
+  // Fresh destination only. Output owns data independently of source/sampler;
+  // its memory budget must outlive it. Destroy partial output after failure.
+  bool sample(uint64_t seed, uint64_t logical_sample_id, graph& fresh_output,
+              const load_options&, sampling_metrics&, error&) const noexcept;
+  // Exact source embedding, payload/all-genome checks and semantic validation.
+  bool verify(const graph&, const load_options&, error&,
+              sampling_validation_metrics* = nullptr) const noexcept;
+};
+
+enum class sampling_job_status { pending, running, succeeded, failed, cancelled };
+struct sampling_job {
+  uint64_t id{};
+  graph* output{};
+  load_options options{};
+  sampling_metrics sampling{};
+  sampling_validation_metrics validation{};
+  error problem{};
+  sampling_job_status status{sampling_job_status::pending};
+};
+struct sampling_batch_options {
+  // Exclusive controller budget, possibly also the source's budget. Each job
+  // needs a DISTINCT budget, not this budget nor another job/source budget.
+  memory_budget* memory{};
+  uint32_t workers{1};
+  uint64_t aggregate_owned_bytes{uint64_t{4} << 30};
+  uint64_t worker_stack_bytes{uint64_t{256} << 10};
+  uint64_t maximum_frame_bytes{4096};
+  // Optional caller cancellation; its stop-state owner must outlive this call.
+  // It stops admission/next phase, not a synchronous kernel already running.
+  ogi::stop_token cancellation{};
+};
+struct sampling_batch_metrics {
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t submitted{}, succeeded{}, failed{}, cancelled{};
+  // queue_capacity and queue_bytes are BOTH shared work-ring bytes, matching
+  // libogi's option units, not a slot count. control_bytes includes alignment
+  // slack and allocation headers for all three runtime roots.
+  uint64_t queue_capacity{}, queue_bytes{}, stack_bytes{}, frame_bytes{}, scope_bytes{}, control_bytes{};
+  // Admission reservation includes unique source/control live bytes, private
+  // job limits and planned control roots. It is NOT an allocation/live charge.
+  uint64_t aggregate_reserved_bytes{};
+  uint64_t owned_live_bytes{};
+  // SUM of independent budget peaks is a conservative envelope, NOT observed
+  // simultaneous high-water; likewise for scratch. Includes unique budgets.
+  uint64_t owned_peak_upper_bound_bytes{}, scratch_peak_upper_bound_bytes{};
+  uint64_t allocation_count{}, tracked_copy_bytes{};
+  // Batch-lifetime acquired backing includes the released executor roots;
+  // these are not synonyms for the post-join retained owned_live_bytes.
+  uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, index_bytes{}, virtual_bytes{};
+  uint64_t prepare_ns{}, batch_ns{};
+};
+
+// Jobs/output objects/budgets are caller-owned stable records. Check aggregate
+// admission before dispatch. All accepted tasks are drained/joined before return;
+// read outcomes only afterward. Successes remain independently owned if another
+// job fails; failed outputs are unpublished and must be destroyed. Error picks
+// the earliest failing logical ID (then original slot), not completion order.
+// Cancellation is cooperative at synchronous phase boundaries, not mid-kernel.
+bool sample_batch(const tree_sampler&, uint64_t seed, sampling_job*, size_t count,
+                  const sampling_batch_options&, sampling_batch_metrics&, error&) noexcept;
+
+}  // namespace ogi_phylo

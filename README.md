@@ -363,6 +363,103 @@ and adding a reference-to-subtree-root anchor. It is a derivative benchmark,
 not a replacement for full-data acceptance. The 20B dataset has 588,825 samples;
 its name does not mean twenty billion records.
 
+## DAG tree sampling
+
+```sh
+mkdir -p build/samples
+build-campaign13/ogi-phylo --format native --storage chain --genomes shared \
+  --workers 1 --sample-trees 4 --sample-seed 1979 --sample-start 0 \
+  --sample-workers 4 --memory-bytes 4294967296 --sample-job-bytes 536870912 \
+  --sample-save-prefix build/samples/run input.native.pb
+```
+
+Sampling accepts one input, separately from ordinary merge/SPR modes. Native or
+UShER inputs use their normal loading rules. `--workers` controls native decoding;
+`--sample-workers` controls independent extraction AND exact-validation jobs.
+Both jobs and worker count are explicitly bounded. Four outputs remain live
+through join/reduction even with one worker. A multi-output run cannot use
+`--dump`; a single-output dump has the usual stdout/stderr split. Native/map
+exports are optional, exclusive and included in the CLI's complete time.
+
+The [tree_sampler API](include/ogi_phylo/sampling.hpp) exactly validates a source
+once, then borrows its frozen graph. It must not change during sampler use.
+Sampling/verification take caller-local observations and scratch; they do not
+write source query metrics or share a mutable MergeDAG/working-tree owner.
+One source edge is selected per reached clade, including UA alternatives. This
+is locally uniform, NOT uniform over complete represented trees, weighted or
+minimum-parsimony sampling. Aliased names do not collapse runtime leaves.
+
+Reproducibility is defined for the same frozen runtime graph, seed and logical
+sample ID, independent of scheduling/worker count. Nodes are visited breadth
+first and clades in their finalized ascending order. The SplitMix64 state starts
+at `seed ^ mix(id + 0x9e3779b97f4a7c15)`; each draw adds that constant before the
+standard avalanche (multipliers `0xbf58476d1ce4e5b9`, `0x94d049bb133111eb`, shifts
+30/27/31). Reject draws below `(-bound)%bound` before modulo. Singleton clades
+consume no draw. Arbitrary source ID/alternative reorderings may change choices;
+sample IDs are never derived from worker IDs. Signatures are diagnostics, not
+scientific-equivalence proofs.
+
+Outputs own selected node/edge/genome data, weights and ordered mutation/allele
+payloads. Initially each copies the complete source text/sample/annotation
+tables, including unused entries; this cost is reported, not hidden. Stale
+Newick is cleared. Shared/shared extraction uses the existing private owned
+genome transfer, importing every selected node; other combinations reconstruct
+normally. Exact verification proves full tree embedding, reached-clade and
+runtime-leaf coverage, payloads and ALL node genomes, plus semantic validation.
+Outputs survive source/sampler/executor destruction; their budgets must outlive
+them. Failed fresh outputs must be discarded before retrying.
+
+`sample_batch` uses planned libogi pool/frame-domain/task-scope storage, not
+hosted STL scheduling. Each active job needs a distinct private budget/output;
+the non-atomic budgets cannot be shared with another job or the controller/
+source budget. Admission sums unique source/control live charges, planned
+aligned control roots (including allocation headers) and private job LIMITS.
+This conservative reservation is not allocated memory. The CLI's `--memory-bytes`
+is the aggregate cap; `--sample-job-bytes` caps each output plus its scratch
+(default 128 MiB). Executor resources are released before returning. Separately
+reported live bytes are actual retained sums; SUM of individual peaks is only
+a conservative peak envelope, NOT observed simultaneous high-water. Queue
+capacity/bytes are work-ring BYTES, not slots. Planned/reserved/metadata totals
+include transient executor roots; they are not retained-live measurements.
+CDRA reserves 4 GiB per graph pool, so source plus four outputs needs 20 GiB VA
+even when owned storage is much smaller.
+
+Accepted tasks are joined before stopping the pool or releasing frame/root
+storage. Logical job failures do not cancel independent siblings; successes
+remain valid and the returned error picks the lowest failing logical ID, then
+original slot. Optional caller `ogi::stop_token` cancellation acts at phase
+boundaries, not mid-kernel, and its stop-state owner must outlive the call.
+Cancelled/failed outputs are not published as verified successes.
+
+Exports are `run.sample-ID.pb` plus `run.sample-ID.map`. Native output is the
+existing scientific projection, not an archive of annotations/alternate names.
+The map preserves source RUNTIME provenance: eight magic bytes `OGISMAP1`, then
+little-endian u64 seed, logical ID, node count, edge count, followed by node and
+edge source-runtime IDs in output-runtime order. It contains no pointers and is
+not a stable cross-snapshot identity format. The independent
+`ogi_phylo_verify_sampling --source INPUT --candidate OUTPUT --map MAP --seed N --id N`
+checks actual bytes, complete source embedding/genomes and the seeded choices.
+Benchmark proof exports occur outside its timed no-export recipe; requested
+normal CLI exports remain inside `total_seconds`.
+
+Sampling metrics separate source load/preparation, executor preparation, batch
+wall time and per-ID work. Per-ID durations summed over parallel jobs are NOT
+disjoint wall-time components. `sample_ID_genome_seconds` measures private shared
+transfer preparation/import/cleanup only; copied/cross-mode reconstruction is
+inside `sample_ID_finalize_seconds`, so a zero transfer time does not mean no
+genome work. Per-ID workspace is maximum selection/transfer-map payload,
+excluding headers and finalizer/verification scratch (covered by budget peaks).
+Payload-copy bytes describe logical copied records/tables, not measured hardware
+traffic; tracked copies sum each budget ledger once. Top-level `nodes`, `edges`
+and `leaves` sum all retained outputs, marked by
+`sampling_output_totals_are_summed=1`; `baseline_*` describes the one source DAG,
+not an older sampling implementation. Failed exports may leave new partial
+files; existing files are never overwritten.
+
+This is parallel independent-tree extraction/validation, not intra-DAG parallel
+validation, concurrent mutation of a merge owner, Fitch assignment or a scored
+SPR optimizer. Those remain explicit subsequent campaigns.
+
 ## Exploratory tree SPR
 
 ```sh
