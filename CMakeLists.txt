@@ -20,7 +20,7 @@ function(add_local_libogi)
 endfunction()
 add_local_libogi()
 
-add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/sampling_batch.cpp src/fitch.cpp src/fitch_batch.cpp src/scored_spr.cpp src/scored_spr_batch.cpp)
+add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/sampling_batch.cpp src/fitch.cpp src/fitch_batch.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
 target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::executor ogi_cdra_experiment Threads::Threads)
 if(OGI_PHYLO_SANITIZER STREQUAL "none")
@@ -106,6 +106,9 @@ if(BUILD_TESTING)
   add_test(NAME test_scored_spr_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_scored_spr_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --fitch-verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>" ${scored_spr_reference_args})
   set_tests_properties(test_scored_spr_campaign PROPERTIES TIMEOUT 180)
+  add_test(NAME test_scored_spr_session_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_scored_spr_session_campaign.py"
+    --ogi "$<TARGET_FILE:ogi-phylo>" --fitch-verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>" ${scored_spr_reference_args})
+  set_tests_properties(test_scored_spr_session_campaign PROPERTIES TIMEOUT 180)
   if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
     add_test(NAME test_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_campaign.py"
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>"

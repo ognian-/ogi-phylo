@@ -2089,8 +2089,9 @@ optimizer. Keep libogi and both larch checkouts and all older evidence unchanged
    before ANY timing. Expected maximum104 Fitch pairs (8 normalizations +96
    candidates),96 SPR replays,8 accumulated-DAG comparisons plus fresh source
    lineage; retain any valid exhaustion and report actual counts, never redraw
-   to meet an inventory. Freeze exact source/input/binary/recipe/proof identities
-   before acquisition, with complete every-round actual proof exports.
+   to meet an inventory. Freeze exact source/input/binary/recipe and retained
+   input-proof identities before acquisition; bind all NEW actual proof bytes
+   and their identities after preparation and BEFORE timing.
 9. Use fresh build-campaign16*, results/campaign16-session-* and
    build/workloads/campaign16 paths. Serialize acquisition, no heavy audits beside
    timing, poll original handles without restarting on observation timeouts.
@@ -2108,6 +2109,16 @@ the goal. No mandatory improvement/speedup, full20B scored search, convergence,
 cursor tuning, allocator replacement, shared lock-free CDRA, dagbin/out-of-core,
 anchored fragments or release/production gate. Recommend the next frontier only
 after this bounded implementation and evaluation are complete.
+
+Pre-acquisition resource clarification: initial normalization reserves TWO job
+limits (private source-validation work plus normalized output) and the fixed
+merge limit. Successful all-scored CDRA sessions have a candidate-stage bound
+of 44 GiB plus one 16 KiB queue, including the persistent merge owner, and a
+48 GiB final retained/stage bound while last-round views remain alive. Across
+three rounds, acquired history is 160 GiB plus three queues (40 graph arenas),
+not retained VA; chain has only the runtime queue spans. These are graph/runtime
+plans, not RSS or complete process VA. The process cap stays 96 GiB. If valid
+exhaustion changes owner acquisition, report the actual reduced geometry.
 
 ## 4. Introduce an appendable block-based dagbin
 

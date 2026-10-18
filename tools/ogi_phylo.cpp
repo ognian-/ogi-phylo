@@ -52,6 +52,9 @@ void usage(FILE* destination) {
     "  --fitch-max-node-site-work N  one-pass N*sites cap (default 1000000000)\n"
     "  --fitch-save-prefix PATH exclusive PATH.fitch-ID.pb/.map proof outputs\n"
     "  --scored-spr           one bounded scored-SPR round; one tree input\n"
+    "  --scored-spr-session   bounded evolving-incumbent session (default 3 rounds)\n"
+    "  --scored-spr-rounds N  session search-round bound (1..64)\n"
+    "  --scored-spr-merge-bytes N  fixed session merge quota (default 512 MiB)\n"
     "  --scored-spr-workers N  independent candidate workers (1..64)\n"
     "  --scored-spr-candidates N  candidate count (default 4)\n"
     "  --scored-spr-job-bytes N  cap per work/snapshot or Fitch budget (128 MiB)\n"
@@ -257,6 +260,7 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--merge")) { merge = true; continue; }
     if (!strcmp(arg, "--fitch")) { fitch_enabled = true; continue; }
     if (!strcmp(arg, "--scored-spr")) { scored_spr_enabled = true; continue; }
+    if (!strcmp(arg, "--scored-spr-session")) { scored_spr.session = true; scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
     if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-move-log") && i + 1 < argc) { spr.move_log = argv[++i]; spr_enabled = true; continue; }
@@ -302,6 +306,8 @@ int main(int argc, char** argv) {
     else if (!strcmp(arg, "--fitch-max-active-sites")) { destination = &fitch.algorithm.max_active_sites; fitch_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--fitch-max-node-site-work")) { destination = &fitch.algorithm.max_node_site_work; fitch_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--scored-spr-candidates")) { destination = &scored_spr.candidates; scored_spr_enabled = true; }
+    else if (!strcmp(arg, "--scored-spr-rounds")) { destination = &scored_spr.rounds; scored_spr.session = true; scored_spr_enabled = true; }
+    else if (!strcmp(arg, "--scored-spr-merge-bytes")) { destination = &scored_spr.merge_bytes; scored_spr.session = true; scored_spr_enabled = true; }
     else if (!strcmp(arg, "--scored-spr-job-bytes")) { destination = &scored_spr.job_bytes; scored_spr_enabled = true; }
     else if (!strcmp(arg, "--scored-spr-seed")) { destination = &scored_spr.seed; scored_spr_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--scored-spr-max-attempts")) { destination = &scored_spr.max_attempts; scored_spr_enabled = true; }
@@ -335,7 +341,8 @@ int main(int argc, char** argv) {
       (fitch_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled ||
         (dump && path_count != 1))) ||
       (scored_spr_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled ||
-        fitch_enabled || path_count != 1))) { usage(stderr); return 2; }
+        fitch_enabled || path_count != 1 ||
+        (scored_spr.session && scored_spr.rounds > 64)))) { usage(stderr); return 2; }
 
   memory_budget memory{memory_limit}; options.memory = &memory;
   if (scored_spr_enabled) return run_scored_spr(argv[0], format, reference_path, options, input_options, memory, scored_spr, dump);

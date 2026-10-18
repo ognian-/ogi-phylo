@@ -7,8 +7,8 @@ exploratory rooted subtree-prune-regraft (SPR) operations extend that foundation
 Seeded tree sampling adds planned parallel extraction and exact-validation jobs.
 Fixed-topology tree Fitch adds bounded ancestral reassignment and exact unit-cost
 scoring, with planned parallel independent-tree jobs.
-Bounded scored-SPR rounds compose private candidate evaluation, strict selection
-and serial merge-back.
+Bounded scored-SPR rounds and sessions compose private candidate evaluation,
+strict selection, evolving incumbents and serial merge-back.
 The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
@@ -35,9 +35,9 @@ Campaign15 delivers one bounded scored-SPR round. Four 9,984-leaf candidates tak
 take 13.89 / 14.10 s, including serial normalization. Every random real candidate
 is worse, so the incumbent is correctly retained. See
 [the scored-SPR results](RESULTS.md#fifteenth-campaign-one-bounded-scored-spr-round)
-for exact proofs, all controls and memory/CPU costs. Next is a bounded multi-round
-session with evolving incumbents; anchored fragments and further validation/
-merge parallelism remain planned. Private merge-index diagnostics are useful, not a
+for exact proofs, all controls and memory/CPU costs. The separate bounded session
+mode below extends the incumbent across rounds; anchored fragments and further
+validation/merge parallelism remain planned. Private merge-index diagnostics are useful, not a
 prerequisite. Runtime utilities stay libogi-first; mature general additions move
 upstream. UShER loading remains serial.
 
@@ -673,6 +673,78 @@ parallel per-job duration sums are not disjoint wall components. Native proofs
 are scientific projections, not archival metadata roundtrips. See the completed
 [campaign15 acceptance record](PLAN.md#completed-campaign15-one-bounded-scored-spr-candidate-round)
 for exact bounded inputs, proof requirements and evaluation recipe.
+
+## Bounded scored-SPR sessions
+
+```sh
+mkdir -p build/session-run
+build/ogi-phylo --format native --genomes copied --scored-spr-session \
+  --scored-spr-rounds 3 --scored-spr-candidates 4 --scored-spr-workers 4 \
+  --memory-bytes 8589934592 --scored-spr-job-bytes 536870912 \
+  --scored-spr-merge-bytes 536870912 \
+  --scored-spr-save-prefix build/session-run/proof tree.pb
+```
+
+This mode exactly Fitch-normalizes the input once, then evaluates each round's
+candidates from the same immutable current incumbent. Defaults are three rounds
+and four candidates per round; the CLI round bound is 1..64. All configured
+rounds execute even after no improvement. Equal scores retain the incumbent;
+equal improved minima choose the lowest logical candidate ID. A strict winner
+becomes the next incumbent. Failure or cancellation ends the session, rather
+than silently dropping contenders. No-improvement is not a convergence claim.
+The existing `--scored-spr` mode remains one round with its original defaults,
+seed derivation and behavior. Either new numeric session flag also enables
+session mode; existing candidate, attempt, worker and Fitch controls apply.
+
+Session streams use zero-based rounds and logical IDs:
+`scored_spr_seed(scored_spr_seed(campaign_seed, round), logical_id)`.
+Thus an unchanged incumbent still receives a different round's stream, and
+descriptor or execution order cannot change a candidate's proposals. Each
+candidate retains every attempt, rejected draw and RNG state. Exhaustion remains
+an explicit no-candidate result. The original SPR eligibility and exact
+pre-/post-Fitch validation contracts above apply throughout.
+
+The synchronous [session API](include/ogi_phylo/scored_spr_session.hpp) provides
+`initialize`, `run_round`, incumbent access, last-round views, persistent journals
+and `snapshot_merged`. Callers can supply distinct logical IDs and prescribed
+pairs per round. Source graph, source budget and controller budget outlive the
+session. Graphs and budgets stay in stable owner slots; promotion changes the
+incumbent pointer. The last round's source and candidate views remain valid until
+the next `run_round` invocation. Finish all proof consumers before calling it;
+that invocation retires nonincumbents before publishing new work. Historical
+round/candidate records and complete proposal storage remain stable and contain
+no expired graph pointers. The final snapshot uses a fresh, distinct budget and
+owns its output independently; keep that budget alive if it outlives the session.
+
+One serial merge accumulator adds the normalized initial incumbent once and each
+strict winner once. Equal, worse and exhausted rounds add nothing. Promotion and
+the completed-round journal publish only after a successful merge addition.
+An unsuccessful addition poisons the accumulator under the existing merge
+contract: the prior incumbent and earlier committed journal remain accessible,
+but the session terminates and cannot produce a merged snapshot. No rollback or
+retry guarantee is implied. Successful sessions take one final accumulated
+snapshot and perform full semantic and leaf validation.
+
+`--scored-spr-merge-bytes` defaults to a fixed 512 MiB quota. Aggregate admission
+reserves that LIMIT alongside candidate quotas and all other retained owner
+charges; actual live metrics count the accumulator's growing CURRENT usage.
+Final output and proof exports receive fresh quotas admitted against retained
+current storage. Persistent slot budgets retain cumulative allocation/copy
+counters and independent peaks across reuse. Reports count each budget once,
+distinguish live arenas/indexes from acquired and released history, and label
+conservative stage/peak bounds separately. Failed working initialization may
+leave geometry observations incomplete; its actual budget live/peaks still count.
+
+With `--scored-spr-save-prefix PATH`, exports are `PATH.normalized.pb/.map`,
+`PATH.round-R.incumbent.pb/.map`, and each scored candidate's
+`PATH.round-R.candidate-ID.snapshot.pb`, `.spr.tsv`, `.fitch.pb` and `.fitch.map`.
+Each round also writes `.proposals.tsv` and `.selection.tsv` under its
+`PATH.round-R` prefix. `PATH.session.tsv` records predecessor/new generations,
+scores, selection, commit outcome and errors; `PATH.merged.pb` is the final
+accumulated DAG. Initial and round proofs are exported before owner retirement.
+These are scientific projections, not archival metadata roundtrips. See the
+[active campaign16 plan](PLAN.md#active-campaign16-bounded-evolving-incumbent-scored-spr-sessions)
+for the bounded scope, independent proof requirements and evaluation recipe.
 
 ## Exploratory tree SPR
 

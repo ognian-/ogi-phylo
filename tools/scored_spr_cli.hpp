@@ -4,6 +4,8 @@
 #include <ogi_phylo/input.hpp>
 
 struct scored_spr_run_options {
+  bool session{false};
+  uint64_t rounds{3}, merge_bytes{uint64_t{512} << 20};
   uint32_t workers{1};
   uint64_t candidates{4}, job_bytes{uint64_t{128} << 20};
   uint64_t seed{1979}, max_attempts{64};
