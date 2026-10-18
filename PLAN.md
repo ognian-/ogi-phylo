@@ -36,6 +36,9 @@ Full owned peaks fall 66.5 / 86.2 MB on chain/CDRA, with 804 fewer allocations;
 whole-operation median gains are modest and control regressions remain explicit.
 The next bounded candidate is the same private transfer for SPR snapshots,
 with phase attribution and the actual base-store ownership/mode boundary.
+The ninth campaign is active from `950f58b`: reuse that private transfer in
+working-tree snapshots, with independent output ownership and phase-attributed
+evaluation on the existing real10k/full20B workloads plus an SPR-only control.
 
 Date: 2026-10-18.
 
@@ -823,6 +826,134 @@ rows/order/signatures, arithmetic and reported tables pass final audit.
 README/RESULTS record scope, reproduction, counterexamples and the separately
 recommended SPR snapshot follow-up. This closes campaign8, not the remaining
 project or production backlog, and establishes no allocator replacement claim.
+
+### Active campaign: owned genome transfer for SPR snapshots
+
+Start from frozen `950f58b`. Preserve all previous inputs, conversions,
+inventories, proofs, measurements, baseline/profile directories and measured
+executables; leave libogi and reference checkouts unchanged. Campaign8 reports
+5.082 / 5.328 seconds of full-workload SPR variant snapshot time on chain/CDRA.
+That is aggregate count/write/materialization/finalization time, not measured
+reconstruction cost or promised savings. Evaluate one additional trusted caller
+of the existing owned-transfer primitive, with honest phase attribution.
+
+1. Reuse `shared_genome_transfer` and `finalize_shared_snapshot` at the existing
+   `working_tree::snapshot` finalization boundary. Transfer from the actual
+   immutable `base.genome_storage` into `result.genome_storage` only when BOTH
+   actual stores are shared. Working-tree option values do not determine handle
+   ownership: it owns topology, not a genome store. Keep copied and both
+   cross-mode paths on public reconstruction. No new transfer algorithm, public
+   trust flag, fallback/strategy knob, persistent memo, output-handle vector,
+   flat genome expansion or shared/source borrowing is needed.
+2. Import EVERY active node's existing base-store handle directly into its
+   remapped destination, including the actual UA, then release dead remap before
+   common finalization. Working runtime IDs are arbitrary: UA need not be zero,
+   and ID zero may have a nonempty genome. Do not transplant merge's ID-zero
+   shortcut or infer UA from source labels. Include a genuinely permuted runtime
+   index/nonzero-UA fixture. Require imported coverage equal to live nodes,
+   valid destination-bound session/handles and empty actual UA before publishing.
+   Reuse unchanged common payload/adjacency/clade/root/topology validation.
+3. Preserve SPR edit/suppression, active inventories, RNG/proposal/acceptance,
+   source IDs, untouched exact float bits/changed unit weights, sample/reference/
+   annotation payloads and BOTH mutation difference passes. Originals copy
+   validated base handles; each graft inherits its destination parent's handle,
+   even for graft-of-graft parents. Suppression changes topology, not genomes;
+   failed staged appends remain inactive. Snapshot imports omit all tombstones.
+   Keep exact `verify_snapshot` and semantic validation; neither replaces the
+   independent scientific oracle. Do not modify merger transfer/sorting/key/
+   clade/mutation behavior, loaders or public finalizer policy.
+4. Charge all remap/map/destination allocations to the output budget, including
+   when base, working and output budgets differ. Keep the dense historical
+   source bound and checked arithmetic/depth/domain contract of the existing
+   helper. Keep its map through the bound finalizer and time explicit cleanup
+   on every exit. Failures leave an unpublished destination to destroy, never
+   poison the working owner or change active records/old outputs. Allow fresh
+   retry and later moves. No old-budget/peak parity is promised. Observe actual
+   simultaneous remap/map payload and charged scratch, not added historical
+   maxima; finalizer-owned scratch remains separately covered by owned totals.
+
+5. Preserve existing `spr_metrics.snapshot_ns` and combined genome-work
+   SUCCESS-only meanings. Add minimal attempted call/failure/total and fixed
+   count/write/emission/finalization attribution, completed reconstruction/common
+   structure time, and existing transfer counters/timers under a distinct
+   `spr_snapshot_*` CLI prefix. Transfer includes prepare/allocation/zeroing,
+   imports/direct assignments and cleanup; planning is its subset and seed
+   checks are separate, not reconstruction. Report map/source bounds as MAX,
+   zeroed/work counts as SUM and retained output branch/payload/index as LAST
+   SUCCESS. New attempted work survives failure; old successful and last-output
+   fields do not change on failure. No per-branch clocks or metrics framework.
+   Frozen `950f58b` lacks detailed SPR phases: leave those baseline cells blank,
+   never invent zero, infer reconstruction from aggregate time or relabel an
+   instrumented executable as the frozen baseline. Paired variant/whole totals
+   establish the application comparison; new phases explain current costs.
+6. Add a separate focused SPR-transfer regression file, preserving all existing
+   helper/bridge/SPR tests. Independently vary actual base, working-option and
+   output modes/backings, with collisions; shared-base/working-copied must
+   transfer, copied-base/working-shared must reconstruct. Use an independent
+   flat all-node genome/topology oracle and deterministic suppression/non-
+   suppression, earlier graft as later destination parent, later graft
+   suppression and regraft-under-UA moves. Test a real appended inactive slot
+   after staging allocation failure, not just early reserve denial. Assert
+   imports equal active live nodes and old records/addresses remain unchanged.
+   Check exact float bits, payloads, dumps/native bytes, public reload plus
+   reconstruction, `verify_snapshot` AND semantic validation. Include initial,
+   zero-move/repeated, after-failed-move and further-move snapshots. Retain old
+   outputs, destroy working owner and base, then independently materialize,
+   validate and export them. Do not call a destroyed owner's verifier.
+7. Test separate base/working/output/oracle budgets, map/destination-growth and
+   later-common-finalizer failures, cleanup, exact measured peak/peak-minus-one
+   and fresh retry on both output pools. Snapshot must allocate only against
+   output budget; no base/working allocations or active topology mutation.
+   Previous successful counters/output stats remain untouched, transfer-failure
+   counts exclude later finalization errors, and scratch is released. Preserve
+   prior finalized output on fresh-destination guard rejection. Reuse existing
+   low-level structural/span/depth tests rather than duplicate the whole suite.
+   Pass all tests in Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and
+   relevant TSan, retaining the default no-hosted-C++ runtime with optional C-zlib.
+8. Use fresh `../ogi-phylo-baseline-campaign9` at `950f58b`, `build-campaign9`
+   and fresh auxiliary profile directories. Freeze measured source/binary epochs
+   and preserve every older measured build/log. Acquire THREE matrices using
+   existing verified inputs/harness, one warmup and three alternating rounds,
+   one worker, seed1979, 1,000 attempts per move, 8 GiB owned/32 GiB address caps:
+   (a) SPR-only real 9,984, `--no-merge`, both backings/shared, 32 moves,
+   cadence/check8 and FOUR variants; (b) unchanged real 9,984, both backings/
+   modes, 32 moves, cadence/check16, original plus two variants then merge;
+   (c) unchanged full20B ALL 588,825 samples, both backings/shared, 16 moves,
+   cadence/check8, original plus two variants and final 772,948 nodes / 799,262
+   edges. This is 48 observations and 16 warmups.
+   Use fresh exclusive `results/campaign9-spr-{only-10k,10k,20b}.*` and
+   `build/workloads/campaign9/proof-{only-10k,10k,20b}` paths. No new dataset,
+   benchmark framework or unrelated merge-only timing matrices. Zero-move and
+   mismatched-mode cases belong in tests. Report all transfer cost, aggregate
+   snapshot/whole time, map/scratch/owned/RSS/index/backing/VA/allocation/copy
+   distinctions and counterexamples; unchanged merger/difference scientific
+   work and RNG traces must match baseline.
+9. Retain fresh exact source-inventory checks per policy, independent complete
+   replay of EVERY emitted variant, byte-equal corresponding accepted logs and
+   ALL native exports across implementations/policies, explicit nonblank existing
+   required signatures and expected emission/merge counts. The no-merge control
+   must report zero merger work, with four independent complete replays per
+   configuration. Retain bounded actual-larch2 merged equality on real10k;
+   no-merge/full need no such claim. Keep all 588,825 full samples: no giant full
+   text dump, full-size larch2 merge claim or count/digest substitute. Existing
+   harnesses suffice. Preserve failures/raw/manifests and full source/compiler/
+   build/binary/input/proof identities; never overwrite/restart on an observation
+   timeout. Serialize builds/acquisitions; no timing overlaps builds, other
+   timings or heavy audits. An agent who did not acquire the data must audit
+   every row/order/signature/work/map/phase arithmetic, actual identities and
+   exact retained proof files after timing is terminal.
+
+Root owns interfaces, public metrics/CLI/CMake, baseline, coordination and
+acceptance docs. Delegate disjoint SPR consumer/phase accounting, independent
+regressions, and Python tests/evidence after agreeing interface/file ownership.
+Finish README/PLAN/RESULTS, coherent commits and clean trees before completing
+the goal. Retain the caller optimization only when correctness and complete
+runtime/memory evidence justify it; honest negative evaluation is valid. No
+percentage-win, strict-host or production gate. Report the next measured bounded
+frontier. Do not extend sorting/rank policy, mutation staging/caches, edit or
+scoring algorithms, general cross-mode transfer, persistent maps, GC/reclamation,
+parallelism/sharding, allocator replacement/concurrency, loader/public-finalizer
+policy, dagbin/out-of-core/Bloom storage, upstreaming or release/production work.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
