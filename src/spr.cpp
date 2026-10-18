@@ -1,4 +1,6 @@
 #include <ogi_phylo/spr.hpp>
+#include "genome_transfer.hpp"
+#include "graph_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -6,6 +8,72 @@ constexpr uint64_t none = spr_no_id;
 void add(uint64_t& value, uint64_t amount = 1) noexcept {
   value = amount > __UINT64_MAX__ - value ? __UINT64_MAX__ : value + amount;
 }
+void add(genome_work& target, const genome_work& value) noexcept {
+  add(target.branch_visits, value.branch_visits); add(target.leaf_visits, value.leaf_visits);
+  add(target.shared_subtrees_skipped, value.shared_subtrees_skipped);
+  add(target.shared_entries_skipped, value.shared_entries_skipped);
+}
+struct snapshot_timer {
+  uint64_t& total;
+  uint64_t start{clock_ns()};
+  ~snapshot_timer() { add(total, clock_ns() - start); }
+};
+struct snapshot_account {
+  spr_metrics& target;
+  const graph& result;
+  uint64_t start{clock_ns()};
+  genome_work count{}, write{};
+  bool succeeded{};
+  snapshot_account(spr_metrics& metrics, const graph& output) noexcept : target{metrics}, result{output} {
+    add(target.snapshot_calls);
+  }
+  ~snapshot_account() {
+    add(target.snapshot_attempt_ns, clock_ns() - start);
+    add(target.snapshot_mutation_count_work, count); add(target.snapshot_mutation_write_work, write);
+    if (!succeeded) { add(target.snapshot_failures); return; }
+    // Keep the older combined work and completed/output observations success-only.
+    genome_work total{}; add(total, count); add(total, write);
+    add(target.genome_branch_visits, total.branch_visits); add(target.genome_leaf_visits, total.leaf_visits);
+    add(target.genome_shared_subtrees_skipped, total.shared_subtrees_skipped);
+    add(target.genome_shared_entries_skipped, total.shared_entries_skipped);
+    add(target.snapshot_genome_ns, result.metrics.genome_ns);
+    add(target.snapshot_structure_ns, result.metrics.validation_ns);
+    target.snapshot_output_genome_branches = result.genome_storage.stored_nodes();
+    target.snapshot_output_genome_branch_bytes = result.genome_storage.stored_node_bytes();
+    target.snapshot_output_genome_index_bytes = result.genome_storage.index_bytes();
+  }
+};
+struct snapshot_transfer_account {
+  spr_metrics& target;
+  const snapshot_detail::shared_genome_transfer& transfer;
+  uint64_t retained_plan_bytes{};
+  uint64_t start{clock_ns()};
+  ~snapshot_transfer_account() {
+    add(target.snapshot_transfer_ns, clock_ns() - start);
+    const auto& work = transfer.metrics();
+    add(target.snapshot_transfer_calls, work.calls); add(target.snapshot_transfer_failures, work.failures);
+    add(target.snapshot_transfer_roots, work.roots); add(target.snapshot_transfer_zeroed_bytes, work.zeroed_bytes);
+    add(target.snapshot_transfer_branches, work.branches); add(target.snapshot_transfer_memo_hits, work.memo_hits);
+    add(target.snapshot_transfer_intern_attempts, work.intern_attempts);
+    add(target.snapshot_transfer_intern_hits, work.intern_hits); add(target.snapshot_transfer_new_branches, work.new_branches);
+    add(target.snapshot_transfer_plan_ns, work.plan_ns);
+    if (work.source_branches > target.snapshot_transfer_source_branches)
+      target.snapshot_transfer_source_branches = work.source_branches;
+    if (work.map_slots > target.snapshot_transfer_map_slots) target.snapshot_transfer_map_slots = work.map_slots;
+    if (work.map_bytes > target.snapshot_transfer_map_bytes) target.snapshot_transfer_map_bytes = work.map_bytes;
+    auto payload = retained_plan_bytes; add(payload, work.map_bytes);
+    if (payload > target.snapshot_plan_bytes) target.snapshot_plan_bytes = payload;
+  }
+};
+struct snapshot_transfer_cleanup {
+  spr_metrics& target;
+  snapshot_detail::shared_genome_transfer& transfer;
+  ~snapshot_transfer_cleanup() {
+    const auto start = clock_ns();
+    transfer.release_workspace();
+    add(target.snapshot_transfer_ns, clock_ns() - start);
+  }
+};
 int ref_base(uint8_t value) noexcept {
   switch (value) {
     case 'C': case 'c': return 1;
@@ -321,54 +389,103 @@ bool working_tree::validate(error& err) const noexcept {
 }
 
 bool working_tree::snapshot(graph& result, const load_options& options, error& err) const noexcept {
+  snapshot_account account{metrics, result};
   if (!usable() || !options.memory || result.memory || result.finalized || result.nodes.size())
     return fail(err, errc::invalid_graph, 0, "SPR snapshot needs a fresh graph and usable owner");
   const auto start = clock_ns(); const auto& m = *impl_; const auto& base = m.base;
   buffer<uint64_t> remap{*options.memory, true};
-  if (m.nodes.size() > __SIZE_MAX__ || !remap.resize(size_t(m.nodes.size()), err)) return false;
-  uint64_t node_count = 0, mutations = 0; genome_work work{};
-  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) remap[size_t(i)] = node_count++;
-  for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].active)
-    if (!m.differences(m.edges[i], [&](int32_t, int32_t, int32_t) {
-      if (mutations == __UINT64_MAX__) return fail(err, errc::overflow, i, "SPR snapshot mutation overflow");
-      ++mutations; return true;
-    }, work, err)) return false;
-  graph_plan plan{.nodes = m.live_nodes, .edges = m.live_edges, .mutations = mutations, .alleles = mutations,
-                  .strings = base.strings.size(), .samples = base.samples.size(), .annotations = base.annotations.size()};
-  if (node_count != m.live_nodes) return fail(err, errc::invalid_graph, 0, "SPR snapshot live count mismatch");
-  if (!result.initialize(plan, options, err)) return false;
-  result.format = base.format; result.reference_id = base.reference_id; result.reference_sequence = base.reference_sequence;
-  for (uint64_t i = 0; i < base.strings.size(); ++i) result.strings[i] = base.strings[i];
-  for (uint64_t i = 0; i < base.samples.size(); ++i) result.samples[i] = base.samples[i];
-  for (uint64_t i = 0; i < base.annotations.size(); ++i) result.annotations[i] = base.annotations[i];
-  options.memory->note_copy(base.strings.size() + (base.samples.size() + base.annotations.size()) * sizeof(text_ref));
-  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
-    const auto& source = m.nodes[i]; auto& target = result.nodes[remap[size_t(i)]];
-    if (source.source_node != none) target = base.nodes[source.source_node];
-    target.source_id = int64_t(i); target.kind = source.kind; target.genome = {};
-    target.incoming_begin = target.incoming_count = target.outgoing_begin = target.outgoing_count = 0;
+  uint64_t node_count = 0, mutations = 0;
+  {
+    snapshot_timer emitted{metrics.snapshot_emit_ns};
+    if (m.nodes.size() > __SIZE_MAX__)
+      return fail(err, errc::overflow, 0, "SPR snapshot remap overflow");
+    const auto resized = remap.resize(size_t(m.nodes.size()), err);
+    const auto payload = remap.capacity() * sizeof(uint64_t);
+    if (payload > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = payload;
+    if (!resized) return false;
+    for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) remap[size_t(i)] = node_count++;
   }
-  uint64_t edge_offset = 0, mutation_offset = 0;
-  for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
-    uint64_t clade = 0;
-    for (auto edge = m.nodes[i].first_child; edge != none; edge = m.edges[edge].next) {
-      const auto& source = m.edges[edge]; auto& target = result.edges[edge_offset++];
-      target = {.source_id = int64_t(edge), .parent = remap[size_t(source.parent)], .child = remap[size_t(source.child)],
-                .clade = clade++, .mutation_begin = mutation_offset, .weight = source.weight};
-      if (!m.differences(source, [&](int32_t position, int32_t parent, int32_t child) {
-        if (mutation_offset >= mutations) return fail(err, errc::invalid_graph, edge, "SPR snapshot mutation plan mismatch");
-        result.mutations[mutation_offset] = {.position = position, .parent = parent,
-          .alleles_begin = mutation_offset, .allele_count = 1};
-        result.alleles[mutation_offset++] = child; ++target.mutation_count; return true;
-      }, work, err)) return false;
+  {
+    snapshot_timer counted{metrics.snapshot_mutation_count_ns};
+    for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].active) {
+      add(metrics.snapshot_mutation_count_edges);
+      if (!m.differences(m.edges[i], [&](int32_t, int32_t, int32_t) {
+        if (mutations == __UINT64_MAX__) return fail(err, errc::overflow, i, "SPR snapshot mutation overflow");
+        ++mutations; add(metrics.snapshot_mutation_count); return true;
+      }, account.count, err)) return false;
     }
   }
-  if (edge_offset != m.live_edges || mutation_offset != mutations)
-    return fail(err, errc::invalid_graph, 0, "SPR snapshot payload plan mismatch");
-  if (!finalize_graph(result, options, err)) return false;
-  add(metrics.genome_branch_visits, work.branch_visits); add(metrics.genome_leaf_visits, work.leaf_visits);
-  add(metrics.genome_shared_subtrees_skipped, work.shared_subtrees_skipped);
-  add(metrics.genome_shared_entries_skipped, work.shared_entries_skipped);
+  graph_plan plan{.nodes = m.live_nodes, .edges = m.live_edges, .mutations = mutations, .alleles = mutations,
+                  .strings = base.strings.size(), .samples = base.samples.size(), .annotations = base.annotations.size()};
+  {
+    snapshot_timer emitted{metrics.snapshot_emit_ns};
+    if (node_count != m.live_nodes) return fail(err, errc::invalid_graph, 0, "SPR snapshot live count mismatch");
+    if (!result.initialize(plan, options, err)) return false;
+    result.format = base.format; result.reference_id = base.reference_id; result.reference_sequence = base.reference_sequence;
+    for (uint64_t i = 0; i < base.strings.size(); ++i) result.strings[i] = base.strings[i];
+    for (uint64_t i = 0; i < base.samples.size(); ++i) result.samples[i] = base.samples[i];
+    for (uint64_t i = 0; i < base.annotations.size(); ++i) result.annotations[i] = base.annotations[i];
+    options.memory->note_copy(base.strings.size() + (base.samples.size() + base.annotations.size()) * sizeof(text_ref));
+    for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
+      const auto& source = m.nodes[i]; auto& target = result.nodes[remap[size_t(i)]];
+      if (source.source_node != none) target = base.nodes[source.source_node];
+      target.source_id = int64_t(i); target.kind = source.kind; target.genome = {};
+      target.incoming_begin = target.incoming_count = target.outgoing_begin = target.outgoing_count = 0;
+    }
+  }
+  uint64_t edge_offset = 0, mutation_offset = 0;
+  {
+    snapshot_timer written{metrics.snapshot_mutation_write_ns};
+    for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active) {
+      uint64_t clade = 0;
+      for (auto edge = m.nodes[i].first_child; edge != none; edge = m.edges[edge].next) {
+        const auto& source = m.edges[edge]; auto& target = result.edges[edge_offset++];
+        target = {.source_id = int64_t(edge), .parent = remap[size_t(source.parent)], .child = remap[size_t(source.child)],
+                  .clade = clade++, .mutation_begin = mutation_offset, .weight = source.weight};
+        add(metrics.snapshot_mutation_write_edges);
+        if (!m.differences(source, [&](int32_t position, int32_t parent, int32_t child) {
+          if (mutation_offset >= mutations) return fail(err, errc::invalid_graph, edge, "SPR snapshot mutation plan mismatch");
+          result.mutations[mutation_offset] = {.position = position, .parent = parent,
+            .alleles_begin = mutation_offset, .allele_count = 1};
+          result.alleles[mutation_offset++] = child; ++target.mutation_count; add(metrics.snapshot_mutation_write); return true;
+        }, account.write, err)) return false;
+      }
+    }
+    if (edge_offset != m.live_edges || mutation_offset != mutations)
+      return fail(err, errc::invalid_graph, 0, "SPR snapshot payload plan mismatch");
+  }
+  if (base.genome_storage.mode() == genome_mode::shared && result.genome_storage.mode() == genome_mode::shared) {
+    snapshot_detail::shared_genome_transfer transfer{};
+    snapshot_transfer_cleanup cleanup{metrics, transfer};
+    {
+      snapshot_transfer_account transferred{metrics, transfer, remap.capacity() * sizeof(uint64_t)};
+      if (!transfer.prepare(base.genome_storage, result.genome_storage, err)) return false;
+      // Runtime IDs are arbitrary (including the UA); every active node owns a
+      // base-store handle, and every assignment participates in import coverage.
+      for (uint64_t i = 0; i < m.nodes.size(); ++i) if (m.nodes[i].active)
+        if (!transfer.import(m.nodes[i].genome, result.nodes[remap[size_t(i)]].genome, err)) return false;
+    }
+    {
+      snapshot_timer emitted{metrics.snapshot_emit_ns};
+      remap = buffer<uint64_t>{*options.memory, true};
+    }
+    uint64_t seed_checks{};
+    bool finalized{};
+    {
+      snapshot_timer finalization{metrics.snapshot_finalize_ns};
+      finalized = snapshot_detail::finalize_shared_snapshot(result, options, transfer, err, &seed_checks);
+    }
+    add(metrics.snapshot_seed_check_ns, seed_checks);
+    if (!finalized) return false;
+  } else {
+    {
+      snapshot_timer emitted{metrics.snapshot_emit_ns};
+      remap = buffer<uint64_t>{*options.memory, true};
+    }
+    snapshot_timer finalization{metrics.snapshot_finalize_ns};
+    if (!finalize_graph(result, options, err)) return false;
+  }
+  account.succeeded = true;
   add(metrics.snapshot_ns, clock_ns() - start); return true;
 }
 

@@ -36,6 +36,28 @@ struct spr_metrics {
   uint64_t working_index_bytes{};
   uint64_t planned_additional_node_slots{}, inventory_growths{}, inventory_copied_bytes{};
   uint64_t genome_branch_visits{}, genome_leaf_visits{}, genome_shared_subtrees_skipped{}, genome_shared_entries_skipped{};
+  // Attempted snapshot work survives failures, including fresh-output guard
+  // rejections. Legacy snapshot_ns/combined genome work remain success-only.
+  // Fixed phases exclude each other; finalize includes seed/common/rebuild work.
+  uint64_t snapshot_calls{}, snapshot_failures{}, snapshot_attempt_ns{};
+  uint64_t snapshot_mutation_count_ns{}, snapshot_emit_ns{}, snapshot_mutation_write_ns{}, snapshot_finalize_ns{};
+  // Completed reconstruction and common structure of successful outputs only.
+  uint64_t snapshot_genome_ns{}, snapshot_structure_ns{};
+  // MAX actual simultaneously live remap/map payload, not historical sums.
+  uint64_t snapshot_plan_bytes{};
+  uint64_t snapshot_mutation_count_edges{}, snapshot_mutation_write_edges{}, snapshot_mutation_count{}, snapshot_mutation_write{};
+  genome_work snapshot_mutation_count_work{}, snapshot_mutation_write_work{};
+  // Existing owned-transfer semantics: SUM work, MAX historical/map bounds.
+  // Failures count prepare/import errors, not subsequent finalization errors.
+  // Inclusive transfer includes allocation/zeroing/import/assignment/cleanup;
+  // planning is its subset. Seed checks are separate from reconstruction.
+  uint64_t snapshot_transfer_calls{}, snapshot_transfer_failures{}, snapshot_transfer_roots{};
+  uint64_t snapshot_transfer_source_branches{}, snapshot_transfer_map_slots{}, snapshot_transfer_map_bytes{};
+  uint64_t snapshot_transfer_zeroed_bytes{}, snapshot_transfer_branches{}, snapshot_transfer_memo_hits{};
+  uint64_t snapshot_transfer_intern_attempts{}, snapshot_transfer_intern_hits{}, snapshot_transfer_new_branches{};
+  uint64_t snapshot_transfer_ns{}, snapshot_transfer_plan_ns{}, snapshot_seed_check_ns{};
+  // LAST SUCCESS destination-only retained storage in either genome mode.
+  uint64_t snapshot_output_genome_branches{}, snapshot_output_genome_branch_bytes{}, snapshot_output_genome_index_bytes{};
 };
 struct spr_impl;
 

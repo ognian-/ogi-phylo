@@ -26,6 +26,36 @@ bool reference_bytes(byte_view view, buffer<uint8_t>& out, error& err) {
 }
 void integer(FILE* out, const char* key, uint64_t value) { fprintf(out, "%s\t%llu\n", key, (unsigned long long)value); }
 void seconds(FILE* out, const char* key, uint64_t value) { fprintf(out, "%s\t%.9f\n", key, double(value)/1e9); }
+// SPR variants and the final merge have separate callers and metric scopes.
+// Keep the existing merger's unprefixed snapshot_* report unchanged.
+void report_spr_snapshot_metrics(FILE* out, const spr_metrics& m) {
+#define SPR_INTEGER(field) integer(out, "spr_" #field, m.field)
+#define SPR_SECONDS(field) seconds(out, "spr_" #field "_seconds", m.field##_ns)
+  SPR_INTEGER(snapshot_calls); SPR_INTEGER(snapshot_failures);
+  SPR_SECONDS(snapshot_attempt); SPR_SECONDS(snapshot_mutation_count);
+  SPR_SECONDS(snapshot_emit); SPR_SECONDS(snapshot_mutation_write); SPR_SECONDS(snapshot_finalize);
+  SPR_SECONDS(snapshot_genome); SPR_SECONDS(snapshot_structure);
+  SPR_INTEGER(snapshot_plan_bytes);
+  SPR_INTEGER(snapshot_mutation_count_edges); SPR_INTEGER(snapshot_mutation_write_edges);
+  SPR_INTEGER(snapshot_mutation_count); SPR_INTEGER(snapshot_mutation_write);
+  SPR_INTEGER(snapshot_transfer_calls); SPR_INTEGER(snapshot_transfer_failures); SPR_INTEGER(snapshot_transfer_roots);
+  SPR_INTEGER(snapshot_transfer_source_branches); SPR_INTEGER(snapshot_transfer_map_slots); SPR_INTEGER(snapshot_transfer_map_bytes);
+  SPR_INTEGER(snapshot_transfer_zeroed_bytes); SPR_INTEGER(snapshot_transfer_branches); SPR_INTEGER(snapshot_transfer_memo_hits);
+  SPR_INTEGER(snapshot_transfer_intern_attempts); SPR_INTEGER(snapshot_transfer_intern_hits); SPR_INTEGER(snapshot_transfer_new_branches);
+  SPR_SECONDS(snapshot_transfer); SPR_SECONDS(snapshot_transfer_plan); SPR_SECONDS(snapshot_seed_check);
+  SPR_INTEGER(snapshot_output_genome_branches); SPR_INTEGER(snapshot_output_genome_branch_bytes); SPR_INTEGER(snapshot_output_genome_index_bytes);
+#undef SPR_SECONDS
+#undef SPR_INTEGER
+  auto work = [&](const char* prefix, const genome_work& value) {
+    fprintf(out, "%s_genome_branch_visits\t%llu\n%s_genome_leaf_visits\t%llu\n"
+        "%s_genome_shared_subtrees_skipped\t%llu\n%s_genome_shared_entries_skipped\t%llu\n",
+        prefix, (unsigned long long)value.branch_visits, prefix, (unsigned long long)value.leaf_visits,
+        prefix, (unsigned long long)value.shared_subtrees_skipped,
+        prefix, (unsigned long long)value.shared_entries_skipped);
+  };
+  work("spr_snapshot_mutation_count", m.snapshot_mutation_count_work);
+  work("spr_snapshot_mutation_write", m.snapshot_mutation_write_work);
+}
 uint64_t leaf_count(const graph& g) {
   uint64_t count{}; for (uint64_t i = 0; i < g.nodes.size(); ++i) count += g.nodes[i].kind == node_kind::leaf;
   return count;
@@ -212,6 +242,7 @@ int run_spr(const char* path, const char* format, const char* reference_path,
   integer(out, "validation_genome_leaf_visits", validation.genome_leaf_visits);
   integer(out, "peak_rss_kib", uint64_t(usage.ru_maxrss));
   report_snapshot_metrics(out, merger.metrics);
+  report_spr_snapshot_metrics(out, tree.metrics);
   fprintf(out, "semantic_validation\tpass\nexact_snapshot_verification\tpass\n");
   if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
   return ferror(out) ? 1 : 0;

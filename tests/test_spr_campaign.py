@@ -80,7 +80,60 @@ class SprCampaign(unittest.TestCase):
             self.assertEqual(retained[0] == 0, retained[1] == 0)
         else:
             self.assertTrue(all(value == 0 for value in (*transfer.values(), *times.values(), *retained)))
+        self.assert_working_snapshot_metrics(values, genomes, len(emission_steps(moves, every)))
+        if not merge:
+            self.assertEqual(values["merge_graphs_added"], "0")
+            self.assertEqual(values["snapshot_calls"], "0")
         return prefix, log, values
+
+    def assert_working_snapshot_metrics(self, values, genomes, calls):
+        self.assertEqual(int(values["spr_snapshot_calls"]), calls)
+        self.assertEqual(int(values["spr_snapshot_failures"]), 0)
+        phases = ("attempt", "mutation_count", "emit", "mutation_write", "finalize", "genome", "structure",
+                  "transfer", "transfer_plan", "seed_check")
+        times = {phase: float(values[f"spr_snapshot_{phase}_seconds"]) for phase in phases}
+        self.assertTrue(all(math.isfinite(value) and value >= 0 for value in times.values()))
+        # Printed seconds round independently. Planning is a transfer subset,
+        # while seed/common/reconstruction work belongs inside finalization.
+        tolerance = 1e-6
+        self.assertLessEqual(times["transfer_plan"], times["transfer"] + tolerance)
+        self.assertLessEqual(times["genome"] + times["structure"] + times["seed_check"], times["finalize"] + tolerance)
+        disjoint = sum(times[phase] for phase in ("mutation_count", "emit", "mutation_write", "finalize", "transfer"))
+        self.assertLessEqual(disjoint, times["attempt"] + tolerance)
+        self.assertLessEqual(times["attempt"], float(values["spr_variant_snapshot_seconds"]) + tolerance)
+        self.assertGreater(int(values["spr_snapshot_plan_bytes"]), 0)
+        for suffix in ("edges", ""):
+            field = "spr_snapshot_mutation_count" + ("_" + suffix if suffix else "")
+            other = "spr_snapshot_mutation_write" + ("_" + suffix if suffix else "")
+            self.assertGreaterEqual(int(values[field]), 0)
+            self.assertEqual(values[field], values[other])
+        for field in ("branch_visits", "leaf_visits", "shared_subtrees_skipped", "shared_entries_skipped"):
+            work = [int(values[f"spr_snapshot_mutation_{phase}_genome_{field}"]) for phase in ("count", "write")]
+            self.assertTrue(all(value >= 0 for value in work))
+            if field in ("leaf_visits", "shared_entries_skipped"):
+                self.assertEqual(sum(work), int(values[f"spr_snapshot_genome_{field}"]))
+        transfer = {field: int(values[f"spr_snapshot_transfer_{field}"]) for field in
+                    ("calls", "failures", "roots", "source_branches", "map_slots", "map_bytes", "zeroed_bytes",
+                     "branches", "memo_hits", "intern_attempts", "intern_hits", "new_branches")}
+        retained = [int(values[f"spr_snapshot_output_genome_{field}"]) for field in ("branches", "branch_bytes", "index_bytes")]
+        self.assertTrue(all(value >= 0 for value in (*transfer.values(), *retained)))
+        self.assertEqual(transfer["failures"], 0)
+        if genomes == "shared":
+            self.assertEqual(transfer["calls"], calls)
+            self.assertGreaterEqual(transfer["roots"], calls * (int(values["baseline_leaves"]) + 1))
+            self.assertLessEqual(transfer["roots"], calls * int(values["spr_node_slots"]))
+            self.assertLessEqual(transfer["map_slots"], transfer["source_branches"])
+            self.assertEqual(transfer["map_bytes"], transfer["map_slots"] * 8)
+            self.assertEqual(transfer["zeroed_bytes"], calls * transfer["map_bytes"])
+            self.assertLessEqual(transfer["branches"], transfer["zeroed_bytes"] // 8)
+            self.assertEqual(transfer["branches"], transfer["intern_attempts"])
+            self.assertEqual(transfer["intern_attempts"], transfer["new_branches"] + transfer["intern_hits"])
+            self.assertLessEqual(retained[0], transfer["new_branches"])
+            self.assertEqual(retained[0] == 0, retained[1] == 0)
+            self.assertEqual(times["genome"], 0)
+        else:
+            self.assertTrue(all(value == 0 for value in (*transfer.values(), *retained)))
+            self.assertTrue(all(times[phase] == 0 for phase in ("transfer", "transfer_plan", "seed_check")))
 
     def replay(self, log, step, variant, storage="chain", genomes="shared", okay=True):
         process = subprocess.run([str(OPTIONS.verifier), "--storage", storage, "--genomes", genomes,
@@ -117,10 +170,17 @@ class SprCampaign(unittest.TestCase):
                 with self.subTest(storage=storage, genomes=genomes):
                     prefix, log, values = self.run_spr(f"exact-{storage}-{genomes}", storage, genomes)
                     variants = [Path(f"{prefix}.step-{step}.pb") for step in (4, 8)]
+                    snapshots = []
                     for step, variant in zip((4, 8), variants):
                         self.replay(log, step, variant, storage, genomes)
                         graph, _ = dump(OPTIONS.ogi, [variant], merge=False, extra=("--validate",))
                         self.assertEqual(tree_count_and_validate(graph), 1)
+                        snapshots.append(graph)
+                    self.assertEqual(int(values["spr_snapshot_mutation_count_edges"]),
+                                     sum(graph.original_edges for graph in snapshots))
+                    if genomes == "shared":
+                        self.assertEqual(int(values["spr_snapshot_transfer_roots"]),
+                                         sum(graph.original_nodes for graph in snapshots))
                     merged = Path(f"{prefix}.merged.pb")
                     self.assertEqual(values["merge_graphs_added"], "3")
                     oracle, _ = dump(OPTIONS.larch2, [self.native, *variants])
@@ -158,11 +218,15 @@ class SprCampaign(unittest.TestCase):
         self.assertEqual(emission_steps(0, 4), [0])
         self.assertEqual(emission_steps(8, 4), [4, 8])
         self.assertEqual(emission_steps(9, 4), [4, 8, 9])
-        for moves in (0, 5):
-            prefix, log, values = self.run_spr(f"control-{moves}", moves=moves, every=0, merge=False)
-            self.replay(log, moves, Path(f"{prefix}.step-{moves}.pb"))
-            self.assertFalse(Path(f"{prefix}.merged.pb").exists())
-            self.assertEqual(values["merge_graphs_added"], "0")
+        for storage in ("chain", "cdra"):
+            for genomes in ("shared", "copied"):
+                for moves in (0, 5):
+                    with self.subTest(storage=storage, genomes=genomes, moves=moves):
+                        prefix, log, values = self.run_spr(f"control-{storage}-{genomes}-{moves}",
+                            storage=storage, genomes=genomes, moves=moves, every=0, merge=False)
+                        self.replay(log, moves, Path(f"{prefix}.step-{moves}.pb"), storage, genomes)
+                        self.assertFalse(Path(f"{prefix}.merged.pb").exists())
+                        self.assertEqual(values["merge_graphs_added"], "0")
 
     def test_every_output_signature_is_required_and_nonblank(self):
         values = {key: "0" for key in OUTPUT_SIGNATURE_KEYS}
@@ -249,6 +313,16 @@ class SprCampaign(unittest.TestCase):
         driver = Path(__file__).resolve().parents[1] / "tools"
         current = self.directory / "current-metric-wrapper"
         altered = self.directory / "altered-export-wrapper"
+        baseline = self.directory / "baseline-missing-new-phases"
+        missing_phases = ("spr_snapshot_genome_seconds", "spr_snapshot_transfer_seconds")
+        baseline.write_text("#!/usr/bin/env python3\nimport subprocess\nimport sys\n"
+            f"process = subprocess.run([{str(OPTIONS.ogi)!r}, *sys.argv[1:]], capture_output=True, text=True)\n"
+            "sys.stderr.write(process.stderr)\n"
+            "for line in process.stdout.splitlines(keepends=True):\n"
+            f"    if line.split('\\t', 1)[0] not in {missing_phases!r}:\n"
+            "        sys.stdout.write(line)\n"
+            "sys.exit(process.returncode)\n")
+        baseline.chmod(0o700)
         for path, tamper in ((current, False), (altered, True)):
             path.write_text("#!/usr/bin/env python3\n"
                 "from pathlib import Path\nimport subprocess\nimport sys\n"
@@ -264,7 +338,7 @@ class SprCampaign(unittest.TestCase):
             path.chmod(0o700)
         output, evidence = self.directory / "paired.tsv", self.directory / "paired-proof"
         base = [sys.executable, str(driver / "benchmark_spr.py"), "--ogi", str(current),
-            "--baseline", str(OPTIONS.ogi), "--baseline-source", str(driver.parent),
+            "--baseline", str(baseline), "--baseline-source", str(driver.parent),
             "--runner", str(OPTIONS.ogi.parent / "ogi_phylo_measure"), "--verifier", str(OPTIONS.verifier),
             "--larch2", str(OPTIONS.larch2), "--conversion-manifest", str(preparation),
             "--storage", "chain,cdra", "--genomes", "shared", "--seeds", "1979", "--moves", "4",
@@ -276,7 +350,7 @@ class SprCampaign(unittest.TestCase):
         self.assertEqual(manifest["status"], "complete")
         self.assertTrue(manifest["paired_baseline"])
         self.assertIn("baseline", manifest["sources"])
-        self.assertEqual(manifest["implementations"], {"baseline": str(OPTIONS.ogi), "current": str(current)})
+        self.assertEqual(manifest["implementations"], {"baseline": str(baseline), "current": str(current)})
         self.assertEqual((manifest["timed_rows"], manifest["warmup_rows"]), (8, 4))
         self.assertEqual(len(manifest["current_source_inventory_verification"]), 2)
         self.assertEqual(len(manifest["prevalidation"]), 4)
@@ -299,7 +373,12 @@ class SprCampaign(unittest.TestCase):
         for row in rows:
             implementation = row["implementation"]
             self.assertEqual(row["test_current_only_work"], "17" if implementation == "current" else "")
-            binary = current if implementation == "current" else OPTIONS.ogi
+            for field in missing_phases:
+                if implementation == "current":
+                    self.assertTrue(math.isfinite(float(row[field])))
+                else:
+                    self.assertEqual(row[field], "")
+            binary = current if implementation == "current" else baseline
             self.assertEqual(row["executable_sha256"], manifest["executables"][str(binary)]["sha256"])
         full = self.directory / "paired-full-control.tsv"
         process = subprocess.run([*base, "--full-scale", "--no-merge", "--storage", "chain",

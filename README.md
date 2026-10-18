@@ -408,6 +408,17 @@ genomes but does not infer new Fitch states or optimize parsimony, likelihood,
 or sampling weights. Existing node labels/annotations remain provenance, not
 new clade annotations inferred for the changed topology.
 
+When the actual immutable base genome store and snapshot output store are both
+shared, snapshots reuse the private owned batch transfer described above.
+Working-tree genome options do not select this path: the working tree borrows
+its genome handles from the base and owns only topology. Every active node's
+handle is imported, including the actual UA (which need not have runtime ID
+zero), and suppressed or failed-staging tombstones are omitted. Remap and
+transfer workspace charge the output budget, even when all owners use separate
+budgets; the remap is released before finalization and the map before return.
+Copied and cross-mode outputs retain public reconstruction. Snapshots keep
+their independent lifetime, full common validation and exact mutation passes.
+
 `--spr-seed` defaults to 1979. `--spr-attempts` bounds proposals per accepted
 move (default 1000); proposals sample the current live-ID inventory and reject
 invalid source/destination pairs without selecting tombstones. Rejected
@@ -578,6 +589,21 @@ workspace contributes to plan/scratch/owned peaks, not an added historical
 maximum. Existing copy-counter meanings are unchanged.
 The snapshot plan excludes finalizer-owned temporary arrays; charged
 scratch/owned peaks include their actual overlap with the still-live map.
+
+Working-tree variant construction reports a separate `spr_snapshot_*` family;
+the unprefixed `snapshot_*` family in SPR output still describes the merger.
+`spr_snapshot_calls/failures/attempt_seconds` include attempted snapshots and
+guard rejections. Fixed `mutation_count`, `emit`, `mutation_write`, `finalize`
+and inclusive `transfer` seconds are disjoint phases within attempted time;
+transfer planning is a subset of transfer, while seed checks, reconstruction
+and common structure are inside finalization. Count/write work includes failed
+attempts. Legacy combined genome work and successful snapshot time, completed
+`spr_snapshot_genome_seconds/structure_seconds`, and last-output storage remain
+success-only. Transfer work/bounds and last-output fields otherwise have the
+same SUM/MAX/LAST SUCCESS scopes described above. `spr_snapshot_plan_bytes`
+observes simultaneous remap/map payload; it excludes finalizer-owned scratch,
+which remains charged to global owned/scratch totals. Baselines without these
+fields have blank comparison cells, not invented zeroes or inferred phases.
 
 `snapshot_key_plan_bytes` is maximum simultaneously live key-plan payload,
 including helper scratch and caller arrays, but excluding allocation headers.
