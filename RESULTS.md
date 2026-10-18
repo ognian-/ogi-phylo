@@ -2609,3 +2609,206 @@ Sorting/key policy, mutation staging/caches, edit/scoring changes, cross-mode
 generalization, persistent maps, GC/reclamation, concurrency/sharding, allocator
 replacement, loader/public-finalizer policy, dagbin/out-of-core/Bloom storage,
 upstreaming and release/production remain outside this completed campaign.
+
+## Tenth campaign: phase-attributed merge ingestion
+
+Completed 2026-10-18. Frozen baseline `92deab3`; implementation measured at
+`8e510619055a656e6779e906e45e16102577421b`. This is observability, not an
+ingestion algorithm optimization. It retains mutation-derived reconstruction,
+all validation, iteration/allocation order, ownership and publication behavior.
+libogi and both reference checkouts remain unchanged.
+
+### Implementation and contract checks
+
+One shared ordinary-merge/SPR reporter exposes 37 `merge_add_*` fields: attempted
+calls/successes/failures/time, nine disjoint fixed phases and entered work.
+Attempted accounting precedes the usable-owner guard and includes temporary
+cleanup. Legacy successful `add_ns` retains its original boundary, as do all
+other partial record/counter scopes. This is not rollback: an entered failed
+addition poisons the owner; older independently owned outputs survive; retry
+requires a fresh owner. Unentered later phases do not accrue failure time.
+
+Work distinguishes first applications, the complete alternative edge scan and
+actual nonfirst reconstructions/comparisons; visited records and examined
+alleles; shared updates and per-nonempty-edge copied batches. Empty edges
+inherit without either update/build. Source handles never replace mutation
+reconstruction, and `finalized=true` does not waive alternative consistency.
+Ordinary load emits no family; no-merge SPR emits zero work. Baseline cells for
+all 37 fields are blank, not invented zeroes or inferred phase timings.
+
+The new independent C++ regression crosses 32 source/owner mode/pool/collision
+configurations with tree, diamond, unary and rich-mutation fixtures. It covers
+flat scientific oracles, repeated adds, ranks, generated names, zero/multiple
+alleles, repeated writes/reversions, arbitrary/foreign/stale-valid handles,
+changed first-path payload, inconsistent alternatives, exact weights, failure
+phases, budget cleanup, poisoned guards, fresh-owner retry and output lifetimes.
+Never-entered phase times remain unchanged without positive-clock thresholds.
+Existing structural/overflow and scientific suites remain in place. Python
+regressions cover both reporters, successful work/phase envelopes, zero/no-family
+controls and genuinely missing old-program fields.
+
+Final Release/reference passes 25/25 tests; frozen baseline passes 24/24.
+Debug, no-zlib, ASan, fail-fast UBSan and TSan each pass 20/20. Default CLI links
+musl libc and optional C-zlib, not the hosted C++ runtime; no-zlib links libc
+only. Instrumentation adds no budgeted allocations, copies or workspace.
+
+### What ingestion actually costs
+
+Current full20B medians for THREE additions (original plus two tree variants),
+chain / CDRA seconds:
+
+| Fixed phase | chain | CDRA |
+| --- | ---: | ---: |
+| Setup/reference/local workspace | 0.074255 | 0.074106 |
+| First-parent projection/interning | 3.785138 | 3.865078 |
+| Alternative edge scan/checks | 0.042447 | 0.042106 |
+| Samples/names/registration | 1.009872 | 1.091903 |
+| Rank creation/compatibility | 1.190584 | 1.152244 |
+| Bottom-up canonicalization | 4.116362 | 4.361076 |
+| Universe/edge interning | 0.227908 | 0.290071 |
+| Acyclicity | 0.011873 | 0.011060 |
+| Statistics/publication | 0.003615 | 0.003354 |
+| Attempted total, including cleanup | 10.450384 | 10.915215 |
+| Legacy successful add total | 10.445021 | 10.909757 |
+
+Separately calculated medians need not sum; per-row phase envelopes are the
+accounting check. Canonicalization is the largest fixed phase, about 39–40% of
+ingestion, but projection is close at about 35–36%. The canonical bundle does
+not identify the dominant leaf-set/partition/node subcomponent. Both are
+recurring; ranks comprise ONE lexical build and two constant-time compatibility
+reuses, not three sorts. The initial merge span includes initialization and
+the first addition: it overlaps the add aggregate and is not another disjoint
+term or a strict subset.
+
+Full new work is identical across pools/rounds: three successful calls,
+2,317,754 first applications/interner attempts, 3,032,683 records/alleles/shared
+updates, 1,766,475 sample visits, one rank build/two reuses, 2,317,757 bottom-up
+nodes, 2,317,754 clade/edge-interner visits, three cycle checks and 2,318,287
+statistics leaf-set visits. The alternative pass SCANS 2,317,754 edges but
+reconstructs/checks ZERO nonfirst states: tree additions do not exercise DAG
+alternative work, and zero checks is not zero scan time.
+
+Shared real10k also has canonicalization ahead of projection: 27.2 / 28.0 ms
+versus 21.7 / 22.3 ms. Copied real10k reverses that ordering: projection
+30.8 / 33.8 ms versus canonicalization 27.7 / 28.3 ms. Its three additions
+visit 39,931 first/scan edges and 51,673 records; copied mode performs 32,325
+nonempty-edge builds, not one per record. Tied256 instead makes 1,532 first
+applications over 66,553 records and 1,528 alternative checks over 66,047
+records, scanning 3,060 edges. Copied builds are 1,021 first plus 1,023
+alternative. Shared first/alternative phases each cost about 4.8–4.9 ms and
+dominate this control. These workload differences rule out a universal
+projection-only or alternative-free conclusion.
+
+### Instrumentation overhead and unchanged storage
+
+Whole/add median seconds, frozen baseline → current:
+
+| Workload/policy | Whole operation | Successful additions |
+| --- | ---: | ---: |
+| Tied256 chain/shared | 0.038162 → 0.039622 | 0.011445 → 0.012092 |
+| Tied256 chain/copied | 0.034642 → 0.035798 | 0.007360 → 0.007824 |
+| Tied256 CDRA/shared | 0.038943 → 0.039720 | 0.011889 → 0.012232 |
+| Tied256 CDRA/copied | 0.036564 → 0.035900 | 0.008203 → 0.007837 |
+| Real10k chain/shared | 0.253117 → 0.250836 | 0.072813 → 0.071758 |
+| Real10k chain/copied | 0.251892 → 0.251359 | 0.080891 → 0.079223 |
+| Real10k CDRA/shared | 0.257347 → 0.257611 | 0.071224 → 0.071439 |
+| Real10k CDRA/copied | 0.257337 → 0.256805 | 0.084032 → 0.083635 |
+| Full20B chain/shared | 28.012269 → 28.027714 | 10.460172 → 10.445021 |
+| Full20B CDRA/shared | 28.562259 → 28.433744 | 10.972698 → 10.909757 |
+
+No algorithm speedup is claimed. Tied chain whole medians regress 3.8% shared /
+3.3% copied, and add medians 5.7% / 6.3%; retain these instrumentation costs.
+Full whole medians change +0.06% chain / −0.45% CDRA, with mixed paired signs.
+Chain full ranges are 27.506–28.325 → 27.651–28.290 s; CDRA
+28.550–28.829 → 28.316–28.769 s. Three rounds do not establish a fine-grained
+performance win. Attribution is the deliverable; no host tiebreaker is needed.
+
+Every paired non-timing legacy field remains identical except run identity/
+order/executable hash and RSS. In particular scientific/RNG/work signatures,
+retained/index/reserved/metadata/VA geometry, owned/scratch peaks, allocation
+and copy counts are unchanged. Full chain/CDRA owned peaks remain
+1,908,213,815 / 2,445,683,039 B; scratch 50,331,680 B, allocations
+29,979 / 29,985, copies 224,045,798 B. No allocation reduction or memory win
+is claimed. RSS is an observation, not deterministic owned geometry.
+
+### Acquisition and retained evidence
+
+The existing tied256 final-only merge control uses both pools/modes, actual
+larch2 equality and its normal 512 MiB budget. Merged real9,984 uses both
+pools/modes, seed1979, 32 moves and cadence/check16. Full20B keeps ALL 588,825
+samples, both pools/shared, 16 moves and cadence/check8; final output remains
+772,948 nodes/799,262 edges. SPR retains one worker, 1,000 attempts/move,
+8 GiB owned/32 GiB address caps and the verified campaign4 inputs. Each
+configuration has one warmup and three alternating listed/reversed rounds:
+60 observations/20 warmups. No new dataset, timing framework or parameter sweep.
+
+| Matrix | Measurements | Manifest | Raw attempts |
+| --- | --- | --- | --- |
+| Tied256 | [TSV](results/campaign10-tied-256.tsv) | [manifest](results/campaign10-tied-256.tsv.manifest.json) | [raw](results/campaign10-tied-256.tsv.runs.jsonl) |
+| Merged10k | [TSV](results/campaign10-spr-10k.tsv) | [manifest](results/campaign10-spr-10k.tsv.manifest.json) | [raw](results/campaign10-spr-10k.tsv.runs.jsonl) |
+| Full20B | [TSV](results/campaign10-spr-20b.tsv) | [manifest](results/campaign10-spr-20b.tsv.manifest.json) | [raw](results/campaign10-spr-20b.tsv.runs.jsonl) |
+
+Eight exact canonical control configurations plus actual-larch2 equality and
+twelve exact SPR configurations pass. SPR retains six fresh source-inventory
+checks, 24 complete independent variant replays, 36 corresponding native
+exports/twelve accepted logs compared byte-for-byte, and one bounded real10k
+actual-larch2 merged comparison (13,507 nodes/17,049 edges). Full proofs retain
+every sample and explicit signatures; no full-size text/larch merge claim or
+count/digest substitute. Complete SPR artifacts remain under ignored
+`build/workloads/campaign10/proof-{10k,20b}`. Export/log I/O is outside timing;
+all application construction, validation and merge work remains inside.
+
+All six build profiles ended before acquisition. The three acquisitions ran
+sequentially, without builds, other timing or heavy audit alongside. All exited
+0 with no failures, timeouts, restarts or discarded observations. Source/compiler/
+cache/compile-command/input/proof identities and end hashes are retained in the
+manifests/raw logs. Later manifests include earlier generated result families
+as untracked data, not source changes. Frozen current CLI SHA256 is
+`4aeb8fb7888bcfdbbb946ae176beeaf0e0cfb07a528fd58a9504b54d85651cb6`, baseline
+`cd87bc3c83a3ffe2f118a066383606cf7de5759c01e6afab062093a2dbc11e5b`;
+both remain unchanged after timing. Older builds, proofs and inputs are preserved.
+
+An independent agent's final audit passes all 60 observations/20 warmups,
+124 raw records, ordering/cell agreement, all 37 missing-baseline fields,
+per-row phase/work arithmetic and unchanged old signatures/storage scopes.
+It rehashes 722 actual unique files, with 75 artifact identity checks and
+1,854 source-file checks, and byte-compares all twelve logs/36 native exports.
+An independent protobuf wire counter derives work from the eight actual unique
+source/variant inputs, rather than using CLI counters as its expected values.
+The frontier harness does not retain its canonical dumps: after ALL timing
+ended, the auditor regenerated all eight bounded validated controls, checked
+their actual bytes against each other and the recorded canonical identity,
+and compared a fresh actual-larch2 dump with the exact comparator. These extra
+post-timing artifacts remain under
+`build/workloads/campaign10/audit-tied-rgpn0ra1`; the audit script/summary are
+`build/workloads/campaign10/audit_campaign10.{py,summary.json}`. No proof relies
+only on a status flag, count or digest, and no timing was rerun for this audit.
+
+### Retention and next bounded implementation
+
+Retain the useful fixed-boundary observability and its explicit overhead.
+Recommend merge-owned canonical LEAF recipe reuse on later complete additions,
+not another untrusted genome-transfer path. Full inputs visit 1,766,475 leaves
+(76.2% of bottom-up nodes), including 1,177,650 later repeated identities
+(50.8% of all bottom-up visits). Keep a canonical leaf-node ID in each private
+sample record after normal first construction, then reuse its owner-local leaf
+set/partition/node recipe at the original bottom-up publication point. Preserve
+duplicate/source counts; use no new per-input vector. This is a plausible
+candidate inside the largest measured bundle, NOT proof its leaf substage
+dominates or a promise to save four seconds.
+
+Keep both mutation reconstruction paths and exact nonfirst comparisons, sample
+text/genome conflicts, universe/rank compatibility, all internal clade/set/
+partition, edge/cycle checks and poisoning/lifetimes. First additions have no
+reuse savings. An eight-byte sample-record field costs 4,710,600 B logical
+payload full-scale; chunk/backing rounding, especially CDRA's potential
+16-to-32 KiB chunk growth, may cost more. Measure actual retained/peak/reserved
+charge and admission limits, hit/fallback work, first-add overhead and exact
+multiplicities. The tied control should see little benefit; copied real10k
+remains a projection-heavy counterexample. Reuse the same three matrices and
+all independent proofs, keeping negative results. No new implementation or
+goal for that follow-up is included in this completed campaign.
+
+Genome batching, broader caching/rank changes, concurrency/allocator replacement,
+SPR scoring, dagbin/out-of-core/Bloom storage, upstreaming and release/production
+work remain deferred/out of scope.

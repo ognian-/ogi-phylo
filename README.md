@@ -8,12 +8,13 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Campaign9 extends owned genome transfer to SPR snapshots. On the unchanged
-full20B workload, variant snapshot medians improve about 19–20% and whole-run
-medians about 3–4%, with 1,609 fewer allocations per backing; whole owned peaks
-stay unchanged. Small-data regressions and increased SPR-only scratch remain
-documented. The next measured frontier is phase-attributed merge ingestion,
-not an assumption that another batch-transfer path is already justified.
+Campaign10 attributes merge ingestion without changing its algorithms. On the
+unchanged full20B workload, bottom-up canonicalization takes about 4.1–4.4 s,
+first-parent projection 3.8–3.9 s, and one-time rank construction about 1.2 s.
+All deterministic storage/work counters remain unchanged; mixed timing and
+small-control instrumentation regressions are retained. The next bounded
+experiment is reuse of merge-owned canonical leaf recipes on later additions,
+with its per-sample storage cost measured—not untrusted source-genome adoption.
 
 ## Build and test
 

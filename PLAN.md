@@ -44,11 +44,13 @@ with 1,609 fewer allocations per backing and unchanged full owned peaks.
 Control regressions and increased SPR-only scratch remain explicit. The next
 bounded frontier is phase-attributed merge ingestion, not unmeasured batching;
 see the ninth campaign in RESULTS.md.
-The tenth campaign is active from `92deab3`: phase-attributed merge ingestion,
-with unchanged algorithms and ownership/validation contracts, evaluated against
-the frozen executable on existing alternative-heavy, real10k and full20B inputs.
-Its deliverable is measured attribution and the next justified implementation
-boundary, not an assumed batch-import optimization.
+The tenth campaign from `92deab3` is complete, measured at `8e51061`:
+phase-attributed merge ingestion preserves algorithms, ownership and validation.
+All three exact paired matrices pass, with unchanged deterministic work/storage.
+Canonicalization is the largest shared-mode phase, with projection close behind;
+rank construction is mainly one-time. Mixed timing/control regressions remain.
+The next bounded implementation candidate is merge-owned canonical leaf-recipe
+reuse on later additions, explicitly accounting for added per-sample storage.
 
 Date: 2026-10-18.
 
@@ -973,7 +975,7 @@ scoring algorithms, general cross-mode transfer, persistent maps, GC/reclamation
 parallelism/sharding, allocator replacement/concurrency, loader/public-finalizer
 policy, dagbin/out-of-core/Bloom storage, upstreaming or release/production work.
 
-### Active campaign10: phase-attributed merge ingestion
+### Completed campaign10: phase-attributed merge ingestion
 
 Start from frozen `92deab3`. Preserve every previous input, conversion,
 inventory, proof, result, profile, baseline and measured executable; leave libogi
@@ -1109,6 +1111,47 @@ Do NOT implement batch ingestion, trust shortcuts, caches, mutation staging,
 ordering/rank-policy changes, memory strategies, SPR/scoring changes, parallelism,
 allocator replacement/concurrency, GC, dagbin/out-of-core/Bloom storage, upstreaming
 or release/production work in this campaign.
+
+Completion: implementation `8e51061`, all six build profiles, and all three
+prescribed matrices pass. The retained evidence contains 60 observations and
+20 warmups; all 37 new fields remain blank for the baseline, and every old
+deterministic work/storage/allocation/copy field is unchanged. Full ingestion
+medians are 10.445 / 10.910 s on chain/CDRA: canonicalization 4.116 / 4.361 s,
+projection 3.785 / 3.865 s, ranks 1.191 / 1.152 s (one build, two reuses).
+See the tenth campaign in RESULTS.md for complete proofs, instrumentation
+overhead, control regressions and identities. No batch-ingestion optimization
+or validation shortcut was implemented.
+
+### Recommended next campaign: merge-owned canonical leaf-recipe reuse
+
+Implement one bounded hypothesis inside the largest measured bundle, rather
+than claim its leaf substage is already measured dominant. Later complete
+inputs revisit the same sample identities and mutation-derived canonical
+genomes. Retain each sample's successfully constructed canonical leaf-node ID
+in its private merge-owned sample record; reuse that node's existing leaf set
+and partition during later bottom-up leaf visits. Keep the initial construction
+as fallback. Preserve duplicate/source occurrence updates at their existing
+publication point, with no additional per-input vector or per-leaf clocks.
+
+Keep BOTH mutation reconstruction paths, nonfirst exact comparisons, sample
+text/genome registration, universe/rank compatibility, ALL internal clade/set/
+partition checks, edges/cycles and failure poisoning. A cached owner record is
+not authority for arbitrary source handles or changed payloads. Test generated
+and explicit names, repeated identities, collisions, differing topologies,
+changed genomes/universes, partial failures and old-output/stable-record
+lifetimes. Add only minimal hit/fallback work counts.
+
+Full20B offers 1,177,650 later leaf visits, real10k 19,968, and tied256 256;
+these are opportunities, not promised savings. An additional eight-byte sample
+field costs 4,710,600 B logical payload at full scale, plus actual table/chunk
+rounding and budget charge; CDRA's 16-to-24-byte record growth may double its
+chunk backing. Measure first-add overhead, peak/retained/reserved memory and
+budget admission, not just later-hit speed. Retain exact multiplicities and
+independent science in the same three matrices against a frozen campaign10
+baseline, with all build profiles and full proof coverage. Keep negative and
+small controls. This follow-up is recommended, NOT implemented or active here;
+genome batching, rank policy, concurrency and broader storage/production work
+remain separate.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
