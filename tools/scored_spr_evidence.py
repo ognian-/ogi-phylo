@@ -542,4 +542,3 @@ def prove_exports(source, prefix, values, executables, invoke, recipe):
     proof["independent_larch2_comparison"] = compare(Graph(actual["stdout"]), Graph(oracle["stdout"]))
     proof["artifacts"].append(identity(merged))
     return proof
-
