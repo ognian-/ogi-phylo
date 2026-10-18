@@ -29,9 +29,13 @@ full ordering and whole-operation medians improve on both backings without
 changing allocation, owned/scratch/plan peaks or tracked copies. The next
 bounded candidate is owned batch genome transfer/private snapshot finalization,
 described in RESULTS.md; it is not implemented by this campaign.
-The eighth campaign is active from `5d1ddd5`: evaluate that owned batch transfer
-for shared-to-shared merge snapshots, preserving independent output ownership,
-the public loader reconstruction path and exact complete-workload proofs.
+The eighth campaign from `5d1ddd5` is complete, measured at `2859810`:
+owned batch transfer for shared-to-shared merge snapshots preserves independent
+output ownership, public loader reconstruction and exact full-workload science.
+Full owned peaks fall 66.5 / 86.2 MB on chain/CDRA, with 804 fewer allocations;
+whole-operation median gains are modest and control regressions remain explicit.
+The next bounded candidate is the same private transfer for SPR snapshots,
+with phase attribution and the actual base-store ownership/mode boundary.
 
 Date: 2026-10-18.
 
@@ -651,7 +655,7 @@ row/order/signature/arithmetic and exact-byte audits pass. README and the
 seventh RESULTS campaign document contracts, reproduction, retained evidence,
 limitations and the separately recommended next implementation boundary.
 
-### Active campaign: owned batch genome transfer for snapshots
+### Delivered campaign: owned batch genome transfer for snapshots
 
 Start from frozen `5d1ddd5`, preserving every prior conversion, inventory,
 proof, measurement, baseline and measured executable, and leaving libogi and
@@ -787,6 +791,38 @@ cross-mode transfer, persistent maps, reclamation/GC, finalizer public-policy
 redesign, allocator replacement/concurrency, scoring, reticulate SPR,
 parallel merge/sharding, dagbin/out-of-core/Bloom storage, broad upstreaming
 and release/production work outside campaign8.
+
+Campaign8 acceptance: plan `29248ba`, frozen implementation `2859810`, baseline
+`5d1ddd5`, fresh campaign8 baseline/build/profile/proof paths and preserved prior
+epochs. Main Release/reference passes 23/23 CTest entries; Debug, no-zlib,
+ASan, fail-fast UBSan and TSan each pass 18/18; frozen baseline passes 21/21.
+The private output-budgeted dense map transfers each reachable branch once,
+binds seeded finalization to destination ownership and publishes only complete
+results. Public reconstruction and copied/cross-mode behavior remain unchanged.
+Independent flat science, structure/domain/session negatives, collision/depth/
+overflow, budget/failure/retry/stability and post-owner lifetime checks pass.
+The bounded +120 B admission regression is explicitly retained, not hidden by
+a fallback or budget-parity claim.
+
+All six required paired matrices complete: 84 observations, 28 warmups, twelve
+SPR proof configurations, 24 complete independent variant replays, six fresh
+source-inventory checks, sixteen canonical controls and five bounded actual-
+larch2 comparisons. Full20B keeps all 588,825 samples, seed1979, sixteen moves
+at cadence/check8, original plus two variants and final 772,948 nodes / 799,262
+edges. Corresponding logs/exports match byte-for-byte across policies and
+implementations and agree with preceding science. Complete transfer planning,
+zeroing/import/interning/assignment/cleanup costs remain inside measurements.
+
+Full chain/CDRA owned peaks fall 1,974,712,951 → 1,908,213,815 B and
+2,531,928,415 → 2,445,683,039 B, with 804 fewer allocations each. Snapshot
+medians improve 5.32562 → 5.03562 s / 5.52145 → 5.16356 s; whole operation
+29.11722 → 28.99873 s / 30.68761 → 30.10481 s. All prior key/sort/count/write
+work controls match, and full tracked copies remain unchanged. Baseline missing
+destination counters stay blank; independent identities, exact artifacts,
+rows/order/signatures, arithmetic and reported tables pass final audit.
+README/RESULTS record scope, reproduction, counterexamples and the separately
+recommended SPR snapshot follow-up. This closes campaign8, not the remaining
+project or production backlog, and establishes no allocator replacement claim.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
