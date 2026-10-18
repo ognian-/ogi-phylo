@@ -2,6 +2,8 @@
 #include <ogi_phylo/leaf_set.hpp>
 #include "snapshot_keys.hpp"
 #include "snapshot_order.hpp"
+#include "genome_transfer.hpp"
+#include "graph_internal.hpp"
 #include <stdio.h>
 
 namespace ogi_phylo {
@@ -42,9 +44,47 @@ struct snapshot_account {
     accumulate(target.genome_shared_entries_skipped, total.shared_entries_skipped);
     accumulate(target.snapshot_genome_ns, result.metrics.genome_ns);
     accumulate(target.snapshot_structure_ns, result.metrics.validation_ns);
+    target.snapshot_output_genome_branches = result.genome_storage.stored_nodes();
+    target.snapshot_output_genome_branch_bytes = result.genome_storage.stored_node_bytes();
+    target.snapshot_output_genome_index_bytes = result.genome_storage.index_bytes();
     target.leaf_comparison_visits = sets.metrics().comparison_node_visits;
     target.leaf_comparison_shared_skips = sets.metrics().comparison_shared_skips;
     target.leaf_members_enumerated = sets.metrics().cursor_members;
+  }
+};
+struct snapshot_transfer_account {
+  merge_metrics& target;
+  const snapshot_detail::shared_genome_transfer& transfer;
+  uint64_t retained_plan_bytes{};
+  uint64_t start{clock_ns()};
+  ~snapshot_transfer_account() {
+    accumulate(target.snapshot_transfer_ns, clock_ns() - start);
+    const auto& work = transfer.metrics();
+    accumulate(target.snapshot_transfer_calls, work.calls);
+    accumulate(target.snapshot_transfer_failures, work.failures);
+    accumulate(target.snapshot_transfer_roots, work.roots);
+    accumulate(target.snapshot_transfer_zeroed_bytes, work.zeroed_bytes);
+    accumulate(target.snapshot_transfer_branches, work.branches);
+    accumulate(target.snapshot_transfer_memo_hits, work.memo_hits);
+    accumulate(target.snapshot_transfer_intern_attempts, work.intern_attempts);
+    accumulate(target.snapshot_transfer_intern_hits, work.intern_hits);
+    accumulate(target.snapshot_transfer_new_branches, work.new_branches);
+    accumulate(target.snapshot_transfer_plan_ns, work.plan_ns);
+    if (work.source_branches > target.snapshot_transfer_source_branches)
+      target.snapshot_transfer_source_branches = work.source_branches;
+    if (work.map_slots > target.snapshot_transfer_map_slots) target.snapshot_transfer_map_slots = work.map_slots;
+    if (work.map_bytes > target.snapshot_transfer_map_bytes) target.snapshot_transfer_map_bytes = work.map_bytes;
+    const auto payload = retained_plan_bytes + work.map_bytes;
+    if (payload > target.snapshot_plan_bytes) target.snapshot_plan_bytes = payload;
+  }
+};
+struct snapshot_transfer_cleanup {
+  merge_metrics& target;
+  snapshot_detail::shared_genome_transfer& transfer;
+  ~snapshot_transfer_cleanup() {
+    const auto start = clock_ns();
+    transfer.release_workspace();
+    accumulate(target.snapshot_transfer_ns, clock_ns() - start);
   }
 };
 uint64_t mix(uint64_t hash, uint64_t value) noexcept {
@@ -892,7 +932,29 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     }
     if (mutation_offset != mutation_count) return fail(err, errc::invalid_graph, 0, "snapshot mutation count/write mismatch");
   }
-  if (!finalize_graph(result, options, err)) return false;
+  if (m.genome_storage.mode() == genome_mode::shared && result.genome_storage.mode() == genome_mode::shared) {
+    // Emitted edges no longer need these plans. Keep only canonical node IDs
+    // while transferring; the dense map's actual overlap is accounted below.
+    active = buffer<snapshot_edge>{*options.memory, true};
+    remap = buffer<uint64_t>{*options.memory, true};
+    has_parent = buffer<uint8_t>{*options.memory, true};
+    snapshot_detail::shared_genome_transfer transfer{};
+    snapshot_transfer_cleanup cleanup{metrics, transfer};
+    {
+      snapshot_transfer_account transferred{metrics, transfer, order.capacity() * sizeof(uint64_t)};
+      if (!transfer.prepare(m.genome_storage, result.genome_storage, err)) return false;
+      for (size_t i = 0; i < order.size(); ++i) {
+        const auto source = order[i];
+        const auto handle = source ? m.genomes[m.nodes[source].genome].value : genome_handle{};
+        if (!transfer.import(handle, result.nodes[i].genome, err)) return false;
+      }
+    }
+    order = buffer<uint64_t>{*options.memory, true};
+    uint64_t seed_checks{};
+    const auto finalized = snapshot_detail::finalize_shared_snapshot(result, options, transfer, err, &seed_checks);
+    accumulate(metrics.snapshot_seed_check_ns, seed_checks);
+    if (!finalized) return false;
+  } else if (!finalize_graph(result, options, err)) return false;
   account.succeeded = true;
   return true;
 }

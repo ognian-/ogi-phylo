@@ -7,6 +7,7 @@ namespace ogi_phylo {
 
 // Keep the ordinary merge and SPR reports comparable. These are cumulative
 // snapshot attempts, including failed work; payload plans are maxima instead.
+// snapshot_output_genome_* describes the last successful destination only.
 inline void report_snapshot_metrics(FILE* out, const merge_metrics& m) noexcept {
   auto integer = [&](const char* name, uint64_t value) {
     fprintf(out, "%s\t%llu\n", name, (unsigned long long)value);
@@ -39,6 +40,24 @@ inline void report_snapshot_metrics(FILE* out, const merge_metrics& m) noexcept 
   integer("snapshot_sort_auxiliary_writes", m.snapshot_sort_auxiliary_writes);
   integer("snapshot_sort_copyback_writes", m.snapshot_sort_copyback_writes);
   integer("snapshot_sort_workspace_bytes", m.snapshot_sort_workspace_bytes);
+  integer("snapshot_transfer_calls", m.snapshot_transfer_calls);
+  integer("snapshot_transfer_failures", m.snapshot_transfer_failures);
+  integer("snapshot_transfer_roots", m.snapshot_transfer_roots);
+  integer("snapshot_transfer_source_branches", m.snapshot_transfer_source_branches);
+  integer("snapshot_transfer_map_slots", m.snapshot_transfer_map_slots);
+  integer("snapshot_transfer_map_bytes", m.snapshot_transfer_map_bytes);
+  integer("snapshot_transfer_zeroed_bytes", m.snapshot_transfer_zeroed_bytes);
+  integer("snapshot_transfer_branches", m.snapshot_transfer_branches);
+  integer("snapshot_transfer_memo_hits", m.snapshot_transfer_memo_hits);
+  integer("snapshot_transfer_intern_attempts", m.snapshot_transfer_intern_attempts);
+  integer("snapshot_transfer_intern_hits", m.snapshot_transfer_intern_hits);
+  integer("snapshot_transfer_new_branches", m.snapshot_transfer_new_branches);
+  seconds("snapshot_transfer_seconds", m.snapshot_transfer_ns);
+  seconds("snapshot_transfer_plan_seconds", m.snapshot_transfer_plan_ns);
+  seconds("snapshot_seed_check_seconds", m.snapshot_seed_check_ns);
+  integer("snapshot_output_genome_branches", m.snapshot_output_genome_branches);
+  integer("snapshot_output_genome_branch_bytes", m.snapshot_output_genome_branch_bytes);
+  integer("snapshot_output_genome_index_bytes", m.snapshot_output_genome_index_bytes);
   integer("snapshot_genome_identity_comparisons", m.snapshot_genome_identity_comparisons);
   integer("snapshot_genome_cached_comparisons", m.snapshot_genome_cached_comparisons);
   integer("snapshot_genome_direct_comparisons", m.snapshot_genome_direct_comparisons);

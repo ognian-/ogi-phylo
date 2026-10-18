@@ -1,4 +1,5 @@
 #include <ogi_phylo/genome.hpp>
+#include "genome_transfer.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -215,6 +216,120 @@ bool genome_store::import_from(const genome_store& source, genome_handle handle,
   if (!source.materialize(handle, scratch, err)) return false;
   return from_entries(scratch.data(), scratch.size(), out, err);
 }
+
+namespace snapshot_detail {
+namespace {
+struct plan_timer {
+  uint64_t& total;
+  uint64_t start{clock_ns()};
+  ~plan_timer() { record_work(total, clock_ns() - start); }
+};
+}  // namespace
+
+void shared_genome_transfer::poison() noexcept {
+  if (!failed_) record_work(metrics_.failures);
+  failed_ = true; ready_ = false;
+}
+bool shared_genome_transfer::requirements(uint64_t source_branches, size_t& slots,
+                                          uint64_t& bytes, error& err) noexcept {
+  uint64_t payload{};
+  if (source_branches > __SIZE_MAX__ ||
+      !checked_mul(source_branches, sizeof(uint64_t), payload) || payload > __SIZE_MAX__)
+    return fail(err, errc::overflow, 0, "shared genome transfer map size overflow");
+  slots = size_t(source_branches); bytes = payload;
+  return true;
+}
+bool shared_genome_transfer::prepare(const genome_store& source, genome_store& destination,
+                                     error& err) noexcept {
+  record_work(metrics_.calls);
+  plan_timer timer{metrics_.plan_ns};
+  if (attempted_ || failed_) {
+    poison(); return fail(err, errc::invalid_graph, 0, "shared genome transfer preparation is one-shot");
+  }
+  attempted_ = true;
+  if (&source == &destination || !source.memory_ || !destination.memory_) {
+    poison(); return fail(err, errc::invalid_graph, 0, "shared genome transfer requires distinct initialized stores");
+  }
+  if (source.mode_ != genome_mode::shared || destination.mode_ != genome_mode::shared) {
+    poison(); return fail(err, errc::unsupported, 0, "shared genome transfer requires shared stores");
+  }
+  source_ = &source; destination_ = &destination;
+  metrics_.source_branches = source.nodes_.size();
+  size_t slots{}; uint64_t bytes{};
+  if (!requirements(metrics_.source_branches, slots, bytes, err)) { poison(); return false; }
+  map_ = buffer<uint64_t>{*destination.memory_, true};
+  const auto allocated = map_.resize(slots, err);
+  metrics_.map_slots = map_.capacity(); metrics_.map_bytes = uint64_t(map_.capacity()) * sizeof(uint64_t);
+  if (!allocated) { poison(); return false; }
+  metrics_.zeroed_bytes = bytes;
+  ready_ = true;
+  return true;
+}
+bool shared_genome_transfer::prepared() const noexcept {
+  return ready_ && !failed_ && source_ && destination_ && source_->memory_ && destination_->memory_ &&
+    source_->mode_ == genome_mode::shared && destination_->mode_ == genome_mode::shared &&
+    source_->nodes_.size() == metrics_.source_branches;
+}
+bool shared_genome_transfer::bound_to(const genome_store& destination) const noexcept {
+  return prepared() && destination_ == &destination;
+}
+bool shared_genome_transfer::valid_destination(genome_handle handle) const noexcept {
+  return prepared() && destination_->valid(handle);
+}
+void shared_genome_transfer::release_workspace() noexcept {
+  map_ = buffer<uint64_t>{};
+  source_ = nullptr; destination_ = nullptr; ready_ = false;
+}
+bool shared_genome_transfer::import_root(uint64_t root, unsigned depth, unsigned parent_split,
+                                         uint64_t& out, error& err) noexcept {
+  if (!root) { out = 0; return true; }
+  if (leaf(root)) {
+    if (!source_->valid({root, 1}))
+      return fail(err, errc::invalid_graph, 0, "invalid shared genome transfer leaf");
+    out = root; return true;
+  }
+  if (depth >= 31 || root > metrics_.source_branches || root > map_.size())
+    return fail(err, errc::invalid_graph, root, "shared genome transfer branch or depth exceeds plan");
+  auto& mapped = map_[size_t(root - 1)];
+  if (mapped) { record_work(metrics_.memo_hits); out = mapped; return true; }
+  const auto node = source_->nodes_[root - 1];
+  if (node.split >= parent_split || !node.left || !node.right ||
+      (!leaf(node.left) && node.left >= root) || (!leaf(node.right) && node.right >= root))
+    return fail(err, errc::invalid_graph, root, "invalid shared genome transfer branch");
+  record_work(metrics_.branches);
+  uint64_t left{}, right{};
+  if (!import_root(node.left, depth + 1, node.split, left, err) ||
+      !import_root(node.right, depth + 1, node.split, right, err)) return false;
+  record_work(metrics_.intern_attempts);
+  const auto old_nodes = destination_->nodes_.size();
+  const auto old_hits = destination_->metrics_.intern_hits;
+  uint64_t imported{};
+  const auto okay = destination_->intern(left, right, imported, err);
+  record_work(metrics_.new_branches, destination_->nodes_.size() - old_nodes);
+  record_work(metrics_.intern_hits, destination_->metrics_.intern_hits - old_hits);
+  if (!okay) return false;
+  mapped = imported; out = imported;
+  return true;
+}
+bool shared_genome_transfer::import(genome_handle handle, genome_handle& out, error& err) noexcept {
+  record_work(metrics_.roots);
+  if (!prepared()) {
+    poison(); return fail(err, errc::invalid_graph, 0, "shared genome transfer session is unusable");
+  }
+  if (!source_->valid(handle)) {
+    poison(); return fail(err, errc::invalid_graph, 0, "invalid shared genome transfer handle");
+  }
+  uint64_t imported{};
+  if (!import_root(handle.id, 0, 31, imported, err)) { poison(); return false; }
+  const genome_handle result{imported, handle.count};
+  if (!destination_->valid(result)) {
+    poison(); return fail(err, errc::invalid_graph, 0, "shared genome transfer count mismatch");
+  }
+  out = result; record_work(imported_roots_);
+  return true;
+}
+}  // namespace snapshot_detail
+
 genome_cursor genome_store::begin(genome_handle handle) const noexcept {
   genome_cursor cursor{};
   if (!valid(handle) || !handle.id) return cursor;

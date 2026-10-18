@@ -1,0 +1,83 @@
+#pragma once
+
+#include <ogi_phylo/genome.hpp>
+
+namespace ogi_phylo::snapshot_detail {
+
+struct transfer_metrics {
+  uint64_t calls{}, failures{}, roots{};
+  uint64_t source_branches{}, map_slots{}, map_bytes{}, zeroed_bytes{};
+  uint64_t branches{}, memo_hits{}, intern_attempts{}, intern_hits{}, new_branches{};
+  uint64_t plan_ns{};
+};
+
+// Private, one-snapshot shared->shared transfer. Preparation binds distinct,
+// initialized stores and zeroes one dense source-branch-ID -> destination-ID
+// map, charged to the DESTINATION budget as scratch. Its bound includes every
+// historical source branch, not just branches reachable from requested roots.
+// Empty/encoded-leaf imports perform no branch traversal/interning, but prepare
+// may still pay for that historical map. No genome member array is flattened.
+//
+// The source must remain immutable and both stores must outlive operations on
+// this session. Source branch growth is detected. The map/session must not be reused
+// for another pair or snapshot. Output handles belong to the destination and
+// remain valid after destroying the source and session. The session retains
+// its borrowed store pointers only until its own destruction; the destination
+// retains no session, map or source pointer.
+//
+// A successful import publishes out only after transferring the whole root.
+// Any failure preserves that output, poisons this session, and prevents private
+// seeded finalization. Unpublished destination branches/private map entries may
+// remain; destruction is safe, but discard the partial destination and session.
+// Existing destination handles and the source never change. Prepare is one-shot;
+// failed/unprepared/wrong-mode/aliased stores are not an alternate strategy.
+//
+// prepared/bound_to/valid_destination are only a minimal private bridge: raw
+// handles lack owner tags, so numeric domain/count validation cannot prove a
+// foreign coincident ID's provenance. The bound session plus controlled direct
+// canonical-node assignments establish ownership; imported_roots counts those
+// successful assignments' imports (including the UA's empty genome).
+//
+// Metrics accumulate for this session: calls counts prepare attempts, roots
+// counts import attempts, failures records only the first poisoning failure.
+// branches counts first source-branch visits, including partial failed work;
+// memo_hits counts avoided branch visits. Intern counters include attempted and
+// completed work, including unpublished destination branches. map_slots/bytes
+// retain actual allocated capacity peaks, zeroed_bytes actual payload initialized, and
+// source_branches the historical bound even if its allocation fails. plan_ns
+// covers preparation checks, allocation and zeroing; it is a subset of the
+// caller's inclusive transfer time. No per-branch clocks or copy charges occur.
+class shared_genome_transfer {
+  const genome_store* source_{};
+  genome_store* destination_{};
+  buffer<uint64_t> map_{};
+  transfer_metrics metrics_{};
+  uint64_t imported_roots_{};
+  bool attempted_{}, ready_{}, failed_{};
+
+  void poison() noexcept;
+  bool import_root(uint64_t root, unsigned depth, unsigned parent_split,
+                   uint64_t& out, error&) noexcept;
+ public:
+  shared_genome_transfer() noexcept = default;
+  shared_genome_transfer(const shared_genome_transfer&) = delete;
+  shared_genome_transfer& operator=(const shared_genome_transfer&) = delete;
+
+  // Checked arithmetic only, useful to plan the dense workspace before access.
+  // On failure both output arguments remain unchanged. Allocation headers are
+  // checked/charged by memory_budget separately from this payload requirement.
+  static bool requirements(uint64_t source_branches, size_t& slots,
+                           uint64_t& bytes, error&) noexcept;
+  bool prepare(const genome_store& source, genome_store& destination, error&) noexcept;
+  bool import(genome_handle, genome_handle& out, error&) noexcept;
+  bool prepared() const noexcept;
+  bool bound_to(const genome_store& destination) const noexcept;
+  bool valid_destination(genome_handle) const noexcept;
+  // Release temporary storage/bindings after seeded finalization, preserving
+  // metrics for reporting. The caller includes this cleanup in transfer time.
+  void release_workspace() noexcept;
+  uint64_t imported_roots() const noexcept { return imported_roots_; }
+  const transfer_metrics& metrics() const noexcept { return metrics_; }
+};
+
+}  // namespace ogi_phylo::snapshot_detail

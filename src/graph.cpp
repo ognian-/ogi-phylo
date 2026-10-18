@@ -1,5 +1,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include "graph_internal.hpp"
+#include "genome_transfer.hpp"
 #include <sys/mman.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -153,7 +155,10 @@ bool apply_edge(const graph& g, const edge& e, buffer<genome_entry>& genome, err
 }
 }
 
-bool finalize_graph(graph& g, const load_options& options, error& err) noexcept {
+namespace {
+bool finalize_graph_impl(graph& g, const load_options& options, error& err,
+                         const snapshot_detail::shared_genome_transfer* seeds,
+                         uint64_t* seed_check_ns) noexcept {
   auto start = clock_ns();
   if (g.finalized) return fail(err, errc::invalid_graph, 0, "graph finalized twice");
   if (!options.memory || !g.nodes.size() || !valid_text(g, g.reference_sequence) || !g.reference_sequence.size)
@@ -247,32 +252,61 @@ bool finalize_graph(graph& g, const load_options& options, error& err) noexcept 
   }
   g.metrics.validation_ns = clock_ns() - start;
   start = clock_ns();
-  buffer<genome_entry> current{*options.memory, true};
-  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
-    auto index = g.topological[i]; auto& n = g.nodes[index];
-    n.genome = {};
-    if (index == g.root) continue;
-    const auto& e = g.edges[g.incoming[n.incoming_begin]];
-    if (g.genome_storage.mode() == genome_mode::copied) {
-      if (!apply_edge(g, e, current, err) ||
-          !g.genome_storage.from_entries(current.data(), current.size(), n.genome, err)) return false;
-    } else {
-      auto result = g.nodes[e.parent].genome;
-      for (uint64_t j = 0; j < e.mutation_count; ++j) {
-        const auto& m = g.mutations[e.mutation_begin + j];
-        auto ref = reference_base(g.strings[g.reference_sequence.offset + uint64_t(m.position - 1)]);
-        auto base = m.allele_count ? g.alleles[m.alleles_begin] : 0;
-        if (!g.genome_storage.update(result, m.position, base, ref, result, err)) return false;
+  if (seeds) {
+    struct seed_clock {
+      uint64_t* elapsed;
+      uint64_t started{clock_ns()};
+      ~seed_clock() { if (elapsed) *elapsed = clock_ns() - started; }
+    } timer{seed_check_ns};
+    g.metrics.genome_ns = 0; // Transfer is measured separately, not reconstruction.
+    if (!seeds->prepared() || !seeds->bound_to(g.genome_storage))
+      return fail(err, errc::invalid_graph, 0, "snapshot genomes require a successful destination-bound transfer");
+    if (seeds->imported_roots() != g.nodes.size())
+      return fail(err, errc::invalid_graph, 0, "snapshot genome transfer does not cover every node");
+    for (uint64_t i = 0; i < g.nodes.size(); ++i)
+      if (!seeds->valid_destination(g.nodes[i].genome))
+        return fail(err, errc::invalid_graph, i, "invalid transferred snapshot genome");
+    if (g.nodes[g.root].genome.id || g.nodes[g.root].genome.count)
+      return fail(err, errc::invalid_graph, g.root, "universal ancestor genome must be the reference");
+  } else {
+    buffer<genome_entry> current{*options.memory, true};
+    for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+      auto index = g.topological[i]; auto& n = g.nodes[index];
+      n.genome = {};
+      if (index == g.root) continue;
+      const auto& e = g.edges[g.incoming[n.incoming_begin]];
+      if (g.genome_storage.mode() == genome_mode::copied) {
+        if (!apply_edge(g, e, current, err) ||
+            !g.genome_storage.from_entries(current.data(), current.size(), n.genome, err)) return false;
+      } else {
+        auto result = g.nodes[e.parent].genome;
+        for (uint64_t j = 0; j < e.mutation_count; ++j) {
+          const auto& m = g.mutations[e.mutation_begin + j];
+          auto ref = reference_base(g.strings[g.reference_sequence.offset + uint64_t(m.position - 1)]);
+          auto base = m.allele_count ? g.alleles[m.alleles_begin] : 0;
+          if (!g.genome_storage.update(result, m.position, base, ref, result, err)) return false;
+        }
+        n.genome = result;
       }
-      n.genome = result;
     }
+    g.metrics.genome_ns = clock_ns() - start;
   }
-  g.metrics.genome_ns = clock_ns() - start;
   g.metrics.planned_bytes = g.pool.metrics.planned_bytes;
   g.metrics.reserved_bytes = g.pool.metrics.reserved_bytes;
   g.metrics.metadata_bytes = g.pool.metrics.metadata_bytes;
   g.finalized = true;
   return true;
+}
+}  // namespace
+
+bool finalize_graph(graph& g, const load_options& options, error& err) noexcept {
+  return finalize_graph_impl(g, options, err, nullptr, nullptr);
+}
+
+bool snapshot_detail::finalize_shared_snapshot(graph& g, const load_options& options,
+    const shared_genome_transfer& seeds, error& err, uint64_t* seed_check_ns) noexcept {
+  if (seed_check_ns) *seed_check_ns = 0;
+  return finalize_graph_impl(g, options, err, &seeds, seed_check_ns);
 }
 
 bool materialize_genome(const graph& g, uint64_t node_id, buffer<genome_entry>& result, error& err) noexcept {

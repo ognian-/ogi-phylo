@@ -55,6 +55,18 @@ struct merge_metrics {
   uint64_t snapshot_sort_calls{}, snapshot_sort_passes{}, snapshot_sort_comparisons{};
   uint64_t snapshot_sort_primary_writes{}, snapshot_sort_auxiliary_writes{}, snapshot_sort_copyback_writes{};
   uint64_t snapshot_sort_workspace_bytes{};
+  // Shared-to-shared transfer work includes failed batches. Failures count
+  // prepare/import errors, not later finalization errors (snapshot_failures).
+  // Source/map bounds are maxima; zeroed bytes and other work are cumulative.
+  // plan_ns is a subset of transfer_ns, not an additional phase to add.
+  uint64_t snapshot_transfer_calls{}, snapshot_transfer_failures{}, snapshot_transfer_roots{};
+  uint64_t snapshot_transfer_source_branches{}, snapshot_transfer_map_slots{}, snapshot_transfer_map_bytes{};
+  uint64_t snapshot_transfer_zeroed_bytes{}, snapshot_transfer_branches{}, snapshot_transfer_memo_hits{};
+  uint64_t snapshot_transfer_intern_attempts{}, snapshot_transfer_intern_hits{}, snapshot_transfer_new_branches{};
+  uint64_t snapshot_transfer_ns{}, snapshot_transfer_plan_ns{}, snapshot_seed_check_ns{};
+  // Last successful snapshot's destination-only retained storage, in all
+  // genome modes. These are neither summed attempts nor historical maxima.
+  uint64_t snapshot_output_genome_branches{}, snapshot_output_genome_branch_bytes{}, snapshot_output_genome_index_bytes{};
   uint64_t snapshot_mutation_count_edges{}, snapshot_mutation_write_edges{}, snapshot_mutation_count{}, snapshot_mutation_write{};
   genome_work snapshot_key_work{}, snapshot_order_work{}, snapshot_mutation_count_work{}, snapshot_mutation_write_work{};
 };

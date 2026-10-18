@@ -284,6 +284,11 @@ class FrontierCampaign(unittest.TestCase):
         phases = ("key", "order", "clade", "edge_sort", "mutation_count", "emit", "mutation_write")
         work_phases = ("key", "order", "mutation_count", "mutation_write")
         work_fields = ("branch_visits", "leaf_visits", "shared_subtrees_skipped", "shared_entries_skipped")
+        transfer_fields = ("calls", "failures", "roots", "source_branches", "map_slots", "map_bytes",
+                           "zeroed_bytes", "branches", "memo_hits", "intern_attempts", "intern_hits", "new_branches")
+        retained_fields = ("snapshot_output_genome_branches", "snapshot_output_genome_branch_bytes",
+                           "snapshot_output_genome_index_bytes")
+        observed = {}
         for backend in ("chain", "cdra"):
             for genomes in ("copied", "shared"):
                 for extra, calls in (((), 1), (("--snapshot-each",), 3)):
@@ -301,6 +306,44 @@ class FrontierCampaign(unittest.TestCase):
                             self.assertEqual(total, int(report[f"genome_{field}"]))
                         self.assertEqual(report["snapshot_mutation_count_edges"], report["snapshot_mutation_write_edges"])
                         self.assertEqual(report["snapshot_mutation_count"], report["snapshot_mutation_write"])
+                        transfer = {field: int(report[f"snapshot_transfer_{field}"]) for field in transfer_fields}
+                        retained = tuple(int(report[field]) for field in retained_fields)
+                        times = {field: float(report[field]) for field in
+                                 ("snapshot_transfer_seconds", "snapshot_transfer_plan_seconds", "snapshot_seed_check_seconds")}
+                        self.assertTrue(all(value >= 0 for value in (*transfer.values(), *retained)))
+                        self.assertTrue(all(math.isfinite(value) and value >= 0 for value in times.values()))
+                        self.assertLessEqual(times["snapshot_transfer_plan_seconds"], times["snapshot_transfer_seconds"])
+                        self.assertEqual(transfer["failures"], 0)
+                        if genomes == "shared":
+                            self.assertEqual(float(report["snapshot_genome_seconds"]), 0)
+                            self.assertEqual(transfer["calls"], calls)
+                            self.assertEqual(transfer["roots"], calls * int(report["nodes"]))
+                            self.assertEqual(transfer["map_bytes"], transfer["map_slots"] * 8)
+                            self.assertLessEqual(transfer["map_slots"], transfer["source_branches"])
+                            self.assertGreater(transfer["branches"], 0)
+                            self.assertEqual(transfer["branches"], transfer["intern_attempts"])
+                            self.assertEqual(transfer["intern_attempts"], transfer["new_branches"] + transfer["intern_hits"])
+                            self.assertEqual(transfer["zeroed_bytes"] % 8, 0)
+                            self.assertLessEqual(transfer["branches"], transfer["zeroed_bytes"] // 8)
+                            self.assertLessEqual(transfer["map_bytes"], transfer["zeroed_bytes"])
+                            self.assertLessEqual(transfer["zeroed_bytes"], calls * transfer["map_bytes"])
+                            self.assertTrue(all(value > 0 for value in retained))
+                            if calls == 1:
+                                self.assertEqual(retained[0], transfer["new_branches"])
+                        else:
+                            self.assertTrue(all(value == 0 for value in (*transfer.values(), *times.values(), *retained)))
+                        observed[backend, genomes, calls] = transfer, retained
+        for backend in ("chain", "cdra"):
+            for genomes in ("copied", "shared"):
+                single, retained = observed[backend, genomes, 1]
+                repeated, repeated_retained = observed[backend, genomes, 3]
+                # The tied inputs have the same genome universe. Retained
+                # output values describe the last result, not all three calls.
+                self.assertEqual(repeated_retained, retained)
+                for field in ("source_branches", "map_slots", "map_bytes"):
+                    self.assertEqual(repeated[field], single[field])
+                for field in ("roots", "zeroed_bytes", "branches", "memo_hits", "intern_attempts", "intern_hits", "new_branches"):
+                    self.assertEqual(repeated[field], 3 * single[field])
 
 
 if __name__ == "__main__":

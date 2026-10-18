@@ -227,6 +227,27 @@ merge provenance, not complete original protobuf records. Chromosome strings,
 ambiguity alternatives, annotations and original IDs remain in imported source
 graphs; the merged snapshot is a compatibility projection, not an archive.
 
+Shared-owner to shared-output snapshots transfer known genomes into the
+output's own store instead of reconstructing them again from emitted edges.
+A private, one-snapshot batch memoizes source-branch IDs to destination-owned
+IDs and exact-interns each reachable branch once across all output roots.
+Empty genomes and encoded leaves are values, not borrowed allocations. The
+temporary dense map is charged to the output budget and includes the source's
+historical stored branches, not just reachable ones; even trivial imports can
+pay that preparation cost. No full genome-member or output-handle vector is
+materialized. The map and session die before returning, and the output remains
+usable after destroying the merger and source graphs.
+
+Only the private destination-bound path skips reconstruction. Normal payload,
+adjacency, clade, root and topology checks remain, with checks for complete
+destination handles and an empty UA before publishing the graph. Raw handles
+have no owner tags: range checks alone cannot establish provenance; controlled
+transfer establishes it. Public loader finalization still reconstructs from
+incoming edges, and copied/cross-mode snapshots retain that path. No public
+trust flag, automatic allocation-pressure fallback or strategy knob is added.
+The extra map can change budget admission/peak; transfer is not a promise of
+less memory or faster execution on every workload.
+
 Merging checks alternative incoming genomes and canonical leaf/clade sets
 without the optional dense validator. [Persistent leaf sets](include/ogi_phylo/leaf_set.hpp)
 use exactly interned Patricia branches, canonical union and exact overlap
@@ -532,6 +553,31 @@ to add. Local temporaries and allocation initialization do not count, and
 is the maximum reused payload touched by sorting, not a new allocation or
 retained index. The plan peak observes its actual overlap with live rank arrays;
 historical key-plan and sort-workspace maxima must not be added together.
+
+`snapshot_transfer_calls/failures/roots` describe attempted shared-to-shared
+batches and root imports (including UA). Transfer failures count preparation
+or import errors, not later finalization errors; `snapshot_failures` covers
+the latter. `snapshot_transfer_source_branches`, `map_slots` and `map_bytes`
+(with the same `snapshot_transfer_` prefix) are maxima; `zeroed_bytes`,
+`branches`, `memo_hits`, `intern_attempts`, `intern_hits` and `new_branches`
+are cumulative attempted work. Distinct branch visits include partial failed
+work, while exact intern attempts may fail before adding a branch. Workspace
+payload excludes allocation headers, which remain charged in owned/scratch.
+
+`snapshot_transfer_seconds` includes preparation/allocation/zeroing, imports,
+direct output-handle assignments and temporary-map cleanup on every exit.
+`snapshot_transfer_plan_seconds` is its
+planning subset, not another phase to add. `snapshot_seed_check_seconds`
+separately times attempted private seeded-handle checks; structural checks
+retain their existing scope. Reconstruction-only genome time is zero on this
+path, not the replacement's total cost. Copied/cross-mode snapshots report
+zero transfer/seed work. `snapshot_output_genome_branches/branch_bytes/index_bytes`
+are destination-only retained values for the last successful snapshot in any
+mode, not sums across snapshots or historical maxima. Actual live transfer
+workspace contributes to plan/scratch/owned peaks, not an added historical
+maximum. Existing copy-counter meanings are unchanged.
+The snapshot plan excludes finalizer-owned temporary arrays; charged
+scratch/owned peaks include their actual overlap with the still-live map.
 
 `snapshot_key_plan_bytes` is maximum simultaneously live key-plan payload,
 including helper scratch and caller arrays, but excluding allocation headers.

@@ -5,6 +5,7 @@ import argparse
 import csv
 from io import BytesIO
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -54,6 +55,31 @@ class SprCampaign(unittest.TestCase):
         self.assertEqual(values["spr_variants_emitted"], str(len(emission_steps(moves, every))))
         self.assertEqual(values["semantic_validation"], "pass")
         self.assertEqual(values["exact_snapshot_verification"], "pass")
+        transfer_fields = ("calls", "failures", "roots", "source_branches", "map_slots", "map_bytes",
+                           "zeroed_bytes", "branches", "memo_hits", "intern_attempts", "intern_hits", "new_branches")
+        transfer = {field: int(values[f"snapshot_transfer_{field}"]) for field in transfer_fields}
+        retained = [int(values[f"snapshot_output_genome_{field}"]) for field in ("branches", "branch_bytes", "index_bytes")]
+        times = {field: float(values[field]) for field in
+                 ("snapshot_transfer_seconds", "snapshot_transfer_plan_seconds", "snapshot_seed_check_seconds")}
+        self.assertTrue(all(value >= 0 for value in (*transfer.values(), *retained)))
+        self.assertTrue(all(math.isfinite(value) and value >= 0 for value in times.values()))
+        self.assertLessEqual(times["snapshot_transfer_plan_seconds"], times["snapshot_transfer_seconds"])
+        self.assertEqual(transfer["failures"], 0)
+        if merge and genomes == "shared":
+            self.assertEqual(float(values["merge_snapshot_genome_seconds"]), 0)
+            self.assertEqual(int(values["snapshot_calls"]), 1)
+            self.assertEqual(transfer["calls"], 1)
+            self.assertEqual(transfer["roots"], int(values["nodes"]))
+            self.assertEqual(transfer["map_bytes"], transfer["map_slots"] * 8)
+            self.assertLessEqual(transfer["map_slots"], transfer["source_branches"])
+            self.assertEqual(transfer["zeroed_bytes"], transfer["map_bytes"])
+            self.assertLessEqual(transfer["branches"], transfer["map_slots"])
+            self.assertEqual(transfer["branches"], transfer["intern_attempts"])
+            self.assertEqual(transfer["intern_attempts"], transfer["new_branches"] + transfer["intern_hits"])
+            self.assertEqual(retained[0], transfer["new_branches"])
+            self.assertEqual(retained[0] == 0, retained[1] == 0)
+        else:
+            self.assertTrue(all(value == 0 for value in (*transfer.values(), *times.values(), *retained)))
         return prefix, log, values
 
     def replay(self, log, step, variant, storage="chain", genomes="shared", okay=True):

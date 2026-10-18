@@ -4,6 +4,8 @@
 
 namespace ogi_phylo {
 
+namespace snapshot_detail { class shared_genome_transfer; }
+
 struct genome_entry { int32_t position{}; int32_t base{}; };
 enum class genome_mode { copied, shared };
 // Handles belong to one store and remain valid until its destruction. Empty
@@ -42,6 +44,7 @@ struct genome_difference_cursor {
 // There is no per-handle reclamation: versions live with the store. A failed
 // update leaves its output untouched but can retain unpublished path nodes.
 class genome_store {
+  friend class snapshot_detail::shared_genome_transfer;
   struct trie_node {
     uint64_t left{}, right{}, fingerprint{};
     uint32_t representative{}, count{};
