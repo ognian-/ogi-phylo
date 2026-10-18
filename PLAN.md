@@ -57,6 +57,9 @@ Retain the bounded tradeoff: full ingestion medians improve 4.7–4.9%, whole
 medians 1.4–1.9%, for 4.72 / 9.44 MB added owned storage on chain/CDRA.
 Small/control regressions and first-add costs remain explicit. The next bounded
 candidate is allocation-free initial sample-rank sorting with existing scratch.
+The twelfth campaign is active from `1d42158`: evaluate that one-time lexical
+rank-sort change, with unchanged allocation/storage geometry and independent
+science. Keep or reject it from the measured results, not an assumed speedup.
 
 Date: 2026-10-18.
 
@@ -1257,34 +1260,123 @@ Both new fields are blank on baseline; prior 37 remain present. Retain the
 candidate with explicit memory/admission costs and small-workload negatives,
 not a universal performance guarantee. Full evidence is in RESULTS.md.
 
-### Recommended next campaign: initial lexical sample-rank ordering
+### Active campaign12: initial lexical sample-rank ordering
 
-Evaluate one small allocation-free sort change. `rank_samples()` builds lexical
-ranks ONCE, then performs two constant-time compatibility checks in these
-recipes. Its current full phase costs 1.131 / 1.178 s. Projection and remaining
-canonicalization are close (3.753 / 3.903 versus 3.631 / 3.987 s); neither broad
-bundle establishes another unmeasured subcomponent as the dominant target.
+Start from frozen `1d42158308e30ce05908b8e9d907e90cbfec461a`. Initial lexical
+rank construction costs 1.131 / 1.178 s full on chain/CDRA, ONCE per merger;
+later additions only perform compatibility checks. This is a bounded candidate
+with roughly 4% whole-time ceiling, not a recurring per-add saving or promised
+win. Preserve every previous source/binary/build/result/input/proof epoch and
+leave libogi and both reference checkouts unchanged.
 
-Replace the initial `heap_sort` with the existing checked
-`snapshot_detail::merge_ids` helper. Use the already allocated, not-yet-published
-`sample_ranks` array as disjoint scratch for `ordered`, then fill inverse ranks
-exactly as now. Keep `compare_text`, lexical ordering, allocation/release order,
-all later compatibility checks and all science/ownership/failure contracts.
-No new array, persistent cache, policy knob or trust shortcut is needed.
+1. Replace ONLY the initial rank `heap_sort` in `src/merge.cpp` with existing
+   checked `snapshot_detail::merge_ids`; keep that helper unchanged. Preserve
+   exact unsigned-byte `compare_text` semantics, not numeric-ID/hash tie breaks.
+   Use `ordered` as primary and already allocated, not-yet-published
+   `sample_ranks` as disjoint scratch, then perform the existing inverse fill
+   `sample_ranks[ordered[i]]=i`. Keep BOTH arrays alive through that fill and
+   preserve their allocation/release order, capacity and scratch tags. No new
+   array/map/cache/strategy or rank policy. Pass metric observations into the
+   private method rather than enlarging budgeted `merge_impl` state. Propagate
+   helper failure immediately without retry/publishing partial ranks. Existing
+   callback is infallible for valid owner text IDs; add no fault-injection API.
+2. Keep the existing rank phase envelope (allocation, initialization, sort,
+   inverse fill and cleanup), all other phase/work scopes, same-universe guards,
+   mutation/alternative/sample/clade/edge/cycle validation, leaf reuse,
+   occurrences, partial publication, poison and lifetime contracts. Add ONLY
+   eight current-only `merge_add_rank_sort_*` observations through the common
+   ordinary/SPR reporter: `calls`, `failures`, `passes`, `comparisons`,
+   `primary_writes`, `auxiliary_writes`, `copyback_writes`, `workspace_bytes`;
+   public members omit `merge_`. Calls/failures/work saturating SUM; workspace
+   MAX. Flush actual
+   helper observations after its return, even on failure. Calls include trivial
+   zero/singleton helper entries; their work/workspace is zero. Pre-helper
+   allocation/overflow failures and later compatibility reuses/rejections do
+   NOT count as sorter calls/failures. Failures count only helper false results.
+   Primary writes INCLUDE copyback; total movement is primary+auxiliary,
+   excluding ID initialization and inverse fill. Workspace is the touched
+   `N*sizeof(uint64_t)` prefix for valid N>1, not added allocation or charged
+   scratch. Preserve memory-budget copy-ledger meaning: hardware array writes
+   do not create new tracked-copy charges. No per-comparison clocks or new
+   isolated-sort timer. Baseline already has 39 ingestion fields; ONLY the
+   eight new cells remain blank (current family has 47). Baseline heap comparisons
+   are NOT measured: never infer counts or call the entire rank envelope pure
+   heap-sort time. Load emits no family; uncalled SPR merger has all zeros.
+3. Add independent integration tests in `tests/test_merge_rank_order.cpp`,
+   retaining all helper/C10/C11 suites. Cross 32 source/owner mode/pool/collision
+   configurations on grouped trees and same-universe alternative topologies.
+   Use explicit independent unsigned-byte ranks: inspect the exported leaf
+   suffix at `1+internal_count+rank`, each name/genome and internal descendant-
+   name/clade sets, not only a sorted multiset or a self-derived counter oracle.
+   Exercise ACTUAL runtime-node/edge/clade permutations and reversed add order,
+   canonical dump/native equality, NUL/UTF-8/raw high bytes, proper/long common
+   prefixes and >16 KiB labels crossing private byte chunks. Include singleton
+   and odd/even pass counts, generated names (including lexical #10/#2), valid
+   aliases whose unique rank count differs from source leaf occurrences,
+   repeats/universe rejection with no extra sort, stable records and outputs
+   surviving source/owner destruction. Keep invalid-span/callback-error/overflow
+   coverage in the existing helper tests; no fake empty biological fixture.
+   Exercise natural pre-sort budget denial (no sort stats), later add failure
+   after sort, scratch cleanup, poisoned guards and fresh-owner retry. Extend
+   existing Python tests for all 47 fields, exact small pass/write/workspace
+   arithmetic, no-merge/load controls and ONLY eight missing baseline fields.
+4. Pass Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and relevant
+   TSan; retain strict default no-hosted-C++ runtime and optional C-zlib. Require
+   EXACT paired science/RNG/occurrences/old work and deterministic owned/live/
+   peak/scratch/planned/reserved/backing/index/metadata/VA/allocation/copy scopes.
+   The two arrays already exist: no new budgeted payload, retagging, copy charge
+   or changed admission promise. Current exact/short-cap tests alone are not
+   baseline parity: verify same-input baseline/candidate retained-row geometry
+   and allocation/copy equality as well. Timing, RSS and the eight new observed
+   sort fields may differ, not unrelated behavior. Preserve reference-alias
+   limitations and exact independent tiny oracles; do not weaken comparisons.
+5. Use fresh `../ogi-phylo-baseline-campaign12` at `1d42158` with its
+   `build-campaign12`, current `build-campaign12` and fresh auxiliary profiles.
+   Freeze source/compiler/binary epochs before measuring. Repeat SAME THREE
+   existing-harness matrices, one worker, one warmup/configuration plus three
+   alternating rounds: (a) campaign6 tied256 A/B native merge/final-only, both
+   pools/modes, actual-larch equality, normal 512 MiB budget/address space, no
+   snapshot-each/timed reference; (b) merged real9,984 both pools/modes,
+   seed1979, 32 moves, cadence/check16; (c) ALL 588,825 full20B, both pools/shared,
+   seed1979, 16 moves, cadence/check8, final 772,948 nodes/799,262 edges. SPR keeps
+   verified campaign4 conversions, 1,000 attempts/move and 8 GiB owned/32 GiB
+   address caps. Total 60 observations/20 warmups; no new dataset/framework,
+   timing matrix or parameter sweep. Unique first rank counts 256/9,984/588,825
+   predict passes 8/14/20; reused workspace 2,048/79,872/4,710,600 B; each primary
+   AND auxiliary writes 1,024/69,888/5,888,250, with zero copyback. Small odd-pass
+   tests cover copyback absent from these matrices. First build has one call
+   and no helper failures; later
+   additions reuse ranks. Compare ranks/initial/add/whole, noting initial spans
+   include initialization and OVERLAP additions, not disjoint terms or strict
+   subsets. Serialize builds/acquisitions; no timing alongside builds, other
+   timing or heavy audits. Never restart on observation timeout; poll same job.
+6. Fresh exclusive `results/campaign12-{tied-256,spr-10k,spr-20b}.tsv` families
+   retain adjacent manifests/raw/failures and
+   `build/workloads/campaign12/proof-{10k,20b}`. Require eight exact canonical
+   controls plus actual-larch equality; twelve exact SPR configurations, six
+   fresh inventories, 24 COMPLETE independent variant replays, 36 byte-compared
+   native exports/twelve logs, bounded real10k actual-larch merged equality,
+   all full samples and the existing 16 explicit signatures in proofs/warmups/
+   measured attempts. No giant full dump/larch claim or count/digest substitute.
+   A different agent audits EVERY raw/TSV row/order/signature/phase/new-sort
+   arithmetic/old work/storage identity and actual retained artifact bytes AFTER
+   ALL timing. Derive unique counts/work from actual inputs, not CLI counters.
+   Regenerate and retain all eight bounded tied dumps plus actual-larch output
+   in fresh ignored post-timing audit storage; compare exact bytes/science.
 
-Test inverse-rank and exact canonical output invariants with binary/NUL/UTF-8,
-long-common-prefix/generated labels, permutations, add orders, collisions and
-small/trivial sizes; retain budget/lifetime/failure checks. Existing helper
-tests already cover invalid spans and comparator failure. If useful, report
-its fixed comparison/pass/write/workspace observations without per-comparison
-clocks or changing copy-ledger meaning. Reused workspace is not a new allocation.
-Require unchanged deterministic allocation/copy/storage geometry and complete
-science in the same three matrices against a frozen campaign11 baseline.
-Report ranks/initial/add/whole separately: this is a one-time opportunity with
-roughly 4% whole-time ceiling, NOT a per-add saving or promised win. Retain
-tiny/ordered cases where heap sort may win. This follow-up is recommended,
-NOT implemented or active here; no further cache/batching/concurrency/storage
-or production expansion belongs to it.
+Root owns public metrics/shared reporter, baseline/profiles, coordination/docs;
+delegate ONLY `src/merge.cpp`, the independent new C++ test and existing Python
+tests/acquisition to disjoint agents, then a different final auditor. Agree
+interfaces before edits. Complete after full evaluation, honest retain/reject
+decision, README/PLAN/RESULTS, coherent commits and clean trees. Report the
+one-time opportunity, measured rank/initial/add/whole costs, unchanged storage
+and all tiny/ordered/control regressions. No percentage win or specialized host
+gate. If not worth keeping, preserve candidate source/binaries/evidence and
+restore the simple path with a scoped new commit, not an unbounded tuning loop.
+No string/comparator optimization, rank-policy change, generic sorter rewrite,
+extra persistent state/cache, genome batching, mutation staging, SPR/scoring,
+concurrency/sharding, allocator replacement/GC, dagbin/out-of-core/Bloom storage,
+upstreaming or release/production work in this campaign.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
