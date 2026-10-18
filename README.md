@@ -8,13 +8,12 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Campaign10 attributes merge ingestion without changing its algorithms. On the
-unchanged full20B workload, bottom-up canonicalization takes about 4.1–4.4 s,
-first-parent projection 3.8–3.9 s, and one-time rank construction about 1.2 s.
-All deterministic storage/work counters remain unchanged; mixed timing and
-small-control instrumentation regressions are retained. The next bounded
-experiment is reuse of merge-owned canonical leaf recipes on later additions,
-with its per-sample storage cost measured—not untrusted source-genome adoption.
+Campaign11 reuses merge-owned canonical leaf recipes without skipping mutation
+reconstruction or validation. On unchanged full20B, ingestion medians improve
+about 4.7–4.9% and whole-operation medians 1.4–1.9%, for 4.72 / 9.44 MB more
+owned memory on chain/CDRA. Small/control regressions remain explicit. The next
+bounded candidate is the one-time lexical sample-rank sort, reusing its existing
+two arrays—not another persistent cache or untrusted source-genome adoption.
 
 ## Build and test
 

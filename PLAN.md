@@ -51,10 +51,12 @@ Canonicalization is the largest shared-mode phase, with projection close behind;
 rank construction is mainly one-time. Mixed timing/control regressions remain.
 The next bounded implementation candidate is merge-owned canonical leaf-recipe
 reuse on later additions, explicitly accounting for added per-sample storage.
-The eleventh campaign is active from `afba44c`: implement and evaluate that
-bounded reuse, preserving mutation-derived validation and exact multiplicities.
-Keep or reject the candidate from the measured time/storage tradeoff, not an
-assumed speedup or a new host-qualification gate.
+The eleventh campaign from `afba44c` is complete, measured at `3dbe16a`:
+merge-owned canonical leaf-recipe reuse preserves validation and multiplicities.
+Retain the bounded tradeoff: full ingestion medians improve 4.7–4.9%, whole
+medians 1.4–1.9%, for 4.72 / 9.44 MB added owned storage on chain/CDRA.
+Small/control regressions and first-add costs remain explicit. The next bounded
+candidate is allocation-free initial sample-rank sorting with existing scratch.
 
 Date: 2026-10-18.
 
@@ -1126,7 +1128,7 @@ See the tenth campaign in RESULTS.md for complete proofs, instrumentation
 overhead, control regressions and identities. No batch-ingestion optimization
 or validation shortcut was implemented.
 
-### Active campaign11: merge-owned canonical leaf-recipe reuse
+### Completed campaign11: merge-owned canonical leaf-recipe reuse
 
 Start from frozen `afba44c69c0041c96517e01a602944ac489d7d31`. Campaign10 finds
 canonicalization the largest shared-mode ingestion bundle (4.116 / 4.361 s
@@ -1243,6 +1245,46 @@ unbounded tuning loop. Leaf-substage dominance is a hypothesis, not acceptance.
 No genome batching, generic ingestion cache, rank-policy/sort changes, mutation
 staging, SPR/scoring changes, concurrency/sharding, allocator replacement/GC,
 dagbin/out-of-core/Bloom storage, upstreaming or release/production work.
+
+Completion: implementation `3dbe16a`, all six build profiles and all three
+matrices pass, with 60 observations/20 warmups and complete independent proofs.
+Full canonicalization medians fall 4.071 → 3.631 s chain / 4.402 → 3.987 s
+CDRA; additions 10.406 → 9.898 / 11.119 → 10.596 s; whole operation
+27.549 → 27.159 / 29.111 → 28.550 s. All six paired full runs improve add and
+whole time. Added owned peaks are exactly 4,718,592 / 9,437,184 B; scratch,
+allocations, copies, index/metadata/VA and unaffected work remain unchanged.
+Both new fields are blank on baseline; prior 37 remain present. Retain the
+candidate with explicit memory/admission costs and small-workload negatives,
+not a universal performance guarantee. Full evidence is in RESULTS.md.
+
+### Recommended next campaign: initial lexical sample-rank ordering
+
+Evaluate one small allocation-free sort change. `rank_samples()` builds lexical
+ranks ONCE, then performs two constant-time compatibility checks in these
+recipes. Its current full phase costs 1.131 / 1.178 s. Projection and remaining
+canonicalization are close (3.753 / 3.903 versus 3.631 / 3.987 s); neither broad
+bundle establishes another unmeasured subcomponent as the dominant target.
+
+Replace the initial `heap_sort` with the existing checked
+`snapshot_detail::merge_ids` helper. Use the already allocated, not-yet-published
+`sample_ranks` array as disjoint scratch for `ordered`, then fill inverse ranks
+exactly as now. Keep `compare_text`, lexical ordering, allocation/release order,
+all later compatibility checks and all science/ownership/failure contracts.
+No new array, persistent cache, policy knob or trust shortcut is needed.
+
+Test inverse-rank and exact canonical output invariants with binary/NUL/UTF-8,
+long-common-prefix/generated labels, permutations, add orders, collisions and
+small/trivial sizes; retain budget/lifetime/failure checks. Existing helper
+tests already cover invalid spans and comparator failure. If useful, report
+its fixed comparison/pass/write/workspace observations without per-comparison
+clocks or changing copy-ledger meaning. Reused workspace is not a new allocation.
+Require unchanged deterministic allocation/copy/storage geometry and complete
+science in the same three matrices against a frozen campaign11 baseline.
+Report ranks/initial/add/whole separately: this is a one-time opportunity with
+roughly 4% whole-time ceiling, NOT a per-add saving or promised win. Retain
+tiny/ordered cases where heap sort may win. This follow-up is recommended,
+NOT implemented or active here; no further cache/batching/concurrency/storage
+or production expansion belongs to it.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
