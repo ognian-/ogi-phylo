@@ -12,9 +12,12 @@ Campaign12 reuses unpublished rank storage for the one-time lexical sample sort.
 On unchanged full20B, rank-construction medians improve about 22–25%, ingestion
 3.3–3.9% and whole-operation time 1.8–2.9%, with exactly unchanged charged storage,
 allocations and copies. Small/control whole-time regressions remain explicit;
-not all whole-time variation is attributable to sorting. The next bounded
-recommendation is private merge-index work attribution before capacity planning,
-not another cache, relaxed validation or an allocator replacement.
+not all whole-time variation is attributable to sorting. The
+[current direction](PLAN.md#next-campaign-direction-graph-workloads-and-planned-parallel-execution)
+is DAG sampling, Fitch/scoring and an SPR loop, with parallel validation and
+merging throughout, followed by anchored fragments. These are planned, not
+implemented. Runtime utilities stay libogi-first; mature general additions move
+upstream. UShER loading remains serial.
 
 ## Build and test
 

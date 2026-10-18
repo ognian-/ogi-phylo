@@ -3270,3 +3270,18 @@ NOT implemented here and introduces no new timing matrix in campaign12.
 Genome batching, rank-policy changes, broad caches, SPR/scoring changes,
 concurrency/sharding, allocator replacement/GC, dagbin/out-of-core/Bloom storage,
 upstreaming and release/production work remain deferred/out of scope.
+
+### Direction update after campaign12 (2026-10-18)
+
+The preceding exclusions and index-attribution recommendation describe
+campaign12's scope/closeout, not permanent project restrictions. The current
+[next-campaign direction](PLAN.md#next-campaign-direction-graph-workloads-and-planned-parallel-execution)
+prioritizes DAG tree sampling, Fitch/scoring and the sample/SPR/reassign/validate/
+merge loop, then true anchored fragments. Parallel validation, merging, sampling,
+Fitch and loop execution are explicit goals throughout these campaigns, using
+planned libogi primitives and private worker ownership before shared mutation.
+UShER loading stays serial. General runtime utilities use libogi instead of
+hosted STL and move upstream when mature; this is not release qualification.
+Index attribution remains an optional evidence-driven diagnostic, not a gate.
+No new feature, concurrency implementation or performance result is claimed by
+this documentation update; all campaign12 evidence remains unchanged.

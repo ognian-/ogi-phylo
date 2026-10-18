@@ -61,9 +61,9 @@ The twelfth campaign from `1d42158` is complete, measured at `83006ec`:
 retain one-time lexical rank sorting with the existing unpublished rank array
 as scratch. Full rank medians improve 22–25%, ingestion 3.3–3.9% and whole time
 1.8–2.9%, with exactly unchanged deterministic storage/work outside the new sort
-observations. Small/control whole-time regressions remain explicit. The next
-bounded recommendation is private merge-index work attribution before deciding
-whether capacity planning is justified; it is not implemented by this campaign.
+observations. Small/control whole-time regressions remain explicit. Its original
+index-attribution recommendation is superseded by the current feature/parallelism
+direction below; the measured implementation and evidence are unchanged.
 
 Date: 2026-10-18.
 
@@ -131,7 +131,9 @@ Relevant starting files include:
   dictionaries, queued work, pinned cache blocks, and allocator metadata.
 - Use existing libogi facilities first. It already provides maps, sets,
   strings/views, hashing, thread pools, and executors. Add missing operations
-  when a real caller needs them.
+  when a real caller needs them. Use libogi, not hosted STL replacements, for
+  runtime utilities and concurrency; mature general additions here must move
+  upstream rather than become a permanent application utility library.
 - Keep the core compatible with libogi's no-hosted-C++-library direction.
   Decode protobuf wire data without a generated protobuf runtime dependency.
   Put gzip compatibility behind an explicit codec boundary; an optional zlib
@@ -139,6 +141,73 @@ Relevant starting files include:
 - Work in useful vertical slices. Run correctness checks and application
   measurements as each slice becomes usable. Specialized benchmark-host
   qualification is not a prerequisite for this project.
+
+## Next-campaign direction: graph workloads and planned parallel execution
+
+Direction agreed after campaign12, 2026-10-18. This section governs future
+campaign selection; completed campaign exclusions below remain historical.
+It does not claim that the following features or parallel paths exist today,
+or start a new implementation goal. Private index-work attribution remains a
+useful targeted diagnostic when needed, not a prerequisite for feature work.
+
+Expand the workload before pursuing further isolated ingestion optimizations:
+
+1. Add tree extraction/sampling from existing multi-tree DAGs. Start with
+   reproducible seeded per-clade choices, explicitly NOT uniform over represented
+   trees. Plan output/workspace and validate each tree's embedding, samples,
+   topology and genomes against the source DAG. Parallel batches read a frozen
+   DAG and own independent outputs; existing real10k/full20B merged DAGs supply
+   immediate workloads. Add count-weighted or optimal-tree sampling only with an
+   explicit probability/counting and overflow/resource contract.
+2. Add Fitch ancestral-state reassignment and parsimony scoring, with explicit
+   ambiguity/tie semantics and an independent small serial oracle. Parallelize
+   independent trees/site partitions and dependency-ready traversal work; do
+   not race bottom-up/top-down passes or silently change current topology-only
+   SPR semantics. Minimum-parsimony DAG DP/optimal sampling can build on this.
+3. Close the sample → SPR → Fitch/score → validate → merge loop with parallel
+   independent candidates/trajectories and bounded batches. Successive accepted
+   moves in one trajectory remain causally ordered. Preserve stable working
+   handles, source/output lifetimes and deterministic acceptance/publication.
+4. Add true anchored local fragment merging as a separate contract: exact clade
+   and sample-subset identity, fixed owner universe/ranks, boundary genome and
+   explicit attachment targets. Do not merely relax whole-input universe checks.
+   Compare a fragment update with its equivalent full-tree update. larch2's
+   current SPR "fragment" producer exports a full tree followed by global Fitch;
+   that behavior is distinct from genuinely localized fragment ingestion.
+
+Parallel validation, merging, sampling, Fitch and the SPR loop are explicit
+implementation goals throughout these campaigns, not indefinitely deferred work:
+
+- Validation partitions independent range/payload/edge checks and schedules
+  genome/leaf-set dependencies safely. Keep exact scientific checks, not a
+  weaker parallel validator or hash-only acceptance.
+- Merging parallelizes preparation/canonicalization in private regions or
+  partitioned indexes, with exact deterministic deduplication and publication.
+  Bounded serial reconciliation is a useful first stage, not the final meaning
+  of parallel merge; measure its share before extending partitioning. Preserve
+  occurrence counts, minimum-weight/first-source ties and failure contracts.
+- Use actual libogi planned thread pools/executors, planned parallel-for, task
+  scopes and bounded queues/channels where their contracts fit. Begin with
+  immutable inputs, worker-owned chain/CDRA regions, disjoint outputs and
+  explicit reductions. Current planned parallel-for supports static chunks;
+  do not assume unsupported partition modes or that channels are lock-free.
+- Plan the combined live worker/output/index/scratch/queue/frame/stack budget
+  before dispatch. Bound in-flight work and backpressure. Keep task owners and
+  borrowed inputs alive; cancel/drain/join accepted work and continuations before
+  shutting down executors or releasing regions. Never destroy active queues.
+- Key RNG streams by seed and logical sample/candidate IDs, not worker scheduling.
+  Fixed recipes must give equivalent science across worker counts. Make merge
+  commit order, reductions, errors and tie handling deterministic where promised;
+  label any search policy that intentionally changes work with parallel width.
+
+UShER/Newick loading remains serial and is not a parallelization target. Native
+edge decoding already has parallel work; it is not evidence that the graph
+pipeline is parallel. Shared-owner mutation and shared lock-free CDRA are not
+prerequisites: introduce stronger sharing only when measured workloads need it.
+Measure one versus multiple workers on equal work, including coordination and
+reconciliation, combined memory/copy costs and small-workload regressions. Test
+exhaustion, cancellation, joining and races alongside exact serial equivalence;
+keep the chain/CDRA comparison and avoid host-qualification or speedup gates.
 
 ## 1. Build a faithful native protobuf importer and minimal MADAG
 
@@ -1277,8 +1346,9 @@ not a newly active goal. Release/production work remains deferred.
 The separate final audit passes all 124 raw records, 60 measured rows,
 20 warmups, exact old storage/work/science and all retained proof bytes. Required
 post-timing eight tied controls/actual-larch and bounded real10k rechecks pass.
-The next bounded recommendation is index-work attribution in RESULTS.md; no
-follow-up implementation or new goal is implied by this completed record.
+The current feature/parallelism direction near the top of this plan supersedes
+the original index-attribution recommendation. No follow-up implementation or
+new goal is implied by this completed record.
 
 Start from frozen `1d42158308e30ce05908b8e9d907e90cbfec461a`. Initial lexical
 rank construction costs 1.131 / 1.178 s full on chain/CDRA, ONCE per merger;
@@ -1519,17 +1589,25 @@ gates or prepared-host requirements for ordinary development decisions.
 
 Develop interning, string operations, bulk maps/sets, segmented storage,
 buffer ownership, and executor improvements in ogi-phylo when demanded by its
-callers. Reuse existing libogi components where possible. Promote a generic
-component upstream after its resource/lifetime contract, tests, dependency
-closure, and application benefit are clear; remove duplicated implementations
-after the application adopts the upstream version.
+callers. Reuse or extend existing libogi components before introducing local
+equivalents; do not use hosted std:: containers, strings, algorithms or threads
+as implementation shortcuts. Promote mature general utilities upstream once
+their resource/lifetime contracts, focused tests, dependency closure and caller
+benefit are clear; adopt the libogi version and remove application duplicates.
+This is ongoing development work, not gated on production/release readiness.
+Keep phylogenetic algorithms and file semantics here. The strict default core
+stays free of the hosted C++ standard library; separate reference tools may use
+it. C/POSIX facilities and optional application C-zlib remain allowed: "no-libs"
+is not a requirement, and gzip support must not become a libogi dependency.
 
-The initial campaign covers the build, minimal MADAG, both protobuf importers,
-semantic checks, and application measurements in sections 1 and 2. Subsequent
-campaigns implement merging, dagbin, and partial caching in that order, using
-the findings to refine details. A full optimizer port, universal chain
-replacement, shared lock-free allocation, format permanence, and production
-release qualification are not prerequisites for that first campaign.
+The initial import/storage campaigns and whole-input merging are delivered.
+Next expand sampling, Fitch/scoring and the SPR loop, with parallel validation
+and merging developed throughout, then explicit anchored fragments as described
+above. Dagbin and partial caching in sections 4–5 remain longer-term directions,
+not prerequisites for those graph workloads. A full optimizer port, universal
+chain replacement, shared lock-free allocation, format permanence and production
+release qualification are not prerequisites; release/production tasks remain
+deferred.
 
 Success means a correct and useful application, measured improvements in work
 or resource use where they exist, and clearly documented tradeoffs where they
