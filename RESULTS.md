@@ -3048,3 +3048,225 @@ keep tiny/ordered counterexamples. This recommendation is NOT implemented here.
 Genome batching, broad caches, rank policy, SPR/scoring changes, concurrency,
 allocator replacement/GC, dagbin/out-of-core/Bloom storage, upstreaming and
 release/production work remain deferred/out of scope.
+
+## Twelfth campaign: initial lexical sample-rank ordering
+
+Date: 2026-10-18. Frozen baseline:
+`1d42158308e30ce05908b8e9d907e90cbfec461a`; candidate:
+`83006ec289427c487e2bc4db5018a8df97fb96b1`. Retain the bounded change. It improves
+the one-time full rank envelope on every paired observation without additional
+charged storage or copying. It is not a recurring per-add benefit, a universal
+whole-time improvement, or a reason to replace chain with CDRA.
+
+### Implementation, observations and contracts
+
+Only initial `rank_samples` ordering changes: use the existing checked
+`snapshot_detail::merge_ids` instead of heap sorting, with `ordered` primary and
+already allocated, unpublished `sample_ranks` as disjoint scratch. Then perform
+the same inverse fill. Both arrays keep their allocation/release order,
+capacities, scratch tags and lifetimes. The helper and exact unsigned-byte
+`compare_text` are unchanged. No cache, third array, comparator shortcut, rank
+policy, budgeted owner-state growth or tracked-copy charge is introduced.
+
+Eight `merge_add_rank_sort_*` observations are shared by ordinary merge and SPR:
+actual calls/failures, passes, comparisons, primary/auxiliary/copyback writes
+(saturating SUM), and maximum touched reused workspace. Actual trivial helper
+entries count with zero work. Pre-helper admission failures and later universe
+checks do not count as sorter entries/failures; helper false flushes partial work
+before propagation. Primary writes include copyback; initialization/inverse
+writes are excluded. Baseline has all prior 39 ingestion fields; ONLY the new
+eight are blank, rather than invented zeros. Current has 47.
+
+Rank timing still includes allocation, initialization, sorting, inverse fill
+and cleanup. Baseline heap comparisons and isolated sort time were NOT measured.
+There is one initial build, followed by compatibility reuse; initial spans
+include initialization plus first addition and OVERLAP additions, rather than
+being disjoint terms or strict subsets. All reconstruction, alternative/sample/
+clade/edge/cycle validation, leaf reuse, occurrences, poisoning and ownership
+contracts remain. No source-genome trust shortcut is used.
+
+The independent new C++ suite crosses 32 source/owner pool/mode/collision
+configurations. Literal unsigned-byte ranks check exported leaf suffix IDs,
+names/genotypes and internal descendant-name/clade sets. Actual runtime node,
+edge and clade permutations and reversed add order produce equal dump/native
+bytes. Labels include NUL, UTF-8, raw 0x80/0xff, proper/long common prefixes and
+17 KiB strings crossing private byte chunks. Sizes 1/2/3/5/8/9 exercise trivial,
+odd/even passes and copyback; twelve generated identities pin #10 before #2.
+Valid aliases have two source leaves but one unique rank. Repeats/universe
+rejection, stable records, independent output lifetimes, natural pre-sort budget
+denial with zero sort fields, post-sort failure, cleanup/poison/fresh retry and
+current exact/short caps pass. All earlier helper/C10/C11 tests remain. Python
+checks all 47 fields, exact small arithmetic, absent load/zero-merger scopes and
+the eight genuine baseline blanks. Reference alias limitations remain explicit;
+independent exact tiny graph oracles are not weakened.
+
+Release/reference passes 27/27 and fresh baseline 26/26. Debug, no-zlib, ASan,
+fail-fast UBSan and TSan each pass 22/22. Default application closure remains
+musl libc plus optional C-zlib, without hosted C++; no-zlib links libc only.
+
+### Full20B result and unchanged owned cost
+
+Keep ALL 588,825 samples, 16 moves, cadence/check8, original plus two variants,
+and final 772,948 nodes/799,262 edges. Median seconds, baseline → current:
+
+| Policy | Rank envelope | Initial span | Successful additions | Whole application |
+| --- | ---: | ---: | ---: | ---: |
+| chain/shared | 1.190549 → 0.890191 | 4.725430 → 4.406408 | 9.939018 → 9.611851 | 27.364278 → 26.881179 |
+| CDRA/shared | 1.189482 → 0.928165 | 5.377142 → 5.040696 | 10.719579 → 10.300664 | 28.821065 → 27.979681 |
+
+Rank medians fall 25.2% / 22.0%, additions 3.3% / 3.9%, whole time 1.8% / 2.9%.
+All three paired rounds favor current for each of those scopes and initial
+spans on both backings. Native process wall medians are 27.541951 → 27.059724 s
+chain and 28.982118 → 28.140389 s CDRA. Whole ranges overlap: chain
+27.200–27.425 → 26.729–27.261 s; CDRA 28.219–29.012 → 27.876–28.630 s.
+Whole median savings exceed rank-envelope savings: do NOT attribute all changes
+in unrelated phases or whole time to sorting. Per-row envelope checks, not sums
+of independently selected medians, establish timing consistency.
+
+Current projection remains 3.756100 / 3.882309 s and canonicalization
+3.607083 / 3.945442 s. Those bundles remain close and identify no dominant
+internal substage. A faster rank envelope does not optimize their work.
+
+| Full deterministic scope, identical baseline/current | chain | CDRA |
+| --- | ---: | ---: |
+| Owned peak B | 1,912,932,407 | 2,455,120,223 |
+| Owned live B | 1,747,480,567 | 2,289,668,383 |
+| Planned payload B | 1,291,353,496 | 1,291,353,496 |
+| Reserved backing B | 1,291,353,496 | 1,831,780,352 |
+| Metadata B | 2,016 | 2,099,168 |
+| Allocations | 29,979 | 29,985 |
+| Peak virtual-arena B | 0 | 17,179,869,184 |
+
+Both keep scratch 50,331,680 B, tracked copies 224,045,798 B and index
+453,279,768 B. All same-input paired old science/RNG/occurrence/work, owned/live/
+peak/scratch/plan/reservation/backing/index/metadata/VA/allocation/copy fields
+match EXACTLY, including every small row. The prior campaign's recipe-storage
+growth allowance does not apply. Current budget-boundary tests alone are not
+used as historical parity evidence. Median RSS is 1,987,164 → 1,987,116 KiB
+chain and 1,932,156 → 1,932,384 KiB CDRA; RSS is not a deterministic owned charge.
+
+Current sort work is one call/no failures per merger, not per addition:
+
+| Unique first ranks | Passes | Comparisons | Primary writes | Auxiliary writes | Reused workspace B |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 256 | 8 | 1,705 | 1,024 | 1,024 | 2,048 |
+| 9,984 | 14 | 121,117 | 69,888 | 69,888 | 79,872 |
+| 588,825 | 20 | 10,713,468 | 5,888,250 | 5,888,250 | 4,710,600 |
+
+All measured matrices have even pass counts and zero copyback. Odd-pass tests
+cover its primary-write subset. Workspace describes a touched prefix of an
+existing array, not extra charged scratch; tracked-copy accounting is unchanged.
+Counts derive from unique first identities, not cumulative leaf visits.
+
+### Small results and counterexamples
+
+Median seconds, baseline → current:
+
+| Real10k policy | Rank envelope | Initial span | Additions | Whole application |
+| --- | ---: | ---: | ---: | ---: |
+| chain/shared | 0.003908 → 0.003276 | 0.030252 → 0.030230 | 0.067319 → 0.067432 | 0.242759 → 0.243625 |
+| chain/copied | 0.003921 → 0.003342 | 0.030345 → 0.029866 | 0.075774 → 0.076318 | 0.245244 → 0.245369 |
+| CDRA/shared | 0.004039 → 0.003808 | 0.030403 → 0.030150 | 0.066639 → 0.067569 | 0.246873 → 0.247682 |
+| CDRA/copied | 0.003906 → 0.003297 | 0.029857 → 0.030218 | 0.079832 → 0.079678 | 0.249594 → 0.250586 |
+
+Every paired rank observation improves, but ALL four whole medians regress
+0.05–0.40%; chain/shared and CDRA/copied regress in all three whole pairs.
+Three addition medians regress; CDRA/copied's initial span also regresses.
+Keep these observations, not a claim of a universal tiny-workload win.
+
+| Tied256 policy | Rank envelope | Additions | Whole application |
+| --- | ---: | ---: | ---: |
+| chain/shared | 0.000726 → 0.000395 | 0.011759 → 0.011593 | 0.039744 → 0.039180 |
+| chain/copied | 0.000727 → 0.000413 | 0.007743 → 0.008244 | 0.034911 → 0.036159 |
+| CDRA/shared | 0.000754 → 0.000431 | 0.012409 → 0.012111 | 0.040456 → 0.040457 |
+| CDRA/copied | 0.000753 → 0.000408 | 0.008142 → 0.007728 | 0.036254 → 0.036455 |
+
+Every tied rank pair improves, but chain/copied additions regress 6.5% and whole
+3.6%, in ALL three pairs. Both CDRA whole medians also regress (shared nearly
+flat); other whole paired signs are mixed. No extra rounds, tuned threshold or
+special host qualification are used to dismiss these counterexamples. Trivial
+and ordered/binary/generated controls retain exact science/work checks; no
+unmeasured tiny/ordered timing claim is made.
+
+### Acquisition and retained evidence
+
+Fresh baseline worktree `../ogi-phylo-baseline-campaign12` uses its own
+`build-campaign12`; current and all five auxiliary profiles are fresh campaign12
+directories. All builds/tests finish before acquisition. The unchanged existing
+harnesses run three sequential matrices, one warmup/configuration and three
+alternating rounds: tied256 A/B final-only merge, both pools/modes, actual-larch
+equality and normal 512 MiB budget/address space; merged real9,984 both pools/
+modes, seed1979, 32 moves/cadence/check16; full20B both pools/shared,
+16 moves/cadence/check8. SPR keeps verified campaign4 inputs, one worker,
+1,000 attempts/move and 8 GiB owned/32 GiB address caps.
+
+| Matrix | Measurements | Manifest | Raw attempts |
+| --- | --- | --- | --- |
+| Tied256 | [TSV](results/campaign12-tied-256.tsv) | [manifest](results/campaign12-tied-256.tsv.manifest.json) | [raw](results/campaign12-tied-256.tsv.runs.jsonl) |
+| Merged10k | [TSV](results/campaign12-spr-10k.tsv) | [manifest](results/campaign12-spr-10k.tsv.manifest.json) | [raw](results/campaign12-spr-10k.tsv.runs.jsonl) |
+| Full20B | [TSV](results/campaign12-spr-20b.tsv) | [manifest](results/campaign12-spr-20b.tsv.manifest.json) | [raw](results/campaign12-spr-20b.tsv.runs.jsonl) |
+
+All three acquisitions exit 0: 60 observations/20 warmups, no acquisition
+failures, timeouts, restarts or discarded observations. There are no builds,
+other timing or heavy audits alongside timing. All older epochs and libogi/
+reference checkouts remain unchanged. Manifests/raw retain input, compiler,
+source/cache/compile-command, binary and proof identities. Later manifests list
+earlier result families as untracked data, not modified source. Current CLI
+SHA256 is `ce08e09b25a1758e77fae0738bca07fdd4a7636be339b7c3ea35405643a1d72f`;
+baseline `fe67f0012640adf4695c5f296187f3ff16ee267ff0f4cb92ffec91c583c667bf`.
+
+Proofs under ignored `build/workloads/campaign12/proof-{10k,20b}` retain twelve
+exact SPR configurations, six fresh source inventories, 24 COMPLETE independent
+variant replays, 36 corresponding native exports/twelve accepted logs and
+bounded real10k actual-larch merged equality. All full samples and the 16
+explicit existing signatures remain in proof/warmup/measured attempts. Export/
+log proof I/O is outside timing; application work/validation remains inside.
+No full-size text/larch or digest/count-only equivalence claim is made.
+
+The different final auditor passes all 124 raw records, 60 measured rows,
+20 warmups, eight canonical controls and 92 add observations (46 current).
+It checks every raw/TSV ordering/cell/signature/phase, the prior 39 fields and
+only eight new baseline blanks, actual sort arithmetic and 247 distinct legacy
+non-time/non-RSS keys with EXACT paired storage/work/science equality. It
+independently wire-parses eight actual source/variant inputs, rehashes 749 unique
+files, verifies 75 identity bindings and 1,869 captured source checks across
+658 unique source files. All inventories, 24 COMPLETE replays, 36 exports and
+twelve logs are bound to actual retained bytes, not only recorded digests.
+
+After ALL timing, the auditor regenerates and retains eight validated bounded
+tied dumps plus actual-larch output, comparing actual canonical bytes and exact
+science to acquisition identities. Artifacts are in
+`build/workloads/campaign12/audit-tied-bkguoqmr`; the fresh bounded real10k
+actual-larch/native recheck passes in `audit-spr-10k-pgtv9f4o`. The final standalone
+report is `build/workloads/campaign12/audit_campaign12.summary.json`, with its
+script and `source_contract.audit.txt` retained alongside. All six profiles,
+strict default/no-zlib closure and actual fail-fast UBSan compile AND link flags
+pass. An initial auditor-only profile assumption incorrectly applied default
+linkage to sanitizer runtimes; its report/notes and first regenerated artifacts
+are preserved. The corrected final audit exits 0 with zero discrepancies and no
+implementation/evidence changes. All audit processes are terminal; measured
+source/compiler/binary identities remain unchanged.
+
+### Retention and next bounded frontier
+
+Retain the existing helper at this call site. Independent exact science and
+failure/lifetime coverage, consistent paired full rank/initial/add/whole results
+and unchanged geometry justify this bounded development improvement, despite
+the retained small whole-time regressions. It is not evidence for eliminating
+either backing, nor a promise that repeated additions get another rank saving.
+
+Next, diagnose the seven private outer merge hash indexes' actual probes,
+exact-predicate calls, hits, growth attempts/successes and rehashed slots before
+deciding whether explicit capacity planning is worth implementing. Existing
+projection/canonical timers bundle several kinds of work and do not identify a
+dominant interning substage. Keep this ledger distinct from the genome/leaf
+Patricia tables; shared canonical-root equality and copied genome scans have
+different costs. Compare first-add and repeated-add work without inner-loop
+clocks, a new cache, altered equality, or promised reserve savings. Any added
+budgeted instrumentation state must be charged, not called free. Actionable
+attribution, including a negative result, is sufficient; this recommendation is
+NOT implemented here and introduces no new timing matrix in campaign12.
+
+Genome batching, rank-policy changes, broad caches, SPR/scoring changes,
+concurrency/sharding, allocator replacement/GC, dagbin/out-of-core/Bloom storage,
+upstreaming and release/production work remain deferred/out of scope.

@@ -8,12 +8,13 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Campaign11 reuses merge-owned canonical leaf recipes without skipping mutation
-reconstruction or validation. On unchanged full20B, ingestion medians improve
-about 4.7–4.9% and whole-operation medians 1.4–1.9%, for 4.72 / 9.44 MB more
-owned memory on chain/CDRA. Small/control regressions remain explicit. The next
-bounded candidate is the one-time lexical sample-rank sort, reusing its existing
-two arrays—not another persistent cache or untrusted source-genome adoption.
+Campaign12 reuses unpublished rank storage for the one-time lexical sample sort.
+On unchanged full20B, rank-construction medians improve about 22–25%, ingestion
+3.3–3.9% and whole-operation time 1.8–2.9%, with exactly unchanged charged storage,
+allocations and copies. Small/control whole-time regressions remain explicit;
+not all whole-time variation is attributable to sorting. The next bounded
+recommendation is private merge-index work attribution before capacity planning,
+not another cache, relaxed validation or an allocator replacement.
 
 ## Build and test
 

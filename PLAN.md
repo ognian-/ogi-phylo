@@ -57,9 +57,13 @@ Retain the bounded tradeoff: full ingestion medians improve 4.7–4.9%, whole
 medians 1.4–1.9%, for 4.72 / 9.44 MB added owned storage on chain/CDRA.
 Small/control regressions and first-add costs remain explicit. The next bounded
 candidate is allocation-free initial sample-rank sorting with existing scratch.
-The twelfth campaign is active from `1d42158`: evaluate that one-time lexical
-rank-sort change, with unchanged allocation/storage geometry and independent
-science. Keep or reject it from the measured results, not an assumed speedup.
+The twelfth campaign from `1d42158` is complete, measured at `83006ec`:
+retain one-time lexical rank sorting with the existing unpublished rank array
+as scratch. Full rank medians improve 22–25%, ingestion 3.3–3.9% and whole time
+1.8–2.9%, with exactly unchanged deterministic storage/work outside the new sort
+observations. Small/control whole-time regressions remain explicit. The next
+bounded recommendation is private merge-index work attribution before deciding
+whether capacity planning is justified; it is not implemented by this campaign.
 
 Date: 2026-10-18.
 
@@ -1260,7 +1264,21 @@ Both new fields are blank on baseline; prior 37 remain present. Retain the
 candidate with explicit memory/admission costs and small-workload negatives,
 not a universal performance guarantee. Full evidence is in RESULTS.md.
 
-### Active campaign12: initial lexical sample-rank ordering
+### Completed campaign12: initial lexical sample-rank ordering
+
+Implementation `83006ec289427c487e2bc4db5018a8df97fb96b1` is retained after the
+same three paired matrices: 60 observations/20 warmups, unchanged old work and
+charged geometry, and exact independent science. Release/reference passes
+27/27; Debug, no-zlib, ASan, fail-fast UBSan and TSan each pass 22/22. See the
+twelfth campaign in RESULTS.md for full evidence and negative controls. The
+following six requirements remain the completed campaign's acceptance record,
+not a newly active goal. Release/production work remains deferred.
+
+The separate final audit passes all 124 raw records, 60 measured rows,
+20 warmups, exact old storage/work/science and all retained proof bytes. Required
+post-timing eight tied controls/actual-larch and bounded real10k rechecks pass.
+The next bounded recommendation is index-work attribution in RESULTS.md; no
+follow-up implementation or new goal is implied by this completed record.
 
 Start from frozen `1d42158308e30ce05908b8e9d907e90cbfec461a`. Initial lexical
 rank construction costs 1.131 / 1.178 s full on chain/CDRA, ONCE per merger;
