@@ -48,6 +48,10 @@ struct merge_metrics {
   uint64_t add_samples{}, add_generated_names{}, add_rank_builds{}, add_rank_reuses{};
   uint64_t add_canonical_nodes{}, add_clade_edges{}, add_edge_intern_attempts{}, add_cycle_checks{};
   uint64_t add_statistics_leaf_sets{};
+  // Actual bottom-up leaf path entries, including partial failures. Fallback
+  // counts before normal construction; hit selects a constructed owner recipe.
+  // Aliased identities may hit within the first add; these are SUM, not storage.
+  uint64_t add_leaf_reuse_hits{}, add_leaf_reuse_fallbacks{};
   uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
   uint64_t stored_leaf_set_nodes{}, stored_leaf_set_bytes{}, leaf_set_index_bytes{};
   uint64_t logical_leaf_memberships{}, leaf_union_calls{}, leaf_union_visits{}, leaf_sharing_hits{};

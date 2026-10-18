@@ -172,7 +172,9 @@ struct hash_index {
 struct text_record { uint64_t begin{}, count{}, hash{}; };
 struct sequence_record { uint64_t begin{}, count{}, hash{}; };
 struct genome_record { genome_handle value{}; uint64_t hash{}; };
-struct sample_record { uint64_t sample{}, genome{}; };
+// The recipe is an owner-local canonical leaf ID, never a source handle. Its
+// eight-byte retained cost belongs to the existing stable sample-record table.
+struct sample_record { uint64_t sample{}, genome{}, canonical{none}; };
 struct local_node { uint64_t genome{}, sample{none}, leaves{}, canonical{none}; };
 struct snapshot_edge { uint64_t source{}, parent{}, child{}, clade{}; };
 
@@ -386,16 +388,17 @@ struct merge_impl {
     }
     out = parent; return true;
   }
-  bool register_sample(uint64_t sample, uint64_t genome, error& err) noexcept {
+  bool register_sample(uint64_t sample, uint64_t genome, uint64_t& record, error& err) noexcept {
     auto hash = hashed(mix(0x6437caabULL, sample));
     auto found = sample_index.find(hash, [&](uint64_t id) { return samples[id].sample == sample; });
     if (found != none) {
       if (samples[found].genome != genome)
         return fail(err, errc::invalid_graph, sample, "sample identity has conflicting compact genomes");
-      return true;
+      record = found; return true;
     }
     uint64_t id{};
-    return samples.push({sample, genome}, id, err) && sample_index.insert(hash, id, err);
+    if (!samples.push({sample, genome}, id, err) || !sample_index.insert(hash, id, err)) return false;
+    record = id; return true;
   }
   bool intern_node(const merge_node& value, uint64_t& id, bool& duplicate, error& err) noexcept {
     auto hash = hashed(mix(mix(0x7ab522a7ULL, value.partition),
@@ -633,7 +636,9 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
       }
     }
     if (!m.intern_text(name.data(), name.size(), value.sample, err) ||
-        !m.register_sample(value.sample, value.genome, err)) return false;
+        !m.register_sample(value.sample, value.genome, value.canonical, err)) return false;
+    // Until this leaf's bottom-up visit, canonical carries its sample-record ID.
+    // Keep the original text ID in sample for lexical ranks and node identity.
   }
   sample_names.finish();
   add_timer ranks{metrics.add_ranks_ns};
@@ -648,7 +653,19 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
     auto id = g.topological[order];
     const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
     uint64_t partition{};
+    sample_record* recipe{};
     if (n.kind == node_kind::leaf) {
+      recipe = &m.samples[value.canonical];
+      if (recipe->canonical != none) {
+        accumulate(metrics.add_leaf_reuse_hits);
+        value.canonical = recipe->canonical;
+        auto& leaf = m.nodes[value.canonical]; value.leaves = leaf.leaves;
+        // Exactly the duplicate publication previously done by intern_node,
+        // at this same source-leaf visit, including aliases in the first add.
+        ++leaf.source_count; ++metrics.duplicate_nodes;
+        continue;
+      }
+      accumulate(metrics.add_leaf_reuse_fallbacks);
       leaf_set_handle singleton{};
       if (!m.leaf_storage.singleton(m.sample_ranks[size_t(value.sample)], singleton, err) ||
           !m.intern_leaf_set(singleton, value.leaves, err) ||
@@ -679,6 +696,9 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
                         .leaves = value.leaves, .kind = n.kind, .source_count = 1};
       if (!m.intern_node(record, value.canonical, duplicate, err)) return false;
       if (duplicate) ++metrics.duplicate_nodes;
+      // A failed normal interning must never publish an available recipe.
+      // Sample/genome/rank checks finished before this bottom-up phase.
+      if (recipe) recipe->canonical = value.canonical;
     }
   }
   canonical.finish();

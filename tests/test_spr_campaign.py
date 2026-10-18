@@ -82,7 +82,10 @@ class SprCampaign(unittest.TestCase):
             self.assertTrue(all(value == 0 for value in (*transfer.values(), *times.values(), *retained)))
         self.assert_working_snapshot_metrics(values, genomes, len(emission_steps(moves, every)))
         additions = len(emission_steps(moves, every)) + 1 if merge else 0
-        assert_merge_add_metrics(self, values, additions, genomes)
+        leaves = int(values["baseline_leaves"])
+        assert_merge_add_metrics(self, values, additions, genomes,
+                                 source_leaves=additions * leaves,
+                                 leaf_reuse=((additions - 1) * leaves, leaves) if merge else (0, 0))
         self.assertEqual(values["merge_add_alternative_checks"], "0")
         if merge:
             self.assertEqual(int(values["merge_add_samples"]), additions * int(values["baseline_leaves"]))
@@ -322,14 +325,13 @@ class SprCampaign(unittest.TestCase):
         driver = Path(__file__).resolve().parents[1] / "tools"
         current = self.directory / "current-metric-wrapper"
         altered = self.directory / "altered-export-wrapper"
-        baseline = self.directory / "baseline-missing-new-phases"
-        missing_phases = ("spr_snapshot_genome_seconds", "spr_snapshot_transfer_seconds",
-                          "merge_add_projection_seconds", "merge_add_alternative_checks")
+        baseline = self.directory / "baseline-missing-leaf-reuse"
+        missing_fields = ("merge_add_leaf_reuse_hits", "merge_add_leaf_reuse_fallbacks")
         baseline.write_text("#!/usr/bin/env python3\nimport subprocess\nimport sys\n"
             f"process = subprocess.run([{str(OPTIONS.ogi)!r}, *sys.argv[1:]], capture_output=True, text=True)\n"
             "sys.stderr.write(process.stderr)\n"
             "for line in process.stdout.splitlines(keepends=True):\n"
-            f"    if line.split('\\t', 1)[0] not in {missing_phases!r}:\n"
+            f"    if line.split('\\t', 1)[0] not in {missing_fields!r}:\n"
             "        sys.stdout.write(line)\n"
             "sys.exit(process.returncode)\n")
         baseline.chmod(0o700)
@@ -383,7 +385,13 @@ class SprCampaign(unittest.TestCase):
         for row in rows:
             implementation = row["implementation"]
             self.assertEqual(row["test_current_only_work"], "17" if implementation == "current" else "")
-            for field in missing_phases:
+            ingestion = {key: value for key, value in row.items() if key.startswith("merge_add_")}
+            self.assertEqual(len(ingestion), 39)
+            for field, value in ingestion.items():
+                if field not in missing_fields:
+                    self.assertNotEqual(value, "", field)
+                    self.assertTrue(math.isfinite(float(value)), field)
+            for field in missing_fields:
                 if implementation == "current":
                     self.assertTrue(math.isfinite(float(row[field])))
                 else:

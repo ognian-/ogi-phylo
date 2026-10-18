@@ -666,6 +666,30 @@ zeroes. Ordinary load emits no ingestion family; SPR without merging emits
 zero ingestion work. Instrumentation overhead must be measured, not described
 as an algorithm speedup.
 
+`merge_add_leaf_reuse_hits` and `merge_add_leaf_reuse_fallbacks` count actual
+bottom-up leaf path entries, including partial failures. A fallback enters
+normal singleton/leaf-set/partition/node construction before it can fail. A
+hit selects a previously constructed canonical leaf record owned by this
+merger, preserving occurrence/duplicate updates at the original bottom-up
+point. Availability alone determines reuse: valid aliased identities may hit
+within the FIRST addition. Unique-sample first inputs have no hits, but still
+pay the additional eight-byte sample-record field and its chunk/backing charge.
+These SUM work counters are not retained-cache bytes or eligible lookup misses.
+On a complete successful observation their sum equals reached leaf samples;
+after partial failure sample collection may have advanced farther than leaf
+construction. Rejected poisoned/uninitialized-owner calls do no leaf work.
+
+Owner-leaf reuse does not adopt source genome handles or skip first-parent
+projection, alternative reconstruction/equality, sample/genome conflicts,
+rank/universe checks, internal clade/partition/disjointness or edge/cycle
+checks. Recipe publication follows successful normal node interning, not
+sample registration. A later failure still poisons the owner, with no retry
+or rollback promise. The extra sample field grows its private record from
+16 to 24 bytes; actual charged storage includes chunk rounding and allocator
+geometry, so unchanged memory/admission is not promised. Campaign10 already
+reports the earlier 37 ingestion fields; ONLY the two new reuse fields are
+blank when comparing against that frozen executable.
+
 `snapshot_key_plan_bytes` is maximum simultaneously live key-plan payload,
 including helper scratch and caller arrays, but excluding allocation headers.
 It is transient, not retained `index_bytes`; it is already covered by charged

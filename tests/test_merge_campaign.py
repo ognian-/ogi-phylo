@@ -22,7 +22,8 @@ from compare_loaders import Graph, compare
 from generate_workloads import integer, message, reference_sequence, text, varint, write_campaign_native
 
 
-def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, source_edges=None):
+def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, source_edges=None,
+                             source_leaves=None, leaf_reuse=None):
     """Check successful current-CLI observations, not invented baseline fields."""
     phases = ("setup", "projection", "alternative", "samples", "ranks", "canonical", "edges", "cycle", "statistics")
     times = {phase: float(values[f"merge_add_{phase}_seconds"]) for phase in (*phases, "attempt")}
@@ -30,7 +31,8 @@ def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, so
     test.assertLessEqual(sum(times[phase] for phase in phases), times["attempt"] + 1e-6)
     fields = ("calls", "successes", "failures", "alternative_scanned_edges", "alternative_checks",
               "genome_intern_attempts", "samples", "generated_names", "rank_builds", "rank_reuses",
-              "canonical_nodes", "clade_edges", "edge_intern_attempts", "cycle_checks", "statistics_leaf_sets")
+              "canonical_nodes", "clade_edges", "edge_intern_attempts", "cycle_checks", "statistics_leaf_sets",
+              "leaf_reuse_hits", "leaf_reuse_fallbacks")
     paths = ("edges", "mutation_records", "allele_values", "shared_updates", "copied_materializations", "copied_builds")
     counts = {field: int(values[f"merge_add_{field}"]) for field in fields}
     work = {path: {field: int(values[f"merge_add_{path}_{field}"]) for field in paths}
@@ -49,6 +51,11 @@ def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, so
     test.assertEqual(counts["edge_intern_attempts"], counts["alternative_scanned_edges"])
     test.assertEqual((counts["rank_builds"], counts["rank_reuses"], counts["cycle_checks"]), (1, calls - 1, calls))
     test.assertGreaterEqual(counts["samples"], calls)
+    test.assertEqual(counts["leaf_reuse_hits"] + counts["leaf_reuse_fallbacks"], counts["samples"])
+    if source_leaves is not None:
+        test.assertEqual(counts["samples"], source_leaves)
+    if leaf_reuse is not None:
+        test.assertEqual((counts["leaf_reuse_hits"], counts["leaf_reuse_fallbacks"]), leaf_reuse)
     test.assertLessEqual(counts["generated_names"], counts["samples"])
     test.assertGreaterEqual(counts["statistics_leaf_sets"], calls)
     if source_nodes is not None:
@@ -145,6 +152,18 @@ def convergent_fixture(weight=1.0):
     return bytes(encoded)
 
 
+def aliased_leaf_fixture():
+    """One valid clade has identical named leaf alternatives, not sibling clades."""
+    encoded = bytearray(message(4, b"ACGT"))
+    for index, (parent, child, weight) in enumerate(((0, 1, 1.0), (1, 2, 3.0), (1, 3, 2.0))):
+        edge = integer(1, index) + integer(2, parent) + integer(3, 0) + integer(4, child)
+        edge += varint((6 << 3) | 5) + struct.pack("<f", weight)
+        encoded.extend(message(1, edge))
+    for node in (2, 3):
+        encoded.extend(message(2, integer(1, node) + text(2, "alias")))
+    return bytes(encoded)
+
+
 class MergeCampaign(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -197,7 +216,8 @@ class MergeCampaign(unittest.TestCase):
                         graph, report = dump(OPTIONS.ogi, [path, path],
                             extra=("--storage", backend, "--genomes", genomes, "--validate"))
                         compare(graph, source)
-                        assert_merge_add_metrics(self, report, 2, genomes, 2 * nodes, 2 * edges)
+                        assert_merge_add_metrics(self, report, 2, genomes, 2 * nodes, 2 * edges,
+                                                 2 * leaves, (leaves, leaves))
                         self.assertEqual(int(report["merge_add_alternative_checks"]), 2 * alternatives)
                         self.assertEqual(int(report["merge_add_samples"]), 2 * leaves)
                         self.assertEqual(report["merge_add_generated_names"], "0")
@@ -213,6 +233,40 @@ class MergeCampaign(unittest.TestCase):
                             if path == tree:
                                 self.assertNotEqual(report["merge_add_projection_copied_builds"],
                                                     report["merge_add_projection_mutation_records"])
+
+    def test_leaf_reuse_unique_first_repeated_and_first_input_aliases(self):
+        tree = self.inputs["repeated", 0]
+        tree_oracle, _ = dump(OPTIONS.larch2, [tree])
+        alias = self.directory / "aliased-leaves.pb"
+        alias.write_bytes(aliased_leaf_fixture())
+        # An independent explicit graph checks duplicate leaf/edge collapse and
+        # the minimum weight, rather than deriving expectations from the cache.
+        # Actual larch2 cannot supply this particular oracle: merging identical
+        # leaf aliases emits an orphan UA/root-index mismatch, even with distinct
+        # internal genomes. Keep exact comparison here, using the explicit graph;
+        # the ordinary unique/repeated inputs still use actual larch2 above.
+        alias_oracle = Graph("R\t41434754\nN\t0\tua\t\t\nN\t1\tinner\t\t\n"
+                             "N\t2\tleaf\t616c696173\t\nE\t0\t0\t1\t3f800000\t\n"
+                             "E\t1\t0\t2\t40000000\t\n")
+        for inputs, oracle, nodes, edges, leaves, reuse in (
+                ([tree], tree_oracle, 24, 23, 12, (0, 12)),
+                ([tree, tree, tree], tree_oracle, 72, 69, 36, (24, 12)),
+                ([alias], alias_oracle, 4, 3, 2, (1, 1)),
+                ([alias, alias], alias_oracle, 8, 6, 4, (3, 1))):
+            for backend in ("chain", "cdra"):
+                for genomes in ("copied", "shared"):
+                    with self.subTest(inputs=inputs, backend=backend, genomes=genomes):
+                        graph, report = dump(OPTIONS.ogi, inputs,
+                            extra=("--storage", backend, "--genomes", genomes, "--validate"))
+                        compare(graph, oracle)
+                        self.assertEqual(tree_count_and_validate(graph), 1)
+                        assert_merge_add_metrics(self, report, len(inputs), genomes, nodes, edges, leaves, reuse)
+                        self.assertEqual(report["merge_add_generated_names"], "0")
+                        self.assertEqual(int(report["source_nodes"]), nodes)
+                        self.assertEqual(int(report["source_edges"]), edges)
+                        if inputs[0] == alias:
+                            self.assertEqual(int(report["duplicate_nodes"]), leaves - 1 + len(inputs) - 1)
+                            self.assertEqual(int(report["duplicate_edges"]), edges - 2)
 
     def test_inherited_cumulative_recurrent_reversions_and_repeated_positions(self):
         path = self.inputs["inheritance", 0]
