@@ -35,8 +35,15 @@ Campaign15 delivers one bounded scored-SPR round. Four 9,984-leaf candidates tak
 take 13.89 / 14.10 s, including serial normalization. Every random real candidate
 is worse, so the incumbent is correctly retained. See
 [the scored-SPR results](RESULTS.md#fifteenth-campaign-one-bounded-scored-spr-round)
-for exact proofs, all controls and memory/CPU costs. The separate bounded session
-mode below extends the incumbent across rounds; anchored fragments and further
+for exact proofs, all controls and memory/CPU costs.
+Campaign16 delivers bounded evolving-incumbent sessions: normalize once, evaluate
+three rounds of four candidates, promote strict winners and accumulate them
+serially. On the same 9,984-leaf input, copied-genome sessions take 31.06 / 30.59 s
+whole with four workers on chain/CDRA, versus 82.73 / 81.75 s with one worker.
+Four workers cost 23–25% more CPU. All 12 random real proposals are worse; tiny
+independent cases prove two actual promotions. See
+[the session results](RESULTS.md#sixteenth-campaign-bounded-evolving-incumbent-scored-spr-sessions)
+for exact proofs, reservations and limitations. Anchored fragments and further
 validation/merge parallelism remain planned. Private merge-index diagnostics are useful, not a
 prerequisite. Runtime utilities stay libogi-first; mature general additions move
 upstream. UShER loading remains serial.
@@ -743,7 +750,7 @@ Each round also writes `.proposals.tsv` and `.selection.tsv` under its
 scores, selection, commit outcome and errors; `PATH.merged.pb` is the final
 accumulated DAG. Initial and round proofs are exported before owner retirement.
 These are scientific projections, not archival metadata roundtrips. See the
-[active campaign16 plan](PLAN.md#active-campaign16-bounded-evolving-incumbent-scored-spr-sessions)
+[completed campaign16 plan](PLAN.md#completed-campaign16-bounded-evolving-incumbent-scored-spr-sessions)
 for the bounded scope, independent proof requirements and evaluation recipe.
 
 ## Exploratory tree SPR

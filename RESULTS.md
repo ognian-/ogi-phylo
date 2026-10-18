@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [one bounded scored-SPR round](#fifteenth-campaign-one-bounded-scored-spr-round).
+Latest: [bounded evolving-incumbent scored-SPR sessions](#sixteenth-campaign-bounded-evolving-incumbent-scored-spr-sessions).
 
 ## First campaign: implementation and measurements
 
@@ -4126,3 +4126,220 @@ fragment workloads remain useful subsequent frontiers. Mature generic budget/
 runtime patterns can move to libogi after another real caller; phylogenetic
 policy stays here. No lock-free shared CDRA, chain replacement, dagbin/out-of-
 core/Bloom, full20B scored search or release/production gate was introduced.
+
+## Sixteenth campaign: bounded evolving-incumbent scored-SPR sessions
+
+Completed 2026-10-18 from `2094a12a2e9f4ee8c94d3b6f5481604dba165e66`.
+Native implementation is `299593cda9bfc70afb6c4d589630881eecbd124b`; corrected
+Python evidence-helper/source freeze is `11177e27d57b694fb7ebc3a26726bbda21f0aaf0`.
+The latter changes only two Python files and retains the original evidence:
+all C++/header/CMake hashes and native binaries remain identical to `299593c`.
+Subsequent documentation/result commits are not different measured binaries.
+libogi, both larch checkouts and all older campaign epochs remain unchanged.
+
+### Delivered behavior and verification
+
+The reusable synchronous session owner and separate `--scored-spr-session` mode
+normalize the input ONCE, then evaluate three rounds of four candidates from
+each round's SAME immutable current incumbent. Actual libogi planned private
+batches execute at workers1/4. Strict improvement alone promotes a winner;
+equal improved scores choose the lowest logical ID. Equal/worse/exhausted rounds
+retain the incumbent and still advance to fresh round-keyed streams. The
+one-round API/CLI and its original seed behavior remain unchanged.
+
+N+1 stable output-owner slots and N work/snapshot slots avoid moving graphs or
+budgets on promotion. The next round retires nonincumbents only after previous
+workers and synchronous proof consumers finish. Last-round views are valid
+until the next call; pointer-free candidate/round history and complete attempt
+logs remain stable. Persistent budget counters are counted once across reuse.
+One serial merge owner adds the normalized initial tree once and each strict
+winner once. Publication follows successful merge.add; a failed addition poisons
+the merge owner and terminates the session without promising rollback/retry.
+Earlier committed history and the prior incumbent remain accessible. Final
+snapshot ownership is independent, with a distinct budget and full validation.
+
+Independent tiny replay, four-state Sankoff and exhaustive assignments prove
+6→5→4→4, two actual promotions, winner-to-next-incumbent binding and the actual
+three-tree accumulated DAG (9 nodes/14 edges). Reversed descriptor IDs still
+select the lowest improved ID. Tests cover all 16 pool/genome source/output
+crossings at actual workers1/4, stable addresses and output lifetime beyond the
+session/source, all-exhausted and no-improvement rounds, later candidate failure
+with a successfully scored sibling, merge-growth failure AFTER an earlier
+promotion, cancellation/join races, aliases/overflow and exact/short private,
+aggregate and final quotas. Corrupted predecessor/stream/selection/resource
+observations must reject. Tests do not weaken science to hashes or counts.
+
+All six FULL native profiles pass: Release/reference38/38; Debug, no-zlib,
+ASan, fail-fast UBSan and TSan33/33 each. Default ELF closure is libc plus
+optional C zlib; no-zlib is libc only. Core retains `-nostdinc++`, no hosted STL
+or C++ runtime. The Python-only checker repair also passes focused integration
+and a new full Release38/38 run; native binaries were not rebuilt or relabeled.
+
+### Frozen workload and scientific outcomes
+
+Inputs are the SAME retained C14 canonical chain/shared/worker1 logical-ID0
+Fitch outputs used by C15, with complete C14→C13→DAG proof lineage. tied256 has
+512 nodes/511 edges, reference144, score0/UA0 and zero active sites. real9,984
+has13,311 nodes/13,310 edges, reference29,903, score17,211/UA32 and7,150 active
+sites. Their exact SHA256 identities remain the values recorded in C15 above;
+no sampling or conversion was regenerated. The tied case is a degenerate
+no-improvement control, not evidence of useful search quality.
+
+| Round | Real candidate scores, logical IDs0–3 | Retained incumbent |
+| --- | --- | ---: |
+| 0 | 17,222; 17,215; 17,220; 17,219 | 17,211 |
+| 1 | 17,225; 17,224; 17,222; 17,214 | 17,211 |
+| 2 | 17,224; 17,222; 17,223; 17,228 | 17,211 |
+
+All real UA scores remain32. Round2/ID2 genuinely improves its pre-Fitch
+assignment17,224→17,223, but still loses to the incumbent; the other eleven
+pre-/post-Fitch scores agree. All12 real proposals accept on attempt1, without
+failure/cancellation/exhaustion. All12 tied candidates score0. Both datasets
+complete three rounds, generation0 and zero promotions; every round-source file
+equals the normalized incumbent bytes. Final merge adds only the initial tree
+once and snapshots once, retaining the input node/edge/leaf dimensions. Repeated
+promotion and DAG growth are proved on tiny fixtures, NOT measured on real data.
+No convergence, optimality or biological optimization gain is claimed.
+
+### Same-work measurements
+
+Recipe: chain/CDRA, COPIED genomes, workers1/4, decoder1; THREE search rounds ×
+FOUR candidates, seed1979,64 attempts, tile16,1M active-site/1B one-pass node-site
+caps. Aggregate8 GiB; private work/snapshot and output quotas512 MiB EACH, fixed
+merge quota512 MiB; process VA96 GiB. Both complete scientific preparations
+finish before ANY retry timing. One warmup/configuration plus three alternating
+worker-order repetitions gives eight warmups and24 observations. All builds and
+acquisitions are serialized, with no competing heavy audit during timing. Warm
+cache, ordinary shared development host; no confidence or host-qualification
+claim. Proof exports/external references are outside timing; complete in-memory
+scientific checks remain inside. C15 evaluates different keys/work and is NOT
+an equivalent session baseline.
+
+Medians of three measurements, seconds. Batch is the per-run SUM of the three
+candidate batch walls, including verification/join; it is nested within round
+time, not another term to add to whole. Separate phase medians need not sum.
+
+| Input / backing | Sum of batches, P1 → P4 | Batch speedup | Whole CLI, P1 → P4 | Whole speedup |
+| --- | ---: | ---: | ---: | ---: |
+| tied256 / chain | 0.040138 → 0.012561 | 3.20× | 0.047923 → 0.020581 | 2.33× |
+| tied256 / CDRA | 0.049790 → 0.014824 | 3.36× | 0.058585 → 0.025558 | 2.29× |
+| real9,984 / chain | 76.115824 → 24.473532 | 3.11× | 82.731307 → 31.060898 | 2.66× |
+| real9,984 / CDRA | 75.100112 → 23.586000 | 3.18× | 81.745490 → 30.585345 | 2.67× |
+
+| Real backing | Native process wall, P1 → P4, s | CPU user+system, s | Peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| chain | 82.745459 → 31.076171 | 82.730399 → 103.664672 | 111,084 → 110,892 |
+| CDRA | 81.758259 → 30.597112 | 81.738363 → 100.372022 | 110,200 → 110,020 |
+
+Four workers cost25.3% /22.8% more CPU; tiny RSS differences are not memory
+savings. P4 normalization is6.459 /6.331 s, about20.8% /20.6% of whole (median
+per-run ratios). Source preparation including initial merge is6.512 /6.388 s.
+Serial merge is32 /35 ms, final snapshot42 /44 ms and final validation16 /16 ms:
+merge is not the measured bottleneck. Wall accounting independently checks source
+stage + all round totals + final snapshot/validation + exports + controller
+overhead against whole; nested candidate/merge scopes are not double-counted.
+CDRA's real whole median is1.53% lower than chain, but the tied P4 control is
+24.2% slower and has larger reservations. This is no universal allocator ranking
+or case for replacing chain. No mandatory speedup gate was used.
+
+### Ownership, copies and virtual-address accounting
+
+Real P4 observations, bytes. Live is actual retained current; the peak/scratch
+envelopes SUM independent persistent-budget peaks, not observed simultaneous
+usage or RSS. Copies are tracked software observations, not all hardware traffic.
+
+| Resource | Chain | CDRA |
+| --- | ---: | ---: |
+| Final actual owned live | 104,046,774 | 128,868,805 |
+| Conservative peak envelope | 116,467,691 | 144,761,322 |
+| Conservative scratch envelope | 5,802,933 | 5,802,933 |
+| Tracked copies | 268,385,657 | 268,385,657 |
+| Allocations | 35,921 | 35,961 |
+| Acquired planned / reserved | 252,531,113 / 252,543,776 | 252,531,113 / 300,371,223 |
+| Acquired metadata | 34,032 | 21,005,552 |
+| Retained indexes | 4,274,176 | 4,274,176 |
+| Each round's limit admission | 4,849,837,473 | 4,854,006,403 |
+
+P4 leaves live bytes/copies/allocation counts unchanged from P1, but adds
+786,432 B to the conservative peak envelope and2,359,296 B to acquired planned/
+reserved history. Scratch envelopes rise369,773 B. Current merge storage is
+counted once while its fixed512 MiB LIMIT is reserved for admission. The final
+fresh output quota consumes remaining aggregate capacity, so maximum LIMIT
+admission is EXACTLY8 GiB; this is NOT8 GiB actual owned usage. Initialization
+reserves two job LIMITS plus merge LIMIT, including private validation work.
+
+CDRA candidate stage is bounded by44 GiB +one16 KiB queue; final retained/stage
+arena bound is48 GiB while last-round views remain alive. Acquired history is
+160 GiB +48 KiB across40 graph arenas and three queues, including RELEASED
+generations, not simultaneous VA or RSS. Chain reserves no graph arenas, has one
+16 KiB stage queue and48 KiB acquired queue history. Live/stage graph/runtime
+reservation bounds fit the96 GiB process cap; acquired history is not compared
+with that cap. Graph/runtime plans exclude other process VA.
+Failed inherited SPR working initialization may publish incomplete geometry;
+actual budget live/peak still counts. No fake charges or mutable quota framework.
+
+### Retained evidence, failures and independent audit
+
+Final families: `results/campaign16-session-retry-{tied-256,10k}.tsv`, adjacent
+manifests/raw, and ignored `build/workloads/campaign16/proof-retry-{tied-256,10k}`.
+Each final family has12 rows,4 warmups and130 raw records. The combined260 raw
+records retain228 preparation children:104 actual Fitch/Sankoff,96 SPR replay,
+8 larch2 accumulated merges,8 merged dumps,4 source-lineage checks and8 session
+CLI preparations. Of these,220 are independent proof children. All512 actual
+scientific files and16 dump files are bound; P1/P4 native/map/journal bytes are
+identical per backing. Compiler/build/program/source/input/complete upstream
+lineage identities are retained. CLI SHA256:
+`427ea31036fc565dcf8c2b355f98b40fb08d2dc2d6b889d6a52a53156c512328`.
+
+Keep the failures visible. Initial full Release was36/38: one tiny quota-growth
+fixture did not actually cross its allocation boundary, and one Python replay
+oracle incorrectly assumed archival/working-ID edge order. Corrected TESTS use
+real growing fixtures and runtime parent/clade order; subsequent six full suites
+pass. The first timing epoch then stopped after a SUCCESSFUL native tied warmup
+because the Python checker required a per-round export-quota field intentionally
+absent without exports. The two-file repair adds actual prefix/no-prefix P1/P4
+integration and rejects partial/invented export accounting, without changing
+science signatures or native code. Focused and full Release pass afterward.
+
+Original `campaign16-session-tied-256` failed manifest/failure/raw115 and original
+real prepared raw114 remain committed, together with all original proof files.
+Fresh retry preparations/outputs are separate: no failed run was deleted,
+silently resumed or discarded. Across original+retry epochs there are489 raw
+records, not260. Logs, tracebacks and full test output remain under
+`build/workloads/campaign16/logs`. This is an acquisition-checker failure, not a
+native session failure; no runtime algorithm defect was found in evaluation.
+
+A DIFFERENT non-author/acquirer reviewer passes all260 final raw/24 TSV rows,
+commands/order/limits/source-build-binary-input-lineage identities, all512 files/
+16 dumps, journal chains, recorded220 preproof children, resource/lifetime/phase
+accounting, six full profiles, strict closures and13 worktrees/old epochs.
+AFTER ALL timing,39 fresh native children pass:36 canonical P4 spot checks
+(normalization, one winner-or-ID0 SPR/Fitch per round, final actual DAG) plus
+3 tiny CLI/merge children. Independent Python checks all13 tiny Fitch pairs
+and12 SPR candidates. This is bounded fresh spot coverage, NOT a
+claim to rerun all220 proof children again. Terminal PASS report:
+`build/workloads/campaign16/final-audit-attempt1/report.json`, SHA256
+`ab6f184e3faabf91bd80c28454048210949a41d717bdd622af106dc24f0a8c7a`.
+Audit script SHA256:
+`756f36dbae6dcfefe7e05b7547ea7a45d3751fdbca30d1c8c79453ea582516f9`.
+
+### Retention and next frontier
+
+Retain the bounded session and private planned parallel path. It amortizes one
+normalization over12 candidates, preserves stable ownership and exposes actual
+CPU/copy/reservation costs, but random global proposals still do not enrich the
+real benchmark DAG. Dense whole-tree Fitch and exact verification remain costly.
+
+Next pursue ONE bounded anchored-clade workload: complete existing source clades,
+exact sample-subset identity within fixed owner ranks, explicit attachment and
+source-generation binding, and a fixed boundary-parent genome with incoming-edge
+cost included. Keep moves inside each fragment, use planned private jobs and
+initially serial anchored reconciliation. Prove local evaluation/merge against
+the equivalent full-tree update with OUTSIDE STATES FIXED; unconstrained global
+Fitch is a different problem. Start with a small exact contract and then use
+bounded clades from the retained full20B source, not full20B dense scoring.
+Score-guided proposals or intra-tree Fitch parallelism can follow measured need;
+neither alone removes whole-tree work/copying. This recommendation is not another
+started campaign. Index diagnostics/upstream generic utilities remain useful;
+no lock-free shared CDRA, chain replacement, dagbin/out-of-core/Bloom, convergence
+or release/production gate was introduced.

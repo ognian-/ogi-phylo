@@ -88,10 +88,15 @@ copied-genome jobs take 13.89 / 14.10 s whole with four workers on chain/CDRA;
 all four random proposals worsen the incumbent, correctly retained. Next is a
 bounded multi-round session with stable evolving incumbents and serial merge
 accumulation, not unbounded search or production qualification.
-Campaign16 is active from `2094a12`: a bounded evolving-incumbent scored-SPR
-session. Normalize once, execute three rounds of four candidates, promote
-strict winners with stable ownership, and accumulate them in one serial merge
-owner. Follow the complete implementation/evaluation acceptance record below.
+Campaign16 is complete from `2094a12`, with native implementation `299593c` and
+corrected evidence-helper freeze `11177e2`: bounded evolving-incumbent scored-SPR
+sessions normalize once, execute three rounds of four candidates, promote
+strict winners with stable ownership and accumulate them in one serial owner.
+All six native profiles, complete bounded measurements and the different final
+auditor pass. Real copied-genome P4 sessions take 31.06 / 30.59 s on chain/CDRA;
+all 12 proposals are worse, while tiny fixtures prove two actual promotions.
+Next is bounded anchored-clade work with explicit boundary/attachment semantics,
+not full20B global Fitch, unbounded optimization or production qualification.
 
 Date: 2026-10-18.
 
@@ -2013,7 +2018,7 @@ Sankoff/selection/merge, monotone scores and serial/P4 equality. Real no-improve
 remains valid. Keep cursor tuning and larger fragments/parallelism as separate
 phase-led follow-ups. No new goal is opened by this recommendation.
 
-### Active campaign16: bounded evolving-incumbent scored-SPR sessions
+### Completed campaign16: bounded evolving-incumbent scored-SPR sessions
 
 Start from clean `2094a12a2e9f4ee8c94d3b6f5481604dba165e66`. Implement the
 next useful composed workload, not production qualification or an unbounded
@@ -2119,6 +2124,20 @@ three rounds, acquired history is 160 GiB plus three queues (40 graph arenas),
 not retained VA; chain has only the runtime queue spans. These are graph/runtime
 plans, not RSS or complete process VA. The process cap stays 96 GiB. If valid
 exhaustion changes owner acquisition, report the actual reduced geometry.
+
+Completion: native implementation `299593c`, evidence-helper freeze `11177e2`.
+All six full native profiles pass (Release 38/38, other profiles 33/33); after
+the Python-only no-export checker repair, focused integration and another full
+Release run pass without changing the native binary. The original failed
+checker epoch and earlier successful preparations remain committed; fresh
+retry families contain 24 observations, eight warmups and all 220 independent
+preproof children. The different final audit passes every retained row/file,
+resource/lifetime/identity check and 39 fresh bounded native checks. Tiny
+independent science proves 6→5→4→4 with two promotions and the actual accumulated
+DAG. Real P1→P4 whole time improves 2.66× / 2.67×, but CPU rises 25% / 23%, and
+all 12 proposals remain worse than 17,211. No convergence or real DAG enrichment
+is claimed. See the sixteenth RESULTS section for failures, full resource costs
+and the next anchored-clade frontier; no new campaign is started here.
 
 ## 4. Introduce an appendable block-based dagbin
 
