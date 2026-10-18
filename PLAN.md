@@ -80,9 +80,14 @@ in 7.65 / 7.70 s whole with four workers and chain/CDRA copied genomes.
 Full20B Fitch is neither measured nor a gate for this first slice. Next is a
 bounded scored-SPR candidate round with private workers and serial merge-back,
 not an unbounded optimizer or compulsory microtuning campaign.
-Campaign15 is active from `40cc98e`: one bounded scored-SPR candidate round,
-private planned parallel evaluation and serial selected-tree merge-back. Follow
-the entire implementation/evaluation/audit acceptance record below.
+Campaign15 is complete from `40cc98e`, measured at `4b690c3`: one bounded
+scored-SPR candidate round, private planned parallel evaluation and serial
+selected-tree merge-back. All six profiles, complete bounded measurements and
+the different final auditor's 180 fresh proof processes pass. Four 9,984-leaf
+copied-genome jobs take 13.89 / 14.10 s whole with four workers on chain/CDRA;
+all four random proposals worsen the incumbent, correctly retained. Next is a
+bounded multi-round session with stable evolving incumbents and serial merge
+accumulation, not unbounded search or production qualification.
 
 Date: 2026-10-18.
 
@@ -1855,7 +1860,7 @@ Generic runtime patterns mature here before libogi promotion; existing pool/
 frame/scope primitives already come from libogi. No new goal is started by
 these recommendations.
 
-### Active campaign15: one bounded scored-SPR candidate round
+### Completed campaign15: one bounded scored-SPR candidate round
 
 Start from clean `40cc98ea277f71c09f22037474ac9b3ecd961b3b`; preserve prior
 epochs and unchanged libogi/larch checkouts. This is a useful composed workload,
@@ -1980,6 +1985,29 @@ honest README/PLAN/RESULTS, coherent commits, clean trees, terminal children and
 the entire acceptance record satisfied before marking the goal complete.
 Index diagnostics, cursor scans, intra-tree/DAG parallelism, partitioned merge,
 anchored fragments, dagbin/out-of-core/Bloom and production work stay separate.
+
+Campaign15 closeout (2026-10-18): ALL nine requirements above are satisfied.
+Measured source freeze `4b690c3dcbbf507c4da9d99c16c694d3022e2b4d`; no later code
+or binary change. Release 36/36 and five other full profiles 31/31 pass. Both
+preparations finished before any timing; all 260 raw records, 16 warmups and 48
+measurements are retained without acquisition failure/restart/discard. The
+different final auditor passes all metadata/resources and 180 fresh actual-proof
+children, all 336 scientific files/32 dumps and all earlier epochs/dependencies.
+See [the full results](RESULTS.md#fifteenth-campaign-one-bounded-scored-spr-round)
+for scores, phase/whole costs, memory/VA/copies and retained test/audit failures.
+No-improvement is the real measured outcome, not useful DAG enrichment yet.
+
+Recommended NEXT campaign, not started: one bounded evolving-incumbent session,
+initially three rounds × four candidates. Normalize once, key proposals by
+campaign/round/logical ID, promote strict winners with stable owned graph/budget
+slots, and serially accumulate initial incumbent plus each strict winner once.
+Retire previous generations only after workers/merge/proof consumers finish;
+recompute admission against retained generations and growing merge storage.
+Journal no-improvement/exhaustion/errors; failed rounds do not publish partial
+promotion. Prove at least two tiny generation changes, full independent replay/
+Sankoff/selection/merge, monotone scores and serial/P4 equality. Real no-improvement
+remains valid. Keep cursor tuning and larger fragments/parallelism as separate
+phase-led follow-ups. No new goal is opened by this recommendation.
 
 ## 4. Introduce an appendable block-based dagbin
 

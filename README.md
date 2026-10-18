@@ -7,6 +7,8 @@ exploratory rooted subtree-prune-regraft (SPR) operations extend that foundation
 Seeded tree sampling adds planned parallel extraction and exact-validation jobs.
 Fixed-topology tree Fitch adds bounded ancestral reassignment and exact unit-cost
 scoring, with planned parallel independent-tree jobs.
+Bounded scored-SPR rounds compose private candidate evaluation, strict selection
+and serial merge-back.
 The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
@@ -28,8 +30,14 @@ runs take 7.65 / 7.70 s. Shared genomes copy less but are slower here. See
 [the bounded Fitch results](RESULTS.md#fourteenth-campaign-bounded-tree-fitch-and-parallel-scoring)
 for all policies, exact science and resource costs. Full588,825-leaf Fitch has
 not been evaluated; site tiling bounds memory, not CPU work.
-The scored SPR loop, anchored fragments and further validation/merge parallelism
-remain planned. Private merge-index diagnostics remain useful, not a
+Campaign15 delivers one bounded scored-SPR round. Four 9,984-leaf candidates take
+7.76 / 7.75 s as a four-worker batch on chain/CDRA copied genomes; whole runs
+take 13.89 / 14.10 s, including serial normalization. Every random real candidate
+is worse, so the incumbent is correctly retained. See
+[the scored-SPR results](RESULTS.md#fifteenth-campaign-one-bounded-scored-spr-round)
+for exact proofs, all controls and memory/CPU costs. Next is a bounded multi-round
+session with evolving incumbents; anchored fragments and further validation/
+merge parallelism remain planned. Private merge-index diagnostics are useful, not a
 prerequisite. Runtime utilities stay libogi-first; mature general additions move
 upstream. UShER loading remains serial.
 
@@ -662,8 +670,8 @@ working initialization may not publish complete pool geometry in existing SPR
 metrics; its actual budget live/peaks still count. Serial preparation/normalization,
 candidate work/verification, reduction and merge-back are distinct stages;
 parallel per-job duration sums are not disjoint wall components. Native proofs
-are scientific projections, not archival metadata roundtrips. See the active
-[campaign15 acceptance record](PLAN.md#active-campaign15-one-bounded-scored-spr-candidate-round)
+are scientific projections, not archival metadata roundtrips. See the completed
+[campaign15 acceptance record](PLAN.md#completed-campaign15-one-bounded-scored-spr-candidate-round)
 for exact bounded inputs, proof requirements and evaluation recipe.
 
 ## Exploratory tree SPR
