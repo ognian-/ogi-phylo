@@ -80,6 +80,9 @@ in 7.65 / 7.70 s whole with four workers and chain/CDRA copied genomes.
 Full20B Fitch is neither measured nor a gate for this first slice. Next is a
 bounded scored-SPR candidate round with private workers and serial merge-back,
 not an unbounded optimizer or compulsory microtuning campaign.
+Campaign15 is active from `40cc98e`: one bounded scored-SPR candidate round,
+private planned parallel evaluation and serial selected-tree merge-back. Follow
+the entire implementation/evaluation/audit acceptance record below.
 
 Date: 2026-10-18.
 
@@ -1851,6 +1854,119 @@ intra-graph parallelism and anchored fragments remain explicit later work.
 Generic runtime patterns mature here before libogi promotion; existing pool/
 frame/scope primitives already come from libogi. No new goal is started by
 these recommendations.
+
+### Active campaign15: one bounded scored-SPR candidate round
+
+Start from clean `40cc98ea277f71c09f22037474ac9b3ecd961b3b`; preserve prior
+epochs and unchanged libogi/larch checkouts. This is a useful composed workload,
+not exhaustive/local-optimal search, incremental Fitch, release qualification,
+mandatory cursor tuning or a full588,825-leaf gate. Complete all requirements,
+not merely this plan/goal setup.
+
+1. Deliver a reusable candidate/batch/selection API in `scored_spr.hpp` and a
+   separate `--scored-spr` single-input TREE CLI. Load and exactly Fitch-normalize
+   one immutable incumbent serially. Enforce working_tree eligibility: one UA
+   child, no unary inner nodes, unique nonempty explicit leaf names and existing
+   finite-weight rules. Reject unsupported inputs, never relabel/normalize their
+   topology silently. Every candidate starts from the SAME frozen incumbent.
+   Existing SPR snapshot working-ID provenance intentionally differs from old
+   archival source_id; retain that distinction through subsequent Fitch output.
+2. Four CLI logical candidates0..3 use deterministic keyed seeds derived from
+   campaign seed1979 and logical ID, never scheduling. Specify exact SplitMix64
+   seed derivation and existing xorshift64* pair draws over initial runtime IDs.
+   Bound to64 attempts/candidate; stop on first accepted move. Log EVERY pair,
+   ordinal, before/after RNG states, rejection code/offset and accepted result.
+   Invalid_graph from apply is rejection; resource/overflow/science failures are
+   terminal errors, not more draws. Exhaustion is an explicit valid no-candidate
+   outcome. Support caller-prescribed pairs for deterministic tiny cases, with
+   no RNG advancement. Check attempt/log/capacity/size arithmetic before mutation.
+3. Each worker uses private working/snapshot and distinct Fitch-output budgets.
+   Use planned +1 appended-node capacity, validate working topology, snapshot,
+   verify_snapshot and full semantics BEFORE destroying the working owner.
+   Retain independent snapshot; initialize a local tree_fitch, reassign and
+   exactly verify it afterward. Do not apply unchanged-ancestor embedding checks
+   after Fitch. Preserve reference, exact runtime leaf identities/genomes and
+   source immutability. Snapshot/output records stay stable, survive source/
+   executor destruction, and failed partial outputs are destroy-only with safe
+   fresh retry. Retain working metrics before destruction; distinguish released
+   acquired geometry from live retained arenas. No shared mutable budget/counter.
+4. Use actual libogi planned pool/frame-domain/task-scope jobs, finite checked
+   borrowed roots, private state, phase-boundary cancellation and deterministic
+   lowest-ID failures. Require unique logical IDs, disjoint outputs/proposal
+   spans/budgets and a common frozen incumbent. Join/drain/stop before frames,
+   roots or records die. Any real failed/cancelled/pending contender invalidates
+   round selection even if siblings succeed. Select strict improvement against
+   incumbent optimum only; equal improved minima choose lowest logical ID,
+   unchanged/equal/worse or all-exhausted retains incumbent. Serial merge adds
+   incumbent ONCE, then selected tree ONLY on improvement; no artificial
+   duplicate multiplicity when unchanged. Snapshot and exactly validate final
+   MergeDAG, preserving all sample genomes. No parallel shared-owner merge.
+5. Report serial source/load/normalization, working/proposal/snapshot/pre-Fitch
+   checks, Fitch/count/emission/finalization/verification, dispatch/batch,
+   reduction/serial merge/snapshot/validation and whole costs. Per-job duration
+   sums are work, not disjoint wall terms. Report actual retained budget sums,
+   conservative independent-peak envelopes, private caps/admission versus actual
+   allocation, copies, indexes, planned/backing/metadata and finite queue/frame/
+   stack roots. Recompute post-export live/copy/peak ledgers. Working owner pools
+   are separate arenas despite sharing snapshot budgets; report acquired arena
+   history separately from a checked live-stage VA envelope, including source,
+   normalized incumbent, snapshots/outputs and merge owner/final graph. Use a
+   transparent96 GiB process VA cap, not Campaign14's old64 GiB assumption.
+6. Exclusive proof exports retain input->incumbent native/Fitch map, each actual
+   pre-Fitch snapshot, accepted standard SPR replay record, post-Fitch native/
+   identity-runtime Fitch map, complete proposal/outcome/selection ledger and
+   final merged native. Reuse independent verify_native SPR replay and
+   verify_fitch Sankoff executables, not new duplicated production logic.
+   Independently replay RNG/rejection/one-move topology and all pre-Fitch node
+   genomes, then prove EVERY output state/leaf/canonical mutation/minimum score,
+   strict selection and actual final DAG against independent larch2 merge of
+   incumbent plus selected only when improved. Native export is scientific,
+   not archival payload roundtripping; direct tests check preserved payloads.
+7. Add tiny guaranteed improving/worsening/equal/improved-tie/rejection/exhaustion
+   fixtures and independent replay/Sankoff/selection oracles. Exercise both pool/
+   genome modes and crossings, aliases/corruptions, source immutability/lifetimes/
+   stable pointers, exact/short private and aggregate budgets, overflow/unsafe
+   plans, partial failures/fresh retry, workers1/2/4 and cancellation/join races.
+   Preserve all old feature modes/tests. Pass fresh campaign15 Release/reference,
+   Debug, no-zlib, ASan, fail-fast UBSan and TSan profiles; strict default libc/
+   optional C-zlib closure, no hosted STL or hosted C++ runtime. Existing libogi
+   primitives suffice; no broad framework/refactor/trust bypass or upstream churn.
+8. Freeze this bounded recipe BEFORE acquisition. Input tied256 is
+   `build/workloads/campaign14/proof-tied-256/chain-shared-workers-1.fitch-0.pb`,
+   SHA256 `e40ed61da04eb84077a2c822fa53b2ac0aeddd192facc5f5deaea7b110a4288e`;
+   real9,984 is `build/workloads/campaign14/proof-10k/chain-shared-workers-1.fitch-0.pb`,
+   SHA256 `4638ee43db342523fc55d98cd2ab720cb59e449c78457331cd9ccda5f9a65c74`.
+   Both meet SPR preconditions; tied baseline0 is an explicit no-improvement
+   control, real baseline17,211/UA32 has7,150 active sites. Bind complete C14
+   actual Fitch/maps/manifests and upstream C13 sampling/DAG lineage; freshly
+   reprove source science, never regenerate old data. One input/round, FOUR
+   candidates; chain/CDRA x copied/shared x workers1/4 on BOTH datasets; decoder1,
+   seed1979, max_attempts64, tile16 and existing1M-sites/1B-one-pass-work caps.
+   Aggregate8 GiB, per-job work/snapshot512 MiB and Fitch512 MiB, normalization
+   and serial merge use explicitly charged controller budget. Process VA96 GiB.
+   One warmup/config and three alternating worker-order rounds:16 configs,
+   16 warmups and48 measured observations. No fabricated old search baseline,
+   speedup gate or requirement that random real proposals improve the incumbent.
+9. Fresh `build-campaign15*`, `build/workloads/campaign15/proof-{tied-256,10k}`
+   and `results/campaign15-scored-spr-{tied-256,10k}.tsv` families only. Prepare
+   all16 configurations and actual normalization/candidate/selection/merge proofs
+   BEFORE ANY timing. Freeze source/compiler/build/binary/input/proof identities,
+   commands, complete proposal/science/work signatures and actual P1/P4 output/
+   ledger byte equality per policy. Timed invocations disable exports but keep
+   complete in-memory verification; no actual proof by hashes/counts alone.
+   Serialize profiles/builds/acquisitions, with no competing heavy audit/timing.
+   Poll original live handles, never restart on observation timeout. Retain ALL
+   failures/attempts/raw/TSV/manifests and negative costs/no-improvement outcomes.
+   A DIFFERENT non-author/acquirer final auditor checks EVERY record/order/
+   identity/resource and ALL actual proofs AFTER ALL timing, plus final docs.
+
+Root owns header, plan, CMake/CLI dispatch, serialized profiles and final docs.
+Disjoint agents own candidate/selection kernel; batch and CLI; independent
+tests/replay/evidence. Reassign disjoint harness work if needed. Finish with
+honest README/PLAN/RESULTS, coherent commits, clean trees, terminal children and
+the entire acceptance record satisfied before marking the goal complete.
+Index diagnostics, cursor scans, intra-tree/DAG parallelism, partitioned merge,
+anchored fragments, dagbin/out-of-core/Bloom and production work stay separate.
 
 ## 4. Introduce an appendable block-based dagbin
 
