@@ -72,6 +72,10 @@ proof audits pass.
 The next feature slice is fixed-topology Fitch reassignment/scoring with
 worker-private results. Index diagnostics remain a useful next measurement
 campaign, not a prerequisite or an abandoned direction.
+Campaign14 is active from `fc065d0`: bounded fixed-topology tree Fitch
+reassignment/scoring and planned parallel independent-tree jobs. Follow its
+complete acceptance record below, not setup alone. Full20B Fitch is not a gate
+for this first slice.
 
 Date: 2026-10-18.
 
@@ -1675,6 +1679,127 @@ admission/reporting patterns. Existing pool/queue/frame/scope/cancellation
 primitives are already libogi facilities; do not upstream duplicates or move
 phylogenetic policy into libogi. Promote a genuinely general operation after
 another real caller establishes its contract, not as a campaign13 prerequisite.
+
+### Active campaign14: bounded tree Fitch reassignment and parallel scoring
+
+Start from clean `fc065d0f9ff1c38bdb12714d1227f5d5ee0516dc`. Complete the whole
+record, including implementation/evaluation, independent audit and clean commits.
+Preserve older source/build/input/result/proof epochs and unchanged libogi/larch
+checkouts. Use libogi, not hosted STL, with no new general framework, public
+finalization trust bypass, release qualification or host/speedup gate.
+
+1. Deliver an immutable borrowing `tree_fitch`, initialized by exact semantic
+   validation once before publication. Require a connected TREE, including
+   UA-only, unary and multifurcating cases, and empty/reference UA genome.
+   Fresh-output `reassign` and caller-local `verify` preserve source bytes and
+   counters. Runtime order, topology/endpoints/clades, original node/edge
+   source_id values (including aliases/negative IDs), reference, labels,
+   compatibility/sample/annotation payloads and edge weight BITS stay fixed.
+   Reassign only ancestral states; preserve EVERY runtime leaf genome exactly.
+   Outputs own all storage, survive sources/executors, and keep stable records.
+   Failed unpublished outputs are destroy-only; source/fresh retry remain usable.
+2. Score concrete A/C/G/T unit edge changes, NOT stored weights or ambiguity
+   sets. Reference projection is existing case-insensitive A/C/G/T, other bytes
+   to A. Fixed UA equals projected reference; include ALL UA outgoing changes
+   and report that subtotal separately. For each active site, bottom-up subtree
+   optimum masks contain bases supported by the maximum number of child optimum
+   masks; local cost is degree minus maximum support. This is a hard-polytomy
+   recurrence, not a binary fold. Top-down chooses the parent base WHEN IT IS IN
+   THE UNCONSTRAINED SUBTREE-OPTIMUM MASK; otherwise lowest A<C<G<T in that mask.
+   This larch-style tie policy does NOT prefer parent merely because a state
+   outside that mask can tie the edge-inclusive conditional optimum. Independently
+   prove total score is globally minimal with fixed UA despite this tie choice.
+3. Discover sorted unique sites from ALL source mutation positions, including
+   ancestral-only/no-op/overwritten records. Use checked bitmap/list and iterative
+   tiled passes, not an N-by-total-sites ancestry matrix. Default tile16,
+   max_active_sites1,000,000, max_node_site_work1,000,000,000 (checked ONE-PASS
+   N*active_sites bound); enforce caller limits before DP. Report actual two-pass
+   cells/tiles and separate verification work: tiles bound memory, not CPU.
+   First pass counts exact per-edge/total changes, then exact graph planning;
+   second pass emits sorted canonical mutations. Each record has actual parent,
+   projected reference with has_reference=true, ONE child allele and empty
+   chromosome. Old mutation metadata/alternatives are not archival Fitch output.
+   Clear stale Newick. Use ordinary finalize_graph to reconstruct owned genomes;
+   no new seeded adoption/trust path. Source score counts actual endpoint-genome
+   differences, not old record count. Check all size/count/score overflow.
+4. Exact post-Fitch verification checks full semantics, all geometry/payload/
+   provenance/weight bits, every leaf, fixed UA, canonical endpoint mutations,
+   deterministic ancestral assignments and minimum score. It must reject extra
+   sparse sites as well as wrong values at active sites. Sampling's source-
+   embedding verifier belongs BEFORE reassignment, not after changed ancestors.
+   Independent tests and standalone actual-byte verifier use four-state Sankoff
+   DP/exhaustive tiny enumeration, not the production kernel. Pin hard A,A,C,C
+   polytomy cost2, all-C leaves with reference-A UA cost1, tie-policy distinction,
+   reversions, reference projection, constant/transient sites, deep unary/high
+   degree, long/binary/alias labels and real node/edge permutations. Cover all32
+   source/output pool/genome/collision crossings, actual lifetimes/stable addresses,
+   corruption and exact/short budget/work-limit failures with cleanup/retry.
+5. Add actual planned libogi pool/frame-domain/task-scope independent jobs,
+   using finite checked borrowed roots and private fresh output budgets/stores.
+   Each job borrows its initialized immutable owner; different/repeated sources
+   are supported. Deduplicate source graph geometry and source/controller budget
+   charges separately. Reject output/budget aliases, overflow and unsafe plans.
+   Admission is unique source/controller current + private LIMITS + charged
+   aligned roots/headers, not actual allocation. Report actual retained live
+   sums, conservative SUM-of-budget-peak envelope (not observed simultaneous
+   high-water), scratch/backing/index/VA/copies/queue/frame/stack/control.
+   Both worker counts run reassignment AND exact verification/full validation.
+   Deterministic logical-ID errors/partial success, phase-boundary cancellation,
+   drain/join before pool stop/root/frame destruction, and no shared non-atomic
+   budgets/metrics. Test real budget admission, failures and cancellation races.
+6. Separate `--fitch TREE...` CLI mode (one logical ID per input slot), with
+   --fitch-workers/job-bytes/tile-sites/max-active-sites/max-node-site-work and
+   exclusive save prefix. No inline DAG resampling or new RNG in this slice.
+   Input loading/owner initialization are serial and separately timed; all inputs
+   and four outputs stay alive through join/reduction at BOTH worker counts.
+   Export `PREFIX.fitch-ID.pb` plus `.map`: magic OGiFMAP is spelled `OGIFMAP1`
+   (eight bytes), then LE u64 logicalID, sourceN, sourceE, outputN, outputE,
+   followed by output-runtime-order node and edge source-runtime IDs. Current
+   identity-order mapping is explicit and MUST be checked, not inferred from
+   archival source_id. Native files remain scientific projections, not metadata
+   archives; direct C++ tests check payloads absent from native projection.
+   Preserve all old load/merge/SPR/sampling modes/fields. Report source load/
+   exact preparation, discovery/count/emission/finalization/verification, batch
+   and whole cost; parallel per-job duration sums are not disjoint wall terms.
+   Optional requested exports are in total; timed recipes disable exports.
+7. Pass fresh campaign14 Release/reference, Debug, no-zlib, ASan, fail-fast
+   UBSan and TSan profiles, retaining all older tests and strict default libc/
+   optional C-zlib closure, no hosted C++ runtime. Bound the first evaluation
+   to tied256 and real9,984 trees from campaign13
+   `proof-tied-256-corrected/chain-shared-workers-1.sample-{0,1,2,3}.pb` and
+   `proof-10k/chain-shared-workers-1.sample-{0,1,2,3}.pb`. Bind actual inputs and
+   their maps to complete campaign13 manifests and upstream DAG proof lineage;
+   do not regenerate SPR/sampling data. Both storage/genome modes, workers1/4,
+   FOUR distinct input trees per invocation. Fixed tile16 and work/site defaults,
+   4 GiB aggregate/512 MiB private caps, 64 GiB process address cap (eight CDRA
+   graph arenas can reserve32 GiB). One warmup/config, three alternating worker-
+   order rounds:16 configurations,16 warmups,48 measurements. No old Fitch
+   baseline exists. Record truthful CPU/RSS/copy/storage/serial-prep tradeoffs,
+   negative controls and limitations without requiring a speedup.
+8. Use fresh `build-campaign14*`, `build/workloads/campaign14/proof-{tied-256,10k}`
+   and `results/campaign14-fitch-{tied-256,10k}.tsv` families with manifests/raw/
+   failures and frozen source/compiler/build/binary/input identities. Prepare
+   four actual native/map outputs/config:64 proof pairs, all independently
+   verified BEFORE any timing, including actual P1/P4 byte equality. Full
+   independent Sankoff/science checks inspect every output node genome, leaf,
+   canonical mutation, topology/clade/weight/sample/provenance from actual
+   source/native/map bytes. Timed jobs retain exact in-memory verification and
+   deterministic work signatures. Serialize builds/acquisitions, no competing
+   timing/heavy audits; poll same handles, never restart on observation timeout.
+   A DIFFERENT final agent audits EVERY raw/TSV/order/resource/identity and all64
+   actual-byte proofs AFTER all timing. Retain failures, not only final PASS.
+
+Root owns public header, CMake/CLI dispatch, profiles/integration/docs. Disjoint
+owners implement src/fitch.cpp, src/fitch_batch.cpp + tools/fitch_cli.*, and new
+tests/verifier/harness; final auditor is not an author/acquirer. Finish with honest
+README/PLAN/RESULTS, coherent commits and clean trees. Identify genuinely reusable
+budget/admission patterns for later libogi promotion, not duplicated primitives.
+Full588,825-leaf Fitch is explicitly NOT a first-slice acceptance requirement.
+Intra-tree/site parallelism, partitioned merge/validation, scored SPR loop,
+anchored fragments and private outer-index diagnostics remain later frontiers.
+Exclude DAG-optimal DP, global-uniform/optimal sampling, weighted/ambiguity-aware
+search, shared-owner mutation, lock-free shared CDRA, allocator replacement/GC,
+dagbin/out-of-core/Bloom and release/production work. Setup alone is not completion.
 
 ## 4. Introduce an appendable block-based dagbin
 
