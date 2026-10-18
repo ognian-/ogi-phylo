@@ -11,6 +11,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from generate_workloads import integer, message, varint
+from benchmark_sampling import check_virtual_reservations
 
 PARENTS = (0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 5)
 CHILDREN = (1, 2, 6, 7, 8, 3, 4, 8, 6, 7, 5, 6, 7)
@@ -260,6 +261,22 @@ class SamplingCampaign(unittest.TestCase):
                 process = subprocess.run([str(OPTIONS.ogi), "--format", "native", *extra, str(native)],
                                          capture_output=True, text=True, timeout=30)
                 self.assertNotEqual(process.returncode, 0, extra)
+
+
+class SamplingHarness(unittest.TestCase):
+    def test_virtual_reservations_include_planned_queue(self):
+        recipe = {"count": 4}
+        for queue_bytes in (16384, 32768):
+            queue = {"sampling_queue_capacity": str(queue_bytes), "sampling_queue_bytes": str(queue_bytes)}
+            for storage, graph_bytes in (("chain", 0), ("cdra", 20 << 30)):
+                good = queue | {"virtual_arena_bytes": str(graph_bytes + queue_bytes)}
+                check_virtual_reservations(good, {"storage": storage}, recipe)
+                # Reject the original mistaken accounting and omitted graph
+                # arenas independently; retain exact graph-arena expectations.
+                for wrong in (graph_bytes, graph_bytes + queue_bytes + 1,
+                              graph_bytes + queue_bytes - (4 << 30)):
+                    with self.assertRaises(ValueError):
+                        check_virtual_reservations(queue | {"virtual_arena_bytes": str(wrong)}, {"storage": storage}, recipe)
 
 
 if __name__ == "__main__":

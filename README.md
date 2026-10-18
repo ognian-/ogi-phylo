@@ -422,7 +422,10 @@ a conservative peak envelope, NOT observed simultaneous high-water. Queue
 capacity/bytes are work-ring BYTES, not slots. Planned/reserved/metadata totals
 include transient executor roots; they are not retained-live measurements.
 CDRA reserves 4 GiB per graph pool, so source plus four outputs needs 20 GiB VA
-even when owned storage is much smaller.
+even when owned storage is much smaller. `virtual_arena_bytes` also includes
+the executor planner's virtual queue bytes (reported by `sampling_queue_bytes`),
+including in chain mode. This is planned address-span accounting, not a
+graph-arena-only total, a process-wide VA measurement or another mapping.
 
 Accepted tasks are joined before stopping the pool or releasing frame/root
 storage. Logical job failures do not cancel independent siblings; successes

@@ -35,6 +35,19 @@ def work_signature(values, start, count):
             for i in range(start, start + count) for field in WORK_FIELDS}
 
 
+def check_virtual_reservations(values, config, recipe):
+    # libogi queue::requirements reports virtual_bytes == backing_bytes for
+    # its borrowed work-ring span. thread_pool::requirements composes that
+    # field; the batch adds it to the source/output CDRA graph arenas. It is
+    # therefore present for chain graphs too, and is not another CDRA arena.
+    queue_bytes = int(values["sampling_queue_bytes"])
+    if queue_bytes <= 0 or int(values["sampling_queue_capacity"]) != queue_bytes:
+        raise ValueError("executor queue byte capacity/backing differs")
+    graph_arenas = (recipe["count"] + 1) * (4 << 30) if config["storage"] == "cdra" else 0
+    if int(values["virtual_arena_bytes"]) != graph_arenas + queue_bytes:
+        raise ValueError("source/output graph arenas plus executor queue virtual span differ")
+
+
 def check_sampling(values, config, recipe):
     if values["operation"] != "sampling":
         raise ValueError("child did not execute sampling")
@@ -71,9 +84,7 @@ def check_sampling(values, config, recipe):
         raise ValueError("aggregate actual owned live sum is inconsistent")
     if private_peaks > int(values["owned_peak_upper_bound_bytes"]):
         raise ValueError("conservative peak envelope omits private peaks")
-    expected_va = (recipe["count"] + 1) * (4 << 30) if config["storage"] == "cdra" else 0
-    if int(values["virtual_arena_bytes"]) != expected_va:
-        raise ValueError("source/output virtual arena reservation differs")
+    check_virtual_reservations(values, config, recipe)
     for key, value in values.items():
         if key.endswith("_seconds"):
             seconds = float(value)
@@ -219,6 +230,8 @@ def main():
                     "with every node genome, edge/clade/mutation/sample; every timed ID executes in-memory exact embedding and full semantic validation",
                 "lifetime_policy": "all four outputs retained through join/reduction for every worker count",
                 "peak_policy": "owned live is an actual sum; SUM of private budget peaks is a conservative envelope, not observed simultaneous high-water",
+                "virtual_bytes_policy": "source/output CDRA arenas (4 GiB per graph) plus the executor planner's borrowed queue virtual span; "
+                    "queue span equals sampling_queue_bytes, including for chain graphs",
                 "copy_policy": "initial sampler copies full source strings/sample/annotation tables per output",
                 "rss_policy": "existing native helper fork/exec wait4; Python driver RSS history excluded",
                 "address_cap_policy": "temporary parent soft RLIMIT_AS inherited across helper and child; restored after each existing measure call",
