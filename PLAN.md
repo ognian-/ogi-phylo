@@ -51,6 +51,10 @@ Canonicalization is the largest shared-mode phase, with projection close behind;
 rank construction is mainly one-time. Mixed timing/control regressions remain.
 The next bounded implementation candidate is merge-owned canonical leaf-recipe
 reuse on later additions, explicitly accounting for added per-sample storage.
+The eleventh campaign is active from `afba44c`: implement and evaluate that
+bounded reuse, preserving mutation-derived validation and exact multiplicities.
+Keep or reject the candidate from the measured time/storage tradeoff, not an
+assumed speedup or a new host-qualification gate.
 
 Date: 2026-10-18.
 
@@ -1122,36 +1126,123 @@ See the tenth campaign in RESULTS.md for complete proofs, instrumentation
 overhead, control regressions and identities. No batch-ingestion optimization
 or validation shortcut was implemented.
 
-### Recommended next campaign: merge-owned canonical leaf-recipe reuse
+### Active campaign11: merge-owned canonical leaf-recipe reuse
 
-Implement one bounded hypothesis inside the largest measured bundle, rather
-than claim its leaf substage is already measured dominant. Later complete
-inputs revisit the same sample identities and mutation-derived canonical
-genomes. Retain each sample's successfully constructed canonical leaf-node ID
-in its private merge-owned sample record; reuse that node's existing leaf set
-and partition during later bottom-up leaf visits. Keep the initial construction
-as fallback. Preserve duplicate/source occurrence updates at their existing
-publication point, with no additional per-input vector or per-leaf clocks.
+Start from frozen `afba44c69c0041c96517e01a602944ac489d7d31`. Campaign10 finds
+canonicalization the largest shared-mode ingestion bundle (4.116 / 4.361 s
+full), with projection close behind (3.785 / 3.865 s). It does NOT establish
+that leaf construction dominates that bundle. Implement one small hypothesis
+and measure it; do not extend this into another strategy search or framework.
+Preserve all previous source/binary/input/result/proof epochs and leave libogi
+and both reference checkouts unchanged.
 
-Keep BOTH mutation reconstruction paths, nonfirst exact comparisons, sample
-text/genome registration, universe/rank compatibility, ALL internal clade/set/
-partition checks, edges/cycles and failure poisoning. A cached owner record is
-not authority for arbitrary source handles or changed payloads. Test generated
-and explicit names, repeated identities, collisions, differing topologies,
-changed genomes/universes, partial failures and old-output/stable-record
-lifetimes. Add only minimal hit/fallback work counts.
+1. Add one private owner-local canonical leaf-node ID to `sample_record`, with
+   `merge_no_id` meaning not constructed. Have existing exact sample registration
+   return its record ID after preserving the text/genome check and insertion
+   behavior. Temporarily carry this ID in existing `local_node.canonical` until
+   bottom-up processing; do not enlarge the per-input array or add a map/vector.
+   On a missing recipe, run the original singleton/leaf-set/partition/node
+   construction and publish the cached ID ONLY after successful node interning.
+   On an available recipe, reuse that owner's canonical node and leaf-set/
+   partition identities, avoiding the repeated leaf lookup work. Preserve node
+   `source_count` and `duplicate_nodes` updates exactly once at their original
+   bottom-up publication point, not during sample registration. Availability is
+   the only reuse gate: a valid first input with aliased identical sample/genome
+   leaves may reuse a recipe constructed earlier in the same call. No policy
+   knob, trust flag, extra prepass, per-leaf clock or source-handle adoption.
+2. Keep BOTH mutation reconstruction paths, all nonfirst exact comparisons,
+   sample text/genome conflict checks, lexical ranks/universe compatibility,
+   internal leaf-set/clade/partition/disjointness work, edge weights/interning,
+   cycles and existing failure/publication behavior. Do not add stronger biology
+   checks, rollback or poisoned-owner retry. Source handles, including valid but
+   stale handles and `finalized=true`, are not authority. Keep all campaign10
+   phase/work scopes. Add only two saturating SUM counters through the existing
+   common reporter: `merge_add_leaf_reuse_hits` and
+   `merge_add_leaf_reuse_fallbacks` (public metric members omit `merge_`). Count
+   actual reached leaf branches: hit when an available recipe is selected,
+   fallback before normal construction can fail. Their sum equals reached leaf
+   visits, not advertised leaves or sample work after partial failure. Load
+   emits no ingestion family; an uncalled SPR merger has zero counts. Baseline
+   lacks ONLY these two new fields; keep their cells blank. Its prior 37
+   ingestion fields exist and support direct paired phase/work comparisons.
+3. Add independent C++ regressions in `tests/test_merge_leaf_reuse.cpp`, retaining
+   all existing suites. Cross 32 source/owner mode/pool/collision configurations
+   on tiny tree/DAG fixtures with independent science and occurrence oracles.
+   Check unique first-add fallbacks, subsequent hits, generated/explicit names,
+   repeat/add-order/different-topology equality, exact weights/multiplicities,
+   stable records and independent outputs after source/owner destruction. A
+   valid aliased first input must show fallback then hit, with source counts
+   matching ordinary interning. Warm-cache changed mutations with OLD VALID
+   source handles must still reject sample conflicts BEFORE reuse; inconsistent
+   alternatives and changed universes must also reject before reuse. Exercise
+   internal unequal/overlapping clades and canonical cycles AFTER cached leaves
+   are consumed. Preserve partial occurrence updates and failure poisoning;
+   later rejected calls do no leaf work. Check scratch cleanup, current-geometry
+   exact/short-budget admission and fresh-owner retry; no fault-injection API.
+   Extend the shared ordinary/SPR Python checks for hit/fallback arithmetic,
+   zero/no-family controls and genuinely missing old-program fields.
+4. Pass Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and relevant
+   TSan, preserving strict default no-hosted-C++ runtime and optional C-zlib.
+   Account explicitly for the 16-to-24-byte sample record. Full 588,825 adds
+   4,710,600 B LIVE logical payload; its 576 chunks add 4,718,592 B chain chunk
+   payload, and CDRA rounding may add 9,437,184 B backing before other charges.
+   Measure actual retained/planned/reserved/metadata/index/VA/owned/scratch,
+   allocations, copies and RSS; do NOT promise unchanged memory or prior-budget
+   admission. Keep scientific/RNG/occurrence counts and unaffected projection/
+   alternative/sample/rank/canonical-VISIT/internal-clade/edge/cycle/statistics
+   work unchanged. Explain any changed field: allow deliberate recipe storage
+   and genuinely avoided leaf lookup work, not unrelated changes. No new
+   per-input allocation, allocator policy, broad cache or rank algorithm.
+5. Use fresh `../ogi-phylo-baseline-campaign11` at `afba44c`, its
+   `build-campaign11`, current `build-campaign11` and fresh auxiliary profiles;
+   never overwrite older builds. Freeze measured source/compiler/binary epochs
+   before acquisition. Repeat the SAME three campaign10 existing-harness
+   matrices, one worker, one warmup/configuration and three alternating rounds:
+   (a) `benchmark_frontier.py` merge/final-only on existing campaign6
+   `tied-256-{a,b}.pb`, both pools/modes, actual-larch2 equality, no snapshot-each
+   or timed reference; normal 512 MiB budget/address space;
+   (b) merged real9,984, both pools/modes, seed1979, 32 moves, cadence/check16;
+   (c) full20B ALL 588,825 samples, both pools/shared, seed1979, 16 moves,
+   cadence/check8, final 772,948 nodes/799,262 edges. SPR retains campaign4
+   verified conversions, 1,000 attempts/move, 8 GiB owned/32 GiB address caps.
+   Total 60 observations/20 warmups; no new dataset, framework, parameter sweep
+   or SPR-only matrix.
+   Successful unique-sample inputs predict hits/fallbacks: tied256 256/256,
+   real10k 19,968/9,984, full 1,177,650/588,825. Their first additions have zero hits
+   but pay recipe storage: retain that negative control via existing initial
+   merge spans, which include initialization and OVERLAP add time rather than
+   being a disjoint term or strict subset. Do not generalize zero first-add
+   hits to valid aliased inputs. Serialize builds and all acquisitions; no
+   timing beside builds, other timing or heavy audits. Never restart because
+   a tool observation expires; poll the same running process.
+6. Retain fresh exclusive `results/campaign11-{tied-256,spr-10k,spr-20b}.tsv`
+   families, adjacent manifests/raw/failures and
+   `build/workloads/campaign11/proof-{10k,20b}`. Require eight exact canonical
+   controls plus actual-larch equality; twelve SPR configurations, six fresh
+   inventories, 24 complete independent variant replays, 36 byte-compared native
+   exports/twelve logs and bounded real10k actual-larch merged equality. Keep
+   every full sample and the existing 16 explicit SPR signatures in proof,
+   warmup and measured attempts. No giant full dump/larch claim or count/digest
+   substitute. After ALL timing ends, a different agent audits EVERY raw/TSV
+   row/order/signature, counter/phase and allowed storage/work delta, actual
+   identities and retained proof bytes. The frontier harness drops its dumps:
+   regenerate/retain all eight bounded control dumps and an actual-larch dump
+   in fresh ignored post-timing audit storage and compare actual bytes/science.
 
-Full20B offers 1,177,650 later leaf visits, real10k 19,968, and tied256 256;
-these are opportunities, not promised savings. An additional eight-byte sample
-field costs 4,710,600 B logical payload at full scale, plus actual table/chunk
-rounding and budget charge; CDRA's 16-to-24-byte record growth may double its
-chunk backing. Measure first-add overhead, peak/retained/reserved memory and
-budget admission, not just later-hit speed. Retain exact multiplicities and
-independent science in the same three matrices against a frozen campaign10
-baseline, with all build profiles and full proof coverage. Keep negative and
-small controls. This follow-up is recommended, NOT implemented or active here;
-genome batching, rank policy, concurrency and broader storage/production work
-remain separate.
+Root owns headers/shared reporter, baseline/profiles, coordination and docs;
+delegate ONLY `src/merge.cpp`, the independent new C++ test, and Python tests/
+acquisition to separate agents, then use a separate final auditor. Agree names
+and ownership before edits; serialize builds/measurements. Complete after
+the full evaluation, explicit retain/reject decision, README/PLAN/RESULTS,
+coherent commits and clean trees. Report canonical/add/whole and initial-add
+costs, actual cache charge/admission tradeoffs and all negative controls. Do
+not require a percentage win or qualified host. If the small candidate is not
+worth retaining, preserve its measured source/binaries/evidence and restore
+the simple path with a new scoped commit; do not hide the result or run an
+unbounded tuning loop. Leaf-substage dominance is a hypothesis, not acceptance.
+No genome batching, generic ingestion cache, rank-policy/sort changes, mutation
+staging, SPR/scoring changes, concurrency/sharding, allocator replacement/GC,
+dagbin/out-of-core/Bloom storage, upstreaming or release/production work.
 
 Whole-input merging initially requires identical complete sample universes.
 The reference's differing-universe union can emit unequal leaf sets in root
