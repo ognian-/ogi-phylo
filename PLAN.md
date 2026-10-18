@@ -64,6 +64,10 @@ as scratch. Full rank medians improve 22–25%, ingestion 3.3–3.9% and whole t
 observations. Small/control whole-time regressions remain explicit. Its original
 index-attribution recommendation is superseded by the current feature/parallelism
 direction below; the measured implementation and evidence are unchanged.
+Campaign13 is active from `5d0ebd26dc9299bc2047856dc238ca699efaf38f`:
+deterministic DAG tree sampling and explicitly planned parallel extraction/
+exact-validation batches. Index diagnostics remain a useful next measurement
+campaign, not a prerequisite or an abandoned direction.
 
 Date: 2026-10-18.
 
@@ -1499,6 +1503,130 @@ Compare the same graph operations and payloads with chain and CDRA storage.
 Retain both when their useful workload ranges differ. Watch per-arena limits
 and metadata costs; use global 64-bit IDs with bounded shards rather than
 assuming a default allocator arena can hold every dataset.
+
+### Active campaign13: deterministic tree sampling and planned parallel batches
+
+Start from `5d0ebd26dc9299bc2047856dc238ca699efaf38f`. Deliver the first new graph
+workload, not all remaining optimizer/parallel features at once. Follow the
+complete acceptance record below; setup alone is not completion. Preserve all
+older source, builds, fixtures, results and proofs and unchanged libogi/larch
+checkouts. No hosted STL, new general framework or production/host gate.
+
+1. Add an immutable `tree_sampler` initialized against a frozen finalized graph,
+   with exact source semantic validation ONCE before worker publication.
+   `sample(seed, logical_sample_id, fresh_output, options, metrics, error)` and
+   `verify(candidate, options, error, metrics)` have caller-local observations.
+   Choose one alternative for each reached source clade, including UA choices,
+   with a documented unbiased bounded RNG and seed/ID-derived stream. This is
+   locally uniform per clade, NOT uniform over represented trees or weighted/
+   optimal sampling. For a fixed source graph, seeds/IDs determine identical
+   selections/bytes across worker counts/order. Do not promise invariance under
+   arbitrary source runtime-ID or alternative reordering.
+2. Plan selected node/edge/mutation/allele capacities with checked arithmetic
+   before constructing output. Use iterative traversal and defensive duplicate-
+   node checks; support multifurcations, shared descendants, aliases, singleton,
+   unary and nonzero-UA inputs without inventing identities. Preserve reference,
+   node/sample/annotation payloads, selected edge clades/weight bits and every
+   selected mutation/allele field/order. Copying the complete source text/sample/
+   annotation tables initially is allowed and must be reported; clear stale
+   Newick. Node/edge source_id records source RUNTIME IDs after signed-range
+   checks. Outputs own all storage and outlive source/sampler/executor; their
+   private budgets must outlive them. Failure leaves an unpublished destination
+   safe to destroy, source reusable, and fresh-output retry possible.
+   Reuse existing private shared-genome transfer/seeded finalization only with
+   direct imports of EVERY destination node into one bound session. Other modes
+   use normal reconstruction; no new public trust bypass or fallback strategy.
+3. Exact verification independently checks a connected tree, one source edge
+   per reached clade, all source runtime leaves exactly once, provenance and
+   endpoints, reference/text/sample/annotation payloads, mutation/weight bits and
+   every node genome across stores. Run full semantic validation too. A digest,
+   leaf count or all-leaf-genome match alone does not prove embedding. Source
+   queries must not mutate graph/genome metrics or lazy indexes: existing table
+   construction flushes chain indexes; confirm/freeze this before dispatch.
+4. Add bounded independent-job batches using actual planned libogi thread pool,
+   frame domain and task scope, linking its executor component. Use borrowed,
+   charged/aligned roots, bounded queues/frame classes/stacks and no hosted frame
+   fallback. Each job has an exclusive fresh graph, distinct stable memory_budget,
+   error/status and metrics; never share the non-atomic application budget among
+   active jobs. Check aggregate admission using unique live source/control bytes
+   plus all private job limits and planned control roots, including headers/
+   alignment. Reservations are not actual allocations. Report actual aggregate
+   live sums and conservative SUM-of-private-peaks envelope as DISTINCT scopes;
+   do not label that envelope an observed simultaneous high-water. Include VA,
+   backing, indexes, copies, queues, frames, stacks and scratch. Drain/join scope
+   before stopping pool/freeing roots; keep task owners/inputs alive through
+   final frame destruction. Cancellation is at safe phase boundaries, not a
+   promise to interrupt synchronous validation. Publish per-job outcomes in
+   logical-ID order, retaining independently successful outputs under documented
+   partial-failure semantics; no failed output is published as valid.
+5. Add CLI sampling mode (one input, separate sample-worker control from native
+   decoder workers), seed/start/count, explicit private/aggregate budget and
+   optional exclusive native/provenance-map export. Keep old load/merge/SPR CLI
+   behavior and all 47 ingestion fields unchanged. Both worker counts execute
+   sampling plus exact verification/validation. Report source preparation,
+   executor planning, per-job extraction/verification and whole time separately;
+   parallel per-job SUM durations are NOT disjoint wall-time components. Native
+   save remains a scientific projection and loses original IDs/annotations;
+   retain checked per-node/per-edge provenance maps for independent export
+   embedding verification. Proof/export I/O is outside timed sampling recipes;
+   ordinary requested CLI exports remain inside its reported total.
+6. Independent C++/Python tests enumerate a tiny unequal-completion alternative
+   DAG to pin local-choice policy without statistical fairness gates. Cover
+   exact tree embeddings, mutation/state/weight semantics, all pool/genome-mode
+   crossings, collisions, aliases, shared descendants, unary/polytomy/UA choices,
+   binary/long labels, actual source permutations and rejected corrupt output
+   provenance/payload/genomes. Pin seed/ID repeatability and byte identity at
+   1/2/4 workers, no source writes, independent lifetimes and stable addresses.
+   Test invalid/overflow/short admission, root/frame capacity, partial job
+   failure, cancellation/join/cleanup and fresh retry with real budgets/libogi
+   admission facilities, not a new application fault API. Retain every older
+   suite. Pass Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan
+   (repeated real multiworker cases), plus strict default libc/optional C-zlib
+   closure. The old baseline lacks sampling; do not fabricate baseline timings.
+7. Freeze fresh campaign13 source/compiler/binaries/inputs and use existing
+   measurement/identity infrastructure with a focused sampling harness. Recipes
+   use native decoder workers1, seed1979, logical IDs0..3 (FOUR outputs), sample
+   workers1 and4. Bounded inputs are existing campaign6 `tied-256-a.pb` and
+   campaign12 `proof-10k/current-seed-1979-chain-shared.merged.pb`, both pools and
+   copied/shared: eight configurations per input. Full input is campaign12
+   `proof-20b/current-seed-1979-chain-shared.merged.pb`, ALL588825 samples, both
+   pools/shared: four configurations. Verify retained input identities and
+   matching source-export science first; do not regenerate SPR datasets.
+   Bounded caps: 4 GiB aggregate, 512 MiB/job; full: 16 GiB aggregate, 2 GiB/job;
+   64 GiB process address cap for both. These are caps, not allocated bytes.
+   CDRA reserves 4 GiB per storage_pool; source plus four outputs can reserve
+   20 GiB, so previous pipeline caps cannot be assumed valid. One warmup/config
+   and three alternating worker-order rounds give 60 measured/20 warmups over
+   20 configurations. Keep all outputs alive until batch join/reduction in BOTH
+   worker cases, so work/selection/lifetime recipes are equal. Fresh paths only;
+   serialize builds/acquisitions, no competing timing/heavy audits, and poll the
+   same job rather than restarting on an observation timeout.
+8. Retain `results/campaign13-sampling-{tied-256,10k,20b}.tsv` families with
+   manifests/raw/failures plus fresh `build/workloads/campaign13` proof storage.
+   Pre-timing exact controls retain FOUR native outputs/maps per configuration:
+   80 output/map pairs total, including all16 full outputs. Independently parse
+   actual native bytes/maps and compare every node genome/edge/clade/sample and
+   source embedding, not only recorded hashes. Compare 1/4-worker exports byte
+   for byte, retained source provenance maps and deterministic work; measured/
+   warm attempts perform complete in-memory exact checks and retain per-ID
+   signatures/metrics. A different final agent audits EVERY raw/TSV row, order,
+   budget arithmetic, source/build/input/artifact identity and actual proof bytes
+   AFTER all timing. Report prep/batch/whole scaling, RSS/owned/conservative peak/
+   VA/copy/worker costs and tiny/negative scaling honestly; no win threshold.
+
+Root owns agreed public headers, CMake/CLI dispatch coordination, profiles,
+integration/docs. Delegate sampler source, parallel batch/CLI source and
+independent tests/evidence to disjoint owners; agree interfaces before edits.
+Final audit is not by an implementation/acquisition author. Complete only after
+full evaluation, honest retention/limitations, README/PLAN/RESULTS, coherent
+commits and clean trees. Identify reusable runtime pieces for later libogi
+upstreaming; do not duplicate existing primitives or require premature promotion.
+Private outer merge-index probes/growth diagnostics remain a useful explicit
+follow-up campaign alongside further intra-graph validation/merge parallelism.
+Fitch/scoring, fragments and later SPR-loop stages remain next feature work.
+No shared-owner parallel merge, shared lock-free CDRA, UShER parallelization,
+index redesign, allocator replacement/GC, dagbin/out-of-core/Bloom storage,
+global-uniform sampling/counting or release/production work in campaign13.
 
 ## 4. Introduce an appendable block-based dagbin
 
