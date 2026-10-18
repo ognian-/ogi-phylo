@@ -20,12 +20,34 @@ struct merge_edge {
   float weight{};
   uint64_t source_count{};
 };
+// Attempted work in one ingestion projection path. A record/value counts when
+// examined, including the item that fails validation. Shared updates and copied
+// materialize/builds count actual calls, not mutation records or new genomes.
+// Empty edges inherit without an update or copied batch. All fields are SUM.
+struct merge_add_projection_work {
+  uint64_t edges{}, mutation_records{}, allele_values{}, shared_updates{};
+  uint64_t copied_materializations{}, copied_builds{};
+};
 struct merge_metrics {
   uint64_t graphs_added{}, source_nodes{}, source_edges{};
   uint64_t duplicate_nodes{}, duplicate_edges{};
   uint64_t unique_strings{}, unique_genomes{}, unique_leaf_sets{}, unique_partitions{};
   uint64_t index_bytes{}, stored_genome_nodes{}, stored_genome_entries{}, sharing_hits{};
   uint64_t add_ns{}, snapshot_ns{};
+  // Attempted ingestion observations include rejected unusable-owner calls and
+  // failed partial work. Legacy add_ns keeps its existing success-only boundary;
+  // other legacy records/counters retain their existing partial-failure scopes.
+  uint64_t add_calls{}, add_successes{}, add_failures{}, add_attempt_ns{};
+  // Disjoint fixed phases fit inside attempted time (which includes cleanup).
+  uint64_t add_setup_ns{}, add_projection_ns{}, add_alternative_ns{}, add_samples_ns{}, add_ranks_ns{};
+  uint64_t add_canonical_ns{}, add_edges_ns{}, add_cycle_ns{}, add_statistics_ns{};
+  merge_add_projection_work add_projection_work{}, add_alternative_work{};
+  // All operation counters count actual entries/calls, including failures.
+  // The alternative pass scans ALL edges, even when actual checks are zero.
+  uint64_t add_alternative_scanned_edges{}, add_alternative_checks{}, add_genome_intern_attempts{};
+  uint64_t add_samples{}, add_generated_names{}, add_rank_builds{}, add_rank_reuses{};
+  uint64_t add_canonical_nodes{}, add_clade_edges{}, add_edge_intern_attempts{}, add_cycle_checks{};
+  uint64_t add_statistics_leaf_sets{};
   uint64_t planned_bytes{}, reserved_bytes{}, metadata_bytes{}, virtual_bytes{};
   uint64_t stored_leaf_set_nodes{}, stored_leaf_set_bytes{}, leaf_set_index_bytes{};
   uint64_t logical_leaf_memberships{}, leaf_union_calls{}, leaf_union_visits{}, leaf_sharing_hits{};

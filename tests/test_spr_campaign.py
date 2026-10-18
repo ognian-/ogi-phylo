@@ -18,7 +18,7 @@ from benchmark_spr import OUTPUT_SIGNATURE_KEYS, check_spr, emission_steps, file
 from compare_loaders import compare
 from generate_workloads import reference_sequence, write_native
 from test_conversion import mat_fixture
-from test_merge_campaign import dump, tree_count_and_validate
+from test_merge_campaign import assert_merge_add_metrics, dump, tree_count_and_validate
 
 
 def metrics(stdout):
@@ -81,6 +81,11 @@ class SprCampaign(unittest.TestCase):
         else:
             self.assertTrue(all(value == 0 for value in (*transfer.values(), *times.values(), *retained)))
         self.assert_working_snapshot_metrics(values, genomes, len(emission_steps(moves, every)))
+        additions = len(emission_steps(moves, every)) + 1 if merge else 0
+        assert_merge_add_metrics(self, values, additions, genomes)
+        self.assertEqual(values["merge_add_alternative_checks"], "0")
+        if merge:
+            self.assertEqual(int(values["merge_add_samples"]), additions * int(values["baseline_leaves"]))
         if not merge:
             self.assertEqual(values["merge_graphs_added"], "0")
             self.assertEqual(values["snapshot_calls"], "0")
@@ -178,6 +183,10 @@ class SprCampaign(unittest.TestCase):
                         snapshots.append(graph)
                     self.assertEqual(int(values["spr_snapshot_mutation_count_edges"]),
                                      sum(graph.original_edges for graph in snapshots))
+                    self.assertEqual(int(values["merge_add_alternative_scanned_edges"]),
+                                     int(values["baseline_edges"]) + sum(graph.original_edges for graph in snapshots))
+                    self.assertEqual(int(values["merge_add_canonical_nodes"]),
+                                     int(values["baseline_nodes"]) + sum(graph.original_nodes for graph in snapshots))
                     if genomes == "shared":
                         self.assertEqual(int(values["spr_snapshot_transfer_roots"]),
                                          sum(graph.original_nodes for graph in snapshots))
@@ -314,7 +323,8 @@ class SprCampaign(unittest.TestCase):
         current = self.directory / "current-metric-wrapper"
         altered = self.directory / "altered-export-wrapper"
         baseline = self.directory / "baseline-missing-new-phases"
-        missing_phases = ("spr_snapshot_genome_seconds", "spr_snapshot_transfer_seconds")
+        missing_phases = ("spr_snapshot_genome_seconds", "spr_snapshot_transfer_seconds",
+                          "merge_add_projection_seconds", "merge_add_alternative_checks")
         baseline.write_text("#!/usr/bin/env python3\nimport subprocess\nimport sys\n"
             f"process = subprocess.run([{str(OPTIONS.ogi)!r}, *sys.argv[1:]], capture_output=True, text=True)\n"
             "sys.stderr.write(process.stderr)\n"

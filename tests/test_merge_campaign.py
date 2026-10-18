@@ -9,6 +9,7 @@ Small graph checks separately compute leaf sets and represented-tree counts.
 import argparse
 from collections import deque
 from io import BytesIO
+import math
 from pathlib import Path
 import struct
 import subprocess
@@ -19,6 +20,50 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from compare_loaders import Graph, compare
 from generate_workloads import integer, message, reference_sequence, text, varint, write_campaign_native
+
+
+def assert_merge_add_metrics(test, values, calls, genomes, source_nodes=None, source_edges=None):
+    """Check successful current-CLI observations, not invented baseline fields."""
+    phases = ("setup", "projection", "alternative", "samples", "ranks", "canonical", "edges", "cycle", "statistics")
+    times = {phase: float(values[f"merge_add_{phase}_seconds"]) for phase in (*phases, "attempt")}
+    test.assertTrue(all(math.isfinite(value) and value >= 0 for value in times.values()))
+    test.assertLessEqual(sum(times[phase] for phase in phases), times["attempt"] + 1e-6)
+    fields = ("calls", "successes", "failures", "alternative_scanned_edges", "alternative_checks",
+              "genome_intern_attempts", "samples", "generated_names", "rank_builds", "rank_reuses",
+              "canonical_nodes", "clade_edges", "edge_intern_attempts", "cycle_checks", "statistics_leaf_sets")
+    paths = ("edges", "mutation_records", "allele_values", "shared_updates", "copied_materializations", "copied_builds")
+    counts = {field: int(values[f"merge_add_{field}"]) for field in fields}
+    work = {path: {field: int(values[f"merge_add_{path}_{field}"]) for field in paths}
+            for path in ("projection", "alternative")}
+    test.assertTrue(all(value >= 0 for value in (*counts.values(), *(v for p in work.values() for v in p.values()))))
+    test.assertEqual((counts["calls"], counts["successes"], counts["failures"]), (calls, calls, 0))
+    if not calls:
+        test.assertTrue(all(value == 0 for value in (*times.values(), *counts.values(),
+                            *(v for p in work.values() for v in p.values()))))
+        return
+    test.assertEqual(counts["alternative_checks"], work["alternative"]["edges"])
+    test.assertEqual(counts["alternative_scanned_edges"], sum(path["edges"] for path in work.values()))
+    test.assertEqual(counts["genome_intern_attempts"], work["projection"]["edges"])
+    test.assertEqual(counts["canonical_nodes"], work["projection"]["edges"] + calls)
+    test.assertEqual(counts["clade_edges"], counts["alternative_scanned_edges"])
+    test.assertEqual(counts["edge_intern_attempts"], counts["alternative_scanned_edges"])
+    test.assertEqual((counts["rank_builds"], counts["rank_reuses"], counts["cycle_checks"]), (1, calls - 1, calls))
+    test.assertGreaterEqual(counts["samples"], calls)
+    test.assertLessEqual(counts["generated_names"], counts["samples"])
+    test.assertGreaterEqual(counts["statistics_leaf_sets"], calls)
+    if source_nodes is not None:
+        test.assertEqual(counts["canonical_nodes"], source_nodes)
+    if source_edges is not None:
+        test.assertEqual(counts["alternative_scanned_edges"], source_edges)
+    for path in work.values():
+        if genomes == "shared":
+            test.assertEqual(path["shared_updates"], path["mutation_records"])
+            test.assertEqual((path["copied_materializations"], path["copied_builds"]), (0, 0))
+        else:
+            test.assertEqual(path["shared_updates"], 0)
+            test.assertEqual(path["copied_materializations"], path["copied_builds"])
+            test.assertLessEqual(path["copied_builds"], min(path["edges"], path["mutation_records"]))
+            test.assertEqual(path["copied_builds"] == 0, path["mutation_records"] == 0)
 
 
 def tree_count_and_validate(graph):
@@ -126,11 +171,48 @@ class MergeCampaign(unittest.TestCase):
         for backend in ("chain", "cdra"):
             for genomes in ("copied", "shared"):
                 with self.subTest(backend=backend, genomes=genomes, inputs=inputs):
-                    candidate, _ = dump(OPTIONS.ogi, inputs,
+                    candidate, report = dump(OPTIONS.ogi, inputs,
                         extra=("--storage", backend, "--genomes", genomes, "--validate"), **kwargs)
                     compare(candidate, oracle)
                     self.assertEqual(tree_count_and_validate(candidate), count)
+                    if kwargs.get("merge", True):
+                        assert_merge_add_metrics(self, report, len(inputs), genomes,
+                            int(report["source_nodes"]), int(report["source_edges"]))
+                    else:
+                        self.assertFalse(any(key.startswith("merge_add_") for key in report))
         return oracle
+
+    def test_ingestion_tree_dag_and_copied_batch_scopes(self):
+        diamond = self.directory / "metric-diamond.pb"
+        diamond.write_bytes(convergent_fixture())
+        tree = self.inputs["repeated", 0]
+        for path, nodes, edges, records, alternatives, batches in (
+                (tree, 24, 23, 8, 0, 1), (diamond, 6, 7, 6, 2, 6)):
+            source, _ = dump(OPTIONS.larch2, [path], merge=False)
+            self.assertEqual((source.original_nodes, source.original_edges), (nodes, edges))
+            leaves = sum(label[0] == "leaf" for label in source.labels.values())
+            for backend in ("chain", "cdra"):
+                for genomes in ("copied", "shared"):
+                    with self.subTest(path=path, backend=backend, genomes=genomes):
+                        graph, report = dump(OPTIONS.ogi, [path, path],
+                            extra=("--storage", backend, "--genomes", genomes, "--validate"))
+                        compare(graph, source)
+                        assert_merge_add_metrics(self, report, 2, genomes, 2 * nodes, 2 * edges)
+                        self.assertEqual(int(report["merge_add_alternative_checks"]), 2 * alternatives)
+                        self.assertEqual(int(report["merge_add_samples"]), 2 * leaves)
+                        self.assertEqual(report["merge_add_generated_names"], "0")
+                        self.assertGreater(int(report["duplicate_nodes"]), 0)
+                        self.assertGreater(int(report["duplicate_edges"]), 0)
+                        self.assertEqual(int(report["merge_add_statistics_leaf_sets"]), 2 * int(report["unique_leaf_sets"]))
+                        for field in ("mutation_records", "allele_values"):
+                            self.assertEqual(sum(int(report[f"merge_add_{p}_{field}"]) for p in ("projection", "alternative")),
+                                             2 * records)
+                        if genomes == "copied":
+                            self.assertEqual(sum(int(report[f"merge_add_{p}_copied_builds"]) for p in ("projection", "alternative")),
+                                             2 * batches)
+                            if path == tree:
+                                self.assertNotEqual(report["merge_add_projection_copied_builds"],
+                                                    report["merge_add_projection_mutation_records"])
 
     def test_inherited_cumulative_recurrent_reversions_and_repeated_positions(self):
         path = self.inputs["inheritance", 0]

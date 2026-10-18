@@ -612,6 +612,59 @@ observes simultaneous remap/map payload; it excludes finalizer-owned scratch,
 which remains charged to global owned/scratch totals. Baselines without these
 fields have blank comparison cells, not invented zeroes or inferred phases.
 
+Merge ingestion has a shared `merge_add_*` report in ordinary merge and SPR.
+`calls/successes/failures/attempt_seconds` include failed work and unusable-owner
+rejections; attempted time includes temporary cleanup. The nine fixed phases
+are disjoint within attempted time, not subdivisions of an assumed genome-only
+bottleneck:
+
+| `merge_add_*_seconds` | Existing work timed |
+| --- | --- |
+| `setup` | Checks, reference handling, local/clade workspace |
+| `projection` | First-parent mutation projection and genome interning |
+| `alternative` | Scan every edge; reconstruct/check nonfirst incoming states |
+| `samples` | Names, text interning and sample registration |
+| `ranks` | First rank build or later compatibility reuse |
+| `canonical` | Coupled bottom-up leaf/clade/partition/node canonicalization |
+| `edges` | Universe check and canonical edge interning |
+| `cycle` | Existing acyclicity check, including its fast path |
+| `statistics` | Existing final summaries/publication |
+
+All new ingestion work fields are cumulative attempts, not retained storage.
+`projection_*` and `alternative_*` count actual entered `edges`,
+`mutation_records`, `allele_values`, `shared_updates`, `copied_materializations`
+and `copied_builds`. A malformed range counts its entered edge; a failing
+record/allele validation counts the examined item. Empty edges inherit without
+an update or copied batch. Copied builds occur per nonempty edge, not per
+mutation; multiple/zero alleles and repeated writes keep their existing meaning.
+`alternative_scanned_edges` counts the whole scan, while `alternative_checks`
+counts exact comparisons only after successful nonfirst reconstruction. Trees
+therefore have zero actual alternative checks, not necessarily zero phase time.
+`genome_intern_attempts` counts first-path calls after successful projection,
+excluding UA and alternative checks, not new canonical genomes.
+
+The remaining counters describe entered samples/generated names, rank builds/
+reuse, bottom-up nodes (including UA), clade-edge visits, edge-interner calls,
+cycle-check calls and retained leaf-set entries visited by statistics. On a
+successful complete add, first applications are N−1, nonfirst applications
+E−(N−1), and clade-edge visits E. Payload visits count each edge-referenced
+occurrence, including aliased input ranges, not unique table entries. Partial
+failure can separate attempted calls from completed work.
+
+Legacy `merge_seconds` still sums successful `add_ns` at its original boundary;
+other legacy partial counters/record occurrence counts/minimum weights retain
+their original behavior on failure. This adds no rollback: an entered failed
+add poisons its owner, older independent snapshots survive, and retry requires
+a fresh owner. The initial merge span includes initialization and first-add
+work, overlapping the aggregate rather than being another cost to add. Source
+node genome handles are not ingestion authority: mutations drive first-parent
+reconstruction, and nonfirst incoming states still receive exact checks even
+when `finalized=true`. No new trust flag or stronger biology policy is added.
+Old executables without the new family have blank paired cells, not invented
+zeroes. Ordinary load emits no ingestion family; SPR without merging emits
+zero ingestion work. Instrumentation overhead must be measured, not described
+as an algorithm speedup.
+
 `snapshot_key_plan_bytes` is maximum simultaneously live key-plan payload,
 including helper scratch and caller arrays, but excluding allocation headers.
 It is transient, not retained `index_bytes`; it is already covered by charged
