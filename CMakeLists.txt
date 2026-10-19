@@ -92,6 +92,9 @@ if(BUILD_TESTING)
     add_test(NAME "${name}" COMMAND "${name}")
     set_tests_properties("${name}" PROPERTIES TIMEOUT 60)
   endforeach()
+  # The expanded ownership/policy crossings are intentionally bounded, but
+  # instrumented builds need more than the ordinary native test's 60 seconds.
+  set_tests_properties(test_sampling_session test_sampling_view PROPERTIES TIMEOUT 180)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME test_exact_comparison COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_compare_loaders.py")
   add_test(NAME test_sampling_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_campaign.py"

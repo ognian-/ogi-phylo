@@ -253,6 +253,13 @@ Production/release, shared lock-free CDRA, universal chain replacement, mutable
 view algorithms/Fitch/SPR adapters, dagbin/out-of-core/Bloom, smarter search and
 source evolution remain deferred. No new audit system or workflow framework.
 
+Verification refinement: all five non-TSan profiles pass. The expanded native
+session/view fixtures exceed the existing 60-second per-test deadline under
+TSan without emitting a sanitizer report before timeout. Preserve that first
+full run and allow 180 seconds for these two bounded tests only, then rerun the
+complete TSan profile. This changes no native implementation or workload recipe;
+retain the five already-complete profiles and refresh CMake test metadata.
+
 ### Completed campaign21: persistent parallel sampling sessions
 
 The following scope was committed before implementation; the dependency
