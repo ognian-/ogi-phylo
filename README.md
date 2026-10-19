@@ -823,6 +823,17 @@ distinct from the legacy failure Boolean. Normal post-export private/session
 budget observations include all writer scratch and deltas; kernel journals
 remain pre-export snapshots.
 
+Campaign24 measures the SAME16 direct-view native/map pairs with P4 sampling
+and E1/E4 export on the enriched20B DAG. Whole medians are23.996→16.738s chain
+and32.009→20.282s CDRA; joined export medians11.351→4.989s and9.267→8.131s.
+Wide timing ranges and slow observations remain included; this is not a
+guaranteed speedup or allocator ranking. E4 adds one944B retained controller
+allocation, with unchanged graph-copy counts and conservative owned peaks.
+See [the parallel export results](RESULTS.md#twenty-fourth-campaign-bounded-parallel-per-slot-native-export)
+for exact-byte proofs, CPU/RSS, phase/work distinctions and limitations.
+`tools/benchmark_sampling_parallel_export.py` separates preparation/measurement
+and compares timed artifacts only after all timing children finish.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [direct sampled-view native serialization](#twenty-third-campaign-direct-sampled-view-native-serialization).
+Latest: [bounded parallel per-slot native export](#twenty-fourth-campaign-bounded-parallel-per-slot-native-export).
 
 ## First campaign: implementation and measurements
 
@@ -5760,3 +5760,173 @@ bounded experiment. Recommend only; no further campaign is started.
 Production/release, shared lock-free CDRA, universal chain replacement,
 mutable-view Fitch/SPR, dagbin/out-of-core/Bloom, smarter search and source
 evolution remain deferred.
+
+## Twenty-fourth campaign: bounded parallel per-slot native export
+
+Completed2026-10-19 from clean `d2d0d6d`, planned first at `39bdf23`,
+implemented/measured at `e599fdc9dbe096d4336e12ae0cb0425f3f12aec5`.
+libogi remains clean at `d7f1a37`. Typed native/map export jobs reuse the SAME
+prepared sampler pool, frame-domain and scope roots after sampling joins.
+Caller-owned width-bounded outcome records receive every joined sibling's
+status, error, completion flags, actual bytes and private-budget deltas.
+Invalid preflight preserves outputs/records without creating files; an accepted
+failed/cancelled export is terminal. Native then map is one synchronous pair:
+cancellation prevents admission/starting pairs, not running writes. An I/O
+failure does not cancel siblings. All accepted jobs, deferred frame destruction
+and completion callbacks finish before consumption/retirement/return.
+
+`--sample-export-workers` defaults to1, retaining the old serial path/schema.
+Explicit E>1 requires a session, native/map pair prefix and the same configured
+sampling-worker count; no extra pool or independent concurrency limiter.
+Owned, direct-view and explicit-materialization modes work; full measurements
+focus on direct views, not another twelve-configuration ownership matrix.
+O_EXCL, exact C23 wire/OGISMAP1 bytes and partial-file behavior are unchanged.
+No fsync, rollback, retry, atomic pair, hidden materialization, generic callback
+framework, hosted C++ runtime or dependency is added. Strict default linkage is
+libc +optional C zlib; the no-zlib executable needs libc only.
+
+### Verification and retained recipe
+
+Release/reference54 tests and49 each Debug, no-zlib, ASan, fail-fast UBSan and
+TSan pass:299 total. Native and bounded integration tests cross chain/CDRA,
+shared/copied genomes, owned/view/bridge, P1/E1, P4/E1 and P4/E4, repeated waves,
+actual native/map bytes and independent tiny/native checks. Invalid spans /
+aliases (including kernel journals), duplicate IDs/budgets, admission/quotas,
+existing native/map failures beside successful siblings, cancellation, partial
+outcomes and retirement/re-export guards are covered. Static review caught
+three pre-test issues: missing path allocation in a checker, a supposedly
+invalid CLI case that was valid, and omitted journal-overlap guards. All were
+fixed before frozen profile/acquisition runs; no native attempt failed or
+deadline was changed in this campaign.
+
+Retained [TSV](results/campaign24-sampling-parallel-export-20b.tsv),
+[manifest](results/campaign24-sampling-parallel-export-20b.tsv.manifest.json),
+and [raw processes](results/campaign24-sampling-parallel-export-20b.tsv.runs.jsonl).
+All31 children succeed:12 preparation samplers +3 fresh native oracles, then4
+warmups +12 measured runs. All384 preparation and512 timed files (896 total)
+match actual canonical native/map bytes. Complete C21 canonical and C22/C23
+scientific/consumer/export lineage is bound by exact identities and full raw
+coverage, not a signature alone. Fresh tiny Python replay and ONE fresh E4
+direct ID15 native oracle per dataset precede timing. This is not a dense giant
+Python validator, giant whole-DAG larch comparison or original-tree inventory
+equality claim; native serialization retains its existing format omissions.
+
+Same60,717,090B enriched20B source, SHA256
+`95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`,
+772,696 nodes /774,656 edges /588,825 leaves. Tiny and enriched real10k inputs
+provide controls. Four configurations: chain/CDRA × E1/E4 DIRECT export,
+all P4 sampling,16 IDs0..15, seed1979, four waves/width4, shared genomes,
+decoder1, combined2 GiB private/job, aggregate12 GiB, processVA128 GiB,
+21600s timeout. These are caps, not observed RAM. One warmup and three
+alternating repetitions/configuration; no speed/host gate or outlier exclusion.
+CLI SHA256:
+`8368bc5966b3f3d2552a9ea0b6b62d932af1ccd7d996c8e3a8ca3360b6da5887`.
+Source/build/program/input/proofs remain frozen through acquisition. All16
+timing children finish BEFORE any timed-file comparison/hashing. Writes use
+fresh exclusive paths and ordinary warm buffered write/close, not durable-media
+throughput. No causal host explanation for variation is established.
+
+### Same-work timing and memory
+
+Seconds are medians with all three observations' [min,max] ranges. Export is
+joined wave WALL summed across four disjoint waves. Pair/native/map are SUMMED
+per-job elapsed work; cross-job sums may exceed export wall and are NOT wall
+partitions. Independent phase medians need not add to whole medians.
+
+| Backing | Export workers | Whole s [min,max] | Export wall s [min,max] | Pair work s | Native work s | Map work s | RSS KiB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| chain |1|23.996 [22.344,29.327]|11.351 [9.834,16.982]|11.351|11.005|0.346|696,552|
+| chain |4|16.738 [14.598,99.811]|4.989 [1.994,17.437]|19.948|19.564|0.383|696,412|
+| CDRA |1|32.009 [21.846,51.325]|9.267 [7.360,19.986]|9.267|8.523|0.371|687,408|
+| CDRA |4|20.282 [14.425,27.223]|8.131 [2.007,14.642]|32.508|32.117|0.367|687,464|
+
+Median ratios favor E4: whole1.43× /1.58×, export2.28× /1.14× (chain/CDRA).
+They do not establish consistent speedups or clean causal ratios. Chain/E4's
+first run takes99.811s:30.469s source,51.668s joined sampling and17.437s export;
+its later whole runs take14.598 /16.738s. CDRA/E1 first source alone takes32.236s
+of51.325s whole; E4's second export takes14.642s versus E1's9.267s in that
+repetition. Ordinary serial E1 also ranges up to19.986s export. All remain
+included. A read-only process/file-metadata check confirmed progress during the
+slow chain run; no profiler, extra native job or artifact hashing ran alongside
+timing. No allocator ranking or guaranteed storage scaling follows.
+
+Median process wall is24.062 /16.805s chain E1/E4,32.071 /20.349s CDRA.
+User CPU is41.696 /41.592s and41.578 /41.464s; system CPU1.026 /1.146s and
+1.406 /1.068s. Chain/E4's slow first run uses275.176s user +7.330s system,
+versus roughly40–42s user in many others. Summed elapsed export work is not
+CPU time. Median source stages are4.957 /5.210s chain,5.161 /5.001s CDRA;
+joined sampling7.519 /7.357s and7.386 /7.378s. Source/validation/consumer costs
+remain substantial, independent of export parallelism.
+
+EVERY timing process exports970,761,898 native +197,782,832 map bytes
+=1,168,544,730B with14,816 native +3,024 map write calls. All16 pairs complete;
+the common consumer reads522,790,785 genome entries /896,990,160 text bytes.
+Each pair charges one path and sequential65,536B native/map buffers
+(65,552B charged each), three allocations and zero tracked I/O-copy bytes.
+E4 permits four private writers simultaneously; it does not add graph quotas.
+Encoding still writes all output bytes: zero tracked copies is not zero memory
+traffic. Direct graph-payload copies remain zero; runtime tracked copies stay
+34,274,512B in every configuration.
+
+| Backing | E1→E4 owned live B | Owned peak envelope B (both) | E1→E4 allocations |
+| --- | --- | --- | --- |
+| chain |568,920,454→568,921,398|767,216,730|6,632→6,633|
+| CDRA |784,126,364→784,127,308|971,493,436|6,649→6,650|
+
+The ONLY E4 retained-controller increase is944B/one allocation for four caller
+records, charged before session admission. Existing earlier controller peaks
+dominate, so conservative peak envelopes stay unchanged; these sum independent
+owner peaks, not simultaneous RAM/RSS. Kernel journals remain pre-export
+snapshots; stable-slot/session histories include later writer deltas. Bounded
+64-record staging uses ordinary controller stack, not another graph/root/heap
+quota. SAME runtime geometry in all configurations:1,156,237B control charge,
+17,088B frame backing,288B scope backing,1,048,576B total planned worker stacks
+and one16 KiB queue. Source/runtime/private budgets are counted once.
+Retained view logical topology98,905,088B, charged98,908,160B chain or
+136,314,944B CDRA, is unchanged. CDRA current/acquired arena VA remains20/68 GiB
+plus16 KiB queue; acquired includes retired waves. Chain's16 KiB is queue-only,
+not total malloc/process VA. E1 live/peak values differ slightly from C23 with
+changed owner metadata/epoch path lengths; historical files are not rewritten
+to hide those differences.
+
+A DIFFERENT non-author/acquirer final audit passes31 terminal children,
+12 exactly reconstructed TSV rows,896 actual canonical-byte files,64 independent
+tiny replays, all299 profile tests, resource/work/phase equations and frozen
+source/build/program/proof lineage. Report:
+`build/workloads/campaign24/final-audit-attempt1/report.json`, SHA256
+`d9dab9633232d4ded27ef3ad40f78e61e78a688def0723bc97e6ed2383238d8d`.
+The first audit invocation passed raw/byte checks but rejected TSV reconstruction
+because its own code omitted blank E4-only cells from serial rows. The corrected
+audit passes; original logs and `attempt1-correction.json` remain retained.
+This was not an implementation/acquisition failure or redrawn observation.
+Three fresh Release checks pass (native export, view serializer and parallel
+integration,3.55s CTest), followed by ONE fresh full-source E4 direct-chain ID15
+oracle:772,586 nodes /772,585 edges,32,674,350 genome entries and1,010,660
+mutations, exact against canonical metrics (9.272s process wall).
+Fresh report/raw/stdout/stderr are retained under `fresh-checks/` below that
+audit directory; report SHA256:
+`c017b91b37b53b8293f90b3bcbe4c10ffbc8379fbb5800c1e8dcd3d6f442a635`.
+No fresh native attempt failed or was repeated. All271 older project result
+files and265 libogi benchmark-result files, nine baseline worktrees, both larch
+dependencies and libogi remain unchanged at their recorded clean HEADs.
+
+### Conclusion and next frontier
+
+Retain explicit bounded parallel export as a useful typed workload; default
+serial behavior stays intact. Exact bytes and lifetimes are established; faster
+median wall with substantial variability is evidence to use the option, not a
+universal throughput claim. No fine-grained host qualification is needed.
+
+Next recommend a typed `working_tree::initialize(sampled_tree_view, ...)` path:
+own mutable SPR topology while borrowing immutable source payload/genomes,
+avoiding initial whole-sample materialization. Compare owned-sample and direct
+view initialization on SAME IDs and bounded prescribed/random moves, with exact
+topology/genome/snapshot replay and independently owned outputs. Use selected
+VIEW adjacency (not source DAG adjacency), distinguish dense working IDs from
+source-runtime provenance, preserve private quotas/stable IDs and explicit
+source/view lifetime through working-owner destruction. Exercise chain/CDRA,
+bounded full20B work and planned per-slot parallelism. This advances the user's
+full20B SPR workload, not mutation of the view or dense full20B Fitch.
+Recommend only; no further campaign is started. Production/release, shared
+lock-free CDRA, universal chain replacement, smarter search, source evolution,
+dagbin/out-of-core/Bloom and full20B dense Fitch remain deferred.

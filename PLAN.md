@@ -194,7 +194,33 @@ recommend bounded parallel per-slot export using existing libogi pool/scope
 mechanisms, with explicit same-byte serial controls. Campaign24 below implements
 that recommendation.
 
-### Active campaign24: bounded parallel per-slot native export
+Campaign24 is complete, planned at `39bdf23` and implemented/measured at
+`e599fdc`: explicit parallel native/map pairs reuse the prepared sampling runtime
+after each wave joins. All299 full-profile tests,31 acquisition children and896
+byte-identical artifacts pass. Same16 direct-view samples have whole medians
+23.996→16.738s chain and32.009→20.282s CDRA with E1→E4 export; export medians
+11.351→4.989s and9.267→8.131s. Wide ranges include a99.811s chain/E4 run and
+substantial serial source/export variation; these are not guaranteed speedups.
+The only added retained E4 controller storage is944B/one allocation; graph
+copies, prepared runtime roots and conservative peak envelopes stay unchanged.
+See RESULTS.md for complete phases, proof scope and different final review.
+
+Next recommend typed source-backed SPR working-tree initialization: own mutable
+topology while borrowing the sampled view's frozen payload/genomes, rather than
+materializing an entire sample first. Compare against owned-sample initialization
+on identical IDs and bounded moves, preserving selected-view adjacency, dense
+working IDs versus source-runtime provenance, borrowed lifetimes, exact replay
+and independently owned snapshots. Exercise chain/CDRA and bounded full20B work;
+parallel per-slot phases can reuse explicitly planned libogi mechanisms. This is
+not mutation of the view, dense full20B Fitch or another serializer microtuning
+campaign. Recommend only; no further campaign has started.
+
+### Completed campaign24: bounded parallel per-slot native export
+
+The following plan was committed before implementation. Three static-review
+findings (path-allocation accounting, an invalid CLI fixture and journal span
+aliasing) were corrected before the first test/acquisition runs; all six full
+profiles and the exclusive acquisition epoch passed on their first attempts.
 
 Start from clean `d2d0d6d`, retaining libogi `d7f1a37`. Activate the goal and
 commit this plan before implementation. Root owns integration/CMake, builds,
