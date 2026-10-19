@@ -131,6 +131,79 @@ from the enriched DAG passes independent verification. Next is an explicit
 generation-bound per-wave anchor schedule for broader heterogeneous clade
 coverage, not microtuning or a started goal. See RESULTS.md for limitations.
 
+### Active campaign20: explicit heterogeneous anchor schedules
+
+Start from clean `91ffa1e51c1c6fda88297c9f90c0ec488afa07a3`.
+Broaden campaign19's four repeated clades using a finite, explicit wave-major
+schedule. This is workload planning, not automatic search or source evolution.
+Commit this plan first; root owns integration/builds/acquisition/closeout and
+orchestrates disjoint engine, CLI and independent evidence/test agents.
+
+1. Add `anchored_root_schedule::{repeated,wave_major}` and
+   `anchored_session_options::root_schedule`, default repeated. Reuse existing
+   roots/root_count: width entries repeat by default; explicit scheduling needs
+   exactly width*waves entries in wave-major order. Check enum/count/span/product/
+   IDs, copy the full root list and admit exact root/handle storage. Validate ALL
+   roots before initial merge ingestion, then bind ALL generation-bound handles
+   before dispatch. `anchors(count)` exposes the complete prepared immutable
+   array. Select handle[wave*width+slot] only in scheduled mode.
+2. Keep four graph/budget phases per SLOT, reuse only after join/consumers,
+   preserve finite pointer-free journals and global IDs/seeds. Repeated/nested/
+   disjoint schedules are valid independent variants of the SAME frozen source.
+   Strict optimization/collection policies, failure/cancellation barriers,
+   accurate partial commits/poison, one final snapshot and semantic validation
+   remain unchanged. No hosted STL/C++ runtime or dependency change; libc and
+   optional C zlib remain permitted. Count persistent budgets once, with honest
+   varying-job deltas and acquired/retained/stage observations.
+3. Add repeated `--anchor-schedule-node N`, selecting session mode independently
+   of argument order. Reject mixing with `--anchor-node` and require exact
+   checked width*waves count BEFORE input loading. Preserve ordinary/fixed-root
+   defaults and existing proof file grammars: maps/jobs/waves/publications
+   already carry actual bindings. Emit only schedule-mode diagnostics.
+4. Native fixtures independently reconstruct actual published full variants
+   and compare every owner node/edge occurrence after each heterogeneous wave.
+   Cover both policies/backings/genome modes/P1/P4, copied caller arrays,
+   complete prebound handles, generation/IDs/seeds, stable slots/journals,
+   malformed shape/enum/overflow/late invalid root/short quotas, cancellation,
+   failed later wave and partial publication. Keep legacy compatibility tests.
+5. Add bounded tiny/real10k independent Sankoff/RNG/SPR/full-candidate proofs
+   and actual source-once ordinary/larch canonical DAG comparisons. External
+   dumps do NOT carry per-record occurrence counts; native fixtures prove those,
+   while independent logical aggregate/scan algebra checks larger runs. Reuse
+   mature C19 helpers, with only a compatible expected-root-list extension.
+6. Before any proposals, structurally scan original20B protobuf ONLY (no genome
+   matrix) and freeze sixteen DISTINCT DISJOINT clades with256..1024 leaves.
+   Deterministically spread selections over sixteen preorder target bands with
+   cyclic heterogeneous leaf targets; use nearest nonoverlapping candidate if
+   a band is empty and report actual coverage, never select by scores/timing.
+   Freeze input identity/generation/root/parent/edge/DFS interval/nodes/leaves;
+   native map proofs must match. Runtime receives explicit roots, no selector.
+7. Freeze original C4 tree/inventory, four waves/width4, IDs0..15, generation1,
+   seed1979, attempts64, tile16,1M active sites/1B one-pass node-site work/job,
+   decoder1, shared genomes, EACH graph128 MiB, merge2 GiB, aggregate8 GiB,
+   process VA128 GiB. Scheduled collection uses chain/CDRA P1/P4; repeated
+   C19 roots2770,4163,6936,8212 COLLECTION P4 controls use both backings.
+   Same job COUNT but DIFFERENT clades/work/coverage/DAGs: no equivalent-work
+   speed claim. One warmup plus three alternating repetitions/configuration.
+   Prepare sixteen canonical native full-source proofs for EACH distinct
+   recipe (scheduled and repeated control), then bind remaining backing/worker
+   configurations by actual bytes/science. All proofs precede timing.
+8. Mandatory final enriched-DAG semantics, no dense global Fitch/giant fullsize
+   independent larch dump. After timing, demonstrate one full-size enriched-DAG
+   sample with existing independent verifier. Run full Release/reference,
+   Debug, no-zlib, ASan, fail-fast UBSan and TSan. Freeze code/build/binary/input/
+   schedule/proofs; serialize builds/acquisition, preserve failures/original
+   process handles, and defer heavy final review until timing terminates.
+9. Finish with a DIFFERENT non-author/acquirer review, accurate README/PLAN/
+   RESULTS, clean commits, unchanged older evidence/baselines/dependencies and
+   terminal children. Report actual coverage/heterogeneity/growth/costs without
+   treating input occurrences as represented-tree count or biological quality.
+   Recommend, but do not start, a further campaign.
+
+Production/release, shared lock-free CDRA, chain replacement, dagbin/out-of-core/
+Bloom, smarter search and source evolution remain deferred. This goal includes
+implementation AND evaluation/closeout, not goal setup alone.
+
 ### Completed campaign19: exploratory anchored variant collection
 
 Planned from clean `f04ec484b165dcb22fc683b842b371993c4841ec` at `6dc1099`;
