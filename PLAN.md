@@ -111,6 +111,96 @@ started campaign, cumulative source evolution or dense whole-tree Fitch.
 
 Date: 2026-10-19.
 
+### Active campaign18: persistent frozen-source clade sessions
+
+Start from clean `d486d1cbaf47ab8d02a838952cd3e6fefad96f4b`.
+Implement the bounded retention frontier recommended by campaign17, not a new
+search algorithm or runtime framework. The first slice repeats the same four
+explicit clades across four waves; globally keyed proposal IDs vary the work.
+It does not require sixteen different clades or evolving source generations.
+
+1. Add a synchronous `anchored_session` controller in a separate public header
+   and implementation. It borrows one immutable eligible source graph and its
+   budget, owns one atlas and source-bound merger, and retains both across all
+   configured waves. Copy a fixed explicit root list at initialization. Keep
+   the C17 boundary/original-reference/exact-subset/attachment contracts intact.
+   Each successful addition still means an INDEPENDENT full variant of the
+   SAME frozen source; no cumulative source edits or incumbent promotion.
+2. Own four graph/budget phases per reusable slot (fragment, normalization,
+   snapshot/work, candidate output). Retire/reconstruct graphs only after join
+   and after callers finish the previous wave's proof consumers; persistent
+   private budgets retain lifetime counters. Validate new-wave specs before
+   invalidating previous views. Preallocate bounded wave/job/proposal journals
+   and anchor handles. Waves/width are1..64 with checked product at most4096;
+   every quota/log calculation must be overflow checked and admitted explicitly.
+   Global IDs are `job_start + wave * width + slot`, seeds remain exactly
+   `scored_spr_seed(campaign_seed, global_id)`. Optional prescribed streams are
+   synchronous test/caller inputs, never retained borrowed pointers.
+3. Compose the existing libogi planned anchored batch, not a replacement pool
+   framework. Join and verify every wave, journal all outcomes/proposals, then
+   publish strict-original-score winners serially in logical-ID order. A
+   failed/cancelled batch publishes NONE of its wave; earlier published waves
+   are not rolled back. Check cancellation before serial publication; once
+   publication starts it is not interruptible. Partial serial add failure
+   retains accurate per-job committed flags and poisons the session, without
+   atomic rollback claims. Snapshot/validate once, only after all waves succeed.
+4. Count unique source/controller CURRENT plus all four private LIMITS/slot and
+   retained merge LIMIT for admission. Report each persistent budget ONCE;
+   never sum cumulative slot allocations/copies/peaks across waves. Add explicit
+   per-wave deltas and pointer-free historical observations. Acquired graph,
+   working, runtime and index/VA history includes retired waves; retained/live
+   geometry and conservative simultaneous stage bounds do not. Final snapshot
+   has a distinct fresh budget admitted against retained CURRENT. Keep the
+   strict no-hosted-STL/C++-runtime contract and unchanged dependencies.
+5. Add `--anchored-spr-session`, bounded `--anchor-waves`, and explicit fixed
+   roots (one per slot). Preserve ordinary anchored defaults/auto-selection.
+   `--anchor-job-start` defaults0 and also works in ordinary anchored mode so
+   fresh controls use identical global proposal streams. Retain existing
+   `OGIAMAP1`,19-column `PATH.jobs.tsv`, and `PATH.job-GLOBAL_ID.*` proof grammar;
+   append one timing-free `PATH.waves.tsv` journal. Export/observe successful
+   waves before slot retirement; write one final `PATH.merged.pb`. Optional
+   exports remain charged/timed, while the measurement recipe disables them.
+6. Independently prove tiny multiple-winning-wave/no-winner cases, repeated and
+   nested anchors, exact equivalent full-variant ordinary/larch merge and every
+   occurrence count, global-ID/grouping/P1/P4/policy equivalence, journal/slot
+   lifetimes, aliases, failed/cancelled waves and short admission/private/final
+   budgets. Reuse C17 science/oracles, not a new proof format. Compare actual
+   session job artifacts with four fresh offset controls. Never merge the four
+   control final DAGs as a session count oracle: each control adds the initial
+   source again. Preserve old tests and run proportional full Release/reference,
+   Debug, no-zlib, ASan, fail-fast UBSan and TSan checks with retained logs.
+7. Freeze the full20B recipe: original C4 source/inventory, roots
+   **2770,4163,6936,8212** repeated four times, IDs0..15, generation1, seed1979,
+   attempts64, tile16,1M active-site/1B per-job one-pass node-site caps, decoder1,
+   shared genomes, each graph quota128 MiB, merge2 GiB, aggregate8 GiB, process
+   VA128 GiB. Sessions use chain/CDRA at P1/P4. Matched repeated controls use
+   P4 only on both backings: four ordinary invocations with starts0,4,8,12.
+   One warmup and three alternating repetitions per configuration gives twelve
+   session observations and six aggregate fresh-control observations; each
+   control observation sums four terminal native commands. This intentionally
+   measures amortized setup/finalization on the SAME sixteen local jobs, not
+   identical reset-versus-retained final multiplicities. CPU/wall/copies/history
+   sum over sequential controls; RSS/live/peak/VA use maxima, not sums.
+8. Prepare tiny and bounded real10k full-variant/actual-larch science and all
+   full-source local checks BEFORE timing. Independently verify sixteen
+   canonical full-source jobs natively, then bind other policy/worker/control
+   jobs by actual-byte equality and deterministic work. Retain/check original
+   source lineage/inventory. Full final DAG validation stays mandatory in the
+   runtime; no dense full20B Fitch or independent giant larch text comparison.
+   No winner or speedup is required. Freeze source/build/binary/input/recipe/
+   proof identities; serialize builds/acquisition, preserve failed raw epochs
+   and original process handles, and defer heavy review until timing terminates.
+9. Root owns CMake/builds/acquisition/final docs; disjoint subagents own session
+   engine/native tests, CLI/README, and independent Python tests/evidence. Use a
+   DIFFERENT final reviewer, with proportional retained-evidence checks and
+   fresh spot checks, not a new large audit framework. Finish with coherent
+   commits, accurate README/PLAN/RESULTS, clean project/baseline/dependency trees
+   and terminal children. Recommend but do not start a further campaign.
+
+Release/production qualification, shared lock-free CDRA, chain replacement,
+dagbin/out-of-core/Bloom, smarter SPR search and evolving generations remain
+deferred. This goal covers implementation AND evaluation/closeout, not setup.
+
 ### Completed campaign17: bounded anchored-clade evaluation and merging
 
 Start from clean `eeb98cabe64f3a088fba1096f2dcc3689817dcbb` (2026-10-19).
