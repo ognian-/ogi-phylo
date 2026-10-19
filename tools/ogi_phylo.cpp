@@ -40,6 +40,7 @@ void usage(FILE* destination) {
     "  --spr-move-log PATH    exclusive accepted-move TSV (outside timing controls)\n"
     "  --spr-save-prefix PATH exclusive PATH.step-N.pb and PATH.merged.pb outputs\n"
     "  --sample-trees N       extract N locally per-clade sampled trees; one input\n"
+    "  --sample-waves N       reuse N waves of --sample-trees slots (1..64 each)\n"
     "  --sample-seed N        reproducible sampling seed (default 1979)\n"
     "  --sample-start N       first logical sample ID (default 0)\n"
     "  --sample-workers N     independent extraction/validation workers (1..64)\n"
@@ -348,6 +349,7 @@ int main(int argc, char** argv) {
     else if (!strcmp(arg, "--spr-snapshot-every")) { destination = &spr.snapshot_every; spr_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--spr-validate-every")) { destination = &spr.validate_every; spr_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--sample-trees")) { destination = &sampling.count; sampling_enabled = true; }
+    else if (!strcmp(arg, "--sample-waves")) { destination = &sampling.waves; sampling.session = true; sampling_enabled = true; }
     else if (!strcmp(arg, "--sample-seed")) { destination = &sampling.seed; sampling_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--sample-start")) { destination = &sampling.start; sampling_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--sample-job-bytes")) { destination = &sampling.job_bytes; sampling_enabled = true; }
@@ -381,7 +383,7 @@ int main(int argc, char** argv) {
     if (arg[0] != '-' || !strcmp(arg, "-")) argv[path_count++] = argv[i];
     else { usage(stderr); return 2; }
   }
-  uint64_t anchored_total_jobs{};
+  uint64_t anchored_total_jobs{}, sampling_total_jobs{};
   if (!path_count || (!merge && !fitch_enabled && path_count != 1) || (snapshot_each && !merge) || !format ||
       (strcmp(format, "native") && strcmp(format, "usher")) ||
       (!strcmp(format, "usher") && !reference_path) ||
@@ -396,8 +398,11 @@ int main(int argc, char** argv) {
             anchored.node_count != anchored.jobs))))) ||
       (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__)) ||
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
-        !sampling.count || sampling.start > __UINT64_MAX__ - (sampling.count - 1) ||
-        (dump && sampling.count != 1))) ||
+        !sampling.count || !sampling.job_bytes || !sampling.workers || sampling.workers > 64 ||
+        (sampling.session ? (sampling.count > 64 || !sampling.waves || sampling.waves > 64 ||
+          !checked_mul(sampling.count, sampling.waves, sampling_total_jobs) || sampling_total_jobs > 4096 ||
+          sampling.start > __UINT64_MAX__ - (sampling_total_jobs - 1) || (dump && sampling_total_jobs != 1)) :
+          (sampling.start > __UINT64_MAX__ - (sampling.count - 1) || (dump && sampling.count != 1))))) ||
       (fitch_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled ||
         (dump && path_count != 1))) ||
       (scored_spr_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled ||

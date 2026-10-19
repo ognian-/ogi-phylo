@@ -523,6 +523,63 @@ ancestral reassignment; the separate Fitch mode below does. Intra-DAG parallel
 validation, concurrent mutation of a merge owner and a scored SPR optimizer
 remain explicit subsequent campaigns.
 
+### Persistent sampling sessions
+
+```sh
+build-campaign21/ogi-phylo --format native --storage chain --genomes shared \
+  --workers 1 --sample-trees 4 --sample-waves 4 --sample-start 0 \
+  --sample-seed 1979 --sample-workers 4 --memory-bytes 12884901888 \
+  --sample-job-bytes 2147483648 enriched.native.pb
+```
+
+Explicit `--sample-waves` selects `operation=sampling_session`; ordinary
+sampling without this flag keeps its existing behavior. `--sample-trees` now
+specifies reusable width, not total jobs. Width and waves are each 1..64, total
+jobs are at most 4,096, and logical ID is `start + wave*width + slot`. Shape and
+ID overflow are rejected before opening the input. Only one total job permits
+`--dump`. Seeds, choices, scientific output and existing exclusive
+`.sample-ID.pb/.map` exports are unchanged.
+
+The [sampling_session API](include/ogi_phylo/sampling_session.hpp) prepares one
+immutable source and one planned pool/frame-domain/runtime. Every wave joins
+its private extraction/verification jobs before returning. `last_wave()` graph
+views remain valid until the next valid `run_wave()` retires them; consume or
+export them first. The CLI exports every wave before retirement. Only width
+output graphs/budgets remain live, including with one worker. Source and its
+budget outlive the session; persistent private budgets outlive their outputs.
+Pointer-free wave/job journals survive retirement. There is no evolving source,
+shared mutable graph/budget, unbounded stream or change to the sampling policy.
+
+Session `nodes`, `edges`, `leaves` and `sampling_count` describe ALL produced
+jobs, including retired outputs (`sampling_output_totals_include_retired=1`).
+`sampling_retained_*` describe only the final live wave. Per-ID scientific
+observations retain the ordinary names. Per-ID owned peaks/allocation/copy
+counters are CUMULATIVE for that slot, not summable independent job ledgers.
+`allocation_delta` / `tracked_copy_delta_bytes` describe that use's kernel;
+`export_allocation_delta` / `export_tracked_copy_delta_bytes` separately describe
+optional export. `sample_ID_kernel_*` and API journals are pre-export snapshots;
+ordinary `sample_ID_owned_*` and terminal `session_slot_N_*` include exports.
+Aggregate owned/peak/scratch/allocation/copy totals visit every persistent
+budget exactly once, including setup scratch and all exports. Independent peak
+sums remain conservative envelopes, not simultaneous measurements or RSS.
+
+`planned_bytes`, `reserved_bytes`, `metadata_bytes`, `acquired_index_bytes` and
+`acquired_virtual_arena_bytes` describe lifetime acquisitions: source once,
+executor once, and each emitted graph once. `index_bytes` and
+`virtual_arena_bytes` describe retained source/final-wave/runtime storage.
+Per-wave batch geometry repeats the frozen source/runtime for diagnostics and
+must NOT be summed as new acquisitions. CDRA still reserves 4 GiB per graph
+pool: source plus four current outputs is 20 GiB graph VA, not 68 GiB from all
+seventeen graph lifetimes. Planned queue VA is reported separately and included
+once. This is not a process-wide address-space observation.
+
+`source_stage_seconds + session_waves_seconds + export_seconds +
+controller_seconds` partitions whole time. Waves contain retirement and joined
+dispatch, not exports; per-wave exports are also reported. Source/executor
+preparation are one-time nested initialization observations, and summed per-ID
+durations are not wall-time components. Failed exports can leave partial new
+files, never overwrite existing files, and do not bypass verified-output checks.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

@@ -83,6 +83,36 @@ struct sampling_batch_metrics {
   uint64_t prepare_ns{}, batch_ns{};
 };
 
+struct sampling_executor_plan {
+  // Runtime geometry describes the three aligned roots ONCE. The opaque
+  // owner charge is additional ordinary controller storage, not arena bytes.
+  sampling_batch_metrics runtime{};
+  uint64_t owner_bytes{}, owned_bytes{};
+};
+struct sampling_executor_impl;
+// Serial synchronous controller for repeated, bounded batches. One worker pool
+// and frame domain survive all calls. Each call reconstructs a one-shot scope
+// on the SAME scope backing, joins every accepted task AND drains deferred frame
+// destruction before returning. Source, controller budget and cancellation
+// owner outlive active calls; independent output graphs remain caller-owned.
+class sampling_executor {
+  memory_budget* memory_{};
+  sampling_executor_impl* impl_{};
+ public:
+  sampling_executor() noexcept = default;
+  ~sampling_executor();
+  sampling_executor(const sampling_executor&) = delete;
+  sampling_executor& operator=(const sampling_executor&) = delete;
+  static bool requirements(size_t capacity, const sampling_batch_options&,
+                           sampling_executor_plan&, error&) noexcept;
+  bool initialize(size_t capacity, const sampling_batch_options&, error&) noexcept;
+  bool run(const tree_sampler&, uint64_t seed, sampling_job*, size_t count,
+           sampling_batch_metrics&, error&) noexcept;
+  sampling_batch_metrics metrics() const noexcept;
+  // Permanently stop idle workers; root backing remains owned until destroy.
+  void stop() noexcept;
+};
+
 // Jobs/output objects/budgets are caller-owned stable records. Check aggregate
 // admission before dispatch. All accepted tasks are drained/joined before return;
 // read outcomes only afterward. Successes remain independently owned if another

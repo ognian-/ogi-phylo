@@ -1,6 +1,7 @@
 #include "sampling_cli.hpp"
 
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/sampling_session.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -170,11 +171,259 @@ void report_job(FILE* out, const sampling_job& job) {
   number("virtual_arena_bytes", job.output->pool.metrics.virtual_bytes);
 }
 
+void report_budget(FILE* out, const char* prefix, const sampling_budget_observation& budget) {
+  char key[192]{};
+  auto number = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "%s%s", prefix, field); integer(out, key, value);
+  };
+  number("limit_bytes", budget.limit); number("owned_live_bytes", budget.current);
+  number("owned_peak_bytes", budget.peak); number("scratch_owned_peak_bytes", budget.scratch_peak);
+  number("allocation_count", budget.allocations); number("tracked_copy_bytes", budget.copies);
+}
+sampling_budget_observation observe(const memory_budget& budget) {
+  return {budget.limit(), budget.current(), budget.peak(), budget.scratch_peak(),
+          budget.allocation_count(), budget.tracked_copy_bytes()};
+}
+void report_geometry(FILE* out, const char* prefix, const graph& graph) {
+  char key[192]{};
+  auto number = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "%s%s", prefix, field); integer(out, key, value);
+  };
+  number("nodes", graph.nodes.size()); number("edges", graph.edges.size());
+  number("mutations", graph.mutations.size()); number("alleles", graph.alleles.size());
+  number("planned_bytes", graph.pool.metrics.planned_bytes);
+  number("reserved_bytes", graph.pool.metrics.reserved_bytes);
+  number("metadata_bytes", graph.pool.metrics.metadata_bytes);
+  number("index_bytes", graph.genome_storage.index_bytes());
+  number("virtual_bytes", graph.pool.metrics.virtual_bytes);
+}
+const char* status(sampling_job_status value) {
+  switch (value) {
+    case sampling_job_status::pending: return "pending";
+    case sampling_job_status::running: return "running";
+    case sampling_job_status::succeeded: return "succeeded";
+    case sampling_job_status::failed: return "failed";
+    case sampling_job_status::cancelled: return "cancelled";
+  }
+  return "invalid";
+}
+void report_session_wave(FILE* out, const sampling_session_wave_record& record, uint64_t first_id) {
+  char key[192]{}, prefix[96]{};
+  snprintf(prefix, sizeof(prefix), "session_wave_%llu_", (unsigned long long)record.wave);
+  auto number = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "%s%s", prefix, field); integer(out, key, value);
+  };
+  auto time = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "%s%s_seconds", prefix, field); seconds(out, key, value);
+  };
+  number("first_job", first_id); number("job_count", record.job_count);
+  number("completed", record.completed); number("error_code", unsigned(record.problem.code));
+  number("error_offset", record.problem.offset);
+  number("aggregate_reserved_bytes", record.aggregate_admission_bytes);
+  number("owned_live_bytes", record.owned_live_bytes);
+  number("retained_virtual_bytes", record.retained_virtual_bytes);
+#define BATCH(field) number(#field, record.batch.field)
+  BATCH(workers_requested); BATCH(workers_used); BATCH(submitted); BATCH(succeeded);
+  BATCH(failed); BATCH(cancelled); BATCH(queue_capacity); BATCH(queue_bytes); BATCH(stack_bytes);
+  BATCH(frame_bytes); BATCH(scope_bytes); BATCH(control_bytes); BATCH(planned_bytes);
+  BATCH(reserved_bytes); BATCH(metadata_bytes); BATCH(index_bytes); BATCH(virtual_bytes);
+#undef BATCH
+  time("retirement", record.retirement_ns); time("dispatch", record.dispatch_ns);
+  time("total", record.total_ns); time("prepare", record.batch.prepare_ns);
+  time("batch", record.batch.batch_ns);
+}
+void report_session_job(FILE* out, const sampling_session_job_record& record,
+                        uint64_t export_allocations, uint64_t export_copies) {
+  char key[192]{}, prefix[96]{};
+  snprintf(prefix, sizeof(prefix), "sample_%llu_", (unsigned long long)record.id);
+  auto number = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "%s%s", prefix, field); integer(out, key, value);
+  };
+  snprintf(key, sizeof(key), "%sstatus", prefix); fprintf(out, "%s\t%s\n", key, status(record.status));
+  number("wave", record.wave); number("slot", record.slot);
+  number("error_code", unsigned(record.problem.code)); number("error_offset", record.problem.offset);
+  number("allocation_delta", record.allocation_delta);
+  number("tracked_copy_delta_bytes", record.copy_delta);
+  number("export_allocation_delta", export_allocations);
+  number("export_tracked_copy_delta_bytes", export_copies);
+  snprintf(prefix, sizeof(prefix), "sample_%llu_kernel_", (unsigned long long)record.id);
+  report_budget(out, prefix, record.budget);
+}
+
+int run_sampling_session(const char* path, const char* format, const char* reference_path,
+                          const load_options& options, const input_limits& limits,
+                          memory_budget& memory, const sampling_run_options& run, bool dump) {
+  error err{};
+  auto failed = [&] {
+    fprintf(stderr, "ogi-phylo sampling session: %s (code %u, offset %llu)\n", err.message,
+            unsigned(err.code), (unsigned long long)err.offset);
+    return 1;
+  };
+  uint64_t total_jobs{};
+  if (!run.count || run.count > 64 || !run.waves || run.waves > 64 || !run.job_bytes ||
+      !run.workers || run.workers > 64 || !checked_mul(run.count, run.waves, total_jobs) ||
+      total_jobs > 4096 || run.start > __UINT64_MAX__ - (total_jobs - 1) ||
+      (dump && total_jobs != 1)) {
+    fail(err, errc::unsupported, 0, "sampling session needs bounded waves/slots, positive quotas and valid IDs");
+    return failed();
+  }
+  const auto started = clock_ns();
+  input_source input{}, reference_input{};
+  buffer<uint8_t> reference{memory}; graph source{};
+  if (!input.open(path, limits, memory, err)) return failed();
+  if (reference_path && (!reference_input.open(reference_path, limits, memory, err) ||
+                         !reference_bytes(reference_input.view(), reference, err))) return failed();
+  const auto input_done = clock_ns();
+  const bool loaded = !strcmp(format, "native") ? load_native(input.view(), options, source, err) :
+    load_usher(input.view(), {reference.data(), reference.size(), 0}, options, source, err);
+  if (!loaded || !finalize_graph(source, options, err)) return failed();
+  const auto load_done = clock_ns();
+  sampling_session_options requested{};
+  requested.graphs = options; requested.batch.memory = &memory;
+  requested.batch.workers = run.workers; requested.batch.aggregate_owned_bytes = memory.limit();
+  requested.width = run.count; requested.waves = run.waves;
+  requested.start = run.start; requested.seed = run.seed; requested.job_bytes = run.job_bytes;
+  sampling_session session{};
+  if (!session.initialize(source, requested, err)) return failed();
+  const auto source_done = clock_ns();
+  FILE* out = dump ? stderr : stdout;
+  fprintf(out, "metric\tvalue\noperation\tsampling_session\nformat\t%s\nstorage\t%s\ngenomes\t%s\n",
+          format, options.storage == storage_backend::chain ? "chain" : "cdra",
+          options.genomes == genome_mode::shared ? "shared" : "copied");
+  uint64_t output_nodes{}, output_edges{}, output_leaves{}, baseline_leaves{};
+  uint64_t wave_total_ns{}, batch_total_ns{}, export_ns{}, exported_jobs{};
+  for (uint64_t wave = 0; wave < run.waves; ++wave) {
+    const bool ok = session.run_wave(err); const auto wave_error = err;
+    size_t wave_count{}, job_count{}, history_count{};
+    const auto* waves = session.wave_journal(wave_count);
+    const auto* jobs = session.last_wave(job_count);
+    const auto* history = session.job_journal(history_count);
+    if (!wave_count || waves[wave_count - 1].wave != wave ||
+        waves[wave_count - 1].job_begin > history_count ||
+        job_count > history_count - waves[wave_count - 1].job_begin) {
+      fail(err, errc::invalid_graph, wave, "sampling session wave history is incomplete"); return failed();
+    }
+    const auto& record = waves[wave_count - 1];
+    wave_total_ns = sat_add(wave_total_ns, record.total_ns);
+    batch_total_ns = sat_add(batch_total_ns, record.batch.batch_ns);
+    report_session_wave(out, record, run.start + wave * run.count);
+    uint64_t wave_export_ns{};
+    for (size_t slot = 0; slot < job_count; ++slot) {
+      const auto& job = jobs[slot];
+      const auto& historical = history[record.job_begin + slot];
+      uint64_t export_allocations{}, export_copies{};
+      if (ok && run.save_prefix) {
+        const auto allocations = job.options.memory->allocation_count();
+        const auto copies = job.options.memory->tracked_copy_bytes();
+        const auto export_started = clock_ns();
+        if (!save_sample(job, run.seed, run.save_prefix, err)) return failed();
+        wave_export_ns = sat_add(wave_export_ns, clock_ns() - export_started);
+        export_allocations = job.options.memory->allocation_count() - allocations;
+        export_copies = job.options.memory->tracked_copy_bytes() - copies;
+        ++exported_jobs;
+      }
+      if (job.output && job.options.memory) report_job(out, job);
+      report_session_job(out, historical, export_allocations, export_copies);
+      if (job.status == sampling_job_status::succeeded) {
+        output_nodes = sat_add(output_nodes, job.output->nodes.size());
+        output_edges = sat_add(output_edges, job.output->edges.size());
+        output_leaves = sat_add(output_leaves, job.validation.leaves);
+        if (!wave && !slot) baseline_leaves = job.validation.leaves;
+      }
+    }
+    char key[128]{};
+    snprintf(key, sizeof(key), "session_wave_%llu_export_seconds", (unsigned long long)wave);
+    seconds(out, key, wave_export_ns); export_ns = sat_add(export_ns, wave_export_ns);
+    if (!ok) { err = wave_error; return failed(); }
+  }
+  const auto m = session.metrics();
+  size_t retained_count{}; const auto* retained = session.last_wave(retained_count);
+  uint64_t retained_nodes{}, retained_edges{}, retained_leaves{};
+  for (size_t slot = 0; slot < retained_count; ++slot) {
+    retained_nodes = sat_add(retained_nodes, retained[slot].output->nodes.size());
+    retained_edges = sat_add(retained_edges, retained[slot].output->edges.size());
+    retained_leaves = sat_add(retained_leaves, retained[slot].validation.leaves);
+  }
+  const auto done = clock_ns();
+  const auto partition = sat_add(source_done - started, sat_add(wave_total_ns, export_ns));
+  if (partition > done - started) {
+    fail(err, errc::invalid_graph, 0, "sampling session disjoint phases exceed total wall time"); return failed();
+  }
+  rusage usage{};
+  if (getrusage(RUSAGE_SELF, &usage)) { fail(err, errc::io, 0, "getrusage failed"); return failed(); }
+  integer(out, "sampling_seed", run.seed); integer(out, "sampling_start", run.start);
+  integer(out, "sampling_count", total_jobs); integer(out, "sampling_job_budget_bytes", run.job_bytes);
+  integer(out, "sampling_aggregate_budget_bytes", memory.limit());
+  integer(out, "workers_requested", options.workers); integer(out, "workers_used", source.metrics.workers_used);
+  integer(out, "sample_workers_requested", m.executor.workers_requested);
+  integer(out, "sample_workers_used", m.executor.workers_used);
+  integer(out, "sampling_submitted", m.evaluated_jobs); integer(out, "sampling_succeeded", m.succeeded);
+  integer(out, "sampling_failed", m.failed); integer(out, "sampling_cancelled", m.cancelled);
+  integer(out, "baseline_nodes", source.nodes.size()); integer(out, "baseline_edges", source.edges.size());
+  integer(out, "baseline_leaves", baseline_leaves); integer(out, "sampling_output_totals_are_summed", 1);
+  integer(out, "sampling_output_totals_include_retired", 1);
+  integer(out, "nodes", output_nodes); integer(out, "edges", output_edges); integer(out, "leaves", output_leaves);
+  integer(out, "sampling_retained_nodes", retained_nodes); integer(out, "sampling_retained_edges", retained_edges);
+  integer(out, "sampling_retained_leaves", retained_leaves); integer(out, "sampling_exported_jobs", exported_jobs);
+  integer(out, "source_payload_copied_bytes", source.metrics.copied_bytes);
+  integer(out, "session_waves", run.waves); integer(out, "session_width", run.count);
+  integer(out, "session_jobs", total_jobs); integer(out, "session_job_start", run.start);
+  integer(out, "session_budget_history_is_cumulative", 1);
+  integer(out, "session_job_journal_precedes_exports", 1);
+#define SESSION(field) integer(out, "session_" #field, m.field)
+  SESSION(attempted_waves); SESSION(completed_waves); SESSION(evaluated_jobs); SESSION(succeeded);
+  SESSION(failed); SESSION(cancelled); SESSION(source_preparations); SESSION(executor_preparations);
+  SESSION(owned_live_bytes); SESSION(owned_peak_upper_bound_bytes); SESSION(scratch_peak_upper_bound_bytes);
+  SESSION(allocation_count); SESSION(tracked_copy_bytes); SESSION(aggregate_admission_bytes);
+  SESSION(retained_virtual_bytes); SESSION(retained_index_bytes); SESSION(acquired_planned_bytes);
+  SESSION(acquired_reserved_bytes); SESSION(acquired_metadata_bytes); SESSION(acquired_index_bytes);
+  SESSION(acquired_virtual_bytes); SESSION(virtual_peak_upper_bound_bytes); SESSION(runtime_virtual_bytes);
+#undef SESSION
+  integer(out, "aggregate_reserved_bytes", m.aggregate_admission_bytes);
+  integer(out, "owned_live_bytes", m.owned_live_bytes);
+  integer(out, "owned_peak_upper_bound_bytes", m.owned_peak_upper_bound_bytes);
+  integer(out, "scratch_peak_upper_bound_bytes", m.scratch_peak_upper_bound_bytes);
+  integer(out, "allocation_count", m.allocation_count); integer(out, "tracked_copy_bytes", m.tracked_copy_bytes);
+  integer(out, "planned_bytes", m.acquired_planned_bytes); integer(out, "reserved_bytes", m.acquired_reserved_bytes);
+  integer(out, "metadata_bytes", m.acquired_metadata_bytes); integer(out, "index_bytes", m.retained_index_bytes);
+  integer(out, "acquired_index_bytes", m.acquired_index_bytes);
+  integer(out, "virtual_arena_bytes", m.retained_virtual_bytes);
+  integer(out, "acquired_virtual_arena_bytes", m.acquired_virtual_bytes);
+  integer(out, "virtual_arena_peak_upper_bound_bytes", m.virtual_peak_upper_bound_bytes);
+  integer(out, "sampling_queue_capacity", m.executor.queue_capacity);
+  integer(out, "sampling_queue_bytes", m.executor.queue_bytes); integer(out, "sampling_stack_bytes", m.executor.stack_bytes);
+  integer(out, "sampling_frame_bytes", m.executor.frame_bytes); integer(out, "sampling_scope_bytes", m.executor.scope_bytes);
+  integer(out, "sampling_control_bytes", m.executor.control_bytes);
+  integer(out, "source_bytes", input.metrics().source_bytes); integer(out, "decoded_bytes", input.metrics().decoded_bytes);
+  integer(out, "spool_bytes", input.metrics().spool_bytes); integer(out, "mapped_input_bytes", input.metrics().mapped_bytes);
+  integer(out, "max_rss_kib", uint64_t(usage.ru_maxrss));
+  seconds(out, "input_seconds", input_done - started); seconds(out, "load_seconds", load_done - input_done);
+  seconds(out, "source_stage_seconds", source_done - started);
+  seconds(out, "session_initialize_seconds", m.initialize_ns);
+  seconds(out, "sampling_source_prepare_seconds", m.source_prepare_ns);
+  seconds(out, "sampling_executor_prepare_seconds", m.executor_prepare_ns);
+  seconds(out, "sampling_batch_seconds", batch_total_ns); seconds(out, "sampling_dispatch_seconds", m.dispatch_ns);
+  seconds(out, "session_waves_seconds", wave_total_ns); seconds(out, "session_retirement_seconds", m.retirement_ns);
+  seconds(out, "export_seconds", export_ns); seconds(out, "controller_seconds", done - started - partition);
+  seconds(out, "total_seconds", done - started);
+  report_budget(out, "session_controller_", observe(memory));
+  report_budget(out, "session_preparation_", m.preparation_budget);
+  for (size_t slot = 0; slot < retained_count; ++slot) {
+    char prefix[96]{};
+    snprintf(prefix, sizeof(prefix), "session_slot_%llu_", (unsigned long long)slot);
+    report_budget(out, prefix, session.graph_budget(slot));
+  }
+  report_geometry(out, "source_graph_", source);
+  if (dump && !dump_graph(*retained[0].output, STDOUT_FILENO, err)) return failed();
+  return ferror(out) ? 1 : 0;
+}
+
 }  // namespace
 
 int run_sampling(const char* path, const char* format, const char* reference_path,
                  const load_options& options, const input_limits& limits,
                  memory_budget& memory, const sampling_run_options& run, bool dump) {
+  if (run.session) return run_sampling_session(path, format, reference_path, options, limits, memory, run, dump);
   error err{};
   auto failed = [&] {
     fprintf(stderr, "ogi-phylo sampling: %s (code %u, offset %llu)\n", err.message,

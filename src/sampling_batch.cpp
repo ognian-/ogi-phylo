@@ -5,27 +5,20 @@
 
 namespace ogi_phylo {
 namespace {
-
 struct job_traits : ogi::planned_io_trait {
   static constexpr ogi::error_kind error_mode = ogi::error_kind::fail_fast;
 };
 using scope_type = ogi::task_scope<job_traits>;
 using pool_type = ogi::thread_pool<>;
-
-uint64_t saturated_add(uint64_t a, uint64_t b) noexcept {
+uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
 }
-
-// memory_budget::allocate stores its two-u64, alignas(16) accounting header.
-// Keep this pre-admission charge distinct from actual allocation statistics.
-constexpr uint64_t allocation_header_bytes = 16;
 bool root_charge(const ogi::resource_requirements& required,
                  uint64_t& payload, uint64_t& charge, error& err) noexcept {
   return (checked_add(required.backing_bytes, required.alignment - 1, payload) &&
-          checked_add(payload, allocation_header_bytes, charge) && payload <= __SIZE_MAX__) ||
+          checked_add(payload, 16, charge) && payload <= __SIZE_MAX__) ||
     fail(err, errc::overflow, 0, "sampling control-root charge overflow");
 }
-
 class aligned_root {
   memory_budget* memory_{};
   void* allocation_{};
@@ -37,87 +30,110 @@ class aligned_root {
     allocation_ = memory.allocate(size_t(payload), err, true);
     if (!allocation_) return false;
     memory_ = &memory;
-    auto address = reinterpret_cast<uintptr_t>(allocation_);
-    auto aligned = (address + required.alignment - 1) & ~(uintptr_t(required.alignment) - 1);
-    data = reinterpret_cast<void*>(aligned);
+    const auto address = reinterpret_cast<uintptr_t>(allocation_);
+    data = reinterpret_cast<void*>((address + required.alignment - 1) &
+                                   ~(uintptr_t(required.alignment) - 1));
     return true;
   }
 };
-
+struct runtime_plan {
+  ogi::thread_pool_options pool_options{};
+  ogi::frame_class_options frame_class{};
+  ogi::frame_domain_options frame_options{};
+  ogi::resource_requirements pool{}, frames{}, scope{};
+  uint64_t pool_payload{}, frame_payload{}, scope_payload{};
+};
+bool make_plan(size_t capacity, const sampling_batch_options& options,
+                runtime_plan& plan, sampling_batch_metrics& metrics, error& err) noexcept {
+  metrics = {}; metrics.workers_requested = options.workers;
+  if (!capacity || !options.memory || !options.workers || options.workers > 64 ||
+      !options.aggregate_owned_bytes || !options.worker_stack_bytes ||
+      options.worker_stack_bytes > __SIZE_MAX__ || !options.maximum_frame_bytes ||
+      options.maximum_frame_bytes > __SIZE_MAX__)
+    return fail(err, errc::invalid_graph, 0, "invalid sampling executor plan");
+  uint64_t total_slots{}, record_span{};
+  if (!checked_add(capacity, options.workers, total_slots) || total_slots > __SIZE_MAX__ ||
+      !checked_mul(capacity, sizeof(sampling_job), record_span) || record_span > __SIZE_MAX__)
+    return fail(err, errc::overflow, 0, "sampling queue or work-record span overflow");
+  const auto queue = ogi::queue<std::coroutine_handle<>, 14>::requirements(size_t(total_slots));
+  if (!queue || queue->backing_bytes > pool_type::legacy_queue_capacity)
+    return fail(err, errc::resource_limit, 0, "sampling queue plan exceeds executor bounds");
+  plan.pool_options.queue_capacity = pool_type::minimum_queue_capacity(size_t(total_slots));
+  plan.pool_options.threads.stack_bytes = size_t(options.worker_stack_bytes);
+  plan.frame_class = {size_t(options.maximum_frame_bytes), capacity, 64};
+  plan.frame_options.classes = &plan.frame_class;
+  plan.frame_options.class_count = 1;
+  plan.frame_options.reservation_capacity = 1;
+  plan.frame_options.oversize_policy = ogi::frame_oversize_policy::reject;
+  const auto pool = pool_type::requirements(options.workers, plan.pool_options);
+  const auto frames = ogi::frame_domain::requirements(plan.frame_options);
+  const auto scope = scope_type::requirements(capacity);
+  if (!pool || !frames || !scope)
+    return fail(err, errc::resource_limit, 0, "unsupported or excessive sampling runtime plan");
+  plan.pool = *pool; plan.frames = *frames; plan.scope = *scope;
+  uint64_t pool_charge{}, frame_charge{}, scope_charge{};
+  if (!root_charge(plan.pool, plan.pool_payload, pool_charge, err) ||
+      !root_charge(plan.frames, plan.frame_payload, frame_charge, err) ||
+      !root_charge(plan.scope, plan.scope_payload, scope_charge, err) ||
+      !checked_add(pool_charge, frame_charge, metrics.control_bytes) ||
+      !checked_add(metrics.control_bytes, scope_charge, metrics.control_bytes))
+    return fail(err, errc::overflow, 0, "sampling aggregate control plan overflow");
+  metrics.queue_capacity = metrics.queue_bytes = plan.pool_options.queue_capacity;
+  metrics.stack_bytes = pool->stack_bytes; metrics.frame_bytes = frames->backing_bytes;
+  metrics.scope_bytes = scope->backing_bytes;
+  metrics.planned_bytes = add(pool->backing_bytes, add(frames->backing_bytes, scope->backing_bytes));
+  metrics.reserved_bytes = add(plan.pool_payload, add(plan.frame_payload, plan.scope_payload));
+  metrics.metadata_bytes = add(pool->metadata_bytes, add(frames->metadata_bytes, scope->metadata_bytes));
+  metrics.virtual_bytes = pool->virtual_bytes;
+  return true;
+}
 ogi::task<void, job_traits> run_job(const tree_sampler* sampler, uint64_t seed,
                                    sampling_job* job) {
   job->status = sampling_job_status::running;
-  if (co_await ogi::cancel_point{}) {
-    job->status = sampling_job_status::cancelled;
-    co_return;
+  if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+  if (!sampler->sample(seed, job->id, *job->output, job->options, job->sampling, job->problem)) {
+    job->status = sampling_job_status::failed; co_return;
   }
-  if (!sampler->sample(seed, job->id, *job->output, job->options,
-                       job->sampling, job->problem)) {
-    job->status = sampling_job_status::failed;
-    co_return;
-  }
-  if (co_await ogi::cancel_point{}) {
-    job->status = sampling_job_status::cancelled;
-    co_return;
-  }
+  if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
   if (!sampler->verify(*job->output, job->options, job->problem, &job->validation)) {
-    job->status = sampling_job_status::failed;
-    co_return;
+    job->status = sampling_job_status::failed; co_return;
   }
   job->status = sampling_job_status::succeeded;
 }
-
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
-  metrics.owned_live_bytes = saturated_add(metrics.owned_live_bytes, memory.current());
-  metrics.owned_peak_upper_bound_bytes = saturated_add(metrics.owned_peak_upper_bound_bytes, memory.peak());
-  metrics.scratch_peak_upper_bound_bytes = saturated_add(metrics.scratch_peak_upper_bound_bytes, memory.scratch_peak());
-  metrics.allocation_count = saturated_add(metrics.allocation_count, memory.allocation_count());
-  metrics.tracked_copy_bytes = saturated_add(metrics.tracked_copy_bytes, memory.tracked_copy_bytes());
+  metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
+  metrics.owned_peak_upper_bound_bytes = add(metrics.owned_peak_upper_bound_bytes, memory.peak());
+  metrics.scratch_peak_upper_bound_bytes = add(metrics.scratch_peak_upper_bound_bytes, memory.scratch_peak());
+  metrics.allocation_count = add(metrics.allocation_count, memory.allocation_count());
+  metrics.tracked_copy_bytes = add(metrics.tracked_copy_bytes, memory.tracked_copy_bytes());
 }
-void account_graph(const graph& graph, sampling_batch_metrics& metrics) noexcept {
-  metrics.planned_bytes = saturated_add(metrics.planned_bytes, graph.pool.metrics.planned_bytes);
-  metrics.reserved_bytes = saturated_add(metrics.reserved_bytes, graph.pool.metrics.reserved_bytes);
-  metrics.metadata_bytes = saturated_add(metrics.metadata_bytes, graph.pool.metrics.metadata_bytes);
-  metrics.index_bytes = saturated_add(metrics.index_bytes, graph.genome_storage.index_bytes());
-  metrics.virtual_bytes = saturated_add(metrics.virtual_bytes, graph.pool.metrics.virtual_bytes);
+void account_graph(const graph& value, sampling_batch_metrics& metrics) noexcept {
+  metrics.planned_bytes = add(metrics.planned_bytes, value.pool.metrics.planned_bytes);
+  metrics.reserved_bytes = add(metrics.reserved_bytes, value.pool.metrics.reserved_bytes);
+  metrics.metadata_bytes = add(metrics.metadata_bytes, value.pool.metrics.metadata_bytes);
+  metrics.index_bytes = add(metrics.index_bytes, value.genome_storage.index_bytes());
+  metrics.virtual_bytes = add(metrics.virtual_bytes, value.pool.metrics.virtual_bytes);
 }
-
-}  // namespace
-
-bool sample_batch(const tree_sampler& sampler, uint64_t seed, sampling_job* jobs,
-                  size_t count, const sampling_batch_options& options,
-                  sampling_batch_metrics& metrics, error& err) noexcept {
-  metrics = {};
-  metrics.workers_requested = options.workers;
-  const auto started = clock_ns();
-  const auto* source = sampler.source();
-  if (!source || !source->finalized || !source->memory || !options.memory ||
-      !jobs || !count || !options.workers || options.workers > 64 ||
-      !options.worker_stack_bytes || options.worker_stack_bytes > __SIZE_MAX__ ||
-      !options.maximum_frame_bytes || options.maximum_frame_bytes > __SIZE_MAX__)
-    return fail(err, errc::invalid_graph, 0, "invalid sampling batch plan");
-
-  uint64_t total_slots{}, record_span{};
-  if (!checked_add(count, options.workers, total_slots) || total_slots > __SIZE_MAX__ ||
-      !checked_mul(count, sizeof(sampling_job), record_span) || record_span > __SIZE_MAX__)
-    return fail(err, errc::overflow, 0, "sampling queue or work-record span overflow");
-  // The convenience minimum_queue_capacity() rounds with a trapping helper;
-  // reject unrepresentable plans through the checked queue planner first.
-  auto queue_required = ogi::queue<std::coroutine_handle<>, 14>::requirements(size_t(total_slots));
-  if (!queue_required || queue_required->backing_bytes > pool_type::legacy_queue_capacity)
-    return fail(err, errc::resource_limit, 0, "sampling queue plan exceeds executor bounds");
-
-  uint64_t admission = options.memory->current();
-  if (source->memory != options.memory &&
-      !checked_add(admission, source->memory->current(), admission))
+bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
+                  const sampling_batch_options& options, uint64_t extra,
+                  uint64_t& admission, error& err) noexcept {
+  const auto* source = sampler.source(); uint64_t span{};
+  if (!source || !source->finalized || !source->memory || !options.memory || !jobs || !count ||
+      reinterpret_cast<uintptr_t>(jobs) % alignof(sampling_job))
+    return fail(err, errc::invalid_graph, 0, "invalid sampling batch source or jobs");
+  if (!checked_mul(count, sizeof(sampling_job), span) || span > __SIZE_MAX__ ||
+      span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
+    return fail(err, errc::overflow, 0, "sampling work-record span overflow");
+  admission = options.memory->current();
+  if (!checked_add(admission, extra, admission) ||
+      (source->memory != options.memory && !checked_add(admission, source->memory->current(), admission)))
     return fail(err, errc::overflow, 0, "sampling aggregate budget overflow");
   for (size_t i = 0; i < count; ++i) {
     const auto& job = jobs[i];
     if (!job.output || job.output == source || !job.options.memory ||
         job.options.memory == options.memory || job.options.memory == source->memory ||
         job.options.memory->current() || job.output->memory || job.output->finalized ||
-        job.output->nodes.size() || job.output->edges.size() ||
-        job.status != sampling_job_status::pending)
+        job.output->nodes.size() || job.output->edges.size() || job.status != sampling_job_status::pending)
       return fail(err, errc::invalid_graph, i, "sampling jobs need fresh independent outputs and budgets");
     for (size_t j = 0; j < i; ++j)
       if (jobs[j].output == job.output || jobs[j].options.memory == job.options.memory)
@@ -125,114 +141,126 @@ bool sample_batch(const tree_sampler& sampler, uint64_t seed, sampling_job* jobs
     if (!checked_add(admission, job.options.memory->limit(), admission))
       return fail(err, errc::overflow, i, "sampling aggregate budget overflow");
   }
-  ogi::thread_pool_options pool_options{};
-  pool_options.queue_capacity = pool_type::minimum_queue_capacity(size_t(total_slots));
-  pool_options.threads.stack_bytes = size_t(options.worker_stack_bytes);
-  auto pool_required = pool_type::requirements(options.workers, pool_options);
-  ogi::frame_class_options frame_class{size_t(options.maximum_frame_bytes), count, 64};
-  ogi::frame_domain_options frame_options{};
-  frame_options.classes = &frame_class;
-  frame_options.class_count = 1;
-  frame_options.reservation_capacity = 1;
-  frame_options.oversize_policy = ogi::frame_oversize_policy::reject;
-  auto frame_required = ogi::frame_domain::requirements(frame_options);
-  auto scope_required = scope_type::requirements(count);
-  if (!pool_required || !frame_required || !scope_required)
-    return fail(err, errc::resource_limit, 0, "unsupported or excessive sampling runtime plan");
-  uint64_t pool_payload{}, frame_payload{}, scope_payload{}, pool_charge{}, frame_charge{}, scope_charge{};
-  if (!root_charge(*pool_required, pool_payload, pool_charge, err) ||
-      !root_charge(*frame_required, frame_payload, frame_charge, err) ||
-      !root_charge(*scope_required, scope_payload, scope_charge, err) ||
-      !checked_add(pool_charge, frame_charge, metrics.control_bytes) ||
-      !checked_add(metrics.control_bytes, scope_charge, metrics.control_bytes) ||
-      !checked_add(admission, metrics.control_bytes, admission))
-    return fail(err, errc::overflow, 0, "sampling aggregate control plan overflow");
-  metrics.aggregate_reserved_bytes = admission;
-  if (admission > options.aggregate_owned_bytes)
-    return fail(err, errc::resource_limit, 0, "sampling aggregate owned-memory admission exceeded");
-
-  metrics.queue_capacity = pool_options.queue_capacity;
-  // Exact shared work-ring bytes, not all non-stack executor metadata.
-  metrics.queue_bytes = pool_options.queue_capacity;
-  metrics.stack_bytes = pool_required->stack_bytes;
-  metrics.frame_bytes = frame_required->backing_bytes;
-  metrics.scope_bytes = scope_required->backing_bytes;
-  error admission_problem{};
-  bool prepared{};
-  {
-    aligned_root pool_root{}, frame_root{}, scope_root{};
-    auto execute = [&]() noexcept {
-      if (!pool_root.allocate(*options.memory, *pool_required, pool_payload, err) ||
-          !frame_root.allocate(*options.memory, *frame_required, frame_payload, err) ||
-          !scope_root.allocate(*options.memory, *scope_required, scope_payload, err)) return false;
-      auto pool_region = ogi::borrowed_region<pool_type::storage_tag>::try_make(
-          pool_root.data, pool_required->backing_bytes, pool_required->alignment);
-      auto frame_region = ogi::borrowed_region<ogi::frame_domain_storage_tag>::try_make(
-          frame_root.data, frame_required->backing_bytes, frame_required->alignment);
-      auto scope_region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
-          scope_root.data, scope_required->backing_bytes, scope_required->alignment);
-      if (!pool_region || !frame_region || !scope_region)
-        return fail(err, errc::resource_limit, 0, "sampling runtime root binding failed");
-      auto domain = ogi::frame_domain::try_prepare(*frame_region, frame_options);
-      if (!domain) return fail(err, errc::resource_limit, 0, "sampling frame-domain preparation failed");
-      auto reservation = domain->try_reserve(count, size_t(options.maximum_frame_bytes));
-      if (!reservation) return fail(err, errc::resource_limit, 0, "sampling frame reservation failed");
-      auto pool = pool_type::try_prepare(*pool_region, options.workers, pool_options);
-      if (!pool) return fail(err, errc::resource_limit, pool.error().index,
-                            "sampling worker-pool preparation failed");
-      auto scope = scope_type::try_prepare(*scope_region, ogi::executor_ref{*pool},
-                                           ogi::move(*reservation), count);
-      if (!scope) return fail(err, errc::resource_limit, 0, "sampling task-scope preparation failed");
-      prepared = true;
-      metrics.workers_used = options.workers;
-      metrics.prepare_ns = clock_ns() - started;
-      const auto batch_start = clock_ns();
-      {
-        // Callback only closes admission/requests cooperative stop. It neither
-        // joins nor waits for executor work. Unregister it while scope lives.
-        ogi::stop_callback cancel{options.cancellation, [owner = &*scope]() noexcept {
-          (void)owner->request_cancel();
-        }};
-        for (size_t i = 0; i < count; ++i) {
-          jobs[i].sampling = {}; jobs[i].validation = {}; jobs[i].problem = {};
-          auto submitted = scope->try_spawn([&sampler, seed, job = jobs + i]() {
-            return run_job(&sampler, seed, job);
-          });
-          if (!submitted) {
-            admission_problem = {errc::resource_limit, i, "sampling job admission failed or batch cancelled"};
-            (void)scope->request_cancel();
-            break;
-          }
-          ++metrics.submitted;
-        }
-        scope->join();
-      }
-      pool->stop();
-      metrics.batch_ns = clock_ns() - batch_start;
-      return true;
-    };
-    if (!execute() && !prepared) {
-      metrics.prepare_ns = clock_ns() - started;
-      return false;
-    }
-  }
-
-  // No worker or final-suspend destructor can access these records now.
+  return admission <= options.aggregate_owned_bytes ||
+    fail(err, errc::resource_limit, 0, "sampling aggregate owned-memory admission exceeded");
+}
+void account_owners(const tree_sampler& sampler, sampling_job* jobs, size_t count,
+                     const sampling_batch_options& options, sampling_batch_metrics& metrics) noexcept {
+  metrics.owned_live_bytes = metrics.owned_peak_upper_bound_bytes = metrics.scratch_peak_upper_bound_bytes = 0;
+  metrics.allocation_count = metrics.tracked_copy_bytes = 0;
   account_budget(*options.memory, metrics);
-  if (source->memory != options.memory) account_budget(*source->memory, metrics);
-  account_graph(*source, metrics);
-  metrics.planned_bytes = saturated_add(metrics.planned_bytes,
-      saturated_add(pool_required->backing_bytes, saturated_add(frame_required->backing_bytes, scope_required->backing_bytes)));
-  metrics.reserved_bytes = saturated_add(metrics.reserved_bytes,
-      saturated_add(pool_payload, saturated_add(frame_payload, scope_payload)));
-  metrics.metadata_bytes = saturated_add(metrics.metadata_bytes,
-      saturated_add(pool_required->metadata_bytes, saturated_add(frame_required->metadata_bytes, scope_required->metadata_bytes)));
-  metrics.virtual_bytes = saturated_add(metrics.virtual_bytes, pool_required->virtual_bytes);
+  if (sampler.source()->memory != options.memory) account_budget(*sampler.source()->memory, metrics);
+  for (size_t i = 0; i < count; ++i) account_budget(*jobs[i].options.memory, metrics);
+}
+}  // namespace
+
+struct sampling_executor_impl {
+  memory_budget& controller;
+  sampling_batch_options options;
+  size_t capacity;
+  runtime_plan plan{};
+  sampling_batch_metrics geometry{};
+  aligned_root pool_root{}, frame_root{}, scope_root{};
+  ogi::frame_domain_ref domain{};
+  alignas(pool_type) uint8_t pool_storage[sizeof(pool_type)]{};
+  pool_type* pool{};
+  bool ready{};
+  sampling_executor_impl(memory_budget& memory, size_t count, const sampling_batch_options& requested) noexcept
+      : controller{memory}, options{requested}, capacity{count} {}
+  ~sampling_executor_impl() { if (pool) pool->~pool_type(); }
+  bool prepare(error& err) noexcept {
+    if (!make_plan(capacity, options, plan, geometry, err) ||
+        !pool_root.allocate(controller, plan.pool, plan.pool_payload, err) ||
+        !frame_root.allocate(controller, plan.frames, plan.frame_payload, err) ||
+        !scope_root.allocate(controller, plan.scope, plan.scope_payload, err)) return false;
+    const auto pool_region = ogi::borrowed_region<pool_type::storage_tag>::try_make(
+        pool_root.data, plan.pool.backing_bytes, plan.pool.alignment);
+    const auto frame_region = ogi::borrowed_region<ogi::frame_domain_storage_tag>::try_make(
+        frame_root.data, plan.frames.backing_bytes, plan.frames.alignment);
+    if (!pool_region || !frame_region)
+      return fail(err, errc::resource_limit, 0, "sampling runtime root binding failed");
+    const auto prepared_domain = ogi::frame_domain::try_prepare(*frame_region, plan.frame_options);
+    if (!prepared_domain) return fail(err, errc::resource_limit, 0, "sampling frame-domain preparation failed");
+    domain = *prepared_domain;
+    auto prepared_pool = pool_type::try_prepare(*pool_region, options.workers, plan.pool_options);
+    if (!prepared_pool) return fail(err, errc::resource_limit, prepared_pool.error().index,
+                                    "sampling worker-pool preparation failed");
+    pool = ::new (static_cast<void*>(pool_storage)) pool_type{ogi::move(*prepared_pool)};
+    geometry.workers_used = options.workers; ready = true; return true;
+  }
+};
+
+sampling_executor::~sampling_executor() {
+  if (impl_) { impl_->~sampling_executor_impl(); memory_->deallocate(impl_); }
+}
+bool sampling_executor::requirements(size_t capacity, const sampling_batch_options& options,
+                                      sampling_executor_plan& result, error& err) noexcept {
+  result = {}; runtime_plan plan{};
+  if (!make_plan(capacity, options, plan, result.runtime, err)) return false;
+  result.owner_bytes = sizeof(sampling_executor_impl) + 16;
+  return checked_add(result.owner_bytes, result.runtime.control_bytes, result.owned_bytes) ||
+    fail(err, errc::overflow, 0, "sampling executor owner charge overflow");
+}
+bool sampling_executor::initialize(size_t capacity, const sampling_batch_options& options,
+                                    error& err) noexcept {
+  err = {}; const auto started = clock_ns(); sampling_executor_plan plan{}; uint64_t admission{};
+  if (impl_) return fail(err, errc::invalid_graph, 0, "sampling executor initialized twice");
+  if (!requirements(capacity, options, plan, err)) return false;
+  if (!checked_add(options.memory->current(), plan.owned_bytes, admission))
+    return fail(err, errc::overflow, 0, "sampling executor admission overflow");
+  if (admission > options.aggregate_owned_bytes)
+    return fail(err, errc::resource_limit, 0, "sampling executor roots exceed aggregate cap");
+  memory_ = options.memory;
+  auto* allocation = memory_->allocate(sizeof(sampling_executor_impl), err);
+  if (!allocation) return false;
+  impl_ = ::new (allocation) sampling_executor_impl{*memory_, capacity, options};
+  const bool success = impl_->prepare(err);
+  impl_->geometry.prepare_ns = clock_ns() - started;
+  return success;
+}
+sampling_batch_metrics sampling_executor::metrics() const noexcept { return impl_ ? impl_->geometry : sampling_batch_metrics{}; }
+void sampling_executor::stop() noexcept {
+  if (impl_) { impl_->ready = false; if (impl_->pool) impl_->pool->stop(); }
+}
+bool sampling_executor::run(const tree_sampler& sampler, uint64_t seed, sampling_job* jobs,
+                             size_t count, sampling_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || !count || count > impl_->capacity)
+    return fail(err, errc::invalid_graph, 0, "sampling executor unprepared or capacity exceeded");
+  auto& s = *impl_; metrics = s.geometry;
+  if (!check_jobs(sampler, jobs, count, s.options, 0, metrics.aggregate_reserved_bytes, err)) return false;
+  auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
+  const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
+      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+  if (!reservation || !region)
+    return fail(err, errc::resource_limit, 0, "sampling reusable scope reservation failed");
+  auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
+  if (!scope) return fail(err, errc::resource_limit, 0, "sampling task-scope preparation failed");
+  const auto started = clock_ns(); error admission_problem{};
+  {
+    ogi::stop_callback cancel{s.options.cancellation, [owner = &*scope]() noexcept { (void)owner->request_cancel(); }};
+    for (size_t i = 0; i < count; ++i) {
+      jobs[i].sampling = {}; jobs[i].validation = {}; jobs[i].problem = {};
+      const auto submitted = scope->try_spawn([&sampler, seed, job = jobs + i]() { return run_job(&sampler, seed, job); });
+      if (!submitted) {
+        admission_problem = {errc::resource_limit, i, "sampling job admission failed or batch cancelled"};
+        (void)scope->request_cancel(); break;
+      }
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  // join observes ownership transfer, not necessarily destruction. Serialize
+  // with worker destroy drains before reusing frame/output storage. The scope
+  // destructor's records_lock then also fences completion callbacks (libogi's
+  // callback performs its LAST state access before releasing that same lock).
+  while (s.pool->drain_destroy(s.capacity)) {}
+  metrics.batch_ns = clock_ns() - started;
+  account_owners(sampler, jobs, count, s.options, metrics);
+  account_graph(*sampler.source(), metrics);
   size_t earliest = count;
   for (size_t i = 0; i < count; ++i) {
-    auto& job = jobs[i];
-    account_budget(*job.options.memory, metrics);
-    account_graph(*job.output, metrics);
+    auto& job = jobs[i]; account_graph(*job.output, metrics);
     if (job.status == sampling_job_status::pending) job.status = sampling_job_status::cancelled;
     if (job.status == sampling_job_status::succeeded) ++metrics.succeeded;
     else if (job.status == sampling_job_status::failed) {
@@ -246,4 +274,23 @@ bool sample_batch(const tree_sampler& sampler, uint64_t seed, sampling_job* jobs
   return true;
 }
 
+bool sample_batch(const tree_sampler& sampler, uint64_t seed, sampling_job* jobs,
+                  size_t count, const sampling_batch_options& options,
+                  sampling_batch_metrics& metrics, error& err) noexcept {
+  metrics = {}; metrics.workers_requested = options.workers; const auto started = clock_ns();
+  sampling_executor_plan plan{};
+  if (!sampling_executor::requirements(count, options, plan, err)) return false;
+  metrics = plan.runtime;
+  if (!check_jobs(sampler, jobs, count, options, plan.owned_bytes, metrics.aggregate_reserved_bytes, err)) return false;
+  bool success{};
+  {
+    sampling_executor executor{};
+    if (!executor.initialize(count, options, err)) { metrics.prepare_ns = clock_ns() - started; return false; }
+    success = executor.run(sampler, seed, jobs, count, metrics, err);
+  }
+  // Legacy observations describe POST-JOIN, POST-EXECUTOR destruction. Acquired
+  // geometry and lifetime budget peaks/counters still include the runtime.
+  account_owners(sampler, jobs, count, options, metrics);
+  return success;
+}
 }  // namespace ogi_phylo
