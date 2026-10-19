@@ -213,7 +213,110 @@ working IDs versus source-runtime provenance, borrowed lifetimes, exact replay
 and independently owned snapshots. Exercise chain/CDRA and bounded full20B work;
 parallel per-slot phases can reuse explicitly planned libogi mechanisms. This is
 not mutation of the view, dense full20B Fitch or another serializer microtuning
-campaign. Recommend only; no further campaign has started.
+campaign. Campaign25 below implements that recommendation.
+
+### Active campaign25: source-backed SPR initialization and parallel sampled-tree jobs
+
+Start from clean `6721c4b`, retaining libogi `d7f1a37`. Root activated a finite
+implementation/evaluation goal and commits this plan before implementation.
+Disjoint agents own the concrete initializer/native tests, typed kernel/CLI,
+and evidence/integration tests. Root owns executor/session integration, CMake,
+additional phase tests, all builds/native acquisition and closeout. A different
+non-author reviews source, evidence and final docs. Finish, not just set up.
+
+1. Add `working_tree::initialize(const sampled_tree_view&, ...)`, leaving the
+   graph overload/default behavior intact. Own stable mutable topology and
+   inventories; borrow only immutable SOURCE graph payload/genomes. Dense
+   initial working IDs equal view IDs, while `spr_node::source_node` indexes the
+   original source graph. Use selected view adjacency, never source DAG degree.
+   No graph materialization, generic/type-erased adapter or shared mutable view.
+   Copy all required IDs during initialization: the view/sampler/selection
+   budget may then die; the frozen source/genome owners must outlive the working
+   owner. Independently owned snapshots must outlive every borrowed owner.
+2. Check fresh state/options, selected source IDs/endpoints/BFS layout/tree
+   degrees, finite weights, unique nonempty explicit leaf names, limits,
+   overflow and UA boundary agreement. Preserve existing stable-ID/graft /
+   suppression/random-step semantics and exact reference/sample/genome states.
+   No redundant whole-DAG semantic validation of an immutable prepared source.
+   Retain existing snapshot behavior, including whole-base text/sample arrays
+   and source-history-sized genome import maps. Report these costs; avoiding
+   initial materialization does NOT promise lower snapshot or whole time.
+3. Add a small typed synchronous `run_sample_spr` kernel and typed prepared
+   executor/session SPR phase, reusing the SAME sampling pool/frame/scope roots.
+   Successful joined samples feed caller-owned fresh snapshot objects, records
+   and bounded move transcripts, precharged to controller before initialization.
+   Each local working tree and final snapshot use that sample slot's existing
+   combined private quota. Local working owners die before task completion.
+   Sampling joins before SPR; all siblings/destruction/callbacks join before
+   return, export, consumption or retirement. No second pool, generic callback
+   framework, shared private budget or permanent duplicate journal.
+4. A session explicitly opts into required SPR and runs it once per successful
+   wave, including the last wave. Reject premature retirement/repeated phases;
+   invalid preflight preserves current samples/records and permits correction.
+   Validate spans/alignment/known aliases, distinct samples/IDs/budgets/fresh
+   snapshots, transcript capacity and aggregate admission before dispatch.
+   Accepted failures/cancellation are terminal, preserving every sibling outcome;
+   ordinary failures do not cancel siblings. Cooperative cancellation occurs
+   before admission/starting synchronous kernels, not interruption/rollback of
+   active mutations/snapshots. Caller consumes/exports/destroys snapshots before
+   the next wave retires private owners; old kernel journals stay unchanged.
+5. CLI opt-in `--sample-spr` implies a session; bounded moves0..64 (default4),
+   seed2718, attempts1000. Use existing `scored_spr_seed(seed, sample_id)` keyed
+   streams. Support owned/direct/bridge samples and P1/P4; shared/copied modes
+   remain tested. Reject dump, original sample/map pair prefixes and parallel
+   sample export combinations before input; separate optional
+   `--sample-spr-save-prefix` saves final native snapshots serially AFTER join.
+   Default sampling/SPR CLI paths remain unchanged. Report EVERY joined slot's
+   status/error, complete exact move transcript, RNG, initialization/moves /
+   topology validation/snapshot/exact verification/consumer and total work,
+   budget/copy deltas and current/peak/geometry. Label summed job elapsed work
+   versus joined phase wall; count source/runtime/private budgets once.
+6. Native/bounded tests cover source/view/working/output chain/CDRA and genome
+   modes, direct versus owned/materialized exact moves and native bytes, source
+   immutability, destroyed view/sampler, snapshots surviving all owners, stable
+   pointers/tombstones, nonreference UA, invalid/unary/nonfinite/duplicate-name
+   projections, aliases/overflow/short quotas, partial siblings, cancellation
+   and repeated waves/retirement. Independent tiny state/SPR replay and native
+   complete final topology/weights/samples/reference/ALL-genome checks establish
+   science, not consumer digests alone. Run full Release/reference, Debug,
+   no-zlib, ASan, fail-fast UBSan and TSan with proportional bounded deadlines;
+   preserve every failed attempt and repair actual findings.
+7. Use complete C21 canonical/source proof binding for enriched real10k and
+   full20B, not unnecessary C23/C24 export-matrix replays. Existing C21 tiny has
+   duplicate primary leaf aliases and is invalid for SPR: create a NEW uniquely
+   named tiny fixture, retain its actual bytes, bootstrap four owned samples /
+   maps in ONE old sampling-only child and independently replay all four in
+   Python before new SPR jobs. Never rewrite older fixtures/evidence. Prepare
+   all eight configurations on these three datasets, comparing actual final
+   native bytes and complete move histories; four independent native SPR
+   replay oracles per dataset use actual canonical initial sample files.
+8. Freeze eight configurations: owned/direct view × chain/CDRA × P1/P4;
+   one wave/width4, SAME IDs12..15/sample seed1979, four SPR moves each, keyed
+   seed2718/attempts1000, shared genomes, decoder1, combined2 GiB private/job,
+   aggregate12 GiB, processVA128 GiB, timeout21600s. Same60,717,090B enriched20B,
+   SHA256 `95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`.
+   One warmup +three alternating repetitions/configuration gives32 timing
+   children/24 rows. Preparation is one tiny bootstrap +24 pipeline children
+   +12 native SPR oracles:37 preparation/69 total raw children. Retain201 new
+   artifacts: unique tiny source, eight tiny canonical initial files,96 final
+   snapshots and96 helper-generated logs from actual complete move transcripts.
+   Preparation exports are proof I/O; timing exports NO files and includes the
+   same complete final consumer and exact move/RNG/work comparisons. Do not
+   call this serializer/durable-storage performance. All proofs precede timing.
+9. Freeze source/build/program/input/proofs before acquisition; root alone
+   builds/acquires and serializes phases. Keep original process handles,
+   exclusive epochs/errors/outliers; no redraw, speed gate or strict host
+   qualification. Heavy final audits follow timing, proportionate to actual
+   changed work. Finish accurate README/PLAN/RESULTS, different review, clean
+   commits and terminal children. Preserve all274 older project result files,
+   265 libogi results, baselines and larch dependencies; change libogi only for
+   an actual minimal evidenced prerequisite. No hosted STL/C++ runtime/new
+   dependency; libc/optional C zlib remain allowed.
+
+Recommend, do not start, another campaign. This adds privately mutable SPR
+topology, not mutable sampled views, full20B dense Fitch, improved search quality
+or source evolution. Production/release, shared lock-free CDRA, universal chain
+replacement and dagbin/out-of-core/Bloom remain deferred. No new audit system.
 
 ### Completed campaign24: bounded parallel per-slot native export
 
