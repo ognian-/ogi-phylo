@@ -1,13 +1,9 @@
 #include <ogi_phylo/sampling.hpp>
-#include "genome_transfer.hpp"
-#include "graph_internal.hpp"
+#include "sampling_plan.hpp"
 
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t no_id = __UINT64_MAX__;
-constexpr uint64_t splitmix_increment = 0x9e3779b97f4a7c15ULL;
-constexpr uint64_t signature_offset = 0xcbf29ce484222325ULL;
-constexpr uint64_t signature_prime = 0x100000001b3ULL;
 
 void add(uint64_t& value, uint64_t amount = 1) noexcept {
   value = amount > __UINT64_MAX__ - value ? __UINT64_MAX__ : value + amount;
@@ -18,36 +14,6 @@ struct timer {
   ~timer() { add(elapsed, clock_ns() - start); }
 };
 
-// The reproducibility contract is deliberately independent of libstdc++ RNGs.
-// mix is the SplitMix64 output permutation, using modulo-2^64 arithmetic.
-// state starts at seed ^ mix(logical_id + increment). Each raw draw first adds
-// increment and then applies mix. For bound>1, values below (-bound)%bound are
-// rejected before taking value%bound; singleton groups consume NO raw draw.
-// Every raw draw, including rejections, contributes to rng_draws.
-uint64_t mix(uint64_t value) noexcept {
-  value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ULL;
-  value = (value ^ (value >> 27)) * 0x94d049bb133111ebULL;
-  return value ^ (value >> 31);
-}
-uint64_t choice(uint64_t& state, uint64_t bound, sampling_metrics& metrics) noexcept {
-  if (bound == 1) return 0;
-  const auto threshold = (uint64_t{0} - bound) % bound;
-  for (;;) {
-    state += splitmix_increment;
-    const auto value = mix(state);
-    add(metrics.rng_draws);
-    if (value >= threshold) return value % bound;
-  }
-}
-void signature(uint64_t& value, uint64_t id) noexcept {
-  value = (value ^ id) * signature_prime;
-}
-bool add_payload(uint64_t count, uint64_t size, uint64_t& bytes, error& err) noexcept {
-  uint64_t amount{};
-  if (!checked_mul(count, size, amount) || !checked_add(bytes, amount, bytes))
-    return fail(err, errc::overflow, 0, "sampling payload size overflow");
-  return true;
-}
 bool same_text(const graph& left, text_ref a, const graph& right, text_ref b) noexcept {
   if (a.size != b.size || a.offset > left.strings.size() || a.size > left.strings.size() - a.offset ||
       b.offset > right.strings.size() || b.size > right.strings.size() - b.offset) return false;
@@ -85,17 +51,6 @@ bool same_mutation_payload(const graph& source, const mutation& expected,
   return true;
 }
 
-// Release even an unsuccessful transfer's temporary map before returning.
-// The session remains alive through seeded finalization, but no borrowed map
-// or store pointer is retained by the independently owned output.
-struct transfer_cleanup {
-  snapshot_detail::shared_genome_transfer& transfer;
-  sampling_metrics& metrics;
-  ~transfer_cleanup() {
-    timer timed{metrics.genome_ns};
-    transfer.release_workspace();
-  }
-};
 }  // namespace
 
 bool tree_sampler::initialize(const graph& source, const load_options& options, error& err) noexcept {
@@ -125,7 +80,6 @@ bool tree_sampler::sample(uint64_t seed, uint64_t logical_sample_id, graph& resu
   buffer<uint64_t> selected_nodes{*options.memory, true};
   buffer<uint64_t> selected_edges{*options.memory, true};
   graph_plan plan{};
-  uint64_t payload_bytes{};
   {
     timer planning{metrics.plan_ns};
     const auto source_nodes = size_t(source.nodes.size());
@@ -139,123 +93,24 @@ bool tree_sampler::sample(uint64_t seed, uint64_t logical_sample_id, graph& resu
         !checked_mul(slots, sizeof(uint64_t), metrics.workspace_bytes))
       return fail(err, errc::overflow, 0, "sampling workspace size overflow");
     if (!prepared) return false; // Report any successfully acquired prefix too.
-    for (auto& id : remap) id = no_id;
-    if (source.root >= source.nodes.size())
-      return fail(err, errc::invalid_graph, source.root, "sampling source root changed");
-    if (!selected_nodes.push(source.root, err)) return false;
-    remap[size_t(source.root)] = 0;
-    metrics.selected_nodes = 1;
-    metrics.selection_signature = signature_offset;
-    signature(metrics.selection_signature, source.root);
-    auto state = seed ^ mix(logical_sample_id + splitmix_increment);
-    // Breadth-first node visitation; each parent scans finalized ascending
-    // clade groups and appends its chosen children in that same order.
-    for (size_t head = 0; head < selected_nodes.size(); ++head) {
-      const auto parent = selected_nodes[head];
-      const auto& n = source.nodes[parent];
-      for (uint64_t begin = 0; begin < n.outgoing_count;) {
-        const auto clade = source.edges[source.outgoing[n.outgoing_begin + begin]].clade;
-        auto end = begin + 1;
-        while (end < n.outgoing_count && source.edges[source.outgoing[n.outgoing_begin + end]].clade == clade) ++end;
-        const auto count = end - begin;
-        add(metrics.clades); add(metrics.source_edges_examined, count);
-        if (count > 1) add(metrics.choice_groups);
-        const auto edge_id = source.outgoing[n.outgoing_begin + begin + choice(state, count, metrics)];
-        const auto& e = source.edges[edge_id];
-        if (e.parent != parent || e.child >= source.nodes.size() || remap[size_t(e.child)] != no_id)
-          return fail(err, errc::invalid_graph, edge_id, "sampling selected a repeated or invalid source child");
-        if (selected_nodes.size() == source_nodes || selected_edges.size() >= source_nodes - 1)
-          return fail(err, errc::invalid_graph, edge_id, "sampling selection exceeds source node bound");
-        remap[size_t(e.child)] = uint64_t(selected_nodes.size());
-        if (!selected_nodes.push(e.child, err) || !selected_edges.push(edge_id, err)) return false;
-        metrics.selected_nodes = uint64_t(selected_nodes.size());
-        metrics.selected_edges = uint64_t(selected_edges.size());
-        signature(metrics.selection_signature, edge_id);
-        if (!checked_add(metrics.selected_mutations, e.mutation_count, metrics.selected_mutations))
-          return fail(err, errc::overflow, edge_id, "sampling mutation count overflow");
-        for (uint64_t j = 0; j < e.mutation_count; ++j)
-          if (!checked_add(metrics.selected_alleles, source.mutations[e.mutation_begin + j].allele_count,
-                           metrics.selected_alleles))
-            return fail(err, errc::overflow, edge_id, "sampling allele count overflow");
-        begin = end;
-      }
-    }
-    plan = {.nodes = metrics.selected_nodes, .edges = metrics.selected_edges,
-      .mutations = metrics.selected_mutations, .alleles = metrics.selected_alleles,
-      .strings = source.strings.size(), .samples = source.samples.size(), .annotations = source.annotations.size()};
-    if (!add_payload(plan.nodes, sizeof(node), payload_bytes, err) ||
-        !add_payload(plan.edges, sizeof(edge), payload_bytes, err) ||
-        !add_payload(plan.mutations, sizeof(mutation), payload_bytes, err) ||
-        !add_payload(plan.alleles, sizeof(int32_t), payload_bytes, err) ||
-        !add_payload(plan.strings, sizeof(uint8_t), payload_bytes, err) ||
-        !add_payload(plan.samples, sizeof(text_ref), payload_bytes, err) ||
-        !add_payload(plan.annotations, sizeof(text_ref), payload_bytes, err)) return false;
+    sampling_detail::discard_offsets offsets{};
+    if (!sampling_detail::select(source, seed, logical_sample_id, remap,
+                                 selected_nodes, selected_edges, offsets, metrics, err)) return false;
+    plan = sampling_detail::graph_shape(source, metrics);
+    uint64_t payload_bytes{};
+    if (!sampling_detail::payload_size(plan, payload_bytes, err)) return false;
   }
   {
     timer emitted{metrics.emit_ns};
-    if (!result.initialize(plan, options, err)) return false;
-    result.format = source.format;
-    result.reference_id = source.reference_id;
-    result.reference_sequence = source.reference_sequence;
-    result.newick = {}; // A retained source tree string cannot describe this selection.
-    for (uint64_t i = 0; i < plan.strings; ++i) result.strings[i] = source.strings[i];
-    for (uint64_t i = 0; i < plan.samples; ++i) result.samples[i] = source.samples[i];
-    for (uint64_t i = 0; i < plan.annotations; ++i) result.annotations[i] = source.annotations[i];
-    for (uint64_t i = 0; i < plan.nodes; ++i) {
-      auto& target = result.nodes[i];
-      target = source.nodes[selected_nodes[size_t(i)]];
-      target.source_id = int64_t(selected_nodes[size_t(i)]);
-      target.genome = {};
-      target.incoming_begin = target.incoming_count = target.outgoing_begin = target.outgoing_count = 0;
-    }
-    uint64_t mutation_offset{}, allele_offset{};
-    for (uint64_t i = 0; i < plan.edges; ++i) {
-      const auto source_id = selected_edges[size_t(i)];
-      const auto& old = source.edges[source_id];
-      auto& target = result.edges[i];
-      target = old;
-      target.source_id = int64_t(source_id);
-      target.parent = remap[size_t(old.parent)]; target.child = remap[size_t(old.child)];
-      target.mutation_begin = mutation_offset;
-      for (uint64_t j = 0; j < old.mutation_count; ++j) {
-        const auto& original = source.mutations[old.mutation_begin + j];
-        auto& copied = result.mutations[mutation_offset++];
-        copied = original; copied.alleles_begin = allele_offset;
-        for (uint64_t k = 0; k < original.allele_count; ++k)
-          result.alleles[allele_offset++] = source.alleles[original.alleles_begin + k];
-      }
-    }
-    if (mutation_offset != plan.mutations || allele_offset != plan.alleles)
-      return fail(err, errc::invalid_graph, 0, "sampling emitted payload differs from plan");
-    metrics.payload_copied_bytes = payload_bytes;
-    result.metrics.copied_bytes = payload_bytes;
-    options.memory->note_copy(payload_bytes);
+    if (!sampling_detail::emit(source, selected_nodes, selected_edges, remap,
+                               plan, result, options, metrics, err)) return false;
     // No selection array is needed by transfer or finalization. In particular,
     // the dense genome-transfer map does not overlap this selection workspace.
     remap = buffer<uint64_t>{*options.memory, true};
     selected_nodes = buffer<uint64_t>{*options.memory, true};
     selected_edges = buffer<uint64_t>{*options.memory, true};
   }
-  if (source.genome_storage.mode() == genome_mode::shared && result.genome_storage.mode() == genome_mode::shared) {
-    snapshot_detail::shared_genome_transfer transfer{};
-    transfer_cleanup cleanup{transfer, metrics};
-    {
-      timer imported{metrics.genome_ns};
-      const auto prepared = transfer.prepare(source.genome_storage, result.genome_storage, err);
-      if (transfer.metrics().map_bytes > metrics.workspace_bytes) metrics.workspace_bytes = transfer.metrics().map_bytes;
-      if (!prepared) return false;
-      for (uint64_t i = 0; i < result.nodes.size(); ++i) {
-        const auto source_id = uint64_t(result.nodes[i].source_id);
-        if (!transfer.import(source.nodes[source_id].genome, result.nodes[i].genome, err)) return false;
-      }
-    }
-    timer finalized{metrics.finalize_ns};
-    if (!snapshot_detail::finalize_shared_snapshot(result, options, transfer, err)) return false;
-  } else {
-    timer finalized{metrics.finalize_ns};
-    if (!finalize_graph(result, options, err)) return false;
-  }
-  return true;
+  return sampling_detail::finalize(source, result, options, metrics, err);
 }
 
 bool tree_sampler::verify(const graph& candidate, const load_options& options, error& err,

@@ -18,6 +18,13 @@ struct sampling_validation_metrics {
   genome_work genome{};
   uint64_t semantics_ns{}, embedding_ns{}, total_ns{};
 };
+// A complete deterministic read-only consumer. The signature is diagnostic;
+// exact provenance maps and independent materialized proofs remain the proof.
+struct sampling_consumer_metrics {
+  uint64_t nodes{}, edges{}, leaves{}, samples{}, annotations{}, mutations{}, alleles{};
+  uint64_t text_bytes{}, genome_entries{}, signature{}, total_ns{};
+};
+class sampled_tree_view;
 
 // Borrows an exactly validated, immutable source. Source and sampler must
 // outlive active calls. Initialization is serial; sample/verify are read-only
@@ -38,9 +45,25 @@ class tree_sampler {
   // Exact source embedding, payload/all-genome checks and semantic validation.
   bool verify(const graph&, const load_options&, error&,
               sampling_validation_metrics* = nullptr) const noexcept;
+  // Explicit source-backed selection: the frozen source must outlive the view.
+  // It is NOT a graph and cannot be passed implicitly to mutating graph APIs.
+  bool sample_view(uint64_t seed, uint64_t logical_sample_id, sampled_tree_view&,
+                   const load_options&, sampling_metrics&, error&) const noexcept;
+  bool verify_view(const sampled_tree_view&, const load_options&, error&,
+                   sampling_validation_metrics* = nullptr) const noexcept;
+  // Emit the stored selection without drawing/resampling. Fresh output owns
+  // everything independently; verify it explicitly before publishing it.
+  bool materialize_view(const sampled_tree_view&, graph& fresh_output,
+                        const load_options&, sampling_metrics&, error&) const noexcept;
 };
 
 enum class sampling_job_status { pending, running, succeeded, failed, cancelled };
+enum class sampling_output_mode { owned, source_view, view_materialized };
+struct sampling_stage_metrics {
+  // Incremental retained bytes and allocation/copy deltas for this stage,
+  // NOT an independent budget or a stage-specific peak measurement.
+  uint64_t owned_live_bytes{}, allocations{}, copies{};
+};
 struct sampling_job {
   uint64_t id{};
   graph* output{};
@@ -49,6 +72,14 @@ struct sampling_job {
   sampling_validation_metrics validation{};
   error problem{};
   sampling_job_status status{sampling_job_status::pending};
+  sampled_tree_view* view{};
+  sampling_output_mode mode{sampling_output_mode::owned};
+  // Optional for owned mode; view modes always consume their verified output.
+  bool consume{};
+  sampling_consumer_metrics consumer{};
+  sampling_metrics materialization{};
+  sampling_validation_metrics projection_validation{};
+  sampling_stage_metrics view_stage{}, materialization_stage{};
 };
 struct sampling_batch_options {
   // Exclusive controller budget, possibly also the source's budget. Each job
@@ -113,8 +144,10 @@ class sampling_executor {
   void stop() noexcept;
 };
 
-// Jobs/output objects/budgets are caller-owned stable records. Check aggregate
-// admission before dispatch. All accepted tasks are drained/joined before return;
+// Jobs/output objects/budgets are caller-owned stable records. source_view has
+// a fresh view and null output; view_materialized has BOTH fresh owners under
+// one private budget. Neither view nor source may be retired during the call.
+// Check aggregate admission before dispatch. All accepted tasks are drained/joined before return;
 // read outcomes only afterward. Successes remain independently owned if another
 // job fails; failed outputs are unpublished and must be destroyed. Error picks
 // the earliest failing logical ID (then original slot), not completion order.

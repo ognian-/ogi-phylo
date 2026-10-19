@@ -1,0 +1,67 @@
+#pragma once
+
+#include <ogi_phylo/sampling.hpp>
+
+namespace ogi_phylo {
+
+// Immutable projection, deliberately NOT a graph or a graph conversion. The
+// source, its budget and every payload/genome owner MUST outlive this object and
+// all consumers. Source mutation/reallocation while borrowed is forbidden.
+// Only source IDs, source->view remapping and BFS adjacency are owned here.
+// It cannot be passed to mutating Fitch/SPR APIs. Materialization is explicit.
+class sampled_tree_view {
+  storage_pool pool_{}; // Declared before tables: backing dies last.
+  table<uint64_t> nodes_{}, edges_{}, remap_{}, outgoing_{};
+  const graph* source_{};
+  memory_budget* memory_{};
+  uint64_t node_count_{}, edge_count_{}, source_edges_{}, seed_{}, logical_id_{};
+  graph_plan plan_{};
+  sampling_metrics selection_{};
+  bool ready_{};
+  friend class tree_sampler;
+ public:
+  sampled_tree_view() noexcept = default;
+  sampled_tree_view(const sampled_tree_view&) = delete;
+  sampled_tree_view& operator=(const sampled_tree_view&) = delete;
+  bool usable() const noexcept { return ready_; }
+  const graph* source() const noexcept { return source_; }
+  memory_budget* memory() const noexcept { return memory_; }
+  uint64_t node_count() const noexcept { return node_count_; }
+  uint64_t edge_count() const noexcept { return edge_count_; }
+  uint64_t root() const noexcept { return ready_ ? 0 : __UINT64_MAX__; }
+  uint64_t seed() const noexcept { return seed_; }
+  uint64_t logical_id() const noexcept { return logical_id_; }
+  // IDs and addresses are stable until destruction. As with graph tables,
+  // callers must supply an in-range view node/edge ID.
+  const uint64_t& source_node_id(uint64_t i) const noexcept { return nodes_[i]; }
+  const uint64_t& source_edge_id(uint64_t i) const noexcept { return edges_[i]; }
+  uint64_t outgoing_begin(uint64_t i) const noexcept { return outgoing_[i]; }
+  uint64_t outgoing_count(uint64_t i) const noexcept { return outgoing_[i + 1] - outgoing_[i]; }
+  uint64_t edge_parent(uint64_t i) const noexcept { return remap_[edge_payload(i).parent]; }
+  uint64_t edge_child(uint64_t i) const noexcept { return remap_[edge_payload(i).child]; }
+  const node& node_payload(uint64_t i) const noexcept { return source_->nodes[nodes_[i]]; }
+  const edge& edge_payload(uint64_t i) const noexcept { return source_->edges[edges_[i]]; }
+  graph_metrics pool_metrics() const noexcept { return pool_.metrics; }
+};
+
+// Complete deterministic read-only consumer of a previously verified sample:
+// topology/provenance, selected node text/sample/annotations, edge float bits,
+// mutation/chromosome/all alleles and ALL sparse genome entries. Signature is
+// diagnostic, never a substitute for exact scientific validation. These calls
+// allocate nothing and do not update borrowed source budgets/query counters.
+bool consume_sample(const graph&, sampling_consumer_metrics&, error&) noexcept;
+bool consume_sample(const sampled_tree_view&, sampling_consumer_metrics&, error&) noexcept;
+
+// sample_view uses sampling_metrics.workspace_bytes for RETAINED logical
+// topology bounds (4*source_nodes uint64 slots), unlike owned sampling's
+// temporary selection workspace. Pool geometry/private budgets are separate.
+// verify_view proves projection, exact keyed choices and all runtime leaves
+// against the ONCE exactly validated immutable source; it does not rerun payload
+// or genome semantics. Thus its genome counters and semantics_ns remain zero.
+// View root state is inherited from that source; load_options.root_boundary
+// does not replace borrowed genomes. It applies to owned materialization only.
+// materialize_view uses STORED choices, emits/finalizes an independent graph,
+// and never mutates this view. Caller must run tree_sampler::verify on that
+// graph before publication; the batch/session bridge always does so.
+
+}  // namespace ogi_phylo

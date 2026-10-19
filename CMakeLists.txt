@@ -20,7 +20,7 @@ function(add_local_libogi)
 endfunction()
 add_local_libogi()
 
-add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/sampling_batch.cpp src/sampling_session.cpp src/fitch.cpp src/fitch_batch.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp src/anchored.cpp src/anchored_batch.cpp src/anchored_session.cpp)
+add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/sampling_view.cpp src/sampling_batch.cpp src/sampling_session.cpp src/fitch.cpp src/fitch_batch.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp src/anchored.cpp src/anchored_batch.cpp src/anchored_session.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
 target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::executor ogi_cdra_experiment Threads::Threads)
 if(OGI_PHYLO_SANITIZER STREQUAL "none")
@@ -100,6 +100,9 @@ if(BUILD_TESTING)
   add_test(NAME test_sampling_session_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_session_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_sampling>")
   set_tests_properties(test_sampling_session_campaign PROPERTIES TIMEOUT 180)
+  add_test(NAME test_sampling_view_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_view_campaign.py"
+    --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_sampling>")
+  set_tests_properties(test_sampling_view_campaign PROPERTIES TIMEOUT 180)
   add_test(NAME test_fitch_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>")
   set_tests_properties(test_fitch_campaign PROPERTIES TIMEOUT 180)

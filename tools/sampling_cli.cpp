@@ -2,6 +2,7 @@
 
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_session.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -130,6 +131,43 @@ bool save_sample(const sampling_job& job, uint64_t seed, const char* prefix, err
   return out.finish();
 }
 
+// This proof export reads the STORED selection directly. No graph is emitted,
+// no RNG runs again, and no source pointer is written to the file.
+bool save_view_map(const sampling_job& job, uint64_t seed, const char* prefix, error& err) {
+  if (!prefix) return true;
+  if (!job.view || !job.view->usable())
+    return fail(err, errc::invalid_graph, job.id, "sampling direct map needs a usable source view");
+  const auto length = strlen(prefix);
+  if (length > __SIZE_MAX__ - 96)
+    return fail(err, errc::overflow, 0, "sampling view map path overflow");
+  buffer<char> path{*job.options.memory, true};
+  if (!path.resize(length + 96, err)) return false;
+  const auto count = snprintf(path.data(), path.size(), "%s.sample-%llu.map", prefix,
+                              (unsigned long long)job.id);
+  if (count < 0 || size_t(count) >= path.size())
+    return fail(err, errc::overflow, 0, "sampling view map path overflow");
+  map_writer out{*job.options.memory, err};
+  if (!out.open(path.data())) return false;
+  const uint8_t magic[] = {'O', 'G', 'I', 'S', 'M', 'A', 'P', '1'};
+  for (auto ch : magic) if (!out.byte(ch)) return false;
+  if (!out.integer(seed) || !out.integer(job.id) || !out.integer(job.view->node_count()) ||
+      !out.integer(job.view->edge_count())) return false;
+  for (uint64_t i = 0; i < job.view->node_count(); ++i)
+    if (!out.integer(job.view->source_node_id(i))) return false;
+  for (uint64_t i = 0; i < job.view->edge_count(); ++i)
+    if (!out.integer(job.view->source_edge_id(i))) return false;
+  return out.finish();
+}
+
+const char* output_mode(sampling_output_mode value) {
+  switch (value) {
+    case sampling_output_mode::owned: return "owned";
+    case sampling_output_mode::source_view: return "source_view";
+    case sampling_output_mode::view_materialized: return "view_materialized";
+  }
+  return "invalid";
+}
+
 void report_job(FILE* out, const sampling_job& job) {
   char key[160]{};
   auto number = [&](const char* field, uint64_t value) {
@@ -164,11 +202,66 @@ void report_job(FILE* out, const sampling_job& job) {
   number("scratch_owned_peak_bytes", budget.scratch_peak());
   number("allocation_count", budget.allocation_count());
   number("tracked_copy_bytes", budget.tracked_copy_bytes());
-  number("planned_bytes", job.output->pool.metrics.planned_bytes);
-  number("reserved_bytes", job.output->pool.metrics.reserved_bytes);
-  number("metadata_bytes", job.output->pool.metrics.metadata_bytes);
-  number("index_bytes", job.output->genome_storage.index_bytes());
-  number("virtual_arena_bytes", job.output->pool.metrics.virtual_bytes);
+  const auto graph_geometry = job.output ? job.output->pool.metrics : graph_metrics{};
+  const auto view_geometry = job.view ? job.view->pool_metrics() : graph_metrics{};
+  number("planned_bytes", sat_add(graph_geometry.planned_bytes, view_geometry.planned_bytes));
+  number("reserved_bytes", sat_add(graph_geometry.reserved_bytes, view_geometry.reserved_bytes));
+  number("metadata_bytes", sat_add(graph_geometry.metadata_bytes, view_geometry.metadata_bytes));
+  number("index_bytes", job.output ? job.output->genome_storage.index_bytes() : 0);
+  number("virtual_arena_bytes", sat_add(graph_geometry.virtual_bytes, view_geometry.virtual_bytes));
+  if (job.mode != sampling_output_mode::owned || job.consume) {
+    const auto& consumer = job.consumer;
+#define CONSUMER(field) number("consumer_" #field, consumer.field)
+    CONSUMER(nodes); CONSUMER(edges); CONSUMER(leaves); CONSUMER(samples); CONSUMER(annotations);
+    CONSUMER(mutations); CONSUMER(alleles); CONSUMER(text_bytes); CONSUMER(genome_entries); CONSUMER(signature);
+#undef CONSUMER
+    time("consumer", consumer.total_ns);
+    number("view_nodes", job.view ? job.view->node_count() : 0);
+    number("view_edges", job.view ? job.view->edge_count() : 0);
+    number("view_mutations", job.view ? s.selected_mutations : 0);
+    number("view_alleles", job.view ? s.selected_alleles : 0);
+    number("view_planned_bytes", view_geometry.planned_bytes);
+    number("view_reserved_bytes", view_geometry.reserved_bytes);
+    number("view_metadata_bytes", view_geometry.metadata_bytes);
+    number("view_index_bytes", 0); // Provenance/adjacency belongs to topology, not a genome index.
+    number("view_virtual_bytes", view_geometry.virtual_bytes);
+    number("view_owned_live_bytes", job.view_stage.owned_live_bytes);
+    number("view_allocation_delta", job.view_stage.allocations);
+    number("view_tracked_copy_delta_bytes", job.view_stage.copies);
+    number("materialization_owned_live_bytes", job.materialization_stage.owned_live_bytes);
+    number("materialization_allocation_delta", job.materialization_stage.allocations);
+    number("materialization_tracked_copy_delta_bytes", job.materialization_stage.copies);
+    const auto& materialization = job.materialization;
+#define MATERIALIZATION(field) number("materialization_" #field, materialization.field)
+    MATERIALIZATION(selected_nodes); MATERIALIZATION(selected_edges); MATERIALIZATION(selected_mutations);
+    MATERIALIZATION(selected_alleles); MATERIALIZATION(clades); MATERIALIZATION(choice_groups);
+    MATERIALIZATION(rng_draws); MATERIALIZATION(source_edges_examined); MATERIALIZATION(selection_signature);
+    MATERIALIZATION(workspace_bytes); MATERIALIZATION(payload_copied_bytes);
+#undef MATERIALIZATION
+#define MATERIALIZATION_TIME(field) time("materialization_" #field, materialization.field##_ns)
+    MATERIALIZATION_TIME(plan); MATERIALIZATION_TIME(emit); MATERIALIZATION_TIME(genome);
+    MATERIALIZATION_TIME(finalize); MATERIALIZATION_TIME(total);
+#undef MATERIALIZATION_TIME
+    const auto& projection = job.projection_validation;
+    number("projection_validation_nodes", projection.nodes);
+    number("projection_validation_edges", projection.edges);
+    number("projection_validation_clades", projection.clades);
+    number("projection_validation_leaves", projection.leaves);
+    number("projection_validation_genome_branch_visits", projection.genome.branch_visits);
+    number("projection_validation_genome_leaf_visits", projection.genome.leaf_visits);
+    number("projection_validation_genome_shared_subtrees_skipped", projection.genome.shared_subtrees_skipped);
+    number("projection_validation_genome_shared_entries_skipped", projection.genome.shared_entries_skipped);
+    time("projection_validation_semantics", projection.semantics_ns);
+    time("projection_validation_embedding", projection.embedding_ns);
+    time("projection_validation_total", projection.total_ns);
+    number("materialized_graph_nodes", job.output ? job.output->nodes.size() : 0);
+    number("materialized_graph_edges", job.output ? job.output->edges.size() : 0);
+    number("materialized_graph_planned_bytes", graph_geometry.planned_bytes);
+    number("materialized_graph_reserved_bytes", graph_geometry.reserved_bytes);
+    number("materialized_graph_metadata_bytes", graph_geometry.metadata_bytes);
+    number("materialized_graph_index_bytes", job.output ? job.output->genome_storage.index_bytes() : 0);
+    number("materialized_graph_virtual_bytes", graph_geometry.virtual_bytes);
+  }
 }
 
 void report_budget(FILE* out, const char* prefix, const sampling_budget_observation& budget) {
@@ -263,6 +356,9 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   if (!run.count || run.count > 64 || !run.waves || run.waves > 64 || !run.job_bytes ||
       !run.workers || run.workers > 64 || !checked_mul(run.count, run.waves, total_jobs) ||
       total_jobs > 4096 || run.start > __UINT64_MAX__ - (total_jobs - 1) ||
+      (run.materialize && !run.view) || (run.view_map_prefix && !run.view) ||
+      (run.view && !run.materialize && (run.save_prefix || dump)) ||
+      (run.view_map_prefix && run.save_prefix && !strcmp(run.view_map_prefix, run.save_prefix)) ||
       (dump && total_jobs != 1)) {
     fail(err, errc::unsupported, 0, "sampling session needs bounded waves/slots, positive quotas and valid IDs");
     return failed();
@@ -283,6 +379,9 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   requested.batch.workers = run.workers; requested.batch.aggregate_owned_bytes = memory.limit();
   requested.width = run.count; requested.waves = run.waves;
   requested.start = run.start; requested.seed = run.seed; requested.job_bytes = run.job_bytes;
+  requested.mode = !run.view ? sampling_output_mode::owned : run.materialize ?
+    sampling_output_mode::view_materialized : sampling_output_mode::source_view;
+  requested.consume = run.consume || run.view;
   sampling_session session{};
   if (!session.initialize(source, requested, err)) return failed();
   const auto source_done = clock_ns();
@@ -290,8 +389,12 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   fprintf(out, "metric\tvalue\noperation\tsampling_session\nformat\t%s\nstorage\t%s\ngenomes\t%s\n",
           format, options.storage == storage_backend::chain ? "chain" : "cdra",
           options.genomes == genome_mode::shared ? "shared" : "copied");
+  if (run.view || run.consume) {
+    fprintf(out, "sampling_output_mode\t%s\n", output_mode(requested.mode));
+    integer(out, "sampling_consumer_enabled", requested.consume);
+  }
   uint64_t output_nodes{}, output_edges{}, output_leaves{}, baseline_leaves{};
-  uint64_t wave_total_ns{}, batch_total_ns{}, export_ns{}, exported_jobs{};
+  uint64_t wave_total_ns{}, batch_total_ns{}, export_ns{}, exported_jobs{}, exported_view_maps{};
   for (uint64_t wave = 0; wave < run.waves; ++wave) {
     const bool ok = session.run_wave(err); const auto wave_error = err;
     size_t wave_count{}, job_count{}, history_count{};
@@ -312,21 +415,23 @@ int run_sampling_session(const char* path, const char* format, const char* refer
       const auto& job = jobs[slot];
       const auto& historical = history[record.job_begin + slot];
       uint64_t export_allocations{}, export_copies{};
-      if (ok && run.save_prefix) {
+      if (ok && (run.save_prefix || run.view_map_prefix)) {
         const auto allocations = job.options.memory->allocation_count();
         const auto copies = job.options.memory->tracked_copy_bytes();
         const auto export_started = clock_ns();
         if (!save_sample(job, run.seed, run.save_prefix, err)) return failed();
+        if (!save_view_map(job, run.seed, run.view_map_prefix, err)) return failed();
         wave_export_ns = sat_add(wave_export_ns, clock_ns() - export_started);
         export_allocations = job.options.memory->allocation_count() - allocations;
         export_copies = job.options.memory->tracked_copy_bytes() - copies;
-        ++exported_jobs;
+        if (run.save_prefix) ++exported_jobs;
+        if (run.view_map_prefix) ++exported_view_maps;
       }
-      if (job.output && job.options.memory) report_job(out, job);
+      if (job.options.memory) report_job(out, job);
       report_session_job(out, historical, export_allocations, export_copies);
       if (job.status == sampling_job_status::succeeded) {
-        output_nodes = sat_add(output_nodes, job.output->nodes.size());
-        output_edges = sat_add(output_edges, job.output->edges.size());
+        output_nodes = sat_add(output_nodes, job.view ? job.view->node_count() : job.output->nodes.size());
+        output_edges = sat_add(output_edges, job.view ? job.view->edge_count() : job.output->edges.size());
         output_leaves = sat_add(output_leaves, job.validation.leaves);
         if (!wave && !slot) baseline_leaves = job.validation.leaves;
       }
@@ -340,8 +445,9 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   size_t retained_count{}; const auto* retained = session.last_wave(retained_count);
   uint64_t retained_nodes{}, retained_edges{}, retained_leaves{};
   for (size_t slot = 0; slot < retained_count; ++slot) {
-    retained_nodes = sat_add(retained_nodes, retained[slot].output->nodes.size());
-    retained_edges = sat_add(retained_edges, retained[slot].output->edges.size());
+    const auto& job = retained[slot];
+    retained_nodes = sat_add(retained_nodes, job.view ? job.view->node_count() : job.output->nodes.size());
+    retained_edges = sat_add(retained_edges, job.view ? job.view->edge_count() : job.output->edges.size());
     retained_leaves = sat_add(retained_leaves, retained[slot].validation.leaves);
   }
   const auto done = clock_ns();
@@ -365,6 +471,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   integer(out, "nodes", output_nodes); integer(out, "edges", output_edges); integer(out, "leaves", output_leaves);
   integer(out, "sampling_retained_nodes", retained_nodes); integer(out, "sampling_retained_edges", retained_edges);
   integer(out, "sampling_retained_leaves", retained_leaves); integer(out, "sampling_exported_jobs", exported_jobs);
+  if (run.view || run.consume) integer(out, "sampling_view_maps_exported", exported_view_maps);
   integer(out, "source_payload_copied_bytes", source.metrics.copied_bytes);
   integer(out, "session_waves", run.waves); integer(out, "session_width", run.count);
   integer(out, "session_jobs", total_jobs); integer(out, "session_job_start", run.start);
@@ -423,7 +530,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
 int run_sampling(const char* path, const char* format, const char* reference_path,
                  const load_options& options, const input_limits& limits,
                  memory_budget& memory, const sampling_run_options& run, bool dump) {
-  if (run.session) return run_sampling_session(path, format, reference_path, options, limits, memory, run, dump);
+  if (run.session || run.view) return run_sampling_session(path, format, reference_path, options, limits, memory, run, dump);
   error err{};
   auto failed = [&] {
     fprintf(stderr, "ogi-phylo sampling: %s (code %u, offset %llu)\n", err.message,
@@ -431,6 +538,7 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
     return 1;
   };
   if (!run.count || run.count > __SIZE_MAX__ || !run.job_bytes || !run.workers || run.workers > 64 ||
+      run.materialize || run.view_map_prefix ||
       run.start > __UINT64_MAX__ - (run.count - 1) || (dump && run.count != 1)) {
     fail(err, errc::unsupported, 0, "sampling needs positive count/budget, 1..64 workers and single-output dump");
     return failed();
@@ -477,7 +585,8 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
   if (!jobs.resize(size_t(run.count), err)) return failed();
   for (size_t i = 0; i < size_t(run.count); ++i) {
     auto job_options = options; job_options.memory = &owner.values[i].memory;
-    jobs[i] = {.id = run.start + i, .output = &owner.values[i].output, .options = job_options};
+    jobs[i] = {.id = run.start + i, .output = &owner.values[i].output, .options = job_options,
+      .consume = run.consume};
   }
   sampling_batch_options batch_options{};
   batch_options.memory = &memory;
@@ -517,6 +626,10 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
   fprintf(out, "metric\tvalue\noperation\tsampling\nformat\t%s\nstorage\t%s\ngenomes\t%s\n",
           format, options.storage == storage_backend::chain ? "chain" : "cdra",
           options.genomes == genome_mode::shared ? "shared" : "copied");
+  if (run.consume) {
+    fprintf(out, "sampling_output_mode\towned\n"); integer(out, "sampling_consumer_enabled", 1);
+    integer(out, "sampling_view_maps_exported", 0);
+  }
   integer(out, "sampling_seed", run.seed); integer(out, "sampling_start", run.start);
   integer(out, "sampling_count", run.count); integer(out, "sampling_job_budget_bytes", run.job_bytes);
   integer(out, "sampling_aggregate_budget_bytes", memory.limit());

@@ -11,6 +11,8 @@ struct sampling_session_options {
   sampling_batch_options batch{};
   uint64_t waves{4}, width{4}, start{}, seed{1979};
   uint64_t job_bytes{uint64_t{128} << 20};
+  sampling_output_mode mode{sampling_output_mode::owned};
+  bool consume{};
 };
 struct sampling_budget_observation {
   uint64_t limit{}, current{}, peak{}, scratch_peak{}, allocations{}, copies{};
@@ -32,6 +34,12 @@ struct sampling_session_job_record {
   sampling_graph_observation output{};
   sampling_budget_observation budget{};
   uint64_t allocation_delta{}, copy_delta{};
+  sampling_output_mode mode{sampling_output_mode::owned};
+  sampling_graph_observation view{};
+  sampling_consumer_metrics consumer{};
+  sampling_metrics materialization{};
+  sampling_validation_metrics projection_validation{};
+  sampling_stage_metrics view_stage{}, materialization_stage{};
 };
 struct sampling_session_wave_record {
   uint64_t wave{}, job_begin{}, job_count{};
@@ -63,7 +71,8 @@ struct sampling_session_metrics {
 
 struct sampling_session_impl;
 // Finite frozen-source sampling controller: prepare source and worker executor
-// once, reuse width stable graph objects/budgets, retain a bounded full journal.
+// once, reuse width stable graph/view objects and private budgets, retain a
+// bounded full journal.
 // No graph/budget moves. This is local-choice sampling, not uniform full trees.
 class sampling_session {
   memory_budget* memory_{};
@@ -75,7 +84,8 @@ class sampling_session {
   sampling_session& operator=(const sampling_session&) = delete;
   bool initialize(const graph&, const sampling_session_options&, error&) noexcept;
   // IDs are start+wave*width+slot, with the UNCHANGED sampler seed/id stream.
-  // A valid NEXT call invalidates prior last_wave graph views: finish proof,
+  // A valid NEXT call invalidates prior last_wave graphs AND source views:
+  // finish proof,
   // export and every other consumer first. Invalid state calls preserve views.
   // Every accepted job is joined/reclaimed before return, including failure.
   bool run_wave(error&) noexcept;
@@ -84,6 +94,7 @@ class sampling_session {
   const sampling_session_wave_record* wave_journal(size_t& count) const noexcept;
   const sampling_session_job_record* job_journal(size_t& count) const noexcept;
   sampling_session_metrics metrics() const noexcept;
+  // One private quota per slot: in bridge mode it covers BOTH owning pools.
   sampling_budget_observation graph_budget(size_t slot) const noexcept;
   bool terminal() const noexcept;
   // Any failed/cancelled wave is terminal, with accurate independent sibling

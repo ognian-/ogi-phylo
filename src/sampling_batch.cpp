@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -87,16 +88,70 @@ bool make_plan(size_t capacity, const sampling_batch_options& options,
   metrics.virtual_bytes = pool->virtual_bytes;
   return true;
 }
+struct stage_observer {
+  const memory_budget& memory;
+  sampling_stage_metrics& result;
+  uint64_t current, allocations, copies;
+  stage_observer(const memory_budget& budget, sampling_stage_metrics& out) noexcept
+      : memory{budget}, result{out}, current{budget.current()},
+        allocations{budget.allocation_count()}, copies{budget.tracked_copy_bytes()} {}
+  ~stage_observer() {
+    result = {memory.current() >= current ? memory.current() - current : 0,
+              memory.allocation_count() - allocations, memory.tracked_copy_bytes() - copies};
+  }
+};
 ogi::task<void, job_traits> run_job(const tree_sampler* sampler, uint64_t seed,
                                    sampling_job* job) {
   job->status = sampling_job_status::running;
   if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
-  if (!sampler->sample(seed, job->id, *job->output, job->options, job->sampling, job->problem)) {
-    job->status = sampling_job_status::failed; co_return;
-  }
-  if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
-  if (!sampler->verify(*job->output, job->options, job->problem, &job->validation)) {
-    job->status = sampling_job_status::failed; co_return;
+  if (job->mode == sampling_output_mode::owned) {
+    if (!sampler->sample(seed, job->id, *job->output, job->options, job->sampling, job->problem)) {
+      job->status = sampling_job_status::failed; co_return;
+    }
+    if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+    if (!sampler->verify(*job->output, job->options, job->problem, &job->validation)) {
+      job->status = sampling_job_status::failed; co_return;
+    }
+    if (job->consume) {
+      if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+      if (!consume_sample(*job->output, job->consumer, job->problem)) {
+        job->status = sampling_job_status::failed; co_return;
+      }
+    }
+  } else {
+    {
+      stage_observer observed{*job->options.memory, job->view_stage};
+      if (!sampler->sample_view(seed, job->id, *job->view, job->options, job->sampling, job->problem)) {
+        job->status = sampling_job_status::failed; co_return;
+      }
+      if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+      if (!sampler->verify_view(*job->view, job->options, job->problem, &job->projection_validation)) {
+        job->status = sampling_job_status::failed; co_return;
+      }
+      job->validation = job->projection_validation;
+      if (job->mode == sampling_output_mode::source_view) {
+        if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+        if (!consume_sample(*job->view, job->consumer, job->problem)) {
+          job->status = sampling_job_status::failed; co_return;
+        }
+      }
+    }
+    if (job->mode == sampling_output_mode::view_materialized) {
+      if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+      stage_observer observed{*job->options.memory, job->materialization_stage};
+      if (!sampler->materialize_view(*job->view, *job->output, job->options,
+                                      job->materialization, job->problem)) {
+        job->status = sampling_job_status::failed; co_return;
+      }
+      if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+      if (!sampler->verify(*job->output, job->options, job->problem, &job->validation)) {
+        job->status = sampling_job_status::failed; co_return;
+      }
+      if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+      if (!consume_sample(*job->output, job->consumer, job->problem)) {
+        job->status = sampling_job_status::failed; co_return;
+      }
+    }
   }
   job->status = sampling_job_status::succeeded;
 }
@@ -114,6 +169,13 @@ void account_graph(const graph& value, sampling_batch_metrics& metrics) noexcept
   metrics.index_bytes = add(metrics.index_bytes, value.genome_storage.index_bytes());
   metrics.virtual_bytes = add(metrics.virtual_bytes, value.pool.metrics.virtual_bytes);
 }
+void account_view(const sampled_tree_view& value, sampling_batch_metrics& metrics) noexcept {
+  const auto geometry = value.pool_metrics();
+  metrics.planned_bytes = add(metrics.planned_bytes, geometry.planned_bytes);
+  metrics.reserved_bytes = add(metrics.reserved_bytes, geometry.reserved_bytes);
+  metrics.metadata_bytes = add(metrics.metadata_bytes, geometry.metadata_bytes);
+  metrics.virtual_bytes = add(metrics.virtual_bytes, geometry.virtual_bytes);
+}
 bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
                   const sampling_batch_options& options, uint64_t extra,
                   uint64_t& admission, error& err) noexcept {
@@ -130,13 +192,24 @@ bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
     return fail(err, errc::overflow, 0, "sampling aggregate budget overflow");
   for (size_t i = 0; i < count; ++i) {
     const auto& job = jobs[i];
-    if (!job.output || job.output == source || !job.options.memory ||
+    const bool view = job.mode != sampling_output_mode::owned;
+    const bool output = job.mode != sampling_output_mode::source_view;
+    if ((job.mode != sampling_output_mode::owned && job.mode != sampling_output_mode::source_view &&
+         job.mode != sampling_output_mode::view_materialized) ||
+        (job.output && reinterpret_cast<uintptr_t>(job.output) % alignof(graph)) ||
+        (job.view && (reinterpret_cast<uintptr_t>(job.view) % alignof(sampled_tree_view) ||
+          static_cast<const void*>(job.view) == static_cast<const void*>(source) ||
+          static_cast<const void*>(job.view) == static_cast<const void*>(job.output))) ||
+        (output ? !job.output : job.output != nullptr) || job.output == source || !job.options.memory ||
         job.options.memory == options.memory || job.options.memory == source->memory ||
-        job.options.memory->current() || job.output->memory || job.output->finalized ||
-        job.output->nodes.size() || job.output->edges.size() || job.status != sampling_job_status::pending)
+        job.options.memory->current() ||
+        (output && (job.output->memory || job.output->finalized || job.output->nodes.size() || job.output->edges.size())) ||
+        (view ? (!job.view || job.view->memory() || job.view->usable()) : job.view != nullptr) ||
+        job.status != sampling_job_status::pending)
       return fail(err, errc::invalid_graph, i, "sampling jobs need fresh independent outputs and budgets");
     for (size_t j = 0; j < i; ++j)
-      if (jobs[j].output == job.output || jobs[j].options.memory == job.options.memory)
+      if ((job.output && jobs[j].output == job.output) || (job.view && jobs[j].view == job.view) ||
+          jobs[j].options.memory == job.options.memory)
         return fail(err, errc::invalid_graph, i, "sampling jobs cannot share output or budget");
     if (!checked_add(admission, job.options.memory->limit(), admission))
       return fail(err, errc::overflow, i, "sampling aggregate budget overflow");
@@ -241,6 +314,8 @@ bool sampling_executor::run(const tree_sampler& sampler, uint64_t seed, sampling
     ogi::stop_callback cancel{s.options.cancellation, [owner = &*scope]() noexcept { (void)owner->request_cancel(); }};
     for (size_t i = 0; i < count; ++i) {
       jobs[i].sampling = {}; jobs[i].validation = {}; jobs[i].problem = {};
+      jobs[i].consumer = {}; jobs[i].materialization = {}; jobs[i].projection_validation = {};
+      jobs[i].view_stage = {}; jobs[i].materialization_stage = {};
       const auto submitted = scope->try_spawn([&sampler, seed, job = jobs + i]() { return run_job(&sampler, seed, job); });
       if (!submitted) {
         admission_problem = {errc::resource_limit, i, "sampling job admission failed or batch cancelled"};
@@ -260,7 +335,9 @@ bool sampling_executor::run(const tree_sampler& sampler, uint64_t seed, sampling
   account_graph(*sampler.source(), metrics);
   size_t earliest = count;
   for (size_t i = 0; i < count; ++i) {
-    auto& job = jobs[i]; account_graph(*job.output, metrics);
+    auto& job = jobs[i];
+    if (job.output) account_graph(*job.output, metrics);
+    if (job.view) account_view(*job.view, metrics);
     if (job.status == sampling_job_status::pending) job.status = sampling_job_status::cancelled;
     if (job.status == sampling_job_status::succeeded) ++metrics.succeeded;
     else if (job.status == sampling_job_status::failed) {

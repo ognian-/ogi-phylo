@@ -591,6 +591,76 @@ reuse requires libogi's completion-publication lifetime repair `d7f1a37`.
 These are warm-cache development observations, not a universal backing ranking;
 owned peak envelopes increase modestly and output payload copies remain large.
 
+### Source-backed sampled-tree views
+
+```sh
+build-campaign22/ogi-phylo --format native --storage chain --genomes shared \
+  --workers 1 --sample-trees 4 --sample-waves 4 --sample-view \
+  --sample-workers 4 --memory-bytes 12884901888 \
+  --sample-job-bytes 2147483648 enriched.native.pb
+```
+
+`--sample-view` explicitly selects a persistent source-backed session. The
+default remains independently owned sampling. The typed
+[sampled_tree_view](include/ogi_phylo/sampling_view.hpp) owns planned source-ID,
+inverse-remapping and adjacency tables, but borrows immutable node/text/sample/
+annotation, mutation/allele and genome payloads from the frozen source. Source,
+its budget and every payload owner MUST outlive every view and consumer. Neither
+source mutation nor reallocation is allowed. A view is not a `graph`, has no
+implicit graph conversion, and cannot silently enter mutating Fitch/SPR APIs.
+Its references and provenance addresses remain stable until retirement.
+
+The ordinary seed/ID stream, BFS order and choices are unchanged. The source is
+exactly validated once; every view then undergoes an exact structural, reached-
+clade, source-leaf and keyed-choice projection check. Payload/genome equality is
+by borrowing the same immutable records, not by pretending to rerun full genome
+validation: view projection genome counters and semantic-validation time are
+zero. Every view-only job also performs a complete read-only consumer over
+topology/provenance, selected text/sample/annotations, weight bits, mutations,
+all alleles and ALL sparse node-genome entries. Its counters/signature are
+diagnostics, not scientific proofs. `--sample-consume` enables that same consumer
+for owned samples; it is automatic in view modes and allocates no scratch.
+
+Add `--sample-materialize` to explicitly emit the STORED selection into a fresh
+independently owned graph, with no second RNG or resampling. The session verifies
+that graph completely and consumes its owned payload; outputs survive destruction
+of their view/source. `--sample-materialize` requires `--sample-view`. Optional
+ordinary `--sample-save-prefix` exports the existing native/map pair in this
+bridge mode. View-only mode rejects that flag and `--dump` before opening input:
+neither operation secretly materializes a view.
+
+`--sample-view-map-prefix PATH` works in either view mode and exports only
+exclusive `PATH.sample-ID.map` files in the existing `OGISMAP1` format, directly
+from stored view provenance. It creates no protobuf and never runs the sampler
+again. Use a different prefix from an owned bridge export. Direct view maps can
+be compared byte-for-byte with canonical independently owned sample maps.
+`sampling_view_maps_exported` counts these maps separately from
+`sampling_exported_jobs` (owned native/map pairs); all requested exports belong
+to CLI whole time and the same private slot budget, after journal capture.
+
+View and optional owned graph use DISTINCT owning storage pools under ONE
+combined `--sample-job-bytes` private quota per stable slot. There is no shared
+mutable budget across workers. Current and lifetime-acquired geometry count
+both pools exactly once, while budget ledgers visit that slot once. View index
+bytes are zero (its topology/remap records are not a genome index). CDRA reserves
+4 GiB per pool: source plus four views uses 20 GiB graph/view VA; keeping four
+materialized outputs alongside those views uses 36 GiB, plus planned queue VA.
+These are planned address spans, not RSS or process-wide VA measurements.
+
+`sampling_output_mode` is `owned`, `source_view` or `view_materialized` when a
+new view/consumer mode is requested. Existing per-ID sampling counters describe
+selection; view payload-copy bytes are zero. `materialization_*` reports the
+explicit bridge's emission/transfer/finalization and copied payload. The view
+and materialization stage retained-byte/allocation/copy deltas share the ONE
+private ledger; they are not separate budgets or stage peaks. `view_*` and
+`materialized_graph_*` distinguish pool geometry; existing per-ID geometry sums
+both. `projection_validation_*` records the view check. Existing `validation_*`
+is that same check in view-only mode, or full owned verification in bridge mode;
+do not sum the duplicate view-only observations. Consumer/materialization and
+verification times are separately nested per-job work, not disjoint parallel
+wall times. Journals and reusable-slot retirement/failure/cancellation rules
+are unchanged; finish every borrowed consumer/export before the next valid wave.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

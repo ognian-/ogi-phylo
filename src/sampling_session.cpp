@@ -1,4 +1,5 @@
 #include <ogi_phylo/sampling_session.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -14,9 +15,16 @@ sampling_graph_observation observe(const graph& value) noexcept {
           value.pool.metrics.planned_bytes, value.pool.metrics.reserved_bytes,
           value.pool.metrics.metadata_bytes, value.genome_storage.index_bytes(), value.pool.metrics.virtual_bytes};
 }
+sampling_graph_observation observe(const sampled_tree_view& value,
+                                    const sampling_metrics& sampling) noexcept {
+  const auto geometry = value.pool_metrics();
+  return {value.node_count(), value.edge_count(), sampling.selected_mutations, sampling.selected_alleles,
+          geometry.planned_bytes, geometry.reserved_bytes, geometry.metadata_bytes, 0, geometry.virtual_bytes};
+}
 struct owned_graph {
   memory_budget memory;
   graph value{};
+  sampled_tree_view view{};
   explicit owned_graph(uint64_t limit) noexcept : memory{limit} {}
 };
 void account(const memory_budget& memory, sampling_session_metrics& metrics) noexcept {
@@ -69,7 +77,10 @@ struct sampling_session_impl {
   }
   uint64_t virtual_live() const noexcept {
     uint64_t value = add(original.pool.metrics.virtual_bytes, observations.runtime_virtual_bytes);
-    for (size_t i = 0; i < owner_count; ++i) value = add(value, owners[i].value.pool.metrics.virtual_bytes);
+    for (size_t i = 0; i < owner_count; ++i) {
+      value = add(value, owners[i].value.pool.metrics.virtual_bytes);
+      value = add(value, owners[i].view.pool_metrics().virtual_bytes);
+    }
     return value;
   }
   uint64_t retained_index() const noexcept {
@@ -140,6 +151,11 @@ struct sampling_session_impl {
       record.problem = {job.problem.code, job.problem.offset};
       record.sampling = job.sampling; record.validation = job.validation;
       record.output = observe(owners[slot].value); record.budget = observe(owners[slot].memory);
+      record.mode = job.mode;
+      record.view = job.view ? observe(owners[slot].view, job.sampling) : sampling_graph_observation{};
+      record.consumer = job.consumer; record.materialization = job.materialization;
+      record.projection_validation = job.projection_validation;
+      record.view_stage = job.view_stage; record.materialization_stage = job.materialization_stage;
       record.allocation_delta = owners[slot].memory.allocation_count() - allocations[slot];
       record.copy_delta = owners[slot].memory.tracked_copy_bytes() - copies[slot];
       observations.acquired_planned_bytes = add(observations.acquired_planned_bytes, record.output.planned_bytes);
@@ -147,6 +163,10 @@ struct sampling_session_impl {
       observations.acquired_metadata_bytes = add(observations.acquired_metadata_bytes, record.output.metadata_bytes);
       observations.acquired_index_bytes = add(observations.acquired_index_bytes, record.output.index_bytes);
       observations.acquired_virtual_bytes = add(observations.acquired_virtual_bytes, record.output.virtual_bytes);
+      observations.acquired_planned_bytes = add(observations.acquired_planned_bytes, record.view.planned_bytes);
+      observations.acquired_reserved_bytes = add(observations.acquired_reserved_bytes, record.view.reserved_bytes);
+      observations.acquired_metadata_bytes = add(observations.acquired_metadata_bytes, record.view.metadata_bytes);
+      observations.acquired_virtual_bytes = add(observations.acquired_virtual_bytes, record.view.virtual_bytes);
     }
     observations.evaluated_jobs = add(observations.evaluated_jobs, wr.batch.submitted);
     observations.succeeded = add(observations.succeeded, wr.batch.succeeded);
@@ -171,6 +191,9 @@ bool sampling_session::initialize(const graph& source, const sampling_session_op
       (options.graphs.storage != storage_backend::chain && options.graphs.storage != storage_backend::cdra) ||
       (options.graphs.genomes != genome_mode::copied && options.graphs.genomes != genome_mode::shared))
     return fail(err, errc::invalid_graph, 0, "invalid sampling session source or plan");
+  if (options.mode != sampling_output_mode::owned && options.mode != sampling_output_mode::source_view &&
+      options.mode != sampling_output_mode::view_materialized)
+    return fail(err, errc::invalid_graph, 0, "invalid sampling session output mode");
   if (!checked_mul(options.width, options.waves, total) || total > 4096 ||
       !checked_add(options.start, total - 1, last))
     return fail(err, errc::overflow, 0, "sampling session global IDs overflow");
@@ -221,6 +244,8 @@ bool sampling_session::run_wave(error& err) noexcept {
     const auto retiring = clock_ns(); s.last_count = 0;
     for (size_t i = 0; i < s.owner_count; ++i) {
       s.owners[i].value.~graph(); ::new (static_cast<void*>(&s.owners[i].value)) graph{};
+      s.owners[i].view.~sampled_tree_view();
+      ::new (static_cast<void*>(&s.owners[i].view)) sampled_tree_view{};
       if (s.owners[i].memory.current()) {
         fail(err, errc::invalid_graph, i, "sampling retired slot retains a private budget charge"); return failed();
       }
@@ -233,7 +258,10 @@ bool sampling_session::run_wave(error& err) noexcept {
   for (size_t slot = 0; slot < s.jobs.size(); ++slot) {
     auto job_options = s.options.graphs; job_options.memory = &s.owners[slot].memory;
     s.jobs[slot] = {.id=s.options.start + wave * s.options.width + slot,
-      .output=&s.owners[slot].value, .options=job_options};
+      .output=s.options.mode == sampling_output_mode::source_view ? nullptr : &s.owners[slot].value,
+      .options=job_options,
+      .view=s.options.mode == sampling_output_mode::owned ? nullptr : &s.owners[slot].view,
+      .mode=s.options.mode, .consume=s.options.consume || s.options.mode != sampling_output_mode::owned};
     allocations[slot] = s.owners[slot].memory.allocation_count();
     copies[slot] = s.owners[slot].memory.tracked_copy_bytes();
   }
