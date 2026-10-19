@@ -121,6 +121,80 @@ separate from unchanged strict-improvement optimization defaults; see RESULTS.
 
 Date: 2026-10-19.
 
+### Active campaign19: exploratory anchored variant collection
+
+Start from clean `f04ec484b165dcb22fc683b842b371993c4841ec`.
+Deliver the feature recommended by campaign18: use bounded random local SPR
+to enrich a real DAG benchmark, without redefining optimization success.
+Commit this plan before implementation; root orchestrates disjoint engine,
+CLI and independent evidence/test agents and owns builds/acquisition/closeout.
+
+1. Add an explicit session publication policy, default `strict_improvement`,
+   with opt-in `collect_scored_variant`. Do not change anchored batch/scored-SPR
+   selection or ordinary anchored defaults. Collection publishes the valid
+   scored candidate OUTPUT even when equal/worse than the original; successful
+   exhaustion publishes nothing, even if normalization independently improves.
+   Repeated identical variants remain separate ingested occurrences.
+2. Keep optimizer selected score/candidate/improved unchanged. Permanent job
+   journals separately identify publication kind (`none`, `normalized`,
+   `scored_candidate`), publication score and actual committed status. Report
+   eligible publications, committed better/equal/worse scores versus ORIGINAL,
+   skipped exhaustion, actual canonical growth and existing merge/outside-scan
+   work. Failed/cancelled joined waves still publish none; previous commits
+   persist and partial serial add failures accurately journal/poison. No source
+   evolution, biological plausibility or search-convergence claim.
+3. Add explicit `--anchor-collect-scored`, selecting session mode. Preserve
+   existing strict reports/artifact sets and the19-column jobs ledger. Emit
+   additive collection-only publication scalars and `PATH.publications.tsv`
+   with `id,wave,policy,kind,score,committed,artifact` (tab separated). Artifact
+   is a deterministic suffix or `none`, never a misleading selected-output
+   alias. Existing scored `.fitch.pb` is the published candidate. Ensure jobs
+   ledger committed flags come from actual session journals, not `improved`.
+4. Preserve frozen boundary/reference/subset/attachment semantics, four reused
+   private graph phases/slot, pointer-free journals and explicit quota
+   admission. Final enriched DAG snapshot/semantic validation stays mandatory.
+   Visit persistent budgets once, distinguish cumulative/delta/history/live/
+   stage bounds, retain the no-hosted-STL/C++-runtime contract and dependencies.
+5. Prove scored ties, worse/improved candidates, exhaustion despite improved
+   normalization, repeated variant counts and actual candidate-versus-selected
+   distinction. Independently reconstruct every published full variant and
+   compare SOURCE ONCE plus those variants against ordinary/larch merging,
+   including exact node/edge multiplicities after waves. Cover backing/genome/
+   P1/P4 equivalence, source/lifetime/journals, invalid policy, cancellation,
+   failed later wave, partial serial add and short quotas. Keep legacy tests.
+6. Prepare tiny and retained real10k independent local/fullvariant/count proofs
+   before timing. On original20B freshly check retained source inventory, prove
+   sixteen canonical native source-bound candidate jobs, then bind other
+   worker/backing/control jobs by actual artifact bytes and deterministic work.
+   No giant independent full20B larch dump or dense global Fitch. Demonstrate
+   a bounded sample from the enriched output outside collection timing using
+   existing sampling/validation tools where admitted; preserve/report genuine
+   quota failures rather than weakening final semantic validation.
+7. Freeze the C18 original20B tree/inventory and four roots2770,4163,6936,8212;
+   four waves/width4, IDs0..15, generation1, seed1979, attempts64, tile16,
+   1M sites/1B one-pass node-site work per job, decoder1, shared genomes,
+   EACH graph128 MiB, merge2 GiB, aggregate8 GiB, process VA128 GiB.
+   Collection uses chain/CDRA P1/P4; strict SESSION P4 controls use both
+   backings (not four-fresh-invocation controls again). One warmup plus three
+   alternating repetitions/configuration gives six warmup/eighteen measured
+   native commands. Compare the same sixteen local jobs but honestly different
+   publication/final-DAG work. No mandatory winner, speedup or host gate.
+8. Run full Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan
+   checks. Root serializes builds/acquisition and freezes source/build/binary/
+   input/proof identities. Preserve raw failed epochs and original process
+   handles; no competing heavy audits during timing. Reuse mature evidence
+   helpers and grammar instead of constructing a new runtime/audit framework.
+9. Finish with a DIFFERENT non-author/acquirer final review, accurate README/
+   PLAN/RESULTS and coherent clean commits; all children terminal and project,
+   baseline and dependency trees clean. Record actual enrichment, duplicates,
+   score changes, final validation/merge costs and resource tradeoffs. Ingested
+   input count does NOT equal represented DAG tree count. Recommend, but do
+   not start, a further campaign.
+
+Production/release, shared lock-free CDRA, chain replacement, dagbin/out-of-core/
+Bloom, smarter search and evolving generations remain deferred. This goal
+covers implementation AND evaluation/closeout, not goal setup alone.
+
 ### Completed campaign18: persistent frozen-source clade sessions
 
 Planned from clean `d486d1cbaf47ab8d02a838952cd3e6fefad96f4b`;
