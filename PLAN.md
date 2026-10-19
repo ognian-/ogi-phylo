@@ -146,10 +146,33 @@ actual enriched DAG: sixteen fixed sample IDs, four waves/four reusable output
 slots, one source preparation, existing sampler/batch/executor, explicit
 consume-before-retire ownership and truthful resource ledgers. Prove actual
 bytes against four fresh four-sample batches and measure P1/P4 on the SAME work.
-This recommendation is now the active campaign21 below. See the twentieth
+This recommendation is delivered by campaign21 below. See the twentieth
 campaign in RESULTS.md for retained evidence, limits and deferred work.
 
-### Active campaign21: persistent parallel sampling sessions
+Campaign21 is complete from `020869a`, planned at `77bd255` / `a874e0d` and
+frozen at `ca09af3`, with prerequisite libogi repair `d7f1a37`. A prepared
+sampler/executor serves sixteen full-size samples through four reusable slots.
+All 263 full profile tests, twelve focused dependency tests and 118 acquisition
+children pass. Full sample/map bytes agree across workers/backings/grouping;
+sixteen canonical independent verifiers retain all 588,825 leaves per sample.
+P4 whole medians are 22.37 / 23.16 s on chain/CDRA, versus 35.84 / 36.23 s for
+four fresh four-sample batches. Source preparation and runtime happen once;
+owned peak envelopes rise modestly, rather than being a memory-saving result.
+
+Next recommend a bounded immutable source-backed sampled-tree VIEW: borrow
+payloads/genomes under an explicit source lifetime, own only planned topology /
+provenance, and keep independently owned sampling as the default. Prove exact
+choices and explicit materialization against these same sixteen owned samples;
+measure view preparation, validation and materialization separately. Sampling
+payload accounts for 98.96% of remaining tracked copies, so this is a useful
+container/ownership feature before microtuning executor setup. Recommend only;
+no further campaign is started. See RESULTS.md for costs and proof limitations.
+
+### Completed campaign21: persistent parallel sampling sessions
+
+The following scope was committed before implementation; the dependency
+exception was documented when the runtime lifetime race was discovered.
+README.md documents the API/CLI and RESULTS.md records the independent review.
 
 Start from clean `020869adb0a956d1ecfb5c60a16812ff3a91f62f`. Commit this plan
 before implementation. Deliver and evaluate a finite sampling session, not a

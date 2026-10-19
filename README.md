@@ -547,6 +547,8 @@ views remain valid until the next valid `run_wave()` retires them; consume or
 export them first. The CLI exports every wave before retirement. Only width
 output graphs/budgets remain live, including with one worker. Source and its
 budget outlive the session; persistent private budgets outlive their outputs.
+Keep any borrowed cancellation stop-state owner alive for every future wave
+that can use it; cancellation tokens do not extend that owner's lifetime.
 Pointer-free wave/job journals survive retirement. There is no evolving source,
 shared mutable graph/budget, unbounded stream or change to the sampling policy.
 
@@ -579,6 +581,15 @@ dispatch, not exports; per-wave exports are also reported. Source/executor
 preparation are one-time nested initialization observations, and summed per-ID
 durations are not wall-time components. Failed exports can leave partial new
 files, never overwrite existing files, and do not bypass verified-output checks.
+
+[Campaign21 measurements](RESULTS.md#twenty-first-campaign-persistent-parallel-sampling-sessions)
+cover sixteen full-size samples of the actual enriched 20B DAG. Four-worker
+session whole medians are 22.37 / 23.16 s on chain/CDRA, versus 35.84 / 36.23 s
+for four fresh four-sample batches, including exact validation in every job.
+All sample/map bytes match, with all 588,825 leaves in every sample. Runtime
+reuse requires libogi's completion-publication lifetime repair `d7f1a37`.
+These are warm-cache development observations, not a universal backing ranking;
+owned peak envelopes increase modestly and output payload copies remain large.
 
 ## Fixed-topology tree Fitch reassignment
 

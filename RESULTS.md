@@ -5192,3 +5192,196 @@ only; no further campaign is started. Shared lock-free CDRA, chain replacement,
 dagbin/out-of-core/Bloom, smarter search, source evolution and release/production
 qualification remain deferred; index diagnostics and mature upstream utilities
 remain useful.
+
+## Twenty-first campaign: persistent parallel sampling sessions
+
+Completed 2026-10-19 from clean `020869a`; plan committed first at `77bd255`,
+with prerequisite refinement `a874e0d`. Implementation/acquisition freeze:
+`ca09af346d9bad0f47bc4345099613dd4c5f7f46`, using libogi
+`d7f1a37d1a75d35fb0c1003d0abc072f3c315ff2`.
+Sixteen independently verified full-size samples now share one source and
+runtime preparation while reusing four output slots. Compared with four fresh
+four-sample batches, P4 whole medians fall 37.60% / 36.07% on chain/CDRA.
+This is the SAME actual source, logical IDs, choices and exported bytes, not a
+different-work comparison. Memory/copy trade-offs remain explicit below.
+
+### Ownership and runtime prerequisite
+
+The prepared `sampling_executor` serves ordinary `sample_batch` and the new
+`sampling_session`. One pool/frame domain and planned roots survive all waves;
+each joined scope is drained and destroyed before its backing is reused.
+The session borrows one immutable source, owns stable private graph/budget
+slots and bounded pointer-free journals, and preserves keyed sampler choices.
+IDs are `start + wave * width + slot`. Last-wave graph views expire only on a
+valid next wave; consumers/exporters finish first. Durable independently owned
+trees still require materialization/export. A failed/cancelled wave is terminal,
+with accurate independent sibling outcomes and prior history, not silent retry.
+
+Explicit `--sample-waves` selects session mode; `--sample-trees` is reusable
+width there. Width/waves each1..64, total<=4096, checked shape/ID overflow before
+loading. Ordinary mode and exclusive `.sample-ID.pb/.map` grammars remain.
+The CLI exports each successful wave before retiring its graphs. All-produced
+counts include retired outputs; retained counts describe only the final wave.
+Per-use kernel/export deltas are separate from cumulative slot budgets. Unique
+source/controller/setup/private owners count once; runtime/source geometry
+count once, while acquired graph history includes every emitted output.
+Exact embedding, payload/genome and semantic validation remains per sample.
+
+Persistent reuse exposed a genuine prerequisite libogi lifetime race: completion
+released the active count and records lock before its final epoch/wake state
+accesses. Scope reconstruction could then race that callback tail. The minimal
+`d7f1a37` repair moves publication inside the existing lock, including record
+return; destruction's existing lock acquisition protects the callback's last
+state access. It does not add a runtime API or executor join in a destructor.
+The test-only forced pause proves old ordering reconstructs prematurely and
+corrupts the new scope epoch: four EXPECTED failed assertions across normal /
+cancelled cases. With the fix, all twelve focused Release/ASan/TSan scope,
+thread-pool, task-group and cancellation tests pass (3.35 / 12.77 / 35.11 s).
+The plan documents this evidence-driven exception to the initial no-dependency-
+edit intention. Both measured recipes use the SAME repaired dependency.
+
+All 263 full project CTests pass: Release/reference48/48 (29.69 s), Debug43/43
+(53.19 s), no-zlib43/43 (18.19 s), ASan43/43 (41.46 s), fail-fast UBSan43/43
+(20.99 s), TSan43/43 (132.23 s). Actual instrumentation/strict flags and linkage
+are checked; existing GCC TSan fence-model warnings remain. Release needs only
+libc and C zlib; no-zlib only libc. No hosted STL/C++runtime dependency is added.
+Native tests cover both backings/genome modes/P1/P4, stable slots/runtime roots,
+exact ordinary output equality, source/output lifetimes, malformed plans and
+overflow before allocation, quota admission, cancellation and terminal failure.
+A finite fixture-only quota calibration proves a successful first wave followed
+by one real quota failure and one exact successful sibling, with earlier journal
+bytes unchanged, stable views and no third-wave retry. Static review also fixed
+a first-wave retirement counter before acquisition. No unexpected build or
+scientific acquisition failed or was restarted.
+
+### Scientific preparation and fixed recipe
+
+Use the ACTUAL C20 scheduled-chain-P1 enriched DAG, not the original MAT tree:
+772,696 nodes / 774,656 edges / 588,825 leaves, 60,717,090 bytes, SHA256
+`95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`.
+Its completed C20 source-bound proof lineage is retained, not replaced with a
+false equality to the original C4 inventory. The bounded enriched real10k input
+has13,408 nodes /15,523 edges /9,984 leaves and retains its C20 source-once
+ordinary/larch comparison. Tiny additionally receives independent Python full-
+state projection and keyed choice replay.
+
+Preparation BEFORE timing runs sixteen independent complete native sample
+verifiers for EACH dataset: tiny, enriched real10k and full20B (48 in total).
+Every other configuration binds actual native/map bytes and deterministic work
+to its canonical proof. All sixteen fullsize sample/map pairs are distinct;
+each has ALL588,825 leaves,16 reached choice groups/draws and772,585..772,589
+nodes. Together they produce12,361,395 nodes /12,361,379 edges /9,421,200 leaf
+occurrences, not one graph of that size. Native proofs include every payload /
+genome entry and exact source embedding/RNG; no signature-only oracle is used.
+No giant independent full-DAG larch comparison, dense global Fitch, biological
+quality or uniform distribution over complete represented trees is claimed.
+
+Recipe: IDs0..15, seed1979, four waves/widthfour, native decoder1, shared
+genomes, each private output quota2 GiB, aggregate admission12 GiB, process
+VA cap128 GiB, native timeout21600 s. The aggregate LIMIT admits four2 GiB
+quotas plus source/controller; it is not an allocation or observed RAM need.
+Session chain/CDRA P1/P4 and four sequential fresh four-sample P4 batches per
+backing use the same new binary. One warmup/configuration, then three alternating
+repetitions; all preparation precedes timing. Exports are disabled in timing,
+but exact per-ID runtime verification stays enabled. These are warm-cache shared
+development-host observations, not host/speed qualification or a universal
+allocator ranking.
+
+| Recipe / backing | Workers | Whole median [range], s | Native wall median, s |
+| --- | ---: | ---: | ---: |
+| Session / chain | 1 | 67.601 [64.851,68.829] | 67.772 |
+| Session / chain | 4 | 22.366 [22.002,23.236] | 22.540 |
+| Session / CDRA | 1 | 67.931 [65.886,68.566] | 68.115 |
+| Session / CDRA | 4 | 23.165 [22.776,23.685] | 23.348 |
+| Fresh batches / chain | 4 | 35.844 [35.657,35.879] | 36.543 |
+| Fresh batches / CDRA | 4 | 36.234 [35.737,36.363] | 36.920 |
+
+Fresh whole/native walls are sums of FOUR actual sequential children, not one
+selected child; CPU/copies/allocations/acquired backing also sum. RSS/live/peak /
+retained index/VA use sequential maxima, NOT simultaneous-owner sums. Native
+walls include process teardown, while CLI whole times exclude final object /
+process teardown on BOTH recipes. Session scope retirement is inside whole
+time; ordinary process teardown remains visible in native walls.
+
+P1/P4 session whole speedups are3.02x /2.93x; joined extraction/verification
+improves from62.62 /62.81 s to17.54 /18.20 s (3.57x /3.45x). Source stages fall
+from17.996 /18.239 s across fresh batches to4.435 /4.648 s once per session.
+P4 executor preparation is0.000222 /0.000206 s; reuse mainly saves SOURCE work,
+not a newly discovered executor hotspot. Retirement of prior waves takes
+0.394 /0.389 s. These are independently computed nested phase medians, not
+numbers to add into a new total.
+
+### Storage, retained evidence and next frontier
+
+P4 session versus four sequential fresh batches (bytes except RSS):
+
+| Observation | Chain session / fresh | CDRA session / fresh |
+| --- | ---: | ---: |
+| Owned live | 2,078,095,690 / 2,076,930,101 | 2,889,519,724 / 2,888,354,135 |
+| Owned peak envelope | 2,465,848,142 / 2,431,937,334 | 3,266,340,992 / 3,243,361,416 |
+| Tracked copies | 3,853,732,108 / 3,956,555,644 | 3,853,732,108 / 3,956,555,644 |
+| Allocations | 50,952 / 70,500 | 50,969 / 70,520 |
+| Median peak RSS, KiB | 2,311,244 / 2,311,384 | 2,275,420 / 2,275,504 |
+| Retained indexes | 201,326,592 / 201,326,592 | 201,326,592 / 201,326,592 |
+| Acquired indexes | 603,979,776 / 805,306,368 | 603,979,776 / 805,306,368 |
+
+Sessions retain 1,165,589 B MORE live storage and conservative peak envelopes
+rise33,910,808 /22,979,576 B; RSS is essentially unchanged. Separate bounded
+setup scratch has current0 after initialization, peak165,324,880 B, with its
+history counted once. P4 aggregate admission is9,225,255,462 /9,403,054,588 B,
+within the12 GiB LIMIT. Unique controller/setup/four-slot ledgers reconstruct
+all live/peak/scratch/copy/allocation totals; historical per-ID slot values
+are not summed as independent owners. P1/P4 control stacks differ as planned.
+
+Source payload copies fall75% (112,183,576 to28,045,894 B), but total tracked
+copies fall only102,823,536 B (2.60%). Sample payload alone is3,813,711,420 B,
+98.96% of remaining session copies, or238.36 MB per full-size sample. Allocation
+counts fall about27.7%; independently owned output payload is still substantial.
+Acquired geometry means source+ONE runtime+ALL sixteen output lifetimes, while
+current geometry keeps source+the final four outputs. CDRA graph VA is20 GiB
+plus16 KiB queue at the current/peak stage, versus68 GiB+16 KiB acquired history;
+fresh batches have20 GiB+16 KiB sequential maximum and80 GiB+64 KiB history.
+Chain has no graph arenas and16 KiB session queue /64 KiB fresh acquired queue
+history. None is a process-wide VA observation, RSS, or a sum of simultaneously
+live retired generations. The process cap remains128 GiB.
+
+`results/campaign21-sampling-session-20b.tsv`, adjacent manifest/raw and ignored
+`build/workloads/campaign21/proof-20b` retain eighteen measured configuration
+rows,118 successful raw children and321 unique proof artifacts. Preparation is
+70 children (22 sampling commands and48 independent verifiers); timing is12
+warmup children and36 measured children. These are six warmup and eighteen
+measured CONFIGURATION observations: fresh configurations each contain four
+actual processes. CLI SHA256:
+`70bc52966e2642f1f36b24663d1bd906ad31b82cb158ab6717ad614fb97ddc54`.
+
+A DIFFERENT non-author/acquirer final reviewer passes all118 terminal records,
+eighteen reconstructed TSV rows, frozen program/build/source/input lineage,
+321 artifact identities,224 noncanonical sample/map byte comparisons,48
+canonical independent proofs and sixteen fresh tiny full-state/RNG replays.
+Three fresh focused Release CTests pass (1.61 s total); ONE fresh full20B ID15
+verifier reproduces the prepared result:772,586 nodes /772,585 edges,
+32,674,350 genome entries and1,010,660 mutation entries (9.04 s observer wall).
+No native matrix is rerun. Two audit-helper invocation errors (missing tests
+import path and checking a relative report path from the wrong cwd) are retained
+and corrected without changing evidence or rerunning native work. Stable report:
+`build/workloads/campaign21/final-audit-attempt1/report.json`, SHA256
+`ba60aec215104befa30740d48d66d779a031225f375ffe4cf28fd6199d2bdc59`.
+Sibling `docs-review.txt`, `profile-closure-review.txt` and
+`quantitative-review.txt` record their separate scopes. All262 older project
+result files and265 libogi benchmark-result files remain unchanged. Nine baseline
+worktrees and both larch dependencies remain clean at their recorded HEADs;
+libogi is clean at the approved prerequisite repair, not its old baseline.
+
+Retain the explicit persistent sampling session. The next bounded feature is
+an immutable SOURCE-BACKED sampled-tree VIEW: own planned selection/remapping /
+adjacency/provenance records, borrow frozen strings/mutations/genomes under an
+explicit source-owner lifetime, and provide an explicit materialize/export
+bridge. Keep independently owned sampling as the default. Prove choices,
+traversal, lifetimes and exact materialized native/map bytes against these same
+sixteen outputs; measure view consumption and materialization separately.
+This targets repeated payload copies and makes stable-source ownership useful,
+not a new generic runtime. Verification is also a major cost, so no speedup is
+promised from copy totals. Read-only views must not silently enter mutating
+Fitch/SPR APIs or outlive their source. Recommend only; no further campaign is
+started. Production/release, shared lock-free CDRA, chain replacement,
+dagbin/out-of-core/Bloom, smarter search and source evolution remain deferred.
