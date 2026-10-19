@@ -165,8 +165,93 @@ provenance, and keep independently owned sampling as the default. Prove exact
 choices and explicit materialization against these same sixteen owned samples;
 measure view preparation, validation and materialization separately. Sampling
 payload accounts for 98.96% of remaining tracked copies, so this is a useful
-container/ownership feature before microtuning executor setup. Recommend only;
-no further campaign is started. See RESULTS.md for costs and proof limitations.
+container/ownership feature before microtuning executor setup. This recommendation
+is being implemented by campaign22 below. See RESULTS.md for costs and proof
+limitations.
+
+### Active campaign22: immutable source-backed sampled-tree views
+
+Start from clean `ff2187cf56b9e305c3179e7a44b4322d29724d3c`, retaining libogi's
+`d7f1a37` scope lifetime repair. Commit this plan before implementation. Root
+owns integration, builds, native acquisition and closeout; disjoint agents own
+view engine/native tests, session/CLI/README, and evidence/integration tests.
+Deliver and evaluate the feature, not merely set up a goal. A different
+non-author reviews the implementation and retained findings.
+
+1. Add an explicit `sampled_tree_view`: own planned topology/provenance, borrow
+   immutable source payloads/genomes under an explicit source-and-budget lifetime.
+   Provide const typed accessors, never masquerade as a mutable owned graph.
+   Keep independently owned sampling/default CLI unchanged. Factor one exact
+   keyed BFS selection algorithm, preserving source IDs, clade choices and RNG.
+   Plan four source-node-bounded uint64 tables (32*N logical bytes); report
+   retained topology separately from owned sampling's transient workspace.
+   View payload/genome copies are zero; allocator reservation/metadata/VA and
+   actual budget charges remain visible.
+2. Add direct view verification against the once-exactly-validated immutable
+   source: replay choices, BFS provenance, inverse mapping, clade groups and
+   complete source-leaf coverage. Inherited source genome semantics do not
+   pretend to be a per-view semantic/genome rerun. A complete read-only consumer
+   visits every selected label/sample/annotation/mutation/allele/weight,
+   reference/provenance and sparse genome entry. Owned/view counter and digest
+   parity are diagnostics, backed by actual provenance bytes and source identity.
+3. Provide explicit `materialize_view` using stored selections, never resampling.
+   Reuse existing owned emission/genome transfer/finalization, then existing exact
+   owned verification. The independently owned result must survive source, view
+   and executor destruction. View-only timing does different ownership and
+   validation work; do not call it an identical-work owned sampling speedup.
+4. Extend existing jobs/executor/session minimally with owned/source-view/
+   view-materialized modes. Preserve planned worker scopes and libogi barriers,
+   stable private slots, consume-before-retire, cumulative budgets, invalid-call
+   preservation, terminal joined failures/cancellation and truthful siblings.
+   One combined 2 GiB private budget per job covers separate view/graph pools;
+   charge each owner once, distinguish current/acquired/stage geometry and
+   output totals from the final four retained slots. No new generic framework.
+5. Explicit `--sample-view` selects view sessions; `--sample-materialize` requires
+   it. `--sample-consume` enables the common owned consumer and is automatic for
+   view modes. Direct views reject ordinary save-prefix/dump before loading;
+   `--sample-view-map-prefix` exports only existing OGISMAP1 provenance maps,
+   never hidden materialization. Bridge mode uses existing native/map exports.
+   Report selection, projection validation, consumption and materialization
+   separately, with unambiguous mode and copy/resource metrics.
+6. Native and bounded integration tests cover chain/CDRA, shared/copied genomes,
+   P1/P4, all modes, actual byte equality, direct borrowing/pointer identity,
+   stable slots, independent materialized lifetime, source immutability,
+   malformed modes/limits/overflow, quota/failure/cancellation and later waves.
+   Run all six full profiles: Release/reference, Debug, no-zlib, ASan, fail-fast
+   UBSan and TSan. No hosted STL/C++ runtime or new dependency; libc and optional
+   C zlib remain allowed. Only an evidence-driven minimal dependency prerequisite
+   may justify changing libogi; otherwise preserve it and all older evidence.
+7. Reuse campaign21's completed independent proof lineage and canonical sample /
+   map artifacts for tiny, enriched real10k and actual enriched20B. Bind the old
+   manifest/raw evidence and artifacts by exact identities. Every new owned or
+   bridge output must byte-equal canonical native/map bytes; direct-view maps
+   must byte-equal the same canonical maps. Fresh tiny Python choice/payload
+   checks and one fresh current independent native ID15 verification per dataset
+   supplement these bindings BEFORE timing. No digest-only oracle, dense giant
+   Python matrix or giant independent larch comparison. The enriched DAG is not
+   inventory-equal to the original single tree.
+8. Freeze the same enriched20B artifact: 60,717,090 bytes, SHA256
+   `95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`.
+   Same sixteen IDs0..15, seed1979, four waves/width4, decoder1, shared genomes,
+   private2 GiB/job combined, aggregate12 GiB, processVA128 GiB, timeout21600 s.
+   Six P4 configurations: owned+consumer, direct view+consumer, and explicit
+   view-to-owned+consumer, each chain/CDRA. P1/P4 correctness is tested; scaling
+   is already measured in campaign21, not a new full-size matrix here.
+   One warmup plus three alternating repetitions/configuration gives eighteen
+   measured rows and twenty-four timing children. Eighteen preparation sampling
+   children plus three fresh native oracles give forty-five raw children total.
+   Exports are disabled during timing; exact runtime checks remain enabled.
+9. Freeze source/build/program/inputs/proofs before acquisition. Root is sole
+   builder/native acquirer, serializing these phases and preserving raw errors,
+   exclusive epochs and original process handles. Heavy final audits follow
+   timing. Compare meaningful complete process and phase costs, CPU, copies,
+   budgets, RSS and logical/physical/VA geometry without a speed or host gate.
+   Close with accurate README/PLAN/RESULTS, a proportional different review,
+   clean commits and terminal children. Recommend, do not start, another campaign.
+
+Production/release, shared lock-free CDRA, universal chain replacement, mutable
+view algorithms/Fitch/SPR adapters, dagbin/out-of-core/Bloom, smarter search and
+source evolution remain deferred. No new audit system or workflow framework.
 
 ### Completed campaign21: persistent parallel sampling sessions
 
