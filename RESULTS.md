@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [direct working-tree MergeDAG ingestion](#twenty-sixth-campaign-direct-working-tree-mergedag-ingestion).
+Latest: [bounded score-only working-tree Fitch](#twenty-seventh-campaign-bounded-score-only-fitch-on-retained-working-trees).
 
 ## First campaign: implementation and measurements
 
@@ -6389,3 +6389,276 @@ After ALL timing, three fresh Release C26 checks pass (0.97s), covering core,
 planned workload and integration. Their retained log SHA256 is
 `9253203eda6065e407614d6c4b2d63b4a5bc987a408963da19b785f36b57bdaf`.
 No additional full-size native rerun or unrelated historical matrix was needed.
+
+## Twenty-seventh campaign: bounded score-only Fitch on retained working trees
+
+Implementation from clean `1411b0fcf09180c52b4bb281fd81f5082fa02156`;
+architecture/plan committed first at `9216625`, initial implementation at
+`dbd07ef`, final admission correction/freeze at
+`68739998d4d5d404154ce0e03606b83cb11a5732`. libogi remains `d7f1a37`.
+Completed2026-10-19, with retained exact proofs, measurements and different
+non-author implementation/evidence/document review.
+
+### Implementation and proof scope
+
+Explicit `score_working_tree` synchronously borrows a retained SPR topology and
+its frozen genome source. Caller scratch is distinct from BOTH owners. It
+validates active stable-slot topology with private reachability/BFS storage,
+then uses dense active-node tiled masks and one bottom-up unit-cost A/C/G/T
+pass. It constructs no graph, mutation records or ancestral genomes, calls no
+snapshot/reassignment, and releases all scratch before return. Input records,
+diagnostics and budgets remain unchanged, including on failure.
+
+Sites are the union of sparse leaf genomes and the inherited fixed-UA genome,
+using original reference coordinates/projection. Obsolete ancestral-only sites
+can be omitted; controls' mutation-based site counts need not match. The exact
+total minimum includes the boundary edge. Its reported UA component matches
+existing Fitch's unconstrained-subtree-optimum-mask policy, NOT separately
+minimizing UA changes among all globally tied assignments. The parent-A,
+children-C/G counterexample and nonreference fixed boundaries are explicit tests.
+Edge weights do not change this unit-cost objective. Zero sites, huge requested
+tiles, finite site/one-pass node-site limits, stable tombstones, quotas and
+retry are covered; this is not incremental score caching or reassignment.
+
+`sampling_executor::run_working_fitch` reuses the SAME prepared libogi pool /
+frame domain / scope backing after source-view sampling and retained private
+SPR preparation. Independent jobs are parallel; each scoring kernel is
+synchronous. All accepted tasks, deferred frames and completion callbacks
+quiesce before return. Preflight preserves caller records, private budgets do
+not alias input/source/controller ledgers, successful siblings survive failures,
+and the earliest logical failing ID determines the error. Cancellation acts
+before synchronous kernels, not as fabricated mid-DP rollback.
+
+The bounded `ogi_phylo_working_fitch` driver scores four views/working variants.
+Direct mode owns no output graph. Snapshot controls explicitly construct and
+verify the working input, initialize existing `tree_fitch`, reassign ancestral
+states in two DP passes and exactly verify the owned output. The input snapshot
+uses its working/view budget; assigned output and DP use the distinct scoring
+budget. Existing APIs/defaults/dependencies remain unchanged. Ordinary dynamic
+linking is libc plus optional C zlib; no-zlib lists only libc.
+
+This primitive scores topology without changing its ancestral states. Publishing
+an optimally assigned result still requires explicit reassignment; direct
+working-tree merge ingestion alone would publish the old ancestral states.
+The [longer-term architecture](PLAN.md#longer-term-execution-architecture-views-private-proposals-late-publication)
+records view-backed proposals, late materialization and bounded rolling
+publication as future composition, not a delivered asynchronous pipeline.
+
+### Verification and retained development history
+
+The initial six-profile matrix passed359 entries at `dbd07ef`. Late review then
+found graph-cap admission trusted resettable public diagnostics. The final fix
+adds O(1) owner-backed `live_node_count` / `live_edge_count` and uses them in
+BOTH standalone and executor preflight. Regression cases zero diagnostics with
+undersized caps, inflate diagnostics with valid caps, and require unchanged
+rejected caller journals. The scalar DP already used actual topology counts.
+
+| Final profile | Covered entries | CTest seconds |
+| --- | ---: | ---: |
+| Release/reference |64|91.59|
+| Debug |59|182.42|
+| Release/no-zlib |59|46.12|
+| Debug/ASan |58 +1 isolated|387.84 +40.45|
+| Release/fail-fast UBSan |59|49.32|
+| Release/TSan |59|310.14|
+
+These cover359 final profile entries over360 executions, including one retained
+ASan timeout. Its existing `test_sampling` exceeded the unchanged60s deadline
+(60.11s) while correctness builds/suites overlapped. The same binary passed in
+isolation in40.44s (CTest40.45s), with no source/deadline change or rebuild of
+that binary;58 other final ASan tests passed. CPU overlap is a plausible explanation,
+not an established cause. The full failed log and isolated pass remain under
+`build/workloads/campaign27/logs/`; no unrelated58-case repeat was required.
+Initial profile logs and the cancelled redundant TSan compilation preparation
+note also remain. Profile elapsed times are not algorithm benchmarks. No
+benchmark failure, restart, speed gate or host qualification is involved.
+
+Native tests compare snapshot-to-existing-Fitch with independent all-site
+four-state Sankoff and exhaustive tiny assignments across source/working pools,
+copied/shared genomes, reordered IDs, graph/view initialization and zero/four
+moves. Tests also check inherited boundaries, ancestor-only/zero sites, exact
+quota-minus-one failures/retries, full input/diagnostic/budget immutability,
+preflight aliases/caps, repeated runtime scoring, sibling failures, deterministic
+error choice and pre-stopped cancellation. Python integration crosses both
+genome modes, pools, P1/P4, source orders, exclusive proofs and corruptions.
+
+### Finite comparison and timer boundaries
+
+Direct/snapshot × chain/CDRA × P1/P4, shared genomes, tile16, four IDs12..15,
+sampling seed1979, four accepted random SPR moves each, keyed seed2718 and
+attempts1000. These are unscored random proposals followed by exact scoring,
+not optimization or a retained accept/reject loop. Only tiny and real10k are
+used; no full20B dense Fitch or independent giant global-scoring oracle.
+
+The immediate retained source/variant binding reuses actual bytes without a
+historical matrix walk. Tiny is18,078B SHA256
+`f1babf6a9f73ebee5cc143de36c1e21389083c1459f93029b24e0703c98e30a7`.
+Real10k is1,109,961B,13,408 source nodes/15,523 edges/9,984 leaves, SHA256
+`9f318522acc9e87540af1d334ac0f76a876815cc41c0c8250af39e9b1fb390d9`.
+Limits are512 MiB source,128 MiB working/view and512 MiB score per slot,
+64 MiB controller,4 GiB aggregate:3.0625 GiB unique quotas. Source caps are
+100,000 nodes/10,000 leaves; scoring caps1,000,000 sites/1,000,000,000 one-pass
+node-sites including UA. Process VA256 GiB and child timeout3600s; these are
+limits/reservations, not RSS.
+
+Sixteen proof children produce112 actual files:64 working inputs,32 assigned
+control outputs and16 combined move logs. Complete working bytes match the
+retained variants and all configurations; control output bytes match across
+backings/workers. Sparse actual-output checks retain leaf genomes, topology,
+names, reference, clades, weight bits and canonical endpoint score/UA changes.
+Tiny additionally checks independent Sankoff/exhaustive optima and assignment
+policy. Diagnostic signatures alone are not scientific proof.
+
+Proof exports occur AFTER scoring timers/resource snapshots; direct-mode proof
+graphs exist only in this explicit post-timer export path. After preparation,
+eight warmups and24 measured runs use no export flags (48 acquisition children
+total). Three complete repetitions retain every observation, reversing the
+eight-configuration order for repetition2. Source/program/recipe are frozen;
+no strict-host gate, redraw or outlier exclusion.
+
+The whole driver timer starts before input open and ends after joined scoring,
+before reporting, optional proof export and final owner/runtime destruction.
+Process wall includes reporting/teardown; proof-process RSS includes exports
+and is NOT the timed RSS comparison. Source preparation, runtime preparation,
+sampling, private variant preparation and scoring WALL phases partition whole
+time. Per-job durations are summed WORK, not wall partitions; discovery and
+topology are subsets of direct scoring, not extra additive phases. Controls
+perform additional ownership/assignment/verification work to return the same
+requested scalar scores, not the same output-ownership product.
+
+All ten unique budgets count once: source/controller/four working/four scoring.
+Views/working trees remain alive at observations; controls also retain both
+graph phases. Direct query scratch is released on return. Independent budget
+peak sums are conservative envelopes, not simultaneous RSS. Arena plans /
+reservations / VA are geometry inside owners, not additional budget charges.
+
+### Measurements and interpretation
+
+Retained [TSV](results/campaign27-working-fitch-real10k.tsv),
+[manifest](results/campaign27-working-fitch-real10k.tsv.manifest.json) and
+[raw child records](results/campaign27-working-fitch-real10k.tsv.runs.jsonl).
+All48 acquisition children succeeded on their first attempts. Preparation ran
+18:11:12–18:13:11 UTC; timing18:13:39–18:20:49 UTC. The112 actual artifacts
+remain under `build/workloads/campaign27/proof-real10k/`. Frozen workload SHA256
+`5304b4297c718bae72c7eb77213035bbc2da42c7ad1d68ba744c80b2ec16b2ce`.
+
+Values below are medians of three observations, with every [min,max] retained.
+Scoring is joined WALL time; RSS is independent median process KiB. Per-phase
+medians need not add. The control returns owned assigned graphs in addition to
+the requested scalar result; direct returns only that scalar result.
+
+| Backing | Workers | Mode | Whole s [min,max] | Scoring wall s | RSS KiB |
+| --- | ---: | --- | --- | ---: | ---: |
+| chain |1|snapshot|35.278 [34.880,35.329]|35.158|86,740|
+| chain |1|direct|6.684 [6.578,6.945]|6.567|20,288|
+| chain |4|snapshot|10.770 [10.527,10.772]|10.709|87,292|
+| chain |4|direct|1.934 [1.868,2.016]|1.875|21,200|
+| CDRA |1|snapshot|34.241 [33.977,34.262]|34.109|92,940|
+| CDRA |1|direct|6.315 [6.308,7.139]|6.195|24,264|
+| CDRA |4|snapshot|10.538 [10.498,10.783]|10.479|93,712|
+| CDRA |4|direct|1.966 [1.962,2.017]|1.905|25,444|
+
+Whole medians decrease81.05% /81.56% at P1 and82.05% /81.35% at P4
+(chain/CDRA). The7.139s CDRA P1 direct maximum is retained, not excluded.
+P4 process-wall medians are10.781→1.938s /10.550→1.970s including reporting /
+teardown. Direct scoring wall scales3.50× /3.25× from P1 to P4; whole time
+scales3.46× /3.21×. This is four independent candidate jobs, not within-tree
+parallelism, incremental SPR scoring or a universal allocator ranking.
+
+All configurations give per-ID12..15 scores17,289 /17,268 /17,272 /17,265,
+UA32 each: summed69,094 /128. Active nodes are13,316 /13,316 /13,318 /13,318,
+edges=N−1 and9,984 leaves each. BOTH paths discover7,150 sites per job here:
+ancestral-only omission is tested but does not explain the real-data speedup.
+Direct performs380,866,200 node-site cells,380,837,600 edge-site cells and
+285,542,400 leaf lookups summed over four jobs. Control reassignment performs
+TWO times that work and its policy verification another ONE pass; semantic
+checks, ownership construction and endpoint checks are additional work.
+
+At P4 the following are SUMMED elapsed WORK across jobs, not wall partitions:
+
+| Backing | Control reassign s | Control verification s | Control initial snapshots s | Direct complete query s |
+| --- | ---: | ---: | ---: | ---: |
+| chain |17.688|24.559|0.128|7.446|
+| CDRA |17.286|24.001|0.127|7.459|
+
+Control verification includes input snapshot/semantics and assigned-output
+Fitch policy/semantics. Control owner initialization adds0.026 /0.025s summed.
+Direct topology validation is0.0028 /0.0022s and discovery0.0237 /0.0258s,
+both SUBSETS of the complete direct query. Reassignment elapsed includes its
+own discovery, count/emit/finalization, not pure DP arithmetic. Initial owned
+snapshots are cheap here; the main saved time is ancestral construction,
+additional DP passes and verification of outputs that a score-only caller
+does not need. Do NOT interpret the roughly fivefold whole saving as a fivefold
+pure-Fitch-kernel improvement or a comparison with skipping optional control
+verification. Keeping the materialized path is appropriate when those owned
+assigned graphs are actually required.
+
+Source loading/finalization medians are about0.026–0.027s, sampler preparation
+0.012–0.014s and runtime preparation below0.0003s. Sampling wall is0.062–0.067s at P1 versus
+0.015–0.016s at P4; private variant preparation about0.017–0.020s versus0.006s.
+P4 user/system CPU medians are42.462/0.080→7.546/0.020s chain and
+41.451/0.074→7.573/0.017s CDRA. Summed elapsed job work is not CPU time.
+
+### Memory tradeoff and following frontier
+
+Every configuration copies16,865,576→1,062,512 tracked B,93.7001% fewer.
+The15,803,064B difference is the four score jobs' control copy work; direct
+queries copy no tracked payload. Counters are not all CPU stores or serialized
+bytes. Whole allocations fall1,307→427 chain and1,324→436 CDRA.
+
+| Backing | P4 live B, control→direct | Conservative peak B, control→direct | RSS KiB, control→direct |
+| --- | --- | --- | --- |
+| chain |84,832,804→18,683,648|92,160,420→23,617,344|87,292→21,200|
+| CDRA |124,217,213→28,204,541|131,544,829→33,138,237|93,712→25,444|
+
+Live falls77.98% /77.29%, conservative peak envelopes74.37% /74.81%, and
+median RSS75.71% /72.85%. All owners are still alive; this is not a retirement
+measurement. P1 has786,432B less runtime storage (three256 KiB worker stacks),
+not less input/scoring work. The scratch-peak envelope falls7,051,421→4,812,877B.
+
+However, direct explicit workspace is LARGER:455,256–455,320B per query versus
+348,704–348,752B for existing reassignment, about30.6% more. Private dense
+topology/remap validation costs storage; aggregate gains come from avoiding
+four snapshots and four assigned graphs, not a universally smaller kernel
+workspace. Direct query budgets peak at455,352–455,416B (eight allocations/job)
+and return to zero current/scratch bytes. Control score stages use228 /230
+allocations per job on chain/CDRA and retain assigned outputs.
+
+Common plans are source7,827,811B (+1,048,576B genome index), views1,719,040B
+and working5,963,776B (+852,352B inventory index). Removed control projection
+plans total27,694,688B (+4,194,304B genome indexes) and assigned-output plans
+29,988,292B (+4,194,304B indexes). These are geometry within existing ledgers.
+CDRA retained arena VA is68→36 GiB plus one16 KiB queue; chain reports the
+queue only, not malloc/process VA. No interchange of reservation, charge or RSS.
+
+Retain the explicit score-only API for callers needing scores rather than
+ancestral output. Next recommend a bounded retained-topology accept/reject
+loop: one outstanding reversible SPR trial per private owner, initially four
+trajectories/eight valid proposals each on tiny/real10k. Commit strict score
+improvements and restore exact prior active topology/order/weights/inventory
+on rejection; rolled-back appended IDs stay tombstones, never recycled. Plan
+capacity for attempted trials, not only accepted ones. Score rejects without
+graphs. Frozen ancestral genomes need not change between leaf/UA-only queries,
+but chosen publication MUST snapshot -> existing Fitch reassignment/verification
+before serial merge. Prove exact undo/retry, deterministic decisions and final
+normalized output with independent tiny and materialized controls. No next
+implementation started. Rolling channels, anchored working-view composition,
+concurrent source evolution, full20B dense scoring, lock-free shared CDRA,
+universal allocator replacement, out-of-core formats and production remain later.
+
+### Independent closeout
+
+Different non-author review found and re-reviewed the authoritative-count fix.
+Its finite post-timing audit passes48 raw terminal children,16 preparation /
+8 warmups /24 measured rows, exact TSV reconstruction,112 actual artifact
+identities,64 full input-byte comparisons,24 control-byte comparisons,
+32 sparse assigned-output checks and32 independent tiny Sankoff/exhaustive
+checks. It binds the source/program/build, unchanged older results/libogi,
+ten-owner accounting/work/wall/geometry,359 covered profile entries across360
+executions (including the retained timeout) and the unchanged isolated ASan
+binary/deadline. No historical matrix or native benchmark was reacquired.
+
+Report `build/workloads/campaign27/final-audit-attempt1/report.json`, SHA256
+`70164f2fa7b75ea69fefdcf258020dbe03fea4ecdf3fd9c4e948c5cd837b7e47`.
+Three fresh focused Release tests pass after ALL timing (0.91s); log SHA256
+`b8a3d7ac31161d5e9c1ccf785ef010e5e8471a826694b493b311416a84d54380`.

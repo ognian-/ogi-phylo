@@ -1027,6 +1027,9 @@ The tiled bottom-up pass includes UA node-site work, with explicit site/work and
 scratch limits. This is neither weighted scoring nor ancestral reassignment or
 incremental cached scoring. Existing `tree_fitch` output/verification APIs remain
 available when an independently owned assigned tree is needed.
+The returned minimum does not update working ancestral states; explicitly
+reassign chosen publications before claiming optimal assigned output. Direct
+working-tree merge ingestion is not a substitute for that reassignment.
 
 The bounded experimental driver compares score-only with explicit snapshot ->
 existing reassignment -> exact verification controls, using the same sampled
@@ -1045,6 +1048,15 @@ retains fragment locality while moving toward source-backed views, private
 score-only proposals, late materialization and bounded publication pipelines.
 That rolling pipeline, anchored working-view composition and cumulative source
 evolution are future work, not automatic consequences of coroutine dispatch.
+
+The completed four-candidate real10k comparison has P4 whole medians
+10.77→1.93s chain and10.54→1.97s CDRA, with93.70% fewer tracked copied bytes
+and75.71% /72.85% lower median RSS. Direct scoring wall scales3.50× /3.25×
+from one to four workers. This compares scalar queries with complete owned
+reassignment/verification, not a fivefold pure-kernel speedup. Both paths use
+7,150 sites here; direct per-query workspace is about30.6% larger, while avoiding
+eight owned graphs reduces aggregate memory. See [the score-only results](RESULTS.md#twenty-seventh-campaign-bounded-score-only-fitch-on-retained-working-trees)
+for all measurements, independent proofs and retained test-timeout history.
 
 ## Fixed-topology tree Fitch reassignment
 

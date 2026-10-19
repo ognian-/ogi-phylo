@@ -251,6 +251,8 @@ fully owned graph, ancestral-genome assignment and serialization for every
 proposal. Borrow immutable payload/genomes through explicit typed views, own
 only the mutable topology/workspace required by each job, and materialize or
 reassign selected publications when their consumers require owned state.
+Score-only evaluation leaves ancestral states unchanged: publishing a Fitch
+optimum requires explicit reassignment, not direct ingestion of stale ancestors.
 Retain the source/indexes and prepared libogi runtime across many proposals;
 produce independently owned final snapshots periodically, not per rejection.
 
@@ -269,7 +271,7 @@ source lifetimes. Keep barriers needed for global-best selection or reproducible
 publication. Coroutines orchestrate dependencies and backpressure, not automatic
 parallelism inside synchronous kernels or permission for shared mutable adds.
 
-Score-only working-tree Fitch is the next building block. Afterwards consider
+Score-only working-tree Fitch is delivered by Campaign27 below. Afterwards consider
 reusable candidate evaluation, explicit borrowed anchored working views/direct
 anchored publication, and then a bounded rolling controller. A compact prepared
 change recipe may move read-only discovery onto workers; serial genome interning,
@@ -281,11 +283,40 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
-### Active campaign27: bounded score-only Fitch on retained working trees
+### Completed campaign27: bounded score-only Fitch on retained working trees
 
-Start from clean `1411b0fcf09180c52b4bb281fd81f5082fa02156`, retaining libogi
-`d7f1a37`. Commit this plan before implementation; finish a useful bounded
-scoring primitive and its evidence, not the whole future pipeline above.
+Planned at `9216625`, implemented at `dbd07ef`, then corrected/frozen at
+`6873999`: exact scalar scoring now reads retained working topology without
+graph/ancestral output, with private scratch and the same planned parallel
+runtime. Live topology counts are authoritative owner accessors, independent
+of resettable diagnostics. All359 final profile entries are covered; one
+retained legacy ASan60s timeout passed unchanged in isolation in40.44s.
+All48 acquisition children/112 artifacts, fresh three-test checks and different
+independent evidence review pass. See [RESULTS.md](RESULTS.md#twenty-seventh-campaign-bounded-score-only-fitch-on-retained-working-trees)
+for full test history, exact proofs, ranges, timing and ownership boundaries.
+
+On the same four real10k variants, P4 whole medians10.770→1.934s chain and
+10.538→1.966s CDRA; tracked copies fall93.70%, median RSS75.71% /72.85%.
+This avoids complete reassignment/verification, not just the inexpensive input
+snapshot, and is not a fivefold pure-kernel improvement. Both paths process
+the same7,150 sites; direct query workspace is about30.6% larger even though
+aggregate memory drops. Direct score wall scales3.50× /3.25× from P1 to P4.
+
+Next recommend one reversible SPR trial per private working owner, composed
+into a bounded retained-topology accept/reject loop: four trajectories/eight
+valid proposals initially, tiny/real10k, strict improvements and incumbent on
+ties. Exact undo restores active topology/order/weights/inventory while new
+stable slots become tombstones, never recycled. Plan attempted-trial capacity;
+prove failure/rollback/retry and exact decisions with materialized controls and
+independent tiny scores. Leaves/UA determine scores, so frozen ancestors need
+not change between proposals. Chosen publication still requires snapshot ->
+existing Fitch reassignment/verification before serial merge. This next
+functional frontier is recommended only; rolling pipelines, anchored working
+views/direct publication and source evolution remain later.
+
+The following plan was committed before implementation, starting from clean
+`1411b0fcf09180c52b4bb281fd81f5082fa02156`, retaining libogi `d7f1a37`, to
+finish a useful bounded primitive rather than the whole future pipeline above.
 
 1. Add a concrete synchronous `score_working_tree` API with caller-owned metrics,
    error and a private scratch budget distinct from the frozen source and working
