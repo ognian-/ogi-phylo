@@ -127,11 +127,33 @@ optimization defaults. Sixteen 20B candidates add 98 nodes and 1,331 edges;
 one ties and fifteen worsen the original score. P4 whole medians are
 16.74 / 17.50 s on chain/CDRA, versus 15.65 / 16.44 s strict controls.
 All six profiles and prepared scientific checks pass, and a full-size sample
-from the enriched DAG passes independent verification. Next is an explicit
-generation-bound per-wave anchor schedule for broader heterogeneous clade
-coverage, not microtuning or a started goal. See RESULTS.md for limitations.
+from the enriched DAG passes independent verification. Its per-wave schedule
+recommendation is delivered by campaign20 below. See RESULTS.md for limitations.
 
-### Active campaign20: explicit heterogeneous anchor schedules
+Campaign20 is complete from `91ffa1e`, planned first at `841dbe4` and frozen at
+`597e978`: explicit generation-bound wave-major schedules cover sixteen distinct
+disjoint clades (9,794 leaves, 1.663% of the source) using four reusable slots.
+All six profiles (251 tests), 107 retained raw children, eighteen measured rows,
+968 preparation artifacts and a different final review pass. Scheduled P4 whole
+medians are 17.99 / 18.57 s on chain/CDRA; joined local time improves 1.87x over
+P1 on the SAME jobs. Repeated-root controls do different work. The final DAG
+adds 115 nodes / 2,076 edges, and supports an independently verified sample with
+all 588,825 leaves. All sixteen proposals worsen their original scores; this is
+workload enrichment, not an optimization/biological-quality result.
+
+Next recommend one bounded persistent parallel sampling session over this
+actual enriched DAG: sixteen fixed sample IDs, four waves/four reusable output
+slots, one source preparation, existing sampler/batch/executor, explicit
+consume-before-retire ownership and truthful resource ledgers. Prove actual
+bytes against four fresh four-sample batches and measure P1/P4 on the SAME work.
+This is a recommendation, not a started campaign. See the twentieth campaign
+in RESULTS.md for retained evidence, limits and deferred work.
+
+### Completed campaign20: explicit heterogeneous anchor schedules
+
+The following scope was committed before implementation at `841dbe4` and is
+now delivered and evaluated. README.md documents the API/CLI; RESULTS.md records
+the different final review and the precise proof/measurement limitations.
 
 Start from clean `91ffa1e51c1c6fda88297c9f90c0ec488afa07a3`.
 Broaden campaign19's four repeated clades using a finite, explicit wave-major

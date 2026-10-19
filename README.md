@@ -1099,6 +1099,19 @@ strict controls take 15.65 / 16.44 s but publish no variants. Added cost is
 chiefly enriched-DAG validation, with about 118 MB higher owned peak envelopes.
 These crude variants are a workload, not a biological or optimization gain.
 
+[Campaign20 results](RESULTS.md#twentieth-campaign-explicit-heterogeneous-anchor-schedules)
+extend this to sixteen distinct disjoint clades, covering 9,794 leaves (1.663%
+of the source), while retaining four reusable private slots. The topology-only
+[frozen schedule](results/campaign20-anchor-schedule-plan-20b.json) records each
+root's generation, attachment, source interval and local size. The planner in
+`tools/anchor_schedule_evidence.py` selects this explicit workload structurally,
+before proposals; it is not a runtime search policy. Scheduled P4 whole medians
+are 17.99 / 18.57 s on chain/CDRA, with 115 additional canonical nodes and 2,076
+edges. All sixteen collected candidates are worse than their original scores.
+The repeated-four-root controls do different local work and produce a different
+DAG; these times do not establish an equivalent-work speedup. One downstream
+full-size sample, retaining every leaf, passes independent verification.
+
 ## Exploratory tree SPR
 
 ```sh

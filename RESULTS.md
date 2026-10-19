@@ -4981,3 +4981,214 @@ It does not imply smarter search, automatic selection, source evolution or a
 new runtime framework. No next goal is started here. Shared lock-free CDRA,
 chain replacement, dagbin/out-of-core/Bloom and release qualification remain
 deferred; index diagnostics and mature upstream utilities remain useful.
+
+## Twentieth campaign: explicit heterogeneous anchor schedules
+
+Implementation and evaluation completed 2026-10-19 from clean `91ffa1e`;
+plan committed first at `841dbe4`. Implementation and acquisition freeze:
+`597e978d4eb4b651fd986c078f813fc2465f9c82`.
+Sixteen different disjoint clades now fit a four-wave, four-slot frozen-source
+session. The actual enriched 20B DAG supports independently verified full-size
+sampling. This broadens a useful workload; it is not a search-quality result,
+source evolution or evidence for replacing either allocator universally.
+
+### Contract and verification
+
+The API adds `anchored_root_schedule::{repeated,wave_major}` through
+`anchored_session_options::root_schedule`. Default repeated mode still takes
+`width` roots and repeats them. Explicit mode takes exactly `width * waves`
+entries, copied and budgeted in full. ALL roots are checked before initial
+merge ingestion and ALL generation-bound handles are prepared before dispatch.
+`anchors(count)` exposes the entire prepared array. Job lookup alone changes
+to `wave * width + slot`; four private graph/budget phases per SLOT, finite
+journals, IDs/seeds and retirement after consumers remain unchanged.
+
+Repeated `--anchor-schedule-node N` selects session mode independently of
+argument order. Mixing it with `--anchor-node`, incorrect shape and global-ID
+overflow fail before loading. Existing maps, job/wave/publication ledgers carry
+the actual bindings without new file grammars. Only scheduled stdout adds
+`anchor_root_mode=wave_major_schedule` and `anchor_schedule_entries`.
+Strict/collection policies, cancellation, later-wave failure, exact partial
+publication/poison and mandatory final semantic validation remain unchanged.
+Variants are independent edits of ONE frozen source, not cumulative incumbents.
+No hosted STL/C++ runtime or new dependency is added; libc and optional C zlib
+remain permitted.
+
+All 251 full CTest executions pass: Release/reference 46/46 (30.53 s),
+Debug 41/41 (42.89 s), no-zlib 41/41 (14.73 s), ASan 41/41 (37.20 s),
+fail-fast UBSan 41/41 (17.17 s), TSan 41/41 (109.21 s). Actual sanitizer flags
+and strict closure are checked. Existing GCC TSan fence-model warnings remain.
+Native fixtures compare EVERY node/edge occurrence with independently rebuilt
+ordinary full published variants after EACH heterogeneous wave. They cover
+both policies/backings/genome modes/P1/P4, repeated/nested/disjoint roots,
+caller-array copying, all prebound handles, stable slot budgets, malformed
+shape/enum/overflow, late invalid roots, quotas, cancellation and partial/later
+failures. Legacy fixed-root behavior remains covered.
+
+Preparation precedes timing. Tiny and canonical real9,984-leaf inputs receive
+independent local Sankoff/RNG/SPR proofs, actual full-candidate reconstruction
+and SOURCE-ONCE ordinary/larch2 canonical DAG comparisons. Tiny publishes seven
+candidates and skips nine exhausted jobs, producing 25 nodes/45 edges; all
+sixteen optimizer results improve, which is deliberately NOT the publication
+test. Real10k publishes sixteen candidates, one equal/fifteen worse, producing
+13,408 nodes/15,523 edges. Strict/collection local bytes and export/no-export
+work agree. External dumps prove canonical science/sharing, NOT per-record
+occurrences: logical aggregate/scan algebra is checked independently there;
+native fixtures provide exact per-record coverage.
+
+Full20B retains the original C4 input/inventory and their identities. A fresh
+sparse inventory check passes. Sixteen scheduled AND sixteen repeated-control
+canonical native proofs verify complete source-bound maps, boundaries,
+independent local assignments/mutations and parent-only SPR replay. Candidate,
+map and proposal bytes plus scientific signatures bind other configurations
+ONLY within the SAME root recipe. Full enriched-DAG runtime semantic validation
+remains mandatory. A giant independent whole20B larch dump and dense global
+Fitch are not run or claimed.
+
+### Frozen workload and measurements
+
+Before any fullsource proposal, the topology-only planner freezes
+`results/campaign20-anchor-schedule-plan-20b.json`. It skips mutation contents,
+uses source runtime ID ordering, and selects disjoint eligible 256..1024-leaf
+clades over sixteen preorder bands with cyclic targets 288/480/704/960 leaves.
+Selection is structural, never score/timing based. All sixteen bands are filled;
+no fallback selection is needed. Generation, root, parent, incoming edge,
+source DFS interval, nodes and leaves are checked against actual native maps.
+
+Wave-major roots:
+`39228,55316,136257,183084,222940,257504,337314,369811,413721,482633,497236,575328,612557,646045,717755,727319`.
+Their leaf sizes are
+`290,496,727,975,288,480,709,963,288,480,718,954,290,477,709,950`.
+Distinct coverage is 9,794 / 588,825 leaves (1.663%), versus 1,435 (0.244%)
+for the repeated-four-root control: 6.83x coverage. Summed job-leaf work is
+9,794 versus 5,740; normalization node-site cells are 26,860,350 versus
+10,912,680. Sixteen jobs is the same COUNT, not equivalent work or DAG output.
+The bounded fixture schedules deliberately include repeated/nested roots and
+do not claim this fullsource distinct/disjoint coverage.
+
+Recipe: four waves/width four, IDs 0..15, generation 1, seed 1979, attempts 64,
+tile 16, 1M active sites/1B one-pass node-site work per job, native decoder one,
+shared genomes, EACH private graph limit 128 MiB, merge limit 2 GiB, aggregate
+admission 8 GiB, process VA cap 128 GiB. One warmup/configuration and three
+alternating repetitions use the frozen executable/input/schedule/prepared
+proofs. Exports are omitted from timing, final semantic checks retained.
+These are warm-cache observations on a shared development host, not a host
+qualification, confidence interval or fine-grained allocator tiebreaker.
+
+| Recipe / backing | Workers | Whole median, s | Joined local batches, s |
+| --- | ---: | ---: | ---: |
+| Scheduled / chain | 1 | 19.3772 | 2.5873 |
+| Scheduled / chain | 4 | 17.9935 | 1.3867 |
+| Scheduled / CDRA | 1 | 19.9186 | 2.5525 |
+| Scheduled / CDRA | 4 | 18.5740 | 1.3661 |
+| Repeated control / chain | 4 | 16.8543 | 0.4570 |
+| Repeated control / CDRA | 4 | 17.4949 | 0.4903 |
+
+Scheduled local joined time improves 1.87x at P4 on both backings; whole time
+falls 7.14% / 6.75%. This P1/P4 comparison DOES retain the same actual work.
+Source setup (P4 9.48 / 10.17 s) and final snapshot (5.05 / 5.11 s) still
+dominate. Final DAG validation is 1.67 s each; commit 0.253 / 0.248 s, including
+0.190 / 0.185 s eager outside-count scanning. These are separately computed
+medians of nested phases, not numbers to add into a new total.
+
+All sixteen scheduled candidates publish and all sixteen worsen their original
+scores; none improves, ties or exhausts. Summed candidate-minus-original is
++101. The final DAG has 772,696 nodes / 774,656 edges: +115 / +2,076 over the
+source. Repeated controls retain C19's +98 / +1,331 and one equal/fifteen worse.
+Each owner ingests one source plus sixteen independent variants, not necessarily
+seventeen distinct represented trees. No biological quality, convergence or
+uniform distribution over complete represented trees follows.
+
+### Storage and downstream use
+
+Scheduled P4 deterministic observations (bytes unless specified):
+
+| Observation | Chain | CDRA |
+| --- | ---: | ---: |
+| Retained live | 1,696,728,906 | 2,235,941,766 |
+| Owned peak envelope | 1,908,813,954 | 2,447,688,461 |
+| Scratch peak envelope | 129,231,303 | 129,231,303 |
+| Tracked copies / allocations | 132,568,728 / 26,562 | 132,568,728 / 26,645 |
+| Retained / acquired indexes | 479,116,208 / 483,354,176 | 479,116,208 / 483,354,176 |
+| Acquired planned / reserved | 1,249,055,208 / 1,249,072,092 | 1,249,055,208 / 1,792,725,364 |
+| Median peak RSS, KiB | 1,932,352 | 1,890,944 |
+
+Against repeated controls, retained live rises 3,260,488 / 4,293,472 B and
+owned peak envelopes 5,253,928 / 6,568,288 B. Copies rise 5,217,332 B and
+allocations 254 each; retained/acquired indexes rise 360,448 / 2,213,968 B.
+The larger schedule itself adds only 864 retained controller bytes and 96
+copied root-list bytes; these whole-operation differences include different
+clades, outputs, indexes and validation work. P1/P4 deterministic counters
+agree except explicit worker-control/stacks and corresponding acquired history.
+This is not a memory-saving result or a universal allocator ranking.
+
+CDRA retained logical arena VA remains 76 GiB, conservative stage envelope
+88 GiB + 16 KiB queue, acquired history 332 GiB + 64 KiB including retired
+generations. Chain has no graph arenas, 16 KiB queue stage and 64 KiB acquired
+queue history. History is not simultaneous VA/RSS; 128 GiB is the process cap,
+8 GiB admitted owned LIMITS. Four slots are reused, not sixteen live graph
+generations. All persistent budgets count once; per-job deltas and cumulative
+slot observations remain distinct for differently sized later jobs.
+
+AFTER timing, the existing sampler consumes the actual scheduled chain/P1
+enriched DAG (60,717,090 bytes), seed 1979/sample ID 0, one worker, 2 GiB private
+and 8 GiB aggregate owned quotas, 128 GiB process VA. It emits 772,587 nodes,
+772,586 edges and ALL 588,825 leaves, encountering sixteen choice groups.
+The independent verifier checks full source embedding, reached clades, exact
+keyed RNG/BFS choices, 32,674,406 node-genome entries and 1,010,635 mutation
+records. Both processes pass; native walls are 8.392520 / 8.176224 s, sampler
+whole 8.312007 s including exports. This is ONE functional spot, not a sampling
+benchmark or parallel speed claim. Sampling is locally uniform over reached
+alternatives, not uniform over complete trees or weighted by input counts.
+`results/campaign20-enriched-sample-20b.jsonl` retains four binding/raw/terminal
+records; ignored `build/workloads/campaign20/sample-20b` retains the
+60,672,577-byte sample and 12,361,424-byte map. Compatible paths may combine;
+the sample does not establish biological plausibility.
+
+### Retained evidence and next frontier
+
+`results/campaign20-anchor-schedule-20b.tsv`, its manifest/raw and ignored
+`build/workloads/campaign20/proof-20b` retain eighteen measured rows, 107
+successful raw children (83 preparation, six warmup, eighteen measured) and
+968 unique preparation artifacts. Preparation includes 64 local native proofs
+(tiny sixteen, real sixteen, scheduled fullsource sixteen, repeated fullsource
+sixteen), one inventory proof, twelve session CLI invocations and six actual
+DAG-comparison children. The supplemental sample adds two native processes
+outside that matrix. CLI SHA256:
+`9683f2edf332f6fe3a195d296aff40d6fec38484a6a68d477029e0e07c3391df`.
+
+No build, test or scientific acquisition failed or was restarted. The successful
+exploratory scout is retained outside the benchmark. Read-only subreviews pass
+all 251 profile executions, all eighteen reconstructed measurement rows, all
+257 unchanged older result files and clean unchanged nine baseline worktrees /
+three dependencies.
+
+A DIFFERENT non-author/acquirer final reviewer passes all 107 raw records,
+968 artifact identities, actual map/topology/RNG checks, same-recipe candidate
+and DAG bytes, bounded source-once comparisons, resource arithmetic and the
+supplemental sample. Three focused Release CTests pass freshly (3.65 s total),
+and a fresh fullsource GID15 oracle reproduces the prepared result exactly:
+anchor 727319, 950 leaves, original/selected score 1461, published candidate
+1467, native wall 3.244806 s. This is focused fresh coverage, not a matrix rerun.
+A mistakenly selected bounded GID15 proof also passes before the intended
+fullsource check. Observer-only path/JSON-representation assertions and a
+separate JSONL parsing invocation were corrected without evidence changes or
+scientific reacquisition; their notes remain in the audit reports.
+Stable terminal PASS report:
+`build/workloads/campaign20/final-audit-attempt1/report.json`, SHA256
+`34d91b7c80a5a1276003ab3ea431ca4711bb516c06abf53ed947064004722858`.
+Sibling `docs-review.txt`, `profile-closure-review.txt` and
+`quantitative-review.txt` record their distinct review scopes.
+
+Retain explicit schedules alongside the unchanged repeated-root default. The
+next bounded feature should be a persistent full-size parallel sampling session
+on this actual enriched DAG: sixteen fixed logical sample IDs over four waves
+of four reusable output slots, one source preparation, the existing sampler /
+batch / executor, explicit consume-before-retire lifetimes and honest quotas /
+cumulative ledgers. Prove actual sample bytes against four fresh four-sample
+batches and measure P1/P4 on the SAME work. This exercises a useful downstream
+workload before microtuning the 0.19 s count scan or chasing host ties. Recommend
+only; no further campaign is started. Shared lock-free CDRA, chain replacement,
+dagbin/out-of-core/Bloom, smarter search, source evolution and release/production
+qualification remain deferred; index diagnostics and mature upstream utilities
+remain useful.
