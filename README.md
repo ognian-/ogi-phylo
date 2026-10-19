@@ -1014,6 +1014,8 @@ no graph, ancestral genomes or mutation records. Borrowed source/topology owners
 remain alive and unchanged through the synchronous call. Supply a scratch budget
 distinct from both input owners; all scratch is released before return and input
 records, diagnostics and budgets are unchanged, including on failure.
+Working-tree node/edge admission caps use authoritative `live_node_count()` /
+`live_edge_count()` accessors, not the resettable public diagnostic counters.
 
 The source UA genome is inherited and fixed, including a nonreference anchored
 boundary; original reference coordinates/projection remain unchanged. Sites come

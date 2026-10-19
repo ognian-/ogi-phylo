@@ -225,6 +225,8 @@ uint64_t working_tree::tree_root() const noexcept {
 }
 uint64_t working_tree::node_slots() const noexcept { return impl_ ? impl_->nodes.size() : 0; }
 uint64_t working_tree::edge_slots() const noexcept { return impl_ ? impl_->edges.size() : 0; }
+uint64_t working_tree::live_node_count() const noexcept { return usable() ? impl_->live_nodes : 0; }
+uint64_t working_tree::live_edge_count() const noexcept { return usable() ? impl_->live_edges : 0; }
 const spr_node& working_tree::node_at(uint64_t id) const noexcept { return impl_->nodes[id]; }
 const spr_edge& working_tree::edge_at(uint64_t id) const noexcept { return impl_->edges[id]; }
 

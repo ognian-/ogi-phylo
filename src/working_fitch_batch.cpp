@@ -25,7 +25,7 @@ bool preflight(const working_fitch_job& j,error& err) noexcept {
   if(!j.input->usable()||!j.input->source()||!j.input->memory()||
       j.memory==j.input->memory()||j.memory==j.input->source()->memory)
     return fail(err,errc::invalid_graph,0,"working Fitch needs independently budgeted input");
-  if(j.input->metrics.live_nodes>j.options.max_nodes||j.input->metrics.live_edges>j.options.max_edges)
+  if(j.input->live_node_count()>j.options.max_nodes||j.input->live_edge_count()>j.options.max_edges)
     return fail(err,errc::resource_limit,0,"working Fitch input exceeds explicit graph limits");
   const void* owners[]{&j,j.input,j.input->source(),j.memory,j.input->memory(),j.input->source()->memory,
     j.projection,j.output};

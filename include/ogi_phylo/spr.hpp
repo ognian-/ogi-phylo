@@ -104,6 +104,10 @@ class working_tree {
   uint64_t tree_root() const noexcept;
   uint64_t node_slots() const noexcept;
   uint64_t edge_slots() const noexcept;
+  // Authoritative active topology counts, independent of resettable public
+  // metrics. Return zero for an unusable owner; use these for admission caps.
+  uint64_t live_node_count() const noexcept;
+  uint64_t live_edge_count() const noexcept;
   const spr_node& node_at(uint64_t) const noexcept;
   const spr_edge& edge_at(uint64_t) const noexcept;
   // Destination is the child endpoint of the regraft branch, not an adjacency

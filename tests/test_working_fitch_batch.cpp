@@ -36,6 +36,7 @@ void identity(storage_backend pool,genome_mode genomes,working_fitch_mode mode,u
     CHECK(sampler.initialize(source,{.memory=&source_memory},err));
     const auto source_live=source_memory.current(),source_alloc=source_memory.allocation_count(),source_copy=source_memory.tracked_copy_bytes();
     private_slot slots[4]{};sampling_job samples[4]{};spr_merge_job variants[4]{};working_fitch_job scores[4]{};
+    for(const auto& s:slots)CHECK(!s.working.live_node_count()&&!s.working.live_edge_count());
     sampling_batch_options options{.memory=&controller,.workers=workers,.aggregate_owned_bytes=uint64_t{256}<<20};
     sampling_executor executor{};CHECK(executor.initialize(4,options,err));
     const auto roots=controller.current(),root_alloc=controller.allocation_count();const auto geometry=executor.metrics();
@@ -50,7 +51,11 @@ void identity(storage_backend pool,genome_mode genomes,working_fitch_mode mode,u
       for(size_t i=0;i<4;++i){auto& s=slots[i];scores[i]={.id=12+i,.input=&s.working,.memory=&s.score_memory,
         .options={.memory=&s.score_memory,.storage=pool,.genomes=genomes},.algorithm={.tile_sites=3},.mode=mode,
         .projection=mode==working_fitch_mode::snapshot?&s.projection:nullptr,.output=mode==working_fitch_mode::snapshot?&s.output:nullptr};}
+      // Public diagnostics are caller-resettable observations, not topology
+      // admission authority. Even bogus-high counts cannot reject valid caps.
+      for(auto& s:slots){s.working.metrics.live_nodes=__UINT64_MAX__;s.working.metrics.live_edges=__UINT64_MAX__;}
       CHECK(executor.run_working_fitch(scores,4,batch,err));CHECK(batch.started&&batch.succeeded==4&&!batch.failed&&!batch.cancelled&&batch.workers_used==workers);
+      for(auto& s:slots){s.working.metrics.live_nodes=s.working.live_node_count();s.working.metrics.live_edges=s.working.live_edge_count();}
       for(size_t i=0;i<4;++i) {
         const auto& j=scores[i];auto& s=slots[i];CHECK(j.status==sampling_job_status::succeeded&&j.total_ns);
         CHECK(j.snapshot_ns+j.verification_ns+j.initialize_ns+j.score_ns<=j.total_ns);
@@ -90,7 +95,9 @@ void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false) {
   sampling_batch_metrics sampling{};sampling_spr_batch_metrics prepared{},batch{};spr_merge_options operation{};
   CHECK(executor.run(sampler,1979,samples,4,sampling,err));CHECK(executor.run_spr_merge(sampler,operation,variants,4,prepared,err));
   jobs[0].copy_delta=777;const auto unchanged=jobs[0];
-  auto rejected=[&]{CHECK(!executor.run_working_fitch(jobs,4,batch,err)&&!batch.started);CHECK(jobs[0].copy_delta==777&&jobs[0].status==sampling_job_status::pending);};
+  auto rejected=[&]{unsigned char before[sizeof(jobs)]{};memcpy(before,jobs,sizeof(jobs));
+    CHECK(!executor.run_working_fitch(jobs,4,batch,err)&&!batch.started);CHECK(!memcmp(before,jobs,sizeof(jobs)));
+    CHECK(jobs[0].copy_delta==777&&jobs[0].status==sampling_job_status::pending);};
   jobs[1].id=12;rejected();jobs[1].id=13;
   jobs[1].input=jobs[0].input;rejected();jobs[1].input=&slots[1].working;
   jobs[1].memory=&slots[0].score_memory;jobs[1].options.memory=jobs[1].memory;rejected();jobs[1].memory=&slots[1].score_memory;jobs[1].options.memory=jobs[1].memory;
@@ -98,7 +105,15 @@ void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false) {
   jobs[0].memory=&slots[1].working_memory;jobs[0].options.memory=jobs[0].memory;rejected();jobs[0]=unchanged;
   jobs[0].input=reinterpret_cast<const working_tree*>(jobs);rejected();jobs[0]=unchanged;
   jobs[0].algorithm.tile_sites=0;rejected();jobs[0]=unchanged;
-  jobs[0].options.max_nodes=1;rejected();jobs[0]=unchanged;
+  const auto actual_nodes=slots[0].working.live_node_count(),actual_edges=slots[0].working.live_edge_count();
+  slots[0].working.metrics.live_nodes=0;slots[0].working.metrics.live_edges=0;
+  jobs[0].options.max_nodes=actual_nodes-1;rejected();jobs[0]=unchanged;
+  jobs[0].options.max_edges=actual_edges-1;rejected();jobs[0]=unchanged;
+  auto capped_kernel=jobs[0];capped_kernel.options.max_nodes=actual_nodes-1;
+  CHECK(!ogi_phylo::run_working_fitch(capped_kernel)&&capped_kernel.problem.code==errc::resource_limit);
+  capped_kernel=jobs[0];capped_kernel.options.max_edges=actual_edges-1;
+  CHECK(!ogi_phylo::run_working_fitch(capped_kernel)&&capped_kernel.problem.code==errc::resource_limit);
+  slots[0].working.metrics.live_nodes=actual_nodes;slots[0].working.metrics.live_edges=actual_edges;
   jobs[0].status=sampling_job_status::succeeded;CHECK(!executor.run_working_fitch(jobs,4,batch,err)&&!batch.started);jobs[0]=unchanged;
   if(mode==working_fitch_mode::snapshot) {
     jobs[0].projection=reinterpret_cast<graph*>(&slots[0].working);rejected();jobs[0]=unchanged;

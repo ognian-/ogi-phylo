@@ -538,7 +538,7 @@ bool check_working_fitch_jobs(const working_fitch_job* jobs,size_t count,
     if(!j.input->usable()||!source||!source->finalized||!source->memory||!working||
         j.memory==source->memory||j.memory==working||working==source->memory||working==options.memory)
       return fail(err,errc::invalid_graph,i,"working Fitch input lacks exclusive private owners");
-    if(j.input->metrics.live_nodes>j.options.max_nodes||j.input->metrics.live_edges>j.options.max_edges)
+    if(j.input->live_node_count()>j.options.max_nodes||j.input->live_edge_count()>j.options.max_edges)
       return fail(err,errc::resource_limit,i,"working Fitch input exceeds explicit graph limits");
     const void* borrowed[]{source,source->memory,working};
     const uint64_t borrowed_sizes[]{sizeof(graph),sizeof(memory_budget),sizeof(memory_budget)};
