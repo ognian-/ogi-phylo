@@ -1105,6 +1105,35 @@ this measures rejection-heavy execution, not improved biological search quality.
 See [the retained-search results](RESULTS.md#twenty-eighth-campaign-reversible-retained-spr-trajectories)
 for exact proofs, all observations and publication/trajectory boundaries.
 
+## Streaming leaf-state projection
+
+The explicit `score_working_tree` overload accepts
+`working_fitch_leaf_access::{point,stream}`. The existing overload and CLI
+defaults remain point lookup. Streaming allocates one private sorted genome
+cursor/lookahead per active leaf and advances it across ascending site tiles,
+projecting reference plus sparse observations into leaf masks. The full internal
+Fitch DP, topology/site validation, fixed-UA policy and exact score are unchanged.
+It copies no genome payload and keeps no dense leaf×site or CSR fact cache.
+Cursor scratch is explicitly budgeted and released with the query, including
+failures; zero-site queries need none. The frozen source remains read-only.
+
+```sh
+build/ogi_phylo_retained_spr --mode direct --leaf-access stream \
+  --storage chain --genomes shared --workers 4 bounded-native.pb
+# --leaf-access point selects the exact point-lookup control (the default).
+# --mode snapshot cannot combine with streaming; final chosen publication
+# still uses ordinary snapshot/Fitch reassignment/verification in both paths.
+```
+
+Metrics retain logical `leaf_lookups = leaves * active_sites` and separately
+report actual leaf point probes, cursor initialization/next/entry counts, private
+genome visits and cursor record/capacity/workspace bytes. With nonzero sites,
+stream consumes every sparse leaf entry and observes EOF once per leaf; UA still
+uses point access. Projection/setup and complete internal reduction have separate
+coarse phase timers inside the combined DP timer. This is a bounded access-policy
+alternative, not incremental scoring or an assumed speedup; cursor storage can
+increase query workspace substantially.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

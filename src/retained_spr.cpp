@@ -14,7 +14,9 @@ bool preflight(const retained_spr_job& j,error& err) noexcept {
       !j.algorithm.tile_sites||!j.operation.trials||j.operation.trials>64||!j.operation.attempts||
       !j.trials||reinterpret_cast<uintptr_t>(j.trials)%alignof(retained_spr_trial)||
       j.trial_capacity<j.operation.trials||
-      (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot))
+      (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot)||
+      (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
+      (j.mode==retained_spr_mode::snapshot&&j.leaf_access!=working_fitch_leaf_access::point))
     return fail(err,errc::invalid_graph,0,"retained SPR needs independent working/scoring owners and bounded trials");
   if(!checked_mul(j.trial_capacity,sizeof(retained_spr_trial),span)||span>__SIZE_MAX__||
       span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(j.trials))
@@ -44,6 +46,7 @@ bool query(retained_spr_job& j,retained_spr_query& out) noexcept {
     graph projection{},output{};
     working_fitch_job score{.id=j.id,.input=j.working,.memory=j.memory,.options=j.options,
       .algorithm=j.algorithm,.mode=j.mode==retained_spr_mode::direct?working_fitch_mode::direct:working_fitch_mode::snapshot,
+      .leaf_access=j.leaf_access,
       .projection=j.mode==retained_spr_mode::snapshot?&projection:nullptr,
       .output=j.mode==retained_spr_mode::snapshot?&output:nullptr};
     const bool scored=run_working_fitch(score);
@@ -72,10 +75,10 @@ bool run_retained_spr(retained_spr_job& j,ogi::stop_token token) noexcept {
     j.problem=problem;j.status=sampling_job_status::failed;j.total_ns=clock_ns()-started;return false;
   }
   const auto id=j.id;auto* working=j.working;auto* memory=j.memory;const auto options=j.options;
-  const auto algorithm=j.algorithm;const auto operation=j.operation;const auto mode=j.mode;
+  const auto algorithm=j.algorithm;const auto operation=j.operation;const auto mode=j.mode;const auto leaf_access=j.leaf_access;
   auto* trials=j.trials;const auto capacity=j.trial_capacity;
   j={.id=id,.working=working,.memory=memory,.options=options,.algorithm=algorithm,.operation=operation,
-    .mode=mode,.trials=trials,.trial_capacity=capacity,.status=sampling_job_status::running};
+    .mode=mode,.leaf_access=leaf_access,.trials=trials,.trial_capacity=capacity,.status=sampling_job_status::running};
   for(uint64_t k=0;k<operation.trials;++k)trials[k]={};
   j.initial_rng_state=j.final_rng_state=scored_spr_seed(operation.seed,id);
   j.initial_node_slots=working->node_slots();j.initial_edge_slots=working->edge_slots();

@@ -29,7 +29,8 @@ void reset_controls(private_slot& s) {
   s.projection.~graph();::new(static_cast<void*>(&s.projection))graph{};CHECK(!s.score_memory.current());
 }
 uint64_t expected_score[4]{},expected_ua[4]{},expected_rng[4]{};
-void identity(storage_backend pool,genome_mode genomes,working_fitch_mode mode,uint32_t workers,bool reference=false) {
+void identity(storage_backend pool,genome_mode genomes,working_fitch_mode mode,uint32_t workers,bool reference=false,
+              working_fitch_leaf_access leaf_access=working_fitch_leaf_access::point) {
   memory_budget source_memory{uint64_t{16}<<20},controller{uint64_t{16}<<20};
   {
     graph source{};error err{};CHECK(fixture(source,source_memory,err));tree_sampler sampler{};
@@ -49,7 +50,7 @@ void identity(storage_backend pool,genome_mode genomes,working_fitch_mode mode,u
     for(size_t i=0;i<4;++i){working_live[i]=slots[i].working_memory.current();working_alloc[i]=slots[i].working_memory.allocation_count();working_copy[i]=slots[i].working_memory.tracked_copy_bytes();}
     for(unsigned repetition=0;repetition<2;++repetition) {
       for(size_t i=0;i<4;++i){auto& s=slots[i];scores[i]={.id=12+i,.input=&s.working,.memory=&s.score_memory,
-        .options={.memory=&s.score_memory,.storage=pool,.genomes=genomes},.algorithm={.tile_sites=3},.mode=mode,
+        .options={.memory=&s.score_memory,.storage=pool,.genomes=genomes},.algorithm={.tile_sites=3},.mode=mode,.leaf_access=leaf_access,
         .projection=mode==working_fitch_mode::snapshot?&s.projection:nullptr,.output=mode==working_fitch_mode::snapshot?&s.output:nullptr};}
       // Public diagnostics are caller-resettable observations, not topology
       // admission authority. Even bogus-high counts cannot reject valid caps.
@@ -57,13 +58,29 @@ void identity(storage_backend pool,genome_mode genomes,working_fitch_mode mode,u
       CHECK(executor.run_working_fitch(scores,4,batch,err));CHECK(batch.started&&batch.succeeded==4&&!batch.failed&&!batch.cancelled&&batch.workers_used==workers);
       for(auto& s:slots){s.working.metrics.live_nodes=s.working.live_node_count();s.working.metrics.live_edges=s.working.live_edge_count();}
       for(size_t i=0;i<4;++i) {
-        const auto& j=scores[i];auto& s=slots[i];CHECK(j.status==sampling_job_status::succeeded&&j.total_ns);
+        const auto& j=scores[i];auto& s=slots[i];CHECK(j.status==sampling_job_status::succeeded&&j.total_ns&&j.leaf_access==leaf_access);
         CHECK(j.snapshot_ns+j.verification_ns+j.initialize_ns+j.score_ns<=j.total_ns);
         CHECK(s.working.usable()&&s.working.source()==&source&&variants[i].completed_moves==4);
         if(reference&&!repetition){expected_score[i]=j.score;expected_ua[i]=j.ua_score;expected_rng[i]=variants[i].final_rng_state;}
         else CHECK(j.score==expected_score[i]&&j.ua_score==expected_ua[i]&&variants[i].final_rng_state==expected_rng[i]);
         if(mode==working_fitch_mode::direct) {
           CHECK(j.direct.nodes==s.working.metrics.live_nodes&&j.direct.edges==s.working.metrics.live_edges&&j.direct.leaves==3&&j.direct.dp_passes==1);
+          CHECK(j.direct.leaf_lookups==j.direct.leaves*j.direct.active_sites);
+          CHECK(j.direct.leaf_projection_ns+j.direct.internal_dp_ns<=j.direct.score_ns);
+          if(leaf_access==working_fitch_leaf_access::stream) {
+            uint64_t entries{};for(uint64_t n=0;n<s.working.node_slots();++n) {
+              const auto& node=s.working.node_at(n);if(node.active&&node.kind==node_kind::leaf)entries+=node.genome.count;
+            }
+            CHECK(!j.direct.leaf_point_lookups&&j.direct.leaf_cursor_initializations==j.direct.leaves);
+            CHECK(j.direct.leaf_cursor_entries==entries&&j.direct.leaf_cursor_advances==entries+j.direct.leaves);
+            CHECK(j.direct.leaf_cursor_capacity>=j.direct.leaves&&j.direct.leaf_cursor_record_bytes);
+            CHECK(j.direct.leaf_cursor_workspace_bytes==j.direct.leaf_cursor_capacity*j.direct.leaf_cursor_record_bytes);
+            CHECK(j.direct.workspace_bytes>=j.direct.leaf_cursor_workspace_bytes);
+          } else {
+            CHECK(j.direct.leaf_point_lookups==j.direct.leaf_lookups&&!j.direct.leaf_cursor_initializations&&
+              !j.direct.leaf_cursor_advances&&!j.direct.leaf_cursor_entries&&!j.direct.leaf_cursor_record_bytes&&
+              !j.direct.leaf_cursor_capacity&&!j.direct.leaf_cursor_workspace_bytes);
+          }
           CHECK(!s.projection.memory&&!s.output.memory&&!j.snapshot_ns&&!j.verification_ns&&!j.initialize_ns);
           CHECK(!j.copy_delta&&!s.score_memory.current());
           CHECK(s.working_memory.current()==working_live[i]&&s.working_memory.allocation_count()==working_alloc[i]&&s.working_memory.tracked_copy_bytes()==working_copy[i]);
@@ -82,7 +99,8 @@ void identity(storage_backend pool,genome_mode genomes,working_fitch_mode mode,u
   }
   CHECK(!source_memory.current()&&!controller.current());
 }
-void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false) {
+void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false,
+                    working_fitch_leaf_access leaf_access=working_fitch_leaf_access::point) {
   memory_budget source_memory{uint64_t{16}<<20},controller{uint64_t{16}<<20};graph source{};error err{};
   CHECK(fixture(source,source_memory,err));tree_sampler sampler{};CHECK(sampler.initialize(source,{.memory=&source_memory},err));
   private_slot slots[4]{};sampling_job samples[4]{};spr_merge_job variants[4]{};working_fitch_job jobs[4]{};
@@ -90,7 +108,7 @@ void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false) {
     .aggregate_owned_bytes=uint64_t{256}<<20,.cancellation=stop.get_token()};CHECK(executor.initialize(4,opts,err));
   for(size_t i=0;i<4;++i){auto& s=slots[i];samples[i]={.id=12+i,.options={.memory=&s.working_memory},.view=&s.view,.mode=sampling_output_mode::source_view};
     variants[i]={.sample=samples+i,.working=&s.working,.moves=s.moves,.move_capacity=4};
-    jobs[i]={.id=12+i,.input=&s.working,.memory=&s.score_memory,.options={.memory=&s.score_memory},.mode=mode,
+    jobs[i]={.id=12+i,.input=&s.working,.memory=&s.score_memory,.options={.memory=&s.score_memory},.mode=mode,.leaf_access=leaf_access,
       .projection=mode==working_fitch_mode::snapshot?&s.projection:nullptr,.output=mode==working_fitch_mode::snapshot?&s.output:nullptr};}
   sampling_batch_metrics sampling{};sampling_spr_batch_metrics prepared{},batch{};spr_merge_options operation{};
   CHECK(executor.run(sampler,1979,samples,4,sampling,err));CHECK(executor.run_spr_merge(sampler,operation,variants,4,prepared,err));
@@ -105,6 +123,13 @@ void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false) {
   jobs[0].memory=&slots[1].working_memory;jobs[0].options.memory=jobs[0].memory;rejected();jobs[0]=unchanged;
   jobs[0].input=reinterpret_cast<const working_tree*>(jobs);rejected();jobs[0]=unchanged;
   jobs[0].algorithm.tile_sites=0;rejected();jobs[0]=unchanged;
+  jobs[0].leaf_access=static_cast<working_fitch_leaf_access>(99);rejected();
+  auto invalid_access=jobs[0];CHECK(!ogi_phylo::run_working_fitch(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
+  jobs[0]=unchanged;
+  jobs[0].mode=working_fitch_mode::snapshot;jobs[0].leaf_access=working_fitch_leaf_access::stream;
+  jobs[0].projection=&slots[0].projection;jobs[0].output=&slots[0].output;rejected();
+  invalid_access=jobs[0];CHECK(!ogi_phylo::run_working_fitch(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
+  CHECK(!slots[0].projection.memory&&!slots[0].output.memory);jobs[0]=unchanged;
   const auto actual_nodes=slots[0].working.live_node_count(),actual_edges=slots[0].working.live_edge_count();
   slots[0].working.metrics.live_nodes=0;slots[0].working.metrics.live_edges=0;
   jobs[0].options.max_nodes=actual_nodes-1;rejected();jobs[0]=unchanged;
@@ -144,5 +169,10 @@ int main() {
   constexpr working_fitch_mode modes[]{working_fitch_mode::direct,working_fitch_mode::snapshot};
   constexpr uint32_t workers[]{1,4};
   for(auto pool:pools)for(auto genome:genomes)for(auto mode:modes)for(auto worker:workers)identity(pool,genome,mode,worker);
-  for(auto mode:modes){failure_checks(false,mode);failure_checks(true,mode);failure_checks(false,mode,true);}return failures?1:0;
+  for(auto pool:pools)for(auto genome:genomes)for(auto worker:workers)
+    identity(pool,genome,working_fitch_mode::direct,worker,false,working_fitch_leaf_access::stream);
+  for(auto mode:modes){failure_checks(false,mode);failure_checks(true,mode);failure_checks(false,mode,true);}
+  failure_checks(false,working_fitch_mode::direct,false,working_fitch_leaf_access::stream);
+  failure_checks(true,working_fitch_mode::direct,false,working_fitch_leaf_access::stream);
+  failure_checks(false,working_fitch_mode::direct,true,working_fitch_leaf_access::stream);return failures?1:0;
 }

@@ -11,6 +11,7 @@ namespace {
 struct configuration {
   const char* input{};const char* prefix{};
   retained_spr_mode mode{retained_spr_mode::direct};
+  working_fitch_leaf_access leaf_access{working_fitch_leaf_access::point};
   storage_backend storage{storage_backend::chain};genome_mode genomes{genome_mode::shared};
   retained_spr_options operation{};fitch_options algorithm{};
   uint64_t count{4},start{12},seed{1979};uint32_t workers{1};
@@ -20,7 +21,8 @@ struct configuration {
 };
 void usage(FILE* out) {
   fprintf(out,"usage: ogi_phylo_retained_spr [options] NATIVE.pb\n"
-    "  --mode direct|snapshot --storage chain|cdra --genomes shared|copied --workers N (1..64)\n"
+    "  --mode direct|snapshot --leaf-access point|stream (direct only; default point)\n"
+    "  --storage chain|cdra --genomes shared|copied --workers N (1..64)\n"
     "  --samples N (1..64; default4) --sample-start N (12) --sample-seed N (1979)\n"
     "  --trials N (1..64; default8) --spr-seed N (2718) --attempts N (1000); NO warm-up moves\n"
     "  --source-bytes N --working-bytes N --score-bytes N --controller-bytes N\n"
@@ -41,6 +43,9 @@ bool parse(int argc,char** argv,configuration& c) {
     if(!strcmp(key,"--mode")) {
       if(!strcmp(value,"direct"))c.mode=retained_spr_mode::direct;
       else if(!strcmp(value,"snapshot"))c.mode=retained_spr_mode::snapshot;else return false;
+    } else if(!strcmp(key,"--leaf-access")) {
+      if(!strcmp(value,"point"))c.leaf_access=working_fitch_leaf_access::point;
+      else if(!strcmp(value,"stream"))c.leaf_access=working_fitch_leaf_access::stream;else return false;
     } else if(!strcmp(key,"--storage")) {
       if(!strcmp(value,"chain"))c.storage=storage_backend::chain;
       else if(!strcmp(value,"cdra"))c.storage=storage_backend::cdra;else return false;
@@ -74,6 +79,7 @@ bool parse(int argc,char** argv,configuration& c) {
   }
   uint64_t end{};
   return c.input&&c.count&&c.count<=64&&c.operation.trials&&c.operation.trials<=64&&c.operation.attempts&&
+    (c.mode!=retained_spr_mode::snapshot||c.leaf_access==working_fitch_leaf_access::point)&&
     c.source_bytes&&c.working_bytes&&c.score_bytes&&c.controller_bytes&&c.merge_bytes&&c.output_bytes&&c.aggregate_bytes&&
     c.max_nodes&&c.max_nodes<=100000&&c.max_leaves&&c.max_leaves<=10000&&c.algorithm.tile_sites&&
     checked_add(c.start,c.count-1,end);
@@ -151,10 +157,18 @@ struct job_printer {
     QUERY(nodes);QUERY(edges);QUERY(leaves);QUERY(active_sites);QUERY(tiles);QUERY(dp_passes);
     QUERY(node_site_cells);QUERY(edge_site_cells);QUERY(leaf_lookups);QUERY(workspace_bytes);
 #undef QUERY
+#define LEAF(name) integer(#name,q.direct.name)
+    LEAF(leaf_point_lookups);LEAF(leaf_cursor_initializations);LEAF(leaf_cursor_advances);LEAF(leaf_cursor_entries);
+    LEAF(leaf_cursor_record_bytes);LEAF(leaf_cursor_capacity);LEAF(leaf_cursor_workspace_bytes);
+#undef LEAF
+#define GENOME(name) integer("genome_" #name,q.direct.genome.name);integer("leaf_projection_genome_" #name,q.direct.leaf_projection_genome.name)
+    GENOME(branch_visits);GENOME(leaf_visits);GENOME(shared_subtrees_skipped);GENOME(shared_entries_skipped);
+#undef GENOME
     seconds("snapshot",q.snapshot_ns);seconds("verification",q.verification_ns);seconds("initialize",q.initialize_ns);
     seconds("score",q.score_ns);seconds("total",q.total_ns);seconds("topology",q.direct.topology_ns);
     seconds("discovery",mode==retained_spr_mode::direct?q.direct.discovery_ns:q.reassignment.discovery_ns);
     seconds("direct_dp",q.direct.score_ns);
+    seconds("leaf_projection",q.direct.leaf_projection_ns);seconds("internal_dp",q.direct.internal_dp_ns);
 #define VERIFY(name) integer("verification_" #name,q.validation.name)
     VERIFY(nodes);VERIFY(edges);VERIFY(leaves);VERIFY(active_sites);VERIFY(score);VERIFY(ua_score);VERIFY(tiles);
     VERIFY(node_site_cells);VERIFY(edge_site_cells);VERIFY(workspace_bytes);
@@ -199,7 +213,7 @@ int run(const configuration& c) {
     initialization[i]={.sample=samples.data()+i,.working=&s.working};
     jobs[i]={.id=c.start+i,.working=&s.working,.memory=&s.score_memory,
       .options={.memory=&s.score_memory,.storage=c.storage,.genomes=c.genomes,.max_nodes=c.max_nodes,.max_edges=c.max_nodes*4},
-      .algorithm=c.algorithm,.operation=c.operation,.mode=c.mode,.trials=s.trials,.trial_capacity=64};
+      .algorithm=c.algorithm,.operation=c.operation,.mode=c.mode,.leaf_access=c.leaf_access,.trials=s.trials,.trial_capacity=64};
     final_scores[i]={.id=c.start+i,.input=&s.working,.memory=&s.score_memory,
       .options={.memory=&s.score_memory,.storage=c.storage,.genomes=c.genomes,.max_nodes=c.max_nodes,.max_edges=c.max_nodes*4},
       .algorithm=c.algorithm,.mode=working_fitch_mode::snapshot,.projection=&s.projection,.output=&s.output};
@@ -232,6 +246,7 @@ int run(const configuration& c) {
   printf("retained_spr_mode\t%s\nretained_spr_storage\t%s\nretained_spr_genomes\t%s\n",
     c.mode==retained_spr_mode::direct?"direct":"snapshot",c.storage==storage_backend::chain?"chain":"cdra",
     c.genomes==genome_mode::shared?"shared":"copied");
+  printf("retained_spr_leaf_access\t%s\n",c.leaf_access==working_fitch_leaf_access::point?"point":"stream");
   integer("workers_requested",c.workers);integer("workers_used",trajectory.workers_used);
   integer("samples",c.count);integer("sample_start",c.start);integer("sample_seed",c.seed);
   integer("trials_per_sample",c.operation.trials);integer("spr_seed",c.operation.seed);integer("attempts",c.operation.attempts);

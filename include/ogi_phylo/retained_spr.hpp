@@ -42,6 +42,7 @@ struct retained_spr_job {
   fitch_options algorithm{};
   retained_spr_options operation{};
   retained_spr_mode mode{retained_spr_mode::direct};
+  working_fitch_leaf_access leaf_access{working_fitch_leaf_access::point};
   retained_spr_trial* trials{};
   size_t trial_capacity{};
   sampling_job_status status{sampling_job_status::pending};

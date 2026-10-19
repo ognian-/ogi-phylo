@@ -83,6 +83,10 @@ class genome_store {
   bool materialize(genome_handle, buffer<genome_entry>&, error&) const noexcept;
   genome_cursor begin(genome_handle) const noexcept;
   bool next(genome_cursor&, genome_entry&) const noexcept;
+  // The same allocation-free ordered scan with caller-private actual work
+  // counters. Every expanded shared branch and returned entry is counted;
+  // ordinary scans do not skip shared subtrees.
+  bool next(genome_cursor&, genome_entry&, genome_work*) const noexcept;
   bool exact_equal(genome_handle, genome_handle) const noexcept;
   uint64_t fingerprint(genome_handle) const noexcept;
   // Read-only exact point lookup. Absence is explicit (base is zero then),

@@ -12,6 +12,8 @@ bool preflight(const working_fitch_job& j,error& err) noexcept {
       reinterpret_cast<uintptr_t>(j.memory)%alignof(memory_budget)||
       j.options.memory!=j.memory||!j.algorithm.tile_sites||
       (j.mode!=working_fitch_mode::direct&&j.mode!=working_fitch_mode::snapshot)||
+      (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
+      (j.mode==working_fitch_mode::snapshot&&j.leaf_access!=working_fitch_leaf_access::point)||
       (j.mode==working_fitch_mode::direct?(j.projection||j.output):
         (!j.projection||!j.output||reinterpret_cast<uintptr_t>(j.projection)%alignof(graph)||
           reinterpret_cast<uintptr_t>(j.output)%alignof(graph))))
@@ -47,16 +49,16 @@ bool run_working_fitch(working_fitch_job& job) noexcept {
     job.problem=problem;job.status=sampling_job_status::failed;job.total_ns=clock_ns()-started;return false;
   }
   const auto id=job.id;const auto* input=job.input;auto* memory=job.memory;
-  const auto options=job.options;const auto algorithm=job.algorithm;const auto mode=job.mode;
+  const auto options=job.options;const auto algorithm=job.algorithm;const auto mode=job.mode;const auto leaf_access=job.leaf_access;
   auto* projection=job.projection;auto* output=job.output;
-  job={.id=id,.input=input,.memory=memory,.options=options,.algorithm=algorithm,.mode=mode,
+  job={.id=id,.input=input,.memory=memory,.options=options,.algorithm=algorithm,.mode=mode,.leaf_access=leaf_access,
     .projection=projection,.output=output,.status=sampling_job_status::running};
   auto& working_memory=*input->memory();
   const auto allocations=memory->allocation_count()+working_memory.allocation_count();
   const auto copies=memory->tracked_copy_bytes()+working_memory.tracked_copy_bytes();
   const bool ok=[&]() noexcept {
     if(mode==working_fitch_mode::direct) {
-      const auto stage=clock_ns();const bool scored=score_working_tree(*input,*memory,algorithm,job.direct,job.problem);
+      const auto stage=clock_ns();const bool scored=score_working_tree(*input,*memory,algorithm,leaf_access,job.direct,job.problem);
       job.score_ns=clock_ns()-stage;job.score=job.direct.score;job.ua_score=job.direct.ua_score;return scored;
     }
     auto projection_options=options;projection_options.memory=&working_memory;

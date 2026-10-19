@@ -17,6 +17,8 @@ struct working_fitch_job {
   load_options options{};
   fitch_options algorithm{};
   working_fitch_mode mode{working_fitch_mode::direct};
+  // Explicit direct-score leaf projection; snapshot controls require point.
+  working_fitch_leaf_access leaf_access{working_fitch_leaf_access::point};
   graph* projection{};
   graph* output{};
   sampling_job_status status{sampling_job_status::pending};

@@ -513,6 +513,8 @@ bool check_working_fitch_jobs(const working_fitch_job* jobs,size_t count,
         j.options.memory!=j.memory||j.memory==options.memory||j.status!=sampling_job_status::pending||
         !j.algorithm.tile_sites||!j.options.workers||j.options.workers>256||
         (j.mode!=working_fitch_mode::direct&&j.mode!=working_fitch_mode::snapshot)||
+        (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
+        (j.mode==working_fitch_mode::snapshot&&j.leaf_access!=working_fitch_leaf_access::point)||
         (j.mode==working_fitch_mode::direct?(j.projection||j.output):(!j.projection||!j.output||
           reinterpret_cast<uintptr_t>(j.projection)%alignof(graph)||reinterpret_cast<uintptr_t>(j.output)%alignof(graph))))
       return fail(err,errc::invalid_graph,i,"working Fitch needs pending independently owned queries");
@@ -595,7 +597,9 @@ bool check_retained_spr_jobs(const retained_spr_job* jobs,size_t count,
         !j.options.workers||j.options.workers>256||!j.operation.trials||j.operation.trials>64||!j.operation.attempts||
         !j.trials||reinterpret_cast<uintptr_t>(j.trials)%alignof(retained_spr_trial)||
         j.trial_capacity<j.operation.trials||
-        (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot))
+        (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot)||
+        (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
+        (j.mode==retained_spr_mode::snapshot&&j.leaf_access!=working_fitch_leaf_access::point))
       return fail(err,errc::invalid_graph,i,"retained SPR needs pending bounded private trajectories");
     if(!checked_mul(j.trial_capacity,sizeof(retained_spr_trial),trial_span)||trial_span>__SIZE_MAX__||
         trial_span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(j.trials))
@@ -970,7 +974,7 @@ bool sampling_executor::run_working_fitch(working_fitch_job* jobs,size_t count,
   for(size_t i=0;i<count;++i) {
     const auto old=jobs[i];
     jobs[i]={.id=old.id,.input=old.input,.memory=old.memory,.options=old.options,.algorithm=old.algorithm,
-      .mode=old.mode,.projection=old.projection,.output=old.output};
+      .mode=old.mode,.leaf_access=old.leaf_access,.projection=old.projection,.output=old.output};
   }
   {
     ogi::stop_callback cancel{s.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};
@@ -1019,7 +1023,7 @@ bool sampling_executor::run_retained_spr(retained_spr_job* jobs,size_t count,
   for(size_t i=0;i<count;++i) {
     const auto old=jobs[i];
     jobs[i]={.id=old.id,.working=old.working,.memory=old.memory,.options=old.options,.algorithm=old.algorithm,
-      .operation=old.operation,.mode=old.mode,.trials=old.trials,.trial_capacity=old.trial_capacity};
+      .operation=old.operation,.mode=old.mode,.leaf_access=old.leaf_access,.trials=old.trials,.trial_capacity=old.trial_capacity};
   }
   {
     ogi::stop_callback cancel{s.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};

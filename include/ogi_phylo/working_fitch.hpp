@@ -5,17 +5,31 @@
 
 namespace ogi_phylo {
 
+enum class working_fitch_leaf_access { point, stream };
+
 struct working_fitch_metrics {
   uint64_t nodes{}, edges{}, leaves{}, node_slots{}, edge_slots{}, active_sites{};
   // One bottom-up DP pass. Each active (node,site)/(edge,site) is counted once;
   // leaf lookups exclude fixed-UA lookups. Partial work survives failure.
   uint64_t tiles{}, dp_passes{}, node_site_cells{}, edge_site_cells{}, leaf_lookups{};
+  // leaf_lookups above is logical leaf-site cells in BOTH policies. Actual
+  // point calls are zero for stream. For a successful nonzero-site stream:
+  // initializations=L, entries=sum(leaf sparse entries), advances=entries+L
+  // (exactly one EOF per cursor). The UA retains ordinary point lookups.
+  uint64_t leaf_point_lookups{}, leaf_cursor_initializations{}, leaf_cursor_advances{}, leaf_cursor_entries{};
+  // One ordinary cursor and one lookahead per leaf, private to this query;
+  // capacity*record_bytes is the allocated explicit cursor payload. All three
+  // values are zero for point policy and zero-site streams.
+  uint64_t leaf_cursor_record_bytes{}, leaf_cursor_capacity{}, leaf_cursor_workspace_bytes{};
   uint64_t score{}, ua_score{};
   // Maximum simultaneous explicit scratch payload, excluding allocation
   // headers. The query budget records complete owned/scratch peaks.
   uint64_t workspace_bytes{};
   genome_work genome{};
+  genome_work leaf_projection_genome{};
   uint64_t topology_ns{}, discovery_ns{}, score_ns{}, total_ns{};
+  // Coarse per-tile phase timers contained in score_ns, never per lookup.
+  uint64_t leaf_projection_ns{}, internal_dp_ns{};
 };
 
 // Borrow a usable private topology and its frozen source for this call. The
@@ -31,5 +45,14 @@ struct working_fitch_metrics {
 // are constructed. The one-pass work cap includes the UA node.
 bool score_working_tree(const working_tree&, memory_budget&, const fitch_options&,
                         working_fitch_metrics&, error&) noexcept;
+
+// Explicit leaf projection policy. Point is the backward-compatible control;
+// stream scans each leaf's sparse entries monotonically over the same ascending
+// active sites, using no genome copy, dense leaf/site matrix or persistent
+// index. Topology validation, discovery, internal DP and fixed-UA policy are
+// identical. All cursor state and observations are private and released on
+// every return, including failed admission and budget failures.
+bool score_working_tree(const working_tree&, memory_budget&, const fitch_options&,
+                        working_fitch_leaf_access, working_fitch_metrics&, error&) noexcept;
 
 }  // namespace ogi_phylo

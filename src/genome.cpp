@@ -340,16 +340,26 @@ genome_cursor genome_store::begin(genome_handle handle) const noexcept {
   return cursor;
 }
 bool genome_store::next(genome_cursor& cursor, genome_entry& out) const noexcept {
+  return next(cursor, out, nullptr);
+}
+bool genome_store::next(genome_cursor& cursor, genome_entry& out, genome_work* work) const noexcept {
   if (mode_ == genome_mode::copied) {
     if (cursor.copied_index == cursor.copied_end) return false;
-    out = entries_[cursor.copied_index++]; return true;
+    out = entries_[cursor.copied_index++];
+    if (work) record_work(work->leaf_visits);
+    return true;
   }
   while (cursor.pending_count) {
     const auto root = cursor.pending[--cursor.pending_count];
-    if (leaf(root)) { out = {int32_t(leaf_position(root)), int32_t(leaf_base(root))}; return true; }
+    if (leaf(root)) {
+      out = {int32_t(leaf_position(root)), int32_t(leaf_base(root))};
+      if (work) record_work(work->leaf_visits);
+      return true;
+    }
     const auto& node = nodes_[root - 1];
     cursor.pending[cursor.pending_count++] = node.right;
     cursor.pending[cursor.pending_count++] = node.left;
+    if (work) record_work(work->branch_visits);
   }
   return false;
 }

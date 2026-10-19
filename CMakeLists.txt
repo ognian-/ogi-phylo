@@ -103,7 +103,7 @@ if(BUILD_TESTING)
   endforeach()
   # The expanded ownership/policy crossings are intentionally bounded, but
   # instrumented builds need more than the ordinary native test's 60 seconds.
-  set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_batch test_spr_trial test_retained_spr PROPERTIES TIMEOUT 180)
+  set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr PROPERTIES TIMEOUT 180)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME test_exact_comparison COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_compare_loaders.py")
   add_test(NAME test_sampling_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_campaign.py"
@@ -137,6 +137,9 @@ if(BUILD_TESTING)
   add_test(NAME test_retained_spr_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_retained_spr_campaign.py"
     --retained-spr "$<TARGET_FILE:ogi_phylo_retained_spr>")
   set_tests_properties(test_retained_spr_campaign PROPERTIES TIMEOUT 180)
+  add_test(NAME test_streaming_fitch_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_streaming_fitch_campaign.py"
+    --retained-spr "$<TARGET_FILE:ogi_phylo_retained_spr>")
+  set_tests_properties(test_streaming_fitch_campaign PROPERTIES TIMEOUT 180)
   add_test(NAME test_fitch_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>")
   set_tests_properties(test_fitch_campaign PROPERTIES TIMEOUT 180)
