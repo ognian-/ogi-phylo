@@ -283,6 +283,62 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
+### Campaign29: bounded streaming leaf-state projection
+
+Start from clean `ea858c7c8675c82482a321dc1ba42549c7921a7b`, retaining libogi
+`d7f1a37` and all previous results/binaries. Commit this plan before implementation.
+
+1. Preserve the existing point-lookup scoring API/default. Add an explicit
+   `working_fitch_leaf_access::{point,stream}` overload and propagate `.leaf_access`
+   through typed working-Fitch/retained-SPR jobs and `--leaf-access point|stream`.
+   Invalid policies and snapshot+stream reject before dispatch/journal mutation;
+   final selected publication remains ordinary snapshot/Fitch reassignment.
+2. For each nonzero-site streamed query, budget exactly one ordinary sorted genome
+   cursor/lookahead per ACTIVE leaf, advance it monotonically across ascending
+   site tiles, and project masks from reference plus sparse observations. No
+   genome copies, CSR recipe or leaf×site matrix. Keep UA point access, complete
+   internal-node DP, site discovery, topology/tombstone checks, score/UA policy,
+   live-count caps and input immutability unchanged. Zero-site queries need no
+   cursor storage. All private scratch is released on every return.
+3. Preserve logical `leaf_lookups = leaves * sites`; add actual leaf point probes,
+   cursor initialization/advance/entry counts, cursor record/capacity/workspace
+   bytes and private counted ordinary-cursor genome visits. For sites>0, stream
+   initializes L cursors, consumes all E sparse leaf entries, and calls next E+L
+   times including one EOF per leaf; point uses L*S probes and no cursors. Stream
+   uses no leaf point probes. Extend ordinary cursor counting additively without
+   source writes. Check all count/allocation arithmetic. Split projection/setup
+   and internal DP timing at phase/tile boundaries, not per probe. Existing total
+   DP timing continues to include both phases; do not assume lookup dominates.
+4. Orchestrate disjoint core/cursor/test, workload/executor/driver/test and Python
+   evidence agents. Root owns CMake/docs/integration/all builds/native acquisition
+   and different non-author review. Cover copied/shared genomes, chain/CDRA,
+   graph/view, empty/sparse/dense leaves, varied/huge tiles, projected reference,
+   inherited nonreference UA, pending edits/tombstones, overflow/quota/one-byte
+   short failure/retry, source immutability, alias/preflight/cancellation/drain.
+   Compare exact point, materialized Fitch and independent tiny Sankoff/exhaustive
+   scores, all trial decisions/RNG/undo and final output, including improving unit
+   fixtures. Run Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan;
+   isolate the tight legacy ASan sampling test, retain failures and fix causes.
+5. Freeze24 acquisition children/168 post-timer artifacts: tiny eight point/stream
+   x chain/CDRA x P1/P4 proofs; real10k four P4 proofs; then those four P4 timing
+   configurations, one warmup plus two measured rounds, second reversed. Both
+   paths use DIRECT scalar queries, same four retained trajectories/zero initial
+   moves/eight valid trials/nine scores, IDs12..15/sample1979/proposal2718, then
+   mandatory chosen reassignment/verification and serial merge/snapshot/consumer.
+   Bind actual immediate C28 input bytes only; reuse established scientific replay
+   without walking historical matrices or retiming expensive materialized controls.
+6. Keep C28 bounds: tile16,100k source nodes/10k leaves,1m sites/1B node-sites;
+   source512MiB, work128MiB and score512MiB per slot, controller64MiB, merge/output
+   512MiB each, aggregate5GiB, VA256GiB, child deadline3600s. Report initialization,
+   projection/internal-DP work, trajectory and whole timers, actual cursor storage,
+   copies/allocations/live/peak/scratch/RSS/VA and lifetime boundaries. No exports
+   during timing, speed/allocator-win gate, redraw, host qualification or P1
+   scaling/search-quality claim. Do not mix incremental scoring, rolling execution,
+   anchored publication, full20B dense Fitch or production work into this campaign.
+   Finish independently reviewed README/PLAN/RESULTS, raw evidence and clean
+   scoped commits; recommend but do not begin another frontier. Success means
+   implemented, verified and evaluated, even if the measured tradeoff is mixed.
+
 ### Completed campaign28: reversible retained-topology search
 
 Planned at `fcfc969`, implemented/frozen at `04e6096`. Single outstanding
