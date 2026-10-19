@@ -218,8 +218,21 @@ finished implementation and retained results.
    final audits only after timing ends.
 9. Close with accurate README/PLAN/RESULTS, proportional different final review,
    clean commits, unchanged old evidence/baselines/dependencies and terminal
-   children. No hosted STL/C++runtime, new dependency or libogi change. libc
+   children. No hosted STL/C++runtime or new dependency. libc
    and optional C zlib remain allowed. Recommend, do not start, a next campaign.
+
+Implementation finding: persistent scope reuse exposes a libogi callback-state
+lifetime race. `complete_record` releases its active count and records lock
+before its final epoch/wake accesses; a join followed by scope reconstruction
+can race those accesses. The old one-shot pool stop hid this ordering window.
+Permit the minimal prerequisite dependency repair: keep epoch/wake publication
+inside the existing records lock (also the matching record-return path), whose
+acquire in scope destruction then protects the last callback state access.
+Add a forced-pause same-region reconstruction regression and focused Release /
+ASan / TSan runtime tests. This evidence-driven exception supersedes the initial
+no-libogi-edit intention; no new runtime API/framework or unrelated dependency
+work is added. Record the separate libogi commit, preserve its older results,
+and compare both sampling recipes against this same repaired dependency.
 
 Production/release, shared lock-free CDRA, chain replacement, dagbin/out-of-core/
 Bloom, smarter search and source evolution remain deferred. Reuse mature
