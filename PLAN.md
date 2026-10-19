@@ -237,7 +237,79 @@ merge snapshots with working-tree snapshot→ordinary-add controls on identical
 bounded variants, then evaluate full20B. Private mutable trees may run in
 parallel; the merge owner remains serial. This is a larger typed consumer, not
 a generic graph adapter, shared mutable merger, source evolution or full20B
-dense Fitch. Recommend only; no further campaign has started.
+dense Fitch. Campaign26 below implements this recommendation.
+
+### Active campaign26: direct SPR working-tree ingestion into MergeDAG
+
+Start from clean `8c63c9618449a9337ca862de9dab951d0387ff06`, retaining
+libogi `d7f1a37`. The implementation/evaluation goal is active. Commit this
+plan before implementation; keep the campaign about a useful typed consumer,
+not production qualification or another allocator tiebreaker.
+
+1. Add explicit `merge_dag::add(const working_tree&, error&)`. Synchronously
+   borrow a validated live working tree and its frozen source, importing into
+   merge-owned storage without constructing an intermediate `graph`. Preserve
+   the ordinary graph-add scientific projection: reference UA, exact sample
+   identities and genomes, canonical leaf sets/partitions/order, edge weights
+   and first-stored equal-weight ties (including signed zero), occurrence
+   multiplicities, finite limits and poison-on-failure. Existing overloads and
+   defaults stay unchanged. Use a minimal typed source accessor if necessary;
+   no generic graph adapter, hidden snapshot, hosted C++ standard library or
+   new dependency. Working/source owners survive each add; merged snapshots
+   own their data independently.
+2. Add a small bounded typed workload: sample four source-backed trees, prepare
+   private mutable variants with existing planned libogi workers, join all jobs,
+   then ingest in deterministic logical-ID order into ONE serial merge owner.
+   Compare direct additions with `working_tree.snapshot` followed by ordinary
+   graph additions. Both paths produce the same final independently owned
+   MergeDAG snapshot, semantic validation and complete read-only consumer.
+   Reuse one prepared sampling executor for sampling and private preparation;
+   retain private trees until serial merge completes. A dedicated experimental
+   driver is preferable to changing existing session ownership/defaults.
+3. Explicit budgets cover source/controller/runtime, distinct private slots,
+   merge owner and final output, each counted once. Plan stable records and
+   bounded move transcripts before dispatch. All tasks/callbacks/destruction
+   join before reading results or retiring owners; preserve sibling outcomes
+   and deterministic failure selection. Report source, sampling, private
+   initialization/moves/validation, optional control snapshot/verification,
+   serial ingestion, final snapshot/verification/consumer, wall versus summed
+   work, copies, CPU, RSS and conservative unique-owner peak envelopes. State
+   whether cleanup and I/O are inside each timer; no claim that merge work
+   disappears or that different validation paths do identical work.
+4. Core tests compare exact canonical native bytes and scientific contents
+   against snapshot→ordinary-add controls across both allocators and genome
+   modes, graph/view initialization, zero/multiple moves, stable tombstones,
+   repeated inputs/multiplicities, float ties, destroyed input owners,
+   reference/UA/name mismatches and budget/failure poisoning. Bounded parallel
+   tests cover P1/P4, private quotas, invalid preflight, cancellation, sibling
+   failure and reuse. Tiny independently expected projected genomes/topology
+   supplement differential tests; complete actual files, not digests alone,
+   establish real10k/full20B output equality. Reuse Campaign25 scientific
+   artifacts proportionately; do not repeat unrelated historical matrices.
+5. Run full Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan
+   tests with suitable bounded deadlines. Root alone owns builds and native
+   acquisition; implementation agents have disjoint files. Retain failures
+   and fix actual findings. Freeze source/program/input and the exact finite
+   recipe before proof acquisition, then freeze successful actual-output
+   proofs before timing. A different non-author reviews implementation,
+   evidence and final documentation after measurement.
+6. Intended finite comparison: direct versus snapshot-control × chain/CDRA ×
+   P1/P4; four IDs12..15, sample seed1979, four accepted random SPR moves each,
+   keyed seed2718, attempts1000, shared genomes and decoder1. Use the same
+   enriched20B native source (60,717,090B, SHA256
+   `95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`),
+   with tiny and real10k proof controls. Finalize practical explicit private,
+   merge/output, aggregate and VA limits before acquisition. Prepare exact
+   final files for all eight configurations on each dataset, then time one
+   warmup plus three alternating repetitions/configuration on full20B.
+   Timed runs write no graph files; retain all observations/outliers and raw
+   process handles. No speed gate, redraw or strict-host qualification.
+7. Finish README/PLAN/RESULTS, retained measurements, independent review,
+   terminal native children/agents and scoped clean commits. Preserve older
+   results, libogi, baselines and larch checkouts. Recommend but do not start
+   the following frontier. Parallel writes to a merger, source evolution,
+   scored full20B search, lock-free CDRA, universal chain replacement,
+   dagbin/out-of-core/Bloom and release/production remain deferred.
 
 ### Completed campaign25: source-backed SPR initialization and parallel sampled-tree jobs
 
