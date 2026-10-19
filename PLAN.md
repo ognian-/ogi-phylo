@@ -146,8 +146,84 @@ actual enriched DAG: sixteen fixed sample IDs, four waves/four reusable output
 slots, one source preparation, existing sampler/batch/executor, explicit
 consume-before-retire ownership and truthful resource ledgers. Prove actual
 bytes against four fresh four-sample batches and measure P1/P4 on the SAME work.
-This is a recommendation, not a started campaign. See the twentieth campaign
-in RESULTS.md for retained evidence, limits and deferred work.
+This recommendation is now the active campaign21 below. See the twentieth
+campaign in RESULTS.md for retained evidence, limits and deferred work.
+
+### Active campaign21: persistent parallel sampling sessions
+
+Start from clean `020869adb0a956d1ecfb5c60a16812ff3a91f62f`. Commit this plan
+before implementation. Deliver and evaluate a finite sampling session, not a
+new runtime framework or just a goal setup. Root owns integration, builds,
+acquisition and closeout; disjoint agents own engine/native tests, CLI/README
+and independent evidence/integration tests. A different non-author reviews the
+finished implementation and retained results.
+
+1. Prepare one `tree_sampler`, worker pool and frame roots against one immutable
+   borrowed source. Factor a minimal prepared `sampling_executor` shared by
+   ordinary `sample_batch` and sessions. Recreate bounded task scopes on the
+   same planned bytes after join AND deferred frame destruction are drained.
+   Preserve ordinary scientific/default/failure semantics; measure any changed
+   runtime/accounting honestly rather than freezing historical absolute counts.
+2. Own width stable private graph/budget slots and finite graph-pointer-free
+   job/wave journals. ID = start + wave * width + slot; keyed sampling semantics
+   are unchanged. Last-wave views remain valid until a VALID next call, which
+   retires/reconstructs graphs after consumers, never resets budget histories.
+   Durable outputs require independent ownership or export before retirement.
+   Exact source-embedding/payload/semantic verification remains per job.
+3. Check dimensions, spans, IDs and unique source/controller/runtime/private
+   admission before allocation/dispatch. Bound setup validation scratch too;
+   count every persistent budget once. Report live versus acquired history,
+   stage limits versus conservative peak envelopes, current outputs versus
+   produced totals, kernel allocation/copy deltas versus cumulative slot ledgers.
+   Invalid next-wave requests preserve prior views. A joined failed/cancelled
+   wave is terminal with accurate sibling outcomes, no rollback or silent retry.
+4. Explicit `--sample-waves` selects session mode; `--sample-trees` is width
+   there, otherwise its old count meaning remains. Width/waves each1..64 and
+   total<=4096; reject malformed shape/global-ID range before input loading.
+   Load/finalize/validate source once, prepare runtime once, then run waves.
+   Export each successful wave before retirement through existing exclusive
+   `.sample-ID.pb` / `.sample-ID.map` formats. Ordinary CLI stays compatible.
+   Label pre-export journal observations and separate CLI export deltas.
+5. Native tests cover both backings/genome modes/P1/P4; exact outputs versus
+   ordinary samples, global IDs/seeds, real slot/runtime reuse, source/output
+   lifetimes, current/cumulative budget arithmetic, quotas, cancellation,
+   later-wave failure, invalid plans and checked overflow. Bounded tiny and
+   real enriched DAGs receive independent exact sampling proofs. Full20B gets
+   sixteen canonical independent complete source-embedding/RNG/semantic native
+   proofs BEFORE timing; actual sample/map bytes and deterministic work bind
+   the other backing/worker/grouping configurations. No signature-only oracle.
+6. Freeze the actual C20 scheduled-chain-P1 enriched DAG, 60,717,090 bytes,
+   SHA256 `95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`,
+   with its completed C20 proof lineage and bounded enriched real10k control.
+   It is NOT inventory-equal to the original C4 tree. Do not claim independent
+   giant whole20B larch equivalence, dense global Fitch or represented-tree
+   uniformity. Sampling remains locally uniform over reached alternatives.
+7. Fixed recipe: sixteen logical IDs0..15, seed1979, four waves/widthfour,
+   native decoder1, shared genomes, each private output quota2 GiB, aggregate
+   admission12 GiB, process VA128 GiB, native timeout21600 s. The larger
+   aggregate LIMIT admits four existing2 GiB quotas plus source/controller;
+   it is not an allocation or observed RAM requirement. Matrix: sessions
+   chain/CDRA P1/P4 plus FOUR fresh four-sample batch controls chain/CDRA P4.
+   The same new binary, actual source, IDs and work serve every configuration.
+   One warmup plus three alternating repetitions/configuration gives eighteen
+   measured configuration rows and six warmup observations (48 native timing
+   children, since fresh controls contain four processes each).
+8. All proofs precede timing; omit exports in timing, retain exact validation.
+   Fresh whole/process walls, CPU/copies/allocations sum actual sequential
+   children; RSS/live/peak/VA/index maxima are sequential envelopes, not sums
+   of simultaneously live owners. No quality, speed or host-qualification gate.
+   Run full Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan.
+   Freeze code/build/program/source/proofs, serialize builds/acquisition,
+   preserve raw failures/exclusive epochs/original handles, and perform heavy
+   final audits only after timing ends.
+9. Close with accurate README/PLAN/RESULTS, proportional different final review,
+   clean commits, unchanged old evidence/baselines/dependencies and terminal
+   children. No hosted STL/C++runtime, new dependency or libogi change. libc
+   and optional C zlib remain allowed. Recommend, do not start, a next campaign.
+
+Production/release, shared lock-free CDRA, chain replacement, dagbin/out-of-core/
+Bloom, smarter search and source evolution remain deferred. Reuse mature
+utilities; avoid a new generic workflow, benchmark framework or audit system.
 
 ### Completed campaign20: explicit heterogeneous anchor schedules
 
