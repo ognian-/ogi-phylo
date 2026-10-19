@@ -215,7 +215,36 @@ parallel per-slot phases can reuse explicitly planned libogi mechanisms. This is
 not mutation of the view, dense full20B Fitch or another serializer microtuning
 campaign. Campaign25 below implements that recommendation.
 
-### Active campaign25: source-backed SPR initialization and parallel sampled-tree jobs
+Campaign25 is complete, planned at `50cb75d` and implemented/measured at
+`5bf1680`: a typed working-tree initializer owns mutable topology but borrows
+only immutable source payload/genomes, allowing the sampled view to die after
+initialization. The same prepared runtime serves bounded parallel SPR jobs and
+independently owned snapshots. All323 full-profile tests,69 acquisition children,
+201 artifacts and different final review pass. Same four full20B samples/four
+moves each have P4 whole medians16.698→12.916s chain and16.619→12.689s CDRA
+owned→direct; tracked copies fall81.29%, conservative peaks33.55% /35.06%,
+median RSS34.56% /34.57%. SPR-only medians stay close (direct serial SPR is
+slightly slower); the primary whole-operation saving precedes that phase.
+Independent snapshots still copy/import state. See RESULTS.md for phases,
+history-sized map costs, proof limits and the reviewer-only assertion correction.
+
+Next recommend typed direct MergeDAG ingestion from a validated `working_tree`,
+avoiding an intermediate independently owned snapshot when the caller only
+needs serial merge-back. Preserve frozen-source/working-owner lifetimes,
+reference-UA restrictions, mutation/genome projection, canonical keys/ordering,
+float ties, multiplicities and poison-on-failure semantics. Compare exact final
+merge snapshots with working-tree snapshot→ordinary-add controls on identical
+bounded variants, then evaluate full20B. Private mutable trees may run in
+parallel; the merge owner remains serial. This is a larger typed consumer, not
+a generic graph adapter, shared mutable merger, source evolution or full20B
+dense Fitch. Recommend only; no further campaign has started.
+
+### Completed campaign25: source-backed SPR initialization and parallel sampled-tree jobs
+
+The following plan was committed before implementation. Static review's
+nonreference-UA kernel validation issue was fixed before testing. A fresh tiny
+fixture removes duplicate aliases AND a unary inner node without changing old
+evidence. All frozen profiles/acquisition passed on their first attempts.
 
 Start from clean `6721c4b`, retaining libogi `d7f1a37`. Root activated a finite
 implementation/evaluation goal and commits this plan before implementation.
@@ -303,7 +332,8 @@ non-author reviews source, evidence and final docs. Finish, not just set up.
    Preparation exports are proof I/O; timing exports NO files and includes the
    same complete final consumer and exact move/RNG/work comparisons. Do not
    call this serializer/durable-storage performance. All proofs precede timing.
-9. Freeze source/build/program/input/proofs before acquisition; root alone
+9. Freeze source/build/program/input and older proof lineage before preparation;
+   freeze completed new proofs before timing. Root alone
    builds/acquires and serializes phases. Keep original process handles,
    exclusive epochs/errors/outliers; no redraw, speed gate or strict host
    qualification. Heavy final audits follow timing, proportionate to actual

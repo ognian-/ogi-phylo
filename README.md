@@ -927,6 +927,17 @@ the CLI's final report, because all working owners and final snapshots have
 already been destroyed. No allocation/copied-byte counter is an estimate of
 all ordinary CPU stores or file serialization work.
 
+Campaign25 evaluates four same-ID enriched20B samples and four SPR moves each.
+P4 whole medians are16.698→12.916s chain and16.619→12.689s CDRA, owned→direct;
+tracked copies fall81.29%, conservative owned peaks33.55% /35.06% and median
+RSS about34.6%. SPR-only time stays close: independently owned snapshot work
+remains, and serial direct SPR is slightly slower. The view may die after
+working-tree initialization; the immutable source and required budgets may not.
+See [the sampled SPR results](RESULTS.md#twenty-fifth-campaign-source-backed-spr-initialization-and-parallel-sampled-tree-jobs)
+for all timing ranges, phase work, lifetime/proof scope and resource costs.
+`tools/benchmark_sampling_spr.py` separates exact preparation from no-export
+compute measurements; consumer signatures are not its independent science proof.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

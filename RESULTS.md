@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [bounded parallel per-slot native export](#twenty-fourth-campaign-bounded-parallel-per-slot-native-export).
+Latest: [source-backed SPR initialization and parallel sampled-tree jobs](#twenty-fifth-campaign-source-backed-spr-initialization-and-parallel-sampled-tree-jobs).
 
 ## First campaign: implementation and measurements
 
@@ -5930,3 +5930,208 @@ full20B SPR workload, not mutation of the view or dense full20B Fitch.
 Recommend only; no further campaign is started. Production/release, shared
 lock-free CDRA, universal chain replacement, smarter search, source evolution,
 dagbin/out-of-core/Bloom and full20B dense Fitch remain deferred.
+
+## Twenty-fifth campaign: source-backed SPR initialization and parallel sampled-tree jobs
+
+Completed2026-10-19 from clean `6721c4b`, planned first at `50cb75d`,
+implemented/measured at `5bf16806bf76ee70331d21acf979d0fcf2e49721`.
+libogi remains clean at `d7f1a37`. A typed
+`working_tree::initialize(sampled_tree_view, ...)` owns mutable stable topology /
+inventories, borrowing only frozen SOURCE payload/genomes. Initial working IDs
+are dense view IDs; original payload provenance uses source-runtime IDs. Selected
+view adjacency, not source DAG degree, supplies the links. View, sampler and
+selection budget may die after initialization; the source/genome owners must
+outlive the working tree. Independently owned snapshots may outlive them all,
+provided their own budget remains alive. Existing graph initialization, SPR
+edits and snapshot semantics remain intact; no hidden sample materialization.
+
+A typed sampling-session SPR phase reuses the SAME prepared libogi pool, frame
+domain, scope, queue and stacks after sampling joins. Local working owners die
+inside synchronous kernels; every sibling/destruction/callback joins before
+return. Caller-owned snapshots/transcripts/records are preplanned; sample,
+working tree and snapshot share one private slot quota. Session-budget snapshots
+MUST be destroyed before the next wave AND before session destruction. Invalid
+preflight preserves current samples/records; accepted failure/cancellation is
+terminal. Ordinary failures retain successful siblings. Cancellation prevents
+admission/starting kernels, not active synchronous mutation/snapshot work.
+The view is never mutated. No hosted C++ runtime, second pool, generic adapter
+framework or dependency is added; libc/optional C zlib remain allowed.
+
+### Verification and recipe
+
+All58 Release/reference tests and53 each Debug, no-zlib, ASan, fail-fast UBSan
+and TSan pass:323 total. Coverage includes owned/direct/bridge, both genome modes
+and allocators, P1/P4, repeated waves, exact moves/native bytes, source immutability,
+destroyed view/sampler, snapshots outliving source/working owner, stable pointers /
+tombstones, quotas/aliases/journals/overflow, sibling failures and cancellation.
+Static review found a nonreference-UA verification bug: final kernel validation
+used a reference-only default rather than the frozen base boundary. It was fixed
+before the first build/test run, with a dedicated zero/four-move regression.
+All profile builds/tests and acquisition children passed on their first attempts;
+no deadlines changed after observing a failure.
+
+Retained [TSV](results/campaign25-sampling-spr-20b.tsv),
+[manifest](results/campaign25-sampling-spr-20b.tsv.manifest.json), and
+[raw processes](results/campaign25-sampling-spr-20b.tsv.runs.jsonl).
+All69 children succeed: one fresh tiny bootstrap,24 preparation pipelines,
+12 independent native SPR replays,8 warmups and24 measured processes. All201
+proof artifacts remain: one new tiny source, four initial native/map pairs,
+96 final native snapshots and96 logs derived from complete actual move records.
+All configurations' same-ID final native bytes and exact transcripts agree.
+Four independent SPR oracles per dataset replay actual canonical initial trees
+and check complete final topology, weights, reference, names, ALL sparse genomes
+and mutation semantics. Tiny Python replay independently checks choices/states
+and edits, not just signatures. Complete C21 source/canonical lineage supplies
+real10k/full20B initial samples; unnecessary C23/C24 export matrices are not rerun.
+
+Old C21 tiny contains duplicate primary aliases AND a unary inner node, valid
+for sampling but unsupported by the existing SPR contract. A separate8-node /
+12-edge /3-leaf positive fixture removes the unary alternative, reconstructs
+endpoint mutations and uses unique names. Its bootstrap samples/maps receive
+independent Python choice/state checks; older fixtures and proofs are untouched.
+No dense giant Python validator, giant whole-DAG larch comparison, original-tree
+inventory equality, uniform tree sampling or biological-quality claim is made.
+
+Same60,717,090B enriched20B source, SHA256
+`95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`,
+772,696 nodes /774,656 edges /588,825 leaves; enriched real10k and fresh tiny
+controls. Eight configurations: owned/direct × chain/CDRA × P1/P4. One width4
+wave, IDs12..15, sampling seed1979, four accepted SPR moves each, keyed seed2718,
+1000 attempts/move, shared genomes, decoder1, combined2 GiB private/job,
+aggregate12 GiB, processVA128 GiB, child timeout21600s. Limits are not observed
+RAM. One warmup +three repetitions/configuration, reversed complete order on
+the second repetition. No host qualification, speed gate, redraw or outlier
+exclusion. Source/build/program/input freeze before preparation; completed proofs
+freeze before timing. CLI SHA:
+`07535c864f21a5b3b045972f250c7344d86dc6c02dc920444f08e2e15c340fe9`.
+
+Preparation exports prove actual bytes. Timing writes NO snapshot/log files;
+it includes source setup, sampling, SPR initialization/edits, validation,
+independent snapshot construction/verification and full consumers. Entire move /
+RNG/consumer/stable-work observations match proved preparation. Signatures are
+drift checks, not the independent scientific oracle. This is not serializer,
+durable-storage or cold-cache performance. No heavy final audit overlaps timing.
+
+### Timings and phase costs
+
+Whole seconds are CLI medians with all three [min,max] observations. Sampling
+and SPR are joined WALL medians; medians need not add. RSS is independent
+median process KiB, not the sum-of-owner budget envelope.
+
+| Backing | Workers | Input | Whole s [min,max] | Sampling wall s | SPR wall s | RSS KiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| chain |1|owned|44.437 [44.110,46.055]|18.498|21.414|3,861,828|
+| chain |1|direct|33.493 [32.487,34.092]|6.601|22.258|2,367,540|
+| chain |4|owned|16.698 [16.130,16.929]|5.418|6.632|4,274,516|
+| chain |4|direct|12.916 [12.614,12.921]|1.716|6.463|2,797,420|
+| CDRA |1|owned|45.309 [44.772,45.705]|18.951|21.736|3,793,620|
+| CDRA |1|direct|33.327 [33.288,33.810]|6.664|22.097|2,327,288|
+| CDRA |4|owned|16.619 [16.244,16.692]|5.410|6.565|4,186,684|
+| CDRA |4|direct|12.689 [12.630,12.959]|1.713|6.316|2,739,340|
+
+Direct whole medians fall24.63% /26.44% at P1 and22.65% /23.65% at P4
+(chain/CDRA). Initial ownership/verification work differs: this is the same
+sample/move/output workload, not identical algorithms. Serial direct SPR itself
+is3.94% /1.66% slower; P4 direct SPR is2.55% /3.79% faster. Thus the main
+whole-operation saving precedes SPR. P1→P4 whole ratios are2.66× /2.73× owned
+and2.59× /2.63× direct; joined SPR ratios3.23× /3.31× and3.44× /3.50×.
+This epoch has narrower variation than C24, not a guaranteed speedup or an
+allocator-ranking result. All rows remain included.
+
+The following P4 phase medians are SUMMED elapsed work across four jobs,
+NOT partitions of joined wall. Moves take only0.00034–0.00051s summed; copying
+topology alone does not eliminate the much larger independent-output workload.
+
+| Backing/input | Initialize s | Validate topology s | Snapshot s | Verify s | Consume s | Total job work s |
+| --- | --- | --- | --- | --- | --- | --- |
+| chain owned |3.625|0.211|10.497|7.293|4.678|26.363|
+| chain direct |2.405|0.410|10.486|7.593|4.667|25.644|
+| CDRA owned |3.544|0.206|10.365|7.255|4.691|26.150|
+| CDRA direct |2.395|0.407|10.248|7.425|4.630|25.147|
+
+Existing snapshot whole-base text/sample copying and source-history import maps
+remain. ID15 imports the SAME2,778,480 branches into either output, but its
+direct source history has3,601,009 map slots /28,808,072B versus owned
+2,778,480 /22,227,840B; snapshot plan bounds34,988,792 versus28,408,560B.
+This is a real representation-dependent workspace cost, not a causal timing
+diagnosis. Each configuration's exact work history is retained separately.
+
+P4 user/system CPU medians are49.736/2.797s owned versus35.372/1.873s direct
+on chain,49.478/2.783s versus34.900/1.776s CDRA. P1 values are42.155/2.473s
+versus31.932/1.617s, and43.022/2.450s versus31.810/1.536s. Parallelism lowers
+wall but increases CPU and RSS within each ownership mode. Source-stage wall
+remains about4.4–4.6s. Per-job elapsed work is not CPU time; no causal host
+explanation or universal storage winner follows.
+
+### Memory, copies and conclusion
+
+All16 accepted moves per process agree. The four final snapshots contain
+3,090,361 nodes /3,090,357 edges,4,043,440 mutations/alleles,130,698,141 sparse
+genome entries and224,247,540 consumed text bytes. Both modes emit independently
+owned snapshots and incur185,568,472 tracked SPR-stage copy bytes. Direct input
+does not emit an intermediate graph; ordinary topology stores/encoding are not
+measured total memory traffic. Runtime tracked copies fall1,174,708,900→
+219,842,984B (81.2853%) on BOTH backings/workers, not to zero.
+
+| Backing | P4 owned→direct live B | Peak envelope owned→direct B | Allocations owned→direct |
+| --- | --- | --- | --- |
+| chain |2,078,123,377→568,931,837|4,419,556,694→2,936,686,050|34,975→23,831|
+| CDRA |2,889,547,411→784,137,747|5,929,849,272→3,850,760,504|34,988→23,844|
+
+Live is AFTER working owners and snapshots are destroyed, retaining sampled
+owners/source/runtime only. Peak envelopes include their earlier charges,
+summing independent unique budget peaks, not simultaneous high-water/RSS.
+Peaks fall33.55% /35.06%; P4 median RSS falls34.56% /34.57%. P1 has the SAME
+peak envelopes but lower RSS, illustrating the distinction. Private quotas do
+not multiply per sample/working/snapshot; each slot is counted once.
+
+Acquired four-working topology plans total321,617,920B plus49,445,840B inventory;
+four-snapshot plans1,472,313,040B plus134,217,728B genome index. CDRA reserves
+395,837,440B working /2,103,967,744B snapshot backing, versus chain's exact
+planned backing. These are geometry, not extra independent budget charges.
+CDRA acquires another16 GiB working +16 GiB snapshot arena VA, both released
+before final report. Sampling current/acquired remains20 GiB +one16 KiB queue;
+total lifetime arena acquisition including SPR is52 GiB +queue, not simultaneous
+VA/RSS. Chain's reported16 KiB sampling VA is queue-only, not malloc/process VA.
+Sampling geometry and separately reported SPR geometry must not be conflated.
+
+A DIFFERENT non-author/acquirer final audit passes all69 terminal children,
+24 exactly reconstructed TSV rows,201 actual files and log/transcript bindings,
+four tiny bootstrap and32 complete tiny Python SPR replays,12 bound native
+oracles,323 profile tests, resource/phase/work equations and frozen source /
+build/program/proof lineage. Report:
+`build/workloads/campaign25/final-audit-attempt1/report.json`, SHA256
+`19daf121749c59514ac4b1ff642b0fc2b21a9505675f83fba0b4a24d9246e48b`.
+Four fresh Release checks pass (initializer, phase/session, boundary and new
+integration,1.88s CTest), followed by ONE full-size direct-chain P4 ID15 native
+SPR replay:772,589 nodes /772,588 edges,32,674,411 genome entries and1,010,871
+mutations, exact (5.913s process wall). Report/raw/stdout/stderr remain under
+`fresh-checks/` below that audit directory; report SHA256:
+`ec2902b23493786ab6b34424e7cd9f7fb639e2c3130d2e9bfa30d225dd07a704`.
+The retained audit passed first attempt. The first fresh-review launcher then
+incorrectly compared variable times/RSS to preparation AFTER both native children
+had succeeded. Its assertion/logs and `attempt1-correction.json` are retained;
+corrected native-free finalization checks stable science separately. No native
+child was rerun to repair that assertion. All274 older project result files and265
+libogi benchmark-result files remain unchanged; nine baseline worktrees, both
+larch dependencies and libogi are clean at their recorded HEADs.
+
+Retain the source-backed initializer and explicit parallel consumer: they
+demonstrate full20B random SPR workloads with avoided initial materialization,
+lower whole time/copies/memory, precise lifetimes and independently owned output.
+They do not accelerate every phase or establish better phylogenetic trees.
+
+Next recommend typed direct `merge_dag::add(working_tree, ...)` ingestion for
+callers needing merge-back rather than an intermediate owned graph. Privately
+mutable variants may be evaluated in parallel, but retain them through one
+serial merge owner and preserve the frozen source lifetime. Prove exact final
+MergeDAG bytes, canonical keys/order, genomes/mutation projection, float ties,
+multiplicities, reference-UA restrictions and poison-on-failure behavior against
+snapshot→ordinary-add controls, then evaluate bounded full20B variants. This
+targets the measured snapshot/verification workload with another real consumer;
+no promise that canonical merge work disappears. Read-only score-only Fitch on
+working topology is another useful later feature, initially bounded to real10k
+or clades: omitting output does not remove dense nodes×sites work.
+Recommend only; no further campaign is started. Production/release, shared
+lock-free CDRA, universal chain replacement, mutable sampled views, full20B dense
+Fitch, smarter search/source evolution and dagbin/out-of-core/Bloom remain deferred.
