@@ -51,6 +51,15 @@ Private merge-index diagnostics are useful, not a
 prerequisite. Runtime utilities stay libogi-first; mature general additions move
 upstream. UShER loading remains serial.
 
+Campaign17 evaluates four bounded clades from the full588,825-leaf source.
+Four-worker local batches take0.108 /0.114 s on chain/CDRA shared genomes,
+about2.2× faster than one worker. Whole runs take14.52 /15.37 s: source setup
+and final snapshot/validation account for over99%. No real proposal improves;
+tiny independent cases prove actual anchored publication. See
+[the anchored-clade results](RESULTS.md#seventeenth-campaign-bounded-anchored-clade-evaluation-and-merging)
+for proof scope, copies and reservations. Reusing a frozen source across bounded
+clade batches is the recommended next frontier, not an already started campaign.
+
 ## Build and test
 
 The current local setup needs CMake 3.31+, the installed GCC-trunk C++26
@@ -897,6 +906,14 @@ protobuf alone is insufficient. Maps retain runtime provenance; SPR snapshots
 use working IDs, not archival source IDs. Exports remain scientific projections
 and may leave a new partial file on failure. Requested exports are included in
 complete CLI time; timed recipes can omit them.
+
+The independent [native verifier](tools/verify_anchor.cpp) consumes the complete
+source, anchor/map and actual fragment/normalized/candidate exports. It checks
+source embedding, the fixed boundary, separate four-state Sankoff assignments
+and parent-only SPR replay. [The evidence harness](tools/benchmark_anchor.py)
+prepares bounded real full-variant checks and full-source local proofs before
+its frozen P1/P4 measurements; full-source runtime final-DAG validation is not
+an independent full20B larch2 merge comparison.
 
 ## Exploratory tree SPR
 

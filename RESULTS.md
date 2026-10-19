@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [bounded evolving-incumbent scored-SPR sessions](#sixteenth-campaign-bounded-evolving-incumbent-scored-spr-sessions).
+Latest: [bounded anchored-clade evaluation and merging](#seventeenth-campaign-bounded-anchored-clade-evaluation-and-merging).
 
 ## First campaign: implementation and measurements
 
@@ -4343,3 +4343,222 @@ neither alone removes whole-tree work/copying. This recommendation is not anothe
 started campaign. Index diagnostics/upstream generic utilities remain useful;
 no lock-free shared CDRA, chain replacement, dagbin/out-of-core/Bloom, convergence
 or release/production gate was introduced.
+
+## Seventeenth campaign: bounded anchored-clade evaluation and merging
+
+Implemented 2026-10-19 from `eeb98cabe64f3a088fba1096f2dcc3689817dcbb`.
+The plan was committed first at `42dd5c6`; implementation, tests, independent
+oracles and measurement harness are frozen at
+`00589d0303aa189565c1f7b9ef10d8fd208ea6bc`. Dependencies and older epochs are
+unchanged. This is a useful bounded local workload on the complete20B source,
+not dense full20B Fitch, an evolving-generation optimizer or a release gate.
+
+### Delivered contract and verification
+
+An immutable source atlas makes complete clades contiguous DFS intervals.
+Handles bind source generation, exact subset, parent/incoming edge and, for
+publication, the destination merger. Extraction owns its local records and
+uses no per-worker source-sized remap. The synthetic UA carries the ORIGINAL
+source parent's genome under the ORIGINAL reference. Local Fitch includes the
+incoming edge and inherited boundary-only sites; the real clade root may change.
+An unconstrained whole-tree Fitch optimum is a different problem.
+
+Four actual libogi planned private jobs extract/verify, normalize/verify,
+evaluate one bounded SPR proposal and Fitch/verify, then select the lower score
+(normalization wins ties). Only improvement over the ORIGINAL clade publishes.
+Serial `add_anchored` means an independent `source[anchor := replacement]`, not
+cumulative edits. Fixed sample ranks, exact subset, attachment and outside
+genomes/topology/weights remain intact. Invalid additions poison the owner.
+The first implementation deliberately scans O(source N+E) to increment exact
+outside occurrences on EVERY published variant; genomic projection stays local.
+The CLI performs one final complete snapshot and semantic validation.
+
+| Profile | Full CTest result |
+| --- | ---: |
+| Release, zlib and independent larch2 reference | 42/42 |
+| Debug, reference disabled | 37/37 |
+| Release, no zlib/reference | 37/37 |
+| AddressSanitizer | 37/37 |
+| Fail-fast UndefinedBehaviorSanitizer | 37/37 |
+| ThreadSanitizer | 37/37 |
+
+Tiny independent exhaustive/four-state Sankoff cases distinguish fixed-exterior
+local optimization from unrestricted global optimization. They exercise
+nonreference boundaries, inherited-only sites, incoming costs, changed roots,
+normalization-only improvements despite proposal exhaustion, strict selection,
+repeated/nested/disjoint/singleton/whole-root replacements and exact occurrence
+counts against ordinary ingestion of equivalent FULL variants. Both backings,
+both genome modes, P1/P4, mixed policies, forced hash collisions, immutable
+source budgets, stable lifetimes, aliases, bindings, failure/cancellation and
+exact/short budgets are covered. Default application closure remains libc plus
+optional C zlib, with no hosted C++ runtime. Instrumentation is not that closure;
+GCC retains its existing warning that TSan does not model atomic_thread_fence.
+
+Before ANY timing, retained real9,984 canonical input (C14 logicalID0) passes
+four independent native local checks plus Python reconstruction/Sankoff/RNG
+checks. EVERY selected result is independently rehydrated as a full variant
+with unchanged exterior and exact local/whole score decomposition. Export and
+no-export deterministic work match. None improves, so actual ogi/ordinary/larch2
+merged-DAG equality covers the unchanged source, NOT real incremental
+publication. Actual publication/evolving DAG growth is proved by tiny fixtures.
+
+Full20B uses the ORIGINAL converted source TREE from campaign4:
+772,581 nodes, 772,580 edges, 588,825 leaves; native SHA256
+`fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925`.
+Its retained369,553,350-byte inventory is independently rechecked once, including
+32,674,154 sparse genome entries. Sixteen source-bound native local proofs
+(four jobs in each configuration) check exact descendant closure/maps, boundary,
+Sankoff assignments/canonical mutations and parent-only SPR replay. Python
+independently replays the complete keyed RNG/rejection stream on bounded local
+topologies. P1/P4 native/map/ledger bytes and deterministic work are identical
+per backing. The full final DAG passes runtime semantic validation; this is NOT
+independent full20B larch2 merge equivalence.
+
+### Frozen full-source workload and outcomes
+
+Select four disjoint complete clades in ascending source runtime-ID order,
+256..1,024 leaves; freeze the resulting explicit IDs before acquisition.
+Generation1, seed1979,64 proposals maximum/job, tile16,1M active-site and1B
+one-pass node-site caps. Decoder1; shared genomes; chain/CDRA; jobs4/workers1/4.
+Each of the FOUR graph budgets/job has128 MiB; merger quota2 GiB, aggregate8 GiB,
+process VA128 GiB. One warmup/configuration and three alternating worker-order
+repetitions give four warmups and twelve observations. All preparations finish
+before timing; no builds or competing heavy audits run during timing. Exports
+and external oracles are excluded; all in-memory verification remains included.
+This is a warm-cache shared development host, not a confidence/host qualification
+claim. There is no mandatory speedup or winner gate.
+
+| Root | Leaves | Fragment nodes incl. UA | Normalization sites | Original = normalized | SPR/Fitch candidate | Attempts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2770 | 465 | 648 | 981 | 1,116 | 1,131 | 1 |
+| 4163 | 256 | 344 | 426 | 464 | 469 | 1 |
+| 6936 | 380 | 507 | 725 | 836 | 859 | 2 |
+| 8212 | 334 | 426 | 503 | 526 | 533 | 1 |
+
+All four candidates are worse. Normalizations tie and are retained; no anchored
+variant publishes. Every run adds only the initial source once and takes one
+final snapshot. Thus full-source local-merge/counting costs are NOT measured
+by this no-winner recipe. There is no benchmark enrichment, convergence or
+biological optimization gain claim. The frozen workload was not changed to
+force a favorable result.
+
+### Measurements and resource costs
+
+Medians of three runs, seconds. Batch includes extraction, normalization,
+candidate scoring, complete verification and join. Source/final phases remain
+serial; separate phase medians need not sum.
+
+| Backing | Local batch P1 → P4 | Batch speedup | Whole CLI P1 → P4 | Whole speedup |
+| --- | ---: | ---: | ---: | ---: |
+| chain | 0.238939 → 0.108383 | 2.20× | 14.943598 → 14.520558 | 1.03× |
+| CDRA | 0.243844 → 0.113739 | 2.14× | 15.363538 → 15.369318 | 1.00× |
+
+| P4 backing | Source stage | Final snapshot | Final validation | Native wall | CPU user+system | Peak RSS, KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| chain | 8.909770 | 4.831997 | 0.701310 | 14.658195 | 14.795538 | 1,805,868 |
+| CDRA | 9.560461 | 4.947332 | 0.705918 | 15.492084 | 15.637484 | 1,764,664 |
+
+P1 native wall is15.074701 /15.484573 s and CPU15.073611 /15.483931 s.
+Whole CPU changes −1.8% /+1.0%; short local work is dominated by serial-host
+variation. Source stage plus final snapshot/validation accounts for99.25% /
+99.24% of P4 whole time (median per-run ratio). Source stage contains roughly
+2.4 s loading,2.2 s atlas validation,0.06 s atlas planning and4.3 /4.8 s binding.
+Parallel local execution is useful, but does not remove these fixed costs.
+No whole-run CDRA advantage or universal allocator ranking is established.
+
+P4 bytes, same deterministic live/copy observations at P1. Peak/scratch values
+are SUMS of independent budget peaks, conservative envelopes rather than
+simultaneous high-water or RSS; copies are tracked software observations.
+
+| Resource | Chain | CDRA |
+| --- | ---: | ---: |
+| Actual retained owned live | 1,693,102,091 | 2,231,522,247 |
+| Conservative owned peak envelope | 1,785,445,498 | 2,323,062,550 |
+| Conservative scratch envelope | 128,972,127 | 128,972,127 |
+| Tracked copies / allocations | 119,787,052 /20,724 | 119,787,052 /20,747 |
+| Acquired planned / reserved | 1,213,162,500 /1,213,166,721 | 1,213,162,500 /1,742,038,109 |
+| Acquired metadata | 20,416 | 12,079,040 |
+| Retained indexes | 478,755,760 | 478,755,760 |
+| Batch LIMIT admission, excluding reserved merge quota | 2,641,935,183 | 2,820,067,261 |
+| Sixteen private graph budgets' actual live | 6,576,176 | 18,144,000 |
+
+One serial atlas costs24,722,592 B and bound source-canonical maps12,361,288 B,
+already included in index accounting. Released candidate working indexes add
+30,864 B to acquired history, not retained indexes. The four extracted clades
+contain1,925 total nodes including four synthetic UAs and copy801,254 payload
+bytes. All sixteen private graph budgets together track2,398,320 copied bytes.
+There is no source-sized mapping or whole-tree candidate per worker. These are
+locality/copy observations, NOT a measured reduction ratio against an equivalent
+full-tree scoring/ingestion control; no such timed control was acquired.
+
+P4 adds786,432 B of acquired stack/backing history versus P1, not retained graph
+live bytes. Queue16 KiB, frames17,088 B, scope288 B; control charge1,156,237 B
+includes1 MiB stacks. Admission reserves all sixteen128 MiB private LIMITS and
+the external2 GiB merge LIMIT before dispatch. Final fresh snapshot quota uses
+remaining aggregate capacity, so maximum LIMIT admission is exactly8 GiB,
+NOT actual8 GiB allocation. Each budget ledger is summed once.
+
+CDRA retains76 GiB across19 graph/merge arenas; candidate-stage conservative
+bound is88 GiB +16 KiB queue. Acquired history is92 GiB +16 KiB, including four
+RELEASED working arenas and the queue, not simultaneous VA/RSS. Chain retains
+zero graph arenas and acquires a16 KiB queue. The128 GiB process cap also covers
+unreported process mappings; logical graph arena accounting is not total VA.
+
+### Evidence, development failures and independent closeout
+
+`results/campaign17-anchor-20b.tsv`, its adjacent manifest/raw, and ignored
+`build/workloads/campaign17/proof-20b` retain the frozen recipe, complete lineage,
+compiler/build/source/program identities,46 raw child observations,12 TSV rows,
+4 warmups and134 scientific artifacts (104 full-source,30 bounded control).
+Preparation has30 children:20 native local proofs, one source-inventory proof,
+six anchored CLI runs (including the no-export regression), and three actual
+control DAG comparison children. CLI SHA256:
+`9821b3b3ea0225bc696040ed12a91a73dd985ac61f7280a69abc4ee6ae49e024`.
+
+Keep early failures visible under `build/workloads/campaign17/logs`: an omitted
+local heap-sort helper and a test helper-name collision caused initial compile
+failures; a source-immutability fixture incorrectly charged serial Fitch
+initialization to the frozen source budget and was corrected to use its private
+budget. The first full suite then exposed a real compatibility regression:
+ordinary merge's new boundary guard rejected deliberately stale invalid UA
+caches, which mutation-derived ingestion historically ignores. A read-only
+validity probe now rejects valid nonempty boundary genomes while ignoring
+invalid caches; new regression coverage preserves that distinction. A
+deliberately substituted VALID nonempty UA cache is also rejected, explicitly
+documented rather than claimed as distinguishable provenance. All later six
+full suites pass. No scientific acquisition failed or was restarted.
+
+A DIFFERENT non-author/acquirer final reviewer passes all46 terminal children,
+12 TSV rows,4 warmups, exact command/order/signature/resource/phase observations,
+all134 scientific artifacts and223 unique identity paths including upstream
+lineage. The reviewer independently recomputes the numerical documentation,
+checks all227 CTest entries across six profiles, strict default closure, the13
+expected repository states and all247 prior results unchanged. AFTER timing,
+four focused CTests pass freshly (0.59 s), and one fresh full20B CDRA/P4 local
+oracle for root8212 checks source embedding/Sankoff/replay (526→526, candidate533,
+503 sites;2.82 s). This is bounded fresh spot coverage, not a rerun of all20
+prepared local proof children. Terminal PASS report:
+`build/workloads/campaign17/final-audit-attempt1/report.json`, SHA256
+`52c75253bbe9f523398bb325f671eac16d7182f558a5a692c40aabdc55b7cc94`.
+Sibling `profile-closure-review.txt` and `docs-review.txt` retain their scopes.
+
+### Retention and next frontier
+
+Retain the explicit boundary/attachment contract and private planned local
+execution. It permits bounded verified scoring on the full588,825-leaf source
+without dense whole-tree Fitch, but serial full-source setup/finalization still
+dominates and these random proposals do not enrich the benchmark.
+
+Next implement ONE bounded persistent frozen-source clade session: for example,
+four waves of four deterministic clades, loading/validating/building the atlas
+and binding the merger once. Drain each wave before reusing four private slots;
+key seeds by global logical ID and retain journals before slot retirement.
+Serially commit strict winners and snapshot/validate once at the end. Every
+variant still means an independent replacement of the SAME source generation,
+not cumulative source evolution. Bound waves/jobs/site work/merge quota and
+report eager outside counting for actual winners. This amortizes fixed costs
+and broadens useful workload coverage without promising improvement. Smarter
+proposals and intra-DAG parallelism can follow; neither is silently included.
+No new goal is started here. Index diagnostics/upstream utilities remain useful;
+shared lock-free CDRA, chain replacement, dagbin/out-of-core/Bloom and
+release/production qualification remain deferred.

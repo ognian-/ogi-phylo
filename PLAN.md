@@ -98,9 +98,20 @@ all 12 proposals are worse, while tiny fixtures prove two actual promotions.
 Next is bounded anchored-clade work with explicit boundary/attachment semantics,
 not full20B global Fitch, unbounded optimization or production qualification.
 
-Date: 2026-10-18.
+Campaign17 is complete from `eeb98ca`, frozen at `00589d0`: bounded anchored
+complete-clade evaluation with explicit fixed boundaries, planned private
+parallel jobs and serial independent-variant merge-back. All six profiles,
+prepared tiny/real/full-source local proofs, twelve observations and the
+different final reviewer pass. Four local jobs on the full588,825-leaf source
+take0.108 /0.114 s at P4 on chain/CDRA; whole14.52 /15.37 s is over99% serial
+source preparation/finalization. No real proposal improves; tiny cases prove
+publication and exact repeated/nested/disjoint reconciliation. Next is a bounded
+persistent frozen-source clade session to amortize those fixed costs, not a
+started campaign, cumulative source evolution or dense whole-tree Fitch.
 
-### Active campaign17: bounded anchored-clade evaluation and merging
+Date: 2026-10-19.
+
+### Completed campaign17: bounded anchored-clade evaluation and merging
 
 Start from clean `eeb98cabe64f3a088fba1096f2dcc3689817dcbb` (2026-10-19).
 Implement one useful local workload, not an evolving-generation optimizer or a
@@ -200,6 +211,15 @@ using only strictly published variants. If it publishes none, that comparison
 proves unchanged-source behavior, not real10k incremental-publication coverage.
 Full20B proof scope is local science plus the runtime's full final-DAG semantic
 validation, not an independent full20B larch2 merge equivalence claim.
+
+Closeout: `results/campaign17-anchor-20b.tsv` and adjacent manifest/raw retain
+12 measured rows,4 warmups,46 successful terminal child records and134 bound
+scientific artifacts. Independent final evidence/numerical review passes;
+report `build/workloads/campaign17/final-audit-attempt1/report.json`, SHA256
+`52c75253bbe9f523398bb325f671eac16d7182f558a5a692c40aabdc55b7cc94`.
+Full scope, early development failures, six-profile results, resource accounting
+and the unstarted next recommendation are in
+[RESULTS.md](RESULTS.md#seventeenth-campaign-bounded-anchored-clade-evaluation-and-merging).
 
 Root owns atlas/extraction, batch/CLI integration, coordination and final docs;
 disjoint subagents own fixed-boundary primitives, anchored merger and independent
