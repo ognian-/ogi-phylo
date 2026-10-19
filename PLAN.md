@@ -331,6 +331,23 @@ scoring primitive and its evidence, not the whole future pipeline above.
    no host gate, redraw, speed requirement or growing historical audit. Reuse
    immediate retained source/variant evidence proportionately. Full20B dense Fitch
    is neither measured nor required.
+   Final intended resource recipe is512 MiB source,128 MiB working/view budget
+   and512 MiB scoring/output budget per slot,64 MiB controller,4 GiB aggregate,
+   256 GiB process VA and3600s/child. Unique quota sum is3.0625 GiB; quotas/VA
+   are not RSS. A snapshot control places its input graph in the working budget
+   and its reassigned output in the distinct scoring budget, preserving existing
+   Fitch's input/output isolation. Use shared genomes, tile16, at most100,000
+   input nodes/10,000 leaves,1,000,000 sites and1,000,000,000 one-pass node-sites.
+   Tiny source is18,078B SHA256
+   `f1babf6a9f73ebee5cc143de36c1e21389083c1459f93029b24e0703c98e30a7`;
+   real10k is1,109,961B,13,408 source nodes/15,523 edges/9,984 leaves, SHA256
+   `9f318522acc9e87540af1d334ac0f76a876815cc41c0c8250af39e9b1fb390d9`.
+   Sixteen proof children export64 working-input graphs,32 control Fitch graphs
+   and16 combined move logs (112 artifacts) after scoring timers. Compare complete
+   input bytes/transcripts across configurations, actual sparse control outputs
+   and independent tiny Sankoff/exhaustive expectations. Then8 warmups/24 measured
+   children make48 acquisition children total. Reverse all eight configurations
+   for repetition2; no timed graph files and no additional giant historical work.
 7. Finish PLAN/README/RESULTS, retained observations, independent review and clean
    scoped commits with terminal native workers/agents. Recommend but do not start
    the following frontier. Rolling pipelines, arbitrary fragment union, anchored

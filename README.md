@@ -1005,6 +1005,45 @@ the net saving. This includes final MergeDAG construction and is not the earlier
 snapshot-only12–13s pipeline. See [the direct merge-back results](RESULTS.md#twenty-sixth-campaign-direct-working-tree-mergedag-ingestion)
 for all observations, exact-output proofs and remaining costs.
 
+## Score-only Fitch on retained working topology
+
+The explicit [working_fitch.hpp](include/ogi_phylo/working_fitch.hpp) API
+`score_working_tree` computes exact concrete A/C/G/T unit-cost Fitch score and
+its fixed-UA edge component directly on a live SPR `working_tree`. It constructs
+no graph, ancestral genomes or mutation records. Borrowed source/topology owners
+remain alive and unchanged through the synchronous call. Supply a scratch budget
+distinct from both input owners; all scratch is released before return and input
+records, diagnostics and budgets are unchanged, including on failure.
+
+The source UA genome is inherited and fixed, including a nonreference anchored
+boundary; original reference coordinates/projection remain unchanged. Sites come
+from leaf genomes plus that boundary. Ancestral-only sites that cannot affect the
+minimum may therefore be omitted compared with mutation-based reassignment.
+The UA component follows existing Fitch's unconstrained-subtree-optimum mask
+policy, not a separate minimization of boundary changes among all tied optima.
+The tiled bottom-up pass includes UA node-site work, with explicit site/work and
+scratch limits. This is neither weighted scoring nor ancestral reassignment or
+incremental cached scoring. Existing `tree_fitch` output/verification APIs remain
+available when an independently owned assigned tree is needed.
+
+The bounded experimental driver compares score-only with explicit snapshot ->
+existing reassignment -> exact verification controls, using the same sampled
+views, private retained SPR variants and prepared libogi runtime:
+
+```sh
+build-campaign27/ogi_phylo_working_fitch --mode direct --storage chain \
+  --genomes shared --workers 4 bounded-native.pb
+# --mode snapshot selects the materialized control.
+# --save-prefix PREFIX explicitly exports proof files after scoring timers.
+```
+
+The campaign is bounded to tiny/real10k-scale work, not dense full20B scoring or
+biological search. The longer-term [execution architecture](PLAN.md#longer-term-execution-architecture-views-private-proposals-late-publication)
+retains fragment locality while moving toward source-backed views, private
+score-only proposals, late materialization and bounded publication pipelines.
+That rolling pipeline, anchored working-view composition and cumulative source
+evolution are future work, not automatic consequences of coroutine dispatch.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

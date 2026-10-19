@@ -1,0 +1,35 @@
+#pragma once
+
+#include <ogi_phylo/working_fitch.hpp>
+#include <ogi_phylo/spr_merge.hpp>
+
+namespace ogi_phylo {
+
+enum class working_fitch_mode { direct, snapshot };
+// A caller-owned read-only query on a retained private working topology. The
+// direct path needs neither graph. Snapshot controls put projection in the
+// working budget and output/DP in the distinct scoring budget, as required by
+// the existing tree_fitch API. Every owner survives the complete scope join.
+struct working_fitch_job {
+  uint64_t id{};
+  const working_tree* input{};
+  memory_budget* memory{};
+  load_options options{};
+  fitch_options algorithm{};
+  working_fitch_mode mode{working_fitch_mode::direct};
+  graph* projection{};
+  graph* output{};
+  sampling_job_status status{sampling_job_status::pending};
+  error problem{};
+  working_fitch_metrics direct{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  uint64_t score{}, ua_score{};
+  uint64_t snapshot_ns{}, verification_ns{}, initialize_ns{}, score_ns{}, total_ns{};
+  uint64_t allocation_delta{}, copy_delta{};
+};
+// No runtime creation, source writes, hidden graph control, or interruption
+// inside a synchronous scoring kernel. Failed controls are destroy-only.
+bool run_working_fitch(working_fitch_job&) noexcept;
+
+}  // namespace ogi_phylo

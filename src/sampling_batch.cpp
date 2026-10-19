@@ -3,6 +3,7 @@
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_spr.hpp>
 #include <ogi_phylo/spr_merge.hpp>
+#include <ogi_phylo/working_fitch_batch.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -187,6 +188,10 @@ ogi::task<void, job_traits> run_spr_merge_job(const spr_merge_options* options,
                                             spr_merge_job* job) {
   if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
   (void)run_prepare_spr_merge(*options, *job);
+}
+ogi::task<void, job_traits> run_working_fitch_job(working_fitch_job* job) {
+  if (co_await ogi::cancel_point{}) { job->status=sampling_job_status::cancelled;co_return; }
+  (void)ogi_phylo::run_working_fitch(*job);
 }
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
@@ -484,6 +489,88 @@ bool check_spr_merge_jobs(const tree_sampler& sampler, const spr_merge_options& 
   return admission <= options.aggregate_owned_bytes ||
     fail(err, errc::resource_limit, 0, "retained SPR aggregate admission exceeded");
 }
+bool check_working_fitch_jobs(const working_fitch_job* jobs,size_t count,
+                               const sampling_batch_options& options,uint64_t& admission,error& err) noexcept {
+  uint64_t span{};
+  if(!jobs||!count||!options.memory||reinterpret_cast<uintptr_t>(jobs)%alignof(working_fitch_job))
+    return fail(err,errc::invalid_graph,0,"invalid working Fitch records or controller");
+  if(!checked_mul(count,sizeof(working_fitch_job),span)||span>__SIZE_MAX__||
+      span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(jobs))
+    return fail(err,errc::overflow,0,"working Fitch record span overflow");
+  if(overlap(jobs,span,options.memory,sizeof(memory_budget)))
+    return fail(err,errc::invalid_graph,0,"working Fitch records overlap controller");
+  // Reject all known record/owner aliases before querying mutable graph
+  // freshness or retained-working accessors.
+  for(size_t i=0;i<count;++i) {
+    const auto& j=jobs[i];
+    if(!j.input||reinterpret_cast<uintptr_t>(j.input)%alignof(working_tree)||!j.memory||
+        reinterpret_cast<uintptr_t>(j.memory)%alignof(memory_budget)||
+        j.options.memory!=j.memory||j.memory==options.memory||j.status!=sampling_job_status::pending||
+        !j.algorithm.tile_sites||!j.options.workers||j.options.workers>256||
+        (j.mode!=working_fitch_mode::direct&&j.mode!=working_fitch_mode::snapshot)||
+        (j.mode==working_fitch_mode::direct?(j.projection||j.output):(!j.projection||!j.output||
+          reinterpret_cast<uintptr_t>(j.projection)%alignof(graph)||reinterpret_cast<uintptr_t>(j.output)%alignof(graph))))
+      return fail(err,errc::invalid_graph,i,"working Fitch needs pending independently owned queries");
+    const void* values[]{j.input,j.memory,j.projection,j.output};
+    const uint64_t sizes[]{sizeof(working_tree),sizeof(memory_budget),j.projection?sizeof(graph):0,j.output?sizeof(graph):0};
+    for(size_t a=0;a<4;++a) {
+      if(overlap(values[a],sizes[a],jobs,span)||overlap(values[a],sizes[a],options.memory,sizeof(memory_budget)))
+        return fail(err,errc::invalid_graph,i,"working Fitch owners overlap records or controller");
+      for(size_t k=0;k<count;++k) {
+        const auto& other=jobs[k];
+        const void* other_values[]{other.input,other.memory,other.projection,other.output};
+        const uint64_t other_sizes[]{sizeof(working_tree),sizeof(memory_budget),other.projection?sizeof(graph):0,other.output?sizeof(graph):0};
+        for(size_t b=0;b<4;++b)if((i!=k||a!=b)&&overlap(values[a],sizes[a],other_values[b],other_sizes[b]))
+          return fail(err,errc::invalid_graph,i,"working Fitch jobs share or overlap owners");
+      }
+    }
+    for(size_t k=0;k<i;++k)if(j.id==jobs[k].id)
+      return fail(err,errc::invalid_graph,i,"working Fitch logical identities repeat");
+  }
+  for(size_t i=0;i<count;++i) {
+    const auto* source=jobs[i].input->source();
+    if(!jobs[i].input->usable()||!source||!source->finalized||!source->memory||!jobs[i].input->memory())
+      return fail(err,errc::invalid_graph,i,"working Fitch input is not usable");
+  }
+  admission=options.memory->current();
+  for(size_t i=0;i<count;++i) {
+    const auto& j=jobs[i];const auto* source=j.input->source();auto* working=j.input->memory();
+    if(!j.input->usable()||!source||!source->finalized||!source->memory||!working||
+        j.memory==source->memory||j.memory==working||working==source->memory||working==options.memory)
+      return fail(err,errc::invalid_graph,i,"working Fitch input lacks exclusive private owners");
+    if(j.input->metrics.live_nodes>j.options.max_nodes||j.input->metrics.live_edges>j.options.max_edges)
+      return fail(err,errc::resource_limit,i,"working Fitch input exceeds explicit graph limits");
+    const void* borrowed[]{source,source->memory,working};
+    const uint64_t borrowed_sizes[]{sizeof(graph),sizeof(memory_budget),sizeof(memory_budget)};
+    for(size_t a=0;a<3;++a) {
+      if(overlap(jobs,span,borrowed[a],borrowed_sizes[a]))
+        return fail(err,errc::invalid_graph,i,"working Fitch records overlap borrowed owners");
+      for(size_t k=0;k<count;++k) {
+        const auto& other=jobs[k];
+        const void* outputs[]{other.input,other.memory,other.projection,other.output};
+        const uint64_t sizes[]{sizeof(working_tree),sizeof(memory_budget),other.projection?sizeof(graph):0,other.output?sizeof(graph):0};
+        for(size_t b=0;b<4;++b)if(overlap(borrowed[a],borrowed_sizes[a],outputs[b],sizes[b]))
+          return fail(err,errc::invalid_graph,i,"working Fitch query overlaps borrowed owners");
+        if(working==other.input->source()->memory||
+            (k<i&&working==other.input->memory()))
+          return fail(err,errc::invalid_graph,i,"working Fitch inputs share private memory");
+      }
+    }
+    bool first_source=source->memory!=options.memory;
+    for(size_t k=0;k<i;++k)if(jobs[k].input->source()->memory==source->memory)first_source=false;
+    if((first_source&&!checked_add(admission,source->memory->current(),admission))||
+        !checked_add(admission,working->limit(),admission)||!checked_add(admission,j.memory->limit(),admission))
+      return fail(err,errc::overflow,i,"working Fitch aggregate reservation overflow");
+  }
+  for(size_t i=0;i<count;++i) {
+    const auto& j=jobs[i];
+    if((j.projection&&(j.projection->memory||j.projection->finalized||j.projection->nodes.size()||j.projection->edges.size()))||
+        (j.output&&(j.output->memory||j.output->finalized||j.output->nodes.size()||j.output->edges.size())))
+      return fail(err,errc::invalid_graph,i,"working Fitch control owners are not fresh");
+  }
+  return admission<=options.aggregate_owned_bytes||
+    fail(err,errc::resource_limit,0,"working Fitch aggregate reservation exceeded");
+}
 void account_owners(const tree_sampler& sampler, sampling_job* jobs, size_t count,
                      const sampling_batch_options& options, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = metrics.owned_peak_upper_bound_bytes = metrics.scratch_peak_upper_bound_bytes = 0;
@@ -777,6 +864,55 @@ bool sampling_executor::run_spr_merge(const tree_sampler& sampler, const spr_mer
   if (earliest != count) { err = jobs[earliest].problem; return false; }
   if (admission_problem.code != errc::none) { err = admission_problem; return false; }
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "retained SPR batch cancelled");
+  return true;
+}
+
+bool sampling_executor::run_working_fitch(working_fitch_job* jobs,size_t count,
+                                          sampling_spr_batch_metrics& metrics,error& err) noexcept {
+  err={};metrics={};
+  if(!impl_||!impl_->ready||!count||count>impl_->capacity)
+    return fail(err,errc::invalid_graph,0,"working Fitch executor unprepared or capacity exceeded");
+  auto& s=*impl_;metrics.workers_requested=s.options.workers;
+  metrics.workers_used=count<s.options.workers?uint32_t(count):s.options.workers;
+  if(!check_working_fitch_jobs(jobs,count,s.options,metrics.aggregate_reserved_bytes,err))return false;
+  auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
+  const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+  if(!reservation||!region)return fail(err,errc::resource_limit,0,"working Fitch scope reservation failed");
+  auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
+  if(!scope)return fail(err,errc::resource_limit,0,"working Fitch scope preparation failed");
+  metrics.started=true;const auto started=clock_ns();error admission_problem{};
+  for(size_t i=0;i<count;++i) {
+    const auto old=jobs[i];
+    jobs[i]={.id=old.id,.input=old.input,.memory=old.memory,.options=old.options,.algorithm=old.algorithm,
+      .mode=old.mode,.projection=old.projection,.output=old.output};
+  }
+  {
+    ogi::stop_callback cancel{s.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};
+    for(size_t i=0;i<count;++i) {
+      const auto submitted=scope->try_spawn([job=jobs+i](){return run_working_fitch_job(job);});
+      if(!submitted) {
+        admission_problem={errc::resource_limit,i,"working Fitch admission failed or cancelled"};
+        (void)scope->request_cancel();break;
+      }
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  // Drain deferred frames before scope destruction's completion-record lock
+  // fences callbacks and permits the same backing to serve another phase.
+  while(s.pool->drain_destroy(s.capacity)){}
+  metrics.total_ns=clock_ns()-started;size_t earliest=count;
+  for(size_t i=0;i<count;++i) {
+    auto& j=jobs[i];if(j.status==sampling_job_status::pending)j.status=sampling_job_status::cancelled;
+    if(j.status==sampling_job_status::succeeded)++metrics.succeeded;
+    else if(j.status==sampling_job_status::failed) {
+      ++metrics.failed;if(earliest==count||j.id<jobs[earliest].id)earliest=i;
+    } else ++metrics.cancelled;
+  }
+  if(earliest!=count){err=jobs[earliest].problem;return false;}
+  if(admission_problem.code!=errc::none){err=admission_problem;return false;}
+  if(metrics.cancelled)return fail(err,errc::unsupported,0,"working Fitch batch cancelled");
   return true;
 }
 
