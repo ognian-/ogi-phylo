@@ -171,6 +171,20 @@ struct spr_impl {
   buffer<uint64_t> active_ids{}, active_positions{};
   uint64_t root{}, live_nodes{}, live_edges{};
   bool okay{};
+  // One local SPR removes at most four old edges. Each unlink can change its
+  // two neighbours; each of the two old parents receiving new edges can also
+  // change its old tail. Thus <=14 old edges and <=6 old nodes are touched,
+  // independent of total size/fanout. Spare entries keep this bound explicit.
+  struct trial_journal {
+    struct saved_node { uint64_t id{}; spr_node value{}; } nodes[8]{};
+    struct saved_edge { uint64_t id{}; spr_edge value{}; } edges[16]{};
+    uint32_t node_count{}, edge_count{};
+    spr_result move{};
+    uint64_t live_nodes{}, live_edges{}, active_count{};
+    uint64_t removed_position{none}, previous_last{none};
+  } trial{};
+  uint64_t trial_sequence{};
+  bool trial_pending{};
   spr_impl(const graph& source, const load_options& requested)
       : base{source}, options{requested}, active_ids{*requested.memory}, active_positions{*requested.memory}, root{source.root} {
     // Initialization validates the caller seed once. Later snapshots borrow
@@ -198,6 +212,64 @@ struct spr_impl {
     if (e.next != none) edges[e.next].previous = e.previous; else p.last_child = e.previous;
     --p.child_count; nodes[e.child].parent_edge = none;
     e.active = false; e.previous = e.next = none; --live_edges;
+  }
+  bool prepare_trial(const spr_result& move, error& err) noexcept {
+    auto& j = trial;
+    j.node_count = j.edge_count = 0; j.move = move;
+    j.live_nodes = live_nodes; j.live_edges = live_edges; j.active_count = active_ids.size();
+    j.removed_position = move.suppressed ? active_positions[size_t(move.old_parent)] : none;
+    j.previous_last = move.suppressed ? active_ids[active_ids.size()-1] : none;
+    const auto old_node_slots = move.new_parent, old_edge_slots = move.new_edges[0];
+    auto save_node = [&](uint64_t id) {
+      if (id >= old_node_slots) return true;
+      for (uint32_t i = 0; i < j.node_count; ++i) if (j.nodes[i].id == id) return true;
+      if (j.node_count == 8) return fail(err,errc::overflow,id,"SPR trial node journal bound exceeded");
+      auto& saved = j.nodes[j.node_count++]; saved.id = id;
+      memcpy(&saved.value,&nodes[id],sizeof(spr_node)); return true;
+    };
+    auto save_edge = [&](uint64_t id) {
+      if (id >= old_edge_slots) return true;
+      for (uint32_t i = 0; i < j.edge_count; ++i) if (j.edges[i].id == id) return true;
+      if (j.edge_count == 16) return fail(err,errc::overflow,id,"SPR trial edge journal bound exceeded");
+      auto& saved = j.edges[j.edge_count++]; saved.id = id;
+      memcpy(&saved.value,&edges[id],sizeof(spr_edge)); return true;
+    };
+    for (uint32_t i = 0; i < move.removed_count; ++i) {
+      const auto id = move.removed_edges[i]; const auto& edge = edges[id];
+      if (!save_edge(id) || !save_edge(edge.previous) || !save_edge(edge.next) ||
+          !save_node(edge.parent) || !save_node(edge.child)) return false;
+    }
+    for (uint32_t i = 0; i < move.new_count; ++i) {
+      const auto& edge = edges[move.new_edges[i]];
+      if (!save_node(edge.parent) || !save_node(edge.child) ||
+          !save_edge(nodes[edge.parent].last_child)) return false;
+    }
+    return true;
+  }
+  void undo_trial() noexcept {
+    const auto& j = trial; const auto& move = j.move;
+    for (uint32_t i = 0; i < j.node_count; ++i)
+      memcpy(&nodes[j.nodes[i].id],&j.nodes[i].value,sizeof(spr_node));
+    for (uint32_t i = 0; i < j.edge_count; ++i)
+      memcpy(&edges[j.edges[i].id],&j.edges[i].value,sizeof(spr_edge));
+    auto& graft = nodes[move.new_parent];
+    graft.parent_edge = graft.first_child = graft.last_child = none;
+    graft.child_count = 0; graft.active = false;
+    for (uint32_t i = 0; i < move.new_count; ++i) {
+      auto& edge = edges[move.new_edges[i]];
+      edge.active = false; edge.previous = edge.next = none;
+    }
+    active_ids.pop(); active_positions[size_t(move.new_parent)] = none;
+    if (move.suppressed) {
+      // The original slot capacity survives pop and the tentative publication;
+      // push therefore cannot allocate. Reverse swap-with-last, including the
+      // case where old_parent itself occupied the original final slot.
+      error unused{}; (void)active_ids.push(j.previous_last,unused);
+      active_ids[size_t(j.removed_position)] = move.old_parent;
+      active_positions[size_t(move.old_parent)] = j.removed_position;
+      active_positions[size_t(j.previous_last)] = j.active_count - 1;
+    }
+    live_nodes = j.live_nodes; live_edges = j.live_edges;
   }
   template<class Emit> bool differences(const spr_edge& e, Emit emit, genome_work& work, error& err) const noexcept {
     genome_difference_cursor cursor{};
@@ -366,8 +438,12 @@ bool working_tree::initialize(const sampled_tree_view& view, const load_options&
   return true;
 }
 
-bool working_tree::apply(uint64_t src, uint64_t dst, spr_result& out, error& err) noexcept {
+bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
+                              spr_trial_token* token, error& err) noexcept {
   if (!usable()) return fail(err, errc::invalid_graph, 0, "SPR owner is uninitialized");
+  if (impl_->trial_pending) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
+  if (token && impl_->trial_sequence == __UINT64_MAX__)
+    return fail(err,errc::overflow,0,"SPR trial token sequence exhausted");
   auto& m = *impl_; const auto start = clock_ns(); add(metrics.attempted);
   auto rejected = [&](const char* message, uint64_t id = 0) {
     add(metrics.rejected); add(metrics.apply_ns, clock_ns() - start);
@@ -437,6 +513,7 @@ bool working_tree::apply(uint64_t src, uint64_t dst, spr_result& out, error& err
   if ((suppress && !stage_edge(grandparent, result.bridge_child)) ||
       !stage_edge(destination_parent, result.new_parent) || !stage_edge(result.new_parent, dst) ||
       !stage_edge(result.new_parent, src)) return failed_allocation();
+  if (token && !m.prepare_trial(result,err)) return failed_allocation();
   for (uint32_t i = 0; i < result.removed_count; ++i) m.unlink(result.removed_edges[i]);
   if (suppress) {
     m.nodes[old_parent].active = false; --m.live_nodes;
@@ -448,11 +525,49 @@ bool working_tree::apply(uint64_t src, uint64_t dst, spr_result& out, error& err
   m.active_positions[size_t(result.new_parent)] = m.active_ids.size();
   (void)m.active_ids.push(result.new_parent,err); // Commit has guaranteed capacity.
   for (uint32_t i = 0; i < result.new_count; ++i) m.link(result.new_edges[i]);
+  if (token) {
+    ++m.trial_sequence; m.trial_pending = true;
+    token->owner_ = this; token->sequence_ = m.trial_sequence;
+    add(metrics.trial_started);
+  }
   out = result; err = {}; add(metrics.accepted); add(metrics.apply_ns, clock_ns() - start); m.refresh(metrics);
   return true;
 }
 
+bool working_tree::apply(uint64_t src, uint64_t dst, spr_result& out, error& err) noexcept {
+  return apply_impl(src,dst,out,nullptr,err);
+}
+
+bool working_tree::begin_trial(uint64_t src, uint64_t dst, spr_result& out,
+                               spr_trial_token& token, error& err) noexcept {
+  if (trial_pending()) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
+  snapshot_timer elapsed{metrics.trial_begin_ns};
+  return apply_impl(src,dst,out,&token,err);
+}
+
+bool working_tree::trial_pending() const noexcept { return usable() && impl_->trial_pending; }
+
+bool working_tree::commit_trial(const spr_trial_token& token, error& err) noexcept {
+  if (!usable() || !impl_->trial_pending || token.owner_ != this ||
+      token.sequence_ != impl_->trial_sequence)
+    return fail(err,errc::invalid_graph,0,"SPR trial token is foreign or stale");
+  const auto start = clock_ns();
+  impl_->trial_pending = false; add(metrics.trial_committed);
+  add(metrics.trial_commit_ns,clock_ns()-start); err = {}; return true;
+}
+
+bool working_tree::rollback_trial(const spr_trial_token& token, error& err) noexcept {
+  if (!usable() || !impl_->trial_pending || token.owner_ != this ||
+      token.sequence_ != impl_->trial_sequence)
+    return fail(err,errc::invalid_graph,0,"SPR trial token is foreign or stale");
+  const auto start = clock_ns();
+  impl_->undo_trial(); impl_->trial_pending = false;
+  add(metrics.trial_rolled_back); impl_->refresh(metrics);
+  add(metrics.trial_rollback_ns,clock_ns()-start); err = {}; return true;
+}
+
 bool working_tree::random_step(uint64_t& state, uint64_t max_attempts, spr_result& out, error& err) noexcept {
+  if (trial_pending()) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
   if (!usable() || !max_attempts) return fail(err, errc::unsupported, 0, "SPR needs a usable owner and positive attempt bound");
   for (uint64_t attempt = 0; attempt < max_attempts; ++attempt) {
     const auto& active = impl_->active_ids;
@@ -463,6 +578,25 @@ bool working_tree::random_step(uint64_t& state, uint64_t max_attempts, spr_resul
   }
   add(metrics.exhausted);
   return fail(err, errc::unsupported, 0, "SPR random proposal attempt bound exhausted");
+}
+
+bool working_tree::random_trial(uint64_t& state, uint64_t max_attempts, spr_result& out,
+                                spr_trial_token& token, error& err) noexcept {
+  if (trial_pending()) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
+  if (!usable() || !max_attempts)
+    return fail(err,errc::unsupported,0,"SPR needs a usable owner and positive attempt bound");
+  if (impl_->trial_sequence == __UINT64_MAX__)
+    return fail(err,errc::overflow,0,"SPR trial token sequence exhausted");
+  for (uint64_t attempt = 0; attempt < max_attempts; ++attempt) {
+    const auto& active = impl_->active_ids;
+    const auto src = active[size_t(random_value(state) % active.size())];
+    const auto dst = active[size_t(random_value(state) % active.size())];
+    spr_result result{}; error rejected{};
+    if (begin_trial(src,dst,result,token,rejected)) { out = result; err = {}; return true; }
+    if (rejected.code != errc::invalid_graph) { err = rejected; return false; }
+  }
+  add(metrics.exhausted);
+  return fail(err,errc::unsupported,0,"SPR random proposal attempt bound exhausted");
 }
 
 const graph* working_tree::source() const noexcept { return usable() ? &impl_->base : nullptr; }

@@ -4,6 +4,7 @@
 #include <ogi_phylo/sampling_spr.hpp>
 #include <ogi_phylo/spr_merge.hpp>
 #include <ogi_phylo/working_fitch_batch.hpp>
+#include <ogi_phylo/retained_spr.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -192,6 +193,10 @@ ogi::task<void, job_traits> run_spr_merge_job(const spr_merge_options* options,
 ogi::task<void, job_traits> run_working_fitch_job(working_fitch_job* job) {
   if (co_await ogi::cancel_point{}) { job->status=sampling_job_status::cancelled;co_return; }
   (void)ogi_phylo::run_working_fitch(*job);
+}
+ogi::task<void, job_traits> run_retained_spr_job(retained_spr_job* job,ogi::stop_token token) {
+  if(co_await ogi::cancel_point{}){job->status=sampling_job_status::cancelled;co_return;}
+  (void)ogi_phylo::run_retained_spr(*job,token);
 }
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
@@ -571,6 +576,86 @@ bool check_working_fitch_jobs(const working_fitch_job* jobs,size_t count,
   return admission<=options.aggregate_owned_bytes||
     fail(err,errc::resource_limit,0,"working Fitch aggregate reservation exceeded");
 }
+bool check_retained_spr_jobs(const retained_spr_job* jobs,size_t count,
+                             const sampling_batch_options& options,uint64_t& admission,error& err) noexcept {
+  uint64_t span{};
+  if(!jobs||!count||!options.memory||reinterpret_cast<uintptr_t>(jobs)%alignof(retained_spr_job))
+    return fail(err,errc::invalid_graph,0,"invalid retained SPR records or controller");
+  if(!checked_mul(count,sizeof(retained_spr_job),span)||span>__SIZE_MAX__||
+      span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(jobs))
+    return fail(err,errc::overflow,0,"retained SPR record span overflow");
+  if(overlap(jobs,span,options.memory,sizeof(memory_budget)))
+    return fail(err,errc::invalid_graph,0,"retained SPR records overlap controller");
+  // Reject known aliases before dereferencing any retained mutable owner.
+  for(size_t i=0;i<count;++i) {
+    const auto& j=jobs[i];uint64_t trial_span{};
+    if(!j.working||reinterpret_cast<uintptr_t>(j.working)%alignof(working_tree)||!j.memory||
+        reinterpret_cast<uintptr_t>(j.memory)%alignof(memory_budget)||j.options.memory!=j.memory||
+        j.memory==options.memory||j.status!=sampling_job_status::pending||!j.algorithm.tile_sites||
+        !j.options.workers||j.options.workers>256||!j.operation.trials||j.operation.trials>64||!j.operation.attempts||
+        !j.trials||reinterpret_cast<uintptr_t>(j.trials)%alignof(retained_spr_trial)||
+        j.trial_capacity<j.operation.trials||
+        (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot))
+      return fail(err,errc::invalid_graph,i,"retained SPR needs pending bounded private trajectories");
+    if(!checked_mul(j.trial_capacity,sizeof(retained_spr_trial),trial_span)||trial_span>__SIZE_MAX__||
+        trial_span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(j.trials))
+      return fail(err,errc::overflow,i,"retained SPR trial span overflow");
+    const void* values[]{j.working,j.memory,j.trials};
+    const uint64_t sizes[]{sizeof(working_tree),sizeof(memory_budget),trial_span};
+    for(size_t a=0;a<3;++a) {
+      if(overlap(values[a],sizes[a],jobs,span)||overlap(values[a],sizes[a],options.memory,sizeof(memory_budget)))
+        return fail(err,errc::invalid_graph,i,"retained SPR owners overlap records/controller");
+      for(size_t k=0;k<count;++k) {
+        const auto& other=jobs[k];uint64_t other_span{};
+        if(!checked_mul(other.trial_capacity,sizeof(retained_spr_trial),other_span)||other_span>__SIZE_MAX__)
+          return fail(err,errc::overflow,k,"retained SPR trial span overflow");
+        const void* other_values[]{other.working,other.memory,other.trials};
+        const uint64_t other_sizes[]{sizeof(working_tree),sizeof(memory_budget),other_span};
+        for(size_t b=0;b<3;++b)if((i!=k||a!=b)&&overlap(values[a],sizes[a],other_values[b],other_sizes[b]))
+          return fail(err,errc::invalid_graph,i,"retained SPR jobs share or overlap writable owners");
+      }
+    }
+    for(size_t k=0;k<i;++k)if(j.id==jobs[k].id)
+      return fail(err,errc::invalid_graph,i,"retained SPR logical identities repeat");
+  }
+  for(size_t i=0;i<count;++i) {
+    const auto& j=jobs[i];
+    if(!j.working->usable()||j.working->trial_pending()||!j.working->source()||
+        !j.working->source()->finalized||!j.working->source()->memory||!j.working->memory())
+      return fail(err,errc::invalid_graph,i,"retained SPR input is unusable or already pending");
+  }
+  admission=options.memory->current();
+  for(size_t i=0;i<count;++i) {
+    const auto& j=jobs[i];const auto* source=j.working->source();auto* working=j.working->memory();
+    if(j.memory==source->memory||j.memory==working||working==source->memory||working==options.memory)
+      return fail(err,errc::invalid_graph,i,"retained SPR input lacks exclusive private budgets");
+    if(j.working->live_node_count()>j.options.max_nodes||j.working->live_edge_count()>j.options.max_edges)
+      return fail(err,errc::resource_limit,i,"retained SPR input exceeds graph limits");
+    const void* borrowed[]{source,source->memory,working};
+    const uint64_t borrowed_sizes[]{sizeof(graph),sizeof(memory_budget),sizeof(memory_budget)};
+    for(size_t a=0;a<3;++a) {
+      if(overlap(jobs,span,borrowed[a],borrowed_sizes[a])||
+          overlap(options.memory,sizeof(memory_budget),borrowed[a],borrowed_sizes[a]))
+        return fail(err,errc::invalid_graph,i,"retained SPR controller/records overlap input owners");
+      for(size_t k=0;k<count;++k) {
+        const auto& other=jobs[k];
+        const void* writable[]{other.working,other.memory,other.trials};
+        const uint64_t sizes[]{sizeof(working_tree),sizeof(memory_budget),uint64_t(other.trial_capacity)*sizeof(retained_spr_trial)};
+        for(size_t b=0;b<3;++b)if(overlap(borrowed[a],borrowed_sizes[a],writable[b],sizes[b]))
+          return fail(err,errc::invalid_graph,i,"retained SPR writable storage overlaps input owners");
+        if(working==other.working->source()->memory||(k<i&&working==other.working->memory()))
+          return fail(err,errc::invalid_graph,i,"retained SPR inputs share private memory");
+      }
+    }
+    bool first_source=true;
+    for(size_t k=0;k<i;++k)if(jobs[k].working->source()->memory==source->memory)first_source=false;
+    if((first_source&&!checked_add(admission,source->memory->current(),admission))||
+        !checked_add(admission,working->limit(),admission)||!checked_add(admission,j.memory->limit(),admission))
+      return fail(err,errc::overflow,i,"retained SPR aggregate reservation overflow");
+  }
+  return admission<=options.aggregate_owned_bytes||
+    fail(err,errc::resource_limit,0,"retained SPR aggregate reservation exceeded");
+}
 void account_owners(const tree_sampler& sampler, sampling_job* jobs, size_t count,
                      const sampling_batch_options& options, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = metrics.owned_peak_upper_bound_bytes = metrics.scratch_peak_upper_bound_bytes = 0;
@@ -913,6 +998,52 @@ bool sampling_executor::run_working_fitch(working_fitch_job* jobs,size_t count,
   if(earliest!=count){err=jobs[earliest].problem;return false;}
   if(admission_problem.code!=errc::none){err=admission_problem;return false;}
   if(metrics.cancelled)return fail(err,errc::unsupported,0,"working Fitch batch cancelled");
+  return true;
+}
+
+bool sampling_executor::run_retained_spr(retained_spr_job* jobs,size_t count,
+                                         sampling_spr_batch_metrics& metrics,error& err) noexcept {
+  err={};metrics={};
+  if(!impl_||!impl_->ready||!count||count>impl_->capacity)
+    return fail(err,errc::invalid_graph,0,"retained SPR executor unprepared or capacity exceeded");
+  auto& s=*impl_;metrics.workers_requested=s.options.workers;
+  metrics.workers_used=count<s.options.workers?uint32_t(count):s.options.workers;
+  if(!check_retained_spr_jobs(jobs,count,s.options,metrics.aggregate_reserved_bytes,err))return false;
+  auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
+  const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+  if(!reservation||!region)return fail(err,errc::resource_limit,0,"retained SPR scope reservation failed");
+  auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
+  if(!scope)return fail(err,errc::resource_limit,0,"retained SPR scope preparation failed");
+  metrics.started=true;const auto started=clock_ns();error admission_problem{};
+  for(size_t i=0;i<count;++i) {
+    const auto old=jobs[i];
+    jobs[i]={.id=old.id,.working=old.working,.memory=old.memory,.options=old.options,.algorithm=old.algorithm,
+      .operation=old.operation,.mode=old.mode,.trials=old.trials,.trial_capacity=old.trial_capacity};
+  }
+  {
+    ogi::stop_callback cancel{s.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};
+    for(size_t i=0;i<count;++i) {
+      const auto submitted=scope->try_spawn([job=jobs+i,token=s.options.cancellation](){return run_retained_spr_job(job,token);});
+      if(!submitted){admission_problem={errc::resource_limit,i,"retained SPR admission failed or cancelled"};
+        (void)scope->request_cancel();break;}
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  // Scope destruction's callback/completion fence follows this full drain;
+  // no publication or reuse of these private owners precedes the join.
+  while(s.pool->drain_destroy(s.capacity)){}
+  metrics.total_ns=clock_ns()-started;size_t earliest=count;
+  for(size_t i=0;i<count;++i) {
+    auto& j=jobs[i];if(j.status==sampling_job_status::pending)j.status=sampling_job_status::cancelled;
+    if(j.status==sampling_job_status::succeeded)++metrics.succeeded;
+    else if(j.status==sampling_job_status::failed){++metrics.failed;if(earliest==count||j.id<jobs[earliest].id)earliest=i;}
+    else ++metrics.cancelled;
+  }
+  if(earliest!=count){err=jobs[earliest].problem;return false;}
+  if(admission_problem.code!=errc::none){err=admission_problem;return false;}
+  if(metrics.cancelled)return fail(err,errc::unsupported,0,"retained SPR batch cancelled");
   return true;
 }
 

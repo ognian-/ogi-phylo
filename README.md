@@ -1058,6 +1058,45 @@ reassignment/verification, not a fivefold pure-kernel speedup. Both paths use
 eight owned graphs reduces aggregate memory. See [the score-only results](RESULTS.md#twenty-seventh-campaign-bounded-score-only-fitch-on-retained-working-trees)
 for all measurements, independent proofs and retained test-timeout history.
 
+## Reversible retained SPR trajectories
+
+The explicit `working_tree` trial API in [spr.hpp](include/ogi_phylo/spr.hpp)
+supports one pending edit: `begin_trial` / `random_trial`, then `commit_trial`
+or `rollback_trial` with its opaque owner/serial token. Read-only scoring and
+snapshots can inspect the candidate; ordinary edits are blocked while pending.
+Rollback restores active topology, sibling order, weights and draw inventory
+exactly. Appended stable IDs remain inactive tombstones, never recycled. Tokens
+must not outlive their owner. Plan capacity for attempted valid trials, including
+rejections. Commit/rollback need no allocation; this is not persistent history,
+nested transactions or concurrent access to one mutable working tree.
+
+[retained_spr.hpp](include/ogi_phylo/retained_spr.hpp) composes this with a
+bounded strict-improvement loop. Score the initial incumbent, then eight valid
+proposals by default; ties/worse restore the incumbent. Exhausting the bounded
+draw search is an explicit failure, not a shortened successful trajectory.
+Score failure unwinds the pending edit; earlier committed improvements remain
+private. Stops are observed between synchronous trials. Each worker owns its
+tree and scoring budget, using the same prepared libogi executor across phases.
+The kernel inherits the frozen UA, including an explicit nonreference boundary;
+the complete-workload driver uses reference-UA inputs and ordinary full merge.
+
+```sh
+build/ogi_phylo_retained_spr --mode direct --storage chain \
+  --genomes shared --workers 4 bounded-native.pb
+# --mode snapshot materializes/reassigns/verifies every score as a control.
+# --save-prefix PREFIX exports proof artifacts after measured resource capture.
+```
+
+Four trajectories (IDs12..15, sample seed1979, proposal seed2718) start with
+zero unscored moves. Nine scores per trajectory mean one baseline plus eight
+valid trial topologies, not eight pair draws. Direct rejects create no graph or
+ancestral output. BOTH modes explicitly snapshot, reassign and verify every final
+chosen tree, then merge serially and consume an independently owned snapshot.
+Frozen working ancestors are not mistaken for newly optimal ancestral states.
+The driver reports trajectory-only versus final publication/merge and whole
+timing separately. This is a bounded topology-search workload on tiny/real10k,
+not an incremental scorer, rolling pipeline, source evolution or full20B search.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

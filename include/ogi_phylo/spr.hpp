@@ -58,9 +58,25 @@ struct spr_metrics {
   uint64_t snapshot_transfer_ns{}, snapshot_transfer_plan_ns{}, snapshot_seed_check_ns{};
   // LAST SUCCESS destination-only retained storage in either genome mode.
   uint64_t snapshot_output_genome_branches{}, snapshot_output_genome_branch_bytes{}, snapshot_output_genome_index_bytes{};
+  // Legacy attempted/rejected/accepted include valid tentative publications;
+  // score/search acceptance is represented by these explicit resolutions.
+  uint64_t trial_started{}, trial_committed{}, trial_rolled_back{};
+  uint64_t trial_begin_ns{}, trial_commit_ns{}, trial_rollback_ns{};
 };
 struct spr_impl;
 class sampled_tree_view;
+class working_tree;
+
+// A copyable capability for one live owner's single outstanding trial. Copies
+// do not own or resolve it. The owner must outlive every use; no destructor
+// action, ID recycling, or implicit commit occurs. A resolved token is stale.
+class spr_trial_token {
+  friend class working_tree;
+  const working_tree* owner_{};
+  uint64_t sequence_{};
+ public:
+  spr_trial_token() noexcept = default;
+};
 
 // A serial mutable topology owner borrowing a frozen validated base graph. The
 // base (including its genome store) must outlive this owner and all its queries.
@@ -72,6 +88,7 @@ class sampled_tree_view;
 class working_tree {
   memory_budget* memory_{};
   spr_impl* impl_{};
+  bool apply_impl(uint64_t, uint64_t, spr_result&, spr_trial_token*, error&) noexcept;
  public:
   mutable spr_metrics metrics{};
   working_tree() noexcept = default;
@@ -114,10 +131,32 @@ class working_tree {
   // slot. Invalid/budget failures leave active topology and out unchanged; a
   // budget failure can retain inactive unpublished slots/capacity. Retry is safe.
   bool apply(uint64_t src, uint64_t destination_child, spr_result& out, error&) noexcept;
+  // Publish one reversible tentative topology. All fallible staging precedes
+  // publication; failure leaves out/token and active topology unchanged, but
+  // may retain unpublished stable slots. Queries (including validate, score,
+  // snapshot and merging) observe the tentative topology while it is pending.
+  // Ordinary apply/random_step and another trial reject without drawing RNG
+  // or changing topology/metrics while a trial is pending. Trial resolutions
+  // allocate nothing. Rollback restores exact preexisting records, weights,
+  // adjacency and active-ID draw order; newly appended IDs remain inactive
+  // tombstones and never recycle. Capacity hints must count ALL valid trials,
+  // including trials later rolled back, not only committed search steps.
+  bool begin_trial(uint64_t src, uint64_t destination_child, spr_result& out,
+                   spr_trial_token&, error&) noexcept;
+  bool trial_pending() const noexcept;
+  // Default, foreign, stale and already-resolved tokens fail without changing
+  // records, metrics or the current pending trial. A copied live token works.
+  bool commit_trial(const spr_trial_token&, error&) noexcept;
+  bool rollback_trial(const spr_trial_token&, error&) noexcept;
   // Draw ordered pairs from active IDs and reject invalid pairs. This
   // reproducible bounded rejection sampler is not a scored SPR search. State
   // advances for rejected proposals too; exhaustion does not change topology.
   bool random_step(uint64_t& state, uint64_t max_attempts, spr_result& out, error&) noexcept;
+  // Identical active-ID draws/rejections to random_step, but publish one valid
+  // pending trial rather than a permanent edit. Exhaustion is an error, never
+  // a no-op candidate; invalid draws advance state and attempted/rejected work.
+  bool random_trial(uint64_t& state, uint64_t max_attempts, spr_result& out,
+                    spr_trial_token&, error&) noexcept;
   // Fresh outputs only. Snapshots own reference/text/payload/adjacency/genomes,
   // may outlive both owners, and use working IDs as source_id provenance.
   // Mutations are rebuilt from exact endpoint states, not transplanted records.

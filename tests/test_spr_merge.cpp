@@ -102,6 +102,7 @@ void identity(storage_backend pool,genome_mode genomes,spr_merge_mode mode,uint3
       }
       sampling_batch_metrics sampling{};CHECK(executor.run(sampler,1979,samples,4,sampling,err));
       sampling_spr_batch_metrics batch{};spr_merge_options operation{.mode=mode};
+      operation.capacity.additional_node_slots=wave?8:0;
       CHECK(executor.run_spr_merge(sampler,operation,jobs,4,batch,err));
       CHECK(batch.started&&batch.submitted==4&&batch.succeeded==4&&!batch.failed&&!batch.cancelled&&batch.workers_used==workers);
       {
@@ -110,6 +111,7 @@ void identity(storage_backend pool,genome_mode genomes,spr_merge_mode mode,uint3
         for(size_t i=0;i<4;++i){
           const auto& j=jobs[i];CHECK(j.status==sampling_job_status::succeeded&&j.completed_moves==4&&j.working->usable());
           CHECK(j.spr.accepted==4&&j.total_ns&&j.initial_rng_state&&j.final_rng_state);
+          CHECK(j.spr.planned_additional_node_slots==(wave?8:4));
           CHECK(j.initialize_ns+j.moves_ns+j.validation_ns+j.snapshot_ns+j.verification_ns<=j.total_ns);
           CHECK(j.working->source()==&source&&j.working->memory()==&slots[i].memory);
           CHECK(mode==spr_merge_mode::snapshot?slots[i].projection.finalized:!slots[i].projection.memory);

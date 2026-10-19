@@ -72,7 +72,8 @@ bool run_prepare_spr_merge(const spr_merge_options& options, spr_merge_job& job)
   const bool success=[&]() noexcept {
     auto stage=clock_ns();
     const bool initialized=working->initialize(*sample->view,sample->options,job.problem,
-      {.additional_node_slots=options.spr.moves});
+      {.additional_node_slots=options.capacity.additional_node_slots>options.spr.moves?
+        options.capacity.additional_node_slots:options.spr.moves});
     job.initialize_ns=clock_ns()-stage;
     if (!initialized) return false;
     stage=clock_ns();

@@ -129,6 +129,7 @@ struct sampling_spr_batch_metrics;
 struct spr_merge_options;
 struct spr_merge_job;
 struct working_fitch_job;
+struct retained_spr_job;
 // Serial synchronous controller for repeated, bounded batches. One worker pool
 // and frame domain survive all calls. Each call reconstructs a one-shot scope
 // on the SAME scope backing, joins every accepted task AND drains deferred frame
@@ -172,6 +173,11 @@ class sampling_executor {
   // explicit. Invalid preflight does not change any caller job record.
   bool run_working_fitch(working_fitch_job*, size_t count,
                          sampling_spr_batch_metrics&, error&) noexcept;
+  // Bounded accept/reject trajectories on distinct retained private working
+  // owners. Same prepared runtime, join/drain before subsequent publication.
+  // Preflight rejection leaves caller records and topologies unchanged.
+  bool run_retained_spr(retained_spr_job*, size_t count,
+                        sampling_spr_batch_metrics&, error&) noexcept;
   sampling_batch_metrics metrics() const noexcept;
   // Permanently stop idle workers; root backing remains owned until destroy.
   void stop() noexcept;

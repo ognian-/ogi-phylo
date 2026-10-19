@@ -8,6 +8,9 @@ enum class spr_merge_mode { direct, snapshot };
 struct spr_merge_options {
   sampling_spr_options spr{};
   spr_merge_mode mode{spr_merge_mode::direct};
+  // Additional stable slots for later retained trials, including rejections.
+  // Initialization reserves max(this hint, initial permanent move count).
+  spr_capacity_plan capacity{};
 };
 // Typed preparation of a private SPR variant. All pointees are caller-owned
 // stable records and survive dispatch/join. Working topology and the optional
