@@ -705,8 +705,8 @@ the view/source is destroyed; they are not memory-mapped pointer snapshots.
 
 All modes still run their normal verifier and complete read-only consumer when
 requested; direct export does not silently substitute validation work. Sampling
-jobs run on the existing libogi workers. Export currently runs serially on the
-controller after each joined wave; parallel file writing is not claimed.
+jobs run on the existing libogi workers. Export defaults to serial controller
+work after each joined wave; bounded parallel export is explicitly opt-in below.
 
 Native and provenance writers each use one reusable 64 KiB staging buffer,
 charged sequentially to the SAME private slot quota as the view/optional graph.
@@ -724,8 +724,10 @@ buffer/requested scratch charge, allocation/copy deltas and elapsed seconds.
 is the complete per-ID pair phase including path preparation. Aggregates
 `sampling_native_exported_jobs`, `sampling_native_export_bytes` and
 `sampling_map_export_bytes` sum all requested pairs, including retired views.
-`native_export_seconds` and `map_export_seconds` are nested components of the
-existing whole `export_seconds`, not additional wall time. Separate map-only
+In the default serial mode, `native_export_seconds` and `map_export_seconds`
+are nested components of whole `export_seconds`, not additional wall time.
+With parallel export these aggregates are SUMMED per-job work instead and may
+exceed joined export wall time. Separate map-only
 exports are counted by `sampling_view_maps_exported` and whole export time,
 but not by paired-map bytes/time. No-export output keys are unchanged.
 
@@ -752,6 +754,74 @@ DAG. See [RESULTS.md](RESULTS.md#twenty-third-campaign-direct-sampled-view-nativ
 for all timing ranges, copy/storage tradeoffs and proof limits. The
 `tools/benchmark_sampling_export.py` helper separates preparation and measurement;
 timed native/map files are compared only after all timing children finish.
+
+### Bounded parallel sample export
+
+```sh
+build-campaign24/ogi-phylo --format native --storage chain --genomes shared \
+  --workers 1 --sample-trees 4 --sample-waves 4 --sample-view \
+  --sample-workers 4 --sample-export-workers 4 \
+  --memory-bytes 12884901888 --sample-job-bytes 2147483648 \
+  --sample-view-save-prefix build/samples/parallel enriched.native.pb
+```
+
+`--sample-export-workers N` accepts 1..64 and defaults to 1, retaining the
+existing serial path and output schema. Values greater than 1 require an
+explicit sampling session (`--sample-waves` or `--sample-view`), a native/map
+pair prefix and EXACTLY the same worker count as `--sample-workers`. This first
+parallel campaign reuses the already-planned sampling pool; it does not silently
+create another pool or provide an independent export concurrency limit. Used
+workers are bounded by the wave width. An extra `--sample-view-map-prefix` is
+rejected in parallel mode before input is opened; map-only exports remain
+available on the unchanged serial path. Ordinary owned and explicitly
+materialized sessions use `--sample-save-prefix`, while direct views use
+`--sample-view-save-prefix` as above.
+
+Each successful sampling wave joins completely before export starts. Native/map
+pairs then run independently on the SAME libogi executor, with one private
+writer/path workspace per active slot under its existing job quota. The source,
+views/graphs, prefix, budgets and caller-owned outcome records remain alive
+until every accepted export has joined and its deferred frame destruction has
+drained. Only then may the next wave retire its owners. The executor's queue,
+stacks, frame and scope backing are acquired and charged once, not once per
+phase. The width-bounded export outcome buffer is charged to the controller
+before admission, only when parallel export is requested. No new private quota,
+payload copies, hosted C++ facilities or dependency is introduced.
+
+The typed [session API](include/ogi_phylo/sampling_session.hpp) opts in with
+`sampling_session_options::export_workers` and writes caller-owned
+`sampling_export_job` records through `export_wave`. Finish one successful
+export before requesting the next wave; a premature retirement or repeated
+export is rejected without retiring the current owners. Invalid export
+preflight does not consume the wave. An accepted failed/cancelled export is
+terminal, retaining partial outputs for inspection/destruction. Cancellation is
+cooperative at pair boundaries, not interruption of synchronous writes or an
+atomic native/map transaction. Ordinary I/O failure does not cancel siblings.
+
+Parallel mode reports EVERY joined slot's `sample_ID_export_status`,
+`export_error_code`/`export_error_offset`, completion flags, byte/time counters
+and private-budget deltas, including successes beside a failed pair. The
+existing `sampling_export_failed` Boolean and `sampling_export_failed_job`
+identify the deterministic earliest FAILED logical ID, falling back to a
+cancelled ID only when no job failed, not the first task to finish. A rejected
+preflight reports global preflight error fields without inventing joined
+per-slot outcomes (`session_wave_N_export_started` is false). Previously
+existing files are never overwritten; new partial
+files and completed siblings remain. No later wave runs after such a failure.
+Kernel success remains distinct from export failure.
+
+Existing `session_wave_N_export_seconds` and whole `export_seconds` are joined,
+disjoint wall time. Per-job pair/native/map seconds are nested job work, not
+additive wall components across concurrent jobs. Parallel-only
+`sampling_export_times_are_summed=1` labels the aggregate native/map times;
+`sampling_export_work_seconds` sums per-job pair work. Each wave also reports
+`session_wave_N_export_work_seconds`, requested/used export workers, submitted,
+succeeded, failed, cancelled and aggregate admission. Whole-run
+`sampling_export_submitted`, `sampling_export_succeeded_jobs`,
+`sampling_export_failed_jobs` and `sampling_export_cancelled_jobs` keep counts
+distinct from the legacy failure Boolean. Normal post-export private/session
+budget observations include all writer scratch and deltas; kernel journals
+remain pre-export snapshots.
 
 ## Fixed-topology tree Fitch reassignment
 

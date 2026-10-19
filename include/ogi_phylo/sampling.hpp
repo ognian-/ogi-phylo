@@ -121,6 +121,8 @@ struct sampling_executor_plan {
   uint64_t owner_bytes{}, owned_bytes{};
 };
 struct sampling_executor_impl;
+struct sampling_export_job;
+struct sampling_export_batch_metrics;
 // Serial synchronous controller for repeated, bounded batches. One worker pool
 // and frame domain survive all calls. Each call reconstructs a one-shot scope
 // on the SAME scope backing, joins every accepted task AND drains deferred frame
@@ -139,6 +141,13 @@ class sampling_executor {
   bool initialize(size_t capacity, const sampling_batch_options&, error&) noexcept;
   bool run(const tree_sampler&, uint64_t seed, sampling_job*, size_t count,
            sampling_batch_metrics&, error&) noexcept;
+  // Typed native/map export phase on the SAME prepared pool/frame/scope roots.
+  // No sampling/genome/selection work is repeated. Records and all referenced
+  // sample/source owners survive the call. Every accepted task is joined and
+  // reclaimed, including independent sibling successes after an I/O failure.
+  bool run_exports(const tree_sampler&, uint64_t seed, const char* prefix,
+                   sampling_export_job*, size_t count,
+                   sampling_export_batch_metrics&, error&) noexcept;
   sampling_batch_metrics metrics() const noexcept;
   // Permanently stop idle workers; root backing remains owned until destroy.
   void stop() noexcept;

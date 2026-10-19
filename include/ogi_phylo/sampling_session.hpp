@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/sampling_export.hpp>
 
 namespace ogi_phylo {
 
@@ -13,6 +14,9 @@ struct sampling_session_options {
   uint64_t job_bytes{uint64_t{128} << 20};
   sampling_output_mode mode{sampling_output_mode::owned};
   bool consume{};
+  // 1 keeps caller-serial export. >1 must equal the prepared batch workers;
+  // export_wave then uses that SAME runtime before the next wave may retire.
+  uint32_t export_workers{1};
 };
 struct sampling_budget_observation {
   uint64_t limit{}, current{}, peak{}, scratch_peak{}, allocations{}, copies{};
@@ -89,6 +93,15 @@ class sampling_session {
   // export and every other consumer first. Invalid state calls preserve views.
   // Every accepted job is joined/reclaimed before return, including failure.
   bool run_wave(error&) noexcept;
+  // Explicit per-wave native/map phase; caller records need exactly width
+  // stable elements and are filled only after valid state/span preflight.
+  // Invalid calls preserve current owners and allow a later correct call.
+  // Accepted failure is terminal; successful export is allowed only once per
+  // wave, including the last sampled wave when terminal() is already true.
+  // Prefix is borrowed only until return. Pair writes are synchronous kernels:
+  // cancellation stops admission/starting pairs, not a running pair/syscall.
+  bool export_wave(const char* prefix, sampling_export_job*, size_t count,
+                   sampling_export_batch_metrics&, error&) noexcept;
   const graph* source() const noexcept;
   const sampling_job* last_wave(size_t& count) const noexcept;
   const sampling_session_wave_record* wave_journal(size_t& count) const noexcept;

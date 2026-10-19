@@ -6,6 +6,10 @@ namespace {
 uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
 }
+bool overlap(const void* left, uint64_t bytes, const void* right, uint64_t other) noexcept {
+  const auto a = reinterpret_cast<uintptr_t>(left), b = reinterpret_cast<uintptr_t>(right);
+  return a <= b ? b - a < bytes : a - b < other;
+}
 sampling_budget_observation observe(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
@@ -52,6 +56,7 @@ struct sampling_session_impl {
   sampling_executor executor{};
   sampling_session_metrics observations{};
   bool ready{}, failed{}, finished{};
+  bool last_exported{};
 
   sampling_session_impl(memory_budget& memory, const graph& source,
                          const sampling_session_options& requested, uint64_t setup_bytes,
@@ -191,6 +196,9 @@ bool sampling_session::initialize(const graph& source, const sampling_session_op
       (options.graphs.storage != storage_backend::chain && options.graphs.storage != storage_backend::cdra) ||
       (options.graphs.genomes != genome_mode::copied && options.graphs.genomes != genome_mode::shared))
     return fail(err, errc::invalid_graph, 0, "invalid sampling session source or plan");
+  if (!options.export_workers || options.export_workers > 64 ||
+      (options.export_workers > 1 && options.export_workers != options.batch.workers))
+    return fail(err, errc::invalid_graph, 0, "parallel export workers must equal prepared sampling workers");
   if (options.mode != sampling_output_mode::owned && options.mode != sampling_output_mode::source_view &&
       options.mode != sampling_output_mode::view_materialized)
     return fail(err, errc::invalid_graph, 0, "invalid sampling session output mode");
@@ -233,6 +241,8 @@ bool sampling_session::run_wave(error& err) noexcept {
   if (!impl_ || !impl_->ready || impl_->failed || impl_->finished)
     return fail(err, errc::invalid_graph, 0, "sampling session uninitialized, finished or terminal");
   auto& s = *impl_;
+  if (s.options.export_workers > 1 && s.last_count && !s.last_exported)
+    return fail(err, errc::invalid_graph, 0, "sampling exports must join before output retirement");
   const auto started = clock_ns(); const auto wave = size_t(s.observations.attempted_waves++);
   auto& record = s.waves[wave]; record.wave = wave; record.job_begin = s.published_jobs;
   auto failed = [&]() noexcept {
@@ -266,6 +276,7 @@ bool sampling_session::run_wave(error& err) noexcept {
     copies[slot] = s.owners[slot].memory.tracked_copy_bytes();
   }
   s.last_count = s.jobs.size(); record.job_count = s.last_count;
+  s.last_exported = false;
   const auto dispatching = clock_ns();
   const bool success = s.executor.run(s.sampler, s.options.seed, s.jobs.data(), s.jobs.size(), record.batch, err);
   record.dispatch_ns = clock_ns() - dispatching;
@@ -277,6 +288,47 @@ bool sampling_session::run_wave(error& err) noexcept {
   record.aggregate_admission_bytes = s.observations.aggregate_admission_bytes;
   record.owned_live_bytes = s.live(); record.retained_virtual_bytes = s.virtual_live();
   record.total_ns = clock_ns() - started; return true;
+}
+bool sampling_session::export_wave(const char* prefix, sampling_export_job* records, size_t count,
+                                    sampling_export_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || impl_->failed || impl_->options.export_workers <= 1 ||
+      !impl_->last_count || impl_->last_exported || count != impl_->last_count ||
+      !prefix || !*prefix || !records || reinterpret_cast<uintptr_t>(records) % alignof(sampling_export_job))
+    return fail(err, errc::invalid_graph, 0, "sampling export needs one current successful wave and stable records");
+  uint64_t span{};
+  if (!checked_mul(count, sizeof(sampling_export_job), span) || span > __SIZE_MAX__ ||
+      span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(records))
+    return fail(err, errc::overflow, 0, "sampling export-record span overflow");
+  auto& s = *impl_;
+  if (overlap(records, span, s.jobs.data(), s.jobs.size() * sizeof(sampling_job)) ||
+      overlap(records, span, s.records.data(), s.records.size() * sizeof(sampling_session_job_record)) ||
+      overlap(records, span, s.waves.data(), s.waves.size() * sizeof(sampling_session_wave_record)) ||
+      overlap(records, span, &s.original, sizeof(graph)) ||
+      overlap(records, span, &s.controller, sizeof(memory_budget)) ||
+      overlap(records, span, s.original.memory, sizeof(memory_budget)) ||
+      overlap(records, span, &s, sizeof(sampling_session_impl)))
+    return fail(err, errc::invalid_graph, 0, "sampling export records overlap borrowed controller/source records");
+  // All fallible state/span preflight precedes caller-record mutation. These
+  // records borrow successful joined sampling jobs, never owning/moving them.
+  for (size_t i = 0; i < count; ++i) {
+    if (s.jobs[i].status != sampling_job_status::succeeded)
+      return fail(err, errc::invalid_graph, i, "sampling export wave contains an unsuccessful kernel");
+    if (overlap(records, span, &s.owners[i], sizeof(owned_graph)))
+      return fail(err, errc::invalid_graph, i, "sampling export records overlap private output owners");
+  }
+  // Fixed, bounded controller-stack staging (at most 64 observation records),
+  // not another heap/root/quota. It preserves caller records on executor
+  // admission failure; ordinary observation assignments are not graph copies.
+  sampling_export_job staged[64]{};
+  for (size_t i = 0; i < count; ++i) staged[i] = {.sample = s.jobs.data() + i};
+  const bool success = s.executor.run_exports(s.sampler, s.options.seed, prefix, staged, count, metrics, err);
+  if (metrics.started) {
+    for (size_t i = 0; i < count; ++i) records[i] = staged[i];
+    if (!success) s.failed = true;
+    else s.last_exported = true;
+  }
+  return success;
 }
 const graph* sampling_session::source() const noexcept { return impl_ ? &impl_->original : nullptr; }
 const sampling_job* sampling_session::last_wave(size_t& count) const noexcept {

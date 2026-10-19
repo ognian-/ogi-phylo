@@ -47,6 +47,7 @@ void usage(FILE* destination) {
     "  --sample-seed N        reproducible sampling seed (default 1979)\n"
     "  --sample-start N       first logical sample ID (default 0)\n"
     "  --sample-workers N     independent extraction/validation workers (1..64)\n"
+    "  --sample-export-workers N  native-pair writers (default 1; >1 equals sample workers)\n"
     "  --sample-job-bytes N   private output/scratch cap per sample (default 128 MiB)\n"
     "  --sample-save-prefix PATH exclusive PATH.sample-ID.pb/.map proof outputs\n"
     "  --sample-view-save-prefix PATH exclusive direct-view native/map outputs\n"
@@ -376,11 +377,13 @@ int main(int argc, char** argv) {
     else if (!strcmp(arg, "--scored-spr-tile-sites")) { destination = &scored_spr.algorithm.tile_sites; scored_spr_enabled = true; }
     else if (!strcmp(arg, "--scored-spr-max-active-sites")) { destination = &scored_spr.algorithm.max_active_sites; scored_spr_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--scored-spr-max-node-site-work")) { destination = &scored_spr.algorithm.max_node_site_work; scored_spr_enabled = true; allow_zero = true; }
-    if (destination || !strcmp(arg, "--workers") || !strcmp(arg, "--sample-workers") || !strcmp(arg, "--fitch-workers") || !strcmp(arg, "--scored-spr-workers")) {
+    if (destination || !strcmp(arg, "--workers") || !strcmp(arg, "--sample-workers") ||
+        !strcmp(arg, "--sample-export-workers") || !strcmp(arg, "--fitch-workers") || !strcmp(arg, "--scored-spr-workers")) {
       if (i + 1 >= argc || !number(argv[++i], value) || (!value && !allow_zero)) { usage(stderr); return 2; }
       if (destination) *destination = value;
       else if (value <= 64) {
         if (!strcmp(arg, "--sample-workers")) { sampling.workers = uint32_t(value); sampling_enabled = true; }
+        else if (!strcmp(arg, "--sample-export-workers")) { sampling.export_workers = uint32_t(value); sampling_enabled = true; }
         else if (!strcmp(arg, "--fitch-workers")) { fitch.workers = uint32_t(value); fitch_enabled = true; }
         else if (!strcmp(arg, "--scored-spr-workers")) { scored_spr.workers = uint32_t(value); scored_spr_enabled = true; }
         else options.workers = uint32_t(value);
@@ -409,6 +412,10 @@ int main(int argc, char** argv) {
       (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__)) ||
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
         !sampling.count || !sampling.job_bytes || !sampling.workers || sampling.workers > 64 ||
+        !sampling.export_workers || sampling.export_workers > 64 ||
+        (sampling.export_workers > 1 && (!sampling.session ||
+          sampling.export_workers != sampling.workers ||
+          (!sampling.save_prefix && !sampling.view_save_prefix) || sampling.view_map_prefix)) ||
         (sampling.materialize && !sampling.view) || (sampling.view_map_prefix && !sampling.view) ||
         (sampling.view_save_prefix && (!sampling.view || sampling.materialize || sampling.save_prefix || dump)) ||
         (sampling.save_prefix && !*sampling.save_prefix) ||

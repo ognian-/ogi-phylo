@@ -1,11 +1,9 @@
 #include "sampling_cli.hpp"
 
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_session.hpp>
 #include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <errno.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -52,143 +50,6 @@ struct job_owner {
     memory.deallocate(allocation);
   }
 };
-
-struct map_save_metrics {
-  uint64_t encoded_bytes{}, bytes_written{}, write_calls{}, buffer_bytes{}, scratch_charge_bytes{};
-  uint64_t allocations{}, tracked_copy_bytes{}, total_ns{};
-};
-struct sample_export_metrics {
-  native_save_metrics native{};
-  map_save_metrics map{};
-  uint64_t total_ns{};
-  bool native_complete{}, map_complete{};
-};
-struct export_observation {
-  sample_export_metrics& metrics;
-  uint64_t started{clock_ns()};
-  ~export_observation() { metrics.total_ns = clock_ns() - started; }
-};
-struct map_observation {
-  memory_budget& memory;
-  map_save_metrics& metrics;
-  uint64_t started{clock_ns()}, allocations{memory.allocation_count()}, copies{memory.tracked_copy_bytes()};
-  ~map_observation() {
-    metrics.allocations = memory.allocation_count() - allocations;
-    metrics.tracked_copy_bytes = memory.tracked_copy_bytes() - copies;
-    metrics.total_ns = clock_ns() - started;
-  }
-};
-
-class map_writer {
-  int fd_{-1};
-  buffer<uint8_t> bytes_;
-  size_t used_{};
-  memory_budget& memory_;
-  map_save_metrics& metrics_;
-  error& err_;
- public:
-  map_writer(memory_budget& memory, map_save_metrics& metrics, error& err)
-    : bytes_{memory, true}, memory_{memory}, metrics_{metrics}, err_{err} {}
-  ~map_writer() { if (fd_ >= 0) close(fd_); }
-  bool open(const char* path) {
-    const auto before = memory_.current();
-    if (!bytes_.resize(65536, err_)) return false;
-    metrics_.buffer_bytes = bytes_.size();
-    metrics_.scratch_charge_bytes = memory_.current() - before;
-    fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    return fd_ >= 0 || fail(err_, errc::io, 0, "cannot exclusively create sampling provenance map");
-  }
-  bool flush() {
-    size_t at{};
-    while (at < used_) {
-      ++metrics_.write_calls;
-      const auto written = ::write(fd_, bytes_.data() + at, used_ - at);
-      if (written < 0 && errno == EINTR) continue;
-      if (written <= 0) return fail(err_, errc::io, 0, "sampling provenance map write failed");
-      at += size_t(written);
-      metrics_.bytes_written += uint64_t(written);
-    }
-    used_ = 0;
-    return true;
-  }
-  bool byte(uint8_t value) {
-    if (used_ == bytes_.size() && !flush()) return false;
-    bytes_[used_++] = value;
-    ++metrics_.encoded_bytes;
-    return true;
-  }
-  bool integer(uint64_t value) {
-    for (unsigned shift = 0; shift < 64; shift += 8)
-      if (!byte(uint8_t(value >> shift))) return false;
-    return true;
-  }
-  bool finish() {
-    if (!flush()) return false;
-    const auto descriptor = fd_; fd_ = -1;
-    return close(descriptor) == 0 || fail(err_, errc::io, 0, "sampling provenance map close failed");
-  }
-};
-
-bool save_provenance_map(const sampling_job& job, uint64_t seed, const char* path,
-                         bool direct, map_save_metrics& metrics, error& err) {
-  metrics = {};
-  map_observation observation{*job.options.memory, metrics};
-  if ((direct && (!job.view || !job.view->usable())) || (!direct && !job.output))
-    return fail(err, errc::invalid_graph, job.id, "sampling map needs a verified output");
-  map_writer out{*job.options.memory, metrics, err};
-  if (!out.open(path)) return false;
-  const uint8_t magic[] = {'O', 'G', 'I', 'S', 'M', 'A', 'P', '1'};
-  for (auto ch : magic) if (!out.byte(ch)) return false;
-  const auto nodes = direct ? job.view->node_count() : job.output->nodes.size();
-  const auto edges = direct ? job.view->edge_count() : job.output->edges.size();
-  if (!out.integer(seed) || !out.integer(job.id) || !out.integer(nodes) || !out.integer(edges)) return false;
-  for (uint64_t i = 0; i < nodes; ++i) {
-    if (!direct && job.output->nodes[i].source_id < 0)
-      return fail(err, errc::invalid_graph, i, "negative sampling node provenance");
-    if (!out.integer(direct ? job.view->source_node_id(i) : uint64_t(job.output->nodes[i].source_id))) return false;
-  }
-  for (uint64_t i = 0; i < edges; ++i) {
-    if (!direct && job.output->edges[i].source_id < 0)
-      return fail(err, errc::invalid_graph, i, "negative sampling edge provenance");
-    if (!out.integer(direct ? job.view->source_edge_id(i) : uint64_t(job.output->edges[i].source_id))) return false;
-  }
-  return out.finish();
-}
-
-// Both owning and source-backed exports use the SAME native projection and
-// provenance layout. The source-backed branch never constructs a graph.
-bool save_sample(const sampling_job& job, uint64_t seed, const char* prefix, error& err,
-                 sample_export_metrics& metrics) {
-  metrics = {};
-  if (!prefix) return true;
-  export_observation observation{metrics};
-  const auto length = strlen(prefix);
-  if (length > __SIZE_MAX__ - 96)
-    return fail(err, errc::overflow, 0, "sampling output path overflow");
-  // Export scratch belongs to this job's already-admitted private quota.
-  buffer<char> path{*job.options.memory, true};
-  if (!path.resize(length + 96, err)) return false;
-  const auto count = snprintf(path.data(), path.size(), "%s.sample-%llu.pb", prefix,
-                              (unsigned long long)job.id);
-  if (count < 0 || size_t(count) >= path.size())
-    return fail(err, errc::overflow, 0, "sampling output path overflow");
-  const bool direct = job.mode == sampling_output_mode::source_view;
-  if (direct) {
-    if (!job.view) return fail(err, errc::invalid_graph, job.id, "native export needs a source view");
-    if (!save_native(*job.view, path.data(), *job.options.memory, err, metrics.native)) return false;
-  } else {
-    if (!job.output) return fail(err, errc::invalid_graph, job.id, "native export needs an owned graph");
-    if (!save_native(*job.output, path.data(), *job.options.memory, err, metrics.native)) return false;
-  }
-  metrics.native_complete = true;
-  const auto map_count = snprintf(path.data(), path.size(), "%s.sample-%llu.map", prefix,
-                                  (unsigned long long)job.id);
-  if (map_count < 0 || size_t(map_count) >= path.size())
-    return fail(err, errc::overflow, 0, "sampling provenance path overflow");
-  if (!save_provenance_map(job, seed, path.data(), direct, metrics.map, err)) return false;
-  metrics.map_complete = true;
-  return true;
-}
 
 // This proof export reads the STORED selection directly. No graph is emitted,
 // no RNG runs again, and no source pointer is written to the file.
@@ -409,6 +270,51 @@ const char* status(sampling_job_status value) {
   }
   return "invalid";
 }
+void report_parallel_export_job(FILE* out, uint64_t id, const sampling_export_job& record) {
+  char key[192]{};
+  snprintf(key, sizeof(key), "sample_%llu_export_status", (unsigned long long)id);
+  fprintf(out, "%s\t%s\n", key, status(record.status));
+  snprintf(key, sizeof(key), "sample_%llu_export_error_code", (unsigned long long)id);
+  integer(out, key, unsigned(record.problem.code));
+  snprintf(key, sizeof(key), "sample_%llu_export_error_offset", (unsigned long long)id);
+  integer(out, key, record.problem.offset);
+}
+void report_parallel_export_wave(FILE* out, uint64_t wave,
+                                 const sampling_export_batch_metrics& metrics, uint64_t work_ns) {
+  char key[192]{};
+  auto number = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "session_wave_%llu_export_%s", (unsigned long long)wave, field);
+    integer(out, key, value);
+  };
+  number("workers_requested", metrics.workers_requested); number("workers_used", metrics.workers_used);
+  number("started", metrics.started);
+  number("submitted", metrics.submitted); number("succeeded", metrics.succeeded);
+  number("failed", metrics.failed); number("cancelled", metrics.cancelled);
+  number("aggregate_reserved_bytes", metrics.aggregate_reserved_bytes);
+  snprintf(key, sizeof(key), "session_wave_%llu_export_work_seconds", (unsigned long long)wave);
+  seconds(out, key, work_ns);
+}
+struct parallel_export_totals {
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t submitted{}, succeeded{}, failed{}, cancelled{}, work_ns{};
+  void add(const sampling_export_batch_metrics& metrics, uint64_t work) {
+    if (metrics.workers_used > workers_used) workers_used = metrics.workers_used;
+    submitted = sat_add(submitted, metrics.submitted); succeeded = sat_add(succeeded, metrics.succeeded);
+    failed = sat_add(failed, metrics.failed); cancelled = sat_add(cancelled, metrics.cancelled);
+    work_ns = sat_add(work_ns, work);
+  }
+  void report(FILE* out) const {
+    integer(out, "sampling_export_parallel", 1);
+    integer(out, "sampling_export_workers_requested", workers_requested);
+    integer(out, "sampling_export_workers_used", workers_used);
+    integer(out, "sampling_export_submitted", submitted);
+    integer(out, "sampling_export_succeeded_jobs", succeeded);
+    integer(out, "sampling_export_failed_jobs", failed);
+    integer(out, "sampling_export_cancelled_jobs", cancelled);
+    integer(out, "sampling_export_times_are_summed", 1);
+    seconds(out, "sampling_export_work_seconds", work_ns);
+  }
+};
 void report_session_wave(FILE* out, const sampling_session_wave_record& record, uint64_t first_id) {
   char key[192]{}, prefix[96]{};
   snprintf(prefix, sizeof(prefix), "session_wave_%llu_", (unsigned long long)record.wave);
@@ -464,6 +370,9 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   uint64_t total_jobs{};
   if (!run.count || run.count > 64 || !run.waves || run.waves > 64 || !run.job_bytes ||
       !run.workers || run.workers > 64 || !checked_mul(run.count, run.waves, total_jobs) ||
+      !run.export_workers || run.export_workers > 64 ||
+      (run.export_workers > 1 && (!run.session || run.export_workers != run.workers ||
+        (!run.save_prefix && !run.view_save_prefix) || run.view_map_prefix)) ||
       total_jobs > 4096 || run.start > __UINT64_MAX__ - (total_jobs - 1) ||
       (run.materialize && !run.view) || (run.view_map_prefix && !run.view) ||
       (run.view_save_prefix && (!run.view || run.materialize || run.save_prefix || dump)) ||
@@ -488,6 +397,10 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     load_usher(input.view(), {reference.data(), reference.size(), 0}, options, source, err);
   if (!loaded || !finalize_graph(source, options, err)) return failed();
   const auto load_done = clock_ns();
+  // Only parallel export callers acquire these stable, width-bounded outcome
+  // records. Charge the controller BEFORE executor/session admission, once.
+  buffer<sampling_export_job> export_records{memory, true};
+  if (run.export_workers > 1 && !export_records.resize(size_t(run.count), err)) return failed();
   sampling_session_options requested{};
   requested.graphs = options; requested.batch.memory = &memory;
   requested.batch.workers = run.workers; requested.batch.aggregate_owned_bytes = memory.limit();
@@ -496,6 +409,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   requested.mode = !run.view ? sampling_output_mode::owned : run.materialize ?
     sampling_output_mode::view_materialized : sampling_output_mode::source_view;
   requested.consume = run.consume || run.view;
+  requested.export_workers = run.export_workers;
   sampling_session session{};
   if (!session.initialize(source, requested, err)) return failed();
   const auto source_done = clock_ns();
@@ -511,6 +425,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   uint64_t wave_total_ns{}, batch_total_ns{}, export_ns{}, exported_jobs{}, exported_view_maps{};
   const auto* pair_prefix = run.view_save_prefix ? run.view_save_prefix : run.save_prefix;
   export_totals exports{};
+  parallel_export_totals parallel_exports{run.export_workers};
   for (uint64_t wave = 0; wave < run.waves; ++wave) {
     const bool ok = session.run_wave(err); const auto wave_error = err;
     size_t wave_count{}, job_count{}, history_count{};
@@ -526,17 +441,40 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     wave_total_ns = sat_add(wave_total_ns, record.total_ns);
     batch_total_ns = sat_add(batch_total_ns, record.batch.batch_ns);
     report_session_wave(out, record, run.start + wave * run.count);
-    uint64_t wave_export_ns{};
+    uint64_t wave_export_ns{}, wave_export_work_ns{};
+    sampling_export_batch_metrics export_batch{};
+    bool export_ok = true;
+    error export_error{};
+    if (ok && run.export_workers > 1) {
+      const auto export_started = clock_ns();
+      export_ok = session.export_wave(pair_prefix, export_records.data(), export_records.size(), export_batch, err);
+      wave_export_ns = clock_ns() - export_started;
+      export_error = err;
+      // Every accepted sibling has joined before ANY outcome is consumed.
+      if (export_batch.started) for (size_t slot = 0; slot < job_count; ++slot)
+        wave_export_work_ns = sat_add(wave_export_work_ns, export_records[slot].metrics.total_ns);
+      parallel_exports.add(export_batch, wave_export_work_ns);
+    }
     for (size_t slot = 0; slot < job_count; ++slot) {
       const auto& job = jobs[slot];
       const auto& historical = history[record.job_begin + slot];
       uint64_t export_allocations{}, export_copies{};
       sample_export_metrics exported{};
-      if (ok && (pair_prefix || run.view_map_prefix)) {
+      if (ok && run.export_workers > 1) {
+        if (export_batch.started) {
+          const auto& result = export_records[slot];
+          exported = result.metrics;
+          export_allocations = result.allocation_delta;
+          export_copies = result.copy_delta;
+          if (result.status == sampling_job_status::succeeded) {
+            ++exported_jobs; exports.add(exported);
+          }
+        }
+      } else if (ok && (pair_prefix || run.view_map_prefix)) {
         const auto allocations = job.options.memory->allocation_count();
         const auto copies = job.options.memory->tracked_copy_bytes();
         const auto export_started = clock_ns();
-        const bool exported_ok = save_sample(job, run.seed, pair_prefix, err, exported) &&
+        const bool exported_ok = save_sample_pair(job, run.seed, pair_prefix, err, exported) &&
           save_view_map(job, run.seed, run.view_map_prefix, err);
         wave_export_ns = sat_add(wave_export_ns, clock_ns() - export_started);
         export_allocations = job.options.memory->allocation_count() - allocations;
@@ -554,7 +492,13 @@ int run_sampling_session(const char* path, const char* format, const char* refer
         if (run.view_map_prefix) ++exported_view_maps;
       }
       if (job.options.memory) report_job(out, job);
-      if (ok && pair_prefix) report_export(out, job.id, exported);
+      if (ok && pair_prefix && (run.export_workers == 1 || export_batch.started)) {
+        const bool complete = run.export_workers == 1 ||
+          export_records[slot].status == sampling_job_status::succeeded;
+        report_export(out, job.id, exported, complete);
+      }
+      if (ok && run.export_workers > 1 && export_batch.started)
+        report_parallel_export_job(out, job.id, export_records[slot]);
       report_session_job(out, historical, export_allocations, export_copies);
       if (job.status == sampling_job_status::succeeded) {
         output_nodes = sat_add(output_nodes, job.view ? job.view->node_count() : job.output->nodes.size());
@@ -566,6 +510,38 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     char key[128]{};
     snprintf(key, sizeof(key), "session_wave_%llu_export_seconds", (unsigned long long)wave);
     seconds(out, key, wave_export_ns); export_ns = sat_add(export_ns, wave_export_ns);
+    if (ok && run.export_workers > 1) {
+      report_parallel_export_wave(out, wave, export_batch, wave_export_work_ns);
+      if (!export_ok) {
+        parallel_exports.report(out);
+        integer(out, "sampling_export_failed", 1);
+        if (!export_batch.started) {
+          // Invalid preflight preserves caller records, which may still hold
+          // prior-wave observations. Never present those as current outcomes.
+          integer(out, "sampling_export_preflight_failed", 1);
+          integer(out, "sampling_export_error_code", unsigned(export_error.code));
+          integer(out, "sampling_export_error_offset", export_error.offset);
+          err = export_error;
+          return failed();
+        }
+        // Match executor precedence: earliest FAILED ID first; only when no
+        // task failed use earliest cancelled ID. Keep every sibling above.
+        uint64_t failed_id = run.start + wave * run.count;
+        bool found{};
+        const sampling_job_status priorities[] = {sampling_job_status::failed, sampling_job_status::cancelled};
+        for (const auto wanted : priorities) {
+          for (size_t slot = 0; slot < job_count; ++slot) {
+            if (export_records[slot].status == wanted && (!found || jobs[slot].id < failed_id)) {
+              failed_id = jobs[slot].id; found = true;
+            }
+          }
+          if (found) break;
+        }
+        integer(out, "sampling_export_failed_job", failed_id);
+        err = export_error;
+        return failed();
+      }
+    }
     if (!ok) { err = wave_error; return failed(); }
   }
   const auto m = session.metrics();
@@ -599,6 +575,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   integer(out, "sampling_retained_nodes", retained_nodes); integer(out, "sampling_retained_edges", retained_edges);
   integer(out, "sampling_retained_leaves", retained_leaves); integer(out, "sampling_exported_jobs", exported_jobs);
   if (pair_prefix) exports.report(out);
+  if (run.export_workers > 1) parallel_exports.report(out);
   if (run.view || run.consume) integer(out, "sampling_view_maps_exported", exported_view_maps);
   integer(out, "source_payload_copied_bytes", source.metrics.copied_bytes);
   integer(out, "session_waves", run.waves); integer(out, "session_width", run.count);
@@ -666,6 +643,7 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
     return 1;
   };
   if (!run.count || run.count > __SIZE_MAX__ || !run.job_bytes || !run.workers || run.workers > 64 ||
+      run.export_workers != 1 ||
       run.materialize || run.view_save_prefix || run.view_map_prefix ||
       (run.save_prefix && !*run.save_prefix) ||
       run.start > __UINT64_MAX__ - (run.count - 1) || (dump && run.count != 1)) {
@@ -732,7 +710,7 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
   if (run.save_prefix) for (size_t i = 0; i < jobs.size(); ++i) {
     const auto allocations = jobs[i].options.memory->allocation_count();
     const auto copies = jobs[i].options.memory->tracked_copy_bytes();
-    if (!save_sample(jobs[i], run.seed, run.save_prefix, err, export_records[i])) {
+    if (!save_sample_pair(jobs[i], run.seed, run.save_prefix, err, export_records[i])) {
       FILE* out = dump ? stderr : stdout;
       fprintf(out, "metric\tvalue\noperation\tsampling\n");
       report_job(out, jobs[i]);

@@ -1,5 +1,6 @@
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi_phylo/sampling_export.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -13,6 +14,10 @@ using scope_type = ogi::task_scope<job_traits>;
 using pool_type = ogi::thread_pool<>;
 uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
+}
+bool overlap(const void* left, uint64_t bytes, const void* right, uint64_t other) noexcept {
+  const auto a = reinterpret_cast<uintptr_t>(left), b = reinterpret_cast<uintptr_t>(right);
+  return a <= b ? b - a < bytes : a - b < other;
 }
 bool root_charge(const ogi::resource_requirements& required,
                  uint64_t& payload, uint64_t& charge, error& err) noexcept {
@@ -155,6 +160,19 @@ ogi::task<void, job_traits> run_job(const tree_sampler* sampler, uint64_t seed,
   }
   job->status = sampling_job_status::succeeded;
 }
+ogi::task<void, job_traits> run_export(uint64_t seed, const char* prefix,
+                                      sampling_export_job* job) {
+  job->status = sampling_job_status::running;
+  if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+  auto& memory = *job->sample->options.memory;
+  const auto allocations = memory.allocation_count(), copies = memory.tracked_copy_bytes();
+  const bool success = save_sample_pair(*job->sample, seed, prefix, job->problem, job->metrics);
+  job->allocation_delta = memory.allocation_count() - allocations;
+  job->copy_delta = memory.tracked_copy_bytes() - copies;
+  // A pair that completed remains successful even if cancellation arrived
+  // while its synchronous writers were running. Never fabricate rollback.
+  job->status = success ? sampling_job_status::succeeded : sampling_job_status::failed;
+}
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
   metrics.owned_peak_upper_bound_bytes = add(metrics.owned_peak_upper_bound_bytes, memory.peak());
@@ -216,6 +234,58 @@ bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
   }
   return admission <= options.aggregate_owned_bytes ||
     fail(err, errc::resource_limit, 0, "sampling aggregate owned-memory admission exceeded");
+}
+bool check_exports(const tree_sampler& sampler, const char* prefix,
+                     const sampling_export_job* jobs, size_t count,
+                     const sampling_batch_options& options, uint64_t& admission,
+                     error& err) noexcept {
+  const auto* source = sampler.source(); uint64_t span{};
+  if (!source || !source->finalized || !source->memory || !options.memory ||
+      !prefix || !*prefix || !jobs || !count ||
+      reinterpret_cast<uintptr_t>(jobs) % alignof(sampling_export_job))
+    return fail(err, errc::invalid_graph, 0, "invalid sampling export source, path or records");
+  if (!checked_mul(count, sizeof(sampling_export_job), span) || span > __SIZE_MAX__ ||
+      span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
+    return fail(err, errc::overflow, 0, "sampling export-record span overflow");
+  if (overlap(jobs, span, source, sizeof(graph)) ||
+      overlap(jobs, span, options.memory, sizeof(memory_budget)) ||
+      overlap(jobs, span, source->memory, sizeof(memory_budget)))
+    return fail(err, errc::invalid_graph, 0, "sampling export records overlap source or controller owners");
+  admission = options.memory->current();
+  if (source->memory != options.memory &&
+      !checked_add(admission, source->memory->current(), admission))
+    return fail(err, errc::overflow, 0, "sampling export aggregate budget overflow");
+  for (size_t i = 0; i < count; ++i) {
+    const auto* sample = jobs[i].sample;
+    if (!sample || reinterpret_cast<uintptr_t>(sample) % alignof(sampling_job) ||
+        overlap(jobs, span, sample, sizeof(sampling_job)) ||
+        sample->status != sampling_job_status::succeeded || jobs[i].status != sampling_job_status::pending ||
+        !sample->options.memory || sample->options.memory == options.memory ||
+        sample->options.memory == source->memory)
+      return fail(err, errc::invalid_graph, i, "export needs successful independently budgeted samples");
+    if (overlap(jobs, span, sample->options.memory, sizeof(memory_budget)) ||
+        (sample->output && overlap(jobs, span, sample->output, sizeof(graph))) ||
+        (sample->view && overlap(jobs, span, sample->view, sizeof(sampled_tree_view))))
+      return fail(err, errc::invalid_graph, i, "sampling export records overlap private sample owners");
+    if (sample->mode == sampling_output_mode::source_view) {
+      if (sample->output || !sample->view || !sample->view->usable() ||
+          sample->view->source() != source || sample->view->memory() != sample->options.memory)
+        return fail(err, errc::invalid_graph, i, "export source view does not match frozen source");
+    } else if ((sample->mode != sampling_output_mode::owned &&
+                sample->mode != sampling_output_mode::view_materialized) ||
+               !sample->output || !sample->output->finalized || sample->output == source ||
+               sample->output->memory != sample->options.memory) {
+      return fail(err, errc::invalid_graph, i, "export needs a finalized owned sample");
+    }
+    for (size_t j = 0; j < i; ++j)
+      if (jobs[j].sample == sample || jobs[j].sample->id == sample->id ||
+          jobs[j].sample->options.memory == sample->options.memory)
+        return fail(err, errc::invalid_graph, i, "export jobs cannot share identity or budget");
+    if (!checked_add(admission, sample->options.memory->limit(), admission))
+      return fail(err, errc::overflow, i, "sampling export aggregate quota overflow");
+  }
+  return admission <= options.aggregate_owned_bytes ||
+    fail(err, errc::resource_limit, 0, "sampling export aggregate owned-memory admission exceeded");
 }
 void account_owners(const tree_sampler& sampler, sampling_job* jobs, size_t count,
                      const sampling_batch_options& options, sampling_batch_metrics& metrics) noexcept {
@@ -348,6 +418,59 @@ bool sampling_executor::run(const tree_sampler& sampler, uint64_t seed, sampling
   if (earliest != count) { err = jobs[earliest].problem; return false; }
   if (admission_problem.code != errc::none) { err = admission_problem; return false; }
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "sampling batch cancelled");
+  return true;
+}
+
+bool sampling_executor::run_exports(const tree_sampler& sampler, uint64_t seed, const char* prefix,
+                                     sampling_export_job* jobs, size_t count,
+                                     sampling_export_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || !count || count > impl_->capacity)
+    return fail(err, errc::invalid_graph, 0, "sampling export executor unprepared or capacity exceeded");
+  auto& s = *impl_; metrics.workers_requested = s.options.workers;
+  metrics.workers_used = count < s.options.workers ? uint32_t(count) : s.options.workers;
+  if (!check_exports(sampler, prefix, jobs, count, s.options, metrics.aggregate_reserved_bytes, err)) return false;
+  auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
+  const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
+      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+  if (!reservation || !region)
+    return fail(err, errc::resource_limit, 0, "sampling export reusable scope reservation failed");
+  auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
+  if (!scope) return fail(err, errc::resource_limit, 0, "sampling export task-scope preparation failed");
+  metrics.started = true;
+  const auto started = clock_ns(); error admission_problem{};
+  for (size_t i = 0; i < count; ++i) {
+    const auto* sample = jobs[i].sample; jobs[i] = {.sample = sample};
+  }
+  {
+    ogi::stop_callback cancel{s.options.cancellation, [owner = &*scope]() noexcept { (void)owner->request_cancel(); }};
+    for (size_t i = 0; i < count; ++i) {
+      const auto submitted = scope->try_spawn([seed, prefix, job = jobs + i]() { return run_export(seed, prefix, job); });
+      if (!submitted) {
+        admission_problem = {errc::resource_limit, i, "sampling export admission failed or batch cancelled"};
+        (void)scope->request_cancel(); break;
+      }
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  // Preserve the sampling phase's destruction/callback quiescence barrier:
+  // drain deferred frames, then destroy this one-shot scope before reuse.
+  while (s.pool->drain_destroy(s.capacity)) {}
+  metrics.total_ns = clock_ns() - started;
+  size_t earliest = count;
+  for (size_t i = 0; i < count; ++i) {
+    auto& job = jobs[i];
+    if (job.status == sampling_job_status::pending) job.status = sampling_job_status::cancelled;
+    if (job.status == sampling_job_status::succeeded) ++metrics.succeeded;
+    else if (job.status == sampling_job_status::failed) {
+      ++metrics.failed;
+      if (earliest == count || job.sample->id < jobs[earliest].sample->id) earliest = i;
+    } else ++metrics.cancelled;
+  }
+  if (earliest != count) { err = jobs[earliest].problem; return false; }
+  if (admission_problem.code != errc::none) { err = admission_problem; return false; }
+  if (metrics.cancelled) return fail(err, errc::unsupported, 0, "sampling export batch cancelled");
   return true;
 }
 

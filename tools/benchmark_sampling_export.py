@@ -54,7 +54,7 @@ def artifacts_for(prefix, config, recipe):
         for kind, suffix in (("native", "pb"), ("map", "map"))]
 
 
-def check_observation(record, config, recipe, binding, exported=True):
+def check_observation(record, config, recipe, binding, exported=True, *, parallel_exports=False):
     """First check real export metrics, then reuse the unchanged C22 ledgers."""
     values = record["metrics"]
     count, start = recipe["count"], recipe["start"]
@@ -94,7 +94,7 @@ def check_observation(record, config, recipe, binding, exported=True):
         require_ints(values, {"sampling_native_export_bytes": native_bytes, "sampling_map_export_bytes": map_bytes})
         if (abs(native_seconds - float(values["native_export_seconds"])) > (count + 1) * 1e-9
                 or abs(map_seconds - float(values["map_export_seconds"])) > (count + 1) * 1e-9
-                or whole_seconds > float(values["export_seconds"]) + (count + 1) * 1e-9):
+                or (not parallel_exports and whole_seconds > float(values["export_seconds"]) + (count + 1) * 1e-9)):
             raise ValueError("cumulative export phases differ from successful per-ID journal")
     elif any(key in values for key in ("sampling_native_exported_jobs", "sampling_native_export_bytes", "sampling_map_export_bytes")):
         raise ValueError("no-native-export observation unexpectedly reports paired export metrics")
