@@ -100,6 +100,88 @@ not full20B global Fitch, unbounded optimization or production qualification.
 
 Date: 2026-10-18.
 
+### Active campaign17: bounded anchored-clade evaluation and merging
+
+Start from clean `eeb98cabe64f3a088fba1096f2dcc3689817dcbb` (2026-10-19).
+Implement one useful local workload, not an evolving-generation optimizer or a
+new allocation/counting framework. Keep all older evidence and dependencies.
+
+1. Add a frozen `anchored_source` atlas for an eligible TREE and explicit source
+   generation. One serial source-sized DFS/rank plan makes every complete clade
+   a contiguous interval. An immutable `anchor_handle` binds atlas, generation,
+   source root, parent, incoming edge and interval; merge preparation also binds
+   the destination owner. Atlas/source/budgets outlive jobs and the bound merger.
+   Extract UA0 (synthetic boundary parent) plus the complete clade, with private
+   owned storage and only fragment-sized worker mappings. Preserve real-node
+   payload, exact leaf genomes/reference coordinates and weights; provenance
+   distinguishes source indices, archival IDs and subsequent SPR working IDs.
+2. Add an explicit optional fixed-root genome seed to `load_options`. Null keeps
+   EVERY existing reference-UA contract. Fixed-root finalization/validation,
+   Fitch and SPR preserve the exact supplied boundary genome under the ORIGINAL
+   reference, include the incoming edge, and discover inherited boundary-only
+   sites. Owners derive later seeds from their own frozen source/base, not a
+   borrowed temporary seed. Native fragments require this external anchor
+   context to reload; the protobuf alone does not encode a nonreference UA.
+   Check handles/ranges/canonical bases and import without mutating source
+   budgets. Do not rebase references or compare with unrestricted global Fitch.
+3. Four bounded private jobs extract, locally normalize/verify, perform one
+   bounded internal SPR proposal and Fitch/verify. Use actual libogi planned
+   pools/frame domains/task scopes, workers1/4, disjoint four-graph budgets/logs,
+   deterministic logical-ID seeds and phase-boundary cancellation. Plan combined
+   input/atlas/private quota/runtime/retained-merge admission before dispatch;
+   drain/join before releasing roots. Select the better normalized/candidate
+   result (ties prefer normalization), and publish only if strictly better than
+   the ORIGINAL fragment. Failure/cancellation blocks the controller's merge
+   publication; exhaustion may still leave a valid improved normalization.
+4. Bind a usable empty merger to the complete source once, retaining canonical
+   source-node/edge maps. Add anchored local replacements under fixed owner
+   sample ranks, exact clade leaf subset, boundary and attachment checks. Each
+   addition means an INDEPENDENT full variant `source[anchor := replacement]`
+   of the SAME frozen generation, not cumulative edits. Repeated/nested/disjoint
+   anchors have that explicit meaning. Outside states/topology/weights stay
+   fixed; ancestor identities follow the unchanged descendant set. Keep ordinary
+   whole-input universe guards unchanged. First implementation uses a measured
+   eager O(N+E) outside-occurrence scan so public source_count references remain
+   exact; no lazy epochs. Genome projection and candidate storage remain local.
+   Failed additions poison the owner; no rollback/retry promise. Final full
+   snapshot/validation occurs once, not once per worker.
+5. Independent tiny exhaustive/Sankoff and full-tree-with-fixed-exterior oracles
+   must catch arbitrary/nonreference boundaries, boundary-only inherited sites,
+   incoming-edge cost, changed fragment roots, strict and neutral/worse outcomes.
+   Compare actual local ingestion with ordinary ingestion of equivalent full
+   variants: exact DAG, weights and every occurrence count, including repeated
+   and multiple anchors. Cover stores/genome modes, P1/P4 equality, source and
+   budget immutability, output lifetimes, aliases/foreign/stale bindings, sample
+   conflicts, failures/cancellation and exact/short budgets. Preserve existing
+   tests; run proportionate Release/reference, Debug, no-zlib, ASan, fail-fast
+   UBSan and TSan checks, with retained logs and no dependency/runtime changes.
+6. Keep evaluation small: independently checked tiny and bounded real10k full-
+   variant equivalence, then four deterministic bounded clade jobs from retained
+   original `build/workloads/campaign4/20b.native.pb` (588,825 leaves), NOT the
+   later merged DAG. Choose complete clades around256–1,024 leaves by one source
+   pass with deterministic ID tie breaking; record actual roots/subsets/boundary
+   identities and node-site caps before acquisition. Full20B evaluation uses
+   both backings/shared genomes at P1/P4, one warmup and three alternating
+   repetitions (12 rows,4 warmups); no extra global-Fitch matrix. Pin the final
+   recipe and exact available independent full-scale proof scope before timing.
+   Never run dense full20B Fitch. Report source/bind, private local work, eager
+   outside counting, serial merge/final snapshot/validation and whole separately;
+   compare copying/locality with an equivalent bounded full-tree control only.
+7. Freeze source/binary/input/recipe/proof identities, prepare science before
+   timing, serialize builds/acquisition and retain every failed attempt/raw run.
+   No competing heavy audits during timing and no process restart on observation
+   timeout. Report actual live versus independent peaks/limits, acquired versus
+   retained backing/VA, CPU/RSS/copies and no-improvement honestly. A different
+   non-author/acquirer reviews implementation, evidence and final documentation.
+
+Root owns atlas/extraction, batch/CLI integration, coordination and final docs;
+disjoint subagents own fixed-boundary primitives, anchored merger and independent
+oracles/tests. Commit this plan before code, then finish the ENTIRE campaign,
+including coherent commits, README/PLAN/RESULTS, clean trees, unchanged dependency
+epochs and terminal children. No mandatory speedup, full20B global scoring,
+convergence, allocator replacement, shared lock-free CDRA, dagbin/out-of-core,
+production gates or new campaign before this goal is complete.
+
 ## Purpose
 
 Build a phylogenetic DAG application that drives libogi through real loading,
