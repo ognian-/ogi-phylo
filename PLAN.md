@@ -283,6 +283,61 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
+### Campaign28: reversible retained-topology search
+
+Starting from clean `6de2f689abda3e9ec2eb6d9d6f5e0c7b4bc2bc15`, with libogi
+`d7f1a37` unchanged. Commit this bounded plan before implementation.
+
+1. Add one outstanding SPR trial per working owner, with an opaque owner/serial
+   token and a fixed-size preimage journal. Fallible allocation precedes topology
+   publication. Commit and rollback allocate nothing; rollback restores exact
+   active records, adjacency order, float bits, counts and active-ID inventory.
+   Appended stable slots become tombstones, never reused. Reject stale/foreign/
+   double tokens and ordinary edits while pending; read-only queries remain legal.
+   Test suppression, polytomies, partial staging failure/retry and RNG continuation.
+2. Run four private retained sampled trajectories, IDs12..15, sample seed1979,
+   keyed proposal seed2718, initially **zero** moves (unlike C27). Score the initial
+   state and eight valid proposals each, with1000 draw attempts per proposal.
+   Strict improvements commit; ties/worse roll back. Exhaustion fails explicitly;
+   score failure/cancellation unwinds any pending trial. Plan capacity for every
+   attempted valid trial, not just improvements. Frozen ancestors need not change.
+3. Compare C27 direct score-only queries against explicit snapshot -> existing
+   Fitch reassignment/verification queries on the same pending topology. Controls
+   destroy temporary graph owners between queries; neither path rebuilds the
+   working tree after rejection. Reuse the prepared libogi executor, private
+   budgets, stable records, deterministic IDs, preflight and join/drain fencing.
+   After trajectory join, BOTH modes snapshot, reassign and verify all four chosen
+   states before serial deterministic merge, snapshot and semantic consumption.
+   Report trajectory-only and whole-operation timers separately; final assignment
+   is required publication work, not hidden inside direct scalar scoring.
+4. Orchestrate disjoint core/test, workload/executor/driver/test and Python evidence
+   agents. Root owns CMake, all builds/native acquisition and integration. Prove
+   exact trials/decisions with independent tiny topology/inventory/RNG replay and
+   Sankoff scores, paired materialized controls and exact final scientific output.
+   Exercise chain/CDRA, copied/shared genomes, P1/P4, fixed boundaries, tokens,
+   caps/budgets/retry, aliases, cancellation and sibling/drain semantics. Run
+   Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan; retain failures
+   and repair causes. Run costly ASan checks without competing native builds.
+   Different non-author review covers implementation, evidence and final prose.
+5. Freeze finite acquisition before measuring: tiny all eight mode/backing/P1/P4
+   proof configurations; real10k four P4 mode/backing proofs. Time only those four
+   real10k P4 configurations: one warmup and two measured rounds, second reversed
+   (12 proof +12 timing children). No P1 performance/scaling claim. Bind actual
+   immediate source bytes, not historical result lineages. Keep four trajectories
+   x eight valid trials; distinguish nine score queries from eight proposals,
+   strict/tie/worse decisions, invalid draws, stable slots/tombstones, minimum/UA
+   scores, summed work versus wall, scratch/current/peak/copies/RSS. Export proof
+   artifacts after measured resource capture, and retain every observation.
+6. Use tiny and existing real10k inputs only: source512MiB, four working128MiB
+   and four scoring512MiB owners, controller64MiB, merge512MiB and output512MiB;
+   aggregate admission5GiB. Source caps100k nodes/10k leaves, sites1m,
+   node-sites1B, tile16, VA256GiB, child deadline3600s. No full20B dense Fitch,
+   speed gate, redraw, strict host qualification, rolling controller, shared
+   mutable merge/source evolution or production work. Finish README/PLAN/RESULTS,
+   retained evidence and clean scoped commits, then recommend but do not start
+   the next frontier. A successful campaign is implemented and evaluated, not
+   merely a written plan.
+
 ### Completed campaign27: bounded score-only Fitch on retained working trees
 
 Planned at `9216625`, implemented at `dbd07ef`, then corrected/frozen at
