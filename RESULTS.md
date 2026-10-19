@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [exploratory anchored variant collection](#nineteenth-campaign-exploratory-anchored-variant-collection).
+Latest: [immutable sampled-tree views](#twenty-second-campaign-immutable-source-backed-sampled-tree-views).
 
 ## First campaign: implementation and measurements
 
@@ -5385,3 +5385,178 @@ promised from copy totals. Read-only views must not silently enter mutating
 Fitch/SPR APIs or outlive their source. Recommend only; no further campaign is
 started. Production/release, shared lock-free CDRA, chain replacement,
 dagbin/out-of-core/Bloom, smarter search and source evolution remain deferred.
+
+## Twenty-second campaign: immutable source-backed sampled-tree views
+
+Completed 2026-10-19 from `ff2187c`. Scope committed first at `f54fa3b`, native
+implementation at `3433f1a`, test-deadline refinement at measured source freeze
+`a3f42f4c958c2a719b1ed9e7500613b4e814ea28`. Libogi remains clean at the prior
+scope lifetime repair `d7f1a37`; no dependency or hosted C++ runtime was added.
+Strict Release CLI/verifier closure is libc plus optional C zlib; no-zlib CLI
+closure is libc only. The campaign21 recommendation above is delivered here.
+
+`sampled_tree_view` owns planned source-node/source-edge IDs, inverse remapping
+and BFS adjacency, but borrows immutable source payloads/genomes. The four
+tables total `32 * source_nodes` logical bytes, before allocator rounding and
+metadata. Source, source budget and payload owners must outlive every consumer.
+The view is not an owned graph and cannot silently enter mutating Fitch/SPR.
+An explicit bridge materializes STORED choices into an independently owned graph;
+it survives source/view/executor destruction. Existing owned defaults remain.
+One exact production choice walk serves both modes. Direct view verification
+replays keyed choices, topology/maps/clades and all source leaves against the
+once-exactly-validated source. It inherits source payload/genome semantics by
+reference, rather than pretending to rerun full owned semantics on every view.
+
+Jobs/sessions use the existing planned executor, stable slots, libogi barriers
+and consume-before-retire contract. A view and optional graph have distinct
+pools under ONE combined private quota. Resource ledgers charge each budget
+once and count both pools; failed/cancelled waves remain joined and terminal.
+CLI flags and borrowed lifetime/phase/export contracts are in README.
+
+### Verification and retained evidence
+
+All six full profiles pass: Release/reference50/50, Debug45/45, no-zlib45/45,
+ASan45/45, fail-fast UBSan45/45 and TSan45/45 (275 final-profile tests).
+Native fixtures cover both source/view/output backings and genome modes,
+collisions, ordering, P1/P4, exact ordinary/materialized output bytes, borrowed
+address stability, independent lifetime, source immutability, map corruption,
+consumer field sensitivity, quotas/partial cleanup, aliases, cancellation,
+later waves and checked invalid plans. Bounded integration exercises all three
+modes and independently replays tiny full-state/RNG projections.
+
+Two verification refinements remain explicit. Initial Release was49/50:
+the new fixture froze source allocation history BEFORE serial sampler validation.
+Move that snapshot after initialization, keeping every immutability assertion;
+the complete rerun passes50/50. The first TSan profile hits the old60-second
+deadlines in the expanded session/view fixtures, then its outer multi-profile
+driver terminates143 before completion (cause unconfirmed). Preserve that
+PARTIAL log, not a claimed43/45 result. Only these two test deadlines become180s;
+refresh all six CMake test descriptions, changing no native code/binary, and run
+standalone full TSan:45/45 in234.82s, with session30.05s and view63.05s.
+Logs are `build/workloads/campaign22/logs/`; final TSan is
+`tsan-ctest-retry.log`, original partial is `tsan-ctest.log`. No timing observation
+is removed or redrawn because of these pre-acquisition checks.
+
+Reuse the exact actual enriched C20 source, NOT original-tree inventory equality:
+60,717,090 bytes, SHA256
+`95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`,
+772,696 nodes /774,656 edges /588,825 leaves. The enriched real10k and tiny
+controls bind their same C21 source/proof identities. The new helper binds the
+complete C21 manifest/raw records, sixteen independent native proofs per
+dataset and their actual native/map bytes (48 retained independent proofs).
+Every new owned/bridge native output and owned/direct-view provenance map
+byte-equals those canonical files; direct map export does not materialize.
+Fresh tiny Python projections and one current ID15 native verifier per dataset
+run BEFORE timing. Six configurations per dataset produce576 new artifacts.
+There is no signature-only oracle, dense giant Python validation or giant
+whole-DAG larch comparison. Sampling remains locally uniform per reached clade,
+not uniform over represented complete trees.
+
+Retained files:
+[TSV](results/campaign22-sampling-view-20b.tsv),
+[manifest](results/campaign22-sampling-view-20b.tsv.manifest.json),
+[raw children](results/campaign22-sampling-view-20b.tsv.runs.jsonl).
+All45 children succeed:18 preparation sessions +3 fresh independent verifiers,
+then6 warmups +18 measured processes. The same sixteen IDs0..15, seed1979,
+four waves/width4, source decoder1, P4 sampling, shared genomes, combined2 GiB
+private/job,12 GiB aggregate and128 GiB process address limit serve every mode.
+Those caps are admission limits, not observed RAM requirements. One warmup and
+three alternating-order repetitions/configuration, ordinary warm filesystem
+cache on the shared development host, no speed or host-qualification gate.
+Exports are off in timing; source checks, exact applicable output verification
+and the complete consumer remain on. CLI SHA256:
+`42144332f4c24f370356b528c33ba24fc8d3a769bbadfd9b700bb47b7458d747`.
+
+### Complete-operation measurements and ownership tradeoffs
+
+Times are CLI whole-operation medians with all three observed values' range;
+joined time is the existing batch wall median. Live/peak are budget-owned
+decimal MB; peak is a conservative sum of independent owner high-waters, NOT a
+simultaneous physical peak. RSS is the independent process median, in KiB.
+
+| Backing | Output + complete consumer | Whole s [min, max] | Joined s | Owned live MB | Peak bound MB | RSS KiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| chain | owned |28.441 [27.467,32.150]|22.879|2,078.112|2,465.848|2,311,476|
+| chain | direct view |12.347 [11.855,14.079]|7.525|568.920|766.954|696,584|
+| chain | view → owned |31.012 [29.471,119.642]|25.224|2,177.020|2,564.756|2,407,972|
+| CDRA | owned |27.663 [27.430,91.102]|22.428|2,889.536|3,266.341|2,275,512|
+| CDRA | direct view |12.165 [11.792,12.567]|7.203|784.126|971.230|687,688|
+| CDRA | view → owned |30.503 [28.824,32.259]|25.035|3,025.851|3,402.656|2,374,160|
+
+Process-wall medians are chain28.634 /12.411 /31.220s and
+CDRA27.855 /12.229 /30.707s in owned/view/bridge order. All observations remain:
+in particular the119.642s chain bridge and91.102s CDRA owned first repetitions.
+Both have increased CPU and multiple phase times, not a demonstrated single
+bridge defect. No causal host explanation or fine allocator-ranking conclusion
+is established. Medians/ranges describe this retained run, not a performance SLA.
+
+Direct views do DIFFERENT ownership/validation work. They are useful when the
+caller can keep the source immutable/alive and consume before retirement; this
+is NOT an identical-owned-work speedup or a replacement for independent outputs.
+Every mode actually consumes522,790,785 sparse genome entries and896,990,160
+text bytes across the same16 samples. Direct consumer work alone is23.102 /
+22.029 summed job-seconds (chain/CDRA), versus owned18.642 /18.479; borrowing
+is not inherently a faster individual payload traversal. Direct selection takes
+3.169 /3.154 summed job-seconds and projection verification3.461 /3.354.
+Those are potentially parallel per-job SUMS, not a wall-time partition; do not
+sum view-only `validation_*` and its duplicate `projection_validation_*`.
+
+Owned sampling copies3,813,711,420 payload bytes; direct views copy ZERO payload
+bytes, while explicit materialization copies that same3,813,711,420 bytes.
+Whole-session runtime tracked copies are3,853,732,108B owned/bridge versus
+34,274,512B direct (99.1106% fewer). These counters include source preparation
+but are not all memory writes/traffic: topology construction still writes data.
+Median RSS falls69.86% /69.78% and owned live falls72.62% /72.86% for direct
+views. The bridge retains view topology AND owned graphs: its extra live bytes
+are exactly98,908,160 /136,314,944B. Median whole cost is9.04% /10.27% above
+owned, not a faster way to obtain independently owned outputs. Materialization
+selection/RNG/examined-edge counters are INHERITED recipe provenance, not extra
+draws/scans; stage timers/copy/allocation deltas are actual new work.
+
+Four retained views own98,905,088 logical topology bytes. Chain charges
+98,908,160B including its headers; CDRA reserves134,217,728B and charges
+136,314,944B including metadata/headers. Produced16-view logical topology is
+395,620,352B, not all retained simultaneously. Allocations are chain50,952 /
+6,584 /50,968 and CDRA50,969 /6,601 /51,001 (owned/view/bridge).
+Retained genome index bytes fall201,326,592→67,108,864; lifetime-acquired index
+bytes fall603,979,776→67,108,864, because only the source store is needed.
+CDRA owned and view modes each retain20 GiB arena VA and acquire68 GiB over
+all waves; bridge retains36 GiB and acquires132 GiB, plus16 KiB queue VA.
+Acquired geometry is historical, not simultaneous address usage; chain's16 KiB
+reported arena VA is queue-only, not the process VA of malloc-backed storage.
+
+### Review and next frontier
+
+A DIFFERENT non-author/acquirer passes all45 raw records,18 reconstructed TSV
+rows,576 actual artifact identities/byte comparisons,128 fresh tiny Python map
+replays, source/build/program/proof lineage, phase/order/zero-export checks,
+consumer/scientific equality, combined budget/stage/resource equations and all
+six final profiles. Stable report:
+`build/workloads/campaign22/final-audit-attempt1/report.json`.
+SHA256 `0dfaa546cf7e2d8c9869149367becff173f01248acf3ebe988e4a69147055d0f`.
+Three fresh exact Release tests pass (session/view/view integration,6.30s CTest),
+then ONE fresh full-source chain-bridge ID15 verifier passes exact:772,586 nodes,
+772,585 edges,32,674,350 genome entries and1,010,660 mutations (8.721s process).
+Its successful logs/raw/report are in `fresh-checks-attempt2/` below that audit
+directory. The initial reviewer wrapper supplied `ctest` without an absolute
+path to an execv-based launcher and failed127 BEFORE tests ran; preserve that
+invocation separately, resolve the executable and use the exclusive attempt2.
+No benchmark matrix is rerun. All265 older project result files and265 libogi
+benchmark-result files remain unchanged. Successful fresh-check report SHA256:
+`ab0201dbd38372b165774e1729e54ac1e92f15226ce5b46c0fbb67117e2c7eac`.
+Nine baseline worktrees and both larch dependencies remain clean at their
+recorded HEADs; libogi stays clean at `d7f1a37`.
+
+Retain the explicit view feature and unchanged owned default. Next recommend
+one bounded view-aware NATIVE SERIALIZATION campaign: stream canonical native
+protobuf plus provenance directly from a verified typed view, using a planned
+private buffer and no hidden graph materialization. Compare actual output bytes
+and complete sample+export work against owned+export and bridge+export on the
+same IDs/source; keep borrowing lifetime and format limitations explicit.
+This supplies an actual useful consumer and tests whether zero-copy ownership
+survives an I/O boundary. Do not start it here, add a generic adapter framework,
+infer universal chain replacement, or treat the small timing differences as an
+allocator decision. Production/release, shared lock-free CDRA, mutable-view
+Fitch/SPR, dagbin/out-of-core/Bloom, smarter search and source evolution remain
+deferred. A typed view is not source-independent ownership or a larger-than-RAM
+storage solution.

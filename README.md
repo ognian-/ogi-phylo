@@ -650,7 +650,11 @@ These are planned address spans, not RSS or process-wide VA measurements.
 `sampling_output_mode` is `owned`, `source_view` or `view_materialized` when a
 new view/consumer mode is requested. Existing per-ID sampling counters describe
 selection; view payload-copy bytes are zero. `materialization_*` reports the
-explicit bridge's emission/transfer/finalization and copied payload. The view
+explicit bridge's emission/transfer/finalization and copied payload. The
+bridge's selection counts, RNG draws, examined-edge count and signature are
+INHERITED recipe provenance, not additional draws/scans during materialization.
+Count that selection work once; stage timers and allocation/copy deltas describe
+actual new work. The view
 and materialization stage retained-byte/allocation/copy deltas share the ONE
 private ledger; they are not separate budgets or stage peaks. `view_*` and
 `materialized_graph_*` distinguish pool geometry; existing per-ID geometry sums
@@ -660,6 +664,13 @@ do not sum the duplicate view-only observations. Consumer/materialization and
 verification times are separately nested per-job work, not disjoint parallel
 wall times. Journals and reusable-slot retirement/failure/cancellation rules
 are unchanged; finish every borrowed consumer/export before the next valid wave.
+
+Campaign22 evaluates all three modes with the same full read-only consumer on
+sixteen enriched20B samples. See [RESULTS.md](RESULTS.md#twenty-second-campaign-immutable-source-backed-sampled-tree-views)
+for proofs, timing ranges and resource tradeoffs. The standalone
+`tools/benchmark_sampling_view.py --help` documents preparation/measurement
+arguments; it binds campaign21's complete canonical proof manifest. View-only
+timing does different ownership/verification work, not identical owned sampling.
 
 ## Fixed-topology tree Fitch reassignment
 

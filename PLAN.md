@@ -166,10 +166,25 @@ choices and explicit materialization against these same sixteen owned samples;
 measure view preparation, validation and materialization separately. Sampling
 payload accounts for 98.96% of remaining tracked copies, so this is a useful
 container/ownership feature before microtuning executor setup. This recommendation
-is being implemented by campaign22 below. See RESULTS.md for costs and proof
+is delivered by campaign22 below. See RESULTS.md for costs and proof
 limitations.
 
-### Active campaign22: immutable source-backed sampled-tree views
+Campaign22 is complete, planned at `f54fa3b`, implemented at `3433f1a` and
+measured from `a3f42f4` (test-only deadline refinement). All275 final-profile
+tests,45 acquisition children,576 artifact proofs and the different final audit
+pass. Same16 enriched20B samples with a complete consumer take12.35 /12.17s as
+borrowed views versus28.44 /27.66s owned (chain/CDRA); ownership/verification
+work differs. Runtime tracked copies fall99.11% and median RSS about70%.
+Explicit materialization remains independent but adds storage/work; owned
+sampling stays the default. Timing outliers and pre-acquisition test refinements
+remain documented in RESULTS.md. Next recommend typed view-aware native
+serialization with actual-byte/equal-export-work comparisons, not a started
+campaign, generic adapter framework or allocator replacement decision.
+
+### Completed campaign22: immutable source-backed sampled-tree views
+
+The following scope was committed before implementation; the bounded test
+deadline refinement below records a verification finding, not native changes.
 
 Start from clean `ff2187cf56b9e305c3179e7a44b4322d29724d3c`, retaining libogi's
 `d7f1a37` scope lifetime repair. Commit this plan before implementation. Root
@@ -253,12 +268,15 @@ Production/release, shared lock-free CDRA, universal chain replacement, mutable
 view algorithms/Fitch/SPR adapters, dagbin/out-of-core/Bloom, smarter search and
 source evolution remain deferred. No new audit system or workflow framework.
 
-Verification refinement: all five non-TSan profiles pass. The expanded native
-session/view fixtures exceed the existing 60-second per-test deadline under
-TSan without emitting a sanitizer report before timeout. Preserve that first
-full run and allow 180 seconds for these two bounded tests only, then rerun the
-complete TSan profile. This changes no native implementation or workload recipe;
-retain the five already-complete profiles and refresh CMake test metadata.
+Verification refinement: all five non-TSan profiles passed. The expanded native
+session/view fixtures exceeded the existing 60-second deadline under TSan,
+without a sanitizer report before timeout; the outer multi-profile driver then
+terminated143 for an unconfirmed reason. Preserve that PARTIAL log and allow
+180 seconds for these two bounded tests only. Refresh all six CMake test
+descriptions and rerun standalone TSan:45/45, view63.05s/session30.05s.
+This changes no native implementation/binary or workload recipe; the five
+already-complete profiles remain valid. RESULTS.md also records the initial
+Release fixture snapshot-order fix and retained reviewer invocation error.
 
 ### Completed campaign21: persistent parallel sampling sessions
 
