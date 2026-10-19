@@ -239,6 +239,104 @@ parallel; the merge owner remains serial. This is a larger typed consumer, not
 a generic graph adapter, shared mutable merger, source evolution or full20B
 dense Fitch. Campaign26 below implements this recommendation.
 
+### Longer-term execution architecture: views, private proposals, late publication
+
+The intended architecture is an immutable generation-pinned DAG/atlas feeding
+bounded reusable private worker slots, followed by deterministic publication:
+
+`frozen source -> sampled/clade view -> private topology + score -> selection -> serial publisher`
+
+Keep fragments/clades as useful computational boundaries. Avoid requiring a
+fully owned graph, ancestral-genome assignment and serialization for every
+proposal. Borrow immutable payload/genomes through explicit typed views, own
+only the mutable topology/workspace required by each job, and materialize or
+reassign selected publications when their consumers require owned state.
+Retain the source/indexes and prepared libogi runtime across many proposals;
+produce independently owned final snapshots periodically, not per rejection.
+
+Already implemented: source-backed sampled views, private stable working trees,
+bounded planned coroutine jobs, persistent frozen-source anchored sessions,
+owned anchored extraction and serial canonical merging, plus direct complete
+working-tree ingestion. Anchored jobs currently own several graph phases;
+complete working-tree direct add is reference-UA only. These are ingredients,
+not an already implemented view-backed anchored scorer or rolling pipeline.
+
+Later compose bounded channels/slot credits and structured task lifetimes so
+independent preparations can progress without unnecessary whole-wave barriers.
+Recycle a slot only after all consumers and deferred destruction finish; retain
+bounded admission, deterministic logical IDs/seeds, cancellation and explicit
+source lifetimes. Keep barriers needed for global-best selection or reproducible
+publication. Coroutines orchestrate dependencies and backpressure, not automatic
+parallelism inside synchronous kernels or permission for shared mutable adds.
+
+Score-only working-tree Fitch is the next building block. Afterwards consider
+reusable candidate evaluation, explicit borrowed anchored working views/direct
+anchored publication, and then a bounded rolling controller. A compact prepared
+change recipe may move read-only discovery onto workers; serial genome interning,
+canonicalization and occurrence accounting remain real work. Existing anchored
+add still scans the outside source per publication. Local fixed-parent scoring
+is not unrestricted global scoring, and cross-boundary SPR needs a wider context.
+Anchored publications remain independent variants of one frozen generation;
+cumulative/overlapping edits require a separate version/conflict design. None of
+this implies concurrent source evolution, lock-free shared merging, universal
+allocator replacement, full20B dense Fitch or production qualification.
+
+### Active campaign27: bounded score-only Fitch on retained working trees
+
+Start from clean `1411b0fcf09180c52b4bb281fd81f5082fa02156`, retaining libogi
+`d7f1a37`. Commit this plan before implementation; finish a useful bounded
+scoring primitive and its evidence, not the whole future pipeline above.
+
+1. Add a concrete synchronous `score_working_tree` API with caller-owned metrics,
+   error and a private scratch budget distinct from the frozen source and working
+   owners. Traverse/validate active stable topology without changing working
+   records, metrics or their budgets. Discover sites from leaf genomes plus the
+   inherited fixed-UA genome, retaining original reference projection. Use tiled
+   bottom-up concrete A/C/G/T unit-cost DP to return exact minimum score and its
+   UA-edge component, with no graph, ancestral-genome assignment, mutation array,
+   snapshot, hidden reassignment or new dependency. Site sets may be smaller than
+   mutation-based reassignment discovery; compare score semantics, not equal
+   discovery work. Weights do not change unit-cost Fitch semantics.
+2. Cover graph/view initialization, zero/multiple moves, reordered IDs and stable
+   tombstones, multifurcations, copied/shared genomes, chain/CDRA, inherited
+   nonreference boundaries, ancestral-only sites, zero sites, huge tile requests,
+   finite work/site caps, arithmetic and budget failures, exact retry and source /
+   working immutability. Compare against snapshot -> existing tree_fitch
+   reassignment/verification, independent tiny Sankoff and exhaustive expectations.
+3. Reuse one prepared sampling executor for four source-backed views, private
+   retained SPR variants and a typed score-only/materialized-control scoring phase.
+   Keep budgets/records stable, preflight before dispatch, all accepted tasks
+   joined and reclaimed before returning, successful sibling results retained and
+   earliest-ID failure deterministic. Controls explicitly snapshot, verify,
+   reassign and verify; direct scoring keeps no output graph. This is independent
+   candidate scoring, not within-tree parallel DP or an evolving search session.
+4. Add a small separate driver with unchanged existing CLI defaults. Bound inputs
+   to tiny/real10k-scale nodes/leaves and node-site work, four logical IDs12..15,
+   sampling seed1979, four accepted random SPR moves each, keyed seed2718 and
+   attempts1000. Report per-phase wall versus summed work, scores/UA scores,
+   complete move transcripts, scratch/work/copies, unique-owner memory and runtime
+   geometry. State timers and retained owners. Explicit proof exports occur after
+   scoring timers; ordinary timed runs produce no graph files.
+5. Root alone owns builds/native acquisition. Disjoint agents implement scorer /
+   native proof tests, executor/kernel/driver/native tests and Python integration /
+   evidence tooling. Run Release/reference, Debug, no-zlib, ASan, fail-fast UBSan
+   and TSan suites with proportionate bounded deadlines; preserve failures and fix
+   causes. A different non-author reviews implementation, measurements and docs.
+6. Freeze final source/program/input and the exact finite resource/proof recipe
+   before acquisition. Intended matrix: direct versus materialized control,
+   chain/CDRA, P1/P4; tiny and retained real10k proofs, then one warmup plus three
+   alternating repetitions/configuration on real10k only (32 timing children).
+   Compare exact scores, UA scores and moves, with actual input/control exports
+   and independent tiny expectations before no-export timing. Keep all observations;
+   no host gate, redraw, speed requirement or growing historical audit. Reuse
+   immediate retained source/variant evidence proportionately. Full20B dense Fitch
+   is neither measured nor required.
+7. Finish PLAN/README/RESULTS, retained observations, independent review and clean
+   scoped commits with terminal native workers/agents. Recommend but do not start
+   the following frontier. Rolling pipelines, arbitrary fragment union, anchored
+   view/direct-working merge composition, source evolution, unbounded optimization,
+   out-of-core formats, allocator replacement and production work remain deferred.
+
 ### Completed campaign26: direct SPR working-tree ingestion into MergeDAG
 
 Campaign26 is complete, planned at `1900424` and implemented/measured at
