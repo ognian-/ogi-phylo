@@ -1,4 +1,5 @@
 #include <ogi_phylo/merge.hpp>
+#include <ogi_phylo/anchored.hpp>
 #include <ogi_phylo/leaf_set.hpp>
 #include "snapshot_keys.hpp"
 #include "snapshot_order.hpp"
@@ -44,6 +45,18 @@ struct add_account {
     // includes rejected calls and cleanup without changing legacy add_ns.
     accumulate(target.add_attempt_ns, clock_ns() - start);
     if (succeeded) accumulate(target.add_successes); else accumulate(target.add_failures);
+  }
+};
+struct anchored_account {
+  merge_metrics& target;
+  uint64_t start{clock_ns()};
+  bool succeeded{};
+  explicit anchored_account(merge_metrics& metrics) noexcept : target{metrics} {
+    accumulate(target.anchored_calls);
+  }
+  ~anchored_account() {
+    accumulate(target.anchored_attempt_ns, clock_ns() - start);
+    if (succeeded) accumulate(target.anchored_successes); else accumulate(target.anchored_failures);
   }
 };
 struct snapshot_account {
@@ -213,11 +226,16 @@ struct merge_impl {
   // Fixed lexical ranks belong to this complete sample universe, not to the
   // source's or interner's arrival-order IDs. No descendant list is flattened.
   buffer<uint64_t> sample_ranks;
+  // One frozen source recipe. No per-fragment source-sized map is allocated.
+  const anchored_source* bound_source{};
+  bool capturing_source{};
+  buffer<uint64_t> source_nodes, source_edges;
   hash_index text_index, leaf_index, partition_index, genome_index, sample_index, node_index, edge_index;
   uint64_t universe{none};
 
   explicit merge_impl(const load_options& requested)
       : memory{*requested.memory}, options{requested}, reference{memory}, sample_ranks{memory},
+        source_nodes{memory}, source_edges{memory},
         text_index{memory}, leaf_index{memory}, partition_index{memory},
         genome_index{memory}, sample_index{memory}, node_index{memory}, edge_index{memory} {
     text_index.memory = leaf_index.memory = partition_index.memory = genome_index.memory =
@@ -431,7 +449,7 @@ struct merge_impl {
     return nodes.push(value, id, err) && node_index.insert(hash, id, err);
   }
   bool intern_edge(uint64_t parent, uint64_t child, float weight,
-                   bool& duplicate, error& err) noexcept {
+                   bool& duplicate, error& err, uint64_t* canonical = nullptr) noexcept {
     if (parent == child) return fail(err, errc::unsupported, child, "canonicalization collapses a degenerate unary edge");
     auto hash = hashed(mix(mix(0xc8b72391ULL, parent), child));
     auto found = edge_index.find(hash, [&](uint64_t candidate) {
@@ -442,11 +460,14 @@ struct merge_impl {
       auto& old = edges[found];
       if (weight < old.weight) old.weight = weight;
       ++old.source_count;
+      if (canonical) *canonical = found;
       return true;
     }
     if (edges.size() >= options.max_edges) return fail(err, errc::resource_limit, 0, "merge edge limit exceeded");
     uint64_t id{};
-    return edges.push({parent, child, weight, 1}, id, err) && edge_index.insert(hash, id, err);
+    if (!edges.push({parent, child, weight, 1}, id, err) || !edge_index.insert(hash, id, err)) return false;
+    if (canonical) *canonical = id;
+    return true;
   }
   bool acyclic(error& err) const noexcept {
     // Proper clades strictly decrease their leaf universe along an edge and
@@ -529,6 +550,8 @@ merge_dag::~merge_dag() {
 bool merge_dag::initialize(const load_options& options, error& err) noexcept {
   if (impl_ || !options.memory || !options.workers || !options.max_nodes)
     return fail(err, errc::invalid_graph, 0, "invalid merge initialization");
+  if (options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count)
+    return fail(err, errc::unsupported, 0, "merge initialization requires an ordinary reference UA");
   memory_ = options.memory;
   auto* allocation = memory_->allocate(sizeof(merge_impl), err);
   if (!allocation) return false;
@@ -557,6 +580,15 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   add_timer setup{metrics.add_setup_ns};
   if (!g.finalized || !g.nodes.size() || g.root >= g.nodes.size() || !g.reference_sequence.size)
     return fail(err, errc::invalid_graph, 0, "merge requires a finalized complete graph");
+  if (g.nodes[g.root].genome.id || g.nodes[g.root].genome.count) {
+    // Mutation projection historically ignores stale/invalid source caches.
+    // Recognize a real fixed-boundary UA only when its nonempty handle is
+    // valid in this store; the allocation-free probe neither imports state
+    // nor publishes its diagnostic error for an ignored invalid cache.
+    genome_difference_cursor probe{}; error ignored{};
+    if (g.genome_storage.begin_difference(g.nodes[g.root].genome, g.nodes[g.root].genome, probe, ignored))
+      return fail(err, errc::unsupported, g.root, "ordinary merge input requires a reference UA; use anchored ingestion for fixed boundaries");
+  }
   for (uint64_t i = 0; i < g.edges.size(); ++i) if (!finite_weight(g.edges[i].weight))
     return fail(err, errc::invalid_graph, i, "merge requires finite edge weights");
   if (metrics.graphs_added) {
@@ -724,11 +756,17 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   if (m.universe != none && m.universe != root_leaves)
     return fail(err, errc::unsupported, g.root, "complete-DAG merge requires the same sample identity universe; fragment grafting is not implemented");
   m.universe = root_leaves;
+  if (m.capturing_source) {
+    add_timer mapping{metrics.anchored_mapping_ns};
+    for (uint64_t i = 0; i < g.nodes.size(); ++i) m.source_nodes[size_t(i)] = local[size_t(i)].canonical;
+    m.memory.note_copy(g.nodes.size() * sizeof(uint64_t));
+  }
   for (uint64_t i = 0; i < g.edges.size(); ++i) {
     const auto& e = g.edges[i]; bool duplicate{};
     accumulate(metrics.add_edge_intern_attempts);
     if (!m.intern_edge(local[size_t(e.parent)].canonical, local[size_t(e.child)].canonical,
-                       e.weight, duplicate, err)) return false;
+                       e.weight, duplicate, err,
+                       m.capturing_source ? &m.source_edges[size_t(i)] : nullptr)) return false;
     if (duplicate) ++metrics.duplicate_edges;
   }
   edge_interning.finish();
@@ -744,7 +782,8 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   metrics.index_bytes = (m.text_index.slots.capacity() + m.leaf_index.slots.capacity() +
     m.partition_index.slots.capacity() + m.genome_index.slots.capacity() + m.sample_index.slots.capacity() +
     m.node_index.slots.capacity() + m.edge_index.slots.capacity()) * sizeof(hash_index::slot) +
-    m.genome_storage.index_bytes() + m.leaf_storage.index_bytes() + m.sample_ranks.capacity() * sizeof(uint64_t);
+    m.genome_storage.index_bytes() + m.leaf_storage.index_bytes() +
+    (m.sample_ranks.capacity() + m.source_nodes.capacity() + m.source_edges.capacity()) * sizeof(uint64_t);
   metrics.stored_leaf_set_nodes = m.leaf_storage.stored_nodes();
   metrics.stored_leaf_set_bytes = m.leaf_storage.stored_node_bytes();
   metrics.leaf_set_index_bytes = m.leaf_storage.index_bytes();
@@ -778,6 +817,248 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   return true;
 }
 
+bool merge_dag::bind_source(const anchored_source& source, error& err) noexcept {
+  add_timer binding{metrics.anchored_bind_ns};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "anchored binding requires a usable merge owner");
+  auto& m = *impl_;
+  const auto* g = source.source();
+  if (m.bound_source || metrics.graphs_added || !g || !g->finalized) {
+    m.okay = false;
+    return fail(err, errc::invalid_graph, 0, "anchored binding requires one initialized source and an empty merge owner");
+  }
+  if (g->root >= g->nodes.size() || g->nodes[g->root].genome.count) {
+    m.okay = false;
+    return fail(err, errc::unsupported, 0, "anchored complete source requires an ordinary reference UA");
+  }
+  {
+    add_timer mapping{metrics.anchored_mapping_ns};
+    if (g->nodes.size() > __SIZE_MAX__ || g->edges.size() > __SIZE_MAX__) {
+      m.okay = false;
+      return fail(err, errc::overflow, 0, "anchored source map size overflow");
+    }
+    if (!m.source_nodes.resize(size_t(g->nodes.size()), err) ||
+        !m.source_edges.resize(size_t(g->edges.size()), err)) {
+      m.okay = false;
+      return false;
+    }
+    metrics.anchored_map_bytes = (m.source_nodes.capacity() + m.source_edges.capacity()) * sizeof(uint64_t);
+  }
+  m.bound_source = &source;
+  m.capturing_source = true;
+  const auto added = add(*g, err);
+  m.capturing_source = false;
+  return added;
+}
+
+bool merge_dag::prepare_anchor(uint64_t source_node, anchor_handle& result, error& err) const noexcept {
+  if (!usable() || !impl_->bound_source || impl_->capturing_source)
+    return fail(err, errc::invalid_graph, source_node, "anchor preparation requires a bound usable merge owner");
+  anchor_handle prepared{};
+  if (!impl_->bound_source->prepare_anchor(source_node, prepared, err)) return false;
+  prepared.merge_owner_ = impl_;
+  result = prepared;
+  return true;
+}
+
+bool merge_dag::add_anchored(const anchor_handle& anchor, const graph& g, error& err) noexcept {
+  anchored_account account{metrics};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_;
+  m.okay = false;
+  add_timer setup{metrics.anchored_setup_ns};
+  if (!m.bound_source || m.capturing_source || anchor.merge_owner_ != impl_ ||
+      anchor.source_ != m.bound_source || anchor.generation_ != m.bound_source->generation())
+    return fail(err, errc::invalid_graph, 0, "anchored input has a foreign owner or source generation");
+  if (!m.bound_source->validate_anchor(anchor, err)) return false;
+  const auto& source = *m.bound_source->source();
+  if (m.source_nodes.size() != source.nodes.size() || m.source_edges.size() != source.edges.size())
+    return fail(err, errc::invalid_graph, 0, "anchored source mapping changed");
+  if (!g.finalized || g.root != 0 || g.nodes.size() < 2 || g.edges.size() != g.nodes.size() - 1 ||
+      g.nodes.size() > __SIZE_MAX__ || g.edges.size() > __SIZE_MAX__)
+    return fail(err, errc::invalid_graph, 0, "anchored input requires a compact finalized replacement tree with UA node0");
+  const auto parent = m.source_nodes[size_t(anchor.source_parent_)];
+  const auto original = m.source_nodes[size_t(anchor.source_node_)];
+  const auto boundary = parent ? m.genomes[m.nodes[parent].genome].value : genome_handle{};
+  const auto leaf_sets_before = m.leaf_sets.size();
+  buffer<local_node> local{m.memory, true};
+  buffer<uint8_t> name{m.memory, true};
+  buffer<uint64_t> clades{m.memory, true};
+  buffer<leaf_set_handle> operands{m.memory, true};
+  leaf_set_workspace workspace{m.memory};
+  if (!local.resize(size_t(g.nodes.size()), err)) return false;
+  setup.finish();
+  {
+    add_timer validation{metrics.anchored_validation_ns};
+    // A finalized bit is not proof of topology, transition or boundary
+    // semantics. This exact validation has only fragment-sized workspace.
+    auto options = m.options;
+    options.root_boundary = m.bound_source->boundary(anchor);
+    validation_metrics checked{};
+    if (!validate_semantics(g, options, err, &checked)) return false;
+    if (!checked.tree_fast_path || g.nodes[0].outgoing_count != 1)
+      return fail(err, errc::unsupported, 0, "anchored replacement requires one boundary attachment and no alternatives");
+    if (g.reference_sequence.size != m.reference.size())
+      return fail(err, errc::invalid_graph, 0, "anchored reference sequences differ");
+    for (size_t i = 0; i < m.reference.size(); ++i)
+      if (g.strings[g.reference_sequence.offset + i] != m.reference[i])
+        return fail(err, errc::invalid_graph, i, "anchored reference sequences differ");
+    int compared{};
+    if (!m.genome_storage.compare(boundary, g.genome_storage, g.nodes[0].genome, compared, err)) return false;
+    if (compared) return fail(err, errc::invalid_graph, 0, "anchored boundary parent genome changed");
+    uint64_t max_operands{};
+    for (uint64_t i = 1; i < g.nodes.size(); ++i) {
+      const auto count = g.nodes[i].outgoing_count;
+      if (count == 1) return fail(err, errc::unsupported, i, "anchored replacement has a unary real inner node");
+      if (count > max_operands) max_operands = count;
+    }
+    for (uint64_t i = 0; i < g.edges.size(); ++i)
+      if (!finite_weight(g.edges[i].weight))
+        return fail(err, errc::invalid_graph, i, "anchored replacement requires finite edge weights");
+    if (max_operands > __SIZE_MAX__ || !clades.reserve(size_t(max_operands), err) ||
+        !operands.reserve(size_t(max_operands), err) ||
+        (max_operands > 1 && !workspace.reserve(size_t(max_operands), err))) return false;
+  }
+  {
+    add_timer ingestion{metrics.anchored_local_ns};
+    local[0].canonical = parent;
+    for (uint64_t order = 1; order < g.topological.size(); ++order) {
+      const auto id = g.topological[order]; const auto& n = g.nodes[id];
+      const auto& e = g.edges[g.incoming[n.incoming_begin]];
+      const auto seed = e.parent ? m.genomes[local[size_t(e.parent)].genome].value : boundary;
+      genome_handle owned{};
+      accumulate(metrics.anchored_local_nodes);
+      if (!m.apply_source_edge(g, e, seed, owned, metrics.anchored_projection_work, err) ||
+          !m.intern_genome(owned, local[size_t(id)].genome, err)) return false;
+      if (n.kind != node_kind::leaf) continue;
+      const auto text = n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+      if (!text.size || text.size > __SIZE_MAX__)
+        return fail(err, errc::invalid_graph, id, "anchored leaves require explicit source sample identities");
+      name.clear();
+      if (!name.resize(size_t(text.size), err)) return false;
+      uint64_t hash = 14695981039346656037ULL;
+      for (size_t j = 0; j < name.size(); ++j) {
+        name[j] = g.strings[text.offset + j]; hash = (hash ^ name[j]) * 1099511628211ULL;
+      }
+      auto& value = local[size_t(id)];
+      value.sample = m.text_index.find(m.hashed(hash), [&](uint64_t candidate) {
+        return m.text_equal(candidate, name.data(), name.size());
+      });
+      if (value.sample == none)
+        return fail(err, errc::invalid_graph, id, "anchored replacement introduces a sample identity");
+      const auto sample_hash = m.hashed(mix(0x6437caabULL, value.sample));
+      const auto record = m.sample_index.find(sample_hash, [&](uint64_t candidate) {
+        return m.samples[candidate].sample == value.sample;
+      });
+      if (record == none || m.samples[record].genome != value.genome || m.samples[record].canonical == none)
+        return fail(err, errc::invalid_graph, id, "anchored sample identity has a changed genome");
+      value.canonical = m.samples[record].canonical;
+      value.leaves = m.nodes[value.canonical].leaves;
+    }
+    for (uint64_t order = g.topological.size(); order-- > 1;) {
+      const auto id = g.topological[order]; const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
+      if (n.kind == node_kind::leaf) {
+        ++m.nodes[value.canonical].source_count; ++metrics.duplicate_nodes;
+        continue;
+      }
+      clades.clear(); operands.clear();
+      for (uint64_t k = 0; k < n.outgoing_count; ++k) {
+        accumulate(metrics.anchored_clade_edges);
+        const auto& e = g.edges[g.outgoing[n.outgoing_begin + k]];
+        const auto leaves = local[size_t(e.child)].leaves;
+        if (!clades.push(leaves, err) || !operands.push(m.leaf_sets[leaves], err)) return false;
+      }
+      leaf_set_handle combined{}; bool overlap{};
+      if (!m.leaf_storage.unite_many(operands.data(), operands.size(), workspace, combined, overlap, err)) return false;
+      if (overlap) return fail(err, errc::invalid_graph, id, "anchored child clades overlap in sample identities");
+      uint64_t partition{};
+      if (!m.intern_leaf_set(combined, value.leaves, err)) return false;
+      heap_sort(clades.data(), clades.size(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
+      if (!m.intern_sequence(m.partitions, m.partition_index, clades.data(), clades.size(), partition, err)) return false;
+      bool duplicate{};
+      const merge_node record{.genome = value.genome, .partition = partition, .sample = none,
+                              .leaves = value.leaves, .kind = n.kind, .source_count = 1};
+      if (!m.intern_node(record, value.canonical, duplicate, err)) return false;
+      if (duplicate) ++metrics.duplicate_nodes;
+    }
+    const auto root = g.edges[g.outgoing[g.nodes[0].outgoing_begin]].child;
+    if (local[size_t(root)].leaves != m.nodes[original].leaves)
+      return fail(err, errc::invalid_graph, root, "anchored replacement does not contain the exact source-clade samples");
+    // Every new real-parent edge strictly decreases descendant cardinality.
+    // Existing valid canonical edges never increase it, so these edges cannot
+    // introduce a cycle. Equal-universe unary histories are outside this API.
+    for (uint64_t i = 0; i < g.edges.size(); ++i) {
+      const auto& e = g.edges[i];
+      const auto p = local[size_t(e.parent)].canonical, c = local[size_t(e.child)].canonical;
+      if (p && m.leaf_sets[m.nodes[p].leaves].count <= m.leaf_sets[m.nodes[c].leaves].count)
+        return fail(err, errc::unsupported, i, "anchored attachment must strictly decrease the sample set");
+      bool duplicate{};
+      accumulate(metrics.anchored_local_edges);
+      if (!m.intern_edge(p, c, e.weight, duplicate, err)) return false;
+      if (duplicate) ++metrics.duplicate_edges;
+    }
+  }
+  {
+    add_timer counts{metrics.anchored_count_ns};
+    // This scan is deliberately eager. It preserves public stable references
+    // and exact occurrence fields without allocating a whole replacement tree.
+    for (uint64_t i = 0; i < source.nodes.size(); ++i) {
+      accumulate(metrics.anchored_outside_node_scans);
+      const auto rank = m.bound_source->preorder_rank(i);
+      if (rank >= anchor.preorder_begin_ && rank < anchor.preorder_end_) continue;
+      ++m.nodes[m.source_nodes[size_t(i)]].source_count;
+      accumulate(metrics.anchored_outside_nodes);
+      if (i != source.root) ++metrics.duplicate_nodes;
+    }
+    for (uint64_t i = 0; i < source.edges.size(); ++i) {
+      accumulate(metrics.anchored_outside_edge_scans);
+      const auto rank = m.bound_source->preorder_rank(source.edges[i].child);
+      if (rank >= anchor.preorder_begin_ && rank < anchor.preorder_end_) continue;
+      ++m.edges[m.source_edges[size_t(i)]].source_count;
+      accumulate(metrics.anchored_outside_edges); ++metrics.duplicate_edges;
+    }
+  }
+  {
+    add_timer statistics{metrics.anchored_statistics_ns};
+    const auto removed = anchor.preorder_end_ - anchor.preorder_begin_;
+    uint64_t logical_nodes{}, logical_edges{};
+    if (!checked_add(source.nodes.size() - removed, g.nodes.size() - 1, logical_nodes) ||
+        !checked_add(source.edges.size() - removed, g.edges.size(), logical_edges))
+      return fail(err, errc::overflow, 0, "anchored equivalent-input size overflow");
+    ++metrics.graphs_added;
+    accumulate(metrics.source_nodes, logical_nodes); accumulate(metrics.source_edges, logical_edges);
+    accumulate(metrics.anchored_logical_nodes, logical_nodes); accumulate(metrics.anchored_logical_edges, logical_edges);
+    metrics.unique_strings = m.texts.size(); metrics.unique_genomes = m.genomes.size();
+    metrics.unique_leaf_sets = m.leaf_sets.size(); metrics.unique_partitions = m.partitions.size();
+    metrics.index_bytes = (m.text_index.slots.capacity() + m.leaf_index.slots.capacity() +
+      m.partition_index.slots.capacity() + m.genome_index.slots.capacity() + m.sample_index.slots.capacity() +
+      m.node_index.slots.capacity() + m.edge_index.slots.capacity()) * sizeof(hash_index::slot) +
+      m.genome_storage.index_bytes() + m.leaf_storage.index_bytes() +
+      (m.sample_ranks.capacity() + m.source_nodes.capacity() + m.source_edges.capacity()) * sizeof(uint64_t);
+    metrics.stored_leaf_set_nodes = m.leaf_storage.stored_nodes();
+    metrics.stored_leaf_set_bytes = m.leaf_storage.stored_node_bytes();
+    metrics.leaf_set_index_bytes = m.leaf_storage.index_bytes();
+    for (uint64_t i = leaf_sets_before; i < m.leaf_sets.size(); ++i) {
+      accumulate(metrics.anchored_statistics_leaf_sets);
+      if (!checked_add(metrics.logical_leaf_memberships, m.leaf_sets[i].count, metrics.logical_leaf_memberships))
+        return fail(err, errc::overflow, i, "logical leaf membership count overflow");
+    }
+    const auto& work = m.leaf_storage.metrics();
+    metrics.leaf_union_calls = work.union_calls; metrics.leaf_union_visits = work.union_node_visits;
+    metrics.leaf_multiway_calls = work.multiway_calls; metrics.leaf_multiway_operands = work.multiway_operands;
+    metrics.leaf_multiway_node_visits = work.multiway_node_visits; metrics.leaf_multiway_new_branches = work.multiway_new_branches;
+    metrics.leaf_multiway_workspace_bytes = work.multiway_workspace_bytes; metrics.leaf_sharing_hits = m.leaf_storage.sharing_hits();
+    metrics.leaf_comparison_visits = work.comparison_node_visits; metrics.leaf_comparison_shared_skips = work.comparison_shared_skips;
+    metrics.leaf_members_enumerated = work.cursor_members;
+    metrics.stored_genome_nodes = m.genome_storage.stored_nodes(); metrics.stored_genome_entries = m.genome_storage.stored_entries();
+    metrics.sharing_hits = m.genome_storage.sharing_hits();
+    metrics.planned_bytes = m.pool.metrics.planned_bytes; metrics.reserved_bytes = m.pool.metrics.reserved_bytes;
+    metrics.metadata_bytes = m.pool.metrics.metadata_bytes; metrics.virtual_bytes = m.pool.metrics.virtual_bytes;
+  }
+  m.okay = true;
+  account.succeeded = true;
+  return true;
+}
+
 bool merge_dag::snapshot(graph& result, const load_options& options, error& err) const noexcept {
   accumulate(metrics.snapshot_calls);
   auto invalid = [&](const char* message) {
@@ -787,6 +1068,10 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     return invalid("snapshot requires a nonempty usable merge owner");
   if (result.memory || result.finalized || result.nodes.size())
     return invalid("snapshot destination must be a fresh graph");
+  if (options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count) {
+    accumulate(metrics.snapshot_failures);
+    return fail(err, errc::unsupported, 0, "merge snapshots require an ordinary reference UA");
+  }
   auto& m = *impl_;
   snapshot_account account{metrics, m.leaf_storage, result};
   buffer<uint64_t> order{*options.memory, true}, remap{*options.memory, true};

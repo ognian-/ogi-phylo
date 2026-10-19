@@ -4,6 +4,9 @@
 
 namespace ogi_phylo {
 
+class anchored_source;
+class anchor_handle;
+
 inline constexpr uint64_t merge_no_id = __UINT64_MAX__;
 
 // IDs index this merge owner, not an imported graph or a transient snapshot.
@@ -102,6 +105,19 @@ struct merge_metrics {
   uint64_t snapshot_output_genome_branches{}, snapshot_output_genome_branch_bytes{}, snapshot_output_genome_index_bytes{};
   uint64_t snapshot_mutation_count_edges{}, snapshot_mutation_write_edges{}, snapshot_mutation_count{}, snapshot_mutation_write{};
   genome_work snapshot_key_work{}, snapshot_order_work{}, snapshot_mutation_count_work{}, snapshot_mutation_write_work{};
+  // Anchored additions reconstruct only the replacement, but this first
+  // contract eagerly propagates unchanged occurrence counts with a serial
+  // O(source nodes + source edges) map scan. Scan counters include excluded
+  // source-clade records; outside counters count actual inherited increments.
+  // Local nodes exclude synthetic UA; local edges include its attachment.
+  // Logical counts describe the equivalent complete input, not local visits.
+  uint64_t anchored_calls{}, anchored_successes{}, anchored_failures{}, anchored_attempt_ns{};
+  uint64_t anchored_bind_ns{}, anchored_mapping_ns{}, anchored_map_bytes{};
+  uint64_t anchored_setup_ns{}, anchored_validation_ns{}, anchored_local_ns{}, anchored_count_ns{}, anchored_statistics_ns{};
+  uint64_t anchored_local_nodes{}, anchored_local_edges{}, anchored_clade_edges{};
+  uint64_t anchored_outside_node_scans{}, anchored_outside_edge_scans{}, anchored_outside_nodes{}, anchored_outside_edges{};
+  uint64_t anchored_logical_nodes{}, anchored_logical_edges{}, anchored_statistics_leaf_sets{};
+  merge_add_projection_work anchored_projection_work{};
 };
 
 struct merge_impl;
@@ -114,12 +130,32 @@ class merge_dag {
   ~merge_dag();
   merge_dag(const merge_dag&) = delete;
   merge_dag& operator=(const merge_dag&) = delete;
+  // This owner always uses an ordinary reference UA; root_boundary options
+  // are unsupported here and for snapshots. Anchored input has its own API.
   bool initialize(const load_options&, error&) noexcept;
-  // Complete semantically valid inputs only. References must match byte for
-  // byte, and one sample identity must have one genome. An unsuccessful add
-  // poisons the owner: destruction is safe, further additions/snapshots fail.
+  // Complete semantically valid reference-UA inputs only. References must
+  // match byte for byte, and one sample identity must have one genome.
+  // Genomes are projected from edge records; invalid cached handles are
+  // ignored. A valid nonempty cached UA is rejected as a fixed boundary:
+  // handles cannot distinguish a deliberately substituted valid UA cache.
+  // An unsuccessful add poisons: destruction is safe, further additions/snapshots fail.
   // This deliberately simple failure contract avoids publishing partial work.
   bool add(const graph&, error&) noexcept;
+  // Bind one immutable complete source generation to an empty initialized
+  // owner, ingesting it once and retaining runtime-to-canonical maps. Atlas,
+  // source and their budgets outlive this owner and its handles. Mapping time
+  // is a subset of bind time, which includes the initial ordinary add.
+  bool bind_source(const anchored_source&, error&) noexcept;
+  // Preparation is read-only and does not poison on failure. Handles bind the
+  // source generation, exact complete clade, attachment and destination owner.
+  bool prepare_anchor(uint64_t source_node, anchor_handle&, error&) const noexcept;
+  // Adds the independent complete variant source[anchor := replacement].
+  // Replacement node0 is synthetic UA fixed to the original source parent's
+  // genome; its sole clade0 edge attaches the real root. Real inner nodes have
+  // at least two children. Samples/leaf genomes and outside states stay fixed.
+  // Repeated, nested and disjoint anchors refer to the same frozen generation.
+  // Failed additions poison; unchanged outside occurrence counts are eager.
+  bool add_anchored(const anchor_handle&, const graph& replacement, error&) noexcept;
   // Canonical structural ordering is independent of input IDs and add order.
   // Equal-weight ties retain the first stored float, including its zero sign,
   // matching larch2. Repeated snapshots of a fixed owner are deterministic.

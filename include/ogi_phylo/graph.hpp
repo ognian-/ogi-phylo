@@ -4,6 +4,14 @@
 
 namespace ogi_phylo {
 
+// Explicit borrowed context for a synthetic boundary UA. Sparse states retain
+// the graph's ORIGINAL reference coordinates. The store outlives this call;
+// finalization imports an independently owned root into the destination.
+struct root_genome_boundary {
+  const genome_store* storage{};
+  genome_handle genome{};
+};
+
 struct load_options {
   memory_budget* memory{};
   storage_backend storage{storage_backend::chain};
@@ -13,6 +21,9 @@ struct load_options {
   uint64_t max_record_bytes{uint64_t{64} << 20};
   uint64_t max_nodes{100000000};
   uint64_t max_edges{400000000};
+  // Null preserves the ordinary reference-UA contract. A nonnull store fixes
+  // UA to this exact genome, including when its handle is empty.
+  root_genome_boundary root_boundary{};
 };
 struct text_ref { uint64_t offset{}; uint64_t size{}; };
 enum class node_kind : uint8_t { ua, inner, leaf };

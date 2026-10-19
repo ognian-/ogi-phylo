@@ -9,8 +9,9 @@ class shared_genome_transfer;
 // every node directly through one successful destination-bound transfer batch.
 // Numeric validity is checked here; provenance follows that controlled path.
 // Common structural validation is identical to public finalization, but known
-// output-owned genomes are checked rather than reconstructed. No session or
-// source pointer survives the call. Failure leaves an unpublished destination
+// output-owned genomes are checked rather than reconstructed. The root must
+// exactly match options.root_boundary, or reference when no seed is supplied.
+// No session or source pointer survives the call. Failure leaves an unpublished destination
 // to destroy before retrying, not a poisoned merge owner.
 // The optional outlet reports attempted seed checks only, excluding structure.
 bool finalize_shared_snapshot(graph&, const load_options&, const shared_genome_transfer&,

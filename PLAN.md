@@ -174,6 +174,33 @@ new allocation/counting framework. Keep all older evidence and dependencies.
    retained backing/VA, CPU/RSS/copies and no-improvement honestly. A different
    non-author/acquirer reviews implementation, evidence and final documentation.
 
+Pre-acquisition recipe (2026-10-19): the successful CDRA/P4 exploratory run
+selected source runtime roots **2770,4163,6936,8212**, with respectively
+465/256/380/334 leaves, 648/344/507/426 fragment nodes (including boundary UA),
+and 981/426/725/503 normalization sites. Freeze these four explicit roots in
+that order, generation1, keyed seed1979, at most64 proposals/job, tile16,
+1,000,000 active-site and 1,000,000,000 one-pass node-site caps. Each of the four
+graphs/job has a128 MiB quota; the retained merger has2 GiB; aggregate admission
+is8 GiB and process address space128 GiB. Loading uses one worker; independent
+jobs use1/4. Only chain/CDRA shared genomes enter the timing matrix (one warmup
+per configuration, three alternating repetitions). The scout is retained under
+`build/workloads/campaign17/logs/scout-20b-cdra-p4-attempt1.*`, not timing evidence.
+All four scout normalizations tie their original score and no candidate wins;
+this is not a reason to change the frozen workload or force publication.
+
+Before timing, the independent native verifier checks actual local source
+closure/maps, fixed boundaries, normalization and candidate Sankoff optima,
+canonical mutations and parent-only SPR replay in all four configurations.
+Retain/check the full source inventory once. Tiny tests prove actual anchored
+publication against full variants with repeated/nested/disjoint attachments.
+The bounded real10k control constructs an equivalent full variant for EVERY
+selected local result, even ties, checking exact fixed-exterior reconstruction
+and score decomposition; its actual merged output is compared with larch2
+using only strictly published variants. If it publishes none, that comparison
+proves unchanged-source behavior, not real10k incremental-publication coverage.
+Full20B proof scope is local science plus the runtime's full final-DAG semantic
+validation, not an independent full20B larch2 merge equivalence claim.
+
 Root owns atlas/extraction, batch/CLI integration, coordination and final docs;
 disjoint subagents own fixed-boundary primitives, anchored merger and independent
 oracles/tests. Commit this plan before code, then finish the ENTIRE campaign,

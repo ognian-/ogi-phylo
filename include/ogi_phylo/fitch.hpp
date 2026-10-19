@@ -6,7 +6,8 @@
 namespace ogi_phylo {
 
 // Concrete unit-cost A/C/G/T, with the existing reference projection. UA is
-// fixed to reference; its outgoing changes are INCLUDED in score. Parent wins
+// fixed to reference by default, or the explicit initialization boundary;
+// its outgoing changes are INCLUDED in score. Parent wins
 // only inside the unconstrained subtree-optimum mask, else A<C<G<T wins.
 struct fitch_options {
   // Effective width is min(requested, discovered sites); huge requests on
@@ -35,11 +36,14 @@ struct fitch_validation_metrics {
 };
 
 // Borrows an exactly validated frozen TREE; source and owner outlive calls.
-// Initialization is serial and may use the source budget. Queries require a
-// different private budget; outputs/observations are caller-owned. No source
+// Initialization checks an optional load_options boundary once; queries derive
+// it from the frozen source UA, not the borrowed seed. Initialization is serial
+// and may use the source budget. Queries require a different private budget;
+// outputs/observations are caller-owned. No source
 // query writes, persistent full ancestry matrix or shared query counters.
 class tree_fitch {
   const graph* source_{};
+  bool fixed_boundary_{};
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }

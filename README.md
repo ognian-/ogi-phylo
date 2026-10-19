@@ -9,6 +9,8 @@ Fixed-topology tree Fitch adds bounded ancestral reassignment and exact unit-cos
 scoring, with planned parallel independent-tree jobs.
 Bounded scored-SPR rounds and sessions compose private candidate evaluation,
 strict selection, evolving incumbents and serial merge-back.
+Anchored-clade jobs extract complete local clades, score them with a fixed
+boundary parent and merge independent variants of the same frozen source.
 The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
@@ -43,8 +45,9 @@ whole with four workers on chain/CDRA, versus 82.73 / 81.75 s with one worker.
 Four workers cost 23–25% more CPU. All 12 random real proposals are worse; tiny
 independent cases prove two actual promotions. See
 [the session results](RESULTS.md#sixteenth-campaign-bounded-evolving-incumbent-scored-spr-sessions)
-for exact proofs, reservations and limitations. Anchored fragments and further
-validation/merge parallelism remain planned. Private merge-index diagnostics are useful, not a
+for exact proofs, reservations and limitations. Bounded anchored fragments are
+described below; further validation/merge parallelism remains planned.
+Private merge-index diagnostics are useful, not a
 prerequisite. Runtime utilities stay libogi-first; mature general additions move
 upstream. UShER loading remains serial.
 
@@ -258,7 +261,14 @@ The reference tool checks reference/sample compatibility around its actual
 larch2 merge implementation. It does not silently rename conflicting samples
 to their sequences. larch2's canonicalization can itself produce invalid unary
 self-edges/cycles; that behavior is not treated as a valid-output oracle.
-Fragment/forest union and degenerate unary-history normalization are not implemented.
+Unbound fragment/forest union and degenerate unary-history normalization are not
+implemented; complete-clade replacements use the anchored API below.
+
+Ordinary `add` projects genomes from mutation records and ignores cached node
+genomes, including invalid or stale cached UA handles. A valid nonempty cached
+UA is rejected: fixed-boundary fragments must use `add_anchored`. This guard
+also rejects a deliberately substituted valid nonempty UA cache. Ordinary merger
+initialization and snapshots reject explicit `root_boundary` options.
 
 An unsuccessful `add` poisons the merge owner: destruction is safe, but later
 additions/snapshots fail. There is no rollback promise. A snapshot requires a
@@ -532,7 +542,9 @@ before fresh-output retry. There is no public finalization bypass.
 
 Scoring is concrete A/C/G/T unit edge changes, not stored edge weights or full
 ambiguity semantics. Reference projection matches reconstruction: A/C/G/T in
-either case, all other bytes to A. UA stays fixed to reference. Its outgoing
+either case, all other bytes to A. UA stays fixed to reference by default;
+the explicit anchored-boundary API below fixes it to the source parent's
+genome instead. Its outgoing
 edge changes ARE INCLUDED in total score and also reported separately. For a
 hard multifurcation, subtree-optimum masks contain bases supported by the most
 child optimum masks; local cost is degree minus maximum support. A binary fold
@@ -753,6 +765,139 @@ These are scientific projections, not archival metadata roundtrips. See the
 [completed campaign16 plan](PLAN.md#completed-campaign16-bounded-evolving-incumbent-scored-spr-sessions)
 for the bounded scope, independent proof requirements and evaluation recipe.
 
+## Bounded anchored-clade jobs
+
+```sh
+mkdir -p build/anchor-run
+build/ogi-phylo --format native --storage chain --genomes shared --workers 1 \
+  --anchored-spr --anchor-jobs 4 --anchor-workers 4 \
+  --anchor-min-leaves 256 --anchor-max-leaves 1024 \
+  --memory-bytes 8589934592 --anchor-job-bytes 134217728 \
+  --anchor-merge-bytes 2147483648 \
+  --anchor-save-prefix build/anchor-run/proof input.native.pb
+```
+
+This separate single-input mode requires an eligible TREE: one UA child,
+one parent per real node, no unary inner nodes, finite weights and unique
+nonempty explicit primary sample names. UShER uses its normal reference and
+serial importer. `--workers` controls native decoding; `--anchor-workers`
+controls independent local jobs. Use worker counts 1 and 4 with the same four
+jobs to compare serial and parallel execution; both retain the same four
+private graphs per job. This mode does not run global Fitch on the full source.
+
+Without `--anchor-node`, selection scans source runtime IDs in ascending order
+for disjoint complete clades in the requested leaf range (defaults 256..1024).
+Repeat `--anchor-node N` to name explicit roots, including repeated or nested
+clades. These are runtime indices, not archival `source_id` values. Available
+selected entries cycle when fewer roots than jobs are supplied or found;
+absence of an eligible automatic clade is an error. Job and worker bounds are
+1..64, with defaults four jobs and one worker. `--anchor-generation` defaults
+to 1, `--anchor-seed` to 1979 and `--anchor-attempts` to 64. Each logical job
+uses `scored_spr_seed(campaign_seed, logical_id)`, independent of scheduling.
+
+The [anchored API](include/ogi_phylo/anchored.hpp) provides an immutable
+`anchored_source` atlas, generation-bound `anchor_handle` values, exact
+extraction/verification and `anchored_batch`. Atlas initialization validates
+the complete source and builds one source-sized DFS/rank plan. Subsequent
+extraction uses a complete contiguous clade interval and fragment-sized
+scratch. Node 0 is a synthetic boundary UA; the remaining nodes follow the
+source clade's DFS order. Real payloads, exact leaf genomes, original reference
+coordinates and source edge weights are retained. The original incoming edge
+becomes the sole UA-to-fragment-root edge. Stale Newick is cleared.
+
+An anchor binds the atlas, source generation, clade root, original parent,
+incoming edge and exact interval. For merge-back, initialize an empty
+[merge owner](include/ogi_phylo/merge.hpp), call `bind_source(atlas)` once,
+then obtain its handles with `merge_dag::prepare_anchor`. Binding ingests the
+complete source once and retains its runtime-to-canonical maps. Handles made
+directly by the atlas support extraction and verification but cannot be
+committed to a merger. Foreign, stale or differently bound handles fail.
+The immutable source, atlas and their budgets outlive the bound merger,
+handles and active jobs. Extracted graphs own their data independently;
+their budgets must outlive them, including any later proof consumers.
+
+The explicit `load_options::root_boundary` pairs a borrowed genome store with
+a store-owned handle. Null keeps the existing reference-UA behavior. A nonnull
+store fixes UA to that exact genome, including an empty genome; finalization
+imports its own copy. Seed handles, positions and canonical states are checked
+against the ORIGINAL reference. Fitch and working-tree initialization check
+the supplied seed once and derive later query seeds from their frozen source
+or base. Caller query options cannot change that boundary. No reference
+rebasing occurs: sparse absence and emitted `mutation.reference` still use the
+original projected reference base.
+
+Local Fitch includes the incoming boundary edge in its score and separately
+reports its changes. Its active sites are the union of source mutation sites
+and sparse boundary sites, including states inherited throughout the fragment
+with no edge mutations. Leaves and the synthetic parent's genome stay fixed;
+the real fragment root and other ancestors may change. The result is a local
+optimum for that topology with the exterior parent fixed. It is not an
+unrestricted global-Fitch score comparison. `--anchor-tile-sites` defaults to
+16; `--anchor-max-active-sites` and `--anchor-max-node-site-work` default to
+1,000,000 and 1,000,000,000. The latter bounds one-pass node×site work,
+including the synthetic UA; reassignment performs two DP passes. Tiling bounds
+scratch, not CPU work.
+
+Each job owns four distinct graph budgets: extracted fragment, normalized
+fragment, pre-Fitch SPR snapshot and reassigned candidate. It exactly verifies
+extraction, normalizes and verifies locally, then evaluates one accepted SPR
+move within its bounded proposal stream and verifies the candidate. The
+normalized result wins score ties; a candidate replaces it only with a lower
+score. Publication requires the selected score to be strictly below the
+ORIGINAL fragment's endpoint score, including its incoming edge. Exhausted
+SPR proposals can still leave an improved normalization. Equal or worse
+results add nothing. Any job failure or cancellation prevents controller
+merge publication; independently successful outputs remain owned. Cancellation
+is between synchronous phases, and all accepted tasks are joined before
+stopping the pool or releasing planned frame/control roots.
+
+`add_anchored(handle, replacement)` adds the independent complete variant
+`source[anchor := replacement]` of the SAME frozen generation. Multiple,
+repeated, nested or disjoint anchors do not accumulate edits into an evolving
+source. Every variant retains the original outside genomes, topology and
+weights, the exact anchored leaf subset and the original parent attachment.
+The fragment root may change. Owner sample ranks and unchanged descendant
+sets preserve outside ancestor identities. These additions have the same
+canonical DAG and occurrence-count meaning as ordinary ingestion of each
+equivalent complete variant. Calls are serial. Failed additions poison the
+owner; destruction is safe, but further additions/snapshots fail without a
+rollback or retry promise. Read-only anchor preparation does not poison it.
+
+The first implementation eagerly scans all source nodes and edges for EVERY
+anchored addition to increment unchanged outside occurrences exactly. Genome
+projection and candidate storage are local; outside counting costs
+O(source nodes + source edges) per added variant. Reports distinguish local
+visits, complete scans, actual outside increments and equivalent complete-input
+counts. Source/atlas preparation and binding, private job work, serial local
+merge/counting, one final full snapshot/validation and whole time are separate
+observations. Per-job duration sums are work, not disjoint wall-time phases.
+This is bounded local evaluation with explicit serial costs, not an evolving
+generation optimizer or parallel mutation of a merger.
+
+Planned libogi pool/frame-domain/task-scope resources and all four private
+LIMITS per job participate in admission. `--anchor-job-bytes` caps EACH graph
+budget, default 128 MiB; four jobs reserve sixteen such quotas even at one
+worker. `--anchor-merge-bytes` reserves a separate fixed merge quota, default
+2 GiB. Unique source/atlas/controller CURRENT charges count once. The API
+caller reserves any external merge quota separately; the CLI does so before
+dispatch. Actual retained live bytes, conservative sums of independent peaks,
+and acquired graph/working/runtime backing are distinct. Released working
+arenas and executor resources are acquired history, not retained storage.
+CDRA reserves 4 GiB per graph or working pool regardless of its current owned
+charge; aggregate admission is neither an RSS nor a process-address-space cap.
+
+With `--anchor-save-prefix PATH`, exclusive exports include
+`PATH.job-ID.fragment.pb`, `.normalized.pb`, `.anchor.map`, and, when scored,
+`.snapshot.pb`, `.fitch.pb` and `.spr.tsv`; `PATH.jobs.tsv` records selections
+and `PATH.merged.pb` contains the final complete DAG. Native protobuf does not
+encode a nonreference UA genome. Reloading a local fragment therefore requires
+its external source/anchor boundary context: pass that seed through loading
+and `finalize_graph`, then use it for standalone exact validation. A fragment
+protobuf alone is insufficient. Maps retain runtime provenance; SPR snapshots
+use working IDs, not archival source IDs. Exports remain scientific projections
+and may leave a new partial file on failure. Requested exports are included in
+complete CLI time; timed recipes can omit them.
+
 ## Exploratory tree SPR
 
 ```sh
@@ -802,7 +947,8 @@ node/edge pages or promise allocation-free edits. Record addresses stay stable.
 
 All pre-existing working-node genomes stay fixed, including earlier grafts.
 A new graft inherits the destination parent's genome at creation; regrafting
-above the root therefore uses the UA's reference state. Changed edges are
+above the root therefore uses the UA's state (reference by default, or the
+explicit fixed boundary in anchored use). Changed edges are
 replaced by new unit-weight edges, while untouched weight bits remain intact.
 Snapshots rebuild mutations from exact endpoint states. This preserves sample
 genomes but does not infer new Fitch states or optimize parsimony, likelihood,

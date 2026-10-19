@@ -123,6 +123,56 @@ int reference_base(uint8_t ch) {
     default: return 0; // Explicit larch-compatible projection; raw reference is retained.
   }
 }
+bool validate_boundary(const graph& g, const root_genome_boundary& boundary,
+                       genome_work* work, error& err) noexcept {
+  if (!boundary.storage) {
+    if (boundary.genome.id || boundary.genome.count)
+      return fail(err, errc::invalid_graph, 0, "root boundary handle needs its owning store");
+    return true;
+  }
+  genome_difference_cursor cursor{};
+  if (!boundary.storage->begin_difference({}, boundary.genome, cursor, err)) return false;
+  genome_difference entry{};
+  int32_t previous{}; uint64_t count{};
+  while (boundary.storage->next_difference(cursor, entry, work)) {
+    if (entry.position <= previous || uint64_t(entry.position) > g.reference_sequence.size ||
+        !entry.right_present || entry.right_base < 0 || entry.right_base > 3 ||
+        entry.right_base == reference_base(g.strings[g.reference_sequence.offset + uint64_t(entry.position - 1)]))
+      return fail(err, errc::invalid_graph, count, "root boundary must use canonical original-reference states");
+    previous = entry.position; ++count;
+  }
+  if (count != boundary.genome.count)
+    return fail(err, errc::invalid_graph, 0, "root boundary entry count changed");
+  return true;
+}
+bool validate_root_genome(const graph& g, const load_options& options,
+                          genome_work* work, error& err) noexcept {
+  const auto& boundary = options.root_boundary;
+  if (!validate_boundary(g, boundary, work, err)) return false;
+  int order{};
+  const auto* storage = boundary.storage ? boundary.storage : &g.genome_storage;
+  if (!storage->compare(boundary.genome, g.genome_storage,
+                        g.nodes[g.root].genome, order, err, work)) return false;
+  if (order) return fail(err, errc::invalid_graph, g.root, boundary.storage
+    ? "universal ancestor genome differs from the fixed boundary"
+    : "universal ancestor genome must be the reference");
+  return true;
+}
+bool import_boundary(graph& g, const load_options& options,
+                     genome_handle& root, error& err) noexcept {
+  const auto& boundary = options.root_boundary;
+  if (!validate_boundary(g, boundary, nullptr, err)) return false;
+  if (!boundary.storage) { root = {}; return true; }
+  // materialize()/mixed-mode import_from() charge the SOURCE copy ledger.
+  // Boundary queries instead use a read-only cursor and destination scratch.
+  if (boundary.genome.count > __SIZE_MAX__)
+    return fail(err, errc::overflow, 0, "root boundary import workspace overflow");
+  buffer<genome_entry> entries{*options.memory, true};
+  if (!entries.reserve(size_t(boundary.genome.count), err)) return false;
+  auto cursor = boundary.storage->begin(boundary.genome); genome_entry entry{};
+  while (boundary.storage->next(cursor, entry)) if (!entries.push(entry, err)) return false;
+  return g.genome_storage.from_entries(entries.data(), entries.size(), root, err);
+}
 bool apply_edge(const graph& g, const edge& e, buffer<genome_entry>& genome, error& err) {
   const auto& parent = g.nodes[e.parent];
   if (!g.genome_storage.materialize(parent.genome, genome, err)) return false;
@@ -266,14 +316,15 @@ bool finalize_graph_impl(graph& g, const load_options& options, error& err,
     for (uint64_t i = 0; i < g.nodes.size(); ++i)
       if (!seeds->valid_destination(g.nodes[i].genome))
         return fail(err, errc::invalid_graph, i, "invalid transferred snapshot genome");
-    if (g.nodes[g.root].genome.id || g.nodes[g.root].genome.count)
-      return fail(err, errc::invalid_graph, g.root, "universal ancestor genome must be the reference");
+    if (!validate_root_genome(g, options, nullptr, err)) return false;
   } else {
+    genome_handle root_genome{};
+    if (!import_boundary(g, options, root_genome, err)) return false;
     buffer<genome_entry> current{*options.memory, true};
     for (uint64_t i = 0; i < g.nodes.size(); ++i) {
       auto index = g.topological[i]; auto& n = g.nodes[index];
       n.genome = {};
-      if (index == g.root) continue;
+      if (index == g.root) { n.genome = root_genome; continue; }
       const auto& e = g.edges[g.incoming[n.incoming_begin]];
       if (g.genome_storage.mode() == genome_mode::copied) {
         if (!apply_edge(g, e, current, err) ||
@@ -432,9 +483,7 @@ void validation_genome_metrics(validation_metrics& metrics, const genome_work& w
   metrics.genome_shared_entries_skipped = work.shared_entries_skipped;
 }
 bool validation_genomes(const graph& g, const load_options& options, genome_work& work, error& err) noexcept {
-  int root_order{};
-  if (!g.genome_storage.compare({}, g.nodes[g.root].genome, root_order, err, &work)) return false;
-  if (root_order) return fail(err, errc::invalid_graph, g.root, "universal ancestor genome must be the reference");
+  if (!validate_root_genome(g, options, &work, err)) return false;
   buffer<adjacency_item> writes{*options.memory, true};
   for (uint64_t i = 0; i < g.edges.size(); ++i) {
     const auto& e = g.edges[i]; writes.clear(); bool ordered = true;
@@ -478,9 +527,7 @@ bool validation_genomes(const graph& g, const load_options& options, genome_work
   return true;
 }
 bool validation_genomes_dense(const graph& g, const load_options& options, error& err) noexcept {
-  int root_order{};
-  if (!g.genome_storage.compare({}, g.nodes[g.root].genome, root_order, err)) return false;
-  if (root_order) return fail(err, errc::invalid_graph, g.root, "universal ancestor genome must be the reference");
+  if (!validate_root_genome(g, options, nullptr, err)) return false;
   buffer<genome_entry> candidate{*options.memory, true};
   for (uint64_t i = 0; i < g.edges.size(); ++i) {
     const auto& e = g.edges[i];

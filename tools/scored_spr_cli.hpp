@@ -2,6 +2,12 @@
 
 #include <ogi_phylo/scored_spr.hpp>
 #include <ogi_phylo/input.hpp>
+#include <stdio.h>
+
+// Shared tool-side reports; these do not change the one-round/session grammar.
+void report_scored_candidate(FILE*, const ogi_phylo::scored_spr_job&, const char* outer);
+void report_fitch_result(FILE*, const char*, const ogi_phylo::fitch_metrics&,
+                          const ogi_phylo::fitch_validation_metrics&);
 
 struct scored_spr_run_options {
   bool session{false};

@@ -672,6 +672,14 @@ int run_session(const char* input_path, const char* format, const char* referenc
 }
 }  // namespace
 
+void report_scored_candidate(FILE* out, const scored_spr_job& job, const char* outer) {
+  report_job(out, job, outer);
+}
+void report_fitch_result(FILE* out, const char* prefix, const fitch_metrics& metrics,
+                         const fitch_validation_metrics& validation) {
+  fitch_metrics_report(out, prefix, metrics, validation);
+}
+
 int run_scored_spr(const char* path, const char* format, const char* reference_path,
                    const load_options& options, const input_limits& limits,
                    memory_budget& memory, const scored_spr_run_options& run, bool dump) {

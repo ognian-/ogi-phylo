@@ -80,6 +80,8 @@ class working_tree {
   // present, otherwise the first retained name. No CG-derived renaming/fallback.
   // Index capacity is reserved before initial IDs are filled. An exhausted
   // hint falls back to ordinary budgeted growth; edits may still allocate.
+  // An explicit load_options boundary is checked once; snapshots derive it
+  // from the frozen base UA and retain the original reference coordinates.
   bool initialize(const graph&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
   bool usable() const noexcept;
   uint64_t root() const noexcept;

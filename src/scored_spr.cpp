@@ -80,6 +80,7 @@ bool score_spr_candidate(scored_spr_job& job, error& err,
   job.status = scored_spr_status::running;
   const auto* source = job.incumbent;
   const auto& options = job.options;
+  auto snapshot_options = options.snapshot;
   if (!source || !source->memory || !source->finalized || !source->nodes.size() ||
       !job.snapshot || !job.output || job.snapshot == job.output ||
       job.snapshot == source || job.output == source ||
@@ -133,7 +134,10 @@ bool score_spr_candidate(scored_spr_job& job, error& err,
     working_observation observed{owner, job.metrics.working};
     {
       phase_timer initialize{job.metrics.initialize_ns};
-      if (!owner.initialize(*source, options.snapshot, err, {.additional_node_slots = 1})) return failed();
+      if (!owner.initialize(*source, snapshot_options, err, {.additional_node_slots = 1})) return failed();
+      snapshot_options.root_boundary = options.snapshot.root_boundary.storage
+        ? root_genome_boundary{&source->genome_storage, source->nodes[source->root].genome}
+        : root_genome_boundary{};
     }
     if (stopped()) return false;
     {
@@ -182,7 +186,7 @@ bool score_spr_candidate(scored_spr_job& job, error& err,
     if (stopped()) return false;
     {
       phase_timer snapshot{job.metrics.snapshot_ns};
-      if (!owner.snapshot(*job.snapshot, options.snapshot, err)) return failed();
+      if (!owner.snapshot(*job.snapshot, snapshot_options, err)) return failed();
     }
     if (stopped()) return false;
     {
@@ -192,7 +196,7 @@ bool score_spr_candidate(scored_spr_job& job, error& err,
     if (stopped()) return false;
     {
       phase_timer semantics{job.metrics.snapshot_semantics_ns};
-      if (!validate_semantics(*job.snapshot, options.snapshot, err)) return failed();
+      if (!validate_semantics(*job.snapshot, snapshot_options, err)) return failed();
     }
   }
   // There is no remaining mutable working owner, borrowed topology or genome
@@ -201,7 +205,9 @@ bool score_spr_candidate(scored_spr_job& job, error& err,
   tree_fitch fitch{};
   {
     phase_timer prepare{job.metrics.fitch_prepare_ns};
-    if (!fitch.initialize(*job.snapshot, options.snapshot, err)) return failed();
+    if (snapshot_options.root_boundary.storage)
+      snapshot_options.root_boundary = {&job.snapshot->genome_storage, job.snapshot->nodes[job.snapshot->root].genome};
+    if (!fitch.initialize(*job.snapshot, snapshot_options, err)) return failed();
   }
   if (stopped()) return false;
   if (!fitch.reassign(*job.output, options.output, options.algorithm,

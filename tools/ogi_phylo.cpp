@@ -5,6 +5,7 @@
 #include "sampling_cli.hpp"
 #include "fitch_cli.hpp"
 #include "scored_spr_cli.hpp"
+#include "anchored_cli.hpp"
 #include "snapshot_metrics.hpp"
 #include "ingestion_metrics.hpp"
 #include <stdio.h>
@@ -64,6 +65,21 @@ void usage(FILE* destination) {
     "  --scored-spr-max-active-sites N  Fitch site cap (default 1000000)\n"
     "  --scored-spr-max-node-site-work N  one-pass N*sites cap (1000000000)\n"
     "  --scored-spr-save-prefix PATH  exclusive complete round proof outputs\n"
+    "  --anchored-spr         private bounded clade jobs with anchored merge-back\n"
+    "  --anchor-node N        source runtime clade root (repeat; otherwise automatic)\n"
+    "  --anchor-jobs N        independent variants (1..64, default4)\n"
+    "  --anchor-workers N     planned private workers (1..64, default1)\n"
+    "  --anchor-job-bytes N   EACH of four private graph budgets/job (128 MiB)\n"
+    "  --anchor-merge-bytes N  fixed merge quota (default2 GiB)\n"
+    "  --anchor-generation N  frozen source generation (default1)\n"
+    "  --anchor-seed N        keyed job proposal seed (default1979)\n"
+    "  --anchor-attempts N    bounded proposals/job (default64)\n"
+    "  --anchor-min-leaves N  automatic clade minimum (default256)\n"
+    "  --anchor-max-leaves N  automatic clade maximum (default1024)\n"
+    "  --anchor-tile-sites N  fixed-boundary Fitch tile width (default16)\n"
+    "  --anchor-max-active-sites N  local site cap (default1000000)\n"
+    "  --anchor-max-node-site-work N  local one-pass cap (default1000000000)\n"
+    "  --anchor-save-prefix PATH exclusive local proofs/ledger/final DAG\n"
     "  --workers N            requested coarse decoding workers (1..64)\n"
     "  --memory-bytes N       owned-storage budget, not an RSS cap (default 512 MiB)\n"
     "  --max-input-bytes N    encoded and decoded input cap (default 1 TiB)\n"
@@ -245,10 +261,12 @@ int main(int argc, char** argv) {
   const char* format = nullptr; const char* reference_path = nullptr;
   bool dump = false, validate = false, merge = false, snapshot_each = false;
   bool spr_enabled = false, sampling_enabled = false, fitch_enabled = false, scored_spr_enabled = false;
+  bool anchored_enabled = false;
   spr_run_options spr{};
   sampling_run_options sampling{};
   fitch_run_options fitch{};
   scored_spr_run_options scored_spr{};
+  anchored_run_options anchored{};
   int path_count = 0;
   uint64_t memory_limit = uint64_t{512} << 20;
   load_options options{}; input_limits input_options{};
@@ -261,6 +279,8 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--fitch")) { fitch_enabled = true; continue; }
     if (!strcmp(arg, "--scored-spr")) { scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--scored-spr-session")) { scored_spr.session = true; scored_spr_enabled = true; continue; }
+    if (!strcmp(arg, "--anchored-spr")) { anchored_enabled = true; continue; }
+    if (!strcmp(arg, "--anchor-save-prefix") && i + 1 < argc) { anchored.save_prefix = argv[++i]; anchored_enabled = true; continue; }
     if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
     if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-move-log") && i + 1 < argc) { spr.move_log = argv[++i]; spr_enabled = true; continue; }
@@ -287,6 +307,22 @@ int main(int argc, char** argv) {
     uint64_t* destination = nullptr, value{};
     bool allow_zero = false;
     if (!strcmp(arg, "--memory-bytes")) destination = &memory_limit;
+    else if (!strcmp(arg, "--anchor-node")) {
+      if (anchored.node_count == 64) { usage(stderr); return 2; }
+      destination = &anchored.nodes[anchored.node_count++]; anchored_enabled = true; allow_zero = true;
+    }
+    else if (!strcmp(arg, "--anchor-jobs")) { destination = &anchored.jobs; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-workers")) { destination = &anchored.workers; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-job-bytes")) { destination = &anchored.job_bytes; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-merge-bytes")) { destination = &anchored.merge_bytes; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-generation")) { destination = &anchored.generation; anchored_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--anchor-seed")) { destination = &anchored.seed; anchored_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--anchor-attempts")) { destination = &anchored.attempts; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-min-leaves")) { destination = &anchored.min_leaves; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-max-leaves")) { destination = &anchored.max_leaves; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-tile-sites")) { destination = &anchored.algorithm.tile_sites; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-max-active-sites")) { destination = &anchored.algorithm.max_active_sites; anchored_enabled = true; allow_zero = true; }
+    else if (!strcmp(arg, "--anchor-max-node-site-work")) { destination = &anchored.algorithm.max_node_site_work; anchored_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--max-input-bytes")) destination = &input_options.max_input_bytes;
     else if (!strcmp(arg, "--max-spool-bytes")) destination = &input_options.max_spool_bytes;
     else if (!strcmp(arg, "--max-record-bytes")) destination = &options.max_record_bytes;
@@ -334,6 +370,9 @@ int main(int argc, char** argv) {
   if (!path_count || (!merge && !fitch_enabled && path_count != 1) || (snapshot_each && !merge) || !format ||
       (strcmp(format, "native") && strcmp(format, "usher")) ||
       (!strcmp(format, "usher") && !reference_path) ||
+      (anchored_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled || fitch_enabled ||
+        scored_spr_enabled || path_count != 1 || anchored.jobs > 64 || anchored.workers > 64 ||
+        anchored.node_count > anchored.jobs || anchored.min_leaves > anchored.max_leaves)) ||
       (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__)) ||
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
         !sampling.count || sampling.start > __UINT64_MAX__ - (sampling.count - 1) ||
@@ -345,6 +384,7 @@ int main(int argc, char** argv) {
         (scored_spr.session && scored_spr.rounds > 64)))) { usage(stderr); return 2; }
 
   memory_budget memory{memory_limit}; options.memory = &memory;
+  if (anchored_enabled) return run_anchored(argv[0], format, reference_path, options, input_options, memory, anchored, dump);
   if (scored_spr_enabled) return run_scored_spr(argv[0], format, reference_path, options, input_options, memory, scored_spr, dump);
   if (fitch_enabled) return run_fitch(argv, path_count, format, reference_path, options, input_options, memory, fitch, dump);
   if (sampling_enabled) return run_sampling(argv[0], format, reference_path, options, input_options, memory, sampling, dump);

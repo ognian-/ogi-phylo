@@ -142,7 +142,13 @@ struct spr_impl {
   uint64_t root{}, live_nodes{}, live_edges{};
   bool okay{};
   spr_impl(const graph& source, const load_options& requested)
-      : base{source}, options{requested}, active_ids{*requested.memory}, active_positions{*requested.memory}, root{source.root} {}
+      : base{source}, options{requested}, active_ids{*requested.memory}, active_positions{*requested.memory}, root{source.root} {
+    // Initialization validates the caller seed once. Later snapshots borrow
+    // only the frozen base, never that external boundary context.
+    options.root_boundary = requested.root_boundary.storage
+      ? root_genome_boundary{&source.genome_storage, source.nodes[source.root].genome}
+      : root_genome_boundary{};
+  }
   void refresh(spr_metrics& metrics) const noexcept {
     metrics.live_nodes = live_nodes; metrics.live_edges = live_edges;
     metrics.node_slots = nodes.size(); metrics.edge_slots = edges.size();
@@ -388,11 +394,13 @@ bool working_tree::validate(error& err) const noexcept {
   add(metrics.validation_ns, clock_ns() - start); return true;
 }
 
-bool working_tree::snapshot(graph& result, const load_options& options, error& err) const noexcept {
+bool working_tree::snapshot(graph& result, const load_options& requested, error& err) const noexcept {
   snapshot_account account{metrics, result};
-  if (!usable() || !options.memory || result.memory || result.finalized || result.nodes.size())
+  if (!usable() || !requested.memory || result.memory || result.finalized || result.nodes.size())
     return fail(err, errc::invalid_graph, 0, "SPR snapshot needs a fresh graph and usable owner");
   const auto start = clock_ns(); const auto& m = *impl_; const auto& base = m.base;
+  auto options = requested;
+  options.root_boundary = m.options.root_boundary;
   buffer<uint64_t> remap{*options.memory, true};
   uint64_t node_count = 0, mutations = 0;
   {
