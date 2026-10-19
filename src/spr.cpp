@@ -463,6 +463,9 @@ bool working_tree::random_step(uint64_t& state, uint64_t max_attempts, spr_resul
   return fail(err, errc::unsupported, 0, "SPR random proposal attempt bound exhausted");
 }
 
+const graph* working_tree::source() const noexcept { return usable() ? &impl_->base : nullptr; }
+memory_budget* working_tree::memory() const noexcept { return memory_; }
+
 bool working_tree::validate(error& err) const noexcept {
   if (!usable()) return fail(err, errc::invalid_graph, 0, "SPR owner is uninitialized");
   const auto start = clock_ns(); const auto& m = *impl_;

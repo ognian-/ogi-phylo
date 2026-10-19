@@ -298,12 +298,26 @@ not production qualification or another allocator tiebreaker.
    keyed seed2718, attempts1000, shared genomes and decoder1. Use the same
    enriched20B native source (60,717,090B, SHA256
    `95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`),
-   with tiny and real10k proof controls. Finalize practical explicit private,
-   merge/output, aggregate and VA limits before acquisition. Prepare exact
-   final files for all eight configurations on each dataset, then time one
+   with tiny and real10k proof controls. Explicit limits are2 GiB source,
+   2 GiB/private slot,4 GiB merge owner,4 GiB final output and128 MiB controller;
+   the18.125 GiB sum of unique quotas is admitted against24 GiB aggregate.
+   Process VA is capped at128 GiB and each child at21600s. Limits are not RSS.
+   Prepare exact final files for all eight configurations on each dataset,
+   plus one established ordinary graph-merge child per dataset ingesting the
+   four retained Campaign25 final snapshots in ID order (no source-first add).
+   These27 preparation children produce51 artifacts:27 merged files and24
+   complete move logs. Tiny independent canonical projection and actual-byte
+   equality establish the new merge result; Campaign25's actual independently
+   replayed variants supply exact moves and initial-source binding without a
+   deeper historical walk. Then time one
    warmup plus three alternating repetitions/configuration on full20B.
+   Eight warmups plus24 measured rows make32 timing/59 total children. Reverse
+   the complete eight-configuration order for the second measured repetition.
    Timed runs write no graph files; retain all observations/outliers and raw
    process handles. No speed gate, redraw or strict-host qualification.
+   The driver timer ends after final validation/consumer, before reporting,
+   optional export and final owner/runtime teardown; process wall includes all.
+   This merge-back workload is not the previous snapshot-only12–13s workload.
 7. Finish README/PLAN/RESULTS, retained measurements, independent review,
    terminal native children/agents and scoped clean commits. Preserve older
    results, libogi, baselines and larch checkouts. Recommend but do not start

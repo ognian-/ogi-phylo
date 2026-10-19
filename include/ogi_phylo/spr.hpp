@@ -94,6 +94,12 @@ class working_tree {
   // As with other view consumers, source mutation/reallocation is forbidden.
   bool initialize(const sampled_tree_view&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
   bool usable() const noexcept;
+  // Frozen source is exposed only for a usable owner. The memory pointer is
+  // latched when owner allocation begins (including a failed allocation), not
+  // by earlier option/input validation. Neither accessor transfers ownership
+  // or permits source mutation while working records borrow it.
+  const graph* source() const noexcept;
+  memory_budget* memory() const noexcept;
   uint64_t root() const noexcept;
   uint64_t tree_root() const noexcept;
   uint64_t node_slots() const noexcept;

@@ -1,6 +1,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/merge.hpp>
+#include <ogi_phylo/save_native.hpp>
 #include "spr_cli.hpp"
 #include "sampling_cli.hpp"
 #include "fitch_cli.hpp"
@@ -27,6 +28,7 @@ void usage(FILE* destination) {
   fprintf(destination,
     "usage: ogi-phylo --format native|usher [options] INPUT [INPUT ... with --merge/--fitch]\n"
     "  --reference PATH       UShER reference, raw sequence or one-record FASTA\n"
+    "  --merge-save PATH      exclusive final native output with --merge (after compute timers)\n"
     "  --storage chain|cdra   planned backing storage (default chain)\n"
     "  --genomes copied|shared  genome representation (default shared)\n"
     "  --merge                incrementally merge all positional inputs\n"
@@ -127,7 +129,8 @@ bool read_reference(byte_view input, buffer<uint8_t>& output, error& err) {
 
 int run_merge(char* const* paths, int count, const char* format, const char* reference_path,
               const load_options& options, const input_limits& limits,
-              memory_budget& memory, bool dump, bool validate, bool snapshot_each) {
+              memory_budget& memory, bool dump, bool validate, bool snapshot_each,
+              const char* save_path) {
   error err{};
   auto failed = [&] {
     fprintf(stderr, "ogi-phylo: %s (code %u, offset %llu)\n", err.message, unsigned(err.code), (unsigned long long)err.offset);
@@ -269,6 +272,12 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
       (unsigned long long)validation.leaf_multiway_workspace_bytes);
   report_snapshot_metrics(report, merged.metrics);
   report_ingestion_metrics(report, merged.metrics);
+  if (save_path) {
+    native_save_metrics saved{};
+    if (!save_native(result, save_path, memory, err, saved)) return failed();
+    fprintf(report, "merge_export_seconds\t%.9f\nmerge_export_bytes\t%llu\n",
+            double(saved.total_ns) / 1e9, (unsigned long long)saved.bytes_written);
+  }
   if (dump && !dump_graph(result, STDOUT_FILENO, err)) return failed();
   return ferror(report) ? 1 : 0;
 }
@@ -276,6 +285,7 @@ int run_merge(char* const* paths, int count, const char* format, const char* ref
 
 int main(int argc, char** argv) {
   const char* format = nullptr; const char* reference_path = nullptr;
+  const char* merge_save = nullptr;
   bool dump = false, validate = false, merge = false, snapshot_each = false;
   bool spr_enabled = false, sampling_enabled = false, fitch_enabled = false, scored_spr_enabled = false;
   bool anchored_enabled = false;
@@ -293,6 +303,7 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--dump")) { dump = true; continue; }
     if (!strcmp(arg, "--validate")) { validate = true; continue; }
     if (!strcmp(arg, "--merge")) { merge = true; continue; }
+    if (!strcmp(arg, "--merge-save") && i + 1 < argc) { merge_save = argv[++i]; continue; }
     if (!strcmp(arg, "--fitch")) { fitch_enabled = true; continue; }
     if (!strcmp(arg, "--scored-spr")) { scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--scored-spr-session")) { scored_spr.session = true; scored_spr_enabled = true; continue; }
@@ -420,6 +431,7 @@ int main(int argc, char** argv) {
   }
   uint64_t anchored_total_jobs{}, sampling_total_jobs{};
   if (!path_count || (!merge && !fitch_enabled && path_count != 1) || (snapshot_each && !merge) || !format ||
+      (merge_save && (!merge || !*merge_save || dump)) ||
       (strcmp(format, "native") && strcmp(format, "usher")) ||
       (!strcmp(format, "usher") && !reference_path) ||
       (anchored_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled || fitch_enabled ||
@@ -468,7 +480,7 @@ int main(int argc, char** argv) {
   if (fitch_enabled) return run_fitch(argv, path_count, format, reference_path, options, input_options, memory, fitch, dump);
   if (sampling_enabled) return run_sampling(argv[0], format, reference_path, options, input_options, memory, sampling, dump);
   if (spr_enabled) return run_spr(argv[0], format, reference_path, options, input_options, memory, spr, dump);
-  if (merge) return run_merge(argv, path_count, format, reference_path, options, input_options, memory, dump, validate, snapshot_each);
+  if (merge) return run_merge(argv, path_count, format, reference_path, options, input_options, memory, dump, validate, snapshot_each, merge_save);
   const char* path = argv[0];
   error err{}; input_source input, reference_input; buffer<uint8_t> reference{memory};
   auto start = clock_ns();

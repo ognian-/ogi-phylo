@@ -126,6 +126,8 @@ struct sampling_export_batch_metrics;
 struct sampling_spr_options;
 struct sampling_spr_job;
 struct sampling_spr_batch_metrics;
+struct spr_merge_options;
+struct spr_merge_job;
 // Serial synchronous controller for repeated, bounded batches. One worker pool
 // and frame domain survive all calls. Each call reconstructs a one-shot scope
 // on the SAME scope backing, joins every accepted task AND drains deferred frame
@@ -157,6 +159,13 @@ class sampling_executor {
   bool run_spr(const tree_sampler&, const sampling_spr_options&,
                sampling_spr_job*, size_t count,
                sampling_spr_batch_metrics&, error&) noexcept;
+  // Prepare private retained working trees (and explicit snapshot controls)
+  // on these same runtime roots. Caller owns all records, trees, transcripts
+  // and budgets through join and subsequent serial ingestion. No merge owner
+  // is touched by a worker. Invalid preflight leaves all caller records intact.
+  bool run_spr_merge(const tree_sampler&, const spr_merge_options&,
+                     spr_merge_job*, size_t count,
+                     sampling_spr_batch_metrics&, error&) noexcept;
   sampling_batch_metrics metrics() const noexcept;
   // Permanently stop idle workers; root backing remains owned until destroy.
   void stop() noexcept;

@@ -53,6 +53,12 @@ class sampled_tree_view {
 // allocate nothing and do not update borrowed source budgets/query counters.
 bool consume_sample(const graph&, sampling_consumer_metrics&, error&) noexcept;
 bool consume_sample(const sampled_tree_view&, sampling_consumer_metrics&, error&) noexcept;
+// The same complete read-only traversal for an owned finalized DAG with
+// nonnegative node/edge identities, without the sampled-tree shape restriction.
+// Caller performs semantic validation;
+// this consumer checks payload ranges and visits every node/edge/genome entry,
+// but its diagnostic signature is not a substitute for scientific proof.
+bool consume_graph(const graph&, sampling_consumer_metrics&, error&) noexcept;
 
 // sample_view uses sampling_metrics.workspace_bytes for RETAINED logical
 // topology bounds (4*source_nodes uint64 slots), unlike owned sampling's

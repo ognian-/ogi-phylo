@@ -2,6 +2,7 @@
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_spr.hpp>
+#include <ogi_phylo/spr_merge.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -181,6 +182,11 @@ ogi::task<void, job_traits> run_spr_job(const sampling_spr_options* options,
   // A bounded synchronous kernel owns all its mutable state. Cancellation
   // after it starts does not invent rollback or discard completed snapshots.
   (void)run_sample_spr(*options, *job);
+}
+ogi::task<void, job_traits> run_spr_merge_job(const spr_merge_options* options,
+                                            spr_merge_job* job) {
+  if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+  (void)run_prepare_spr_merge(*options, *job);
 }
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
@@ -377,6 +383,106 @@ bool check_spr_jobs(const tree_sampler& sampler, const sampling_spr_options& req
   }
   return admission <= options.aggregate_owned_bytes ||
     fail(err, errc::resource_limit, 0, "sampled SPR aggregate admission exceeded");
+}
+bool check_spr_merge_jobs(const tree_sampler& sampler, const spr_merge_options& requested,
+                          const spr_merge_job* jobs, size_t count,
+                          const sampling_batch_options& options, uint64_t& admission,
+                          error& err) noexcept {
+  const auto* source = sampler.source(); uint64_t span{};
+  if (!source || !source->finalized || !source->memory || !options.memory || !jobs || !count ||
+      requested.spr.moves > 64 || !requested.spr.attempts ||
+      (requested.mode != spr_merge_mode::direct && requested.mode != spr_merge_mode::snapshot) ||
+      reinterpret_cast<uintptr_t>(jobs) % alignof(spr_merge_job))
+    return fail(err, errc::invalid_graph, 0, "invalid retained SPR source, mode or records");
+  if (!checked_mul(count, sizeof(spr_merge_job), span) || span > __SIZE_MAX__ ||
+      span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
+    return fail(err, errc::overflow, 0, "retained SPR record span overflow");
+  auto common_overlap = [&](const void* address, uint64_t bytes) noexcept {
+    return overlap(address, bytes, source, sizeof(graph)) ||
+      overlap(address, bytes, source->memory, sizeof(memory_budget)) ||
+      overlap(address, bytes, options.memory, sizeof(memory_budget)) ||
+      overlap(address, bytes, &sampler, sizeof(tree_sampler)) ||
+      overlap(address, bytes, &requested, sizeof(spr_merge_options)) ||
+      overlap(address, bytes, &options, sizeof(sampling_batch_options));
+  };
+  if (common_overlap(jobs, span))
+    return fail(err, errc::invalid_graph, 0, "retained SPR records overlap controller/source");
+  admission = options.memory->current();
+  if (source->memory != options.memory && !checked_add(admission, source->memory->current(), admission))
+    return fail(err, errc::overflow, 0, "retained SPR aggregate overflow");
+  // Validate every record before looking across records. Freshness is an
+  // explicit owner condition, not simply !usable() after a failed attempt.
+  for (size_t i = 0; i < count; ++i) {
+    const auto& job = jobs[i]; const auto* sample = job.sample;
+    if (!sample || reinterpret_cast<uintptr_t>(sample) % alignof(sampling_job) ||
+        common_overlap(sample, sizeof(sampling_job)) || overlap(jobs, span, sample, sizeof(sampling_job)) ||
+        sample->status != sampling_job_status::succeeded || job.status != sampling_job_status::pending ||
+        !sample->options.memory || sample->options.memory == options.memory || sample->options.memory == source->memory ||
+        !job.working || reinterpret_cast<uintptr_t>(job.working) % alignof(working_tree) ||
+        (requested.mode == spr_merge_mode::direct ? job.projection != nullptr :
+          (!job.projection || reinterpret_cast<uintptr_t>(job.projection) % alignof(graph))))
+      return fail(err, errc::invalid_graph, i, "retained SPR needs independent samples and fresh owners");
+    if (sample->mode != sampling_output_mode::source_view || sample->output ||
+        !sample->view || !sample->view->usable() || sample->view->source() != source ||
+        sample->view->memory() != sample->options.memory)
+      return fail(err, errc::invalid_graph, i, "retained SPR view does not match source");
+    uint64_t move_span{};
+    if (!checked_mul(job.move_capacity, sizeof(spr_result), move_span) || move_span > __SIZE_MAX__ ||
+        (move_span && move_span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(job.moves)))
+      return fail(err, errc::overflow, i, "retained SPR transcript capacity overflow");
+    if (job.move_capacity < requested.spr.moves ||
+        (move_span && (!job.moves || reinterpret_cast<uintptr_t>(job.moves) % alignof(spr_result))))
+      return fail(err, errc::invalid_graph, i, "retained SPR needs bounded transcript storage");
+    if (!checked_add(admission, sample->options.memory->limit(), admission))
+      return fail(err, errc::overflow, i, "retained SPR aggregate quota overflow");
+  }
+  for (size_t i = 0; i < count; ++i) {
+    const auto& job = jobs[i];
+    const uint64_t move_span = uint64_t(job.move_capacity) * sizeof(spr_result);
+    const void* writable[]{job.working, job.projection, job.moves};
+    const uint64_t sizes[]{sizeof(working_tree), job.projection ? sizeof(graph) : 0, move_span};
+    for (size_t a = 0; a < 3; ++a) {
+      if (common_overlap(writable[a], sizes[a]) || overlap(writable[a], sizes[a], jobs, span))
+        return fail(err, errc::invalid_graph, i, "retained SPR storage overlaps controller/source/records");
+      for (size_t b = 0; b < a; ++b)
+        if (overlap(writable[a], sizes[a], writable[b], sizes[b]))
+          return fail(err, errc::invalid_graph, i, "retained SPR writable owners overlap");
+    }
+    for (size_t j = 0; j < count; ++j) {
+      const auto& other = jobs[j]; const auto& sample = *other.sample;
+      if (i != j && (job.sample == other.sample || job.sample->id == sample.id ||
+          job.sample->options.memory == sample.options.memory))
+        return fail(err, errc::invalid_graph, i, "retained SPR jobs share identity or budget");
+      auto sample_overlap = [&](const void* address, uint64_t bytes) noexcept {
+        return overlap(address, bytes, &sample, sizeof(sampling_job)) ||
+          overlap(address, bytes, sample.options.memory, sizeof(memory_budget)) ||
+          (sample.output && overlap(address, bytes, sample.output, sizeof(graph))) ||
+          (sample.view && overlap(address, bytes, sample.view, sizeof(sampled_tree_view)));
+      };
+      if (sample_overlap(jobs, span))
+        return fail(err, errc::invalid_graph, i, "retained SPR records overlap borrowed sample");
+      for (size_t a = 0; a < 3; ++a) {
+        if (sample_overlap(writable[a], sizes[a]))
+          return fail(err, errc::invalid_graph, i, "retained SPR storage overlaps borrowed sample");
+        if (i != j && (overlap(writable[a], sizes[a], other.working, sizeof(working_tree)) ||
+            (other.projection && overlap(writable[a], sizes[a], other.projection, sizeof(graph))) ||
+            overlap(writable[a], sizes[a], other.moves, uint64_t(other.move_capacity) * sizeof(spr_result))))
+          return fail(err, errc::invalid_graph, i, "retained SPR jobs share writable storage");
+      }
+    }
+  }
+  // Only dereference mutable-owner objects after every known alias/span was
+  // rejected. In particular a caller cannot disguise a borrowed sample record
+  // or a transcript region as a fresh working_tree/graph object.
+  for (size_t i = 0; i < count; ++i) {
+    const auto& job = jobs[i];
+    if (job.working->memory() || job.working->usable() ||
+        (job.projection && (job.projection->memory || job.projection->finalized ||
+          job.projection->nodes.size() || job.projection->edges.size())))
+      return fail(err, errc::invalid_graph, i, "retained SPR owners are not fresh");
+  }
+  return admission <= options.aggregate_owned_bytes ||
+    fail(err, errc::resource_limit, 0, "retained SPR aggregate admission exceeded");
 }
 void account_owners(const tree_sampler& sampler, sampling_job* jobs, size_t count,
                      const sampling_batch_options& options, sampling_batch_metrics& metrics) noexcept {
@@ -616,6 +722,61 @@ bool sampling_executor::run_spr(const tree_sampler& sampler, const sampling_spr_
   if (earliest != count) { err = jobs[earliest].problem; return false; }
   if (admission_problem.code != errc::none) { err = admission_problem; return false; }
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "sampled SPR batch cancelled");
+  return true;
+}
+
+bool sampling_executor::run_spr_merge(const tree_sampler& sampler, const spr_merge_options& requested,
+                                      spr_merge_job* jobs, size_t count,
+                                      sampling_spr_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || !count || count > impl_->capacity)
+    return fail(err, errc::invalid_graph, 0, "retained SPR executor unprepared or capacity exceeded");
+  auto& s = *impl_; metrics.workers_requested = s.options.workers;
+  metrics.workers_used = count < s.options.workers ? uint32_t(count) : s.options.workers;
+  if (!check_spr_merge_jobs(sampler, requested, jobs, count, s.options, metrics.aggregate_reserved_bytes, err)) return false;
+  auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
+  const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
+      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+  if (!reservation || !region)
+    return fail(err, errc::resource_limit, 0, "retained SPR scope reservation failed");
+  auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
+  if (!scope) return fail(err, errc::resource_limit, 0, "retained SPR scope preparation failed");
+  metrics.started = true; const auto started = clock_ns(); error admission_problem{};
+  for (size_t i = 0; i < count; ++i) {
+    const auto* sample = jobs[i].sample; auto* working = jobs[i].working;
+    auto* projection = jobs[i].projection; auto* moves = jobs[i].moves;
+    const auto capacity = jobs[i].move_capacity;
+    jobs[i] = {.sample=sample, .working=working, .projection=projection, .moves=moves, .move_capacity=capacity};
+  }
+  {
+    ogi::stop_callback cancel{s.options.cancellation, [owner = &*scope]() noexcept { (void)owner->request_cancel(); }};
+    for (size_t i = 0; i < count; ++i) {
+      const auto submitted = scope->try_spawn([&requested, job = jobs + i]() { return run_spr_merge_job(&requested, job); });
+      if (!submitted) {
+        admission_problem = {errc::resource_limit, i, "retained SPR admission failed or cancelled"};
+        (void)scope->request_cancel(); break;
+      }
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  // Deferred frame destruction and scope's completion-record lock fence all
+  // callbacks before callers ingest or retire these retained private trees.
+  while (s.pool->drain_destroy(s.capacity)) {}
+  metrics.total_ns = clock_ns() - started;
+  size_t earliest = count;
+  for (size_t i = 0; i < count; ++i) {
+    auto& job = jobs[i];
+    if (job.status == sampling_job_status::pending) job.status = sampling_job_status::cancelled;
+    if (job.status == sampling_job_status::succeeded) ++metrics.succeeded;
+    else if (job.status == sampling_job_status::failed) {
+      ++metrics.failed;
+      if (earliest == count || job.sample->id < jobs[earliest].sample->id) earliest = i;
+    } else ++metrics.cancelled;
+  }
+  if (earliest != count) { err = jobs[earliest].problem; return false; }
+  if (admission_problem.code != errc::none) { err = admission_problem; return false; }
+  if (metrics.cancelled) return fail(err, errc::unsupported, 0, "retained SPR batch cancelled");
   return true;
 }
 

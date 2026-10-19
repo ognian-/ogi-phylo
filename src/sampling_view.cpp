@@ -290,6 +290,12 @@ bool consume_sample(const graph& value, sampling_consumer_metrics& metrics, erro
     return fail(err, errc::invalid_graph, 0, "sampling consumer requires a finalized owned sampled tree");
   return consume(owned_reader{value}, metrics, err);
 }
+bool consume_graph(const graph& value, sampling_consumer_metrics& metrics, error& err) noexcept {
+  metrics = {}; sampling_detail::timer total{metrics.total_ns};
+  if (!value.finalized || !value.memory || !value.nodes.size() || value.root >= value.nodes.size())
+    return fail(err, errc::invalid_graph, 0, "graph consumer requires a finalized owned graph");
+  return consume(owned_reader{value}, metrics, err);
+}
 bool consume_sample(const sampled_tree_view& value, sampling_consumer_metrics& metrics, error& err) noexcept {
   metrics = {}; sampling_detail::timer total{metrics.total_ns};
   if (!value.usable() || !value.source() || !value.source()->finalized || !value.node_count() ||

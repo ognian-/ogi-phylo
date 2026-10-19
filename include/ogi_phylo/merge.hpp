@@ -6,6 +6,7 @@ namespace ogi_phylo {
 
 class anchored_source;
 class anchor_handle;
+class working_tree;
 
 inline constexpr uint64_t merge_no_id = __UINT64_MAX__;
 
@@ -118,6 +119,13 @@ struct merge_metrics {
   uint64_t anchored_outside_node_scans{}, anchored_outside_edge_scans{}, anchored_outside_nodes{}, anchored_outside_edges{};
   uint64_t anchored_logical_nodes{}, anchored_logical_edges{}, anchored_statistics_leaf_sets{};
   merge_add_projection_work anchored_projection_work{};
+  // Typed working-tree ingestion also participates in ordinary add counters.
+  // Validation uses the input working owner's temporary budget; all merge
+  // scratch/state belongs to this owner. Slot scans include inactive history;
+  // genome work observes exact endpoint-difference traversal, not imports.
+  uint64_t working_calls{}, working_successes{}, working_failures{}, working_attempt_ns{};
+  uint64_t working_validation_ns{}, working_node_slot_scans{}, working_edge_slot_scans{};
+  genome_work working_projection_work{};
 };
 
 struct merge_impl;
@@ -141,6 +149,15 @@ class merge_dag {
   // An unsuccessful add poisons: destruction is safe, further additions/snapshots fail.
   // This deliberately simple failure contract avoids publishing partial work.
   bool add(const graph&, error&) noexcept;
+  // Serial ingestion of the active complete topology. The usable working
+  // owner and its frozen source/genome store must remain alive and unmodified
+  // until return; this merge owner retains no borrowed pointers or handles.
+  // Reference-UA only. Project exact endpoint changes in the same traversal,
+  // sample and edge order as working.snapshot -> ordinary add, without an
+  // intermediate graph, source-history import map or mutation array. Input
+  // topology validation may allocate against its private working budget.
+  // Any failure poisons this merge owner, including input/budget rejection.
+  bool add(const working_tree&, error&) noexcept;
   // Bind one immutable complete source generation to an empty initialized
   // owner, ingesting it once and retaining runtime-to-canonical maps. Atlas,
   // source and their budgets outlive this owner and its handles. Mapping time

@@ -28,6 +28,9 @@ inline void report_ingestion_metrics(FILE* out, const merge_metrics& m) noexcept
   INGEST_COUNT(add_rank_sort_calls); INGEST_COUNT(add_rank_sort_failures); INGEST_COUNT(add_rank_sort_passes);
   INGEST_COUNT(add_rank_sort_comparisons); INGEST_COUNT(add_rank_sort_primary_writes); INGEST_COUNT(add_rank_sort_auxiliary_writes);
   INGEST_COUNT(add_rank_sort_copyback_writes); INGEST_COUNT(add_rank_sort_workspace_bytes);
+  INGEST_COUNT(working_calls); INGEST_COUNT(working_successes); INGEST_COUNT(working_failures);
+  INGEST_SECONDS(working_attempt); INGEST_SECONDS(working_validation);
+  INGEST_COUNT(working_node_slot_scans); INGEST_COUNT(working_edge_slot_scans);
 #undef INGEST_SECONDS
 #undef INGEST_COUNT
   auto projection = [&](const char* prefix, const merge_add_projection_work& w) {
@@ -38,6 +41,10 @@ inline void report_ingestion_metrics(FILE* out, const merge_metrics& m) noexcept
   };
   projection("merge_add_projection", m.add_projection_work);
   projection("merge_add_alternative", m.add_alternative_work);
+  integer("merge_working_projection_branch_visits", m.working_projection_work.branch_visits);
+  integer("merge_working_projection_leaf_visits", m.working_projection_work.leaf_visits);
+  integer("merge_working_projection_shared_subtrees_skipped", m.working_projection_work.shared_subtrees_skipped);
+  integer("merge_working_projection_shared_entries_skipped", m.working_projection_work.shared_entries_skipped);
 }
 
 }  // namespace ogi_phylo

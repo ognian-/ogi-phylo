@@ -938,6 +938,64 @@ for all timing ranges, phase work, lifetime/proof scope and resource costs.
 `tools/benchmark_sampling_spr.py` separates exact preparation from no-export
 compute measurements; consumer signatures are not its independent science proof.
 
+### Direct working-tree merge-back
+
+`merge_dag::add(const working_tree&, error&)` ingests a live validated SPR
+topology directly. It projects exact endpoint differences into merge-owned
+genomes and imports canonical sample/leaf-set/partition/edge keys, without
+constructing a temporary independently owned `graph`. Keep the working tree,
+its private budget and frozen source alive and unchanged until the synchronous
+add returns. The merger retains no borrowed input payload; later independent
+merge snapshots can outlive all inputs.
+
+The contract matches `working_tree.snapshot` followed by ordinary graph add:
+reference UA only, identical reference coordinates and sample universe,
+sample/genome agreement, first-stored equal-weight ties (including signed
+zero), multiplicities and poison-on-add-failure. The input working tree is not
+edited, but exact topology validation uses its private budget for temporary
+checks and updates its mutable diagnostics. Source mutation or concurrent use
+of that working owner/budget during ingestion is forbidden. Existing graph
+ingestion retains its mutation-record projection semantics. No shared mutable
+merge owner, generic graph adapter or hidden snapshot is introduced.
+
+The experimental bounded driver compares both paths:
+
+```sh
+build-campaign26/ogi_phylo_spr_merge --mode direct --storage chain \
+  --genomes shared --workers 4 enriched-native.pb
+# Use --mode snapshot for the intermediate-snapshot control.
+# Optional --save-prefix PREFIX writes PREFIX.merged.pb and PREFIX.moves.tsv.
+```
+
+Defaults are four source-backed samples (IDs12..15, sampling seed1979), four
+accepted random SPR moves per sample (keyed seed2718,1000 attempts/move), and
+one serial decoder. One prepared libogi runtime serves sampling and private
+variant preparation; both phases join before deterministic serial merge-back.
+Private working trees remain alive through ingestion. These are unscored random
+moves, not Fitch scoring, optimization or cumulative source evolution.
+
+Explicit defaults are2 GiB source,2 GiB per private slot,4 GiB merger,4 GiB final
+output and128 MiB controller, admitted against24 GiB aggregate. Limits are not
+observed RAM. `spr_merge_total_seconds` covers input/load/finalization, source
+validation, runtime preparation, sampling, private preparation, serial adds,
+final independent snapshot, semantic validation and complete consumer. Reporting,
+optional exclusive file export and final owner/runtime teardown are outside
+that timer; external process wall includes them. Snapshot controls additionally
+construct and verify each intermediate graph, so the two paths do different
+ownership/validation work. Summed per-job elapsed work is not joined wall.
+The explicit `consume_graph` read-only consumer accepts finalized DAGs with
+nonnegative node/edge identities; the older `consume_sample` keeps its tree-only
+shape restriction. Neither diagnostic digest replaces semantic validation or
+actual-output proofs. Unique-owner budget peaks are conservative sums, not simultaneous RSS; arena
+geometry is not an additional budget charge. Native output is scientific
+projection, not archival protobuf retention or transactional durable storage.
+
+Ordinary `ogi-phylo --merge --merge-save PATH` also exclusively saves its final
+native snapshot after compute/validation timers, useful for independently
+checking these variants through the established graph ingestion path. Defaults
+without this option are unchanged. Existing output files are never overwritten;
+an I/O failure may leave a newly created partial output.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh
