@@ -283,7 +283,46 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
-### Campaign29: bounded streaming leaf-state projection
+### Completed campaign29: bounded streaming leaf-state projection
+
+Planned at `ce2fa59`, implemented/frozen at `209af9d`. Explicit private streamed
+leaf projection preserves the point default and full internal DP. All389 final
+profile entries and four fresh post-timing checks pass. All24 acquisition
+children/168 actual artifacts and eight measured rows pass; development failures
+and their fixes remain recorded in [RESULTS.md](RESULTS.md#twenty-ninth-campaign-bounded-streaming-leaf-state-projection).
+Different non-author implementation/evidence/prose review passes.
+P4 real10k whole medians28.60→16.59s chain /28.87→16.80s CDRA improve about42%;
+trajectory wall improves3.06× /2.99×. Cursor payload adds about2.90MiB per query,
+increasing query workspace about7.67×; whole owned peaks/copies remain unchanged.
+Every real proposal still worsens its incumbent, so this is execution evidence,
+not biological improvement. Final chosen reassignment/verification is now about
+63% of whole time. Point remains the default; neither backing replaces the other.
+
+Next recommend **borrowed anchored retained-SPR with compact late publication**:
+
+- Initialize a private working topology directly from a validated frozen-generation
+  clade interval; borrow source payload/genomes. Give its synthetic local UA an
+  authoritative latched source-parent genome boundary, rather than assuming the
+  global source root in initialization, scoring or snapshot controls.
+- Reuse reversible trials, point/stream scores and the prepared private-job
+  executor. Keep per-trajectory topology/work bounded by clade size plus planned
+  attempted trials; preserve exact attachment, generation, caps and owner fences.
+  Distinguish the initial minimum score from the source's stored-assignment score
+  so reassignment gains are not misreported as strict topology improvements.
+- Materialize only chosen active fragment payload, reassign/verify once, then
+  use existing deterministic serial `add_anchored`. Current working snapshots
+  copy ALL source text/sample/annotation tables, and shared transfer plans a map
+  against ALL source genome history: do not reuse these unchanged and call it
+  bounded. A compact copied-genome publication is a useful first baseline;
+  closure-bounded shared transfer need not block it.
+- Prove exact tiny/real10k equivalence with owned anchored extraction first,
+  then exercise a few capped clades on the full20B source. Account global source/
+  atlas/merger setup separately: the current atlas still owns four source-sized
+  indices. This is not out-of-core loading, cross-boundary SPR, cumulative source
+  evolution, concurrent mutation of one merger or a rolling controller.
+
+This is a recommendation, not a started next campaign. Release/production work
+remains deferred. The following bounded C29 plan was committed before implementation:
 
 Start from clean `ea858c7c8675c82482a321dc1ba42549c7921a7b`, retaining libogi
 `d7f1a37` and all previous results/binaries. Commit this plan before implementation.

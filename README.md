@@ -1129,10 +1129,24 @@ Metrics retain logical `leaf_lookups = leaves * active_sites` and separately
 report actual leaf point probes, cursor initialization/next/entry counts, private
 genome visits and cursor record/capacity/workspace bytes. With nonzero sites,
 stream consumes every sparse leaf entry and observes EOF once per leaf; UA still
-uses point access. Projection/setup and complete internal reduction have separate
-coarse phase timers inside the combined DP timer. This is a bounded access-policy
+uses point access. Projection (including cursor begin/lookahead) and complete
+internal reduction have separate coarse phase timers inside the combined DP
+timer; cursor allocation/zeroing is charged to discovery. This is a bounded access-policy
 alternative, not incremental scoring or an assumed speedup; cursor storage can
 increase query workspace substantially.
+
+Campaign29 compares both direct access policies on the same four retained
+real10k trajectories. P4 whole medians improve28.60→16.59s chain and
+28.87→16.80s CDRA (about42%); trajectory wall improves3.06× /2.99×.
+All scores, decisions and published bytes agree. Each streamed query adds
+3,035,136B of cursor payload (304B ×9,984 leaves); total query workspace rises
+about7.67×, while whole owned peaks/copies and RSS stay essentially unchanged.
+Mandatory final chosen reassignment/verification still takes about10.5s,
+63% of streamed whole time. See [the streaming results](RESULTS.md#twenty-ninth-campaign-bounded-streaming-leaf-state-projection)
+for retained ranges, phase/work attribution and independent proofs. This is not
+an allocator ranking or full20B scoring result. Next recommend borrowed anchored
+retained search with genuinely compact chosen-fragment publication; the current
+full-source snapshot path is not already a bounded fragment implementation.
 
 ## Fixed-topology tree Fitch reassignment
 

@@ -6850,3 +6850,224 @@ Report `build/workloads/campaign28/final-audit-attempt1/report.json`, SHA256
 `cdb6d99deae717f62abdb638c2d7d26cd7665c0bf47b01760fda39932bfa3c70`.
 The three fresh post-timing checks' log SHA256 is
 `8c665ec05bce0451dfd8a046a352d143fcf47a5ae5378dd29ff2789904a35d21`.
+
+## Twenty-ninth campaign: bounded streaming leaf-state projection
+
+Campaign29 starts from clean `ea858c7c8675c82482a321dc1ba42549c7921a7b`,
+planned first at `ce2fa59` and implemented/frozen/measured at
+`209af9dd6957d623d294fc06b5d44a5547177a01`.
+Libogi remains unchanged at `d7f1a37d1a75d35fb0c1003d0abc072f3c315ff2`.
+Earlier results/binaries are preserved. No production qualification, full20B
+dense Fitch, incremental scoring, rolling pipeline or source evolution is added.
+
+### Delivered access policy and boundaries
+
+The explicit `working_fitch_leaf_access::{point,stream}` overload and typed-job
+field select leaf projection; the old API and CLI default remain point. The
+retained driver accepts `--leaf-access point|stream`. Invalid enum values and
+snapshot+stream reject before dispatch/journal mutation. Both executor journal
+resets preserve the selector. Existing materialized controls remain available;
+this campaign compares DIRECT point and DIRECT stream, not another acquisition
+of the costly materialized timing matrix.
+
+For nonzero-site queries, streaming allocates one private ordinary sorted genome
+cursor/lookahead per active leaf and advances monotonically across ascending
+site tiles. Masks still combine reference with sparse observations; the full
+internal-node reduction, fixed inherited UA, topology/tombstone validation,
+site discovery, live caps and source immutability remain unchanged. UA access
+remains point lookup. There is no genome copy, leaf×site matrix, CSR recipe or
+dirty-ancestor cache. All query scratch releases on success/failure; zero-site
+queries allocate no cursor state. Counted ordinary `genome_store::next` is
+additive; existing uncounted calls retain their API and semantics.
+
+Logical `leaf_lookups=L*S` is retained, alongside actual point probes, cursor
+initializations/advances/entries, record/capacity/payload bytes and private
+projection genome visits. With S>0, stream initializes L cursors, consumes E
+sparse entries and makes E+L next calls, including exactly one EOF per leaf.
+Copied genomes visit no branches; shared ordinary Patricia cursors visit E
+entry leaves and E minus the number of nonempty leaf genomes internal branches.
+No pairwise shared-subtree skips are attributed to this ordinary traversal.
+
+Coarse leaf-projection and internal-DP clocks sit inside the combined DP timer;
+there are no per-probe clocks. Cursor allocation/zeroing is charged to discovery/
+admission; begin/initial lookahead is inside projection; query total includes
+scratch destruction. Projection includes reference-mask filling, not just cursor
+traversal. Current point controls also use the new leaf-first tile split, so do
+not treat absolute C28-to-C29 point times as an isolated cursor experiment.
+
+### Verification and retained development history
+
+Disjoint agents implemented core/native tests, workload/runtime propagation and
+Python evidence. Root owned all builds/native acquisition; a different non-author
+reviewed implementation, fixes and evidence. Fresh `build-campaign29*` directories
+preserve prior executables. Final profiles:
+
+| Profile | Passing entries | CTest seconds |
+| --- | ---: | ---: |
+| Release/reference | 69 | 166.65 |
+| Debug | 64 | 162.38 |
+| Release/no-zlib | 64 | 43.62 |
+| Debug/ASan | 1 +63 | 39.26 +344.36 |
+| Release/fail-fast UBSan | 64 | 56.83 |
+| Release/TSan | 64 | 345.36 |
+
+All389 final entries pass. The unchanged60s legacy ASan sampling test ran alone;
+all builds finished before these ASan tests. Four fresh focused Release tests
+pass AFTER all timing in2.96s. Logs are under `build/workloads/campaign29/logs`.
+
+Retain the initial focused4/8 pass (11.58s) and already-running pre-fix Debug
+60/64 pass (251.58s), not only the green final profiles. Both exposed the same
+four failing tests. A real integration bug omitted `.leaf_access` in BOTH
+executor journal resets, silently falling back to point; selector/counter tests
+caught it. The native crossing fixture also incorrectly omitted its owned-graph
+nonreference boundary option; that test setup was corrected without weakening
+production validation. Corrected focused checks pass8/8 in16.39s. Final profiles,
+initial/fixed/fresh focused and pre-fix Debug total473 CTest executions:465 pass,
+eight retained development failures. They are not eight final-profile failures.
+
+Root also accidentally overlapped two UBSan builds, immediately terminated only
+the validated redundant process group (exit143), retained its build log and
+completed a serialized corrected rebuild before UBSan tests. This is build
+history, not a CTest run or benchmark failure. No acquisition ran concurrently
+with builds/native profiles. Release linkage remains libc plus existing C zlib;
+no-zlib is libc only. No hosted C++ standard library or new dependency added.
+
+Native tests cover chain/CDRA, copied/shared, graph/view, collision/reordered
+IDs, reference/nonreference UA, empty/sparse/dense genomes, tile widths1/2/4/16/
+huge, dense37-site tail/EOF, pending trials, exact rollback tombstones and commits.
+They compare point/stream with materialized controls and independent37-site
+Sankoff scores, and exercise zero-site caps, quota0/one-byte-short/retry,
+immutability and released scratch. Existing retained fixtures exercise strict
+improvements, repeated private waves, inherited boundary after temporary owners
+die, P1/P4, aliases/caps/cancellation/drain and pending score failure rollback.
+Python tests check real tiny subprocess matrices plus tampered entries/advances/
+visits/workspace/timers/transcripts/bytes, zero-site behavior, exclusive outputs,
+preload policy rejection and finite mocked failure/timeout retention.
+
+### Frozen finite acquisition and science
+
+Retained [TSV](results/campaign29-streaming-fitch-real10k.tsv),
+[manifest](results/campaign29-streaming-fitch-real10k.tsv.manifest.json) and
+[raw terminal children](results/campaign29-streaming-fitch-real10k.tsv.runs.jsonl).
+Bind only the immediate completed C28 manifest and actual tiny/real10k source
+bytes, not historical benchmark lineages. Tiny18,078B SHA256
+`f1babf6a9f73ebee5cc143de36c1e21389083c1459f93029b24e0703c98e30a7`;
+real10k1,109,961B SHA256
+`9f318522acc9e87540af1d334ac0f76a876815cc41c0c8250af39e9b1fb390d9`.
+Source N13,408/E15,523/L9,984. Four IDs12..15/sample1979/proposal2718,
+zero initial unscored moves, eight valid trials/nine queries per trajectory,
+shared genomes/tile16. Source512MiB, working128MiB and score512MiB per slot,
+controller64MiB, merge/output512MiB each; aggregate5GiB, quota reservation
+4.0625GiB. Caps100k source nodes/10k leaves,1m sites/1B node-sites, VA256GiB,
+child deadline3600s. No speed/host gate, redraw or P1 performance claim.
+
+Exactly24 successful terminal children: eight tiny point/stream×chain/CDRA×P1/P4
+proofs, four real10k P4 proofs, then four P4 warmups and two measured rounds
+(second reversed), yielding eight TSV rows. Twelve proof children emit168
+artifacts after timer/resource capture. All initial/chosen/assigned/merged
+native bytes and trial TSV bytes agree across policies/backings/workers.
+Timing children export nothing. Original native metrics are checked without
+normalizing away work. Independent sparse native reconstruction derives L,
+site union, E and nonempty leaves; C28 replay checks every draw/rejection,
+ordered topology/inventory/tombstone resolution and tiny Sankoff/exhaustive
+scores. Real10k also uses existing full Fitch verification, not an independent
+global-optimum oracle. Complete chosen snapshot/reassign/verify and serial
+merge/snapshot/semantic consumer remain mandatory for BOTH access policies.
+
+All36 real queried states use7,150 sites. E=361,853, all9,984 leaf genomes
+nonempty. Per query point makes71,385,600 leaf probes and visits345,353,989
+shared branches; stream makes ZERO leaf point probes, visits361,853 entry
+leaves/351,869 branches and calls next371,837 times. Over36 queries this is
+2,569,881,600 point probes versus13,026,708 streamed sparse entries, while
+logical leaf-site masks and complete node-site DP work remain identical.
+Fewer facts traversed do not imply the same ratio of CPU speedup.
+
+Science is unchanged from C28: all32 real proposals are worse, with no invalid
+draws. Tiny proofs have32 ties and130 rejected proposal pairs (162 attempts) per child.
+Real final scores17,239/17,225/17,232/
+17,230, UA32 each (sum68,926/128); active N13,313 for IDs12–13 and13,315 for
+IDs14–15. Each trajectory appends eight inactive node slots; edge slots append
+27/28/26/25. Final normalized MergeDAG N13,385/E14,651/L9,984,19,143 mutations.
+The native improving fixture remains separate from these measured observations.
+This demonstrates rejection-heavy execution, not biological search quality.
+
+### Measured outcome and resource tradeoff
+
+P4 medians of two observations; whole ranges retain both measurements:
+
+| Backing/access | Whole seconds (range) | Trajectory wall | Chosen publication wall |
+| --- | ---: | ---: | ---: |
+| chain/point | 28.597 (28.542–28.653) | 17.909 | 10.463 |
+| chain/stream | 16.589 (16.491–16.687) | 5.856 | 10.508 |
+| CDRA/point | 28.875 (28.564–29.186) | 18.071 | 10.579 |
+| CDRA/stream | 16.797 (16.482–17.113) | 6.046 | 10.523 |
+
+Whole time falls41.99% /41.83% (1.72×), trajectory wall improves3.06× /2.99×.
+Whole includes load/source/runtime preparation, sampling, working initialization,
+all trajectory queries/decisions/validation, chosen assignment/verification,
+serial merge, final snapshot/semantics/consumer. Reporting, proof exports and
+final owner destruction are outside the internal timer; external wall includes
+them. Final publication now consumes63.34% /62.65% of streamed whole time;
+serial merge is~0.09s and final snapshot~0.046s. Do not call this a42% pure-DP
+optimization or remove mandatory publication to improve the headline.
+
+Summed36-query WORK is71.28→23.15s chain /71.51→23.69s CDRA, not wall time.
+Projection work55.02→6.61s /55.36→6.88s improves8.32× /8.04×. Internal DP
+15.91→16.07s /15.79→16.32s remains the same deterministic work; modest timing
+variation is retained, not claimed as a DP gain. Point projection accounts for
+about77% of query work; after streaming, internal DP is about69%. Discovery
+increases0.257→0.354s /0.260→0.367s, including cursor allocation/zeroing;
+topology remains~0.04s. Two repetitions on a warm shared development host are
+bounded evidence, not a precise allocator ranking or general density crossover.
+
+Cursor records are304B here:9,984 ×304=3,035,136B (2.8945MiB) extra payload
+per nonzero-site query. Total query workspace455,144–455,352→3,490,280–3,490,488B
+is about7.67×. Query allocation count rises8→9, so complete counts add36:
+2,208→2,244 chain /2,227→2,263 CDRA. Summed scratch peaks rise9,036,606→
+21,177,214B (+134.35%, including buffer accounting). This is not a free-memory
+optimization. Nevertheless conservative twelve-owner owned peak sums remain
+116,366,943B chain /162,880,429B CDRA, and retained live106,257,798 /152,771,156B:
+final assigned publication already sets those score-owner peaks. Scratch subsets
+and independent peak envelopes are not simultaneous physical RAM.
+
+Tracked payload copies remain18,668,630B on both backings. Median external RSS
+110,262→110,484KiB chain /116,610→116,648KiB CDRA is effectively unchanged
+(under0.21% difference), not a memory-saving result. Existing graph/runtime
+geometry/VA and quotas are unchanged; explicit cursor scratch is not a new graph
+arena. These counters are not every ordinary CPU store or serialized byte.
+
+Retain streaming as an explicit useful policy, with point default preserved.
+The next functional recommendation is borrowed anchored retained-SPR plus compact
+chosen-fragment publication, not another mandatory microtuning round. Latch an
+authoritative source-parent boundary for a synthetic local UA; bound private
+topology by clade plus attempted trials, and materialize/reassign/verify only
+chosen fragments before existing serial `add_anchored`. Current working snapshot
+copies ALL source text/sample/annotation tables and shared transfer plans against
+ALL source genome history: these are real blockers to calling that path compact.
+A copied-genome compact output is a useful initial baseline. Prove owned anchored
+equivalence on tiny/real10k before a few capped full20B clades. Report initial
+minimum versus stored-assignment score separately; retain frozen-generation/
+attachment rules and global source/atlas/merger setup costs. This is not source
+evolution or out-of-core search. See PLAN.md; no next implementation is started.
+
+### Independent closeout
+
+Different non-author Python-only audit passes all24 terminal children,12 proofs/
+168 actual artifacts and exact reconstruction of eight TSV rows. It checks
+native-derived sparse leaf states, cursor/probe/visit/workspace/phase arithmetic,
+every-draw ordered topology/RNG/rollback replay, tiny exact scores/assignments,
+mandatory final publication, code/build/input/libogi identities and all389 final
+profile entries plus retained development/focused logs. No native reacquisition
+or historical benchmark audit ran for review. Numerical prose review also
+corrected a wording ambiguity: zero invalid draws applies to real10k only.
+
+Report `build/workloads/campaign29/final-audit-attempt1/report.json`, SHA256
+`e1a1404b46db8f23349da76ed46059f3707f1a61bb38146297b460ba79c8aa34`.
+Four fresh post-timing checks' log SHA256 is
+`73a0ec5604eecacd0c549380d8335c27fbc5116fc18c4e9275676acf3e076326`.
+The auditor's initial invocation rejected the expected two acquisition-created
+untracked manifest/raw paths as if they were source edits. Its failed stderr/
+empty report are retained; the corrected audit allows only those exact generated
+paths while still verifying every frozen code hash. Initial stderr SHA256
+`ffa7d46ec1b1d942e7698564b6b32635231d85dec4b941fb91144d996e8347e2`.
+This was a reviewer assumption correction, not an acquisition/product failure.
