@@ -1067,6 +1067,14 @@ compatible paths. This deliberately crude workload enriches test DAGs; worse
 scores are reported explicitly, without a biological-plausibility claim or a
 replacement of strict optimization semantics.
 
+[Campaign19 results](RESULTS.md#nineteenth-campaign-exploratory-anchored-variant-collection)
+retain the full 20B enrichment and a verified downstream sample. Sixteen
+candidate inputs add 98 canonical nodes and 1,331 edges, preserving all
+588,825 leaves. P4 whole medians are 16.74 / 17.50 s on chain/CDRA; the
+strict controls take 15.65 / 16.44 s but publish no variants. Added cost is
+chiefly enriched-DAG validation, with about 118 MB higher owned peak envelopes.
+These crude variants are a workload, not a biological or optimization gain.
+
 ## Exploratory tree SPR
 
 ```sh

@@ -121,9 +121,21 @@ separate from unchanged strict-improvement optimization defaults; see RESULTS.
 
 Date: 2026-10-19.
 
-### Active campaign19: exploratory anchored variant collection
+Campaign19 is complete from `f04ec48`, measured at `3f38b76`: explicit
+exploratory collection publishes scored candidates without changing strict
+optimization defaults. Sixteen 20B candidates add 98 nodes and 1,331 edges;
+one ties and fifteen worsen the original score. P4 whole medians are
+16.74 / 17.50 s on chain/CDRA, versus 15.65 / 16.44 s strict controls.
+All six profiles and prepared scientific checks pass, and a full-size sample
+from the enriched DAG passes independent verification. Next is an explicit
+generation-bound per-wave anchor schedule for broader heterogeneous clade
+coverage, not microtuning or a started goal. See RESULTS.md for limitations.
 
-Start from clean `f04ec484b165dcb22fc683b842b371993c4841ec`.
+### Completed campaign19: exploratory anchored variant collection
+
+Planned from clean `f04ec484b165dcb22fc683b842b371993c4841ec` at `6dc1099`;
+implementation and acquisition frozen at `3f38b7619a2a3f3497459f439d1bac99443497a4`.
+The scope below is delivered; scientific/count limits are in RESULTS.md.
 Deliver the feature recommended by campaign18: use bounded random local SPR
 to enrich a real DAG benchmark, without redefining optimization success.
 Commit this plan before implementation; root orchestrates disjoint engine,
