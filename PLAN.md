@@ -283,7 +283,40 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
-### Campaign28: reversible retained-topology search
+### Completed campaign28: reversible retained-topology search
+
+Planned at `fcfc969`, implemented/frozen at `04e6096`. Single outstanding
+allocation-free-resolved trials now support exact retained accept/reject loops,
+with stable tombstones, private parallel trajectories and mandatory chosen-state
+reassignment before serial merge. All377 final profile entries and three fresh
+post-timing checks pass; the initial timer-in-science checker failure is retained.
+All24 acquisition children pass with168 proof artifacts and eight measured rows.
+See [RESULTS.md](RESULTS.md#twenty-eighth-campaign-reversible-retained-spr-trajectories).
+
+On this rejection-heavy real10k workload, P4 whole medians112.44→29.65s chain
+and111.72→29.89s CDRA, with88.40% fewer tracked copies. Whole peaks/RSS remain
+essentially unchanged: both paths keep the same final assigned publications.
+All32 real proposals are worse; tiny proofs exercise32 ties. The separate native
+four-leaf fixture also exercises strict improvements and repeated retained waves.
+This establishes execution behavior/performance, not biological search quality.
+
+Next recommend **bounded streaming leaf-state projection**, not discovery-only
+reuse: direct-query DP (including leaf access) accounts for99.58% of query time;
+discovery is only about0.35%. Compare existing point lookup with one private
+sorted genome cursor/lookahead per leaf, advanced monotonically through ascending
+site tiles. Fill leaf masks from reference plus sparse observations, then retain
+the complete internal-node DP, topology validation, fixed-UA policy and caps.
+Avoid copying genomes, a dense leaf×site matrix or a persistent CSR fact cache.
+Plan/account cursor storage explicitly (roughly280B per cursor before lookahead
+and indexes); split leaf projection versus internal DP timers at tile boundaries
+and measure preparation-inclusive trajectories/publication, not an assumed gain.
+Keep one-shot controls, every score/decision/RNG transcript and exact final output.
+Do not mix dirty-ancestor incremental scoring, rolling execution or anchored
+working-view/publication contracts into that campaign. Borrowed anchored views
+remain the next substantial functional direction toward bounded20B searches.
+This recommendation is not started by Campaign28.
+
+The following plan was committed before implementation:
 
 Starting from clean `6de2f689abda3e9ec2eb6d9d6f5e0c7b4bc2bc15`, with libogi
 `d7f1a37` unchanged. Commit this bounded plan before implementation.

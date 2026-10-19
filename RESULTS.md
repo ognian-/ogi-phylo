@@ -6662,3 +6662,191 @@ Report `build/workloads/campaign27/final-audit-attempt1/report.json`, SHA256
 `70164f2fa7b75ea69fefdcf258020dbe03fea4ecdf3fd9c4e948c5cd837b7e47`.
 Three fresh focused Release tests pass after ALL timing (0.91s); log SHA256
 `b8a3d7ac31161d5e9c1ccf785ef010e5e8471a826694b493b311416a84d54380`.
+
+## Twenty-eighth campaign: reversible retained SPR trajectories
+
+Campaign28 starts from clean `6de2f689abda3e9ec2eb6d9d6f5e0c7b4bc2bc15`,
+with its plan committed at `fcfc969` and implementation frozen/measured at
+`04e60969acd76d246eef094203d50df748770bd8`. Libogi remains unchanged at
+`d7f1a37d1a75d35fb0c1003d0abc072f3c315ff2`. Release, production qualification,
+full20B dense Fitch and broader source-evolution work remain deferred.
+
+The delivered primitive is one outstanding SPR trial per private `working_tree`:
+an opaque owner/serial token, a fixed preimage journal (eight node/sixteen edge
+entries), staged allocation before publication, and allocation-free commit/undo.
+Undo restores exact preexisting records, sibling order, weight bits, live counts
+and active-ID draw inventory. Appended IDs remain inactive tombstones, never
+recycled; stable record addresses survive. Default/foreign/stale/double tokens
+and ordinary edits while pending are rejected. Read-only scoring/snapshotting
+can inspect the candidate. Tokens cannot outlive their owner; this is neither
+nested transactions nor concurrent mutation of one working owner. Legacy SPR
+`accepted` counts valid tentative publications; explicit trial resolution counters
+and trajectory decisions distinguish actual search acceptance.
+
+Four private sampled trajectories reuse one prepared libogi executor across
+sampling, zero-move working initialization, retained trials and chosen publication.
+Each scores its initial state plus eight VALID proposals, with1000 attempts per
+proposal; exhaustion is an error, never silently fewer trials. Strict score
+decreases commit, ties/worse undo. Cancellation checkpoints before scoring/after
+scoring unwind a pending edit; earlier completed commits remain private. Accepted
+synchronous kernels are joined/drained before publication or owner reuse.
+
+Direct queries construct no graph or ancestral output. Controls explicitly
+snapshot -> existing Fitch reassignment -> verification, destroying both temporary
+graphs between queries without reconstructing the retained working tree. BOTH
+modes then snapshot/reassign/verify all four chosen trees, check their scalar/UA
+scores, serially merge them, snapshot, validate semantics and consume the result.
+Frozen ancestral payloads are not mistaken for optimal assigned output. Public
+kernel queries inherit even a nonreference fixed UA; the full-workload driver uses
+reference-UA inputs and ordinary full merge, not direct anchored publication.
+
+### Correctness and retained test history
+
+Root performed all builds/native acquisition in fresh `build-campaign28*`
+directories, preserving earlier campaign binaries/results. Different non-author
+review checked journal coverage, inventory inversion, token/staging semantics,
+budget/alias preflight, runtime fences, chosen publication and evidence. It found
+and re-reviewed missing post-proposal/post-query cancellation checks; tests also
+gained inherited nonreference-UA and pending candidate-query failure coverage.
+No timing-dependent cancellation hook was added: pre-stop behavior, pending
+failure rollback and checkpoint code review cover these boundaries, without
+claiming a deterministic interruption injected inside a synchronous kernel.
+
+| Final profile | Passing entries | CTest seconds |
+| --- | ---: | ---: |
+| Release/reference | 67 | 88.13 |
+| Debug | 62 | 199.48 |
+| Release/no-zlib | 62 | 55.75 |
+| Debug/ASan | 1 +61 | 40.49 +322.19 |
+| Release/fail-fast UBSan | 62 | 49.57 |
+| Release/TSan | 62 | 323.90 |
+
+All377 final entries pass. The legacy ASan `test_sampling` ran first in isolation
+with its unchanged60s deadline; remaining61 ran after all builds finished.
+An initial development focused run passed6/7: the Python science selector
+incorrectly included `consumer_seconds`. The corrected explicit field whitelist
+has a timer-perturbation regression; the retained corrected focused run passes
+7/7 in7.80s. After ALL timing, three fresh focused Release tests pass in2.73s.
+Logs remain under `build/workloads/campaign28/logs`; the original failure is not
+discarded. The final profile entries plus initial/fixed/fresh checks total394
+CTest executions,393 passing and the one retained development-check failure.
+
+Native checks cover chain/CDRA, copied/shared genomes, collisions, graph/view
+initialization, byte-exact preimages/addresses/signed zero, suppression/polytomies,
+rollback at exhausted quota, partial staged allocation failure and monotonic retry,
+RNG continuation against untouched owners, token misuse and pending destruction.
+Trajectory tests additionally exercise P1/P4, two retained waves on the same
+owners/runtime, sibling failures/earliest logical-ID errors, aliases/spans/caps,
+exhaustion, nonreference UA after temporary seed/view/sampler owners die, and a
+second-query cap failure while pending. The four-leaf fixture's first wave
+contains3 strict2→1 improvements,15 ties and14 worse proposals; its second wave
+adds14 ties/18 worse proposals. Independent in-memory replay confirms this
+acceptance coverage; these are unit fixtures, not benchmark timing observations.
+Release dynamic dependencies remain libc plus the existing C zlib boundary;
+no-zlib retains libc only. No hosted C++ standard library or new dependency added.
+
+### Finite proof and measurement recipe
+
+Retained [TSV](results/campaign28-retained-spr-real10k.tsv),
+[manifest](results/campaign28-retained-spr-real10k.tsv.manifest.json) and
+[raw terminal children](results/campaign28-retained-spr-real10k.tsv.runs.jsonl).
+Bind the actual immediate input bytes, without expanding old result lineages:
+tiny18,078B SHA256 `f1babf6a9f73ebee5cc143de36c1e21389083c1459f93029b24e0703c98e30a7`;
+real10k1,109,961B SHA256 `9f318522acc9e87540af1d334ac0f76a876815cc41c0c8250af39e9b1fb390d9`.
+Real source N13,408/E15,523/L9,984. IDs12..15, sample seed1979, keyed proposal
+seed2718, initially ZERO unscored moves (unlike Campaign27), eight trials each.
+Shared genomes/tile16; source512MiB, working128MiB and score512MiB per slot,
+controller64MiB, merge/output512MiB each; aggregate admission5GiB with4.0625GiB
+complete quota reservation. Caps100k source nodes/10k leaves,1m sites/1B node-sites,
+VA256GiB, child deadline3600s. All owners/records survive their required joins.
+
+Exactly12 proof children: tiny all eight mode/backing/P1/P4 configurations and
+real10k four P4 configurations. Their168 post-timer artifacts comprise initial,
+chosen working and assigned natives per trajectory, final merged native and
+complete trial TSV. Independent tiny source selection, every RNG draw/rejection,
+ordered topology/inventory/tombstone replay, tiny per-state Sankoff/exhaustive
+scores and final inherited genomes/weight bits/canonical mutations are checked.
+Actual initial/chosen/assigned/merged/transcript bytes match across configurations.
+Real10k scalar controls use existing full Fitch verification, not an independent
+global-optimum oracle. No such oracle or biological search-quality claim is made.
+
+Then12 separate no-export timing children: four P4 configurations, one warmup
+and two measured rounds, reversing the complete configuration order in round2.
+All24 terminal children pass and are retained before validation; eight measured
+rows match prepared scores/decisions/RNG/work exactly. No speed gate, redraw,
+host qualification, P1 performance claim or historical benchmark reacquisition.
+Two repetitions describe this bounded workload, not a robust allocator ranking.
+
+Tiny artifact proofs have32 tie rollbacks per child; real10k has32 WORSE rollbacks
+and no invalid draws or strict improvements. All36 queried states use7,150 sites.
+Real incumbents remain scores17,239/17,225/17,232/17,230 (UA32 each; sum68,926/128).
+Active N/E remain13,313/13,312 for IDs12–13 and13,315/13,314 for IDs14–15.
+Every trajectory appends eight inactive node slots; appended edge slots are
+27/28/26/25 respectively (106 total), preserving original active records/order.
+This is an intentionally retained rejection-heavy observation, not successful
+tree improvement. Final normalized MergeDAG is N13,385/E14,651/L9,984 with19,143
+mutations. Do not compare these absolute times directly with C27's different
+four-unscored-move, one-query, no-final-merge workload.
+
+### Measured outcome and boundaries
+
+P4 two-run medians; whole ranges retain BOTH observations:
+
+| Backing/path | Whole seconds (range) | Trajectory wall | Final publication wall |
+| --- | ---: | ---: | ---: |
+| chain/control | 112.443 (112.295–112.592) | 100.993 | 11.218 |
+| chain/direct | 29.655 (29.381–29.928) | 18.178 | 11.245 |
+| CDRA/control | 111.724 (111.532–111.916) | 100.143 | 11.352 |
+| CDRA/direct | 29.894 (29.552–30.237) | 18.386 | 11.277 |
+
+Whole time falls73.63% /73.24% (3.79× /3.74×); trajectory wall improves5.56× /
+5.45×. This compares scalar rejection with complete owned assignment/verification,
+not a fivefold pure-DP optimization. Final chosen assignment remains about38% of
+direct whole time. Serial merge is about0.09s and final snapshot about0.047s.
+Whole timing includes input/load/source/runtime preparation, sampling, working
+initialization, trajectory queries/decisions/validation, chosen publication,
+serial merge, final snapshot/semantics and consumer. Reporting, proof exports and
+final owner destruction are excluded; external process wall includes them.
+Proof resource capture precedes all exports; timed children produce no artifacts.
+
+Summed query WORK is402.80→71.94s chain /398.99→73.09s CDRA, not trajectory wall.
+Control verification alone contributes231.87 /230.78s, reassignment169.41 /
+166.63s and snapshots1.20 /1.24s. Skipping only snapshots cannot explain the gain.
+Direct DP including leaf access contributes71.64 /72.78s,99.58% of query time;
+discovery0.257 /0.258s (~0.35%) and topology0.042 /0.044s are small. Leaf lookup
+versus internal DP is NOT separately timed yet; do not assert either dominates.
+
+Tracked copies fall160,879,694→18,668,630B on BOTH backings (88.40%); allocation
+counts10,128→2,208 chain /10,219→2,227 CDRA (~78.2%). These are tracked storage/
+payload copies, not every journal/field copy or a bandwidth measurement.
+Conservative twelve-owner peak sums stay effectively unchanged:
+116,349,143→116,339,487B chain /162,853,165→162,852,973B CDRA. Retained live is
+identical106,230,342 /152,743,700B respectively because both paths keep the same
+chosen projection/assigned outputs and final merger/snapshot. Summed scratch peaks
+INCREASE8,610,094→9,036,606B (~4.95%). Median external peak RSS is110,562→110,226KiB
+chain /116,574→116,312KiB CDRA (under0.31% difference, effectively unchanged).
+No C27-like whole-memory reduction is claimed. Charged peaks, retained live,
+scratch subsets, pool geometry/VA and process RSS are different quantities.
+
+Retain the explicit reversible-search primitive and direct rejection path. Next
+recommend bounded streaming leaf-state projection with a private sorted cursor/
+lookahead per leaf and unchanged complete internal DP. Plan/account its workspace,
+split leaf-projection versus internal-DP timers, and compare preparation-inclusive
+trajectories with point-lookup controls. Do not assume a gain or add a dense
+leaf×site/CSR cache, dirty-ancestor incremental state, rolling controller or
+anchored publication in the same campaign. Discovery-only reuse does not target
+the measured cost. Borrowed anchored working views remain a separate functional
+frontier toward bounded20B search. No next implementation is started here.
+
+### Independent closeout
+
+Different non-author Python-only audit passes all24 terminal children,12 proofs,
+168 actual artifact identities, exact reconstruction of eight TSV rows, independent
+RNG/ordered-topology/inventory/tombstone replay and tiny scalar/assignment oracles.
+It checks frozen source/program/input bytes, unchanged libogi, owner/work/timer
+arithmetic, final normalized outputs and complete retained test-log coverage.
+No extra native acquisition or historical matrix was run for review.
+Report `build/workloads/campaign28/final-audit-attempt1/report.json`, SHA256
+`cdb6d99deae717f62abdb638c2d7d26cd7665c0bf47b01760fda39932bfa3c70`.
+The three fresh post-timing checks' log SHA256 is
+`8c665ec05bce0451dfd8a046a352d143fcf47a5ae5378dd29ff2789904a35d21`.

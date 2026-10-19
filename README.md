@@ -1097,6 +1097,14 @@ The driver reports trajectory-only versus final publication/merge and whole
 timing separately. This is a bounded topology-search workload on tiny/real10k,
 not an incremental scorer, rolling pipeline, source evolution or full20B search.
 
+The completed four-trajectory/eight-trial real10k comparison has P4 whole medians
+112.44→29.65s chain and111.72→29.89s CDRA (about3.8×), with88.40% fewer tracked
+copies. Whole peak memory/RSS are essentially unchanged because BOTH paths retain
+the same final assigned graphs. These particular32 proposals are all worse, so
+this measures rejection-heavy execution, not improved biological search quality.
+See [the retained-search results](RESULTS.md#twenty-eighth-campaign-reversible-retained-spr-trajectories)
+for exact proofs, all observations and publication/trajectory boundaries.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh
