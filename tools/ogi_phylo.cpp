@@ -66,6 +66,9 @@ void usage(FILE* destination) {
     "  --scored-spr-max-node-site-work N  one-pass N*sites cap (1000000000)\n"
     "  --scored-spr-save-prefix PATH  exclusive complete round proof outputs\n"
     "  --anchored-spr         private bounded clade jobs with anchored merge-back\n"
+    "  --anchored-spr-session retain frozen source across bounded clade waves\n"
+    "  --anchor-waves N       session waves (1..64, default4; explicit roots)\n"
+    "  --anchor-job-start N   first global proposal ID (default0; both modes)\n"
     "  --anchor-node N        source runtime clade root (repeat; otherwise automatic)\n"
     "  --anchor-jobs N        independent variants (1..64, default4)\n"
     "  --anchor-workers N     planned private workers (1..64, default1)\n"
@@ -280,6 +283,7 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--scored-spr")) { scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--scored-spr-session")) { scored_spr.session = true; scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--anchored-spr")) { anchored_enabled = true; continue; }
+    if (!strcmp(arg, "--anchored-spr-session")) { anchored.session = true; anchored_enabled = true; continue; }
     if (!strcmp(arg, "--anchor-save-prefix") && i + 1 < argc) { anchored.save_prefix = argv[++i]; anchored_enabled = true; continue; }
     if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
     if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }
@@ -312,6 +316,8 @@ int main(int argc, char** argv) {
       destination = &anchored.nodes[anchored.node_count++]; anchored_enabled = true; allow_zero = true;
     }
     else if (!strcmp(arg, "--anchor-jobs")) { destination = &anchored.jobs; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-waves")) { destination = &anchored.waves; anchored.session = true; anchored_enabled = true; }
+    else if (!strcmp(arg, "--anchor-job-start")) { destination = &anchored.job_start; anchored_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--anchor-workers")) { destination = &anchored.workers; anchored_enabled = true; }
     else if (!strcmp(arg, "--anchor-job-bytes")) { destination = &anchored.job_bytes; anchored_enabled = true; }
     else if (!strcmp(arg, "--anchor-merge-bytes")) { destination = &anchored.merge_bytes; anchored_enabled = true; }
@@ -372,7 +378,8 @@ int main(int argc, char** argv) {
       (!strcmp(format, "usher") && !reference_path) ||
       (anchored_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled || fitch_enabled ||
         scored_spr_enabled || path_count != 1 || anchored.jobs > 64 || anchored.workers > 64 ||
-        anchored.node_count > anchored.jobs || anchored.min_leaves > anchored.max_leaves)) ||
+        anchored.node_count > anchored.jobs || anchored.min_leaves > anchored.max_leaves ||
+        (anchored.session && (anchored.waves > 64 || anchored.node_count != anchored.jobs)))) ||
       (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__)) ||
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
         !sampling.count || sampling.start > __UINT64_MAX__ - (sampling.count - 1) ||

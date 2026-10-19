@@ -58,7 +58,8 @@ and final snapshot/validation account for over99%. No real proposal improves;
 tiny independent cases prove actual anchored publication. See
 [the anchored-clade results](RESULTS.md#seventeenth-campaign-bounded-anchored-clade-evaluation-and-merging)
 for proof scope, copies and reservations. Reusing a frozen source across bounded
-clade batches is the recommended next frontier, not an already started campaign.
+clade batches is implemented by the bounded session API described below;
+campaign18 evaluates that retention separately from local search quality.
 
 ## Build and test
 
@@ -803,6 +804,8 @@ absence of an eligible automatic clade is an error. Job and worker bounds are
 1..64, with defaults four jobs and one worker. `--anchor-generation` defaults
 to 1, `--anchor-seed` to 1979 and `--anchor-attempts` to 64. Each logical job
 uses `scored_spr_seed(campaign_seed, logical_id)`, independent of scheduling.
+`--anchor-job-start` defaults to zero; job IDs are start plus slot. It also
+permits fresh ordinary invocations to reproduce a session's proposal streams.
 
 The [anchored API](include/ogi_phylo/anchored.hpp) provides an immutable
 `anchored_source` atlas, generation-bound `anchor_handle` values, exact
@@ -914,6 +917,96 @@ and parent-only SPR replay. [The evidence harness](tools/benchmark_anchor.py)
 prepares bounded real full-variant checks and full-source local proofs before
 its frozen P1/P4 measurements; full-source runtime final-DAG validation is not
 an independent full20B larch2 merge comparison.
+
+## Persistent frozen-source clade sessions
+
+```sh
+mkdir -p build/anchor-session
+build/ogi-phylo --format native --storage chain --genomes shared --workers 1 \
+  --anchored-spr-session --anchor-waves 4 --anchor-jobs 4 --anchor-workers 4 \
+  --anchor-node 2770 --anchor-node 4163 --anchor-node 6936 --anchor-node 8212 \
+  --memory-bytes 8589934592 --anchor-job-bytes 134217728 \
+  --anchor-merge-bytes 2147483648 \
+  --anchor-save-prefix build/anchor-session/proof input.native.pb
+```
+
+The example roots refer to the retained original20B tree, not arbitrary input
+files. This mode requires exactly one explicit source runtime root per slot;
+automatic clade selection remains available in ordinary `--anchored-spr` mode.
+`--anchor-waves` selects session mode and defaults to four waves there. Width
+(`--anchor-jobs`) and waves are each1..64, with at most4096 total jobs. Repeated,
+nested and disjoint roots retain the same complete-clade meaning as ordinary
+anchored jobs. The fixed root list repeats every wave. Global job IDs are
+`job_start + wave * width + slot`, with checked overflow; the existing
+`scored_spr_seed(seed, global_id)` makes grouping and scheduling irrelevant.
+
+The [session API](include/ogi_phylo/anchored_session.hpp) borrows one immutable
+source and its budget, owns one atlas and one bound serial merger, and prepares
+the source only once. It owns four graph/budget phases per reusable slot.
+`run_wave` joins the planned batch, retains its outcomes/proposals in bounded
+pointer-free journals, then serially publishes strict-original-score winners.
+The next valid call retires and reconstructs the prior wave's graph objects,
+after consumers finish with `last_wave` views. Private budget objects do not
+move or reset: their allocation/copy counters and high-water observations
+remain cumulative. Invalid next-wave specifications do not invalidate those
+prior views. Prescribed proposal streams are borrowed only synchronously.
+
+Source generation, reference, attachment, exact subsets and fixed sample ranks
+never evolve. A later job does NOT start from an earlier winner. Every addition
+means an independent full `source[anchor := selected]` variant of the same
+frozen source, including when the same root appears repeatedly. This amortizes
+source/atlas/bind and finalization costs; it is not an evolving optimizer,
+smarter SPR search, concurrent merge mutation or dense whole-source Fitch.
+The eager O(source nodes+edges) outside-occurrence scan still occurs per winner.
+
+A failed or cancelled batch publishes none of that wave. Earlier successful
+waves remain published. Cancellation is checked before serial publication;
+once publication starts it is noninterruptible. A partial serial add failure
+records precisely which jobs committed and poisons the session. There is no
+rollback, retry or successful final-snapshot promise after terminal failure.
+Only a complete successful session can make its single final independently
+owned snapshot and semantic validation. The source and its budget outlive the
+session; final output and its distinct budget can outlive it.
+
+Admission includes unique source/controller CURRENT charges, all four private
+LIMITS per slot and the retained merge LIMIT. Final output uses a distinct fresh
+budget admitted against all retained CURRENT charges. Global resource totals
+visit every persistent budget once, not once per wave. Serial atlas setup also
+admits a conservative TREE validation/index workspace envelope before allocating
+it; this reservation is not an allocation charge. The API's default aggregate
+admission is8 GiB; callers still supply the source/controller budget and roots.
+Per-job budget prefixes are historical cumulative slot observations; their explicit allocation/copy
+deltas describe that individual use. `session_slot_SLOT_PHASE_` reports the final
+sixteen unique slot ledgers for width four. `session_controller_`,
+`session_merge_`, `session_final_` and `session_export_` complete CLI accounting.
+`session_export_` summarizes multiple sequential fresh budgets, not one
+persistent owner: limit, peak and scratch peak use their maxima, allocation/copy
+history sums, and retained current is zero after each export phase.
+
+Acquired planned/reserved/index/VA history includes retired graph generations
+and released working/runtime resources. Retained indexes and arena bytes count
+only live source, atlas, merger, final-wave slots and final output. A separate
+conservative stage maximum bounds simultaneous logical arena use; neither
+acquired history nor admitted LIMITS are observed RSS or process VA. Whole time
+partitions into source setup, wave totals, final snapshot/validation, leaf check,
+exports and controller overhead. Dispatch/commit/retirement and per-job times
+are nested observations, not additional disjoint phases.
+
+Exports keep the existing `PATH.jobs.tsv`19-column grammar and
+`PATH.job-GLOBAL_ID.*` local artifacts. Each successful wave is exported before
+its slots can retire. The timing-free `PATH.waves.tsv` records wave, generation,
+first_job, job_count, completed (boolean), committed (count), merge_graphs_before,
+merge_graphs_after, error_code and error_offset. There is one final
+`PATH.merged.pb`. All paths are exclusively created; failures may retain new
+partial evidence but never overwrite existing files. Timed runs omit exports.
+
+For a four-wave width-four session, four fresh ordinary invocations with
+`--anchor-job-start 0`,4,8,12 reproduce exactly the sixteen local jobs. They
+prepare/finalize four times and each starts a separate merger with the source.
+Their final DAGs therefore cannot be merged together as an occurrence-count
+oracle for the session: that would count the original source four times.
+The exact oracle is one original source plus every independently reconstructed
+winning full variant, as used by the campaign evidence tools.
 
 ## Exploratory tree SPR
 
