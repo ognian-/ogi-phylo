@@ -67,6 +67,7 @@ void usage(FILE* destination) {
     "  --scored-spr-save-prefix PATH  exclusive complete round proof outputs\n"
     "  --anchored-spr         private bounded clade jobs with anchored merge-back\n"
     "  --anchored-spr-session retain frozen source across bounded clade waves\n"
+    "  --anchor-collect-scored publish scored variants regardless of score (session)\n"
     "  --anchor-waves N       session waves (1..64, default4; explicit roots)\n"
     "  --anchor-job-start N   first global proposal ID (default0; both modes)\n"
     "  --anchor-node N        source runtime clade root (repeat; otherwise automatic)\n"
@@ -284,6 +285,7 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--scored-spr-session")) { scored_spr.session = true; scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--anchored-spr")) { anchored_enabled = true; continue; }
     if (!strcmp(arg, "--anchored-spr-session")) { anchored.session = true; anchored_enabled = true; continue; }
+    if (!strcmp(arg, "--anchor-collect-scored")) { anchored.collect_scored = true; anchored.session = true; anchored_enabled = true; continue; }
     if (!strcmp(arg, "--anchor-save-prefix") && i + 1 < argc) { anchored.save_prefix = argv[++i]; anchored_enabled = true; continue; }
     if (!strcmp(arg, "--snapshot-each")) { snapshot_each = true; continue; }
     if (!strcmp(arg, "--spr-merge")) { spr.merge = true; spr_enabled = true; continue; }

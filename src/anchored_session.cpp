@@ -288,7 +288,9 @@ bool anchored_session::initialize(const graph& source, const anchored_session_op
       options.graphs.root_boundary.genome.id || options.graphs.root_boundary.genome.count ||
       !options.batch.workers || options.batch.workers > 64 || !options.batch.aggregate_owned_bytes ||
       !options.batch.worker_stack_bytes || options.batch.worker_stack_bytes > __SIZE_MAX__ ||
-      !options.batch.maximum_frame_bytes || options.batch.maximum_frame_bytes > __SIZE_MAX__)
+      !options.batch.maximum_frame_bytes || options.batch.maximum_frame_bytes > __SIZE_MAX__ ||
+      (options.publication_policy != anchored_publication_policy::strict_improvement &&
+       options.publication_policy != anchored_publication_policy::collect_scored_variant))
     return fail(err, errc::invalid_graph, 0, "invalid anchored session plan or source");
   if (!checked_mul(options.waves, options.width, total) || total > 4096 ||
       !checked_add(options.job_start, total - 1, last) ||
@@ -380,13 +382,36 @@ bool anchored_session::run_wave(error& err, const anchored_session_candidate* sp
   if(s.options.batch.cancellation.stop_requested()) {
     fail(err,errc::unsupported,wave,"anchored session cancelled before serial publication"); return failed();
   }
+  // Resolve the whole successful wave before the first irreversible add. A
+  // collection candidate is deliberately independent of the optimizer's best
+  // selection; successful exhaustion never substitutes normalization for it.
+  for(size_t slot=0;slot<s.jobs.size();++slot) {
+    const auto& job=s.jobs[slot]; auto& historical=s.job_records[record.job_begin+slot];
+    if(s.options.publication_policy==anchored_publication_policy::collect_scored_variant) {
+      if(job.candidate_status==scored_spr_status::scored) {
+        historical.publication_kind=anchored_publication_kind::scored_candidate;
+        historical.publication_score=job.candidate.reassignment.score;
+      } else if(job.candidate_status==scored_spr_status::exhausted) ++s.observations.skipped_exhausted;
+    } else if(job.improved) {
+      historical.publication_kind=job.selected_candidate ? anchored_publication_kind::scored_candidate
+                                                       : anchored_publication_kind::normalized;
+      historical.publication_score=job.selected_score;
+    }
+    s.observations.publication_eligible+=historical.publication_kind!=anchored_publication_kind::none;
+  }
   // IDs increase with slot. Once the irreversible serial phase starts, observe
   // cancellation only at the next wave/final boundary, never between adds.
   const auto commit_started=clock_ns(); bool commit_ok=true;
-  for(size_t slot=0;slot<s.jobs.size();++slot)if(s.jobs[slot].improved) {
-    const auto& job=s.jobs[slot];
-    if(!s.merger.add_anchored(*job.anchor,*job.selected,err)){commit_ok=false;break;}
-    s.job_records[record.job_begin+slot].committed=true; ++record.committed; ++s.observations.committed;
+  for(size_t slot=0;slot<s.jobs.size();++slot) {
+    const auto& job=s.jobs[slot]; auto& historical=s.job_records[record.job_begin+slot];
+    if(historical.publication_kind==anchored_publication_kind::none)continue;
+    const auto* publication=historical.publication_kind==anchored_publication_kind::scored_candidate
+      ? job.output : job.normalized;
+    if(!s.merger.add_anchored(*job.anchor,*publication,err)){commit_ok=false;break;}
+    historical.committed=true; ++record.committed; ++s.observations.committed;
+    if(historical.publication_score<job.original_score)++s.observations.published_better;
+    else if(historical.publication_score==job.original_score)++s.observations.published_equal;
+    else ++s.observations.published_worse;
   }
   record.commit_ns=clock_ns()-commit_started;
   s.observations.commit_ns=add(s.observations.commit_ns,record.commit_ns);

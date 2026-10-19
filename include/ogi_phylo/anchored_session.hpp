@@ -5,6 +5,8 @@
 
 namespace ogi_phylo {
 
+enum class anchored_publication_policy { strict_improvement, collect_scored_variant };
+enum class anchored_publication_kind { none, normalized, scored_candidate };
 struct anchored_session_options {
   // graphs.memory is null or batch.memory. Source and its budget outlive the
   // session. Roots are copied during initialize and must number exactly width.
@@ -17,6 +19,9 @@ struct anchored_session_options {
   size_t root_count{};
   uint64_t waves{4}, width{4}, job_start{}, generation{1}, seed{1979}, max_attempts{64};
   uint64_t job_bytes{uint64_t{128} << 20}, merge_bytes{uint64_t{2} << 30};
+  // Collection is explicit benchmark enrichment, not optimization: publish a
+  // valid scored SPR candidate even on equal/worse score; exhaustion skips.
+  anchored_publication_policy publication_policy{anchored_publication_policy::strict_improvement};
 };
 struct anchored_session_candidate {
   const scored_spr_pair* prescribed{};
@@ -41,6 +46,11 @@ struct anchored_session_job_record {
   anchored_error_record problem{};
   uint64_t original_score{}, normalized_score{}, selected_score{};
   bool improved{}, selected_candidate{}, committed{};
+  // Eligible publication intent, NOT evidence that the irreversible add ran.
+  // Whole-wave failure/cancellation leaves none; a later serial add failure
+  // retains intents and exact committed flags. Optimizer selection is separate.
+  anchored_publication_kind publication_kind{anchored_publication_kind::none};
+  uint64_t publication_score{};
   anchored_extraction_metrics extraction{};
   fitch_metrics normalization{};
   fitch_validation_metrics normalization_validation{};
@@ -61,6 +71,11 @@ struct anchored_session_wave_record {
 struct anchored_session_metrics {
   uint64_t attempted_waves{}, completed_waves{}, evaluated_jobs{}, succeeded{}, failed{}, cancelled{};
   uint64_t improved{}, committed{}, exhausted{}, generation{};
+  // Eligible intents include any uncommitted tail after a serial add failure.
+  // Score tiers count ACTUAL committed inputs versus each ORIGINAL fragment.
+  // skipped_exhausted counts no-candidate jobs after a collection batch joins
+  // successfully and passes cancellation, even if a later serial add fails.
+  uint64_t publication_eligible{}, published_better{}, published_equal{}, published_worse{}, skipped_exhausted{};
   uint64_t initialize_ns{}, dispatch_ns{}, commit_ns{}, retirement_ns{};
   uint64_t final_snapshot_ns{}, final_validation_ns{};
   // Each persistent budget is visited once. Sums of independent high-water
@@ -77,7 +92,8 @@ struct anchored_session_metrics {
 struct anchored_session_impl;
 // Bounded synchronous frozen-source controller. Owns one atlas and merger and
 // four fresh graph phases per reusable slot; no source generation ever evolves.
-// Every publication is source[anchor := selected], independently of prior jobs.
+// Every publication is source[anchor := publication], independently of prior
+// jobs. Collection never changes selected/improved optimizer observations.
 class anchored_session {
   memory_budget* memory_{};
   anchored_session_impl* impl_{};

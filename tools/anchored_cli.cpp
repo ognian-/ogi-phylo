@@ -18,6 +18,8 @@ void integer(FILE* out,const char* key,uint64_t value){fprintf(out,"%s\t%llu\n",
 void seconds(FILE* out,const char* key,uint64_t value){fprintf(out,"%s\t%.9f\n",key,double(value)/1e9);}
 const char* status(anchored_job_status s){switch(s){case anchored_job_status::pending:return "pending";case anchored_job_status::running:return "running";case anchored_job_status::succeeded:return "succeeded";case anchored_job_status::failed:return "failed";case anchored_job_status::cancelled:return "cancelled";}return "invalid";}
 const char* candidate_status(scored_spr_status s){switch(s){case scored_spr_status::pending:return "pending";case scored_spr_status::running:return "running";case scored_spr_status::scored:return "scored";case scored_spr_status::exhausted:return "exhausted";case scored_spr_status::failed:return "failed";case scored_spr_status::cancelled:return "cancelled";}return "invalid";}
+const char* publication_kind(anchored_publication_kind kind){switch(kind){case anchored_publication_kind::none:return "none";case anchored_publication_kind::normalized:return "normalized";case anchored_publication_kind::scored_candidate:return "scored_candidate";}return "invalid";}
+const char* publication_artifact(anchored_publication_kind kind){switch(kind){case anchored_publication_kind::none:return "none";case anchored_publication_kind::normalized:return ".normalized.pb";case anchored_publication_kind::scored_candidate:return ".fitch.pb";}return "invalid";}
 bool reference_bytes(byte_view view,buffer<uint8_t>& out,error& err){
   bool header{},skip{},start=true;
   for(size_t i=0;i<view.size;++i){const auto c=view.data[i];
@@ -83,13 +85,14 @@ void jobs_header(FILE* out){
   fprintf(out,"id\tanchor\tgeneration\tstatus\tcandidate_status\toriginal_score\tnormalized_score\tcandidate_score\tselected_score\tselected_candidate\timproved\tcommitted\tinitial_state\tfinal_state\tattempted\trejected\taccepted\tsrc\tdst\n");
 }
 bool save_jobs(const anchored_source& atlas,const anchored_job* jobs,size_t count,FILE* ledger,
-               const char* prefix,memory_budget& memory,error& err){
+               const char* prefix,memory_budget& memory,error& err,
+               const anchored_session_job_record* history=nullptr){
   buffer<char> path{memory,true};char suffix[128]{};
   for(size_t i=0;i<count;++i){const auto& job=jobs[i];const auto& c=job.candidate;
     fprintf(ledger,"%llu\t%llu\t%llu\t%s\t%s\t%llu\t%llu\t%llu\t%llu\t%u\t%u\t%u\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\n",
       (unsigned long long)job.id,(unsigned long long)job.anchor->source_node(),(unsigned long long)job.anchor->generation(),status(job.status),candidate_status(job.candidate_status),
       (unsigned long long)job.original_score,(unsigned long long)job.normalized_score,(unsigned long long)c.reassignment.score,(unsigned long long)job.selected_score,
-      unsigned(job.selected_candidate),unsigned(job.improved),unsigned(job.improved),(unsigned long long)c.initial_state,(unsigned long long)c.final_state,
+      unsigned(job.selected_candidate),unsigned(job.improved),unsigned(history?history[i].committed:job.improved),(unsigned long long)c.initial_state,(unsigned long long)c.final_state,
       (unsigned long long)c.attempted,(unsigned long long)c.rejected,(unsigned long long)c.accepted,(unsigned long long)c.move.src,(unsigned long long)c.move.dst);
     auto save=[&](const char* kind,const graph& g){snprintf(suffix,sizeof(suffix),".job-%llu.%s.pb",(unsigned long long)job.id,kind);return path_for(path,prefix,suffix,err)&&save_native(g,path.data(),memory,err);};
     if(!save("fragment",*job.fragment)||!save("normalized",*job.normalized))return false;
@@ -106,6 +109,14 @@ bool save_jobs(const anchored_source& atlas,const anchored_job* jobs,size_t coun
     }
   }
   return !ferror(ledger)||fail(err,errc::io,0,"anchored jobs ledger write failed");
+}
+bool save_publications(FILE* ledger,const anchored_session_job_record* history,size_t count,error& err){
+  for(size_t i=0;i<count;++i){const auto& record=history[i];
+    fprintf(ledger,"%llu\t%llu\tcollect_scored_variant\t%s\t%llu\t%u\t%s\n",
+      (unsigned long long)record.id,(unsigned long long)record.wave,publication_kind(record.publication_kind),
+      (unsigned long long)record.publication_score,unsigned(record.committed),publication_artifact(record.publication_kind));
+  }
+  return !ferror(ledger)||fail(err,errc::io,0,"anchored publication ledger write failed");
 }
 bool save_proofs(const anchored_source& atlas,const anchored_job* jobs,size_t count,const graph& merged,
                  const char* prefix,memory_budget& memory,error& err){
@@ -204,6 +215,11 @@ void report_job_history(FILE* out,const anchored_session_job_record& record){
     integer(out,key,record.copy_delta[phase]);
   }
 }
+void report_publication(FILE* out,const anchored_session_job_record& record){
+  fprintf(out,"anchor_job_%llu_publication_kind\t%s\nanchor_job_%llu_publication_score\t%llu\n",
+    (unsigned long long)record.id,publication_kind(record.publication_kind),
+    (unsigned long long)record.id,(unsigned long long)record.publication_score);
+}
 int run_session(const char* input_path,const char* format,const char* reference_path,
                 const load_options& options,const input_limits& limits,memory_budget& memory,
                 const anchored_run_options& run,bool dump){
@@ -239,6 +255,8 @@ int run_session(const char* input_path,const char* format,const char* reference_
   requested.waves=run.waves;requested.width=run.jobs;requested.job_start=run.job_start;
   requested.generation=run.generation;requested.seed=run.seed;requested.max_attempts=run.attempts;
   requested.job_bytes=run.job_bytes;requested.merge_bytes=run.merge_bytes;
+  requested.publication_policy=run.collect_scored?anchored_publication_policy::collect_scored_variant:
+    anchored_publication_policy::strict_improvement;
   anchored_session session{};
   if(!session.initialize(source,requested,err))return failed();
   const auto source_done=clock_ns();
@@ -256,7 +274,7 @@ int run_session(const char* input_path,const char* format,const char* reference_
     exports.allocations=add(exports.allocations,phase.allocation_count());
     exports.copies=add(exports.copies,phase.tracked_copy_bytes());
   };
-  text_file jobs_ledger{},waves_ledger{};
+  text_file jobs_ledger{},waves_ledger{},publications_ledger{};
   if(run.save_prefix){
     const auto live=session.metrics().owned_live_bytes;
     memory_budget phase{live<memory.limit()?memory.limit()-live:0};
@@ -265,14 +283,18 @@ int run_session(const char* input_path,const char* format,const char* reference_
       buffer<char> path{phase,true};
       if(!path_for(path,run.save_prefix,".jobs.tsv",err)||!jobs_ledger.open(path.data(),err)||
          !path_for(path,run.save_prefix,".waves.tsv",err)||!waves_ledger.open(path.data(),err))return failed();
+      if(run.collect_scored&&(!path_for(path,run.save_prefix,".publications.tsv",err)||
+          !publications_ledger.open(path.data(),err)))return failed();
       jobs_header(jobs_ledger.value);
       fprintf(waves_ledger.value,"wave\tgeneration\tfirst_job\tjob_count\tcompleted\tcommitted\tmerge_graphs_before\tmerge_graphs_after\terror_code\terror_offset\n");
+      if(publications_ledger.value)fprintf(publications_ledger.value,"id\twave\tpolicy\tkind\tscore\tcommitted\tartifact\n");
     }
     export_ns=add(export_ns,clock_ns()-export_started);account_export(phase);
   }
   FILE* out=dump?stderr:stdout;
   fprintf(out,"operation\tanchored_spr_session\nstorage\t%s\ngenomes\t%s\n",
     options.storage==storage_backend::chain?"chain":"cdra",options.genomes==genome_mode::shared?"shared":"copied");
+  if(run.collect_scored)fprintf(out,"anchor_publication_policy\tcollect_scored_variant\n");
   integer(out,"source_nodes",source.nodes.size());integer(out,"source_edges",source.edges.size());
   integer(out,"source_leaves",atlas->metrics().leaves);integer(out,"reference_length",source.reference_sequence.size);
   for(uint64_t wave=0;wave<run.waves;++wave){
@@ -287,12 +309,16 @@ int run_session(const char* input_path,const char* format,const char* reference_
       const auto first_id=run.job_start+record.wave*run.jobs;
       wave_total_ns=add(wave_total_ns,record.total_ns);
       report_wave(out,record,run.generation,first_id);
+      if(record.job_begin>history_count||job_count>history_count-record.job_begin){
+        fail(err,errc::invalid_graph,record.job_begin,"anchored wave history is incomplete");return failed();
+      }
       for(size_t i=0;i<job_count;++i){
         const auto offset=record.job_begin+i;
         const auto* historical=offset<history_count?history+offset:nullptr;
         if(jobs[i].anchor&&jobs[i].fragment&&jobs[i].normalized&&jobs[i].snapshot&&jobs[i].output){
           report_job(out,jobs[i],historical&&historical->committed);
           if(historical)report_job_history(out,*historical);
+          if(run.collect_scored&&historical)report_publication(out,*historical);
         }
       }
       if(waves_ledger.value){
@@ -302,13 +328,16 @@ int run_session(const char* input_path,const char* format,const char* reference_
           (unsigned long long)record.job_count,unsigned(record.completed),(unsigned long long)record.committed,
           (unsigned long long)record.merge_graphs_before,(unsigned long long)record.merge_graphs_after,
           unsigned(record.problem.code),(unsigned long long)record.problem.offset);
+        if(publications_ledger.value&&!save_publications(publications_ledger.value,
+            history+record.job_begin,job_count,err))return failed();
         export_ns=add(export_ns,clock_ns()-export_started);
       }
       if(ok&&run.save_prefix){
         const auto live=session.metrics().owned_live_bytes;
         memory_budget phase{live<memory.limit()?memory.limit()-live:0};
         const auto export_started=clock_ns();
-        if(!save_jobs(*atlas,jobs,job_count,jobs_ledger.value,run.save_prefix,phase,err))return failed();
+        if(!save_jobs(*atlas,jobs,job_count,jobs_ledger.value,run.save_prefix,phase,err,
+            history+record.job_begin))return failed();
         export_ns=add(export_ns,clock_ns()-export_started);account_export(phase);
       }
     }
@@ -336,6 +365,7 @@ int run_session(const char* input_path,const char* format,const char* reference_
       buffer<char> path{phase,true};
       if(!path_for(path,run.save_prefix,".merged.pb",err)||!save_native(final,path.data(),phase,err)||
          !jobs_ledger.finish(err)||!waves_ledger.finish(err))return failed();
+      if(publications_ledger.value&&!publications_ledger.finish(err))return failed();
     }
     export_ns=add(export_ns,clock_ns()-export_started);account_export(phase);
   }
@@ -355,6 +385,11 @@ int run_session(const char* input_path,const char* format,const char* reference_
   integer(out,"anchor_job_start",run.job_start);integer(out,"anchor_job_bytes",run.job_bytes);integer(out,"anchor_merge_bytes",run.merge_bytes);
   integer(out,"anchor_improved",m.improved);integer(out,"anchor_committed",m.committed);integer(out,"anchor_exhausted",m.exhausted);
   integer(out,"anchor_succeeded",m.succeeded);integer(out,"anchor_failed",m.failed);integer(out,"anchor_cancelled",m.cancelled);
+  if(run.collect_scored){
+    integer(out,"anchor_publication_eligible",m.publication_eligible);
+    integer(out,"anchor_published_better",m.published_better);integer(out,"anchor_published_equal",m.published_equal);
+    integer(out,"anchor_published_worse",m.published_worse);integer(out,"anchor_skipped_exhausted",m.skipped_exhausted);
+  }
   integer(out,"anchor_tile_sites",run.algorithm.tile_sites);integer(out,"anchor_max_active_sites",run.algorithm.max_active_sites);
   integer(out,"anchor_max_node_site_work",run.algorithm.max_node_site_work);
   integer(out,"session_waves",run.waves);integer(out,"session_width",run.jobs);
@@ -363,6 +398,9 @@ int run_session(const char* input_path,const char* format,const char* reference_
 #define SESSION(field) integer(out,"session_" #field,m.field)
   SESSION(attempted_waves);SESSION(completed_waves);SESSION(evaluated_jobs);SESSION(succeeded);
   SESSION(failed);SESSION(cancelled);SESSION(improved);SESSION(committed);SESSION(exhausted);SESSION(generation);
+  if(run.collect_scored){
+    SESSION(publication_eligible);SESSION(published_better);SESSION(published_equal);SESSION(published_worse);SESSION(skipped_exhausted);
+  }
   SESSION(owned_live_bytes);SESSION(owned_peak_upper_bound_bytes);SESSION(scratch_peak_upper_bound_bytes);
   SESSION(allocation_count);SESSION(tracked_copy_bytes);SESSION(aggregate_admission_bytes);
   SESSION(retained_virtual_bytes);SESSION(retained_index_bytes);SESSION(acquired_planned_bytes);
@@ -412,7 +450,7 @@ int run_session(const char* input_path,const char* format,const char* reference_
 int run_anchored(const char* input_path,const char* format,const char* reference_path,
                  const load_options& options,const input_limits& limits,memory_budget& memory,
                  const anchored_run_options& run,bool dump){
-  if(run.session)return run_session(input_path,format,reference_path,options,limits,memory,run,dump);
+  if(run.session||run.collect_scored)return run_session(input_path,format,reference_path,options,limits,memory,run,dump);
   const auto started=clock_ns();error err{};anchored_job* report_jobs{};size_t report_count{};
   auto failed=[&](){
     fprintf(stderr,"ogi-phylo anchored: %s (code %u, offset %llu)\n",err.message,unsigned(err.code),(unsigned long long)err.offset);

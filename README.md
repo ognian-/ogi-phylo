@@ -1016,6 +1016,57 @@ tracked copied bytes and essentially unchanged live memory/RSS. Neither real
 dataset produces a strict winner; real DAG enrichment remains a next feature,
 not an outcome of these optimization sessions.
 
+### Exploratory scored-variant collection
+
+Add `--anchor-collect-scored` to the persistent-session command above to collect
+valid scored SPR variants even when their scores equal or exceed the source
+score. The flag selects session mode, including when combined with
+`--anchored-spr`; argument order does not change this. Explicit roots, bounded
+waves, keyed proposal streams, private graph quotas and the final exact semantic
+validation remain required. The API equivalent is
+`anchored_session_options::publication_policy =
+anchored_publication_policy::collect_scored_variant`. The default remains
+`strict_improvement`; ordinary anchored jobs and optimization defaults are
+unchanged.
+
+Collection publishes the scored candidate output (`.fitch.pb`), not necessarily
+the optimizer's selected graph. `selected_candidate`, `selected_score` and
+`improved` still describe strict score optimization, so a job can report
+`improved=0`, `selected_candidate=0` and `committed=1`. Successful explicit
+proposal exhaustion publishes nothing, even if normalization alone improves
+the source. Failed or cancelled batches still publish none of their wave;
+partial serial-add failures retain exact committed flags and poison the session.
+No failed job is silently treated as successful exhaustion.
+
+The existing19-column `PATH.jobs.tsv` retains its grammar and optimizer fields;
+`committed` records the actual publication. Collection additionally creates
+`PATH.publications.tsv`, with exactly `id`, `wave`, `policy`, `kind`, `score`,
+`committed`, `artifact` columns. It records every attempted job in global-ID
+order, including exhausted/uncommitted jobs. Policy is `collect_scored_variant`;
+kind is `none`, `normalized` or `scored_candidate`, and the corresponding
+path-independent artifact is `none`, `.normalized.pb` or `.fitch.pb`. The kind
+and score describe publication intent; only `committed=1` confirms an addition.
+A failed/cancelled wave has no eligible intents. Artifacts are exported only for
+successful waves, as before, and all paths remain exclusive. Strict sessions
+do not gain a publication ledger or collection-only scalar fields.
+
+Collection stdout adds `anchor_publication_policy`, per-job
+`anchor_job_ID_publication_kind` / `_publication_score`, and `anchor_` / `session_`
+counters for `publication_eligible`, `published_better`, `published_equal`,
+`published_worse`, and `skipped_exhausted`. Published score tiers compare actual
+commits against each job's original score, not its normalized score. Existing
+merge diagnostics report canonical growth, duplicate records and source
+occurrence counts; collection does not promise distinct candidates or growth
+on every addition.
+
+Every publication is still an independent `source[anchor := candidate]` variant
+of one frozen source, never a cumulative edit or evolving incumbent. One source
+plus sixteen published candidates means seventeen ingested input occurrences,
+not necessarily seventeen distinct represented trees: MergeDAG can combine
+compatible paths. This deliberately crude workload enriches test DAGs; worse
+scores are reported explicitly, without a biological-plausibility claim or a
+replacement of strict optimization semantics.
+
 ## Exploratory tree SPR
 
 ```sh
