@@ -191,7 +191,103 @@ slower from views than owned output, while complete-operation medians are lower
 with different ownership/verification work; timing variation/outliers remain.
 See RESULTS.md for phases, ranges, proof scope and independent review. Next
 recommend bounded parallel per-slot export using existing libogi pool/scope
-mechanisms, with explicit same-byte serial controls; it is not started here.
+mechanisms, with explicit same-byte serial controls. Campaign24 below implements
+that recommendation.
+
+### Active campaign24: bounded parallel per-slot native export
+
+Start from clean `d2d0d6d`, retaining libogi `d7f1a37`. Activate the goal and
+commit this plan before implementation. Root owns integration/CMake, builds,
+all native acquisition and closeout; disjoint agents own typed engine/native
+tests, CLI/README and evidence/integration tests. A different non-author reviews
+source, retained evidence and final docs. Finish the feature and evaluation,
+not merely plan or set up a goal.
+
+1. Extract C23's native/map pair and provenance helpers into a small typed core
+   API, preserving metrics, exact wire bytes, quota charges and serial behavior.
+   Extend the prepared `sampling_executor` with typed export jobs using its SAME
+   pool, frame-domain and scope roots. No second runtime, arbitrary callbacks,
+   new generic I/O framework, resampling, genome copy or hidden materialization.
+   Sampling and export phases never overlap. Each export job owns a distinct
+   private budget and emits native then map with existing O_EXCL/partial-file
+   semantics; no transaction/rollback/fsync/durable-storage guarantee.
+2. Add a bounded `sampling_session::export_wave(prefix, records, count, metrics,
+   error)` operation. Records are CALLER-OWNED, stable width-bounded storage,
+   not another persistent session journal. They borrow current sample pointers
+   only until retirement; consume/copy durable metrics before reuse. Existing
+   kernel job/wave journals stay unchanged. The CLI conditionally plans this
+   record buffer on the controller budget BEFORE session initialization, so
+   aggregate admission sees its charge once. Default serial/no-export paths
+   gain no record allocation or second pool; any small owner-metadata change
+   is accounted honestly, not hidden by freezing historical absolute bytes.
+3. Validate dimensions/spans/modes, fresh records, distinct sample/budget aliases,
+   source/view/graph lifetimes, unique IDs/destination collisions and aggregate
+   admission before dispatch. Invalid preflight creates no files and preserves
+   current outputs. Join every accepted sibling and drain deferred destruction /
+   completion callbacks before returning, even on failure/cancel. Preserve all
+   successes, partial byte counts/member flags and deterministic earliest logical
+   error; no automatic retry or rollback. Cancellation is cooperative at pair
+   phase boundaries, not interruption of synchronous writes. A joined failed
+   export is terminal; successful parallel export occurs once per wave. A next
+   sampling wave cannot retire its predecessor until required export finishes;
+   the final sampled wave remains exportable after sampling is otherwise done.
+4. Explicit `--sample-export-workers N` defaults to1, the existing serial path.
+   N>1 requires a sampling SESSION and native pair prefix and must equal its
+   prepared sampling-worker count (1..64); reject a mismatch before input rather
+   than silently creating more workers or pretending to limit pool concurrency.
+   Parallel native pairs initially reject an additional map-only prefix;
+   existing serial map-only functionality is unchanged. Support owned/view /
+   bridge pairs. After join, report EVERY slot in deterministic order before
+   returning a failure, not merely the first error's metrics. Kernel success is
+   distinct from export success. Keep default no-export schema/behavior intact.
+5. Report parallel export wall versus SUMMED native/map/per-job work explicitly.
+   Per-job nested phases still fit their pair wall; cross-job sums may exceed
+   parallel wall and must never be used as a wall-time partition. Record actual
+   configured workers, submitted/succeeded/failed/cancelled counts, private
+   allocation/copy deltas, buffers and byte/completion/error outcomes. Charge
+   shared runtime/source/controller budgets once; preserve stable cumulative
+   histories, current/acquired geometry and conservative peak envelopes. Four
+   concurrent private writers are not four extra graph quotas or runtimes.
+6. Native and bounded integration tests cover chain/CDRA, shared/copied genomes,
+   P1/E1, P4/E1 and P4/E4, all ownership modes, exact actual native/map equality,
+   independent tiny choice/projection and native checks, real scope reuse and
+   source/borrowed lifetimes. Exercise invalid plans, aliasing, quotas, duplicate
+   paths, overflow, existing native/map failures with successful siblings, partial
+   results, cancellation, later waves and no export/retirement retry. Run full
+   Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan with bounded
+   proportional deadlines. Preserve every failed attempt; no speed/host gate.
+7. Bind complete C21 canonical bytes and C22/C23 scientific/consumer/export
+   evidence by exact identities, not repeating giant validators or relying on a
+   signature alone. Prepare four direct-view configurations on tiny, enriched
+   real10k and actual enriched20B. Compare all new native/map files with canonical
+   bytes; fresh tiny Python projections and ONE fresh E4 direct ID15 independent
+   native oracle per dataset precede timing. Existing owned/bridge correctness
+   remains tested, not another full-size twelve-configuration matrix. No dense
+   giant Python, giant larch or original-tree inventory equality claim.
+8. Same full60717090B enriched artifact, SHA256
+   `95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`.
+   Same16 IDs0..15, seed1979, waves4/width4, shared genomes, decoder1, P4 sampling,
+   combined2 GiB private/job, aggregate12 GiB, processVA128 GiB, timeout21600s.
+   Matrix: chain/CDRA × serial E1/parallel E4 DIRECT views, common complete
+   consumer and identical sixteen native/map pairs. One warmup and three
+   alternating repetitions/configuration:16 timing children,12 measured rows.
+   Preparation12 samplers +3 fresh oracles gives31 total raw children. New
+   artifacts:384 preparation +512 timing =896. Fresh O_EXCL paths each run;
+   compare/hash timed artifacts only AFTER all16 timing children. Warm buffered
+   write/close measurements are not durable-media throughput. Retain all outliers.
+9. Freeze source/build/program/input/proofs; root is sole builder/acquirer and
+   serializes phases. Preserve raw errors/exclusive epochs/original process
+   handles; heavy final audits follow timing. Report whole/export/CPU/RSS/copies,
+   actual equal bytes, concurrency contention and memory costs without promising
+   speedups or allocator superiority. Finish accurate README/PLAN/RESULTS,
+   proportional different review, clean commits and terminal children. No hosted
+   STL/C++ runtime/new dependency; libc/optional C zlib allowed. Preserve libogi,
+   all271 older project results,265 libogi results, baselines and larch sources
+   unless a minimal evidence-driven prerequisite is documented and verified.
+
+Recommend, do not start, another campaign. Production/release, shared lock-free
+CDRA, universal chain replacement, mutable-view Fitch/SPR, dagbin/out-of-core /
+Bloom, smarter search and source evolution remain deferred. No new audit system.
 
 ### Completed campaign23: direct sampled-view native serialization
 
