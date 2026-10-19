@@ -179,10 +179,25 @@ Explicit materialization remains independent but adds storage/work; owned
 sampling stays the default. Timing outliers and pre-acquisition test refinements
 remain documented in RESULTS.md. Next recommend typed view-aware native
 serialization with actual-byte/equal-export-work comparisons. That recommendation
-is being implemented by campaign23 below, not a generic adapter framework or
-allocator replacement decision.
+is delivered by campaign23 below, not a generic adapter framework or allocator
+replacement decision.
 
-### Active campaign23: direct sampled-view native serialization
+Campaign23 is complete, planned at `feb7aeb` and implemented/measured at
+`41b24fc`. All287 full-profile tests,45 successful acquisition children and
+1,344 byte-identical artifacts pass, including actual native/map exports during
+all timing runs. Direct views still avoid graph-payload copies, retaining99.11%
+fewer tracked copies and about70% lower median RSS. Serialization itself is
+slower from views than owned output, while complete-operation medians are lower
+with different ownership/verification work; timing variation/outliers remain.
+See RESULTS.md for phases, ranges, proof scope and independent review. Next
+recommend bounded parallel per-slot export using existing libogi pool/scope
+mechanisms, with explicit same-byte serial controls; it is not started here.
+
+### Completed campaign23: direct sampled-view native serialization
+
+The following plan was committed before implementation. Static review's two
+small reporting/checker findings were fixed before full-profile verification
+and acquisition; native implementation required no subsequent repair.
 
 Start from clean `8bd4a76`, retaining libogi `d7f1a37`. Root has activated a
 finite implementation/evaluation goal and commits this plan before source

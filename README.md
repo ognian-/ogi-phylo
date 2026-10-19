@@ -747,6 +747,12 @@ export after a completed pair). `sampling_export_failed` and
 a session can correctly report a succeeded joined job and a failed export.
 Partial attempt counts are not a completed-pair aggregate or a successful run.
 
+Campaign23 evaluates byte-identical sample-and-export paths on the enriched20B
+DAG. See [RESULTS.md](RESULTS.md#twenty-third-campaign-direct-sampled-view-native-serialization)
+for all timing ranges, copy/storage tradeoffs and proof limits. The
+`tools/benchmark_sampling_export.py` helper separates preparation and measurement;
+timed native/map files are compared only after all timing children finish.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

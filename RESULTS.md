@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [immutable sampled-tree views](#twenty-second-campaign-immutable-source-backed-sampled-tree-views).
+Latest: [direct sampled-view native serialization](#twenty-third-campaign-direct-sampled-view-native-serialization).
 
 ## First campaign: implementation and measurements
 
@@ -5560,3 +5560,203 @@ allocator decision. Production/release, shared lock-free CDRA, mutable-view
 Fitch/SPR, dagbin/out-of-core/Bloom, smarter search and source evolution remain
 deferred. A typed view is not source-independent ownership or a larger-than-RAM
 storage solution.
+
+## Twenty-third campaign: direct sampled-view native serialization
+
+Completed 2026-10-19 from `8bd4a76`, planned first at `feb7aeb`, implementation
+and measured source freeze `41b24fcf8eb169fdf8cff1e33714b0ddf7dac97e`.
+The campaign22 native-serialization recommendation is delivered. Libogi stays
+clean at `d7f1a37`; no library/dependency/runtime change was required. Strict
+Release CLI linkage remains libc plus C zlib; no-zlib linkage is libc alone.
+
+The explicit `save_native(sampled_tree_view, ...)` overload streams borrowed
+payloads and stored topology directly, sharing a narrow wire encoder with owned
+graphs. It creates no owned graph, does no genome traversal/transfer and draws
+no RNG. The caller supplies a previously verified view, keeps source/payloads
+immutable, and keeps their owners and budgets alive until return. Defensive source-ID/endpoint /
+payload checks precede unsafe accesses, but the writer is not another full
+scientific validator. Existing owned signatures, field order/dense IDs, signed
+varints, weights, primary sample projection and reference encoding are preserved.
+This is the existing format, NOT a lossless archive of aliases/annotations /
+labels or original provenance; OGISMAP1 remains the separate provenance file.
+
+`--sample-view-save-prefix PATH` explicitly exports a direct-view native/map
+pair before next-wave retirement. It requires direct `--sample-view`, rejects
+materialization/ordinary save-prefix/dump before loading, and does not silently
+materialize. Owned/bridge save-prefix defaults and optional map-only export
+remain. Every writer uses one private65,536-byte buffer, charging65,552B with
+its budget header before exclusive creation; path scratch is separately charged
+to the same admitted private quota. Native/map buffers are sequential here.
+Failure can leave a new partial file, or completed protobuf with a failed map;
+existing files are never overwritten. No atomic pair transaction, rollback,
+fsync/durability, compression or new generic adapter/I/O framework is claimed.
+
+Per-attempt native/map bytes, write calls, scratch, allocation/copy deltas and
+timings are visible. Encoded-byte counts describe ordinary staging stores;
+successful-kernel byte counts include partial writes. Tracked-copy counters do
+NOT include every ordinary buffer write or all memory traffic. Failed CLI pairs
+retain their actual observations, error and member-completion flags; a succeeded
+sampling kernel is not mislabeled failed because its export fails. Aggregate
+native/map metrics cover pairs; optional extra map-only exports instead remain
+in the broad export wall/budget observations. README documents the boundaries.
+
+### Verification and evidence
+
+All six full profiles pass: Release/reference52/52, Debug47/47, no-zlib47/47,
+ASan47/47, fail-fast UBSan47/47 and TSan47/47 (287 tests). TSan completes in
+231.34s, including new native serializer6.28s and export integration10.30s.
+No deadline change, dependency repair, failed build/test epoch or failed native
+acquisition was needed. Static review found two bounded observability gaps:
+CLI failure paths discarded partial export metrics, and the checker omitted
+map encoded bytes. Both were fixed before full-profile verification and
+acquisition, adding failure/corruption regressions and requiring all three
+successful completion flags. Both static
+findings are closed, not format changes or a hidden validation waiver.
+
+Native tests cross source/view backings, shared/copied genomes and reordered
+IDs, compare owned/bridge/direct bytes, independently check choices and reload
+projected states, weights and mutation payloads. They exercise65,552B exact
+versus65,551B short quotas, no-create exhaustion, blank/malformed views/IDs /
+ranges, exclusive existing files, invalid parents, multibuffer output and an
+actual RLIMIT_FSIZE partial write. Source and view remain unchanged. Bounded
+integration covers P1/P4/all modes, independent tiny projection/RNG, roundtrips,
+retirement, malformed mode/prefix rejection and blocked native/map failures
+with correctly retained files/attempt counters. Its owned non-session control
+also checks partial-pair reporting. Existing no-export checks still pass.
+
+Use the SAME actual enriched C20 DAG as C21/C22:60,717,090B, SHA256
+`95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`,
+772,696 nodes /774,656 edges /588,825 leaves. Bind enriched real10k and tiny
+controls, complete C21 canonical native/map identities with48 retained
+independent proofs, and complete C22 manifest/raw consumer/projection evidence.
+Every new native/map file byte-equals those canonical files. Tiny Python exact
+state/choice checks and ONE fresh DIRECT-export ID15 native oracle per dataset
+run BEFORE timing. No signature-only oracle, dense giant Python validator,
+giant whole-DAG larch comparison, original-tree inventory equality or uniform
+represented-tree sampling is claimed.
+
+Retained [TSV](results/campaign23-sampling-export-20b.tsv),
+[manifest](results/campaign23-sampling-export-20b.tsv.manifest.json), and
+[raw processes](results/campaign23-sampling-export-20b.tsv.runs.jsonl).
+All45 children succeed:18 preparation samplers +3 direct-export native oracles,
+then6 warmups +18 measured children. Preparation produces576 files, timing768,
+all1,344 retained and byte-checked. Six configurations are owned/direct-view /
+bridge, each chain/CDRA, with common complete consumer plus native/map export.
+Same sixteen IDs0..15, seed1979, four waves/width4, decoder1, P4 sampling, shared
+genomes, combined2 GiB private/job, aggregate12 GiB, processVA128 GiB,21600s
+timeout. Caps are admission limits, not RAM requirements. One warmup and three
+alternating repetitions/configuration, no speed/host/quality gate. CLI SHA256:
+`20225d8af36f538c6ba74b43eca390310dd11102fea4437563c94cf5960b3035`.
+
+Each warmup/measured process writes sixteen native/map pairs to fresh O_EXCL
+paths. Actual timed-file comparisons/hashing start only AFTER all24 timing
+children terminate; no output files are overwritten or samples redrawn.
+These are ordinary warm-cache buffered-write/close observations on a shared
+development host, not cold-disk throughput or durable-media performance. Retained
+output/writeback can affect observations, but no causal host explanation for
+the measured variation is established. All rows/outliers remain included.
+
+### Complete and export phase measurements
+
+Whole is CLI median with all three observations' [min,max] range, in seconds.
+Export is the serial consumed-wave export wall median; native/map are nested
+stage medians, not necessarily additive medians. Process wall includes startup /
+destruction too. RSS is independent median process KiB, not a budget peak.
+
+| Backing | Output | Whole s [min,max] | Export s | Native s | Map s | RSS KiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| chain | owned |46.720 [35.035,91.235]|4.421|4.005|0.415|2,309,892|
+| chain | direct view |20.232 [18.304,21.963]|7.648|7.335|0.313|696,528|
+| chain | view → owned |35.081 [33.178,46.761]|4.291|3.910|0.381|2,407,724|
+| CDRA | owned |34.388 [33.524,61.533]|4.377|3.970|0.407|2,275,708|
+| CDRA | direct view |22.911 [20.437,24.298]|9.255|8.902|0.397|687,548|
+| CDRA | view → owned |36.614 [36.484,118.688]|4.783|4.373|0.411|2,374,140|
+
+Process medians are chain46.936 /20.296 /35.364s and
+CDRA34.629 /22.999 /36.878s in owned/view/bridge order. Median user CPU is
+chain112.565 /40.880 /102.729s and CDRA98.459 /44.903 /108.063s;
+system CPU9.476 /0.869 /6.283s and5.963 /1.219 /6.211s respectively.
+Direct joined sampling medians are7.453 /7.933s, source stages5.096 /5.470s.
+Per-job consumer/validation times are parallel work SUMS, not wall partitions.
+
+Actual output is identical in EVERY observation:970,761,898 native bytes plus
+197,782,832 map bytes =1,168,544,730B per16-sample process. Encoded bytes equal
+successful written bytes, with14,816 native and3,024 map write syscalls.
+Each format acquires sixteen65,552B scratch spans over the whole session
+(1,048,832B acquired per format), NOT sixteen simultaneous buffers. One native
+and one map buffer plus path allocation per sample add48 allocations to each
+mode's existing kernel count. Both formats' tracked I/O-copy deltas are zero
+because staging uses ordinary stores, not `note_copy`; encoding still writes
+all1.169GB. Every mode also consumes522,790,785 sparse genome entries and
+896,990,160 text bytes, as in C22.
+
+Direct native serialization is1.83× /2.24× SLOWER than owned native serialization
+on these median observations (chain/CDRA). Reading a source projection does not
+give the writer the same access path as a packed owned output. This campaign
+does not establish a causal locality diagnosis. Direct views nevertheless avoid
+whole graph emission/genome copying and full per-output owned validation; their
+complete work differs even though consumers and output bytes match. Do not call
+the whole-time ratios identical-work serializer speedups. Serial export is now
+37.8% /40.4% of direct whole median, a useful next parallel workload.
+
+Several retained slow runs matter. Chain owned source preparation is16.885 /
+5.491 /30.623s across repetitions, versus roughly5s in many other configurations;
+chain bridge second repetition also has17.570s source stage. CDRA bridge first
+whole is118.688s with93.019s batch and18.319s export; CDRA owned second is61.533s
+with42.713s batch and12.621s export. Thus chain bridge's lower whole MEDIAN than
+owned is not evidence that doing additional materialization work is inherently
+faster. No outlier exclusion, clean causal speedup, allocator superiority or
+fine-grained performance ranking follows from these timings.
+
+### Memory, copies and conclusion
+
+Graph/view live storage is unchanged by released export scratch. In owned /
+direct /bridge order, owned live bytes are chain2,078,111,986 /568,920,446 /
+2,177,020,146 and CDRA2,889,536,020 /784,126,356 /3,025,850,964.
+Conservative owned peak envelopes are chain2,465,848,142 /767,216,742 /
+2,564,756,302B and CDRA3,266,340,992 /971,493,448 /3,402,655,936B; these sum
+independent owner peaks, not simultaneous RAM. Direct peaks rise about0.263MB
+from C22 because per-slot export scratch is now included; unchanged owned peaks
+already cover larger earlier workspace. Runtime tracked copies stay3,853,732,108B
+owned/bridge versus34,274,512B direct (99.1106% fewer). Graph payload copies
+are3,813,711,420B owned/bridge and ZERO direct. Median RSS falls69.85% /69.79%.
+Allocations are chain51,000 /6,632 /51,016 and CDRA51,017 /6,649 /51,049.
+
+View topology still retains98,905,088 logical bytes, charged98,908,160B chain
+or136,314,944B CDRA. Genome-index current/acquired bytes remain201,326,592 /
+603,979,776 for owned/bridge and67,108,864 /67,108,864 for views. CDRA arena VA
+retained/acquired is20/68 GiB owned/direct,36/132 GiB bridge, plus16 KiB queue;
+acquired geometry includes retired waves, not simultaneous VA or RSS. Chain's
+16 KiB reported arena VA is queue-only, not all malloc/process virtual storage.
+
+A DIFFERENT non-author/acquirer final audit passes45 terminal children,
+18 exactly reconstructed TSV rows,1,344 actual canonical-byte artifacts,
+96 independent tiny Python replays, all287 profile tests, completion/phase /
+budget/buffer/copy equations and frozen C21/C22/source/build/program lineage.
+Report: `build/workloads/campaign23/final-audit-attempt1/report.json`, SHA256
+`8a3d45a929c6e888c283dc02aa8ea5009a6be906f09a992a176a2f4f29b474dd`.
+Three fresh exact Release checks pass (native view serializer, view integration
+and export integration,4.16s CTest), then ONE fresh full-source DIRECT chain ID15
+native verifier passes exact:772,586 nodes /772,585 edges,32,674,350 genome
+entries and1,010,660 mutations (8.354s process wall). Fresh report/raw/stdout /
+stderr are retained under `fresh-checks/` below that audit directory; no failed
+reviewer invocation or rerun was needed, and no native matrix is repeated.
+Fresh-report SHA256:
+`24d8a20383082ca2c08d5f258be99c3c67e8a451c54a72cf027aa875d06588ef`.
+All268 older project result files and265 libogi benchmark-result files remain
+unchanged. Root additionally checks nine clean baseline worktrees, both clean
+larch dependencies and clean libogi at their same recorded HEADs.
+
+Retain direct-view native export as a useful explicit typed consumer, with
+unchanged owned defaults. Next recommend one bounded PARALLEL per-slot export
+campaign using existing libogi worker-pool/task-scope mechanisms, not a generic
+callback framework or a claim that the current public sampling executor already
+accepts arbitrary writer jobs. Compare serial and P4 export on the SAME16 pairs,
+keeping admitted private buffers, source/view lifetimes, complete joined error /
+partial-byte observations and consume-before-retire. Include contention and
+memory costs; do not promise storage scaling or faster execution. Source-backed
+access/locality diagnostics may help explain native phase cost, not gate this
+bounded experiment. Recommend only; no further campaign is started.
+Production/release, shared lock-free CDRA, universal chain replacement,
+mutable-view Fitch/SPR, dagbin/out-of-core/Bloom, smarter search and source
+evolution remain deferred.
