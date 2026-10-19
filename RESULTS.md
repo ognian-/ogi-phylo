@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [bounded anchored-clade evaluation and merging](#seventeenth-campaign-bounded-anchored-clade-evaluation-and-merging).
+Latest: [persistent frozen-source clade sessions](#eighteenth-campaign-persistent-frozen-source-clade-sessions).
 
 ## First campaign: implementation and measurements
 
@@ -4562,3 +4562,215 @@ proposals and intra-DAG parallelism can follow; neither is silently included.
 No new goal is started here. Index diagnostics/upstream utilities remain useful;
 shared lock-free CDRA, chain replacement, dagbin/out-of-core/Bloom and
 release/production qualification remain deferred.
+
+## Eighteenth campaign: persistent frozen-source clade sessions
+
+Completed 2026-10-19, from clean `d486d1c`; plan committed first at `21f264f`.
+Implementation and acquisition are frozen at
+`626edf4e2ecc404123c3f241fa87c005f671ecf6`. The campaign retains one immutable
+source tree, atlas and source-bound merger across four joined waves, reusing
+four private graph/budget slots. Sixteen jobs take about one quarter of four
+fresh invocations' whole time and track73.5% fewer copied bytes. This is fixed
+setup/finalization amortization, not a new local algorithm, real enrichment,
+convergence claim or universal chain/CDRA ranking.
+
+### Delivered contracts and verification
+
+The separate public `anchored_session` API and `--anchored-spr-session` mode
+preserve campaign17's original-reference, fixed-parent boundary, exact subset
+and attachment contracts. Each addition is an INDEPENDENT full variant of the
+same frozen source generation; no winner becomes a later incumbent. The same
+four explicit roots repeat, with distinct globally keyed IDs0..15, rather than
+sixteen different clades. Ordinary anchored defaults/automatic selection stay
+unchanged; `--anchor-job-start` also supports equivalent fresh controls.
+
+Each slot retains four private budgets while joined graph objects retire and
+reconstruct. Finite pointer-free wave/job/proposal journals survive retirement;
+proof consumers finish before reuse. Invalid next-wave specifications leave
+prior views valid. Failed/cancelled batches publish none of their wave; earlier
+commits remain. Cancellation is checked before noninterruptible serial adds.
+Partial add failure records exact committed flags and poisons the session;
+there is no rollback/retry promise. A successful complete session snapshots
+once into fresh independently owned output and validates it semantically.
+
+Admission checks unique CURRENT charges, every private LIMIT and the retained
+merge LIMIT; serial TREE atlas setup also pre-admits a conservative validation/
+index workspace envelope. Final output is admitted against retained CURRENT.
+Persistent budgets are counted once, historical job observations stay
+cumulative, and explicit deltas describe each use. No hosted STL/C++ runtime
+or dependency change is introduced; libc and optional C zlib remain permitted.
+
+All239 final CTest executions pass: Release/reference44/44 (29.77 s),
+Debug39/39 (43.48 s), no-zlib39/39 (12.06 s), ASan39/39 (27.73 s), fail-fast
+UBSan39/39 (14.75 s), TSan39/39 (99.92 s). Sanitizer activation and strict
+default closure are checked. GCC retains four existing TSan fence-model
+warnings, not runtime diagnostics. Native/Python tests cover policy/genome/
+P1/P4 equivalence, exact counts after each winning wave, repeated/nested roots,
+slot/journal lifetime, source immutability, offsets, cancellation, later-wave
+failure, partial serial publication and admission/private/final short budgets.
+
+Preparation BEFORE timing independently proves tiny sessions with sixteen
+strict-original-score publications across four waves. Normalization can win
+even when a candidate exhausts. Actual ordinary and larch2 merge comparisons
+receive the source ONCE plus sixteen independently reconstructed full variants;
+seventeen inputs is not a claim of exactly seventeen represented DAG trees.
+Real9,984-leaf input uses the retained canonical C14 logicalID0 tree. Every
+selected result is rehydrated with unchanged exterior, including nonwinners;
+local Sankoff/RNG/full-score decomposition and export/no-export work agree.
+Four fresh offset controls match the actual local artifacts on both datasets.
+
+Full20B uses the ORIGINAL C4 tree,772,581 nodes,772,580 edges,588,825 leaves,
+native SHA256 `fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925`.
+Its retained369,553,350-byte sparse inventory is freshly checked once. Sixteen
+canonical native local proofs verify source embedding, exact closure/maps,
+fixed boundary, independent Sankoff assignments/mutations and parent-only SPR
+replay. Actual local/map/proposal bytes and deterministic work bind the other
+worker/backing configurations and fresh controls. Final runtime DAG semantics
+remain mandatory; independent full20B whole-DAG larch equality and dense
+whole-source Fitch are NOT claimed or required.
+
+### Frozen workload and measurements
+
+Roots2770,4163,6936,8212 repeat across four waves; generation1, seed1979,
+IDs0..15, attempts64, tile16,1M active-site/1B per-job one-pass node-site caps.
+Decoder1, shared genomes, chain/CDRA, workers1/4. EACH of four graph budgets
+per slot has128 MiB; merger2 GiB, aggregate8 GiB, process VA128 GiB.
+One warmup and three alternating repetitions per configuration produce twelve
+session and six aggregate fresh-control observations. All preparation precedes
+timing; no concurrent builds/heavy audits, no exports in timed commands, and
+all in-memory scientific checks remain timed. Warm-cache shared development
+host; no speed gate, confidence interval or host-qualification claim.
+
+Fresh controls use four ordinary P4 invocations with starts0,4,8,12: the SAME
+sixteen local jobs but four source ingestions/final snapshots and reset mergers.
+Their source occurrences sum to four versus one in the session. These are
+intentionally different final multiplicities, not equivalent final-DAG proofs.
+Sequential CPU/wall/copies/allocations/acquired histories SUM; simultaneous
+live/peak/RSS/index/retained VA use MAX, not sums across processes.
+
+Medians of three observations, seconds; phase medians need not sum. Joined
+batches include extraction, normalization, scoring, verification and join.
+
+| Backing | Joined batches P1 → P4 | Local speedup | Whole session P1 → P4 | Fresh P4, four invocations | Fresh / session P4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| chain | 1.012113 →0.481173 | 2.10× | 16.219370 →15.767054 | 60.723913 | 3.85× |
+| CDRA | 1.035129 →0.475511 | 2.18× | 16.767597 →16.405708 | 63.417603 | 3.87× |
+
+P4 whole time falls74.03% /74.13% versus fresh controls. P1→P4 whole speedup
+is only1.029× /1.022×: serial source plus final snapshot/validation still takes
+96.87% /96.99% of the session (median per-run ratios). This campaign does not
+parallelize those phases. It removes their repeated execution.
+
+| P4 session backing | Source | Final snapshot | Final validation | Native wall | CPU user+system | Peak RSS, KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| chain | 9.437352 | 5.091041 | 0.744551 | 15.944356 | 16.562554 | 1,805,976 |
+| CDRA | 9.977303 | 5.171943 | 0.771273 | 16.574254 | 17.189049 | 1,764,468 |
+
+Fresh-control native wall is61.421960 /64.049433 s, CPU62.009005 /64.650248 s,
+maximum RSS medians1,806,036 /1,764,704 KiB. CPU is median of each row's user
+plus system, not sum of separate medians. Session retirement costs0.003500 /
+0.005327 s; dispatch0.482253 /0.476789 s. Joined local work stays comparable
+to fresh0.464802 /0.472722 s; no local-algorithm acceleration is claimed.
+
+Both real datasets normalize to their original scores; all sixteen candidates
+score successfully, GID4 ties and the other fifteen are worse. No strict winner
+publishes: each session final contains only its original source once. Thus
+real incremental ingestion/outside-occurrence scanning/DAG growth costs remain
+UNMEASURED. Tiny fixtures prove those paths' correctness, not real-world cost.
+The frozen recipe was not changed to force a favorable proposal.
+
+### Resources and persistent ownership
+
+Bytes below are actual retained live or conservative sums of independent
+budget peaks, NOT simultaneous high-water or RSS. P1 has the same deterministic
+live/copy observations; copies are tracked software counters.
+
+| P4 session resource | Chain | CDRA |
+| --- | ---: | ---: |
+| Retained owned live | 1,693,192,178 | 2,231,615,342 |
+| Owned peak envelope | 1,785,445,906 | 2,323,249,141 |
+| Scratch peak envelope | 128,972,175 | 128,972,175 |
+| Tracked copies / allocations | 126,981,852 /23,174 | 126,981,852 /23,257 |
+| Acquired planned / reserved | 1,235,276,036 /1,235,292,920 | 1,235,276,036 /1,774,014,836 |
+| Acquired metadata | 75,616 | 43,591,520 |
+| Retained indexes | 478,755,760 | 478,755,760 |
+| Acquired indexes, including retired/working history | 481,140,208 | 481,140,208 |
+| Whole-wave LIMIT admission, including merge quota | 4,789,511,926 | 4,967,644,004 |
+
+Fresh controls track479,148,016 copied bytes and82,875 /82,967 allocations:
+sessions avoid352,166,164 copied bytes (73.50%) and59,701 /59,710 allocations.
+Retained live instead INCREASES90,087 /93,095 B; peak envelopes increase408 /
+186,583 B, with essentially unchanged RSS. This is not a memory-peak win.
+Acquired index history falls from1,915,146,496 B (four sequential processes),
+not retained indexes. Released working indexes total123,456 B in either case.
+
+Slot0 CDRA fragment budgets show cumulative allocations44,88,132,176 for
+IDs0,4,8,12, with44 deltas each. Count176 ONCE, not their incorrect sum440.
+Copy counters similarly end at1,053,820 B,263,455 B per use. The sixteen
+unique private budgets together retain6,573,168 /18,144,000 B and track
+9,593,088 copied bytes over all waves. Journals retain history, not four
+generations of graphs. Whole maximum LIMIT admission is8 GiB after admitting
+the separate fresh final budget; that is not8 GiB of actual allocation.
+
+CDRA retains76 GiB across19 source/merge/final-wave/final graph arenas, just
+like a single fresh control. The conservative simultaneous stage bound remains
+88 GiB +16 KiB queue. Acquired session history is332 GiB +64 KiB, versus
+368 GiB +64 KiB summed over fresh controls. These are retired acquisitions,
+NOT simultaneous VA; exceeding the128 GiB process cap in history is valid.
+Chain graph arenas remain zero; four queues acquire64 KiB history on either
+path. Process mappings beyond logical graph arenas are not fully attributed.
+
+### Evidence and closeout
+
+`results/campaign18-anchor-session-20b.tsv`, adjacent manifest/raw and ignored
+`build/workloads/campaign18/proof-20b` retain18 TSV rows,127 terminal raw children
+(79 preparation,12 warmup,36 measured),1,011 unique scientific artifacts and
+frozen recipe/source/compiler/program/input/proof identities. Preparation
+contains48 native local proofs (tiny16, real16, full16), one full inventory
+proof,24 CLI session/control runs and six ordinary/larch comparison children.
+CLI SHA256 `a49ab63b8cf6e7cf0c26ce6be5eda72a371b800b3036124ec13f77b3b4d4e6ec`.
+
+No native test/scientific acquisition failed or was restarted. Development
+review caught and corrected conservative atlas-initialization admission,
+submitted-job accounting, default aggregate quota and the evidence helper's
+overbroad numeric-job-prefix selection before freezing acquisition. One initial
+misleading-indentation warning was fixed; retained logs and the exploratory
+CDRA/P4 scout remain under `build/workloads/campaign18/logs`. The scout is not
+included among the frozen benchmark observations.
+
+A DIFFERENT non-author/acquirer final reviewer passes all 127 terminal raw
+children, the exact preparation prefix, all 1,011 scientific artifact hashes,
+current frozen identities, actual ledgers/job bytes and all 18 recomputed TSV
+rows. Numerical documentation, scope and next-frontier claims pass. Retained
+subreviews confirm all 239 final profile executions, strict default closure,
+250 unchanged older result files and nine clean baseline worktrees plus three
+clean dependencies. AFTER timing, five focused Release CTests pass freshly
+(2.03 s) and one full-source CDRA/P4 GID4 oracle passes source embedding,
+Sankoff and SPR replay (anchor2770, score1116 tie; native wall2.928458 s).
+This is focused fresh coverage, not a rerun of the scientific matrix. Stable
+terminal PASS report: `build/workloads/campaign18/final-audit-attempt1/report.json`,
+SHA256 `9d739a6615d042339628ba73984d56c8a4bf5218bf4dfd3d41fcc3c738eced48`.
+Sibling `profile-closure-review.txt`, `quantitative-review.txt` and
+`docs-review.txt` retain their distinct review scopes.
+
+### Retention and next frontier
+
+Retain the bounded persistent owner, explicit lifetime/admission contracts and
+amortized full-source setup/finalization. Keep strict-improvement optimization
+semantics unchanged. These random proposals still do not enrich either real
+benchmark; a useful next feature is a SEPARATE explicit exploratory anchored
+variant-collection policy. It would publish a valid scored candidate even when
+equal/worse, while retaining score deltas and distinct publication provenance.
+Successful exhaustion may skip a variant; failure/cancellation must retain the
+whole-wave no-publication barrier. Do not mislabel a published candidate as the
+optimizer's selected normalization.
+
+Bound that next slice to the existing four roots/four waves, at most sixteen
+independent frozen-source variants. Prove bounded full-variant/ordinary/larch
+counts and measure actual full20B merge growth, eager outside scanning, final
+DAG validation and sampling usefulness. Ingested input count is not the number
+of represented DAG trees; no biological plausibility or improvement claim
+follows from random SPR collection. No smarter search, rotating-root framework,
+source evolution or further goal is started here. Index diagnostics/upstream
+utilities remain useful; shared lock-free CDRA, chain replacement,
+dagbin/out-of-core/Bloom and release/production qualification stay deferred.

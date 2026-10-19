@@ -109,11 +109,23 @@ publication and exact repeated/nested/disjoint reconciliation. Next is a bounded
 persistent frozen-source clade session to amortize those fixed costs, not a
 started campaign, cumulative source evolution or dense whole-tree Fitch.
 
+Campaign18 is complete from `d486d1c`, measured at `626edf4`: a bounded
+persistent frozen-source clade session retains one source/atlas/merger across
+four waves and reuses four private slots with permanent journals. All six
+profiles, prepared tiny/real/full-source proofs and retained measurements pass.
+The same sixteen local jobs take 15.77 / 16.41 s whole at P4 on chain/CDRA,
+versus 60.72 / 63.42 s for four fresh invocations. Copies fall 73.5%; retained
+memory is essentially unchanged. No real strict winner publishes. Next is an
+explicit exploratory variant-collection mode to enrich the real benchmark,
+separate from unchanged strict-improvement optimization defaults; see RESULTS.
+
 Date: 2026-10-19.
 
-### Active campaign18: persistent frozen-source clade sessions
+### Completed campaign18: persistent frozen-source clade sessions
 
-Start from clean `d486d1cbaf47ab8d02a838952cd3e6fefad96f4b`.
+Planned from clean `d486d1cbaf47ab8d02a838952cd3e6fefad96f4b`;
+implementation and measurements frozen at `626edf4e2ecc404123c3f241fa87c005f671ecf6`.
+The scope below is delivered; evidence and limitations are in RESULTS.md.
 Implement the bounded retention frontier recommended by campaign17, not a new
 search algorithm or runtime framework. The first slice repeats the same four
 explicit clades across four waves; globally keyed proposal IDs vary the work.

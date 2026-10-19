@@ -975,8 +975,9 @@ visit every persistent budget once, not once per wave. Serial atlas setup also
 admits a conservative TREE validation/index workspace envelope before allocating
 it; this reservation is not an allocation charge. The API's default aggregate
 admission is8 GiB; callers still supply the source/controller budget and roots.
-Per-job budget prefixes are historical cumulative slot observations; their explicit allocation/copy
-deltas describe that individual use. `session_slot_SLOT_PHASE_` reports the final
+Per-job budget prefixes are historical cumulative slot observations; their
+explicit allocation/copy deltas describe that individual use.
+`session_slot_SLOT_PHASE_` reports the final
 sixteen unique slot ledgers for width four. `session_controller_`,
 `session_merge_`, `session_final_` and `session_export_` complete CLI accounting.
 `session_export_` summarizes multiple sequential fresh budgets, not one
@@ -1007,6 +1008,13 @@ Their final DAGs therefore cannot be merged together as an occurrence-count
 oracle for the session: that would count the original source four times.
 The exact oracle is one original source plus every independently reconstructed
 winning full variant, as used by the campaign evidence tools.
+
+[Campaign18 measurements](RESULTS.md#eighteenth-campaign-persistent-frozen-source-clade-sessions)
+cover sixteen jobs on the retained 20B source: P4 sessions take 15.77 / 16.41 s
+on chain/CDRA versus 60.72 / 63.42 s for four fresh invocations, with 73.5% fewer
+tracked copied bytes and essentially unchanged live memory/RSS. Neither real
+dataset produces a strict winner; real DAG enrichment remains a next feature,
+not an outcome of these optimization sessions.
 
 ## Exploratory tree SPR
 
