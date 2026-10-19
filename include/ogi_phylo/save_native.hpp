@@ -4,10 +4,41 @@
 
 namespace ogi_phylo {
 
+class sampled_tree_view;
+
+// Per-attempt observations, reset on entry. encoded_bytes counts ordinary
+// stores of encoded wire bytes into the bounded staging buffer; bytes_written
+// counts successful kernel writes, including partial writes before a failure.
+// Neither is an owned graph/genome payload-copy count. tracked_copy_bytes is
+// the writer budget's explicit note_copy delta (normally zero), NOT a claim
+// that serialization avoids staging stores. write_calls includes failed and
+// interrupted write syscalls. Work counts describe records reached/intended
+// during an attempt and are complete only on success.
+struct native_save_metrics {
+  uint64_t nodes{}, edges{}, mutations{}, alleles{};
+  uint64_t encoded_bytes{}, bytes_written{}, write_calls{};
+  uint64_t buffer_bytes{}, scratch_charge_bytes{}, allocations{}, tracked_copy_bytes{};
+  uint64_t total_ns{};
+};
+
 // Exclusive plain protobuf output. Serializes dense graph IDs, projected
 // primary sample identities, edge payloads/weights and reference. Not an
 // archival conversion of MAT-only annotations/labels. The finalized graph
 // remains untouched. A failure after creation can leave a new partial file.
+// One fixed 65,536-byte private scratch buffer (plus its budget header) is
+// acquired BEFORE exclusive creation and released on every return. No fsync or
+// rename/transactional publication is implied. The writer budget must not be
+// used concurrently by another operation.
 bool save_native(const graph&, const char* path, memory_budget&, error&) noexcept;
+bool save_native(const graph&, const char* path, memory_budget&, error&, native_save_metrics&) noexcept;
+
+// Explicit read-only projection output, byte-identical to saving its owned
+// materialization. Requires a previously verified view with its finalized
+// immutable source, payload/genome owners and budgets alive for the whole call.
+// Borrows selected payload directly: no materialization, genome traversal or
+// RNG. It retains the owned writer's wire limitations, including projected
+// primary samples rather than full aliases/annotations/source provenance.
+bool save_native(const sampled_tree_view&, const char* path, memory_budget&, error&) noexcept;
+bool save_native(const sampled_tree_view&, const char* path, memory_budget&, error&, native_save_metrics&) noexcept;
 
 }  // namespace ogi_phylo

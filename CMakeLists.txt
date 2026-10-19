@@ -106,6 +106,9 @@ if(BUILD_TESTING)
   add_test(NAME test_sampling_view_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_view_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_sampling>")
   set_tests_properties(test_sampling_view_campaign PROPERTIES TIMEOUT 180)
+  add_test(NAME test_sampling_export_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_export_campaign.py"
+    --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_sampling>")
+  set_tests_properties(test_sampling_export_campaign PROPERTIES TIMEOUT 180)
   add_test(NAME test_fitch_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>")
   set_tests_properties(test_fitch_campaign PROPERTIES TIMEOUT 180)

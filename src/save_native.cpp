@@ -1,4 +1,5 @@
 #include <ogi_phylo/save_native.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -22,27 +23,34 @@ class writer {
   buffer<uint8_t> data_;
   size_t used_{};
   error& err_;
+  native_save_metrics& metrics_;
  public:
-  writer(memory_budget& memory, error& err) : data_{memory, true}, err_{err} {}
+  writer(memory_budget& memory, error& err, native_save_metrics& metrics)
+    : data_{memory, true}, err_{err}, metrics_{metrics} {}
   ~writer() { if (fd_ >= 0) close(fd_); }
-  bool open(const char* path) {
+  bool open(const char* path, memory_budget& memory) {
+    const auto live = memory.current();
     if (!data_.resize(65536, err_)) return false;
+    metrics_.buffer_bytes = data_.size();
+    metrics_.scratch_charge_bytes = memory.current() - live;
     fd_ = ::open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
     return fd_ >= 0 || fail(err_, errc::io, 0, "cannot exclusively create native output");
   }
   bool flush() {
     size_t offset{};
     while (offset < used_) {
+      ++metrics_.write_calls;
       auto count = ::write(fd_, data_.data() + offset, used_ - offset);
       if (count < 0 && errno == EINTR) continue;
       if (count <= 0) return fail(err_, errc::io, 0, "native output write failed");
       offset += size_t(count);
+      metrics_.bytes_written += uint64_t(count);
     }
     used_ = 0; return true;
   }
   bool byte(uint8_t value) {
     if (used_ == data_.size() && !flush()) return false;
-    data_[used_++] = value; return true;
+    data_[used_++] = value; ++metrics_.encoded_bytes; return true;
   }
   bool integer(uint64_t value) {
     while (value > 127) { if (!byte(uint8_t(value) | 128)) return false; value >>= 7; }
@@ -84,26 +92,77 @@ bool write_mutation(writer& out, const graph& g, const mutation& m, uint64_t cou
     if (!out.integer(uint64_t(int64_t(g.alleles[m.alleles_begin + i])))) return false;
   return !m.chromosome.size || out.text(g, 5, m.chromosome);
 }
-}  // namespace
 
-bool save_native(const graph& g, const char* path, memory_budget& memory, error& err) noexcept {
-  if (!g.finalized || !path || !*path || g.nodes.size() > uint64_t(__INT64_MAX__) ||
-      g.edges.size() > uint64_t(__INT64_MAX__) || !valid_text(g, g.reference_sequence) ||
+// The shared encoder knows only dense output topology and borrowed payload.
+// The view adapter is intentionally not a graph conversion or a semantic
+// validator: callers establish the immutable, verified-source contract first.
+struct owned_projection {
+  const graph& source;
+  bool ready() const noexcept { return source.finalized; }
+  uint64_t nodes() const noexcept { return source.nodes.size(); }
+  uint64_t edges() const noexcept { return source.edges.size(); }
+  bool node_at(uint64_t i, const node*& out, error&) const noexcept { out = &source.nodes[i]; return true; }
+  bool edge_at(uint64_t i, const edge*& out, uint64_t& parent, uint64_t& child, error&) const noexcept {
+    out = &source.edges[i]; parent = out->parent; child = out->child; return true;
+  }
+};
+struct view_projection {
+  const sampled_tree_view& view;
+  const graph& source;
+  bool ready() const noexcept {
+    return view.usable() && source.finalized && view.node_count() <= source.nodes.size() &&
+      view.edge_count() <= source.edges.size();
+  }
+  uint64_t nodes() const noexcept { return view.node_count(); }
+  uint64_t edges() const noexcept { return view.edge_count(); }
+  bool node_at(uint64_t i, const node*& out, error& err) const noexcept {
+    if (view.source_node_id(i) >= source.nodes.size())
+      return fail(err, errc::invalid_graph, i, "invalid native output view node");
+    out = &view.node_payload(i); return true;
+  }
+  bool edge_at(uint64_t i, const edge*& out, uint64_t& parent, uint64_t& child, error& err) const noexcept {
+    if (view.source_edge_id(i) >= source.edges.size())
+      return fail(err, errc::invalid_graph, i, "invalid native output view edge");
+    out = &view.edge_payload(i);
+    // edge_parent/child consult source-indexed remapping, so check source
+    // endpoints first, then prove the returned dense IDs invert correctly.
+    if (out->parent >= source.nodes.size() || out->child >= source.nodes.size())
+      return fail(err, errc::invalid_graph, i, "invalid native output source endpoint");
+    parent = view.edge_parent(i); child = view.edge_child(i);
+    if (parent >= nodes() || child >= nodes() || view.source_node_id(parent) != out->parent ||
+        view.source_node_id(child) != out->child)
+      return fail(err, errc::invalid_graph, i, "invalid native output view endpoint");
+    return true;
+  }
+};
+
+template<class Projection>
+bool save_projection(const Projection& projection, const char* path, memory_budget& memory,
+                     error& err, native_save_metrics& metrics) noexcept {
+  const auto& g = projection.source;
+  if (!projection.ready() || !path || !*path || projection.nodes() > uint64_t(__INT64_MAX__) ||
+      projection.edges() > uint64_t(__INT64_MAX__) || !valid_text(g, g.reference_sequence) ||
       !valid_text(g, g.reference_id)) return fail(err, errc::invalid_graph, 0, "native output requires a finalized graph");
-  writer out{memory, err};
-  if (!out.open(path)) return false;
-  for (uint64_t i = 0; i < g.edges.size(); ++i) {
-    const auto& e = g.edges[i];
-    if (e.parent >= g.nodes.size() || e.child >= g.nodes.size() || e.clade > uint64_t(__INT64_MAX__) ||
+  metrics.nodes = projection.nodes(); metrics.edges = projection.edges();
+  writer out{memory, err, metrics};
+  if (!out.open(path, memory)) return false;
+  for (uint64_t i = 0; i < projection.edges(); ++i) {
+    const edge* payload{}; uint64_t parent{}, child{};
+    if (!projection.edge_at(i, payload, parent, child, err)) return false;
+    const auto& e = *payload;
+    if (parent >= projection.nodes() || child >= projection.nodes() || e.clade > uint64_t(__INT64_MAX__) ||
         e.mutation_begin > g.mutations.size() || e.mutation_count > g.mutations.size() - e.mutation_begin)
       return fail(err, errc::invalid_graph, i, "invalid native output edge range");
-    uint64_t count = scalar_size(i) + scalar_size(e.parent) + scalar_size(e.clade) + scalar_size(e.child) + 5;
+    if (!add_size(metrics.mutations, e.mutation_count, err)) return false;
+    uint64_t count = scalar_size(i) + scalar_size(parent) + scalar_size(e.clade) + scalar_size(child) + 5;
     for (uint64_t j = 0; j < e.mutation_count; ++j) {
       uint64_t nested{};
-      if (!mutation_size(g, g.mutations[e.mutation_begin + j], nested, err) || !text_size(count, nested, err)) return false;
+      const auto& mutation = g.mutations[e.mutation_begin + j];
+      if (!mutation_size(g, mutation, nested, err) || !add_size(metrics.alleles, mutation.allele_count, err) ||
+          !text_size(count, nested, err)) return false;
     }
-    if (!out.message(1, count) || !out.scalar(1, i) || !out.scalar(2, e.parent) ||
-        !out.scalar(3, e.clade) || !out.scalar(4, e.child)) return false;
+    if (!out.message(1, count) || !out.scalar(1, i) || !out.scalar(2, parent) ||
+        !out.scalar(3, e.clade) || !out.scalar(4, child)) return false;
     for (uint64_t j = 0; j < e.mutation_count; ++j) {
       const auto& m = g.mutations[e.mutation_begin + j]; uint64_t nested{};
       if (!mutation_size(g, m, nested, err) || !write_mutation(out, g, m, nested)) return false;
@@ -112,8 +171,10 @@ bool save_native(const graph& g, const char* path, memory_budget& memory, error&
     if (!out.byte((6 << 3) | 5)) return false;
     for (unsigned shift = 0; shift < 32; shift += 8) if (!out.byte(uint8_t(bits >> shift))) return false;
   }
-  for (uint64_t i = 0; i < g.nodes.size(); ++i) {
-    const auto& n = g.nodes[i];
+  for (uint64_t i = 0; i < projection.nodes(); ++i) {
+    const node* payload{};
+    if (!projection.node_at(i, payload, err)) return false;
+    const auto& n = *payload;
     text_ref sample{};
     if (n.kind == node_kind::leaf) {
       if (n.compat_sample_present) sample = n.compat_sample;
@@ -126,6 +187,39 @@ bool save_native(const graph& g, const char* path, memory_budget& memory, error&
     if (n.kind == node_kind::leaf && !out.text(g, 2, sample)) return false;
   }
   return (!g.reference_id.size || out.text(g, 3, g.reference_id)) && out.text(g, 4, g.reference_sequence) && out.finish();
+}
+
+template<class Projection>
+bool measured_save(const Projection& projection, const char* path, memory_budget& memory,
+                   error& err, native_save_metrics& metrics) noexcept {
+  metrics = {};
+  const auto begin = clock_ns(), allocations = memory.allocation_count(), copies = memory.tracked_copy_bytes();
+  const auto saved = save_projection(projection, path, memory, err, metrics);
+  metrics.allocations = memory.allocation_count() - allocations;
+  metrics.tracked_copy_bytes = memory.tracked_copy_bytes() - copies;
+  metrics.total_ns = clock_ns() - begin;
+  return saved;
+}
+}  // namespace
+
+bool save_native(const graph& g, const char* path, memory_budget& memory, error& err,
+                 native_save_metrics& metrics) noexcept {
+  return measured_save(owned_projection{g}, path, memory, err, metrics);
+}
+bool save_native(const sampled_tree_view& view, const char* path, memory_budget& memory, error& err,
+                 native_save_metrics& metrics) noexcept {
+  // A blank view has no payload owner to bind into the projection adapter.
+  if (!view.source()) {
+    metrics = {};
+    return fail(err, errc::invalid_graph, 0, "native output requires a verified view");
+  }
+  return measured_save(view_projection{view, *view.source()}, path, memory, err, metrics);
+}
+bool save_native(const graph& g, const char* path, memory_budget& memory, error& err) noexcept {
+  native_save_metrics metrics{}; return save_native(g, path, memory, err, metrics);
+}
+bool save_native(const sampled_tree_view& view, const char* path, memory_budget& memory, error& err) noexcept {
+  native_save_metrics metrics{}; return save_native(view, path, memory, err, metrics);
 }
 
 }  // namespace ogi_phylo

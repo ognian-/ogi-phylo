@@ -49,6 +49,7 @@ void usage(FILE* destination) {
     "  --sample-workers N     independent extraction/validation workers (1..64)\n"
     "  --sample-job-bytes N   private output/scratch cap per sample (default 128 MiB)\n"
     "  --sample-save-prefix PATH exclusive PATH.sample-ID.pb/.map proof outputs\n"
+    "  --sample-view-save-prefix PATH exclusive direct-view native/map outputs\n"
     "  --sample-view-map-prefix PATH exclusive direct-view PATH.sample-ID.map only\n"
     "  --fitch                fixed-topology Fitch reassignment of each tree input\n"
     "  --fitch-workers N      independent reassignment/validation workers (1..64)\n"
@@ -298,6 +299,7 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--spr-move-log") && i + 1 < argc) { spr.move_log = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--spr-save-prefix") && i + 1 < argc) { spr.save_prefix = argv[++i]; spr_enabled = true; continue; }
     if (!strcmp(arg, "--sample-save-prefix") && i + 1 < argc) { sampling.save_prefix = argv[++i]; sampling_enabled = true; continue; }
+    if (!strcmp(arg, "--sample-view-save-prefix") && i + 1 < argc) { sampling.view_save_prefix = argv[++i]; sampling_enabled = true; continue; }
     if (!strcmp(arg, "--sample-view-map-prefix") && i + 1 < argc) { sampling.view_map_prefix = argv[++i]; sampling_enabled = true; continue; }
     if (!strcmp(arg, "--sample-view")) { sampling.view = true; sampling.session = true; sampling_enabled = true; continue; }
     if (!strcmp(arg, "--sample-materialize")) { sampling.materialize = true; sampling_enabled = true; continue; }
@@ -408,9 +410,15 @@ int main(int argc, char** argv) {
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
         !sampling.count || !sampling.job_bytes || !sampling.workers || sampling.workers > 64 ||
         (sampling.materialize && !sampling.view) || (sampling.view_map_prefix && !sampling.view) ||
+        (sampling.view_save_prefix && (!sampling.view || sampling.materialize || sampling.save_prefix || dump)) ||
+        (sampling.save_prefix && !*sampling.save_prefix) ||
+        (sampling.view_save_prefix && !*sampling.view_save_prefix) ||
+        (sampling.view_map_prefix && !*sampling.view_map_prefix) ||
         (sampling.view && !sampling.materialize && (sampling.save_prefix || dump)) ||
         (sampling.view_map_prefix && sampling.save_prefix &&
           !strcmp(sampling.view_map_prefix, sampling.save_prefix)) ||
+        (sampling.view_map_prefix && sampling.view_save_prefix &&
+          !strcmp(sampling.view_map_prefix, sampling.view_save_prefix)) ||
         (sampling.session ? (sampling.count > 64 || !sampling.waves || sampling.waves > 64 ||
           !checked_mul(sampling.count, sampling.waves, sampling_total_jobs) || sampling_total_jobs > 4096 ||
           sampling.start > __UINT64_MAX__ - (sampling_total_jobs - 1) || (dump && sampling_total_jobs != 1)) :

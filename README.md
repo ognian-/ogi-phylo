@@ -627,7 +627,8 @@ that graph completely and consumes its owned payload; outputs survive destructio
 of their view/source. `--sample-materialize` requires `--sample-view`. Optional
 ordinary `--sample-save-prefix` exports the existing native/map pair in this
 bridge mode. View-only mode rejects that flag and `--dump` before opening input:
-neither operation secretly materializes a view.
+neither operation secretly materializes a view. Use the explicit direct writer
+below when a view should produce native files without owning a graph.
 
 `--sample-view-map-prefix PATH` works in either view mode and exports only
 exclusive `PATH.sample-ID.map` files in the existing `OGISMAP1` format, directly
@@ -635,7 +636,7 @@ from stored view provenance. It creates no protobuf and never runs the sampler
 again. Use a different prefix from an owned bridge export. Direct view maps can
 be compared byte-for-byte with canonical independently owned sample maps.
 `sampling_view_maps_exported` counts these maps separately from
-`sampling_exported_jobs` (owned native/map pairs); all requested exports belong
+`sampling_exported_jobs` (all requested native/map pairs); all requested exports belong
 to CLI whole time and the same private slot budget, after journal capture.
 
 View and optional owned graph use DISTINCT owning storage pools under ONE
@@ -671,6 +672,80 @@ for proofs, timing ranges and resource tradeoffs. The standalone
 `tools/benchmark_sampling_view.py --help` documents preparation/measurement
 arguments; it binds campaign21's complete canonical proof manifest. View-only
 timing does different ownership/verification work, not identical owned sampling.
+
+### Native export directly from sampled views
+
+```sh
+build-campaign23/ogi-phylo --format native --storage chain --genomes shared \
+  --workers 1 --sample-trees 4 --sample-waves 4 --sample-view \
+  --sample-workers 4 --memory-bytes 12884901888 \
+  --sample-job-bytes 2147483648 \
+  --sample-view-save-prefix build/samples/direct enriched.native.pb
+```
+
+`--sample-view-save-prefix PATH` requires `--sample-view` and rejects
+`--sample-materialize`, ordinary `--sample-save-prefix` and `--dump` before
+opening input. It exclusively creates `PATH.sample-ID.pb` and
+`PATH.sample-ID.map` for every verified view, before the next wave retires it.
+The directory must already exist. An optional `--sample-view-map-prefix` may
+export another map at a DIFFERENT prefix; identical prefixes and empty prefixes
+are rejected before input. Filesystem aliases are still protected by exclusive
+creation, not path canonicalization.
+
+The [native writer](include/ogi_phylo/save_native.hpp) accepts an explicit
+`sampled_tree_view` overload. It reads stored BFS selection/provenance, remaps
+edge endpoints to dense view IDs, and borrows selected immutable records. It
+does not resample, materialize a graph, transfer genomes or copy the complete
+source text tables. Native/map bytes are identical to independently owned
+sampling and explicit view materialization for the same source/seed/ID. This
+is the EXISTING native projection: dense IDs, primary leaf identities, ordered
+mutation/allele payloads, weight bits and reference, not an archival encoding
+of every source label, annotation or sample alias. Files remain usable after
+the view/source is destroyed; they are not memory-mapped pointer snapshots.
+
+All modes still run their normal verifier and complete read-only consumer when
+requested; direct export does not silently substitute validation work. Sampling
+jobs run on the existing libogi workers. Export currently runs serially on the
+controller after each joined wave; parallel file writing is not claimed.
+
+Native and provenance writers each use one reusable 64 KiB staging buffer,
+charged sequentially to the SAME private slot quota as the view/optional graph.
+The path scratch is charged there too. This avoids semantic payload ownership
+copies, NOT byte staging or kernel I/O copies: `encoded_bytes` counts bytes
+assigned to the writer buffer; `bytes_written` counts successful writes, and
+`tracked_copy_bytes` is the explicit ownership-copy ledger, not all CPU stores.
+The scratch charge includes the allocation header. No new quota or dependency
+is introduced.
+
+Whenever a native/map pair is requested, per-ID `native_export_*` reports
+serialized node/edge/mutation/allele counts, encoded/written bytes, write calls,
+buffer/requested scratch charge, allocation/copy deltas and elapsed seconds.
+`map_export_*` reports equivalent byte/buffer/delta observations; `export_seconds`
+is the complete per-ID pair phase including path preparation. Aggregates
+`sampling_native_exported_jobs`, `sampling_native_export_bytes` and
+`sampling_map_export_bytes` sum all requested pairs, including retired views.
+`native_export_seconds` and `map_export_seconds` are nested components of the
+existing whole `export_seconds`, not additional wall time. Separate map-only
+exports are counted by `sampling_view_maps_exported` and whole export time,
+but not by paired-map bytes/time. No-export output keys are unchanged.
+
+The kernel journal is captured BEFORE export. Existing per-ID
+`export_allocation_delta`/`export_tracked_copy_delta_bytes` include all requested
+session exports; current private-budget peaks and allocation totals include
+writer/path scratch even after it has been released. A failed export can leave
+new partial files, including a completed protobuf if its paired map fails.
+Existing files are never overwritten. This is not an atomic pair transaction,
+an `fsync` durability guarantee or an out-of-core container format.
+
+Failed native-pair attempts still emit their per-ID byte, buffer, allocation
+and elapsed-time observations. `native_export_complete` and
+`map_export_complete` identify completed pair members; `export_complete` is
+false if ANY requested export for that ID fails (including an extra map-only
+export after a completed pair). `sampling_export_failed` and
+`sampling_export_failed_job` identify the failed export, with per-ID
+`export_error_code`/`export_error_offset`. These are not sampling-kernel failures:
+a session can correctly report a succeeded joined job and a failed export.
+Partial attempt counts are not a completed-pair aggregate or a successful run.
 
 ## Fixed-topology tree Fitch reassignment
 

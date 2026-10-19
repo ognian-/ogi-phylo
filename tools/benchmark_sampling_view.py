@@ -75,7 +75,7 @@ def artifacts_for(prefix, config, recipe):
     return result
 
 
-def check_observation(record, config, recipe, binding, exported=False):
+def check_observation(record, config, recipe, binding, exported=False, paired_view_exports=False):
     """Check actual geometry and cumulative stable-slot ledgers, not cap=RAM."""
     validate_native_measurements(record)
     scalar_stream(record)
@@ -95,8 +95,8 @@ def check_observation(record, config, recipe, binding, exported=False):
         "sampling_output_totals_are_summed": 1, "sampling_output_totals_include_retired": 1,
         "session_budget_history_is_cumulative": 1, "session_job_journal_precedes_exports": 1,
         "sampling_consumer_enabled": 1,
-        "sampling_exported_jobs": count if exported and config["mode"] != "source_view" else 0,
-        "sampling_view_maps_exported": count if exported and config["mode"] != "owned" else 0,
+        "sampling_exported_jobs": count if exported and (config["mode"] != "source_view" or paired_view_exports) else 0,
+        "sampling_view_maps_exported": count if exported and config["mode"] != "owned" and not paired_view_exports else 0,
         **{"baseline_" + k: binding[k] for k in ("nodes", "edges", "leaves")}})
     queue = int(values["sampling_queue_bytes"])
     if queue <= 0 or int(values["sampling_queue_capacity"]) != queue:
