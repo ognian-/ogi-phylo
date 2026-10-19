@@ -178,8 +178,96 @@ work differs. Runtime tracked copies fall99.11% and median RSS about70%.
 Explicit materialization remains independent but adds storage/work; owned
 sampling stays the default. Timing outliers and pre-acquisition test refinements
 remain documented in RESULTS.md. Next recommend typed view-aware native
-serialization with actual-byte/equal-export-work comparisons, not a started
-campaign, generic adapter framework or allocator replacement decision.
+serialization with actual-byte/equal-export-work comparisons. That recommendation
+is being implemented by campaign23 below, not a generic adapter framework or
+allocator replacement decision.
+
+### Active campaign23: direct sampled-view native serialization
+
+Start from clean `8bd4a76`, retaining libogi `d7f1a37`. Root has activated a
+finite implementation/evaluation goal and commits this plan before source
+changes. Disjoint agents own serializer/native tests, CLI/README, and evidence /
+integration tests. Root owns CMake/integration, all builds/native acquisition and
+closeout. A different non-author reviews code, retained evidence and final docs.
+
+1. Add an explicit `save_native(sampled_tree_view, ...)` overload, retaining the
+   existing graph signature. Narrowly share native wire encoding through owned
+   and view projections, preserving field order, dense IDs, signed varints,
+   float bits, primary sample projection, reference and existing format omissions.
+   No generic graph adapter, resampling, genome traversal/copy, hidden owned
+   graph or new dependency. The caller supplies a verified view and keeps its
+   immutable source/payload/budget owners alive throughout serialization.
+   Defensively check usable views, IDs/endpoints/payload ranges before unsafe
+   accesses; this is not another full semantic verifier.
+2. Reuse a bounded 65,536-byte private wire buffer, charged to the admitted job
+   quota before exclusive creation. Preserve O_EXCL/no overwrite, checked sizes,
+   write/EINTR handling and close errors. Failures after creation may leave a
+   new partial file; native/map pairs are not transactional. Do not add rollback,
+   fsync/durability guarantees, compression, a lossless format or an I/O framework.
+   Report actual encoded/written bytes, calls, buffer/scratch charges, timings
+   and budget deltas; wire staging writes are not zero copying or measured
+   total memory traffic. Distinguish avoided graph-payload copies from encoding.
+3. Add `--sample-view-save-prefix PATH`, requiring direct `--sample-view` and
+   rejecting materialization, ordinary save-prefix and dump before input loading.
+   Emit existing `.sample-ID.pb` plus `.sample-ID.map` directly from stored view
+   choices after join/verification and before retirement. Keep old owned/bridge
+   save-prefix and direct map-only flag behavior. An additional map-only prefix
+   must differ; reject blank/conflicting prefixes early. No extra native export
+   metrics flag: report new byte/phase/buffer/delta observations whenever any
+   native pair is exported, leaving no-export defaults/stdout unchanged.
+   All wire/path/map scratch belongs to the existing combined private quota.
+4. Cover source/view/output chain/CDRA and shared/copied genomes, P1/P4 and all
+   three modes with native and bounded integration tests. Prove actual output
+   bytes against ordinary owned and explicit materialization, independent tiny
+   projections and native reload/verification under the format's real limits.
+   Exercise borrowed lifetime/source immutability, multiple waves/retirement,
+   exact/short quotas, malformed views/IDs/ranges, empty/nontrivial payloads,
+   exclusive preexisting files, invalid paths and write failures. Preserve
+   partial-file semantics and truthful partial metrics. Run full Release /
+   reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan with proportional
+   bounded test deadlines; retain all failed attempts rather than hiding them.
+5. Bind complete C21 canonical native/map proofs and C22 mode/consumer evidence
+   by exact source/program/manifest/raw identities. Prepare all six configurations
+   on tiny, enriched real10k and actual enriched20B. Every new native/map file
+   must equal canonical bytes; fresh tiny Python projection/RNG checks and ONE
+   fresh independent DIRECT-view ID15 native verifier per dataset precede timing.
+   This reuses completed exact proofs, not digest-only validation. No dense giant
+   Python matrix or giant whole-DAG larch check. Enriched DAG is not original
+   single-tree inventory equality; local-choice sampling is not uniform trees.
+6. Same full source:60,717,090B, SHA256
+   `95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`.
+   Same16 IDs0..15, seed1979, four waves/width4, decoder1, shared genomes, P4
+   sampling, combined2 GiB/job, aggregate12 GiB, processVA128 GiB, timeout21600s.
+   Six configurations: owned/direct-view/bridge, each chain/CDRA, all with the
+   SAME complete read-only consumer plus one native/map pair per sample. View
+   mode still does different ownership/verification work; byte-identical exports
+   do not make the complete internal work identical.
+7. One warmup plus three alternating repetitions/configuration:24 timing
+   children,18 measured rows. Preparation18 samplers +3 fresh oracles gives45
+   total raw children. Preparation produces576 files; timing produces768 files
+   under fresh exclusive per-observation prefixes (1,344 total new artifacts).
+   Timed work INCLUDES buffered native/map export to the filesystem. No fsync:
+   warm-cache buffered-I/O observations are not durable-media throughput. Record
+   cheap actual export byte counters during runs; hash/compare all timed output
+   artifacts only AFTER all timing children complete, not between observations.
+8. Freeze code/build/program/source/input/proofs; root is sole builder/acquirer,
+   serializing phases. Preserve raw failures/exclusive epochs/original handles;
+   no redraws, outlier exclusion, speed/host-qualification or production gate.
+   Heavy final audits follow timing. Report complete/process/export phases,
+   CPU/RSS, graph/view/buffer copies and budget geometry/current/acquired/peak
+   envelopes honestly. Native/map export is serial per consumed wave; this
+   campaign does not introduce parallel I/O or promise disk-bound scalability.
+9. Finish accurate README/PLAN/RESULTS, proportional different review, clean
+   commits and terminal children. No hosted STL/C++ runtime or new dependency;
+   libc and optional C zlib remain allowed. Preserve libogi and all268 older
+   project result files,265 libogi results, baseline worktrees and larch sources
+   unless an evidence-driven minimal prerequisite is documented and verified.
+   Recommend, do not start, a next campaign; no new audit/workflow framework.
+
+Production/release, shared lock-free CDRA, universal chain replacement,
+mutable-view Fitch/SPR, dagbin/out-of-core/Bloom, smarter search and source
+evolution remain deferred. This is a useful bounded typed consumer, not a
+source-independent view or larger-than-RAM storage solution.
 
 ### Completed campaign22: immutable source-backed sampled-tree views
 
