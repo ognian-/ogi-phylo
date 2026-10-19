@@ -239,12 +239,34 @@ parallel; the merge owner remains serial. This is a larger typed consumer, not
 a generic graph adapter, shared mutable merger, source evolution or full20B
 dense Fitch. Campaign26 below implements this recommendation.
 
-### Active campaign26: direct SPR working-tree ingestion into MergeDAG
+### Completed campaign26: direct SPR working-tree ingestion into MergeDAG
 
-Start from clean `8c63c9618449a9337ca862de9dab951d0387ff06`, retaining
-libogi `d7f1a37`. The implementation/evaluation goal is active. Commit this
-plan before implementation; keep the campaign about a useful typed consumer,
-not production qualification or another allocator tiebreaker.
+Campaign26 is complete, planned at `1900424` and implemented/measured at
+`b4f253b`. The explicit working-tree add avoids intermediate owned graphs;
+private sampling/variant preparation reuses one libogi runtime, then additions
+remain serial and final output independently owned. All341 full-profile tests,
+59 acquisition children,51 artifacts and different final review pass; the
+initial two new Release test failures and their fixes are retained in RESULTS.md.
+On the same four full20B variants, direct versus snapshot-control whole medians
+fall about26.4% at P1 and6.2% at P4, with40.7% fewer tracked copied bytes and
+about40% lower P4 median RSS. Serial ingestion itself is about18.5% slower at
+P4: avoided intermediate snapshot/verification work explains the net gain.
+See [the results](RESULTS.md#twenty-sixth-campaign-direct-working-tree-mergedag-ingestion)
+for exact phases, ownership/accounting boundaries and proof scope.
+
+Next recommend score-only Fitch on retained working-tree topology, initially
+bounded to real10k/clades. Compare exact scores with snapshot-to-existing-Fitch
+controls and independent tiny Sankoff expectations; use private budgeted tiled
+work without materializing ancestral genomes or an owned graph for every
+candidate. Keep full20B dense scoring, unbounded search and source evolution
+deferred. A compact caller-prepared working-merge recipe is an optional later
+experiment, not a promise to eliminate serial genome updates/interning. Neither
+following frontier is started by this campaign.
+
+The following plan was committed before implementation. It started from clean
+`8c63c9618449a9337ca862de9dab951d0387ff06`, retaining libogi `d7f1a37`, and
+kept the campaign about a useful typed consumer, not production qualification
+or another allocator tiebreaker.
 
 1. Add explicit `merge_dag::add(const working_tree&, error&)`. Synchronously
    borrow a validated live working tree and its frozen source, importing into

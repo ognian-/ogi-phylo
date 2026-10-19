@@ -986,15 +986,24 @@ ownership/validation work. Summed per-job elapsed work is not joined wall.
 The explicit `consume_graph` read-only consumer accepts finalized DAGs with
 nonnegative node/edge identities; the older `consume_sample` keeps its tree-only
 shape restriction. Neither diagnostic digest replaces semantic validation or
-actual-output proofs. Unique-owner budget peaks are conservative sums, not simultaneous RSS; arena
-geometry is not an additional budget charge. Native output is scientific
-projection, not archival protobuf retention or transactional durable storage.
+actual-output proofs. Unique-owner budget peaks are conservative sums, not
+simultaneous RSS; arena geometry is not an additional budget charge. Native
+output is scientific projection, not archival protobuf retention or
+transactional durable storage.
 
 Ordinary `ogi-phylo --merge --merge-save PATH` also exclusively saves its final
 native snapshot after compute/validation timers, useful for independently
 checking these variants through the established graph ingestion path. Defaults
 without this option are unchanged. Existing output files are never overwritten;
 an I/O failure may leave a newly created partial output.
+
+The completed enriched20B comparison (four samples/four moves each) finds about
+26.4% lower whole time at P1 and6.2% at P4,40.7% fewer tracked copied bytes and
+about40% lower P4 median RSS across chain/CDRA. Serial ingestion itself is about
+18.5% slower at P4; skipping intermediate snapshot/verification work supplies
+the net saving. This includes final MergeDAG construction and is not the earlier
+snapshot-only12–13s pipeline. See [the direct merge-back results](RESULTS.md#twenty-sixth-campaign-direct-working-tree-mergedag-ingestion)
+for all observations, exact-output proofs and remaining costs.
 
 ## Fixed-topology tree Fitch reassignment
 

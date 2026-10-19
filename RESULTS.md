@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Latest: [source-backed SPR initialization and parallel sampled-tree jobs](#twenty-fifth-campaign-source-backed-spr-initialization-and-parallel-sampled-tree-jobs).
+Latest: [direct working-tree MergeDAG ingestion](#twenty-sixth-campaign-direct-working-tree-mergedag-ingestion).
 
 ## First campaign: implementation and measurements
 
@@ -6135,3 +6135,257 @@ or clades: omitting output does not remove dense nodes×sites work.
 Recommend only; no further campaign is started. Production/release, shared
 lock-free CDRA, universal chain replacement, mutable sampled views, full20B dense
 Fitch, smarter search/source evolution and dagbin/out-of-core/Bloom remain deferred.
+
+## Twenty-sixth campaign: direct working-tree MergeDAG ingestion
+
+Completed 2026-10-19, from clean
+`8c63c9618449a9337ca862de9dab951d0387ff06`; plan committed first at
+`1900424`, implementation/evidence helpers at
+`b4f253b78ae9038591c3035d1bcb21445d7dd177`. libogi remains `d7f1a37`.
+
+### Implementation and verification
+
+Explicit `merge_dag::add(const working_tree&, error&)` borrows a frozen,
+validated active topology only for the synchronous call. Exact endpoint
+differences receive the same projected per-site owner updates as
+working-tree snapshot→ordinary graph add. BFS genome construction, increasing
+active-ID sample order, reverse-BFS canonicalization and parent-ID/linked-child
+edge order preserve canonical keys, first-stored float ties (including signed
+zero) and occurrence counts. Concrete shared change/canonical-node/statistics
+helpers keep existing graph ingestion semantics. Direct ingestion constructs
+no intermediate graph, mutation array or source-history genome import map.
+It retains no borrowed input handles; final merge snapshots own their payload.
+Reference-UA, same-reference/sample-universe restrictions and poison-on-add-
+failure remain. Working topology validation uses that input's private budget
+for temporary checks; source/working owners and budgets survive the call.
+
+The explicit retained-variant kernel and `sampling_executor::run_spr_merge`
+reuse ONE prepared libogi pool, frame domain and scope roots after sampling
+joins. Every private working tree survives deterministic logical-ID-order
+serial additions into ONE merger. All siblings, deferred destruction and
+completion callbacks quiesce before ingestion or retirement. Invalid preflight
+preserves caller records; accepted failures retain all sibling outcomes and
+choose the earliest failing ID. Cancellation acts before synchronous kernels,
+not as fabricated rollback. No new dependency, hosted C++ runtime in ordinary
+builds, shared mutable merger or generic adapter is introduced.
+
+The new standalone `ogi_phylo_spr_merge` driver compares direct ingestion with
+explicit independently owned per-variant snapshot/verification controls. Both
+paths sample and consume four views, prepare the same keyed random SPR edits,
+merge ONLY those four variants (not the source as a fifth occurrence), then
+construct, semantically validate and fully consume ONE final independent
+MergeDAG graph. There is no intermediate variant consumer on either path.
+`consume_graph` explicitly reuses the full read-only traversal for finalized
+DAGs with nonnegative identities; `consume_sample` keeps its tree-shape guard.
+Ordinary `--merge-save PATH` supplies exclusive post-compute native proof output
+without altering existing default CLI paths.
+
+| Final profile | Passing entries | CTest seconds |
+| --- | ---: | ---: |
+| Release/reference |61|44.50|
+| Debug |56|110.11|
+| Release/no-zlib |56|29.60|
+| Debug/ASan |56|294.50|
+| Release/fail-fast UBSan |56|37.30|
+| Release/TSan |56|262.31|
+
+These final suites contain341 passing entries. The first Release attempt is
+retained (43.46s, two new entries failed): the workload incorrectly invoked
+the tree-only consumer on a DAG, and its immutability test captured source
+allocation counters before one-time sampler preparation. The explicit DAG
+consumer and post-preparation baseline fixed the causes; the full second
+Release suite passes. Static review also moved standalone known-alias checks
+ahead of mutable-owner dereferences, with regressions, and added graph-initialized
+working-tree coverage. No test deadline changed after a failure, and no native
+test was interrupted or redrawn. The internal profile-queue control note remains
+in ignored logs.
+
+New native tests cross chain/CDRA and copied/shared genomes, graph/view
+initialization, zero/four moves, source reorder/hash collisions, stable
+tombstones, repeated inputs, exact owner IDs/counts and native bytes, literal
+four-site states, signed-zero/minimum weights, conflicts/reference-UA rejection,
+source immutability, inputs destroyed before merge snapshot, quota/limit poison,
+known aliases/overflow, runtime reuse, successful siblings after one quota
+failure and pre-stopped cancellation. Ordinary dynamic dependencies remain
+libc +optional C zlib; no-zlib lists only libc. Instrumentation runtimes are
+development-only, as in earlier campaigns.
+
+### Finite comparison
+
+Frozen recipe: direct/snapshot × chain/CDRA × P1/P4, four source-view IDs12..15,
+sampling seed1979, four accepted random SPR moves each, keyed seed2718,
+1000 attempts/move, shared genomes and decoder1. Limits are2 GiB source,
+2 GiB/private slot,4 GiB merger,4 GiB output and128 MiB controller:18.125 GiB
+unique quotas admitted against24 GiB aggregate. Process VA128 GiB, child
+timeout21600s. These limits are not observed RAM. Reuse the same enriched20B
+source (60,717,090B,772,696 nodes /774,656 edges /588,825 leaves), SHA256
+`95520c36856095d781003ba239ef3eb510d154bb08d313a5e5ca0ee2199131f3`.
+
+Immediate Campaign25 actual source/four independently replayed variants and
+complete move transcripts bind tiny, real10k and full20B science. Three ordinary
+graph-merge controls plus24 new pipeline children compare all actual canonical
+final files; tiny independently computes named leaf-set partitions, complete
+states, weighted edges and canonical mutation projection. Native owner-record
+tests cover multiplicities; exported native files are the existing scientific
+projection, not archival occurrence/annotation retention. No dense giant
+validator, full-size independent larch merge or deeper historical matrix walk.
+
+Preparation produces51 artifacts (27 merged files,24 move logs). Then one
+warmup plus three repetitions per full configuration gives8 warmups/24 measured
+rows/32 timing children,59 acquisition children in all. The complete order is
+reversed for repetition2. Timed runs write no graph/log files and compare all
+stable observations with proved preparation; actual-file equality and tiny
+independent expectations establish proof, not diagnostic signatures alone.
+All observations/outliers remain; no host qualification, redraw or speed gate.
+
+The new whole timer ends after final semantic validation and complete consumer,
+before reporting/export/final owner/runtime teardown; process wall includes
+them. Stage walls partition it, while private phase sums are work across jobs,
+not partitions of wall. Both paths retain their working owners; controls also
+retain intermediate snapshots through final output. Live/peak budgets count
+each unique owner once; summed independent peaks are conservative envelopes,
+not simultaneous RSS. Runtime, views, working topology, intermediate and final
+graphs have separate arena geometry, not additional budget charges. This is a
+merge-back workload, not the previous snapshot-only12–13s workload or durable-
+storage performance. Moves are random/unscored, not biological optimization.
+
+### Timings and remaining work
+
+Retained [TSV](results/campaign26-spr-merge-20b.tsv),
+[manifest](results/campaign26-spr-merge-20b.tsv.manifest.json) and
+[raw child records](results/campaign26-spr-merge-20b.tsv.runs.jsonl).
+All59 acquisition children succeeded on their first attempts; the complete
+51-file proof set remains under `build/workloads/campaign26/proof-20b/`.
+Timing began16:49:40 UTC and ended17:09:31 UTC, after preparation completed
+16:49:17 UTC. The frozen workload executable SHA256 is
+`bfca8bcb6d16aa2c6401c78cc42f43824f08768913686337b9d1de3d2aed0d13`.
+
+Whole values are medians of three observations, with every [min,max] retained.
+Variant preparation and serial merge are joined WALL seconds, not sums of
+worker times. Medians need not add. RSS is independent median process KiB.
+
+| Backing | Workers | Ingestion | Whole s [min,max] | Variant wall s | Serial merge s | RSS KiB |
+| --- | ---: | --- | --- | ---: | ---: | ---: |
+| chain |1|snapshot|49.346 [48.538,49.481]|17.834|11.943|3,981,684|
+| chain |1|direct|36.312 [35.889,36.440]|2.638|14.168|2,383,204|
+| chain |4|snapshot|31.125 [31.057,31.856]|5.057|11.804|3,981,232|
+| chain |4|direct|29.174 [29.104,29.354]|0.693|14.017|2,382,076|
+| CDRA |1|snapshot|49.998 [49.586,50.326]|17.896|12.562|3,882,344|
+| CDRA |1|direct|36.803 [36.721,37.063]|2.648|14.525|2,310,288|
+| CDRA |4|snapshot|32.088 [32.014,32.924]|5.153|12.419|3,881,880|
+| CDRA |4|direct|30.101 [29.957,30.572]|0.698|14.713|2,310,240|
+
+Direct whole medians fall26.41% /26.39% at P1 and6.27% /6.19% at P4
+(chain/CDRA). The smaller P4 saving is important: avoiding intermediate output
+is useful, but it does NOT make serial ingestion faster. Its P4 median grows
+18.75% /18.47%, while parallel variant preparation falls5.057→0.693s /
+5.153→0.698s. Serial setup, merge and final output limit whole-operation scaling.
+P4 process-wall medians, including reporting/teardown but no exports, are
+31.474→29.392s /32.415→30.305s. No causal host explanation, universal allocator
+ranking or guaranteed speedup follows from this one finite epoch.
+
+Source loading/finalization takes about2.8–2.9s and exact sampler preparation
+another1.6–1.7s; runtime preparation is below0.001s. Same-source sampling /
+verification/consumer wall is6.55–6.76s at P1 versus1.67–1.71s at P4.
+The common final merge snapshot takes4.81–5.00s, semantic validation2.47–2.58s
+and complete consumption0.91–0.99s. These costs remain; neither direct add nor
+random edits remove canonical output or validation work.
+
+At P4, SUMMED private job work falls20.173→2.767s chain and20.340→2.789s CDRA.
+Initialization stays about2.36–2.38s summed and topology checks about0.40–0.41s.
+Control snapshot work10.067 /10.158s and verification7.343 /7.403s vanish from
+the direct private phase; those are SUMS across four jobs, not wall savings to
+subtract from the whole timer. All16 accepted edits take only0.00045–0.00054s
+summed, so this primarily exercises representation, ownership and consumers.
+
+The following P4 ingestion phases are SERIAL elapsed work, subsets of merge
+wall. Direct input validation is also a subset of setup, not another additive
+phase. Projection combines source difference discovery, merge-owned genome
+updates and genome interning; it is not an isolated scan timer.
+
+| Backing/input | Working validation s | Projection s | Canonicalization s |
+| --- | ---: | ---: | ---: |
+| chain snapshot |0|4.645|4.471|
+| chain direct |0.362|6.382|4.442|
+| CDRA snapshot |0|4.727|4.797|
+| CDRA direct |0.357|6.512|4.789|
+
+Both paths project3,090,357 input edges,4,043,440 singleton changes/shared
+updates,3,090,357 genome-intern attempts and3,090,361 canonical node visits.
+Direct discovery additionally observes30,761,596 source branch visits and
+4,052,560 inspected leaves; controls already expanded mutations while building
+their snapshots in parallel. These observations do not establish how much of
+projection time could disappear with a prepared change tape: owner updates /
+interning and canonicalization would remain serial.
+
+P4 user/system CPU medians are48.834/2.672→34.966/1.638s on chain and
+50.116/2.510→35.869/1.626s on CDRA, snapshot→direct. Per-job elapsed sums are
+not CPU time. Every observation and its complete stable-work binding remains.
+
+### Memory, output and conclusion
+
+Every configuration produces the SAME canonical final graph:773,142 nodes,
+800,820 edges,588,825 leaves/samples,1,051,861 mutations/alleles,
+32,695,151 sparse genome entries and56,061,885 consumed text bytes.
+Tracked copies fall289,333,444→171,583,456B (40.697%) on BOTH backings/workers,
+not to zero. There are11,024 /11,028 fewer allocations on chain/CDRA. These
+counters are explicit tracked copies, not all CPU stores or serialization.
+
+| Backing | P4 live B, snapshot→direct | Conservative peak B, snapshot→direct | Allocations |
+| --- | --- | --- | --- |
+| chain |3,735,669,008→2,127,522,048|4,289,700,727→2,554,546,049|43,073→32,049|
+| CDRA |5,009,547,564→2,767,822,956|5,563,387,267→3,194,654,941|43,088→32,060|
+
+P4 live falls43.05% /44.75%, conservative peaks40.45% /42.58%, and observed
+median RSS40.17% /40.49%. All source/runtime/views/working/merge/output owners
+are still alive at this observation; controls ALSO retain four intermediate
+graphs. This is not Campaign25's post-working/snapshot-retirement live metric.
+P1 has the same payload geometry and786,432B less runtime storage, reflecting
+three fewer256 KiB worker stacks, not less input/output work.
+
+Four working topologies plan321,617,920B plus49,445,840B inventory, on either
+path. Controls additionally plan1,472,313,040B intermediate graphs plus
+134,217,728B genome indexes; direct plans zero intermediate graphs/indexes.
+CDRA reserves395,837,440B working and2,103,967,744B intermediate backing;
+chain reserves the exact logical plans. The merger438,337,536B plan and final
+output372,322,378B plan (+33,554,432B output index) are unchanged across paths;
+CDRA backing reserves628,555,776B and530,186,240B respectively. These are
+geometry within already counted owners, not extra independent charges.
+Retained CDRA arena VA is60→44 GiB +one16 KiB queue; all owners retire after
+the driver timer. Chain's reported16 KiB is queue-only, not malloc/process VA.
+VA/reservation/owned storage/RSS must not be interchanged.
+
+Retain the explicit direct consumer: it avoids four independent intermediate
+graphs while preserving exact owned MergeDAG output, reduces memory/copies
+substantially and lowers whole time in this workload. Keep snapshot controls
+and ordinary graph ingestion: independent variants remain useful outputs,
+and their expanded mutations make serial ingestion cheaper. This is a useful
+typed API/lifetime tradeoff, not elimination of every copy or a chain/CDRA
+replacement verdict. No biological optimization or production claim is made.
+
+Next recommend bounded score-only Fitch directly on retained working topology,
+initially real10k/clades, to score random proposals without ancestral-genome /
+snapshot output for rejected candidates. Preserve exact fixed-UA boundary,
+tile/work/memory limits and independent tiny Sankoff plus snapshot→existing-
+Fitch controls. This is a functional next workload, not dense global full20B
+Fitch. A compact budgeted endpoint-change recipe prepared on private workers
+is a later optional way to investigate serial difference discovery; current
+projection attribution does not promise that it will remove the serial merge
+bottleneck or improve whole time. Recommend only; no further campaign started.
+Production/release, shared lock-free CDRA, universal chain replacement,
+unbounded search/source evolution and dagbin/out-of-core/Bloom remain deferred.
+
+### Independent closeout
+
+A DIFFERENT non-author/acquirer audit passes59 raw terminal children, the
+27-child preparation prefix,8 warmups/24 measured children and exactly
+reconstructed TSV rows,51 actual files with24 full native-file comparisons,
+eight fresh bounded independent tiny projections, all341 final profile passes,
+retained original Release failure, resource/work/wall equations, frozen
+program/build/source and unchanged277 older project/265 libogi result blobs.
+Report: `build/workloads/campaign26/final-audit-attempt1/report.json`, SHA256
+`24985674101aea60bce20d050f19ba1bbf76f042ab4a316b9018324e23a1d6a8`.
+After ALL timing, three fresh Release C26 checks pass (0.97s), covering core,
+planned workload and integration. Their retained log SHA256 is
+`9253203eda6065e407614d6c4b2d63b4a5bc987a408963da19b785f36b57bdaf`.
+No additional full-size native rerun or unrelated historical matrix was needed.
