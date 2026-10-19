@@ -7,9 +7,11 @@ namespace ogi_phylo {
 
 enum class anchored_publication_policy { strict_improvement, collect_scored_variant };
 enum class anchored_publication_kind { none, normalized, scored_candidate };
+enum class anchored_root_schedule { repeated, wave_major };
 struct anchored_session_options {
   // graphs.memory is null or batch.memory. Source and its budget outlive the
-  // session. Roots are copied during initialize and must number exactly width.
+  // session. Roots are copied during initialize. Repeated uses exactly width
+  // entries every wave; wave_major uses width*waves entries at wave*width+slot.
   load_options graphs{};
   fitch_options algorithm{};
   // Four default slots reserve sixteen128 MiB graph quotas plus2 GiB merge;
@@ -17,6 +19,7 @@ struct anchored_session_options {
   anchored_batch_options batch{.aggregate_owned_bytes=uint64_t{8} << 30};
   const uint64_t* roots{};
   size_t root_count{};
+  anchored_root_schedule root_schedule{anchored_root_schedule::repeated};
   uint64_t waves{4}, width{4}, job_start{}, generation{1}, seed{1979}, max_attempts{64};
   uint64_t job_bytes{uint64_t{128} << 20}, merge_bytes{uint64_t{2} << 30};
   // Collection is explicit benchmark enrichment, not optimization: publish a
@@ -111,6 +114,8 @@ class anchored_session {
   bool run_wave(error&, const anchored_session_candidate* = nullptr, size_t count = 0) noexcept;
   const graph* source() const noexcept;
   const anchored_source* atlas() const noexcept;
+  // Complete immutable owned schedule, bound to one source generation and
+  // merge owner before any dispatch: width repeated or width*waves wave-major.
   const anchor_handle* anchors(size_t& count) const noexcept;
   const anchored_job* last_wave(size_t& count) const noexcept;
   const anchored_session_wave_record* wave_journal(size_t& count) const noexcept;

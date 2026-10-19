@@ -8,6 +8,9 @@ void check(bool value,int line){if(!value){printf("Anchored session assertion fa
 #define CHECK(x) check(bool(x),__LINE__)
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint64_t roots[]{2,3,2,3};
+// Repeated, nested and disjoint clades plus a singleton; every slot changes
+// anchors across waves while its four graph owners and budgets are reused.
+constexpr uint64_t scheduled_roots[]{2,3,4,9, 4,2,3,2, 3,4,2,9, 2,4,3,2};
 constexpr scored_spr_pair improvement{4,7};
 constexpr anchored_publication_policy publication_policies[]{
   anchored_publication_policy::strict_improvement,anchored_publication_policy::collect_scored_variant};
@@ -125,6 +128,8 @@ void successful(storage_backend pool,genome_mode mode,uint32_t workers){
   {
     anchored_session session{};auto o=options(control,pool,mode,workers);CHECK(session.initialize(source,o,err));
     CHECK(session.source()==&source&&session.atlas()&&session.metrics().generation==81);
+    size_t anchor_count{};const auto* fixed=session.anchors(anchor_count);CHECK(fixed&&anchor_count==4);
+    if(fixed)for(unsigned i=0;i<4;++i)CHECK(fixed[i].source_node()==roots[i]&&fixed[i].generation()==81);
     fitch_test::frozen saved{source};const graph* addresses[16]{};uint64_t cumulative_allocations[16]{},cumulative_copies[16]{};
     for(unsigned w=0;w<4;++w){CHECK(wave(session,err));size_t count{};const auto* jobs=session.last_wave(count);CHECK(count==4);
       for(size_t slot=0;jobs&&slot<count;++slot){const auto& j=jobs[slot];CHECK(j.id==17+w*4+slot&&j.anchor->generation()==81);
@@ -166,6 +171,72 @@ void successful(storage_backend pool,genome_mode mode,uint32_t workers){
   }
   auto so=eo;so.memory=&snapshot_memory;CHECK(ordinary.snapshot(expected_snapshot,so,err));
   CHECK(same_graph(actual,expected_snapshot)&&validate_semantics(actual,{.memory=&actual_memory},err));CHECK(control.current()==0);
+}
+void scheduled(storage_backend pool,genome_mode mode,uint32_t workers,anchored_publication_policy policy){
+  memory_budget sm{uint64_t{32}<<20},control{uint64_t{64}<<20},ordinary_memory{uint64_t{32}<<20};
+  memory_budget final_memory{uint64_t{32}<<20},expected_memory{uint64_t{32}<<20};
+  graph source{},final{},expected{};error err{};CHECK(fixture(source,{.memory=&sm},err));fitch_test::frozen saved{source};
+  load_options ordinary_options{.memory=&ordinary_memory,.storage=pool,.genomes=mode,.force_hash_collisions=true};
+  merge_dag ordinary{};CHECK(ordinary.initialize(ordinary_options,err)&&ordinary.add(source,err));
+  {
+    uint64_t caller_roots[16]{};memcpy(caller_roots,scheduled_roots,sizeof(caller_roots));
+    anchored_session session{};auto o=options(control,pool,mode,workers);o.roots=caller_roots;o.root_count=16;
+    o.root_schedule=anchored_root_schedule::wave_major;o.publication_policy=policy;
+    CHECK(session.initialize(source,o,err));size_t count{};const auto* handles=session.anchors(count);CHECK(handles&&count==16);
+    if(handles)for(unsigned i=0;i<16;++i){const auto& a=handles[i];
+      CHECK(a.source()==session.atlas()&&a.generation()==81&&a.source_node()==scheduled_roots[i]);
+      CHECK(session.atlas()->validate_anchor(a,err)&&a.preorder_end()>a.preorder_begin());}
+    // The entire future schedule is owned at initialization, not borrowed or
+    // resolved from caller memory when later waves start.
+    for(auto& root:caller_roots)root=0;
+    const graph* addresses[16]{};const memory_budget* budgets[16]{};
+    uint64_t allocations[16]{},copies[16]{},committed{},exhausted{};
+    for(unsigned w=0;w<4;++w){CHECK(wave(session,err));const auto* jobs=session.last_wave(count);CHECK(jobs&&count==4);
+      const auto* history=session.job_journal(count);CHECK(history&&count==(w+1)*4);
+      for(unsigned slot=0;jobs&&history&&handles&&slot<4;++slot){const unsigned index=w*4+slot;
+        const auto root=scheduled_roots[index];const auto& j=jobs[slot];const auto& h=history[index];
+        const bool scored=root==2,improved=root!=9;
+        const bool publish=policy==anchored_publication_policy::strict_improvement?improved:scored;
+        const auto kind=publish?(scored?anchored_publication_kind::scored_candidate:anchored_publication_kind::normalized)
+                               :anchored_publication_kind::none;
+        CHECK(j.anchor==handles+index&&j.anchor->source_node()==root&&j.id==17+index);
+        CHECK(j.status==anchored_job_status::succeeded&&j.improved==improved&&j.selected_candidate==scored);
+        CHECK(j.candidate.initial_state==scored_spr_seed(1979,j.id));
+        CHECK(j.candidate_status==(scored?scored_spr_status::scored:scored_spr_status::exhausted));
+        CHECK(h.id==j.id&&h.wave==w&&h.source_node==root&&h.source_parent==j.anchor->source_parent());
+        CHECK(h.source_edge==j.anchor->source_edge()&&h.generation==81&&h.preorder_begin==j.anchor->preorder_begin());
+        CHECK(h.preorder_end==j.anchor->preorder_end()&&h.proposal_begin==index*8&&h.proposal_capacity==8);
+        CHECK(h.committed==publish&&h.publication_kind==kind&&h.publication_score==(publish?3:0));
+        const graph* phases[]{j.fragment,j.normalized,j.snapshot,j.output};
+        const memory_budget* phase_budgets[]{j.fragment_options.memory,j.normalization_options.memory,
+          j.candidate_options.snapshot.memory,j.candidate_options.output.memory};
+        for(unsigned p=0;p<4;++p){const unsigned at=slot*4+p;
+          if(w)CHECK(phases[p]==addresses[at]&&phase_budgets[p]==budgets[at]);
+          addresses[at]=phases[p];budgets[at]=phase_budgets[p];
+          allocations[at]+=h.allocation_delta[p];copies[at]+=h.copy_delta[p];
+          CHECK(h.budgets[p].allocations==allocations[at]&&h.budgets[p].copies==copies[at]);}
+        exhausted+=!scored;
+        if(!publish)continue;++committed;memory_budget full_memory{uint64_t{16}<<20};graph full{};
+        const auto* publication=kind==anchored_publication_kind::scored_candidate?j.output:j.normalized;
+        CHECK(full_variant(source,*session.atlas(),*j.anchor,*publication,full,{.memory=&full_memory},err)&&ordinary.add(full,err));
+      }
+      CHECK(session.anchors(count)==handles&&count==16&&session.merge_owner()&&same_occurrences(*session.merge_owner(),ordinary));
+      const auto m=session.metrics();CHECK(m.completed_waves==w+1&&m.committed==committed&&m.publication_eligible==committed);
+      CHECK(m.published_better==committed&&!m.published_equal&&!m.published_worse&&m.exhausted==exhausted);
+      CHECK(m.skipped_exhausted==(policy==anchored_publication_policy::collect_scored_variant?exhausted:0));
+      CHECK(session.merge_observations().graphs_added==1+committed&&saved.unchanged(source));
+      // A malformed next invocation neither consumes a schedule row nor
+      // retires the previous generation's graph views.
+      if(!w){anchored_session_candidate invalid[4]{};invalid[2].prescribed_count=1;
+        const auto* first=jobs?jobs[0].fragment:nullptr;
+        CHECK(!session.run_wave(err,invalid,4)&&session.last_wave(count)==jobs&&count==4);
+        CHECK(first&&first->finalized&&session.metrics().attempted_waves==1);}
+    }
+    auto fo=ordinary_options;fo.memory=&final_memory;CHECK(session.snapshot_merged(final,fo,err));
+  }
+  auto eo=ordinary_options;eo.memory=&expected_memory;CHECK(ordinary.snapshot(expected,eo,err));
+  CHECK(same_graph(final,expected)&&validate_semantics(final,{.memory=&final_memory},err)&&saved.unchanged(source));
+  CHECK(control.current()==0);
 }
 void collection(storage_backend pool,genome_mode mode,uint32_t workers,bool optimized){
   constexpr uint64_t repeated[]{2,2,2,2};
@@ -254,13 +325,18 @@ void failures_and_aliases(){
     const auto allocations=control.allocation_count();CHECK(!session.initialize(source,o,err));CHECK(!session.run_wave(err));
     if(kind==12)CHECK(control.allocation_count()==allocations);}
   CHECK(control.current()==0);
-  for(auto policy:publication_policies){ogi::stop_source stop{};anchored_session session{};auto o=options(control);o.batch.cancellation=stop.get_token();
-    o.publication_policy=policy;const uint64_t added=policy==anchored_publication_policy::strict_improvement?4:2;CHECK(session.initialize(source,o,err));
+  for(auto policy:publication_policies)for(bool changing:fitch_test::booleans){ogi::stop_source stop{};anchored_session session{};
+    auto o=options(control);o.batch.cancellation=stop.get_token();o.publication_policy=policy;
+    if(changing){o.roots=scheduled_roots;o.root_count=16;o.root_schedule=anchored_root_schedule::wave_major;}
+    const uint64_t added=policy==anchored_publication_policy::strict_improvement?(changing?3:4):(changing?1:2);
+    CHECK(session.initialize(source,o,err));
     fitch_test::frozen saved{source};CHECK(wave(session,err));CHECK(stop.request_stop());CHECK(!wave(session,err)&&session.terminal());
     CHECK(session.metrics().completed_waves==1&&session.metrics().committed==added&&session.merge_observations().graphs_added==1+added);
     size_t n{};const auto* rows=session.wave_journal(n);CHECK(n==2&&rows&&!rows[1].completed&&!rows[1].committed);
     const auto* records=session.job_journal(n);CHECK(n==8&&records);if(records)for(unsigned i=0;i<8;++i){
-      CHECK(records[i].committed==(i<4&&(policy==anchored_publication_policy::strict_improvement||!(i%2))));
+      const auto root=changing?scheduled_roots[i]:roots[i%4];
+      CHECK(records[i].source_node==root);
+      CHECK(records[i].committed==(i<4&&(policy==anchored_publication_policy::strict_improvement?root!=9:root==2)));
       if(i>=4)CHECK(records[i].publication_kind==anchored_publication_kind::none&&!records[i].publication_score);}
     graph final{};CHECK(!session.snapshot_merged(final,{.memory=&fm},err)&&saved.unchanged(source));}
   {anchored_session session{};CHECK(session.initialize(source,options(control),err)&&all_waves(session,err));size_t n{};const auto* jobs=session.last_wave(n);
@@ -288,10 +364,13 @@ void budgets(){
 }
 void later_candidate_failure(){
   constexpr uint64_t repeated_roots[]{2,2,2,2};constexpr scored_spr_pair retained_size{3,5},growing_size{5,3};
-  for(auto pool:fitch_test::pools)for(auto mode:fitch_test::modes)for(auto policy:publication_policies){
+  constexpr uint64_t changing_roots[]{2,2,2,2, 2,2,2,3, 3,2,2,3, 2,3,2,3};
+  for(auto pool:fitch_test::pools)for(auto mode:fitch_test::modes)for(auto policy:publication_policies)
+  for(bool changing:fitch_test::booleans){
     memory_budget sm{uint64_t{32}<<20},control{uint64_t{64}<<20};graph source{};error err{};
     CHECK(multifurcating_fixture(source,{.memory=&sm},err));anchored_session session{};auto o=options(control,pool,mode,4);
     o.roots=repeated_roots;o.algorithm.max_node_site_work=21;
+    if(changing){o.roots=changing_roots;o.root_count=16;o.root_schedule=anchored_root_schedule::wave_major;}
     o.publication_policy=policy;
     CHECK(session.initialize(source,o,err));fitch_test::frozen saved{source};anchored_session_candidate specs[4]{};
     for(auto& s:specs)s={&retained_size,1};CHECK(session.run_wave(err,specs,4));
@@ -300,6 +379,7 @@ void later_candidate_failure(){
     CHECK(err.code==errc::resource_limit&&session.metrics().completed_waves==1&&session.metrics().committed==prior_committed);
     CHECK(session.merge_observations().graphs_added==prior_graphs);size_t count{};const auto* jobs=session.last_wave(count);CHECK(count==4);
     if(jobs){for(unsigned i=0;i<3;++i)CHECK(jobs[i].status==anchored_job_status::failed);
+      CHECK(jobs[3].anchor->source_node()==(changing?3:2));
       CHECK(jobs[3].status==anchored_job_status::succeeded&&jobs[3].selected&&jobs[3].selected->finalized);}
     const auto* history=session.job_journal(count);CHECK(count==8&&history);if(history)for(unsigned i=4;i<8;++i)
       CHECK(!history[i].committed&&history[i].publication_kind==anchored_publication_kind::none&&!history[i].publication_score);
@@ -311,9 +391,11 @@ void serial_publication_failure(){
   // allocation-failure hook. The first smaller-clade publication succeeds;
   // the next larger, topology-changing publication requires another node.
   constexpr uint64_t ordered_roots[]{3,2,3,2};
-  for(auto pool:fitch_test::pools)for(auto mode:fitch_test::modes){
+  constexpr uint64_t changing_roots[]{3,2,3,2, 4,3,2,9};
+  for(auto pool:fitch_test::pools)for(auto mode:fitch_test::modes)for(bool changing:fitch_test::booleans){
     memory_budget sm{uint64_t{32}<<20},control{uint64_t{64}<<20};graph source{};error err{};CHECK(fixture(source,{.memory=&sm},err));
     anchored_session session{};auto o=options(control,pool,mode,4);o.roots=ordered_roots;o.graphs.max_nodes=11;
+    if(changing){o.roots=changing_roots;o.root_count=8;o.waves=2;o.root_schedule=anchored_root_schedule::wave_major;}
     CHECK(session.initialize(source,o,err));fitch_test::frozen saved{source};CHECK(!wave(session,err)&&session.terminal());
     CHECK(err.code==errc::resource_limit&&session.metrics().completed_waves==0&&session.metrics().committed==1);
     CHECK(session.metrics().publication_eligible==4&&session.metrics().published_better==1&&!session.metrics().published_equal&&!session.metrics().published_worse);
@@ -327,7 +409,8 @@ void serial_publication_failure(){
 }
 void collection_serial_publication_failure(){
   constexpr uint64_t repeated[]{2,2,2,2};constexpr scored_spr_pair equal{4,2},worse{6,2};
-  for(auto pool:fitch_test::pools)for(auto mode:fitch_test::modes){
+  constexpr uint64_t changing_roots[]{2,2,2,2, 4,6,3,2};
+  for(auto pool:fitch_test::pools)for(auto mode:fitch_test::modes)for(bool changing:fitch_test::booleans){
     memory_budget sm{uint64_t{32}<<20},control{uint64_t{64}<<20};graph source{};error err{};
     CHECK(optimized_fixture(source,{.memory=&sm},err));fitch_test::frozen saved{source};uint64_t first_nodes{};
     // Calibrate a real canonical-node fault boundary from the first equal-score
@@ -339,6 +422,7 @@ void collection_serial_publication_failure(){
       first_nodes=probe.merge_owner()?probe.merge_owner()->node_count():0;}
     CHECK(control.current()==0&&first_nodes>=source.nodes.size());
     anchored_session session{};auto o=options(control,pool,mode,4);o.roots=repeated;o.graphs.max_nodes=first_nodes;
+    if(changing){o.roots=changing_roots;o.root_count=8;o.waves=2;o.root_schedule=anchored_root_schedule::wave_major;}
     o.publication_policy=anchored_publication_policy::collect_scored_variant;CHECK(session.initialize(source,o,err));
     anchored_session_candidate specs[4]{{&equal,1},{&worse,1},{&equal,1},{&worse,1}};
     CHECK(!session.run_wave(err,specs,4)&&session.terminal());
@@ -366,9 +450,44 @@ void atlas_setup_admission(){
     CHECK(control.current()+sm.current()<=o.batch.aggregate_owned_bytes&&saved.unchanged(source));}
   CHECK(control.current()==0);
 }
+void schedule_admission_and_rejection(){
+  memory_budget sm{uint64_t{32}<<20},control{uint64_t{64}<<20};graph source{};error err{};
+  CHECK(fixture(source,{.memory=&sm},err));fitch_test::frozen saved{source};
+  for(unsigned kind=0;kind<9;++kind){
+    {uint64_t supplied[16]{};memcpy(supplied,scheduled_roots,sizeof(supplied));anchored_session session{};
+      auto o=options(control);o.roots=supplied;o.root_count=16;o.root_schedule=anchored_root_schedule::wave_major;
+      if(kind==0)o.root_count=15;if(kind==1)o.root_count=17;if(kind==2)o.roots=nullptr;
+      if(kind==3)o.root_schedule=static_cast<anchored_root_schedule>(99);
+      if(kind==4)supplied[15]=source.root;if(kind==5)supplied[15]=source.nodes.size();
+      if(kind==6)o.job_start=none;if(kind==7)o.max_attempts=none;if(kind==8)o.root_count=size_t(none);
+      const auto allocations=control.allocation_count();CHECK(!session.initialize(source,o,err));
+      if(kind<=3||kind==6||kind==8)CHECK(control.allocation_count()==allocations);
+      if(kind==6||kind==7)CHECK(err.code==errc::overflow);
+      if(kind==4||kind==5)CHECK(err.offset==supplied[15]&&session.metrics().merge_budget.current==0&&
+        session.merge_observations().graphs_added==0);
+      size_t count{};CHECK(!session.anchors(count)&&!count&&!session.metrics().attempted_waves&&session.terminal());
+      CHECK(!session.run_wave(err)&&saved.unchanged(source));}
+    CHECK(control.current()==0);
+  }
+  uint64_t repeated_live{},repeated_copies{},schedule_admission{};
+  {anchored_session session{};const auto before=control.tracked_copy_bytes();CHECK(session.initialize(source,options(control),err));
+    repeated_live=control.current();repeated_copies=control.tracked_copy_bytes()-before;}
+  CHECK(control.current()==0);
+  auto o=options(control);o.roots=scheduled_roots;o.root_count=16;o.root_schedule=anchored_root_schedule::wave_major;
+  {anchored_session session{};const auto before=control.tracked_copy_bytes();CHECK(session.initialize(source,o,err));
+    CHECK(control.current()==repeated_live+12*(sizeof(uint64_t)+sizeof(anchor_handle)));
+    CHECK(control.tracked_copy_bytes()-before==repeated_copies+12*sizeof(uint64_t));
+    CHECK(all_waves(session,err));schedule_admission=session.metrics().aggregate_admission_bytes;}
+  CHECK(control.current()==0&&schedule_admission>0);
+  for(bool short_one:fitch_test::booleans){anchored_session session{};o.batch.aggregate_owned_bytes=schedule_admission-uint64_t(short_one);
+    bool success=session.initialize(source,o,err);if(success)success=all_waves(session,err);CHECK(success!=short_one);
+    if(!success)CHECK(err.code==errc::resource_limit);}
+  CHECK(control.current()==0&&saved.unchanged(source));
+}
 }
 int main(){constexpr uint32_t workers[]{1,4};for(auto pool:fitch_test::pools)for(auto mode:fitch_test::modes)for(auto p:workers){
-    successful(pool,mode,p);collection(pool,mode,p,false);collection(pool,mode,p,true);}
+    successful(pool,mode,p);collection(pool,mode,p,false);collection(pool,mode,p,true);
+    for(auto policy:publication_policies)scheduled(pool,mode,p,policy);}
   no_winner_and_preflight();collection_zero_ties();failures_and_aliases();budgets();later_candidate_failure();
-  serial_publication_failure();collection_serial_publication_failure();atlas_setup_admission();
-  if(!failures)printf("Anchored frozen-source sessions: strict/collection waves, actual full variants, publication provenance and quotas passed\n");return failures?1:0;}
+  serial_publication_failure();collection_serial_publication_failure();atlas_setup_admission();schedule_admission_and_rejection();
+  if(!failures)printf("Anchored frozen-source sessions: scheduled strict/collection waves, full variants, provenance and quotas passed\n");return failures?1:0;}

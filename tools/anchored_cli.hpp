@@ -10,6 +10,7 @@ struct anchored_run_options {
   uint64_t waves{4}, job_start{};
   uint64_t min_leaves{256}, max_leaves{1024};
   uint64_t nodes[64]{}, node_count{};
+  uint64_t schedule_nodes[4096]{}, schedule_node_count{};
   ogi_phylo::fitch_options algorithm{};
   const char* save_prefix{};
 };

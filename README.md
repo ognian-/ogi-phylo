@@ -931,18 +931,35 @@ build/ogi-phylo --format native --storage chain --genomes shared --workers 1 \
 ```
 
 The example roots refer to the retained original20B tree, not arbitrary input
-files. This mode requires exactly one explicit source runtime root per slot;
-automatic clade selection remains available in ordinary `--anchored-spr` mode.
+files. Sessions require explicit source runtime roots; automatic clade selection
+remains available in ordinary `--anchored-spr` mode. Repeated `--anchor-node N`
+options name exactly one root per slot, and that fixed list repeats every wave.
 `--anchor-waves` selects session mode and defaults to four waves there. Width
 (`--anchor-jobs`) and waves are each1..64, with at most4096 total jobs. Repeated,
 nested and disjoint roots retain the same complete-clade meaning as ordinary
-anchored jobs. The fixed root list repeats every wave. Global job IDs are
+anchored jobs. Global job IDs are
 `job_start + wave * width + slot`, with checked overflow; the existing
 `scored_spr_seed(seed, global_id)` makes grouping and scheduling irrelevant.
 
+For a different explicit root at each wave/slot, replace the fixed list with
+repeated `--anchor-schedule-node N` options. Supply exactly `width * waves`
+entries in wave-major order: entry `wave * width + slot` binds that job to its
+source runtime root. A four-wave width-four session therefore takes sixteen
+entries while reusing four slots. The flag selects session mode regardless of
+argument order. Mixing `--anchor-node` and `--anchor-schedule-node`, missing or
+extra schedule entries, and global-ID overflow are rejected before input loading.
+There is no automatic schedule selection or search. Every entry binds to the
+same frozen `--anchor-generation`; the root schedule does not evolve the source
+or change strict-improvement or scored-collection publication rules.
+
 The [session API](include/ogi_phylo/anchored_session.hpp) borrows one immutable
 source and its budget, owns one atlas and one bound serial merger, and prepares
-the source only once. It owns four graph/budget phases per reusable slot.
+the source only once. Its default `anchored_root_schedule::repeated` takes
+`width` entries through `roots`/`root_count`; explicit
+`anchored_root_schedule::wave_major` takes `width * waves` entries. Initialization
+copies the root list and prepares every generation-bound handle before dispatch;
+`anchors(count)` exposes that entire list. It owns four graph/budget phases per
+reusable slot.
 `run_wave` joins the planned batch, retains its outcomes/proposals in bounded
 pointer-free journals, then serially publishes strict-original-score winners.
 The next valid call retires and reconstructs the prior wave's graph objects,
@@ -1000,9 +1017,16 @@ first_job, job_count, completed (boolean), committed (count), merge_graphs_befor
 merge_graphs_after, error_code and error_offset. There is one final
 `PATH.merged.pb`. All paths are exclusively created; failures may retain new
 partial evidence but never overwrite existing files. Timed runs omit exports.
+Scheduled sessions retain these exact artifact grammars: each job's actual
+anchor and generation already appear in the job ledger, anchor map and journals.
+Only scheduled stdout adds `anchor_root_mode=wave_major_schedule` and
+`anchor_schedule_entries`; `anchor_requested_entries` and
+`anchor_distinct_requested` then describe the entire supplied schedule. Fixed
+root sessions retain their existing stdout and artifact set.
 
 For a four-wave width-four session, four fresh ordinary invocations with
-`--anchor-job-start 0`,4,8,12 reproduce exactly the sixteen local jobs. They
+`--anchor-job-start 0`,4,8,12 reproduce exactly the sixteen local jobs, using
+the same fixed root list or each wave's four-entry schedule slice. They
 prepare/finalize four times and each starts a separate merger with the source.
 Their final DAGs therefore cannot be merged together as an occurrence-count
 oracle for the session: that would count the original source four times.

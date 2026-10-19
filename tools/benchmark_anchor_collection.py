@@ -53,7 +53,7 @@ def work_signature(values):
         if k in counters or (k.startswith(("merge_", "snapshot_")) and not k.endswith("_seconds"))}}
 
 
-def check_metrics(values, config, recipe, binding, anchors, exported=False):
+def check_metrics(values, config, recipe, binding, anchors, exported=False, expected_anchors=None):
     collection = config["policy"] == COLLECTION
     expected = {"source_nodes": binding["nodes"], "source_edges": binding["edges"], "source_leaves": binding["leaves"],
         "leaves": binding["leaves"], "anchor_jobs": 16, "anchor_workers_requested": config["workers"],
@@ -73,7 +73,8 @@ def check_metrics(values, config, recipe, binding, anchors, exported=False):
     if any(not math.isfinite(float(v)) or float(v) < 0 for k, v in values.items() if k.endswith("_seconds")):
         raise ValueError("invalid application phase duration")
     rows = ledger_from_metrics(values, 0, 16)
-    if [row["anchor"] for row in rows] != anchors * 4:
+    expected_roots = anchors * 4 if expected_anchors is None else expected_anchors
+    if len(expected_roots) != 16 or [row["anchor"] for row in rows] != expected_roots:
         raise ValueError("actual complete clades differ from frozen roots")
     local_nodes = local_edges = outside_nodes = outside_edges = logical_nodes = logical_edges = 0
     scores = {"better": 0, "equal": 0, "worse": 0}

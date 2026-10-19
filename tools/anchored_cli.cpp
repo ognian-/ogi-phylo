@@ -230,9 +230,13 @@ int run_session(const char* input_path,const char* format,const char* reference_
     return 1;
   };
   uint64_t total_jobs{};
+  const bool scheduled=run.schedule_node_count!=0;
+  const auto* requested_nodes=scheduled?run.schedule_nodes:run.nodes;
+  const auto requested_count=scheduled?run.schedule_node_count:run.node_count;
   if(!run.jobs||run.jobs>64||!run.waves||run.waves>64||!run.workers||run.workers>64||
-     run.node_count!=run.jobs||!run.job_bytes||!run.merge_bytes||!run.attempts||
+     !run.job_bytes||!run.merge_bytes||!run.attempts||
      !checked_mul(run.waves,run.jobs,total_jobs)||total_jobs>4096||
+     (scheduled?(run.node_count||requested_count!=total_jobs):requested_count!=run.jobs)||
      run.job_start>__UINT64_MAX__-(total_jobs-1)){
     fail(err,errc::resource_limit,0,"anchored session needs bounded waves, explicit roots and valid global IDs");
     return failed();
@@ -251,7 +255,8 @@ int run_session(const char* input_path,const char* format,const char* reference_
   requested.graphs=options;requested.algorithm=run.algorithm;
   requested.batch.memory=&memory;requested.batch.workers=uint32_t(run.workers);
   requested.batch.aggregate_owned_bytes=memory.limit();
-  requested.roots=run.nodes;requested.root_count=size_t(run.node_count);
+  requested.roots=requested_nodes;requested.root_count=size_t(requested_count);
+  requested.root_schedule=scheduled?anchored_root_schedule::wave_major:anchored_root_schedule::repeated;
   requested.waves=run.waves;requested.width=run.jobs;requested.job_start=run.job_start;
   requested.generation=run.generation;requested.seed=run.seed;requested.max_attempts=run.attempts;
   requested.job_bytes=run.job_bytes;requested.merge_bytes=run.merge_bytes;
@@ -295,6 +300,10 @@ int run_session(const char* input_path,const char* format,const char* reference_
   fprintf(out,"operation\tanchored_spr_session\nstorage\t%s\ngenomes\t%s\n",
     options.storage==storage_backend::chain?"chain":"cdra",options.genomes==genome_mode::shared?"shared":"copied");
   if(run.collect_scored)fprintf(out,"anchor_publication_policy\tcollect_scored_variant\n");
+  if(scheduled){
+    fprintf(out,"anchor_root_mode\twave_major_schedule\n");
+    integer(out,"anchor_schedule_entries",requested_count);
+  }
   integer(out,"source_nodes",source.nodes.size());integer(out,"source_edges",source.edges.size());
   integer(out,"source_leaves",atlas->metrics().leaves);integer(out,"reference_length",source.reference_sequence.size);
   for(uint64_t wave=0;wave<run.waves;++wave){
@@ -376,9 +385,9 @@ int run_session(const char* input_path,const char* format,const char* reference_
     fail(err,errc::invalid_graph,0,"anchored session disjoint phases exceed total wall time");return failed();
   }
   integer(out,"nodes",final.nodes.size());integer(out,"edges",final.edges.size());integer(out,"leaves",leaf_count);
-  integer(out,"anchor_jobs",total_jobs);integer(out,"anchor_requested_entries",run.node_count);
+  integer(out,"anchor_jobs",total_jobs);integer(out,"anchor_requested_entries",requested_count);
   uint64_t distinct{};
-  for(uint64_t i=0;i<run.node_count;++i){bool first=true;for(uint64_t j=0;j<i;++j)if(run.nodes[i]==run.nodes[j])first=false;distinct+=first;}
+  for(uint64_t i=0;i<requested_count;++i){bool first=true;for(uint64_t j=0;j<i;++j)if(requested_nodes[i]==requested_nodes[j])first=false;distinct+=first;}
   integer(out,"anchor_distinct_requested",distinct);integer(out,"anchor_workers_requested",run.workers);
   integer(out,"anchor_workers_used",used_workers);
   integer(out,"anchor_generation",run.generation);integer(out,"anchor_seed",run.seed);integer(out,"anchor_attempts",run.attempts);
@@ -450,7 +459,7 @@ int run_session(const char* input_path,const char* format,const char* reference_
 int run_anchored(const char* input_path,const char* format,const char* reference_path,
                  const load_options& options,const input_limits& limits,memory_budget& memory,
                  const anchored_run_options& run,bool dump){
-  if(run.session||run.collect_scored)return run_session(input_path,format,reference_path,options,limits,memory,run,dump);
+  if(run.session||run.collect_scored||run.schedule_node_count)return run_session(input_path,format,reference_path,options,limits,memory,run,dump);
   const auto started=clock_ns();error err{};anchored_job* report_jobs{};size_t report_count{};
   auto failed=[&](){
     fprintf(stderr,"ogi-phylo anchored: %s (code %u, offset %llu)\n",err.message,unsigned(err.code),(unsigned long long)err.offset);

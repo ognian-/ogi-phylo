@@ -152,8 +152,8 @@ struct anchored_session_impl {
         checked_add(planned, bytes, planned);
     };
     uint64_t quotas{};
-    if (!charge(1, owner_bytes) || !charge(options.width, sizeof(uint64_t)) ||
-        !charge(options.width, sizeof(anchor_handle)) || !charge(options.width, sizeof(anchored_job)) ||
+    if (!charge(1, owner_bytes) || !charge(options.root_count, sizeof(uint64_t)) ||
+        !charge(options.root_count, sizeof(anchor_handle)) || !charge(options.width, sizeof(anchored_job)) ||
         !charge(proposal_count, sizeof(scored_spr_proposal)) || !charge(pair_count, sizeof(scored_spr_pair)) ||
         !charge(total, sizeof(anchored_session_job_record)) || !charge(options.waves, sizeof(anchored_session_wave_record)) ||
         !checked_mul(options.width * 4, options.job_bytes, quotas) ||
@@ -161,9 +161,9 @@ struct anchored_session_impl {
       return fail(err, errc::overflow, 0, "anchored session root/quota plan overflow");
     if (planned > options.batch.aggregate_owned_bytes)
       return fail(err, errc::resource_limit, 0, "anchored session complete journals exceed aggregate cap");
-    if (!roots.resize(size_t(options.width), err)) return false;
-    memcpy(roots.data(), options.roots, size_t(options.width) * sizeof(uint64_t));
-    controller.note_copy(options.width * sizeof(uint64_t));
+    if (!roots.resize(options.root_count, err)) return false;
+    memcpy(roots.data(), options.roots, roots.size() * sizeof(uint64_t));
+    controller.note_copy(roots.size() * sizeof(uint64_t));
     options.roots = nullptr; options.root_count = 0;
     owner_allocation = controller.allocate(size_t(owner_bytes), err);
     if (!owner_allocation) return false;
@@ -172,7 +172,7 @@ struct anchored_session_impl {
                                            ~(uintptr_t(alignof(owned_graph)) - 1));
     for (; owner_count < size_t(options.width * 4); ++owner_count)
       ::new (static_cast<void*>(owners + owner_count)) owned_graph{options.job_bytes};
-    if (!handles.resize(size_t(options.width), err) || !jobs.resize(size_t(options.width), err) ||
+    if (!handles.resize(roots.size(), err) || !jobs.resize(size_t(options.width), err) ||
         !logs.resize(size_t(proposal_count), err) || !pairs.resize(size_t(pair_count), err) ||
         !job_records.resize(size_t(total), err) || !waves.resize(size_t(options.waves), err)) return false;
     if (!admission(err)) return false;
@@ -281,7 +281,10 @@ bool anchored_session::initialize(const graph& source, const anchored_session_op
   if (impl_ || !source.memory || !source.finalized || !source.nodes.size() || !options.batch.memory ||
       (options.graphs.memory && options.graphs.memory != options.batch.memory) ||
       !options.waves || options.waves > 64 || !options.width || options.width > 64 ||
-      options.root_count != options.width ||
+      (options.root_schedule != anchored_root_schedule::repeated &&
+       options.root_schedule != anchored_root_schedule::wave_major) ||
+      options.root_count != (options.root_schedule == anchored_root_schedule::repeated
+        ? options.width : options.width * options.waves) ||
       !valid_span(options.roots, options.root_count, sizeof(uint64_t), alignof(uint64_t)) ||
       !options.job_bytes || !options.merge_bytes || !options.max_attempts || !options.algorithm.tile_sites ||
       !options.graphs.workers || options.graphs.workers > 256 || options.graphs.root_boundary.storage ||
@@ -345,11 +348,13 @@ bool anchored_session::run_wave(error& err, const anchored_session_candidate* sp
   for (size_t slot = 0; slot < s.jobs.size(); ++slot) {
     const auto id = s.options.job_start + wave * s.options.width + slot;
     const auto log_begin = (wave * s.jobs.size() + slot) * size_t(s.options.max_attempts);
+    const auto anchor_index = s.options.root_schedule == anchored_root_schedule::wave_major
+      ? wave * s.jobs.size() + slot : slot;
     auto fragment_options = s.options.graphs, normalization_options = s.options.graphs;
     auto snapshot_options = s.options.graphs, output_options = s.options.graphs;
     fragment_options.memory = &s.owner(slot, 0).memory; normalization_options.memory = &s.owner(slot, 1).memory;
     snapshot_options.memory = &s.owner(slot, 2).memory; output_options.memory = &s.owner(slot, 3).memory;
-    s.jobs[slot] = {.id=id,.anchor=&s.handles[slot],.fragment=&s.owner(slot,0).value,
+    s.jobs[slot] = {.id=id,.anchor=&s.handles[anchor_index],.fragment=&s.owner(slot,0).value,
       .normalized=&s.owner(slot,1).value,.snapshot=&s.owner(slot,2).value,.output=&s.owner(slot,3).value,
       .fragment_options=fragment_options,.normalization_options=normalization_options,
       .candidate_options={.snapshot=snapshot_options,.output=output_options,.algorithm=s.options.algorithm,
@@ -357,7 +362,7 @@ bool anchored_session::run_wave(error& err, const anchored_session_candidate* sp
         .prescribed=prescribed_counts[slot] ? s.pairs.data()+slot*size_t(s.options.max_attempts) : nullptr,
         .prescribed_count=prescribed_counts[slot]},
       .proposals=s.logs.data()+log_begin,.proposal_capacity=size_t(s.options.max_attempts)};
-    auto& historical = s.job_records[record.job_begin + slot]; const auto& anchor = s.handles[slot];
+    auto& historical = s.job_records[record.job_begin + slot]; const auto& anchor = s.handles[anchor_index];
     historical.wave=wave; historical.id=id; historical.source_node=anchor.source_node();
     historical.source_parent=anchor.source_parent(); historical.source_edge=anchor.source_edge();
     historical.generation=anchor.generation(); historical.preorder_begin=anchor.preorder_begin();

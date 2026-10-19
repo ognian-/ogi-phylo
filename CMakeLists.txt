@@ -124,6 +124,9 @@ if(BUILD_TESTING)
   add_test(NAME test_anchored_collection_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_anchored_collection_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_anchor>" ${anchored_reference_args})
   set_tests_properties(test_anchored_collection_campaign PROPERTIES TIMEOUT 180)
+  add_test(NAME test_anchored_schedule_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_anchored_schedule_campaign.py"
+    --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_anchor>" ${anchored_reference_args})
+  set_tests_properties(test_anchored_schedule_campaign PROPERTIES TIMEOUT 180)
   if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
     add_test(NAME test_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_campaign.py"
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>"

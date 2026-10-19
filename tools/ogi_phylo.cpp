@@ -71,6 +71,7 @@ void usage(FILE* destination) {
     "  --anchor-waves N       session waves (1..64, default4; explicit roots)\n"
     "  --anchor-job-start N   first global proposal ID (default0; both modes)\n"
     "  --anchor-node N        source runtime clade root (repeat; otherwise automatic)\n"
+    "  --anchor-schedule-node N  session root in wave-major order (repeat width*waves)\n"
     "  --anchor-jobs N        independent variants (1..64, default4)\n"
     "  --anchor-workers N     planned private workers (1..64, default1)\n"
     "  --anchor-job-bytes N   EACH of four private graph budgets/job (128 MiB)\n"
@@ -317,6 +318,11 @@ int main(int argc, char** argv) {
       if (anchored.node_count == 64) { usage(stderr); return 2; }
       destination = &anchored.nodes[anchored.node_count++]; anchored_enabled = true; allow_zero = true;
     }
+    else if (!strcmp(arg, "--anchor-schedule-node")) {
+      if (anchored.schedule_node_count == 4096) { usage(stderr); return 2; }
+      destination = &anchored.schedule_nodes[anchored.schedule_node_count++];
+      anchored.session = true; anchored_enabled = true; allow_zero = true;
+    }
     else if (!strcmp(arg, "--anchor-jobs")) { destination = &anchored.jobs; anchored_enabled = true; }
     else if (!strcmp(arg, "--anchor-waves")) { destination = &anchored.waves; anchored.session = true; anchored_enabled = true; }
     else if (!strcmp(arg, "--anchor-job-start")) { destination = &anchored.job_start; anchored_enabled = true; allow_zero = true; }
@@ -375,13 +381,19 @@ int main(int argc, char** argv) {
     if (arg[0] != '-' || !strcmp(arg, "-")) argv[path_count++] = argv[i];
     else { usage(stderr); return 2; }
   }
+  uint64_t anchored_total_jobs{};
   if (!path_count || (!merge && !fitch_enabled && path_count != 1) || (snapshot_each && !merge) || !format ||
       (strcmp(format, "native") && strcmp(format, "usher")) ||
       (!strcmp(format, "usher") && !reference_path) ||
       (anchored_enabled && (merge || snapshot_each || spr_enabled || sampling_enabled || fitch_enabled ||
         scored_spr_enabled || path_count != 1 || anchored.jobs > 64 || anchored.workers > 64 ||
-        anchored.node_count > anchored.jobs || anchored.min_leaves > anchored.max_leaves ||
-        (anchored.session && (anchored.waves > 64 || anchored.node_count != anchored.jobs)))) ||
+        anchored.node_count > anchored.jobs || (anchored.node_count && anchored.schedule_node_count) ||
+        anchored.min_leaves > anchored.max_leaves ||
+        (anchored.session && (!anchored.jobs || !anchored.waves || anchored.waves > 64 ||
+          !checked_mul(anchored.jobs, anchored.waves, anchored_total_jobs) || anchored_total_jobs > 4096 ||
+          anchored.job_start > __UINT64_MAX__ - (anchored_total_jobs - 1) ||
+          (anchored.schedule_node_count ? anchored.schedule_node_count != anchored_total_jobs :
+            anchored.node_count != anchored.jobs))))) ||
       (spr_enabled && (merge || snapshot_each || path_count != 1 || spr.moves == __UINT64_MAX__)) ||
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
         !sampling.count || sampling.start > __UINT64_MAX__ - (sampling.count - 1) ||
