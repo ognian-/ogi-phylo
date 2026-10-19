@@ -123,6 +123,9 @@ struct sampling_executor_plan {
 struct sampling_executor_impl;
 struct sampling_export_job;
 struct sampling_export_batch_metrics;
+struct sampling_spr_options;
+struct sampling_spr_job;
+struct sampling_spr_batch_metrics;
 // Serial synchronous controller for repeated, bounded batches. One worker pool
 // and frame domain survive all calls. Each call reconstructs a one-shot scope
 // on the SAME scope backing, joins every accepted task AND drains deferred frame
@@ -148,6 +151,12 @@ class sampling_executor {
   bool run_exports(const tree_sampler&, uint64_t seed, const char* prefix,
                    sampling_export_job*, size_t count,
                    sampling_export_batch_metrics&, error&) noexcept;
+  // Typed source-backed/owned SPR consumer on the SAME prepared runtime.
+  // Caller snapshots/transcripts remain alive through join. Private working
+  // owners are destroyed by their synchronous kernels before completion.
+  bool run_spr(const tree_sampler&, const sampling_spr_options&,
+               sampling_spr_job*, size_t count,
+               sampling_spr_batch_metrics&, error&) noexcept;
   sampling_batch_metrics metrics() const noexcept;
   // Permanently stop idle workers; root backing remains owned until destroy.
   void stop() noexcept;

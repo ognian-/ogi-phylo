@@ -8,7 +8,9 @@ namespace ogi_phylo {
 // source, its budget and every payload/genome owner MUST outlive this object and
 // all consumers. Source mutation/reallocation while borrowed is forbidden.
 // Only source IDs, source->view remapping and BFS adjacency are owned here.
-// It cannot be passed to mutating Fitch/SPR APIs. Materialization is explicit.
+// It is never mutated by Fitch/SPR. working_tree can explicitly initialize its
+// own mutable topology from this view, borrowing only the immutable source.
+// A complete independently owned graph still requires explicit materialization.
 class sampled_tree_view {
   storage_pool pool_{}; // Declared before tables: backing dies last.
   table<uint64_t> nodes_{}, edges_{}, remap_{}, outgoing_{};

@@ -2,6 +2,7 @@
 
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_export.hpp>
+#include <ogi_phylo/sampling_spr.hpp>
 
 namespace ogi_phylo {
 
@@ -17,6 +18,8 @@ struct sampling_session_options {
   // 1 keeps caller-serial export. >1 must equal the prepared batch workers;
   // export_wave then uses that SAME runtime before the next wave may retire.
   uint32_t export_workers{1};
+  // Require one joined typed SPR phase before each sampled wave retires.
+  bool spr_enabled{};
 };
 struct sampling_budget_observation {
   uint64_t limit{}, current{}, peak{}, scratch_peak{}, allocations{}, copies{};
@@ -61,7 +64,10 @@ struct sampling_session_metrics {
   // Sums of independent peaks are envelopes, not simultaneous high-water/RSS.
   uint64_t owned_live_bytes{}, owned_peak_upper_bound_bytes{}, scratch_peak_upper_bound_bytes{};
   uint64_t allocation_count{}, tracked_copy_bytes{}, aggregate_admission_bytes{};
-  // Retained geometry is current source/output/runtime. Acquired geometry
+  // Geometry is SAMPLING source/output/runtime, not caller-owned SPR outputs
+  // or already destroyed SPR working owners. Their geometry is separate in
+  // typed SPR records; their budget charges DO enter the unique private budget
+  // live/peak/counters above. Acquired sampling geometry
   // includes all retired outputs but source and runtime exactly ONCE. General
   // controller records/setup scratch are budgeted storage, not graph arenas.
   uint64_t retained_virtual_bytes{}, retained_index_bytes{};
@@ -102,6 +108,12 @@ class sampling_session {
   // cancellation stops admission/starting pairs, not a running pair/syscall.
   bool export_wave(const char* prefix, sampling_export_job*, size_t count,
                    sampling_export_batch_metrics&, error&) noexcept;
+  // Caller provides fresh snapshots and bounded transcripts under each sample
+  // slot's private quota. Invalid preflight preserves records/current samples;
+  // accepted failure is terminal. Destroy all caller snapshots before the next
+  // run_wave. Only scalar metrics/transcripts survive sample retirement.
+  bool spr_wave(const sampling_spr_options&, sampling_spr_job*, size_t count,
+                sampling_spr_batch_metrics&, error&) noexcept;
   const graph* source() const noexcept;
   const sampling_job* last_wave(size_t& count) const noexcept;
   const sampling_session_wave_record* wave_journal(size_t& count) const noexcept;

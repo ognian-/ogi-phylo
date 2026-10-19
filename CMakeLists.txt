@@ -20,7 +20,7 @@ function(add_local_libogi)
 endfunction()
 add_local_libogi()
 
-add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/sampling_view.cpp src/sampling_batch.cpp src/sampling_session.cpp src/sampling_export.cpp src/fitch.cpp src/fitch_batch.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp src/anchored.cpp src/anchored_batch.cpp src/anchored_session.cpp)
+add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/sampling_view.cpp src/sampling_batch.cpp src/sampling_session.cpp src/sampling_export.cpp src/sampling_spr.cpp src/fitch.cpp src/fitch_batch.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp src/anchored.cpp src/anchored_batch.cpp src/anchored_session.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
 target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::executor ogi_cdra_experiment Threads::Threads)
 if(OGI_PHYLO_SANITIZER STREQUAL "none")
@@ -94,7 +94,7 @@ if(BUILD_TESTING)
   endforeach()
   # The expanded ownership/policy crossings are intentionally bounded, but
   # instrumented builds need more than the ordinary native test's 60 seconds.
-  set_tests_properties(test_sampling_session test_sampling_view PROPERTIES TIMEOUT 180)
+  set_tests_properties(test_sampling_session test_sampling_view test_spr_view PROPERTIES TIMEOUT 180)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME test_exact_comparison COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_compare_loaders.py")
   add_test(NAME test_sampling_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_campaign.py"
@@ -112,6 +112,13 @@ if(BUILD_TESTING)
   add_test(NAME test_sampling_parallel_export_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_parallel_export_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_sampling>")
   set_tests_properties(test_sampling_parallel_export_campaign PROPERTIES TIMEOUT 180)
+  set(sampling_spr_reference_args)
+  if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
+    list(APPEND sampling_spr_reference_args --spr-verifier "$<TARGET_FILE:ogi_phylo_verify_native>")
+  endif()
+  add_test(NAME test_sampling_spr_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_spr_campaign.py"
+    --ogi "$<TARGET_FILE:ogi-phylo>" ${sampling_spr_reference_args})
+  set_tests_properties(test_sampling_spr_campaign PROPERTIES TIMEOUT 180)
   add_test(NAME test_fitch_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>")
   set_tests_properties(test_fitch_campaign PROPERTIES TIMEOUT 180)

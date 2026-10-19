@@ -834,6 +834,99 @@ for exact-byte proofs, CPU/RSS, phase/work distinctions and limitations.
 `tools/benchmark_sampling_parallel_export.py` separates preparation/measurement
 and compares timed artifacts only after all timing children finish.
 
+### Sampled-view working-tree SPR consumer
+
+```sh
+build-campaign25/ogi-phylo --format native --storage chain --genomes shared \
+  --workers 1 --sample-trees 4 --sample-waves 1 --sample-start 12 \
+  --sample-view --sample-workers 4 --sample-spr --sample-spr-moves 4 \
+  --memory-bytes 12884901888 --sample-job-bytes 2147483648 \
+  --sample-spr-save-prefix build/samples/edited enriched.native.pb
+```
+
+`--sample-spr` opts into a bounded, unscored random-SPR workload after each
+joined sampling wave. It implies a sampling session; ordinary sampling and
+export behavior are unchanged without it. The same workload accepts an owned
+sample (omit `--sample-view`) or an explicitly materialized view (add
+`--sample-materialize`). All three modes fully consume their initial samples.
+`--sample-spr-moves N` accepts 0..64, default 4; zero exercises initialization,
+validation, snapshot, verification and consumption without an edit. The SPR
+seed defaults to 2718, separately from the unchanged sampling seed. Each sample
+uses `scored_spr_seed(spr_seed, logical_sample_id)` and the existing bounded
+random-step proposal stream, with `--sample-spr-attempts` proposals per accepted
+move (default 1000). This is neither a scored/Fitch search nor a claim of
+uniform sampling over tree topologies.
+
+Each SPR job initializes a separate mutable `working_tree` directly from the
+verified sample or its read-only source-backed view; it never materializes a
+view as an intermediate graph. Working IDs follow the selected sample's dense
+runtime IDs, not the frozen DAG's IDs. Existing payload/genomes remain borrowed
+and immutable while the working topology changes. After the requested edits,
+the job validates its topology, emits an independently owned final snapshot,
+verifies that snapshot's complete topology/weights/names/reference/genomes,
+validates its mutation semantics and fully consumes it. Snapshot construction
+still intentionally owns/copies its output; avoiding the initial sample
+materialization does not make the entire pipeline zero-copy. A successful
+snapshot may outlive the sample, view, working owner and source.
+
+The typed [SPR consumer API](include/ogi_phylo/sampling_spr.hpp) uses caller-owned
+`sampling_spr_job` records, fresh snapshot graph objects and bounded exact move
+transcripts. `sampling_session_options::spr_enabled` requires `spr_wave` before
+the next sampling wave may retire its owners. `spr_wave` reuses the SAME
+prepared libogi sampling pool, queue, stacks, frame domain and scope backing;
+it does not create a second pool. Each active job's sample, working topology
+and snapshot share its existing private quota. The CLI allocates only the
+width-bounded record/object/transcript storage in its controller budget before
+admission. The local working owner is destroyed before the joined call returns.
+The CLI then reports all outcomes, optionally saves final snapshots and
+destroys those snapshots before the next wave. API callers likewise destroy
+private-budget snapshots before retiring a session's sampled owners AND before
+destroying the session itself. Independent
+payload ownership does not extend the budget's lifetime; a standalone typed
+job can retain its snapshot longer when its caller-owned budget outlives it.
+
+All accepted jobs join and drain deferred destruction before any caller reads
+outcomes. Independent failures do not suppress successful siblings; each
+`sample_ID_status` remains the sampling outcome, and `sample_ID_spr_status` is
+the distinct SPR outcome. An accepted failed/cancelled SPR wave is terminal;
+partial snapshots are destroy-only, with no retry/rollback promise. Cancellation
+stops admission or a not-yet-started synchronous SPR job, not an already running
+initialization/edit/snapshot kernel. Invalid phase preflight preserves the
+current sampled owners and caller records. The exact per-move records and RNG
+states are proof observations, while consumer signatures are diagnostics.
+
+`--sample-spr-save-prefix PREFIX` exclusively creates
+`PREFIX.sample-ID.spr.pb` after all kernel outcomes have been reported. This
+optional serial I/O is separate from SPR compute timing. It cannot combine
+with initial sample-pair/map exports, parallel export or `--dump`; invalid
+combinations are rejected before input is opened. Existing files are never
+overwritten, and a write failure can leave a new partial file. A file failure
+does not turn a successful SPR kernel into a failed kernel. No fsync, atomic
+publication or original sample provenance map is implied for edited trees.
+
+Per-job `sample_ID_spr_*_seconds` separate initialization, edits, working-tree
+validation, snapshot, verification and complete consumption. Their `total`
+includes working-owner destruction. Per-wave `session_wave_N_spr_seconds` and
+whole-run `sampling_spr_seconds` are joined wall time; `*_spr_work_seconds`
+sum nested job work and can exceed wall time with multiple workers. The total
+wall partition adds source preparation, sampling waves, joined SPR, ordinary
+export (zero in this mode), optional `spr_export_seconds` and controller work.
+Move fields include all accepted endpoints, created/removed edge IDs and
+suppression details, independently of task scheduling.
+
+Private/session budget live values, cumulative counters and conservative peak
+envelopes include SPR allocations under those same quotas. Sampling job journals
+remain pre-SPR observations (`session_job_journal_precedes_spr=1`); the ordinary
+per-job live report after SPR includes its retained final snapshot, before
+optional file writing. Existing sampling arena geometry stays scoped to
+source/sampled owners/runtime (`sampling_geometry_excludes_spr=1`). Separate
+`sampling_spr_acquired_working_*` and `sampling_spr_acquired_snapshot_*` fields
+sum acquired geometry across jobs, including released arenas. These are history,
+not simultaneous high-water or RSS. Both SPR retained arena counts are zero at
+the CLI's final report, because all working owners and final snapshots have
+already been destroyed. No allocation/copied-byte counter is an estimate of
+all ordinary CPU stores or file serialization work.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

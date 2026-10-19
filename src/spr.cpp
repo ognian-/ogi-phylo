@@ -1,4 +1,5 @@
 #include <ogi_phylo/spr.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 #include "genome_transfer.hpp"
 #include "graph_internal.hpp"
 
@@ -130,6 +131,35 @@ bool unique_samples(const graph& g, memory_budget& memory, bool force_collisions
   }
   return true;
 }
+bool unique_view_samples(const sampled_tree_view& view, memory_budget& memory,
+                         bool force_collisions, error& err) noexcept {
+  const auto& g = *view.source();
+  uint64_t leaves{};
+  for (uint64_t i = 0; i < view.node_count(); ++i) leaves += view.node_payload(i).kind == node_kind::leaf;
+  if (leaves > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "SPR sample index overflow");
+  size_t capacity = 1;
+  while (capacity < leaves * 2) {
+    if (capacity > __SIZE_MAX__ / 2) return fail(err, errc::overflow, 0, "SPR sample index overflow");
+    capacity *= 2;
+  }
+  buffer<uint64_t> index{memory, true};
+  if (!index.resize(capacity, err)) return false;
+  for (uint64_t i = 0; i < view.node_count(); ++i) if (view.node_payload(i).kind == node_kind::leaf) {
+    const auto text = sample_name(g, view.source_node_id(i));
+    if (!text.size) return fail(err, errc::unsupported, i, "SPR requires nonempty explicit sample names; CG-derived fallback is not used");
+    uint64_t hash = 0xcbf29ce484222325ULL;
+    for (uint64_t j = 0; j < text.size; ++j) hash = (hash ^ g.strings[text.offset+j]) * 0x100000001b3ULL;
+    if (force_collisions) hash = 0;
+    size_t slot = size_t(hash) & (capacity-1);
+    while (index[slot]) {
+      if (same_text(g,text,g,sample_name(g,view.source_node_id(index[slot]-1))))
+        return fail(err, errc::invalid_graph, i, "SPR sample identities must be unique");
+      slot = (slot+1) & (capacity-1);
+    }
+    index[slot] = i+1;
+  }
+  return true;
+}
 }
 
 struct spr_impl {
@@ -242,6 +272,93 @@ bool working_tree::initialize(const graph& base, const load_options& options, er
     for (uint64_t j = 0; j < n.outgoing_count; ++j) m.link(base.outgoing[n.outgoing_begin + j]);
   }
   m.live_nodes = base.nodes.size(); m.okay = true;
+  metrics.initial_nodes = m.live_nodes; metrics.initial_edges = m.live_edges;
+  metrics.planned_additional_node_slots = plan.additional_node_slots; m.refresh(metrics);
+  return true;
+}
+
+bool working_tree::initialize(const sampled_tree_view& view, const load_options& options, error& err,
+                              const spr_capacity_plan& plan) noexcept {
+  if (impl_ || !options.memory || !options.workers || options.workers > 256 ||
+      (options.storage != storage_backend::chain && options.storage != storage_backend::cdra) ||
+      (options.genomes != genome_mode::copied && options.genomes != genome_mode::shared) ||
+      !view.usable() || !view.source() || !view.source()->finalized)
+    return fail(err, errc::invalid_graph, 0, "SPR requires a fresh owner and usable frozen sampled view");
+  const auto& base = *view.source();
+  const auto nodes = view.node_count(), edges = view.edge_count();
+  if (!nodes || nodes > base.nodes.size() || edges != nodes - 1 || edges > base.edges.size() ||
+      base.root >= base.nodes.size() || view.root() != 0 || view.source_node_id(0) != base.root)
+    return fail(err, errc::invalid_graph, 0, "SPR sampled view counts or root changed");
+  uint64_t index_capacity{};
+  if (!checked_add(nodes, plan.additional_node_slots, index_capacity) ||
+      index_capacity > uint64_t(__INT64_MAX__) || index_capacity > __SIZE_MAX__/(2*sizeof(uint64_t)))
+    return fail(err, errc::overflow, 0, "SPR planned index capacity overflow");
+  if (nodes > options.max_nodes || edges > options.max_edges)
+    return fail(err, errc::resource_limit, 0, "SPR source exceeds graph limits");
+  // The only producer is a sampler whose immutable source was exactly
+  // validated once. Check the concrete selected projection, not the entire DAG
+  // or its genomes again, and never charge/read-write source query counters.
+  for (uint64_t i = 0; i < nodes; ++i)
+    if (view.source_node_id(i) >= base.nodes.size())
+      return fail(err, errc::invalid_graph, i, "SPR sampled view node is outside its source");
+  uint64_t next_edge{};
+  for (uint64_t i = 0; i < nodes; ++i) {
+    const auto count = view.outgoing_count(i);
+    if (view.outgoing_begin(i) != next_edge || count > edges - next_edge)
+      return fail(err, errc::invalid_graph, i, "SPR sampled view adjacency changed");
+    const auto kind = view.node_payload(i).kind;
+    if (!i ? (kind != node_kind::ua || count != 1) :
+        (kind == node_kind::leaf ? count != 0 : kind != node_kind::inner || count < 2))
+      return fail(err, errc::unsupported, i, "SPR requires one UA edge and no unary inner nodes");
+    for (uint64_t j = 0; j < count; ++j, ++next_edge) {
+      if (view.source_edge_id(next_edge) >= base.edges.size())
+        return fail(err, errc::invalid_graph, next_edge, "SPR sampled view edge is outside its source");
+      const auto& edge = view.edge_payload(next_edge);
+      if (edge.parent >= base.nodes.size() || edge.child >= base.nodes.size() ||
+          view.edge_parent(next_edge) != i || view.edge_child(next_edge) != next_edge + 1 ||
+          edge.parent != view.source_node_id(i) || edge.child != view.source_node_id(next_edge + 1))
+        return fail(err, errc::invalid_graph, next_edge, "SPR sampled view selected endpoints changed");
+      if (!finite(edge.weight)) return fail(err, errc::invalid_graph, next_edge, "SPR requires finite edge weights");
+    }
+  }
+  if (next_edge != edges)
+    return fail(err, errc::invalid_graph, 0, "SPR sampled view omits selected edges");
+  const auto& boundary = options.root_boundary;
+  if (!boundary.storage) {
+    if (boundary.genome.id || boundary.genome.count)
+      return fail(err, errc::invalid_graph, 0, "root boundary handle needs its owning store");
+  } else {
+    int order{};
+    if (!boundary.storage->compare(boundary.genome, base.genome_storage,
+                                    base.nodes[base.root].genome, order, err)) return false;
+    if (order) return fail(err, errc::invalid_graph, 0, "SPR boundary cannot reseed a borrowed sampled view");
+  }
+  if (!unique_view_samples(view,*options.memory,options.force_hash_collisions,err)) return false;
+  memory_ = options.memory;
+  auto* allocation = memory_->allocate(sizeof(spr_impl), err);
+  if (!allocation) return false;
+  impl_ = ::new (allocation) spr_impl{base, options}; auto& m = *impl_;
+  m.root = 0;
+  m.options.root_boundary = {&base.genome_storage, base.nodes[base.root].genome};
+  if (!m.pool.initialize(*memory_, options.storage, err) || !m.nodes.initialize(m.pool, *memory_, err) ||
+      !m.edges.initialize(m.pool, *memory_, err)) return false;
+  if (!m.active_ids.reserve(size_t(index_capacity),err) || !m.active_positions.reserve(size_t(index_capacity),err) ||
+      !m.active_ids.resize(size_t(nodes),err) || !m.active_positions.resize(size_t(nodes),err)) return false;
+  for (uint64_t i = 0; i < nodes; ++i) {
+    uint64_t id{}; const auto& payload = view.node_payload(i);
+    const spr_node n{.source_node = view.source_node_id(i), .genome = payload.genome,
+                     .kind = payload.kind, .active = true};
+    if (!m.nodes.push(n, id, err)) return false;
+    m.active_ids[size_t(i)] = m.active_positions[size_t(i)] = i;
+  }
+  for (uint64_t i = 0; i < edges; ++i) {
+    uint64_t id{};
+    if (!m.edges.push({.parent = view.edge_parent(i), .child = view.edge_child(i),
+                       .weight = view.edge_payload(i).weight}, id, err)) return false;
+  }
+  // View edges already follow selected BFS adjacency order, not source slots.
+  for (uint64_t i = 0; i < edges; ++i) m.link(i);
+  m.live_nodes = nodes; m.okay = true;
   metrics.initial_nodes = m.live_nodes; metrics.initial_edges = m.live_edges;
   metrics.planned_additional_node_slots = plan.additional_node_slots; m.refresh(metrics);
   return true;

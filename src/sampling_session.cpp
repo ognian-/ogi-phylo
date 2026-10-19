@@ -7,6 +7,7 @@ uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
 }
 bool overlap(const void* left, uint64_t bytes, const void* right, uint64_t other) noexcept {
+  if (!bytes || !other) return false;
   const auto a = reinterpret_cast<uintptr_t>(left), b = reinterpret_cast<uintptr_t>(right);
   return a <= b ? b - a < bytes : a - b < other;
 }
@@ -57,6 +58,7 @@ struct sampling_session_impl {
   sampling_session_metrics observations{};
   bool ready{}, failed{}, finished{};
   bool last_exported{};
+  bool last_spr_complete{};
 
   sampling_session_impl(memory_budget& memory, const graph& source,
                          const sampling_session_options& requested, uint64_t setup_bytes,
@@ -243,6 +245,8 @@ bool sampling_session::run_wave(error& err) noexcept {
   auto& s = *impl_;
   if (s.options.export_workers > 1 && s.last_count && !s.last_exported)
     return fail(err, errc::invalid_graph, 0, "sampling exports must join before output retirement");
+  if (s.options.spr_enabled && s.last_count && !s.last_spr_complete)
+    return fail(err, errc::invalid_graph, 0, "sampled SPR must join before output retirement");
   const auto started = clock_ns(); const auto wave = size_t(s.observations.attempted_waves++);
   auto& record = s.waves[wave]; record.wave = wave; record.job_begin = s.published_jobs;
   auto failed = [&]() noexcept {
@@ -277,6 +281,7 @@ bool sampling_session::run_wave(error& err) noexcept {
   }
   s.last_count = s.jobs.size(); record.job_count = s.last_count;
   s.last_exported = false;
+  s.last_spr_complete = false;
   const auto dispatching = clock_ns();
   const bool success = s.executor.run(s.sampler, s.options.seed, s.jobs.data(), s.jobs.size(), record.batch, err);
   record.dispatch_ns = clock_ns() - dispatching;
@@ -327,6 +332,59 @@ bool sampling_session::export_wave(const char* prefix, sampling_export_job* reco
     for (size_t i = 0; i < count; ++i) records[i] = staged[i];
     if (!success) s.failed = true;
     else s.last_exported = true;
+  }
+  return success;
+}
+bool sampling_session::spr_wave(const sampling_spr_options& requested, sampling_spr_job* records,
+                               size_t count, sampling_spr_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || impl_->failed || !impl_->options.spr_enabled ||
+      !impl_->last_count || impl_->last_spr_complete || count != impl_->last_count ||
+      !records || reinterpret_cast<uintptr_t>(records) % alignof(sampling_spr_job))
+    return fail(err, errc::invalid_graph, 0, "sampled SPR needs one current successful wave and stable records");
+  uint64_t span{};
+  if (!checked_mul(count, sizeof(sampling_spr_job), span) || span > __SIZE_MAX__ ||
+      span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(records))
+    return fail(err, errc::overflow, 0, "sampled SPR record span overflow");
+  auto& s = *impl_;
+  auto protected_overlap = [&](const void* address, uint64_t bytes) noexcept {
+    if (overlap(address, bytes, &s, sizeof(sampling_session_impl)) ||
+        overlap(address, bytes, &s.original, sizeof(graph)) ||
+        overlap(address, bytes, &s.controller, sizeof(memory_budget)) ||
+        overlap(address, bytes, s.original.memory, sizeof(memory_budget)) ||
+        overlap(address, bytes, &requested, sizeof(sampling_spr_options)) ||
+        overlap(address, bytes, s.jobs.data(), s.jobs.size() * sizeof(sampling_job)) ||
+        overlap(address, bytes, s.records.data(), s.records.size() * sizeof(sampling_session_job_record)) ||
+        overlap(address, bytes, s.waves.data(), s.waves.size() * sizeof(sampling_session_wave_record))) return true;
+    for (size_t i = 0; i < s.owner_count; ++i)
+      if (overlap(address, bytes, s.owners + i, sizeof(owned_graph))) return true;
+    return false;
+  };
+  if (protected_overlap(records, span))
+    return fail(err, errc::invalid_graph, 0, "sampled SPR records overlap borrowed session owners/journals");
+  // Only bounded controller-stack observations are staged. They keep caller
+  // records unchanged on rejected admission; no graph payload is copied.
+  sampling_spr_job staged[64]{};
+  for (size_t i = 0; i < count; ++i) {
+    const auto& record = records[i]; uint64_t move_span{};
+    if (s.jobs[i].status != sampling_job_status::succeeded || !record.snapshot ||
+        reinterpret_cast<uintptr_t>(record.snapshot) % alignof(graph) ||
+        protected_overlap(record.snapshot, sizeof(graph)) ||
+        overlap(record.snapshot, sizeof(graph), records, span))
+      return fail(err, errc::invalid_graph, i, "sampled SPR needs fresh caller snapshot objects outside session owners");
+    if (!checked_mul(record.move_capacity, sizeof(spr_result), move_span) || move_span > __SIZE_MAX__ ||
+        (move_span && move_span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(record.moves)))
+      return fail(err, errc::overflow, i, "sampled SPR transcript capacity overflow");
+    if (protected_overlap(record.moves, move_span) || overlap(record.moves, move_span, records, span))
+      return fail(err, errc::invalid_graph, i, "sampled SPR transcripts overlap borrowed session owners/journals");
+    staged[i] = {.sample=s.jobs.data() + i, .snapshot=record.snapshot,
+      .moves=record.moves, .move_capacity=record.move_capacity};
+  }
+  const bool success = s.executor.run_spr(s.sampler, requested, staged, count, metrics, err);
+  if (metrics.started) {
+    for (size_t i = 0; i < count; ++i) records[i] = staged[i];
+    if (!success) s.failed = true;
+    else s.last_spr_complete = true;
   }
   return success;
 }

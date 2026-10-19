@@ -4,6 +4,7 @@
 #include <ogi_phylo/sampling_export.hpp>
 #include <ogi_phylo/sampling_session.hpp>
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
 #include <unistd.h>
@@ -48,6 +49,37 @@ struct job_owner {
   ~job_owner() {
     while (count) values[--count].~owned_job();
     memory.deallocate(allocation);
+  }
+};
+
+// Graph object storage is acquired before session admission. Their allocations
+// later borrow stable session-private budgets, so this owner is declared AFTER
+// the session and destroys every snapshot before those budgets can disappear.
+struct spr_graph_owner {
+  memory_budget& memory;
+  void* allocation{};
+  graph* values{};
+  size_t count{};
+  ~spr_graph_owner() {
+    while (count) values[--count].~graph();
+    memory.deallocate(allocation);
+  }
+  bool initialize(size_t size, error& err) {
+    uint64_t bytes{};
+    if (!checked_mul(size, sizeof(graph), bytes) ||
+        !checked_add(bytes, alignof(graph) - 1, bytes) || bytes > __SIZE_MAX__)
+      return fail(err, errc::overflow, 0, "sample SPR snapshot-owner span overflow");
+    allocation = memory.allocate(size_t(bytes), err);
+    if (!allocation) return false;
+    const auto address = reinterpret_cast<uintptr_t>(allocation);
+    values = reinterpret_cast<graph*>((address + alignof(graph) - 1) & ~(uintptr_t(alignof(graph)) - 1));
+    for (; count < size; ++count) ::new (static_cast<void*>(values + count)) graph{};
+    return true;
+  }
+  void retire() {
+    for (size_t slot = 0; slot < count; ++slot) {
+      values[slot].~graph(); ::new (static_cast<void*>(values + slot)) graph{};
+    }
   }
 };
 
@@ -358,6 +390,161 @@ void report_session_job(FILE* out, const sampling_session_job_record& record,
   report_budget(out, prefix, record.budget);
 }
 
+void report_spr_job(FILE* out, const sampling_spr_job& job) {
+  const auto id = job.sample->id;
+  char key[224]{}, prefix[128]{};
+  snprintf(prefix, sizeof(prefix), "sample_%llu_spr_", (unsigned long long)id);
+  auto number = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "%s%s", prefix, field); integer(out, key, value);
+  };
+  auto time = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "%s%s_seconds", prefix, field); seconds(out, key, value);
+  };
+  snprintf(key, sizeof(key), "%sstatus", prefix); fprintf(out, "%s\t%s\n", key, status(job.status));
+  number("error_code", unsigned(job.problem.code)); number("error_offset", job.problem.offset);
+#define SPR_JOB_NUMBER(field) number(#field, job.field)
+  SPR_JOB_NUMBER(initial_rng_state); SPR_JOB_NUMBER(final_rng_state); SPR_JOB_NUMBER(completed_moves);
+  SPR_JOB_NUMBER(allocation_delta);
+#undef SPR_JOB_NUMBER
+  number("tracked_copy_delta_bytes", job.copy_delta);
+#define SPR_JOB_TIME(field) time(#field, job.field##_ns)
+  SPR_JOB_TIME(initialize); SPR_JOB_TIME(moves); SPR_JOB_TIME(validation); SPR_JOB_TIME(snapshot);
+  SPR_JOB_TIME(verification); SPR_JOB_TIME(consumer); SPR_JOB_TIME(total);
+#undef SPR_JOB_TIME
+  number("working_released", 1);
+  const auto& m = job.spr;
+#define SPR_NUMBER(field) number("working_" #field, m.field)
+  SPR_NUMBER(attempted); SPR_NUMBER(accepted); SPR_NUMBER(rejected); SPR_NUMBER(budget_failures);
+  SPR_NUMBER(exhausted); SPR_NUMBER(local_checks); SPR_NUMBER(ancestor_steps);
+  SPR_NUMBER(initial_nodes); SPR_NUMBER(initial_edges); SPR_NUMBER(live_nodes); SPR_NUMBER(live_edges);
+  SPR_NUMBER(node_slots); SPR_NUMBER(edge_slots); SPR_NUMBER(planned_bytes); SPR_NUMBER(reserved_bytes);
+  SPR_NUMBER(metadata_bytes); SPR_NUMBER(virtual_bytes);
+  number("working_index_bytes", m.working_index_bytes);
+  SPR_NUMBER(planned_additional_node_slots); SPR_NUMBER(inventory_growths); SPR_NUMBER(inventory_copied_bytes);
+  SPR_NUMBER(genome_branch_visits); SPR_NUMBER(genome_leaf_visits);
+  SPR_NUMBER(genome_shared_subtrees_skipped); SPR_NUMBER(genome_shared_entries_skipped);
+  SPR_NUMBER(snapshot_calls); SPR_NUMBER(snapshot_failures); SPR_NUMBER(snapshot_plan_bytes);
+  SPR_NUMBER(snapshot_mutation_count_edges); SPR_NUMBER(snapshot_mutation_write_edges);
+  SPR_NUMBER(snapshot_mutation_count); SPR_NUMBER(snapshot_mutation_write);
+  SPR_NUMBER(snapshot_transfer_calls); SPR_NUMBER(snapshot_transfer_failures); SPR_NUMBER(snapshot_transfer_roots);
+  SPR_NUMBER(snapshot_transfer_source_branches); SPR_NUMBER(snapshot_transfer_map_slots); SPR_NUMBER(snapshot_transfer_map_bytes);
+  SPR_NUMBER(snapshot_transfer_zeroed_bytes); SPR_NUMBER(snapshot_transfer_branches); SPR_NUMBER(snapshot_transfer_memo_hits);
+  SPR_NUMBER(snapshot_transfer_intern_attempts); SPR_NUMBER(snapshot_transfer_intern_hits); SPR_NUMBER(snapshot_transfer_new_branches);
+  SPR_NUMBER(snapshot_output_genome_branches); SPR_NUMBER(snapshot_output_genome_branch_bytes); SPR_NUMBER(snapshot_output_genome_index_bytes);
+#undef SPR_NUMBER
+#define SPR_TIME(field) time("working_" #field, m.field##_ns)
+  SPR_TIME(apply); SPR_TIME(snapshot); SPR_TIME(validation); SPR_TIME(verification);
+  SPR_TIME(snapshot_attempt); SPR_TIME(snapshot_mutation_count); SPR_TIME(snapshot_emit);
+  SPR_TIME(snapshot_mutation_write); SPR_TIME(snapshot_finalize); SPR_TIME(snapshot_genome);
+  SPR_TIME(snapshot_structure); SPR_TIME(snapshot_transfer); SPR_TIME(snapshot_transfer_plan); SPR_TIME(snapshot_seed_check);
+#undef SPR_TIME
+  auto work = [&](const char* field, const genome_work& value) {
+    char nested[128]{};
+#define SPR_WORK(member) snprintf(nested, sizeof(nested), "working_%s_genome_" #member, field); number(nested, value.member)
+    SPR_WORK(branch_visits); SPR_WORK(leaf_visits); SPR_WORK(shared_subtrees_skipped); SPR_WORK(shared_entries_skipped);
+#undef SPR_WORK
+  };
+  work("snapshot_mutation_count", m.snapshot_mutation_count_work);
+  work("snapshot_mutation_write", m.snapshot_mutation_write_work);
+  const auto& consumer = job.consumer;
+#define SPR_CONSUMER(field) number("consumer_" #field, consumer.field)
+  SPR_CONSUMER(nodes); SPR_CONSUMER(edges); SPR_CONSUMER(leaves); SPR_CONSUMER(samples);
+  SPR_CONSUMER(annotations); SPR_CONSUMER(mutations); SPR_CONSUMER(alleles);
+  SPR_CONSUMER(text_bytes); SPR_CONSUMER(genome_entries); SPR_CONSUMER(signature);
+#undef SPR_CONSUMER
+  time("consumer_total", consumer.total_ns);
+  snprintf(prefix, sizeof(prefix), "sample_%llu_spr_snapshot_", (unsigned long long)id);
+  report_geometry(out, prefix, *job.snapshot);
+  for (uint64_t step = 0; step < job.completed_moves; ++step) {
+    snprintf(prefix, sizeof(prefix), "sample_%llu_spr_move_%llu_", (unsigned long long)id,
+             (unsigned long long)(step + 1));
+    const auto& move = job.moves[step];
+#define MOVE(field) number(#field, move.field)
+    MOVE(src); MOVE(dst); MOVE(old_parent); MOVE(old_destination_parent); MOVE(new_parent);
+    MOVE(bridge_child); MOVE(suppressed); MOVE(removed_count); MOVE(new_count);
+#undef MOVE
+    char field[64]{};
+    for (uint32_t index = 0; index < move.removed_count; ++index) {
+      snprintf(field, sizeof(field), "removed_edge_%u", index); number(field, move.removed_edges[index]);
+    }
+    for (uint32_t index = 0; index < move.new_count; ++index) {
+      snprintf(field, sizeof(field), "new_edge_%u", index); number(field, move.new_edges[index]);
+    }
+  }
+}
+void report_spr_wave(FILE* out, uint64_t wave, const sampling_spr_batch_metrics& metrics,
+                     uint64_t wall_ns, uint64_t work_ns) {
+  char key[192]{};
+  auto number = [&](const char* field, uint64_t value) {
+    snprintf(key, sizeof(key), "session_wave_%llu_spr_%s", (unsigned long long)wave, field); integer(out, key, value);
+  };
+  number("workers_requested", metrics.workers_requested); number("workers_used", metrics.workers_used);
+  number("started", metrics.started); number("submitted", metrics.submitted);
+  number("succeeded", metrics.succeeded); number("failed", metrics.failed); number("cancelled", metrics.cancelled);
+  number("aggregate_reserved_bytes", metrics.aggregate_reserved_bytes);
+  snprintf(key, sizeof(key), "session_wave_%llu_spr_seconds", (unsigned long long)wave); seconds(out, key, wall_ns);
+  snprintf(key, sizeof(key), "session_wave_%llu_spr_work_seconds", (unsigned long long)wave); seconds(out, key, work_ns);
+}
+struct spr_totals {
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t submitted{}, succeeded{}, failed{}, cancelled{}, work_ns{}, wall_ns{};
+  uint64_t working_planned{}, working_reserved{}, working_metadata{}, working_index{}, working_virtual{};
+  uint64_t snapshot_planned{}, snapshot_reserved{}, snapshot_metadata{}, snapshot_index{}, snapshot_virtual{};
+  void add(const sampling_spr_batch_metrics& batch, uint64_t wall, uint64_t work) {
+    if (batch.workers_used > workers_used) workers_used = batch.workers_used;
+    submitted = sat_add(submitted, batch.submitted); succeeded = sat_add(succeeded, batch.succeeded);
+    failed = sat_add(failed, batch.failed); cancelled = sat_add(cancelled, batch.cancelled);
+    wall_ns = sat_add(wall_ns, wall); work_ns = sat_add(work_ns, work);
+  }
+  void account(const sampling_spr_job& job) {
+    const auto& m = job.spr;
+    working_planned = sat_add(working_planned, m.planned_bytes);
+    working_reserved = sat_add(working_reserved, m.reserved_bytes);
+    working_metadata = sat_add(working_metadata, m.metadata_bytes);
+    working_index = sat_add(working_index, m.working_index_bytes);
+    working_virtual = sat_add(working_virtual, m.virtual_bytes);
+    const auto& snapshot = *job.snapshot;
+    snapshot_planned = sat_add(snapshot_planned, snapshot.pool.metrics.planned_bytes);
+    snapshot_reserved = sat_add(snapshot_reserved, snapshot.pool.metrics.reserved_bytes);
+    snapshot_metadata = sat_add(snapshot_metadata, snapshot.pool.metrics.metadata_bytes);
+    snapshot_index = sat_add(snapshot_index, snapshot.genome_storage.index_bytes());
+    snapshot_virtual = sat_add(snapshot_virtual, snapshot.pool.metrics.virtual_bytes);
+  }
+  void report(FILE* out, const sampling_spr_options& options) const {
+    integer(out, "sampling_spr_enabled", 1); integer(out, "sampling_spr_moves", options.moves);
+    integer(out, "sampling_spr_seed", options.seed); integer(out, "sampling_spr_attempts", options.attempts);
+    integer(out, "sampling_spr_workers_requested", workers_requested); integer(out, "sampling_spr_workers_used", workers_used);
+    integer(out, "sampling_spr_submitted", submitted); integer(out, "sampling_spr_succeeded", succeeded);
+    integer(out, "sampling_spr_failed", failed); integer(out, "sampling_spr_cancelled", cancelled);
+    integer(out, "sampling_spr_times_are_summed", 1); seconds(out, "sampling_spr_work_seconds", work_ns);
+    seconds(out, "sampling_spr_seconds", wall_ns);
+    integer(out, "sampling_spr_acquired_working_planned_bytes", working_planned);
+    integer(out, "sampling_spr_acquired_working_reserved_bytes", working_reserved);
+    integer(out, "sampling_spr_acquired_working_metadata_bytes", working_metadata);
+    integer(out, "sampling_spr_acquired_working_index_bytes", working_index);
+    integer(out, "sampling_spr_acquired_working_virtual_bytes", working_virtual);
+    integer(out, "sampling_spr_acquired_snapshot_planned_bytes", snapshot_planned);
+    integer(out, "sampling_spr_acquired_snapshot_reserved_bytes", snapshot_reserved);
+    integer(out, "sampling_spr_acquired_snapshot_metadata_bytes", snapshot_metadata);
+    integer(out, "sampling_spr_acquired_snapshot_index_bytes", snapshot_index);
+    integer(out, "sampling_spr_acquired_snapshot_virtual_bytes", snapshot_virtual);
+    integer(out, "sampling_spr_retained_working_virtual_bytes", 0);
+    integer(out, "sampling_spr_retained_snapshot_virtual_bytes", 0);
+  }
+};
+bool save_spr_snapshot(const sampling_spr_job& job, const char* prefix,
+                        native_save_metrics& metrics, error& err) {
+  const auto length = strlen(prefix);
+  if (length > __SIZE_MAX__ - 96) return fail(err, errc::overflow, 0, "sample SPR output path overflow");
+  auto& memory = *job.sample->options.memory;
+  buffer<char> path{memory, true};
+  if (!path.resize(length + 96, err)) return false;
+  const auto count = snprintf(path.data(), path.size(), "%s.sample-%llu.spr.pb", prefix,
+                              (unsigned long long)job.sample->id);
+  if (count < 0 || size_t(count) >= path.size()) return fail(err, errc::overflow, 0, "sample SPR output path overflow");
+  return save_native(*job.snapshot, path.data(), memory, err, metrics);
+}
+
 int run_sampling_session(const char* path, const char* format, const char* reference_path,
                           const load_options& options, const input_limits& limits,
                           memory_budget& memory, const sampling_run_options& run, bool dump) {
@@ -371,6 +558,9 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   if (!run.count || run.count > 64 || !run.waves || run.waves > 64 || !run.job_bytes ||
       !run.workers || run.workers > 64 || !checked_mul(run.count, run.waves, total_jobs) ||
       !run.export_workers || run.export_workers > 64 ||
+      (run.spr_enabled && (!run.session || run.spr.moves > 64 || !run.spr.attempts ||
+        run.export_workers != 1 || run.save_prefix || run.view_save_prefix || run.view_map_prefix || dump)) ||
+      (run.spr_save_prefix && (!run.spr_enabled || !*run.spr_save_prefix)) ||
       (run.export_workers > 1 && (!run.session || run.export_workers != run.workers ||
         (!run.save_prefix && !run.view_save_prefix) || run.view_map_prefix)) ||
       total_jobs > 4096 || run.start > __UINT64_MAX__ - (total_jobs - 1) ||
@@ -397,10 +587,22 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     load_usher(input.view(), {reference.data(), reference.size(), 0}, options, source, err);
   if (!loaded || !finalize_graph(source, options, err)) return failed();
   const auto load_done = clock_ns();
+  sampling_session session{};
   // Only parallel export callers acquire these stable, width-bounded outcome
   // records. Charge the controller BEFORE executor/session admission, once.
   buffer<sampling_export_job> export_records{memory, true};
   if (run.export_workers > 1 && !export_records.resize(size_t(run.count), err)) return failed();
+  buffer<sampling_spr_job> spr_records{memory, true};
+  buffer<spr_result> spr_moves{memory, true};
+  spr_graph_owner spr_snapshots{memory};
+  uint64_t transcript_count{};
+  if (run.spr_enabled && (!checked_mul(run.count, run.spr.moves, transcript_count) ||
+      transcript_count > __SIZE_MAX__)) {
+    fail(err, errc::overflow, 0, "sample SPR transcript plan overflow"); return failed();
+  }
+  if (run.spr_enabled && (!spr_records.resize(size_t(run.count), err) ||
+      !spr_moves.resize(size_t(transcript_count), err) ||
+      !spr_snapshots.initialize(size_t(run.count), err))) return failed();
   sampling_session_options requested{};
   requested.graphs = options; requested.batch.memory = &memory;
   requested.batch.workers = run.workers; requested.batch.aggregate_owned_bytes = memory.limit();
@@ -408,16 +610,16 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   requested.start = run.start; requested.seed = run.seed; requested.job_bytes = run.job_bytes;
   requested.mode = !run.view ? sampling_output_mode::owned : run.materialize ?
     sampling_output_mode::view_materialized : sampling_output_mode::source_view;
-  requested.consume = run.consume || run.view;
+  requested.consume = run.consume || run.view || run.spr_enabled;
   requested.export_workers = run.export_workers;
-  sampling_session session{};
+  requested.spr_enabled = run.spr_enabled;
   if (!session.initialize(source, requested, err)) return failed();
   const auto source_done = clock_ns();
   FILE* out = dump ? stderr : stdout;
   fprintf(out, "metric\tvalue\noperation\tsampling_session\nformat\t%s\nstorage\t%s\ngenomes\t%s\n",
           format, options.storage == storage_backend::chain ? "chain" : "cdra",
           options.genomes == genome_mode::shared ? "shared" : "copied");
-  if (run.view || run.consume) {
+  if (run.view || run.consume || run.spr_enabled) {
     fprintf(out, "sampling_output_mode\t%s\n", output_mode(requested.mode));
     integer(out, "sampling_consumer_enabled", requested.consume);
   }
@@ -426,6 +628,8 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   const auto* pair_prefix = run.view_save_prefix ? run.view_save_prefix : run.save_prefix;
   export_totals exports{};
   parallel_export_totals parallel_exports{run.export_workers};
+  spr_totals sprs{run.workers};
+  uint64_t spr_export_ns{}, spr_exported_jobs{};
   for (uint64_t wave = 0; wave < run.waves; ++wave) {
     const bool ok = session.run_wave(err); const auto wave_error = err;
     size_t wave_count{}, job_count{}, history_count{};
@@ -441,6 +645,25 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     wave_total_ns = sat_add(wave_total_ns, record.total_ns);
     batch_total_ns = sat_add(batch_total_ns, record.batch.batch_ns);
     report_session_wave(out, record, run.start + wave * run.count);
+    sampling_spr_batch_metrics spr_batch{};
+    bool spr_ok = true;
+    error spr_error{};
+    uint64_t wave_spr_ns{}, wave_spr_work_ns{};
+    if (ok && run.spr_enabled) {
+      for (size_t slot = 0; slot < job_count; ++slot) {
+        spr_records[slot] = {.snapshot=spr_snapshots.values + slot,
+          .moves=run.spr.moves ? spr_moves.data() + slot * size_t(run.spr.moves) : nullptr,
+          .move_capacity=size_t(run.spr.moves)};
+      }
+      const auto spr_started = clock_ns();
+      spr_ok = session.spr_wave(run.spr, spr_records.data(), spr_records.size(), spr_batch, err);
+      wave_spr_ns = clock_ns() - spr_started; spr_error = err;
+      if (spr_batch.started) for (size_t slot = 0; slot < job_count; ++slot) {
+        wave_spr_work_ns = sat_add(wave_spr_work_ns, spr_records[slot].total_ns);
+        sprs.account(spr_records[slot]);
+      }
+      sprs.add(spr_batch, wave_spr_ns, wave_spr_work_ns);
+    }
     uint64_t wave_export_ns{}, wave_export_work_ns{};
     sampling_export_batch_metrics export_batch{};
     bool export_ok = true;
@@ -500,6 +723,7 @@ int run_sampling_session(const char* path, const char* format, const char* refer
       if (ok && run.export_workers > 1 && export_batch.started)
         report_parallel_export_job(out, job.id, export_records[slot]);
       report_session_job(out, historical, export_allocations, export_copies);
+      if (ok && run.spr_enabled && spr_batch.started) report_spr_job(out, spr_records[slot]);
       if (job.status == sampling_job_status::succeeded) {
         output_nodes = sat_add(output_nodes, job.view ? job.view->node_count() : job.output->nodes.size());
         output_edges = sat_add(output_edges, job.view ? job.view->edge_count() : job.output->edges.size());
@@ -543,6 +767,63 @@ int run_sampling_session(const char* path, const char* format, const char* refer
       }
     }
     if (!ok) { err = wave_error; return failed(); }
+    if (run.spr_enabled) {
+      report_spr_wave(out, wave, spr_batch, wave_spr_ns, wave_spr_work_ns);
+      if (!spr_ok) {
+        spr_snapshots.retire();
+        sprs.report(out, run.spr);
+        integer(out, "sampling_spr_preflight_failed", !spr_batch.started);
+        integer(out, "sampling_spr_error_code", unsigned(spr_error.code));
+        integer(out, "sampling_spr_error_offset", spr_error.offset);
+        if (spr_batch.started) {
+          uint64_t failed_id{}; bool found{};
+          const sampling_job_status priorities[]{sampling_job_status::failed, sampling_job_status::cancelled};
+          for (const auto wanted : priorities) {
+            for (size_t slot = 0; slot < job_count; ++slot)
+              if (spr_records[slot].status == wanted && (!found || jobs[slot].id < failed_id)) {
+                failed_id = jobs[slot].id; found = true;
+              }
+            if (found) break;
+          }
+          if (found) integer(out, "sampling_spr_failed_job", failed_id);
+        }
+        err = spr_error; return failed();
+      }
+      // Report every joined kernel outcome BEFORE serial optional I/O. A file
+      // failure is an export failure, never a fabricated kernel failure.
+      bool saved = true;
+      if (run.spr_save_prefix) {
+        const auto export_started = clock_ns();
+        for (size_t slot = 0; slot < job_count; ++slot) {
+          const auto& job = spr_records[slot];
+          auto& budget = *job.sample->options.memory;
+          const auto allocations = budget.allocation_count(), copies = budget.tracked_copy_bytes();
+          native_save_metrics metrics{};
+          saved = save_spr_snapshot(job, run.spr_save_prefix, metrics, err);
+          char key[192]{};
+          auto number = [&](const char* field, uint64_t value) {
+            snprintf(key, sizeof(key), "sample_%llu_spr_export_%s", (unsigned long long)job.sample->id, field);
+            integer(out, key, value);
+          };
+          number("complete", saved); number("encoded_bytes", metrics.encoded_bytes);
+          number("bytes_written", metrics.bytes_written); number("write_calls", metrics.write_calls);
+          number("allocation_delta", budget.allocation_count() - allocations);
+          number("tracked_copy_delta_bytes", budget.tracked_copy_bytes() - copies);
+          number("error_code", unsigned(err.code)); number("error_offset", err.offset);
+          snprintf(key, sizeof(key), "sample_%llu_spr_export_seconds", (unsigned long long)job.sample->id);
+          seconds(out, key, metrics.total_ns);
+          if (!saved) { integer(out, "sampling_spr_export_failed_job", job.sample->id); break; }
+          ++spr_exported_jobs;
+        }
+        spr_export_ns = sat_add(spr_export_ns, clock_ns() - export_started);
+      }
+      spr_snapshots.retire();
+      if (!saved) {
+        sprs.report(out, run.spr); integer(out, "sampling_spr_export_failed", 1);
+        integer(out, "sampling_spr_exported_jobs", spr_exported_jobs);
+        seconds(out, "spr_export_seconds", spr_export_ns); return failed();
+      }
+    }
   }
   const auto m = session.metrics();
   size_t retained_count{}; const auto* retained = session.last_wave(retained_count);
@@ -554,7 +835,8 @@ int run_sampling_session(const char* path, const char* format, const char* refer
     retained_leaves = sat_add(retained_leaves, retained[slot].validation.leaves);
   }
   const auto done = clock_ns();
-  const auto partition = sat_add(source_done - started, sat_add(wave_total_ns, export_ns));
+  const auto partition = sat_add(source_done - started,
+    sat_add(wave_total_ns, sat_add(export_ns, sat_add(sprs.wall_ns, spr_export_ns))));
   if (partition > done - started) {
     fail(err, errc::invalid_graph, 0, "sampling session disjoint phases exceed total wall time"); return failed();
   }
@@ -576,7 +858,13 @@ int run_sampling_session(const char* path, const char* format, const char* refer
   integer(out, "sampling_retained_leaves", retained_leaves); integer(out, "sampling_exported_jobs", exported_jobs);
   if (pair_prefix) exports.report(out);
   if (run.export_workers > 1) parallel_exports.report(out);
-  if (run.view || run.consume) integer(out, "sampling_view_maps_exported", exported_view_maps);
+  if (run.spr_enabled) {
+    sprs.report(out, run.spr); integer(out, "sampling_spr_exported_jobs", spr_exported_jobs);
+    seconds(out, "spr_export_seconds", spr_export_ns);
+    integer(out, "session_job_journal_precedes_spr", 1);
+    integer(out, "sampling_geometry_excludes_spr", 1);
+  }
+  if (run.view || run.consume || run.spr_enabled) integer(out, "sampling_view_maps_exported", exported_view_maps);
   integer(out, "source_payload_copied_bytes", source.metrics.copied_bytes);
   integer(out, "session_waves", run.waves); integer(out, "session_width", run.count);
   integer(out, "session_jobs", total_jobs); integer(out, "session_job_start", run.start);
@@ -644,6 +932,7 @@ int run_sampling(const char* path, const char* format, const char* reference_pat
   };
   if (!run.count || run.count > __SIZE_MAX__ || !run.job_bytes || !run.workers || run.workers > 64 ||
       run.export_workers != 1 ||
+      run.spr_enabled || run.spr_save_prefix ||
       run.materialize || run.view_save_prefix || run.view_map_prefix ||
       (run.save_prefix && !*run.save_prefix) ||
       run.start > __UINT64_MAX__ - (run.count - 1) || (dump && run.count != 1)) {

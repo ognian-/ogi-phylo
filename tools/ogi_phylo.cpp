@@ -39,6 +39,11 @@ void usage(FILE* destination) {
     "  --spr-merge            merge original and emitted SPR variants\n"
     "  --spr-move-log PATH    exclusive accepted-move TSV (outside timing controls)\n"
     "  --spr-save-prefix PATH exclusive PATH.step-N.pb and PATH.merged.pb outputs\n"
+    "  --sample-spr          private working SPR consumer per sampled tree\n"
+    "  --sample-spr-moves N  accepted moves per sample (0..64; default 4)\n"
+    "  --sample-spr-seed N   keyed SPR campaign seed (default 2718)\n"
+    "  --sample-spr-attempts N  proposals per move (default 1000)\n"
+    "  --sample-spr-save-prefix PATH exclusive PATH.sample-ID.spr.pb snapshots\n"
     "  --sample-trees N       extract N locally per-clade sampled trees; one input\n"
     "  --sample-waves N       reuse N waves of --sample-trees slots (1..64 each)\n"
     "  --sample-view          source-backed views in a persistent sampling session\n"
@@ -305,6 +310,11 @@ int main(int argc, char** argv) {
     if (!strcmp(arg, "--sample-view")) { sampling.view = true; sampling.session = true; sampling_enabled = true; continue; }
     if (!strcmp(arg, "--sample-materialize")) { sampling.materialize = true; sampling_enabled = true; continue; }
     if (!strcmp(arg, "--sample-consume")) { sampling.consume = true; sampling_enabled = true; continue; }
+    if (!strcmp(arg, "--sample-spr")) { sampling.spr_enabled = true; sampling.session = true; sampling_enabled = true; continue; }
+    if (!strcmp(arg, "--sample-spr-save-prefix") && i + 1 < argc) {
+      sampling.spr_save_prefix = argv[++i]; sampling.spr_enabled = true;
+      sampling.session = true; sampling_enabled = true; continue;
+    }
     if (!strcmp(arg, "--fitch-save-prefix") && i + 1 < argc) { fitch.save_prefix = argv[++i]; fitch_enabled = true; continue; }
     if (!strcmp(arg, "--scored-spr-save-prefix") && i + 1 < argc) { scored_spr.save_prefix = argv[++i]; scored_spr_enabled = true; continue; }
     if (!strcmp(arg, "--format") && i + 1 < argc) { format = argv[++i]; continue; }
@@ -364,6 +374,18 @@ int main(int argc, char** argv) {
     else if (!strcmp(arg, "--sample-seed")) { destination = &sampling.seed; sampling_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--sample-start")) { destination = &sampling.start; sampling_enabled = true; allow_zero = true; }
     else if (!strcmp(arg, "--sample-job-bytes")) { destination = &sampling.job_bytes; sampling_enabled = true; }
+    else if (!strcmp(arg, "--sample-spr-moves")) {
+      destination = &sampling.spr.moves; sampling.spr_enabled = true;
+      sampling.session = true; sampling_enabled = true; allow_zero = true;
+    }
+    else if (!strcmp(arg, "--sample-spr-seed")) {
+      destination = &sampling.spr.seed; sampling.spr_enabled = true;
+      sampling.session = true; sampling_enabled = true; allow_zero = true;
+    }
+    else if (!strcmp(arg, "--sample-spr-attempts")) {
+      destination = &sampling.spr.attempts; sampling.spr_enabled = true;
+      sampling.session = true; sampling_enabled = true;
+    }
     else if (!strcmp(arg, "--fitch-job-bytes")) { destination = &fitch.job_bytes; fitch_enabled = true; }
     else if (!strcmp(arg, "--fitch-tile-sites")) { destination = &fitch.algorithm.tile_sites; fitch_enabled = true; }
     else if (!strcmp(arg, "--fitch-max-active-sites")) { destination = &fitch.algorithm.max_active_sites; fitch_enabled = true; allow_zero = true; }
@@ -413,6 +435,10 @@ int main(int argc, char** argv) {
       (sampling_enabled && (merge || snapshot_each || spr_enabled || path_count != 1 ||
         !sampling.count || !sampling.job_bytes || !sampling.workers || sampling.workers > 64 ||
         !sampling.export_workers || sampling.export_workers > 64 ||
+        (sampling.spr_enabled && (!sampling.session || sampling.spr.moves > 64 || !sampling.spr.attempts ||
+          sampling.export_workers != 1 || sampling.save_prefix || sampling.view_save_prefix ||
+          sampling.view_map_prefix || dump)) ||
+        (sampling.spr_save_prefix && (!sampling.spr_enabled || !*sampling.spr_save_prefix)) ||
         (sampling.export_workers > 1 && (!sampling.session ||
           sampling.export_workers != sampling.workers ||
           (!sampling.save_prefix && !sampling.view_save_prefix) || sampling.view_map_prefix)) ||

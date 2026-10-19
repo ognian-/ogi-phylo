@@ -60,10 +60,12 @@ struct spr_metrics {
   uint64_t snapshot_output_genome_branches{}, snapshot_output_genome_branch_bytes{}, snapshot_output_genome_index_bytes{};
 };
 struct spr_impl;
+class sampled_tree_view;
 
 // A serial mutable topology owner borrowing a frozen validated base graph. The
 // base (including its genome store) must outlive this owner and all its queries.
-// Original working IDs equal base runtime indices; appended IDs never recycle.
+// Graph initialization uses base runtime indices as original working IDs;
+// view initialization uses dense view IDs. Appended IDs never recycle.
 // Records keep their addresses, including tombstones, until owner destruction.
 // Existing node genomes never change. A graft inherits its destination parent's
 // genome at creation; changed edges receive unit weights, untouched weights stay.
@@ -83,6 +85,14 @@ class working_tree {
   // An explicit load_options boundary is checked once; snapshots derive it
   // from the frozen base UA and retain the original reference coordinates.
   bool initialize(const graph&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
+  // Copy only the selected mutable topology, borrowing payloads/genomes from
+  // the view's frozen source. The view, sampler and selection budget need not
+  // survive this call; the source and its budget must outlive this owner.
+  // Initial working IDs equal dense BFS view IDs, while source_node records
+  // retain source runtime indices. A null boundary inherits the source UA;
+  // an explicit boundary must equal it and cannot reseed borrowed genomes.
+  // As with other view consumers, source mutation/reallocation is forbidden.
+  bool initialize(const sampled_tree_view&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
   bool usable() const noexcept;
   uint64_t root() const noexcept;
   uint64_t tree_root() const noexcept;
@@ -101,6 +111,9 @@ class working_tree {
   // Fresh outputs only. Snapshots own reference/text/payload/adjacency/genomes,
   // may outlive both owners, and use working IDs as source_id provenance.
   // Mutations are rebuilt from exact endpoint states, not transplanted records.
+  // View initialization does not change snapshot ownership/cost: all base text
+  // tables are copied, and shared transfer plans against the base store's full
+  // retained history, not merely the selected node handles.
   bool snapshot(graph&, const load_options&, error&) const noexcept;
   bool validate(error&) const noexcept;
   // Exact complete topology, weights, samples/reference and ALL node genomes.

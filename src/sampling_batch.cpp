@@ -1,6 +1,7 @@
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/sampling_export.hpp>
+#include <ogi_phylo/sampling_spr.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -16,6 +17,7 @@ uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
 }
 bool overlap(const void* left, uint64_t bytes, const void* right, uint64_t other) noexcept {
+  if (!bytes || !other) return false;
   const auto a = reinterpret_cast<uintptr_t>(left), b = reinterpret_cast<uintptr_t>(right);
   return a <= b ? b - a < bytes : a - b < other;
 }
@@ -173,6 +175,13 @@ ogi::task<void, job_traits> run_export(uint64_t seed, const char* prefix,
   // while its synchronous writers were running. Never fabricate rollback.
   job->status = success ? sampling_job_status::succeeded : sampling_job_status::failed;
 }
+ogi::task<void, job_traits> run_spr_job(const sampling_spr_options* options,
+                                      sampling_spr_job* job) {
+  if (co_await ogi::cancel_point{}) { job->status = sampling_job_status::cancelled; co_return; }
+  // A bounded synchronous kernel owns all its mutable state. Cancellation
+  // after it starts does not invent rollback or discard completed snapshots.
+  (void)run_sample_spr(*options, *job);
+}
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
   metrics.owned_peak_upper_bound_bytes = add(metrics.owned_peak_upper_bound_bytes, memory.peak());
@@ -286,6 +295,88 @@ bool check_exports(const tree_sampler& sampler, const char* prefix,
   }
   return admission <= options.aggregate_owned_bytes ||
     fail(err, errc::resource_limit, 0, "sampling export aggregate owned-memory admission exceeded");
+}
+bool check_spr_jobs(const tree_sampler& sampler, const sampling_spr_options& requested,
+                    const sampling_spr_job* jobs, size_t count,
+                    const sampling_batch_options& options, uint64_t& admission,
+                    error& err) noexcept {
+  const auto* source = sampler.source(); uint64_t span{};
+  if (!source || !source->finalized || !source->memory || !options.memory ||
+      requested.moves > 64 || !requested.attempts || !count || !jobs ||
+      reinterpret_cast<uintptr_t>(jobs) % alignof(sampling_spr_job))
+    return fail(err, errc::invalid_graph, 0, "invalid sampled SPR source, options or records");
+  if (!checked_mul(count, sizeof(sampling_spr_job), span) || span > __SIZE_MAX__ ||
+      span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
+    return fail(err, errc::overflow, 0, "sampled SPR record span overflow");
+  auto owner_overlap = [&](const void* address, uint64_t bytes) noexcept {
+    return overlap(address, bytes, source, sizeof(graph)) ||
+      overlap(address, bytes, options.memory, sizeof(memory_budget)) ||
+      overlap(address, bytes, source->memory, sizeof(memory_budget)) ||
+      overlap(address, bytes, &sampler, sizeof(tree_sampler)) ||
+      overlap(address, bytes, &requested, sizeof(sampling_spr_options)) ||
+      overlap(address, bytes, &options, sizeof(sampling_batch_options));
+  };
+  if (owner_overlap(jobs, span))
+    return fail(err, errc::invalid_graph, 0, "sampled SPR records overlap source/controller");
+  admission = options.memory->current();
+  if (source->memory != options.memory && !checked_add(admission, source->memory->current(), admission))
+    return fail(err, errc::overflow, 0, "sampled SPR aggregate budget overflow");
+  for (size_t i = 0; i < count; ++i) {
+    const auto& job = jobs[i]; const auto* sample = job.sample;
+    if (!sample || reinterpret_cast<uintptr_t>(sample) % alignof(sampling_job) ||
+        overlap(jobs, span, sample, sizeof(sampling_job)) ||
+        sample->status != sampling_job_status::succeeded || job.status != sampling_job_status::pending ||
+        !sample->options.memory || sample->options.memory == options.memory || sample->options.memory == source->memory ||
+        !job.snapshot || reinterpret_cast<uintptr_t>(job.snapshot) % alignof(graph) ||
+        owner_overlap(job.snapshot, sizeof(graph)) || overlap(jobs, span, job.snapshot, sizeof(graph)))
+      return fail(err, errc::invalid_graph, i, "sampled SPR needs independent successful samples and fresh snapshot owners");
+    uint64_t move_span{};
+    if (!checked_mul(job.move_capacity, sizeof(spr_result), move_span) || move_span > __SIZE_MAX__ ||
+        (move_span && move_span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(job.moves)))
+      return fail(err, errc::overflow, i, "sampled SPR transcript capacity overflow");
+    if (job.move_capacity < requested.moves ||
+        (move_span && (!job.moves || reinterpret_cast<uintptr_t>(job.moves) % alignof(spr_result))) ||
+        owner_overlap(job.moves, move_span) || overlap(jobs, span, job.moves, move_span) ||
+        overlap(job.moves, move_span, job.snapshot, sizeof(graph)))
+      return fail(err, errc::invalid_graph, i, "sampled SPR needs distinct bounded transcript storage");
+    auto sample_overlap = [&](const void* address, uint64_t bytes, const sampling_job& other) noexcept {
+      return overlap(address, bytes, &other, sizeof(sampling_job)) ||
+        overlap(address, bytes, other.options.memory, sizeof(memory_budget)) ||
+        (other.output && overlap(address, bytes, other.output, sizeof(graph))) ||
+        (other.view && overlap(address, bytes, other.view, sizeof(sampled_tree_view)));
+    };
+    if (sample_overlap(jobs, span, *sample) || sample_overlap(job.snapshot, sizeof(graph), *sample) ||
+        sample_overlap(job.moves, move_span, *sample) || job.snapshot->memory || job.snapshot->finalized ||
+        job.snapshot->nodes.size() || job.snapshot->edges.size())
+      return fail(err, errc::invalid_graph, i, "sampled SPR outputs/transcripts overlap borrowed owners or are not fresh");
+    if (sample->mode == sampling_output_mode::source_view) {
+      if (sample->output || !sample->view || !sample->view->usable() ||
+          sample->view->source() != source || sample->view->memory() != sample->options.memory)
+        return fail(err, errc::invalid_graph, i, "sampled SPR view does not match the frozen source");
+    } else if ((sample->mode != sampling_output_mode::owned && sample->mode != sampling_output_mode::view_materialized) ||
+               !sample->output || !sample->output->finalized || sample->output == source ||
+               sample->output->memory != sample->options.memory) {
+      return fail(err, errc::invalid_graph, i, "sampled SPR needs a finalized owned sample");
+    }
+    for (size_t j = 0; j < i; ++j) {
+      const auto& other = jobs[j]; const auto other_span = uint64_t(other.move_capacity) * sizeof(spr_result);
+      if (other.sample == sample || other.sample->id == sample->id ||
+          other.sample->options.memory == sample->options.memory ||
+          overlap(job.snapshot, sizeof(graph), other.snapshot, sizeof(graph)) ||
+          overlap(job.moves, move_span, other.moves, other_span) ||
+          overlap(job.moves, move_span, other.snapshot, sizeof(graph)) ||
+          overlap(other.moves, other_span, job.snapshot, sizeof(graph)) ||
+          sample_overlap(job.snapshot, sizeof(graph), *other.sample) ||
+          sample_overlap(job.moves, move_span, *other.sample) ||
+          sample_overlap(other.snapshot, sizeof(graph), *sample) ||
+          sample_overlap(other.moves, other_span, *sample))
+        return fail(err, errc::invalid_graph, i, "sampled SPR jobs share identity, budget or writable storage");
+    }
+    if (!checked_add(admission, sample->options.memory->limit(), admission))
+      return fail(err, errc::overflow, i, "sampled SPR aggregate quota overflow");
+  }
+  return admission <= options.aggregate_owned_bytes ||
+    fail(err, errc::resource_limit, 0, "sampled SPR aggregate admission exceeded");
 }
 void account_owners(const tree_sampler& sampler, sampling_job* jobs, size_t count,
                      const sampling_batch_options& options, sampling_batch_metrics& metrics) noexcept {
@@ -471,6 +562,60 @@ bool sampling_executor::run_exports(const tree_sampler& sampler, uint64_t seed, 
   if (earliest != count) { err = jobs[earliest].problem; return false; }
   if (admission_problem.code != errc::none) { err = admission_problem; return false; }
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "sampling export batch cancelled");
+  return true;
+}
+
+bool sampling_executor::run_spr(const tree_sampler& sampler, const sampling_spr_options& requested,
+                                sampling_spr_job* jobs, size_t count,
+                                sampling_spr_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || !count || count > impl_->capacity)
+    return fail(err, errc::invalid_graph, 0, "sampled SPR executor unprepared or capacity exceeded");
+  auto& s = *impl_; metrics.workers_requested = s.options.workers;
+  metrics.workers_used = count < s.options.workers ? uint32_t(count) : s.options.workers;
+  if (!check_spr_jobs(sampler, requested, jobs, count, s.options, metrics.aggregate_reserved_bytes, err)) return false;
+  auto reservation = s.domain.try_reserve(count, size_t(s.options.maximum_frame_bytes));
+  const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
+      s.scope_root.data, s.plan.scope.backing_bytes, s.plan.scope.alignment);
+  if (!reservation || !region)
+    return fail(err, errc::resource_limit, 0, "sampled SPR reusable scope reservation failed");
+  auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*s.pool}, ogi::move(*reservation), count);
+  if (!scope) return fail(err, errc::resource_limit, 0, "sampled SPR task-scope preparation failed");
+  metrics.started = true; const auto started = clock_ns(); error admission_problem{};
+  for (size_t i = 0; i < count; ++i) {
+    const auto* sample = jobs[i].sample; auto* snapshot = jobs[i].snapshot;
+    auto* moves = jobs[i].moves; const auto capacity = jobs[i].move_capacity;
+    jobs[i] = {.sample=sample, .snapshot=snapshot, .moves=moves, .move_capacity=capacity};
+  }
+  {
+    ogi::stop_callback cancel{s.options.cancellation, [owner = &*scope]() noexcept { (void)owner->request_cancel(); }};
+    for (size_t i = 0; i < count; ++i) {
+      const auto submitted = scope->try_spawn([&requested, job = jobs + i]() { return run_spr_job(&requested, job); });
+      if (!submitted) {
+        admission_problem = {errc::resource_limit, i, "sampled SPR admission failed or cancelled"};
+        (void)scope->request_cancel(); break;
+      }
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  // Same C21 callback/destruction fence as sampling/export: scope destruction
+  // takes the completion records lock before any subsequent root reuse.
+  while (s.pool->drain_destroy(s.capacity)) {}
+  metrics.total_ns = clock_ns() - started;
+  size_t earliest = count;
+  for (size_t i = 0; i < count; ++i) {
+    auto& job = jobs[i];
+    if (job.status == sampling_job_status::pending) job.status = sampling_job_status::cancelled;
+    if (job.status == sampling_job_status::succeeded) ++metrics.succeeded;
+    else if (job.status == sampling_job_status::failed) {
+      ++metrics.failed;
+      if (earliest == count || job.sample->id < jobs[earliest].sample->id) earliest = i;
+    } else ++metrics.cancelled;
+  }
+  if (earliest != count) { err = jobs[earliest].problem; return false; }
+  if (admission_problem.code != errc::none) { err = admission_problem; return false; }
+  if (metrics.cancelled) return fail(err, errc::unsupported, 0, "sampled SPR batch cancelled");
   return true;
 }
 
