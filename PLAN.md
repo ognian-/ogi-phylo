@@ -2,9 +2,10 @@
 
 ## Current campaign: coordinated Campaign34
 
-Status (2026-10-20): planning the resident owned-tree/retained-search slice with
-ckit Campaign2 and ckit-c Campaign2. The active goal includes implementation,
-verification and bounded evaluation. Starting clean at `a65e81a`; Campaign33's
+Status (2026-10-20): the resident owned-tree/retained-search slice is implemented
+and verified with ckit Campaign2 and ckit-c Campaign2. The frozen six-configuration
+acquisition, independent packet/documentation reviews and coordinated handoff
+are complete. Started clean at `a65e81a`; Campaign33's
 completed publication policy and scientific defaults remain controls. Shared
 scope is [ckit/PLAN.md](../ckit/PLAN.md#second-coordinated-campaign-source-derived-type-choices-and-resident-science).
 
@@ -25,26 +26,26 @@ Use four explicit roots, one group, stride1, one active search, waves1..4 and
 trials1..8. Roots are current sampled-tree runtime indices, not blindly reused
 original-source IDs. Source generation and command-source lifetime are distinct.
 
-- [ ] `sample` resolves a checked resident DAG and publishes a fresh independently
+- [x] `sample` resolves a checked resident DAG and publishes a fresh independently
       owned exactly verified tree. Source/load count remain unchanged; anchored
       search eligibility is checked separately at `begin`, not assumed merely
       because sampling produced a tree or proven by building a duplicate atlas.
       Sampling is deterministic by actual source order/seed/ID and locally
       uniform per reached choice, not uniform over all complete trees.
-- [ ] `begin` checks eligible tree/roots/options/names and full admission before
+- [x] `begin` checks eligible tree/roots/options/names and full admission before
       publishing an active run. Keep its frozen source, atlas, merger, prepared
       executor and private working owners alive beyond command parse storage.
       A generic DAG cannot be silently passed to tree-only anchored SPR.
-- [ ] `advance` performs one joined/drained wave and preserves exact continued
+- [x] `advance` performs one joined/drained wave and preserves exact continued
       RNG/science. Invalid preflight preserves prior views/history; consume
       transient outputs before the next valid wave retires them. No script
       command fact retains borrowed projection/output pointers.
-- [ ] `inspect` reports lifecycle, planned/completed waves/trials/publications,
+- [x] `inspect` reports lifecycle, planned/completed waves/trials/publications,
       generation and pointer-free science/failure summaries without advancing.
       Distinguish planned exhaustion from failed/finalized session state.
       Runtime failures retain exact accepted-trial/publication prefixes alongside
       the separate committed-command prefix; do not imply generic rollback.
-- [ ] `finish` requires at least one fully successful wave and a fresh distinct
+- [x] `finish` requires at least one fully successful wave and a fresh distinct
       output budget, snapshots an independently owned named result and FINALIZES
       the run. Early completed-prefix finish is allowed; it is not save-and-
       continue. Premature/repeated finish and over-plan advance reject safely.
@@ -56,7 +57,7 @@ original-source IDs. Source generation and command-source lifetime are distinct.
       new initialization retires the old finalized run before acquiring private
       owners; a later failure leaves its handle stale and prior named graphs
       unchanged, not a transactional restoration of old run internals.
-- [ ] Keep distinct stable controller/private/merge/result budgets and a checked
+- [x] Keep distinct stable controller/private/merge/result budgets and a checked
       root aggregate envelope. Reserve main graph limit plus complete live run
       and future output quotas conservatively. Report reservation, unique actual
       currents/peak envelopes and process RSS separately, without source double
@@ -64,7 +65,7 @@ original-source IDs. Source generation and command-source lifetime are distinct.
       Finished graph's private budget outlives it. Destroy sessions
       before source graphs/budgets. Expose small caller-visible resource options,
       not a new allocation/resource framework.
-- [ ] Test both typed APIs and real scripts/REPL across chain/CDRA × P1/P4:
+- [x] Test both typed APIs and real scripts/REPL across chain/CDRA × P1/P4:
       source/load stability, exactly-once submissions/replay, parse retirement,
       stale/wrong-kind/name/numeric/admission failures, failed sampling/search,
       joined cancellation/cleanup, output failure after committed effects, sticky
@@ -95,17 +96,48 @@ Repeated/overlapping roots are permitted only when explicitly
 recorded; report unique coverage rather than multiplying repeated roots/waves.
 No historical acquisition, publication-cadence comparison or larger trial budget.
 
-- [ ] Commit compact prepared recipe/counts/commands and source/build identities;
+- [x] Commit compact prepared recipe/counts/commands and source/build identities;
       retain exact scientific observations, phases, ownership/copy/RSS and errors.
       Put all bulk raw/exports/manifests/TSVs in `../ogi-phylo-results`, not Git;
       avoid duplicating giant per-trial telemetry into every metadata record.
-- [ ] Root controls one compile budget, focused Release regressions and relevant
+- [x] Root controls one compile budget, focused Release regressions and relevant
       Debug/sanitizers; record clean/private-edit costs/fanout and drain all
       compilers before exclusive20B acquisitions. No timing, host, biological
       improvement or allocator-winner gates.
-- [ ] Finish independent non-author implementation/evidence review, honest living
+- [x] Finish independent non-author implementation/evidence review, honest living
       usage/results/plans, scoped commits, clean worktrees and drained workers.
       Recommend but do not start another campaign; production stays deferred.
+
+Implemented source `75e4ebb` passes78/78 application Release tests and both
+focused resident tests under Debug ASan/UBSan/TSan. Ckit/C consumers pass all
+five profiles; isolated one-job clean/private-edit build observations and
+independent code/profile/cost reviews are retained. The successful finite epoch
+has two preparations plus six paired children; the original failed-checker
+epoch retains its three native successful children unchanged. A reviewed
+initial-DP-score/UA journal fix preceded the fresh epoch with identical actual
+inputs, recipe, roots and geometry. See
+[Campaign34 results](RESULTS.md#thirty-fourth-campaign-resident-owned-tree-sampling-and-retained-search)
+and [compact recipe/identities](results/campaign34-summary.json).
+
+Both acquired large inputs are canonical trees, even the historical real10k
+merged PB. Native tiny tests supply actual DAG-choice diversity. All acquired
+trials were strictly worse; unique local coverage is2,060/9,984 leaves for
+real10k and374/588,825 for full20B. This proves resident adapter equivalence,
+not biological improvement, global SPR, an allocator winner or isolated product
+latency/RSS. Proof/export bulk remains exclusively outside Git.
+
+### Next recommended coordinated frontier — not started
+
+Add bounded sampled-tree clade/root inventory and explicit run retirement/
+recovery so a resident user can discover suitable roots and release a completed
+or failed search without clearing loaded graphs. Preserve checked generations,
+borrowed-view retirement, held result quotas and exact failure prefixes; no
+background scheduler or generic rollback. Advance ckit-c in parallel with
+source-derived integer typedef alias chains and real transitive invalidation,
+using the unchanged core/MIR unless a concrete need is demonstrated. Follow with
+more diverse/accepted-move workloads rather than retuning this frozen recipe.
+Advanced external algorithms and other deferred frontiers remain available
+for separate future scope; this recommendation does not start them.
 
 ## Established direction and completed coordinated Campaign33
 

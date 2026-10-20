@@ -5,7 +5,210 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [resident larch3, live frontends and publication checkpoints](#thirty-third-campaign-live-frontends-resident-larch3-and-publication-checkpoints).
+Latest: [resident owned-tree sampling and retained search](#thirty-fourth-campaign-resident-owned-tree-sampling-and-retained-search).
+
+## Thirty-fourth campaign: resident owned-tree sampling and retained search
+
+Implementation, verification, acquisition, independent packet/documentation
+reviews and coordinated handoff completed 2026-10-20.
+Scientific acquisition binds
+application `75e4ebb`, ckit `4516cc2` and libogi `f0d0d5d`; the separately verified
+C consumer is `fa62521`. The foundation code and ckit core API/implementation/MIR
+are unchanged. Plans were committed before implementation. See the
+[compact frozen recipe and identities](results/campaign34-summary.json).
+
+### Delivered
+
+Resident `sample`, `begin`, `advance`, `inspect` and `finish` use the same ckit
+effect-free refinement and typed application dispatcher as scripts/REPL. Sampling
+publishes an independently owned exactly verified tree; begin separately checks
+anchored eligibility. Sources remain immutable and loaded once. Four explicit
+sampled-runtime roots, one group, stride1, waves1..4 and trials1..8 bound this
+slice. An advance is one joined wave, preserving continued RNG and actual
+working trees. Inspect does not advance. Finish snapshots a successful completed
+prefix into an independently owned named result and **finalizes** the run; it
+is not save-and-continue.
+
+Checked owner/generation handles survive command-source retirement, not owner
+retirement. Failed runs remain inspectable but require workspace cleanup before
+another run. Invalid preflight preserves prior state; accepted replacement of a
+finalized run retires it before private initialization, so later allocation
+failure does not restore its old handle. Exact committed command/publication
+prefixes, replay without repeated effects, joined cancellation and destruction
+order are tested. Stable private/result budgets and conservative root admission
+include already-held named results without counting source storage twice.
+[Usage and resource options](README.md#larch3-resident-workspace) document the
+bounded foreground interface; no background jobs or arbitrary-DAG SPR are added.
+
+In parallel, ckit-c now resolves actual source-derived cast/value alternatives:
+`(T)+2` returns2 for a typedef and42 for a local `T=40`. Ordered producers and
+point lookups feed separate fine syntax, bindings and actual executable MIR.
+Typedef edits restore alternatives and invalidate dependent results while
+unrelated MIR survives. Real delayed producers record two waits/two wakeups at
+P1/P4. Ckit adds a seventeenth generic source-produced closure/stale-choice
+regression without changing its implementation. Detailed scope, reuse, limits
+and costs are in [ckit results](../ckit/RESULTS.md) and
+[C frontend results](../ckit-c/RESULTS.md).
+
+### Verification
+
+Final application Release passes **78/78** tests. Focused `test_larch3` and
+`test_larch3_science` pass Debug ASan, UBSan and TSan (**2/2 each**):
+[Release](results/campaign34-release.log), [ASan](results/campaign34-asan.log),
+[UBSan](results/campaign34-ubsan.log), [TSan](results/campaign34-tsan.log).
+The new host-Python checker regression adds six synthetic groups; these test
+the checker, not native biology. Both ckit tests and the C frontend test pass
+Release, ordinary Debug and all three Debug sanitizer profiles. Independent
+implementation/profile/build-cost reviews pass. These are focused development
+checks, not production qualification or universal race-freedom.
+
+The [first resident-test attempt](results/campaign34-resident-release-attempt1.log)
+retains a failed assertion that incorrectly expected reuse across a new source
+submission. The corrected fixture tests supported append/`NeedInput` reuse at a
+nonzero token offset; final Release and instrumented checks pass.
+
+Native tiny controls use a choice-rich23-node/30-edge DAG with two8-leaf trees.
+They check actual sample records/payload and manual seeded choices over32 IDs,
+independent dense four-state Sankoff assignments, and exact direct/resident
+working trees, trial moves/scores/RNG, publications and final graph across
+chain/CDRA × P1/P4. They also exercise lifetime, early finish, malformed input,
+stale/foreign handles, admission, held-result quotas and zero-owned cleanup.
+
+Root measured isolated one-job clean/private-comment-edit builds with GCC
+trunk17.0.0 C++26, strict no-hosted-C++-stdlib flags and ordinary warm file cache:
+ckit4.392/2.521s, maximum child RSS71,228/71,228KiB; ckit-c5.753/0.896s,
+70,984/58,268KiB. Clean builds compile4/6 translation units; each actual private
+edit recompiles one. Probes were removed, original source hashes restored and
+Release tests rerun. These are single descriptive observations, not aggregate
+compiler RSS, a tric comparison or timing gates. Raw actions/metrics are linked
+from the two compiler result documents. All compiler jobs drained before the
+exclusive large-data observations.
+
+### Frozen science, retained failures and proof limits
+
+The successful epoch contains two root-preparation and six paired observations:
+real10k chain/CDRA × P1/P4 and full20B chain/CDRA × P4, once each, no warmups.
+Seeds are sample1979/ID12 and search2718. Two waves × four trials × four roots
+complete32 valid trials,40 **retained-search score queries**, eight publications
+and nine merger occurrences, with zero exhausted trajectories. Publication
+assignment is additional work, not included in the40-query counter.
+
+| Input | Nodes / leaves | Sampled-runtime roots | Unique covered leaves |
+| --- | ---: | --- | ---: |
+| real10k | 13,311 /9,984 | 8,9,10,11 | 2,060 (20.6330%) |
+| full20B | 772,581 /588,825 | 13,19,26,40 | 374 (0.06352%) |
+
+The deterministic rule selects the first four distinct runtime clades with
+32..2048 leaves and at most4096 nodes. Full20B root40 is nested inside13;
+repeated waves/nesting do not multiply coverage. Both acquired large inputs
+are actually canonical **trees**, including the historical real10k merged PB;
+they do not demonstrate DAG-choice diversity. That coverage comes from tiny
+native controls. All32 acquired trials per configuration were strictly worse,
+with zero accepted moves/ties: no biological improvement is claimed.
+
+Each paired process loads once, owns its sampled tree/session/result, and
+compares against separately owned direct-API controls at every wave. Explicit
+field/genome comparisons cover complete payload and source immutability;
+serialized PB equality alone cannot establish those fields. Native flags record
+those comparisons. Retained sample/final PBs, every working/assigned local tree,
+normalized trial/job journals and streamed source baseline provide23 artifacts
+per configuration: **138 files,2,145,384,630 bytes**, all outside Git. Large
+controls share the scientific kernels; they verify the resident adapter, not
+independent large-input Fitch/SPR mathematics. Independent tiny controls remain
+the separate algorithmic checks.
+
+The original epoch is retained as failed: two preparations and its first native
+paired child all exited0 and passed native comparisons, but the Python checker
+mistook the first wave's unset prior-score sentinel for its actual initial DP
+score. The minimal reviewed fix exports actual initial score/UA and checks exact
+RNG/score/UA/strict-acceptance continuation, including later-wave prior state.
+Six synthetic regression groups cover the mistake and corrupt transitions.
+The fresh `attempt2` epoch uses exactly the same input identities, recipe, seeds,
+roots and geometry; no failed epoch was overwritten or a workload redrawn.
+**Eleven native children total** are retained: three in the failed-checker epoch
+and eight in the successful one.
+
+An independent non-author audit, without importing the author's validators,
+verified all eight successful packets/six TSV rows,795 source/build/input/artifact
+identity checks and104 actual streaming byte comparisons. It checked all192
+ordered trials/48 jobs, independently recomputed keyed seeds and392 xorshift
+draws, and verified strict score acceptance, score/UA/RNG continuation and work/
+phase/resource arithmetic. Independent protobuf topology decoding confirms both
+inputs are connected trees and reconstructs the root-selection rule, geometry,
+nesting and unique leaf coverage. Native full-field/source-immutability checks
+remain reviewed runtime comparisons, not an independent retained after-state
+reconstruction or large-input biological-kernel proof.
+
+### Observed phases and resources
+
+| Input / backing / workers | Resident attributed seconds | Paired process seconds | Paired peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| real10k /chain /1 | 0.782 | 1.701 | 86,372 |
+| real10k /chain /4 | 0.520 | 1.169 | 86,412 |
+| real10k /CDRA /1 | 0.802 | 1.747 | 100,088 |
+| real10k /CDRA /4 | 0.515 | 1.191 | 99,928 |
+| full20B /chain /4 | 18.273 | 45.096 | 3,783,976 |
+| full20B /CDRA /4 | 19.106 | 47.376 | 3,692,872 |
+
+Resident attribution sums load/sample/begin/two advances/inspections/finish,
+including frontend/dispatch/replay checks with null output. Direct controls and
+proofs are interleaved between those phases: **this is not isolated product
+end-to-end latency**. Paired wall/RSS includes both implementations, proof/export
+and cleanup, not product memory or allocator speedup. There is one observation
+per configuration, no statistical scaling claim or comparison with Campaign33's
+different recipe. No competing project builds/native measurements ran.
+
+At full20B P4, chain/CDRA load is2.231/2.341s, sample3.498/3.562s,
+begin6.781/7.355s, both advances combined0.137/0.143s and finish5.626/5.706s;
+inspection is about54 microseconds total. Setup and global result materialization
+dominate this small-clade recipe, not the bounded local search.
+
+Unique workspace live ownership after finish is2,091,939,093 bytes chain and
+2,784,466,683 CDRA. Reserved admission is10,334,765,056 bytes on both, not an
+allocation/RSS reading. Session owner-peak upper bounds are1,777,487,817 and
+2,311,608,881 bytes, conservative sums rather than observed simultaneous peaks.
+Tracked session copying is329,118,952 bytes on both. The paired child uses a
+256GiB address-space cap to permit simultaneous CDRA control owners; it is not
+RSS, the application ownership envelope or a production host requirement.
+Parser storage remains separate. Cleanup reports zero outstanding budget charges.
+Chain remains default; this campaign does not choose an allocator winner.
+
+### Evidence and reproduction
+
+The [compact summary](results/campaign34-summary.json) records the recipe,
+actual inputs, roots/coverage, source-map/build/executable identities and evidence
+checksums. Complete manifests, raw original packets, bulk TSVs and proofs are in
+the non-Git archive:
+[successful TSV](../ogi-phylo-results/campaign34-resident-science-attempt2.tsv),
+[manifest](../ogi-phylo-results/campaign34-resident-science-attempt2.tsv.manifest.json),
+[raw](../ogi-phylo-results/campaign34-resident-science-attempt2.tsv.runs.jsonl.gz),
+[original failed checker manifest](../ogi-phylo-results/campaign34-resident-science.tsv.manifest.json).
+
+From the repository, run this command first with `--phase prepare`, then with
+`--phase measure`, choosing **fresh** output/evidence paths for a new epoch:
+
+```sh
+python3 tools/benchmark_larch3_science.py \
+  --workload build-campaign34/ogi_phylo_larch3_science \
+  --runner build-campaign34/ogi_phylo_measure \
+  --real10k build/workloads/campaign20/proof-20b/real10k-strict.merged.pb \
+  --full20b build/workloads/campaign4/20b.native.pb \
+  --output /home/ogi-agent/github/ogi-phylo-results/NEW.tsv \
+  --evidence-directory /home/ogi-agent/github/ogi-phylo-results/NEW \
+  --phase prepare
+```
+
+### Recommended next frontier — not started
+
+Make resident exploration practical with bounded sampled-tree clade/root
+inventory and explicit run retirement/recovery, preserving checked generations,
+held named results, exact failure prefixes and consume-before-retire. Keep it
+foreground and reuse current kernels. In parallel, exercise real transitive C
+producer dependencies with integer typedef alias chains (`typedef T U;`),
+without forced core/MIR changes. More informative diverse/accepted-move workloads
+can follow those capabilities; do not retune this frozen negative-result recipe.
+Advanced algorithms, background responsiveness, broader C/preprocessing,
+nonfinalizing snapshots, disk/out-of-core work and production remain deferred.
 
 ## Thirty-third campaign: live frontends, resident larch3 and publication checkpoints
 

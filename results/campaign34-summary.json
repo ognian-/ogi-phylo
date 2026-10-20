@@ -1,0 +1,101 @@
+{
+  "campaign": 34,
+  "date": "2026-10-20",
+  "scope": "Resident adapter equivalence; bounded local search, not global SPR or a timing gate",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "successful_epoch": "campaign34-resident-science-attempt2.tsv",
+  "retained_failed_checker_epoch": "campaign34-resident-science.tsv",
+  "recipe": {
+    "sample_seed": 1979,
+    "sample_id": 12,
+    "spr_seed": 2718,
+    "waves": 2,
+    "trials_per_wave": 4,
+    "roots": 4,
+    "groups": 1,
+    "publication_stride": 1,
+    "attempts": 1000,
+    "max_search_nodes": 4096,
+    "max_search_leaves": 2048,
+    "root_selection": "first-four-distinct-runtime-clades-32..2048-leaves-at-most4096-nodes",
+    "timeout_seconds": 1200,
+    "address_space_bytes": 274877906944,
+    "valid_trials": 32,
+    "retained_search_score_queries": 40,
+    "publications": 8,
+    "merger_occurrences": 9,
+    "exhausted": 0,
+    "successful_epoch_children": 8,
+    "retained_failed_epoch_children": 3,
+    "warmups": 0,
+    "observations_per_configuration": 1
+  },
+  "configurations": [
+    ["real10k", "chain", 1], ["real10k", "chain", 4],
+    ["real10k", "cdra", 1], ["real10k", "cdra", 4],
+    ["full20b", "chain", 4], ["full20b", "cdra", 4]
+  ],
+  "inputs": {
+    "real10k": {
+      "path": "build/workloads/campaign20/proof-20b/real10k-strict.merged.pb",
+      "bytes": 1036559,
+      "sha256": "5761ed9ff953e4a0e0da62962a5128f8e4ddbf75c60d35efbe543e7c51eba479",
+      "source_and_sample_nodes": 13311,
+      "source_and_sample_edges": 13310,
+      "leaves": 9984,
+      "roots": [8, 9, 10, 11],
+      "root_leaf_counts": [923, 227, 757, 153],
+      "unique_covered_leaves": 2060
+    },
+    "full20b": {
+      "path": "build/workloads/campaign4/20b.native.pb",
+      "bytes": 56181107,
+      "sha256": "fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925",
+      "source_and_sample_nodes": 772581,
+      "source_and_sample_edges": 772580,
+      "leaves": 588825,
+      "roots": [13, 19, 26, 40],
+      "root_leaf_counts": [211, 68, 95, 204],
+      "unique_covered_leaves": 374,
+      "nested_root": "40 inside 13"
+    }
+  },
+  "source_commits": {
+    "ogi_phylo": "75e4ebbef1524a60d776a5d5bed7e29e232eb430",
+    "ckit": "4516cc23982c439210ce22824f3eacec2499ba76",
+    "ckit_c_separately_verified": "fa62521",
+    "libogi": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e"
+  },
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); complete per-file maps in external manifest",
+  "source_maps": {
+    "ogi_phylo": {"files": 221, "sha256": "22a026d138078430c86089f88ed0b9d4d8aab4307f90890f7e295ece5eb3a77b"},
+    "ckit": {"files": 7, "sha256": "f71572871c280e52c6e935fd452683377db5c02a76c3149292f75cdfc8675951"},
+    "libogi": {"files": 416, "sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"}
+  },
+  "build": {
+    "directory": "build-campaign34",
+    "configuration": "Release, Ninja, C++26, strict no hosted C++ standard library",
+    "compiler_version": "GCC 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "dd0919c7301833652df852f6085d3127c947aff2a48645c682ed232fbf948e9e",
+    "compile_commands_sha256": "2b5e5674fe75fb2adb5156984f57f2126e182fa719cf6edb7cfd7c2f15385312",
+    "workload": {"name": "ogi_phylo_larch3_science", "bytes": 1352160, "sha256": "4a3791e3918ddb01ca2bd880862976fd721ec0bee58b14432ec3132783551bc2"},
+    "runner": {"name": "ogi_phylo_measure", "bytes": 15768, "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"}
+  },
+  "evidence": {
+    "artifacts": 138,
+    "artifact_bytes": 2145384630,
+    "tsv_bytes": 1598,
+    "tsv_sha256": "49b1117726b16822be40946c2c44d674757dee36147bcd8a9fb987212e2b4139",
+    "raw_bytes": 5815,
+    "raw_sha256": "42e1974760c0e8a4a79f6ac87ae2a867fa07af3c8a3e0cbace83c5c7dee4d9a0"
+  },
+  "limits": [
+    "Both acquired large inputs are canonical trees; choice-rich DAG coverage comes from native tiny tests",
+    "All acquired trials were strictly worse: zero accepted moves or biological improvement",
+    "Resident phase attribution is interleaved with direct controls/proofs, not isolated product latency",
+    "Paired process wall/RSS includes both implementations and proof/export work",
+    "Large direct controls share scientific kernels; tiny controls supply independent sampler/Sankoff checks",
+    "Address-space cap is not owned memory, RSS, or a production host requirement"
+  ]
+}

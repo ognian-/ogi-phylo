@@ -20,9 +20,11 @@ Large measurement artifacts are stored outside Git in the sibling
 and [checksum index](results/ARCHIVE.tsv); small summaries/test logs remain tracked.
 
 This repository is becoming **larch3**, a resident phylogenetic workbench.
-The new `larch3` executable adds the small interactive slice below; the repository
+The `larch3` executable adds the bounded interactive workflow below; the repository
 name, existing `ogi-phylo` pipeline targets and their scientific features remain
-available. Sampling, Fitch and SPR are not yet commands in the resident language.
+available. Its resident commands now sample owned trees and drive the existing
+bounded retained anchored-SPR/Fitch kernels. This is not arbitrary-DAG SPR,
+whole-tree optimization or a general scientific scripting language.
 
 ## Larch3 resident workspace
 
@@ -42,15 +44,27 @@ larch3> help;
 larch3> quit;
 ```
 
-The initial grammar supports `load(NAME, "PATH")`, `stats(NAME)`, `help` and
-`quit`. Newlines or semicolons terminate commands outside quotes and delimiters;
+The grammar retains `load(NAME, "PATH")`, `stats(NAME)`, `help` and `quit`, and
+adds these scientific commands:
+
+```text
+sample(TREE, DAG, SEED, ID);
+begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
+advance(RUN);
+inspect(RUN);
+finish(RESULT, RUN);
+```
+
+Newlines or semicolons terminate commands outside quotes and delimiters;
 an open quote or argument list requests continuation with `... ` on a terminal.
 Names are identifiers of at most 63 bytes. Paths use double quotes and support
 `\\`, `\"`, `\n` and `\t` escapes, with at most 4,095 decoded bytes. Native
 plain/gzip file loading uses the existing importer; `load(..., "-")` is rejected
-because stdin belongs to the command stream. This first workspace holds at most
-16 named DAGs and rejects occupied names rather than staging a second large
-owner for replacement. EOF exits cleanly unless a command is unfinished.
+because stdin belongs to the command stream. Command integers are unsigned
+decimal in `0..18446744073709551615`; leading zeros remain decimal. Signs, hex,
+exponents, fractions and overflow are rejected before graph work. EOF exits
+cleanly unless a command is unfinished. The workspace holds at most 16 named
+graphs plus one retained search; graph/run names share an occupied-name check.
 
 The same typed dispatcher runs scripts and stdin input; no subprocess CLI
 pipeline or MIR is involved. For example, save these commands as `inspect.l3`:
@@ -73,29 +87,123 @@ build/larch3 --storage cdra --workers 4 --memory-bytes 2147483648 \
 Without `--script`, stdin is the REPL; prompts appear only on a terminal.
 Scripts and piped input stop at the first error. Terminal sessions report the
 error and accept another submission. A script failure reports the number of
-committed commands: earlier loads/inspections are not rolled back, and later
-commands do not execute. A failed new load preserves existing objects.
+committed commands: earlier effects are not rolled back, and later commands do
+not execute. A failed new load preserves existing objects. Output is flushed at
+each committed command boundary: an output failure after sampling, advancing or
+finishing still reports that command as committed and retains its effects.
 
 Ckit grammarlet refiners produce effect-free syntax and typed-command facts.
 Only complete, validated submissions reach application dispatch. Re-refinement
 or replay cannot execute an accepted submission twice; deliberately entering the
 same command again is a new request. Loaded graphs outlive retired command
-source/parse storage, and workspace object handles are generation-checked.
-Operations are bounded and foreground-only in this slice: no background jobs,
-save, sampling, optimization, arbitrary-DAG SPR or save-and-continue contract is
-advertised yet.
+source/parse storage. Graph/run handles are workspace-local and generation-
+checked; command facts never retain borrowed graph/projection pointers.
+
+### Owned sampling and retained search
+
+`sample` publishes an independently owned, exactly verified TREE, preserving
+the loaded source and its load count. Selection is deterministic for the actual
+source order, seed and logical ID, and locally uniform at each reached choice;
+it is not uniform over complete trees. Verification of a sampled TREE does not
+guarantee anchored-SPR eligibility. `begin` additionally checks the sampled tree
+and selected clades, including the existing restrictions on names/topology and
+local size. A loaded DAG or finished merged result must be sampled first.
+
+`begin` uses exactly four explicit non-UA roots, one group, all-wave publication
+(`stride=1`), `WAVES=1..4` and `TRIALS=1..8` per anchor per wave. Roots may repeat.
+They are current sampled-tree runtime indices, not original file/source IDs or
+unverified indices copied from a different sample. Root selection is currently
+an explicit caller/preparation responsibility, not a language command.
+For the eight-leaf choice-rich fixture in
+[the native test helper](tests/larch3_science_fixture.hpp), a saved native copy
+could be used as follows; roots `1,2,3,1` are specific to that fixture/sample:
+
+```text
+load(main, "/data/choice-rich.pb");
+sample(tree, main, 1979, 12);
+begin(search, tree, 1, 2, 3, 1, 2, 4, 2718);
+advance(search);
+inspect(search);
+advance(search);
+finish(result, search);
+stats(result);
+quit;
+```
+
+Each `advance` performs one joined/drained wave on four retained local working
+owners and continues their actual RNG states. It does not mutate the source.
+Published variants independently embed a chosen fragment into that same frozen
+source; they are not simultaneous edits to a global incumbent. Invalid preflight
+does not retire the prior transient views. A valid next wave may retire its
+previous projection/assigned-output views, so API callers must consume those
+views first. Resident command results never extend those borrowed lifetimes.
+
+`inspect` is read-only scientific observation, not another wave. It reports
+ready/active/exhausted/failed/finalized lifecycle, planned and completed work,
+trial decisions, publication prefixes, failure status and ownership/reservation
+summaries. `generation` identifies the checked run handle; `source_generation`
+is the separate frozen graph/science generation. Planned exhaustion is not a
+runtime failure. An accepted failed wave can retain completed trials and an
+exact committed publication prefix even though the command failed: these
+scientific prefixes are distinct from the committed-command count.
+
+`finish` requires at least one fully successful wave and no failed wave. It
+may finish a successful early prefix before all planned waves run, but it
+finalizes the run: premature/repeated finish and later advance are rejected.
+The fresh named result has an independent private budget and remains owned
+after the run is replaced. This is not save-and-continue. At most one active or
+failed run exists, and neither can be replaced by `begin`; quit/workspace cleanup
+retires it. A finalized run may be replaced: cheap invalid preflight preserves
+it, but accepted replacement retires it before new initialization. If that new
+initialization fails, old run handles/views are already stale; previously
+loaded/sampled/result graphs remain. Occupied graph names are never replaced.
+
+All operations remain bounded and foreground-only. There are no background
+jobs, arbitrary-DAG SPR, standalone resident Fitch command, nonfinalizing save,
+source evolution or new optimizer algorithm in this slice.
+
+### Explicit resource limits
 
 `--memory-bytes` defaults to 512 MiB of accounted application ownership, not an
 RSS cap. `--parser-bytes` separately bounds ckit arena storage (default 16 MiB);
-the small core-owner mapping and ckit worker stacks sit outside that arena.
-Loader worker stacks use the application budget. File mappings are
-capped/reported separately from owned heap bytes.
+that arena is not included in workspace graph ownership/reservations. Its small
+core-owner mapping and ckit worker stacks are outside the arena too. The
+frontend's small application owner and loader worker stacks use the main budget.
+File mappings and CDRA virtual-address reservations are distinct from owned
+bytes and process RSS; these limits do not cap process RSS or total address space.
+
+The flat search caps are independent stable budgets, not one resizable pool:
+
+| Flag | Default | Budget scope |
+| --- | --- | --- |
+| `--aggregate-bytes` | 12 GiB | Conservative aggregate admission reservation |
+| `--controller-bytes` | 128 MiB | Retained controller/executor/atlas |
+| `--seed-bytes` | 128 MiB | Each of four seed owners |
+| `--working-bytes` | 128 MiB | Each retained working/projection owner |
+| `--score-bytes` | 128 MiB | Each scoring/assignment owner |
+| `--merge-bytes` | 2 GiB | Retained merger |
+| `--output-bytes` | 2 GiB | Each independently owned finished result |
+
+Aggregate admission counts the main budget LIMIT once, the full live run quotas
+and a future finish-output limit, plus every previous finished-result limit.
+Finish transfers its reserved future-output quota to the new result; source
+ownership is not counted twice. Reservations are not allocations. Stats report
+unique current `workspace_owned_bytes` and `reserved_bytes`, not per-object
+memory or RSS; inspect's independent owner-peak sum is a conservative historical
+upper-bound envelope, not a simultaneous process-memory sample.
+
+`--max-search-nodes`/`--max-search-leaves` default to 4,096/2,048 per local anchor,
+not global-source bounds. `--attempts` defaults to 1,000 candidate attempts per
+valid trial; `--tile-sites` defaults to 16. `--max-active-sites` (default 1,000,000)
+and `--max-node-site-work` (default 1,000,000,000) bound Fitch work. All CLI resource
+limits must be positive.
 `--max-source-bytes` caps one command submission (default 1 MiB), not a whole
 streaming script. `--max-input-bytes` caps encoded/decoded native input and spool
-bytes (default 1 TiB). `--workers` accepts 1 or 4 for loading/refinement; it does
-not make command effects concurrent. Stats report `workspace_owned_bytes`, not
-per-object memory or process RSS. See `build/larch3 --help` for the full option
-list and [PLAN.md](PLAN.md) for subsequent resident operations.
+bytes (default 1 TiB). `--workers` accepts 1 or 4 for loading, refinement and the
+scientific jobs; it does not make command effects concurrent. See
+`build/larch3 --help` for the full option list and [PLAN.md](PLAN.md) for current
+campaign/evaluation status. No new large-data timing or allocator-win claim is
+implied by this command interface.
 
 ## Existing scientific workloads
 
