@@ -2,29 +2,76 @@
 
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
+#include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
 namespace ogi_phylo::larch3 {
 
+class workspace;
+}
+namespace ogi_phylo { class anchored_retained_session; }
+namespace ogi_phylo::larch3 {
+
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
-struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; };
+struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
+enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result };
 struct object_stats {
   object_handle handle{};
   uint64_t nodes{}, edges{}, mutations{}, owned_bytes{}, load_number{};
+  object_kind kind{};
+};
+struct run_handle { uint64_t generation{}; const workspace* owner{}; };
+enum class run_phase : uint8_t { ready, active, exhausted, failed, finalized };
+struct run_stats {
+  run_handle handle{};
+  object_handle source{};
+  run_phase phase{run_phase::ready};
+  uint64_t planned_waves{}, planned_trials{}, attempted_waves{}, completed_waves{};
+  uint64_t completed_trials{}, query_count{}, accepted{}, ties{}, worse{}, exhausted{};
+  uint64_t planned_publications{}, requested_publications{}, committed_publications{};
+  uint64_t generation{}, owned_bytes{}, owned_peak_upper_bound_bytes{}, reserved_bytes{};
+  uint64_t last_wave_committed{}, failed_jobs{}, cancelled_jobs{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
 };
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
   input_limits input{};
   uint64_t max_nodes{100000000}, max_edges{400000000};
+  // Aggregate is a conservative reservation, NOT an allocation/RSS charge.
+  // The main budget LIMIT is counted once, including load/sample owners;
+  // controller/private/merge/future-output limits are additional reservations.
+  // Ckit's separately reported parse arena is not a workspace graph budget.
+  uint64_t aggregate_bytes{uint64_t{12} << 30};
+  uint64_t controller_bytes{uint64_t{128} << 20};
+  uint64_t seed_bytes{uint64_t{128} << 20}, working_bytes{uint64_t{128} << 20};
+  uint64_t score_bytes{uint64_t{128} << 20}, merge_bytes{uint64_t{2} << 30};
+  uint64_t output_bytes{uint64_t{2} << 30};
+  uint64_t max_search_nodes{4096}, max_search_leaves{2048}, attempts{1000};
+  uint64_t tile_sites{16}, max_active_sites{1000000}, max_node_site_work{1000000000};
+  // Token owner outlives workspace operations. Cancellation remains cooperative
+  // at existing synchronous search/publication boundaries, never mid-kernel.
+  ogi::stop_token cancellation{};
 };
 class workspace {
-  struct entry { char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{}; };
+  struct entry {
+    char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
+    object_kind kind{};
+    // Null means main budget. Finished results retain a fresh private budget.
+    memory_budget* private_budget{};
+  };
+  struct run_owner;
   memory_budget* memory_{};
   workspace_options options_{};
   entry objects_[16]{};
+  run_owner* run_{};
+  uint64_t run_generation_{1};
   uint64_t loads_{}, inspections_{};
+  bool graph_slot(const char*, uint32_t&, error&) const noexcept;
+  bool valid_run(run_handle, error&) const noexcept;
+  bool admission(uint64_t extra, bool replacing_run, error&) const noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -33,13 +80,33 @@ class workspace {
   bool load(const char* name, const char* path, object_handle&, error&) noexcept;
   bool lookup(const char* name, object_handle&, error&) const noexcept;
   bool inspect(object_handle, object_stats&, error&) noexcept;
+  // Publishes an exactly verified independently owned TREE. Additional anchored
+  // SPR eligibility (e.g. no unary internals/duplicate names) is checked by begin.
+  bool sample(const char* destination, object_handle source, uint64_t seed,
+              uint64_t logical_id, object_handle&, error&) noexcept;
+  // Cheap invalid preflight preserves finalized state. Accepted replacement
+  // retires it BEFORE acquiring a new run: even failed new initialization makes
+  // old run handles/views stale, but never retires previous graph/result owners.
+  bool begin_run(const char* name, object_handle tree, const uint64_t* roots,
+                 size_t root_count, uint64_t waves, uint64_t trials,
+                 uint64_t seed, run_handle&, error&) noexcept;
+  bool lookup_run(const char* name, run_handle&, error&) const noexcept;
+  bool advance(run_handle, error&) noexcept;
+  bool inspect(run_handle, run_stats&, error&) const noexcept;
+  bool finish(const char* destination, run_handle, object_handle&, error&) noexcept;
+  // Borrowed read-only observations, not script values. Graph views survive
+  // until clear/destruction. Search views expire on finalized-run replacement
+  // or clear; their projection/output subviews expire at the NEXT VALID wave.
+  const graph* graph_view(object_handle, error&) const noexcept;
+  const anchored_retained_session* search_view(run_handle, error&) const noexcept;
   // Retires every owner and invalidates all issued handles. No script unload
   // command or replacement semantics are implied by this cleanup operation.
   void clear() noexcept;
   uint64_t load_count() const noexcept { return loads_; }
   uint64_t inspection_count() const noexcept { return inspections_; }
   uint64_t object_count() const noexcept;
-  uint64_t owned_bytes() const noexcept { return memory_->current(); }
+  uint64_t owned_bytes() const noexcept;
+  uint64_t reserved_bytes() const noexcept;
 };
 
 enum class parse_status : uint8_t { ready, need_input, invalid };

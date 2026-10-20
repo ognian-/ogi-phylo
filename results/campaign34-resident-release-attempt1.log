@@ -1,0 +1,41 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign34/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign34/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign34
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 20
+    Start 20: test_larch3
+
+20: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign34/test_larch3
+20: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign34
+20: Test timeout computed to be: 60
+20: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 assertion failed at 326
+20: larch3 assertion failed at 326
+20: larch3 assertion failed at 326
+20: larch3 assertion failed at 326
+20: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+1/1 Test #20: test_larch3 ......................***Failed    0.14 sec
+larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+larch3 assertion failed at 326
+larch3 assertion failed at 326
+larch3 assertion failed at 326
+larch3 assertion failed at 326
+larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.15 sec
+
+The following tests FAILED:
+	 20 - test_larch3 (Failed)
+Errors while running CTest

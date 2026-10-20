@@ -20,8 +20,25 @@ void usage(FILE* out) {
     "  --max-source-bytes N  command-submission cap (default 1 MiB)\n"
     "  --max-input-bytes N   encoded/decoded native file cap (default 1 TiB)\n"
     "  --storage chain|cdra planned graph backing (default chain)\n"
-    "  --workers N          loader and refinement workers: 1 or 4\n"
-    "commands: load(NAME, \"PATH\"); stats(NAME); help; quit;\n"
+    "  --workers N          loader, refinement and scientific workers: 1 or 4\n"
+    "  --aggregate-bytes N  conservative workspace reservation cap (not RSS)\n"
+    "  --controller-bytes N retained search controller limit\n"
+    "  --seed-bytes N       per-anchor seed limit\n"
+    "  --working-bytes N    per-anchor retained working limit\n"
+    "  --score-bytes N      per-anchor scoring/assignment limit\n"
+    "  --merge-bytes N      retained merger limit\n"
+    "  --output-bytes N     each independently owned finished-result limit\n"
+    "  --max-search-nodes N local anchored node bound (default 4096)\n"
+    "  --max-search-leaves N local anchored leaf bound (default 2048)\n"
+    "  --attempts N         candidate attempts per valid trial (default 1000)\n"
+    "  --tile-sites N       Fitch site tile (default 16)\n"
+    "  --max-active-sites N Fitch active-site bound\n"
+    "  --max-node-site-work N Fitch work bound\n"
+    "commands: load(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
+    "  begin(RUN,TREE,R0,R1,R2,R3,WAVES,TRIALS,SEED); advance(RUN); inspect(RUN);\n"
+    "  finish(RESULT,RUN); help; quit;\n"
+    "Four sampled-runtime roots, WAVES=1..4, TRIALS=1..8, one active run.\n"
+    "Finish finalizes a successful prefix; no save-and-continue.\n"
     "Without --script, stdin is a resident REPL (prompts only on a terminal).\n"
     "Scripts stop on failure, retaining the explicitly reported committed prefix.\n");
 }
@@ -46,6 +63,19 @@ int main(int argc, char** argv) {
       else if (!strcmp(key, "--max-source-bytes")) parser.max_source_bytes = numeric;
       else if (!strcmp(key, "--max-input-bytes")) options.input.max_input_bytes = options.input.max_spool_bytes = numeric;
       else if (!strcmp(key, "--workers") && (numeric == 1 || numeric == 4)) options.workers = uint32_t(numeric);
+      else if (!strcmp(key, "--aggregate-bytes")) options.aggregate_bytes = numeric;
+      else if (!strcmp(key, "--controller-bytes")) options.controller_bytes = numeric;
+      else if (!strcmp(key, "--seed-bytes")) options.seed_bytes = numeric;
+      else if (!strcmp(key, "--working-bytes")) options.working_bytes = numeric;
+      else if (!strcmp(key, "--score-bytes")) options.score_bytes = numeric;
+      else if (!strcmp(key, "--merge-bytes")) options.merge_bytes = numeric;
+      else if (!strcmp(key, "--output-bytes")) options.output_bytes = numeric;
+      else if (!strcmp(key, "--max-search-nodes")) options.max_search_nodes = numeric;
+      else if (!strcmp(key, "--max-search-leaves")) options.max_search_leaves = numeric;
+      else if (!strcmp(key, "--attempts")) options.attempts = numeric;
+      else if (!strcmp(key, "--tile-sites")) options.tile_sites = numeric;
+      else if (!strcmp(key, "--max-active-sites")) options.max_active_sites = numeric;
+      else if (!strcmp(key, "--max-node-site-work")) options.max_node_site_work = numeric;
       else { usage(stderr); return 2; }
     }
   }

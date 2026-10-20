@@ -26,7 +26,9 @@ trials1..8. Roots are current sampled-tree runtime indices, not blindly reused
 original-source IDs. Source generation and command-source lifetime are distinct.
 
 - [ ] `sample` resolves a checked resident DAG and publishes a fresh independently
-      owned exactly verified eligible tree. Source/load count remain unchanged.
+      owned exactly verified tree. Source/load count remain unchanged; anchored
+      search eligibility is checked separately at `begin`, not assumed merely
+      because sampling produced a tree or proven by building a duplicate atlas.
       Sampling is deterministic by actual source order/seed/ID and locally
       uniform per reached choice, not uniform over all complete trees.
 - [ ] `begin` checks eligible tree/roots/options/names and full admission before
@@ -50,6 +52,10 @@ original-source IDs. Source generation and command-source lifetime are distinct.
       active/failed one or an occupied graph name; stale handles must reject.
       A failed run remains inspectable but cannot finish/restart until workspace
       cleanup; this slice does not add an abort/recovery language.
+      Cheap invalid replacement preflight preserves finalized state. An accepted
+      new initialization retires the old finalized run before acquiring private
+      owners; a later failure leaves its handle stale and prior named graphs
+      unchanged, not a transactional restoration of old run internals.
 - [ ] Keep distinct stable controller/private/merge/result budgets and a checked
       root aggregate envelope. Reserve main graph limit plus complete live run
       and future output quotas conservatively. Report reservation, unique actual
@@ -83,8 +89,9 @@ eligible sampled-runtime roots under the existing4096node/2048leaf local bounds;
 record the deterministic root-selection rule/actual IDs before official runs.
 Use a choice-rich eligible tiny DAG and, where available, enriched real10k DAG.
 Original full20B source-tree input demonstrates scale, not DAG choice diversity.
-Preparation checks zero exhausted trajectories before claiming all32 valid
-trials/40 queries. Repeated/overlapping roots are permitted only when explicitly
+Preparation checks structural/inventory feasibility; successful official runs
+require zero exhausted trajectories before claiming all32 valid trials/40 queries.
+Repeated/overlapping roots are permitted only when explicitly
 recorded; report unique coverage rather than multiplying repeated roots/waves.
 No historical acquisition, publication-cadence comparison or larger trial budget.
 

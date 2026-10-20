@@ -14,63 +14,36 @@ bool valid_name(const char* name) noexcept {
 }
 }
 
-workspace::workspace(memory_budget& memory, workspace_options options) noexcept : memory_{&memory}, options_{options} {}
-workspace::~workspace() { clear(); }
-void workspace::clear() noexcept {
-  for (auto& object : objects_) {
-    if (object.value) { object.value->~graph(); memory_->deallocate(object.value); object.value = nullptr; }
-    object.name[0] = 0;
-    // A saturated slot is never reused, so generation wrap cannot resurrect it.
-    if (object.generation != __UINT64_MAX__) ++object.generation;
-  }
-}
-uint64_t workspace::object_count() const noexcept {
-  uint64_t count{}; for (const auto& object : objects_) if (object.value) ++count; return count;
-}
-bool workspace::lookup(const char* name, object_handle& result, error& err) const noexcept {
-  if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
-  for (uint32_t i = 0; i < 16; ++i) if (objects_[i].value && !strcmp(objects_[i].name, name)) {
-    result = {i, objects_[i].generation}; return true;
-  }
-  return fail(err, errc::invalid_graph, 0, "unknown workspace object");
-}
-bool workspace::load(const char* name, const char* path, object_handle& result, error& err) noexcept {
-  if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
-  if (!path || !*path || !strcmp(path, "-")) return fail(err, errc::malformed, 0, "load requires a nonempty file path (stdin belongs to the REPL)");
-  if (options_.workers < 1 || options_.workers > 64) return fail(err, errc::resource_limit, 0, "invalid loader worker count");
-  uint32_t slot = 16;
-  for (uint32_t i = 0; i < 16; ++i) {
-    if (objects_[i].value && !strcmp(objects_[i].name, name)) return fail(err, errc::invalid_graph, 0, "object name is occupied; replacement is not supported");
-    if (!objects_[i].value && objects_[i].generation != __UINT64_MAX__ && slot == 16) slot = i;
-  }
-  if (slot == 16) return fail(err, errc::resource_limit, 0, "workspace object limit (16) reached");
-  if (loads_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "workspace load counter exhausted");
-  input_source input;
-  if (!input.open(path, options_.input, *memory_, err)) return false;
-  auto* allocation = memory_->allocate(sizeof(graph), err);
-  if (!allocation) return false;
-  auto* value = ::new (allocation) graph{};
-  load_options options{.memory=memory_, .storage=options_.storage, .workers=options_.workers,
-                       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
-  if (!load_native(input.view(), options, *value, err) || !finalize_graph(*value, options, err)) {
-    value->~graph(); memory_->deallocate(value); return false;
-  }
-  auto& object = objects_[slot];
-  memcpy(object.name, name, strlen(name) + 1); object.value = value; object.load_number = ++loads_;
-  result = {slot, object.generation}; return true;
-}
-bool workspace::inspect(object_handle handle, object_stats& result, error& err) noexcept {
-  if (handle.slot >= 16 || !objects_[handle.slot].value || objects_[handle.slot].generation != handle.generation)
-    return fail(err, errc::invalid_graph, 0, "invalid or stale workspace handle");
-  const auto& object = objects_[handle.slot]; const auto& value = *object.value;
-  result = {handle, value.nodes.size(), value.edges.size(), value.mutations.size(), memory_->current(), object.load_number};
-  ++inspections_; return true;
-}
-
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { load = 1, stats, help, quit };
+enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish };
+// Facts are pointer-free and all spans are region-relative. Syntax records
+// numeric token indices; the separate semantic rule turns them into values.
+constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 13, path_end_word = 14;
+struct command_shape { const char* signature; uint8_t arguments, names, numbers; bool path; };
+command_shape shape(command_kind kind) noexcept {
+  switch (kind) {
+    case command_kind::load: return {"expected load(NAME, \"PATH\")", 2, 1, 0, true};
+    case command_kind::stats: return {"expected stats(NAME)", 1, 1, 0, false};
+    case command_kind::sample: return {"expected sample(TREE, DAG, SEED, ID)", 4, 2, 2, false};
+    case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
+    case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
+    case command_kind::inspect: return {"expected inspect(RUN)", 1, 1, 0, false};
+    case command_kind::finish: return {"expected finish(RESULT, RUN)", 2, 2, 0, false};
+    default: return {"help and quit take no arguments", 0, 0, 0, false};
+  }
+}
 bool text_is(ckit::text_view text, const char* expected) noexcept { return ckit::equal(text, ckit::literal(expected)); }
+bool unsigned_decimal(ckit::text_view text, uint64_t& value) noexcept {
+  if (!text.size) return false;
+  value = 0;
+  for (size_t i = 0; i < text.size; ++i) {
+    const auto c = static_cast<unsigned char>(text.data[i]);
+    if (c < '0' || c > '9' || value > (__UINT64_MAX__ - uint64_t(c - '0')) / 10) return false;
+    value = value * 10 + uint64_t(c - '0');
+  }
+  return true;
+}
 bool decode_path(ckit::text_view text, char* destination, error& err) noexcept {
   if (text.size < 2 || text.data[0] != '"' || text.data[text.size - 1] != '"')
     return fail(err, errc::malformed, 0, "path must be a quoted string");
@@ -96,11 +69,20 @@ bool decode_path(ckit::text_view text, char* destination, error& err) noexcept {
 void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
   // Syntax is refined per shared coarse grammarlet, never by a private
   // whole-stream parser. The semantic rule observes this fact separately.
-  ckit::token tokens[12]{}; size_t count{};
+  ckit::token tokens[24]{}; size_t token_indices[24]{}; size_t count{};
   for (size_t i = 0; i < context.token_count(); ++i) {
     const auto token = context.token_at(i);
-    if (token.kind == ckit::token_kind::newline || text_is(context.text(token), ";")) continue;
-    if (count == 12) { delta.fail("too many tokens in command", token.source); return; }
+    if (token.kind == ckit::token_kind::newline) continue;
+    if (text_is(context.text(token), ";")) {
+      bool trailing = true;
+      for (size_t j = i + 1; j < context.token_count(); ++j)
+        if (context.token_at(j).kind != ckit::token_kind::newline) { trailing = false; break; }
+      // Only the command's actual final separator is ignorable. A nested
+      // semicolon is punctuation and must fail the command's argument grammar.
+      if (trailing) continue;
+    }
+    if (count == 24) { delta.fail("too many tokens in command", token.source); return; }
+    token_indices[count] = i;
     tokens[count++] = token;
   }
   if (!count) { delta.complete(); return; }
@@ -109,46 +91,75 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "stats")) kind = command_kind::stats;
   else if (text_is(verb, "help")) kind = command_kind::help;
   else if (text_is(verb, "quit")) kind = command_kind::quit;
-  else { delta.fail("unknown command (load, stats, help, quit)", tokens[0].source); return; }
+  else if (text_is(verb, "sample")) kind = command_kind::sample;
+  else if (text_is(verb, "begin")) kind = command_kind::begin;
+  else if (text_is(verb, "advance")) kind = command_kind::advance;
+  else if (text_is(verb, "inspect")) kind = command_kind::inspect;
+  else if (text_is(verb, "finish")) kind = command_kind::finish;
+  else { delta.fail("unknown command (load, stats, sample, begin, advance, inspect, finish, help, quit)", tokens[0].source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   const auto at = [&](size_t i, const char* expected) { return i < count && text_is(context.text(tokens[i]), expected); };
-  const bool has_name = kind == command_kind::load || kind == command_kind::stats;
-  if (has_name) {
-    const auto expected = kind == command_kind::load ? 6u : 4u;
-    if (count != expected || !at(1, "(") || tokens[2].kind != ckit::token_kind::identifier || !at(count - 1, ")") ||
-        (kind == command_kind::load && (!at(3, ",") || tokens[4].kind != ckit::token_kind::quoted))) {
-      delta.fail(kind == command_kind::load ? "expected load(NAME, \"PATH\")" : "expected stats(NAME)", context.subject().source); return;
+  const auto expected = shape(kind);
+  if (expected.arguments) {
+    bool valid = count == size_t(expected.arguments) * 2 + 2 && at(1, "(") && at(count - 1, ")");
+    for (size_t i = 0; valid && i < expected.arguments; ++i) {
+      const auto index = 2 + i * 2;
+      const auto required = i < expected.names ? ckit::token_kind::identifier :
+                            expected.path ? ckit::token_kind::quoted : ckit::token_kind::integer;
+      valid = tokens[index].kind == required && (i + 1 == expected.arguments || at(index + 1, ","));
     }
+    if (!valid) { delta.fail(expected.signature, context.subject().source); return; }
   } else if (count != 1 && !(count == 3 && at(1, "(") && at(2, ")"))) {
-    delta.fail("help and quit take no arguments", context.subject().source); return;
+    delta.fail(expected.signature, context.subject().source); return;
   }
   ckit::fact_value syntax{}; syntax.words[0] = uint64_t(kind);
   const auto origin = context.subject().source.begin;
-  if (has_name) { syntax.words[1] = tokens[2].source.begin - origin; syntax.words[2] = tokens[2].source.end - origin; }
-  if (kind == command_kind::load) { syntax.words[3] = tokens[4].source.begin - origin; syntax.words[4] = tokens[4].source.end - origin; }
+  for (size_t i = 0; i < expected.names; ++i) {
+    syntax.words[1 + i * 2] = tokens[2 + i * 2].source.begin - origin;
+    syntax.words[2 + i * 2] = tokens[2 + i * 2].source.end - origin;
+  }
+  syntax.words[numeric_count_word] = expected.numbers;
+  for (size_t i = 0; i < expected.numbers; ++i)
+    syntax.words[numeric_word + i] = token_indices[2 + (expected.names + i) * 2];
+  if (expected.path) {
+    syntax.words[path_begin_word] = tokens[4].source.begin - origin;
+    syntax.words[path_end_word] = tokens[4].source.end - origin;
+  }
   if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
 }
 void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
   const auto syntax = context.read(syntax_key);
   if (!syntax.present) { delta.block(); return; }
-  const auto& value = syntax.value; const auto source = context.bytes();
+  auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
-  if (kind == command_kind::load || kind == command_kind::stats) {
-    const auto begin = value.words[1], end = value.words[2];
+  const auto expected = shape(kind);
+  for (size_t i = 0; i < expected.names; ++i) {
+    const auto begin = value.words[1 + i * 2], end = value.words[2 + i * 2];
     if (begin > end || end > source.size || end - begin > 63) { delta.fail("object name exceeds 63 bytes"); return; }
     char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
     if (!valid_name(name)) { delta.fail("invalid object identifier", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return; }
   }
   if (kind == command_kind::load) {
-    const auto begin = value.words[3], end = value.words[4]; error err{};
+    const auto begin = value.words[path_begin_word], end = value.words[path_end_word]; error err{};
     if (begin > end || end > source.size || !decode_path({source.data + begin, size_t(end - begin)}, nullptr, err)) {
       delta.fail(err.message[0] ? err.message : "invalid path span", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
+    }
+  }
+  for (size_t i = 0; i < expected.numbers; ++i) {
+    const auto token = context.token_at(size_t(value.words[numeric_word + i]));
+    uint64_t number{};
+    if (!unsigned_decimal(context.text(token), number)) {
+      delta.fail("integer must be unsigned decimal within uint64 range", token.source); return;
+    }
+    value.words[numeric_word + i] = number;
+    if (kind == command_kind::begin && ((i == 4 && (number < 1 || number > 4)) || (i == 5 && (number < 1 || number > 8)))) {
+      delta.fail(i == 4 ? "WAVES must be 1..4" : "TRIALS must be 1..8", token.source); return;
     }
   }
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 15;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 511;
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -157,6 +168,16 @@ ckit::options core_options(frontend_options options) noexcept {
 }
 bool core_success(ckit::result status, error& err) noexcept {
   return status == ckit::result::ok || fail(err, status == ckit::result::exhausted ? errc::resource_limit : errc::malformed, 0, ckit::result_name(status));
+}
+const char* phase_name(run_phase phase) noexcept {
+  switch (phase) {
+    case run_phase::ready: return "ready";
+    case run_phase::active: return "active";
+    case run_phase::exhausted: return "exhausted";
+    case run_phase::failed: return "failed";
+    case run_phase::finalized: return "finalized";
+  }
+  return "invalid";
 }
 }
 
@@ -220,7 +241,7 @@ parse_status command_frontend::refine(uint32_t workers, error& err) noexcept {
       const auto diagnostic = impl_->graph.region_diagnostic(region.handle);
       memcpy(impl_->diagnostic, diagnostic.message, sizeof(impl_->diagnostic));
       impl_->diagnostic[sizeof(impl_->diagnostic) - 1] = 0;
-      fail(err, errc::malformed, region.source.begin,
+      fail(err, errc::malformed, diagnostic.source.begin,
            impl_->diagnostic[0] ? impl_->diagnostic : "invalid command syntax or arguments");
       return impl_->status = parse_status::invalid;
     }
@@ -249,24 +270,73 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto source = impl_->graph.bytes(region.handle);
     const auto fact = impl_->graph.fact(region.handle, command_key); if (!fact.present) continue;
     const auto& value = fact.value; const auto kind = command_kind(value.words[0]);
-    char name[64]{}; char path[4096]{};
-    if (kind == command_kind::load || kind == command_kind::stats) memcpy(name, source.data + value.words[1], size_t(value.words[2] - value.words[1]));
-    object_handle handle{}; object_stats stats{}; int written{};
+    char names[2][64]{}; char path[4096]{};
+    const auto expected = shape(kind);
+    for (size_t i = 0; i < expected.names; ++i)
+      memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
+    const auto* numbers = value.words + numeric_word;
+    object_handle handle{}, source_handle{}; object_stats stats{}; run_handle run{}; run_stats run_stats{}; int written{};
     if (kind == command_kind::load) {
-      if (!decode_path({source.data + value.words[3], size_t(value.words[4] - value.words[3])}, path, err) || !workspace.load(name, path, handle, err)) return failed();
+      if (!decode_path({source.data + value.words[path_begin_word], size_t(value.words[path_end_word] - value.words[path_begin_word])}, path, err) ||
+          !workspace.load(names[0], path, handle, err)) return failed();
       ++impl_->committed;
-      if (output) written = fprintf(output, "loaded %s handle=%u:%llu loads=%llu\n", name, handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.load_count());
+      if (output) written = fprintf(output, "loaded %s handle=%u:%llu loads=%llu\n", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.load_count());
     } else if (kind == command_kind::stats) {
-      if (!workspace.lookup(name, handle, err) || !workspace.inspect(handle, stats, err)) return failed();
+      if (!workspace.lookup(names[0], handle, err) || !workspace.inspect(handle, stats, err)) return failed();
       ++impl_->committed;
-      if (output) written = fprintf(output, "stats %s handle=%u:%llu nodes=%llu edges=%llu mutations=%llu workspace_owned_bytes=%llu load=%llu\n", name,
+      if (output) written = fprintf(output, "stats %s handle=%u:%llu nodes=%llu edges=%llu mutations=%llu workspace_owned_bytes=%llu load=%llu kind=%u reserved_bytes=%llu\n", names[0],
         handle.slot, (unsigned long long)handle.generation, (unsigned long long)stats.nodes, (unsigned long long)stats.edges,
-        (unsigned long long)stats.mutations, (unsigned long long)stats.owned_bytes, (unsigned long long)stats.load_number);
+        (unsigned long long)stats.mutations, (unsigned long long)stats.owned_bytes, (unsigned long long)stats.load_number,
+        unsigned(stats.kind), (unsigned long long)workspace.reserved_bytes());
+    } else if (kind == command_kind::sample) {
+      if (!workspace.lookup(names[1], source_handle, err) || !workspace.sample(names[0], source_handle, numbers[0], numbers[1], handle, err)) return failed();
+      ++impl_->committed;
+      if (output) written = fprintf(output, "sampled %s source=%s handle=%u:%llu seed=%llu id=%llu loads=%llu\n", names[0], names[1],
+        handle.slot, (unsigned long long)handle.generation, (unsigned long long)numbers[0], (unsigned long long)numbers[1],
+        (unsigned long long)workspace.load_count());
+    } else if (kind == command_kind::begin) {
+      if (!workspace.lookup(names[1], source_handle, err) ||
+          !workspace.begin_run(names[0], source_handle, numbers, 4, numbers[4], numbers[5], numbers[6], run, err)) return failed();
+      ++impl_->committed;
+      if (output) written = fprintf(output, "begun %s source=%s generation=%llu waves=%llu trials_per_anchor_wave=%llu seed=%llu reserved_bytes=%llu\n",
+        names[0], names[1], (unsigned long long)run.generation, (unsigned long long)numbers[4], (unsigned long long)numbers[5],
+        (unsigned long long)numbers[6], (unsigned long long)workspace.reserved_bytes());
+    } else if (kind == command_kind::advance) {
+      if (!workspace.lookup_run(names[0], run, err) || !workspace.advance(run, err)) return failed();
+      ++impl_->committed;
+      if (output) written = fprintf(output, "advanced %s generation=%llu\n", names[0], (unsigned long long)run.generation);
+    } else if (kind == command_kind::inspect) {
+      if (!workspace.lookup_run(names[0], run, err) || !workspace.inspect(run, run_stats, err)) return failed();
+      ++impl_->committed;
+      if (output) written = fprintf(output,
+        "inspect %s generation=%llu source_generation=%llu phase=%s planned_waves=%llu attempted_waves=%llu completed_waves=%llu planned_trials=%llu completed_trials=%llu queries=%llu accepted=%llu ties=%llu worse=%llu exhausted=%llu planned_publications=%llu requested_publications=%llu committed_publications=%llu last_wave_committed=%llu failed_jobs=%llu cancelled_jobs=%llu problem=%u problem_offset=%llu owned_bytes=%llu owned_peak_upper_bound_bytes=%llu reserved_bytes=%llu\n",
+        names[0], (unsigned long long)run.generation, (unsigned long long)run_stats.generation, phase_name(run_stats.phase),
+        (unsigned long long)run_stats.planned_waves, (unsigned long long)run_stats.attempted_waves, (unsigned long long)run_stats.completed_waves,
+        (unsigned long long)run_stats.planned_trials, (unsigned long long)run_stats.completed_trials, (unsigned long long)run_stats.query_count,
+        (unsigned long long)run_stats.accepted, (unsigned long long)run_stats.ties, (unsigned long long)run_stats.worse, (unsigned long long)run_stats.exhausted,
+        (unsigned long long)run_stats.planned_publications, (unsigned long long)run_stats.requested_publications, (unsigned long long)run_stats.committed_publications,
+        (unsigned long long)run_stats.last_wave_committed, (unsigned long long)run_stats.failed_jobs, (unsigned long long)run_stats.cancelled_jobs,
+        unsigned(run_stats.problem), (unsigned long long)run_stats.problem_offset, (unsigned long long)run_stats.owned_bytes,
+        (unsigned long long)run_stats.owned_peak_upper_bound_bytes, (unsigned long long)run_stats.reserved_bytes);
+    } else if (kind == command_kind::finish) {
+      if (!workspace.lookup_run(names[1], run, err) || !workspace.finish(names[0], run, handle, err)) return failed();
+      ++impl_->committed;
+      if (output) written = fprintf(output, "finished %s run=%s generation=%llu handle=%u:%llu\n", names[0], names[1],
+        (unsigned long long)run.generation, handle.slot, (unsigned long long)handle.generation);
     } else if (kind == command_kind::help) {
       ++impl_->committed;
-      if (output) written = fprintf(output, "load(NAME, \"PATH\"); stats(NAME); help; quit;\nNames are identifiers. Loads retain native DAGs; occupied names are rejected.\n");
+      if (output) written = fprintf(output,
+        "load(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
+        "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
+        "Names are identifiers; integers are unsigned decimal. WAVES=1..4, TRIALS=1..8.\n"
+        "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
+        "Finish finalizes a successful prefix; it is not save-and-continue. Occupied names are rejected.\n");
     } else { ++impl_->committed; impl_->quit = true; }
-    if (written < 0) { fail(err, errc::io, 0, "command output failed after committed operation"); return failed(); }
+    // Flush at the effect boundary: a buffered write error must report the
+    // already committed command, not silently surface after later effects.
+    if (output && (written < 0 || fflush(output))) {
+      fail(err, errc::io, 0, "command output failed after committed operation"); return failed();
+    }
   }
   result = {impl_->committed, impl_->quit}; return true;
 }

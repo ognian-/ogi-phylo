@@ -1,0 +1,281 @@
+#include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/anchored_retained_session.hpp>
+
+namespace ogi_phylo::larch3 {
+namespace {
+bool valid_name(const char* name) noexcept {
+  if (!name || !*name) return false;
+  const auto letter = [](unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; };
+  if (!letter(static_cast<unsigned char>(*name))) return false;
+  size_t size{};
+  for (; name[size]; ++size)
+    if (size >= 63 || (!letter(static_cast<unsigned char>(name[size])) && !(name[size] >= '0' && name[size] <= '9'))) return false;
+  return true;
+}
+bool add(uint64_t& value, uint64_t increment) noexcept {
+  return checked_add(value, increment, value);
+}
+bool run_reservation(const workspace_options& o, uint64_t& result) noexcept {
+  uint64_t slot{};
+  if (!checked_add(o.seed_bytes, o.working_bytes, slot) || !add(slot, o.score_bytes) ||
+      !checked_mul(slot, 4, result) || !add(result, o.controller_bytes) ||
+      !add(result, o.merge_bytes) || !add(result, o.output_bytes)) return false;
+  return true;
+}
+}
+
+struct workspace::run_owner {
+  memory_budget controller;
+  anchored_retained_session session;
+  char name[64]{};
+  object_handle source{};
+  uint64_t waves{}, trials{}, reservation{};
+  run_phase phase{run_phase::ready};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  explicit run_owner(uint64_t bytes) noexcept : controller{bytes} {}
+};
+
+workspace::workspace(memory_budget& memory, workspace_options options) noexcept : memory_{&memory}, options_{options} {}
+workspace::~workspace() { clear(); }
+void workspace::clear() noexcept {
+  // Stop/join execution and retire every borrower before its graph/budget.
+  if (run_) { run_->~run_owner(); memory_->deallocate(run_); run_ = nullptr; }
+  if (run_generation_ != __UINT64_MAX__) ++run_generation_;
+  for (auto& object : objects_) {
+    if (object.value) { object.value->~graph(); memory_->deallocate(object.value); object.value = nullptr; }
+    if (object.private_budget) {
+      object.private_budget->~memory_budget(); memory_->deallocate(object.private_budget); object.private_budget = nullptr;
+    }
+    object.name[0] = 0;
+    if (object.generation != __UINT64_MAX__) ++object.generation;
+  }
+}
+uint64_t workspace::object_count() const noexcept {
+  uint64_t count{}; for (const auto& object : objects_) if (object.value) ++count; return count;
+}
+bool workspace::graph_slot(const char* name, uint32_t& slot, error& err) const noexcept {
+  if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
+  if (run_ && !strcmp(run_->name, name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained search");
+  slot = 16;
+  for (uint32_t i = 0; i < 16; ++i) {
+    if (objects_[i].value && !strcmp(objects_[i].name, name))
+      return fail(err, errc::invalid_graph, 0, "object name is occupied; replacement is not supported");
+    if (!objects_[i].value && objects_[i].generation != __UINT64_MAX__ && slot == 16) slot = i;
+  }
+  return slot != 16 || fail(err, errc::resource_limit, 0, "workspace object limit (16) reached");
+}
+bool workspace::lookup(const char* name, object_handle& result, error& err) const noexcept {
+  if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
+  for (uint32_t i = 0; i < 16; ++i) if (objects_[i].value && !strcmp(objects_[i].name, name)) {
+    result = {i, objects_[i].generation, this}; return true;
+  }
+  return fail(err, errc::invalid_graph, 0, "unknown workspace object or wrong object kind");
+}
+const graph* workspace::graph_view(object_handle handle, error& err) const noexcept {
+  if (handle.owner != this || handle.slot >= 16 || !objects_[handle.slot].value || objects_[handle.slot].generation != handle.generation) {
+    fail(err, errc::invalid_graph, 0, "invalid, foreign or stale workspace graph handle"); return nullptr;
+  }
+  return objects_[handle.slot].value;
+}
+uint64_t workspace::reserved_bytes() const noexcept {
+  uint64_t result = memory_->limit();
+  for (const auto& object : objects_) if (object.private_budget && !add(result, object.private_budget->limit())) return __UINT64_MAX__;
+  if (run_ && !add(result, run_->reservation)) return __UINT64_MAX__;
+  return result;
+}
+bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const noexcept {
+  auto planned = reserved_bytes();
+  if (planned == __UINT64_MAX__) return fail(err, errc::overflow, 0, "workspace aggregate reservation overflow");
+  if (replacing_run && run_) planned -= run_->reservation;
+  if (!add(planned, extra)) return fail(err, errc::overflow, 0, "workspace aggregate reservation overflow");
+  return planned <= options_.aggregate_bytes || fail(err, errc::resource_limit, 0, "workspace aggregate reserved limits exceed cap");
+}
+uint64_t workspace::owned_bytes() const noexcept {
+  uint64_t result = memory_->current();
+  for (const auto& object : objects_) if (object.private_budget && !add(result, object.private_budget->current())) return __UINT64_MAX__;
+  if (run_) {
+    const auto m = run_->session.metrics(); const auto* source = run_->session.source();
+    // The session includes its borrowed source budget. It has already been
+    // counted above, even when that budget also owns other workspace graphs.
+    const auto source_current = source && source->memory ? source->memory->current() : 0;
+    if (m.owned_live_bytes < source_current || !add(result, m.owned_live_bytes - source_current)) return __UINT64_MAX__;
+  }
+  return result;
+}
+bool workspace::load(const char* name, const char* path, object_handle& result, error& err) noexcept {
+  uint32_t slot{}; if (!graph_slot(name, slot, err) || !admission(0, false, err)) return false;
+  if (!path || !*path || !strcmp(path, "-")) return fail(err, errc::malformed, 0, "load requires a nonempty file path (stdin belongs to the REPL)");
+  if (options_.workers < 1 || options_.workers > 64) return fail(err, errc::resource_limit, 0, "invalid loader worker count");
+  if (loads_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "workspace load counter exhausted");
+  input_source input;
+  if (!input.open(path, options_.input, *memory_, err)) return false;
+  auto* allocation = memory_->allocate(sizeof(graph), err); if (!allocation) return false;
+  auto* value = ::new (allocation) graph{};
+  load_options options{.memory=memory_, .storage=options_.storage, .workers=options_.workers,
+                       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+  if (!load_native(input.view(), options, *value, err) || !finalize_graph(*value, options, err)) {
+    value->~graph(); memory_->deallocate(value); return false;
+  }
+  auto& object = objects_[slot];
+  memcpy(object.name, name, strlen(name) + 1); object.value = value; object.load_number = ++loads_;
+  object.kind = object_kind::loaded_dag;
+  result = {slot, object.generation, this}; return true;
+}
+bool workspace::inspect(object_handle handle, object_stats& result, error& err) noexcept {
+  const auto* value = graph_view(handle, err); if (!value) return false;
+  if (inspections_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "workspace inspection counter exhausted");
+  const auto& object = objects_[handle.slot];
+  result = {handle, value->nodes.size(), value->edges.size(), value->mutations.size(), owned_bytes(), object.load_number, object.kind};
+  ++inspections_; return true;
+}
+bool workspace::sample(const char* name, object_handle source_handle, uint64_t seed, uint64_t logical_id,
+                       object_handle& result, error& err) noexcept {
+  uint32_t slot{}; if (!graph_slot(name, slot, err) || !admission(0, false, err)) return false;
+  const auto* source = graph_view(source_handle, err); if (!source) return false;
+  load_options options{.memory=memory_, .storage=options_.storage, .workers=options_.workers,
+                       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+  tree_sampler sampler{};
+  if (!sampler.initialize(*source, options, err)) return false;
+  auto* allocation = memory_->allocate(sizeof(graph), err); if (!allocation) return false;
+  auto* value = ::new (allocation) graph{}; sampling_metrics observed{};
+  if (!sampler.sample(seed, logical_id, *value, options, observed, err) || !sampler.verify(*value, options, err)) {
+    value->~graph(); memory_->deallocate(value); return false;
+  }
+  auto& object = objects_[slot]; memcpy(object.name, name, strlen(name) + 1);
+  object.value = value; object.kind = object_kind::sampled_tree; object.load_number = 0;
+  result = {slot, object.generation, this}; return true;
+}
+bool workspace::valid_run(run_handle handle, error& err) const noexcept {
+  return (handle.owner == this && run_ && handle.generation == run_generation_) ||
+    fail(err, errc::invalid_graph, 0, "invalid, foreign or stale retained-search handle");
+}
+bool workspace::lookup_run(const char* name, run_handle& result, error& err) const noexcept {
+  if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid search name (identifier, at most 63 bytes)");
+  if (!run_ || strcmp(name, run_->name)) return fail(err, errc::invalid_graph, 0, "unknown retained search or wrong object kind");
+  result = {run_generation_, this}; return true;
+}
+const anchored_retained_session* workspace::search_view(run_handle handle, error& err) const noexcept {
+  return valid_run(handle, err) ? &run_->session : nullptr;
+}
+bool workspace::begin_run(const char* name, object_handle source_handle, const uint64_t* roots, size_t root_count,
+                          uint64_t waves, uint64_t trials, uint64_t seed, run_handle& result, error& err) noexcept {
+  if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid search name (identifier, at most 63 bytes)");
+  if (run_ && run_->phase != run_phase::finalized) return fail(err, errc::invalid_graph, 0, "active or failed search cannot be replaced; cleanup required");
+  for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
+    return fail(err, errc::invalid_graph, 0, "search name is occupied by a graph");
+  const auto* source = graph_view(source_handle, err); if (!source) return false;
+  if (objects_[source_handle.slot].kind != object_kind::sampled_tree)
+    return fail(err, errc::invalid_graph, 0, "begin requires an independently owned eligible sampled tree; sample first");
+  if (root_count != 4 || !roots || !waves || waves > 4 || !trials || trials > 8 ||
+      (options_.workers != 1 && options_.workers != 4) || !options_.controller_bytes ||
+      !options_.seed_bytes || !options_.working_bytes || !options_.score_bytes || !options_.merge_bytes || !options_.output_bytes ||
+      !options_.max_search_nodes || !options_.max_search_leaves || !options_.attempts || !options_.tile_sites ||
+      !options_.max_active_sites || !options_.max_node_site_work)
+    return fail(err, errc::resource_limit, 0, "invalid bounded search plan (four roots, waves1..4, trials1..8, workers1|4, positive limits)");
+  uint64_t root_values[4]{};
+  for (size_t i = 0; i < 4; ++i) {
+    root_values[i] = roots[i];
+    if (root_values[i] >= source->nodes.size() || root_values[i] == source->root)
+      return fail(err, errc::invalid_graph, i, "search root must be a non-UA sampled-runtime node index");
+  }
+  if (run_generation_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "retained-search generation exhausted");
+  uint64_t reservation{};
+  if (!run_reservation(options_, reservation)) return fail(err, errc::overflow, 0, "retained-search quota overflow");
+  if (!admission(reservation, true, err)) return false;
+  // Valid replacement retires finalized state before acquiring new private
+  // owners; staging two complete searches would violate the reservation.
+  if (run_) { run_->~run_owner(); memory_->deallocate(run_); run_ = nullptr; ++run_generation_; }
+  auto* allocation = memory_->allocate(sizeof(run_owner), err); if (!allocation) return false;
+  auto* candidate = ::new (allocation) run_owner{options_.controller_bytes};
+  candidate->source = source_handle; candidate->waves = waves; candidate->trials = trials; candidate->reservation = reservation;
+  memcpy(candidate->name, name, strlen(name) + 1);
+  anchored_retained_session_options options{};
+  options.graphs = {.memory=&candidate->controller, .storage=options_.storage, .workers=options_.workers,
+                    .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+  options.algorithm.tile_sites = options_.tile_sites;
+  options.algorithm.max_active_sites = options_.max_active_sites;
+  options.algorithm.max_node_site_work = options_.max_node_site_work;
+  options.batch = {.memory=&candidate->controller, .workers=options_.workers, .aggregate_owned_bytes=options_.aggregate_bytes,
+                   .cancellation=options_.cancellation};
+  options.roots = root_values; options.root_count = root_count; options.waves = waves; options.width = 4; options.groups = 1;
+  options.generation = source_handle.generation;
+  options.operation = {.trials=trials, .seed=seed, .attempts=options_.attempts};
+  options.max_nodes = options_.max_search_nodes; options.max_leaves = options_.max_search_leaves;
+  options.seed_bytes = options_.seed_bytes; options.working_bytes = options_.working_bytes;
+  options.score_bytes = options_.score_bytes; options.merge_bytes = options_.merge_bytes;
+  options.publication_stride = 1;
+  if (!candidate->session.initialize(*source, options, err)) {
+    candidate->~run_owner(); memory_->deallocate(candidate); return false;
+  }
+  run_ = candidate; result = {run_generation_, this}; return true;
+}
+bool workspace::advance(run_handle handle, error& err) noexcept {
+  if (!valid_run(handle, err)) return false;
+  if (run_->phase == run_phase::failed || run_->phase == run_phase::finalized || run_->phase == run_phase::exhausted)
+    return fail(err, errc::invalid_graph, 0, "retained search is failed, finalized or all planned waves already ran");
+  const auto before = run_->session.metrics();
+  if (!run_->session.run_wave(err)) {
+    const auto after = run_->session.metrics();
+    // Invalid phase/admission preflight must preserve state/views. An accepted
+    // failure is terminal and can have a diagnostic committed merge prefix.
+    if (run_->session.terminal() || after.attempted_waves != before.attempted_waves) {
+      run_->phase = run_phase::failed; run_->problem = err.code; run_->problem_offset = err.offset;
+    }
+    return false;
+  }
+  const auto after = run_->session.metrics();
+  run_->phase = after.completed_waves == run_->waves ? run_phase::exhausted : run_phase::active;
+  return true;
+}
+bool workspace::inspect(run_handle handle, run_stats& result, error& err) const noexcept {
+  if (!valid_run(handle, err)) return false;
+  const auto& owner = *run_; const auto m = owner.session.metrics();
+  run_stats observed{};
+  observed.handle = handle; observed.source = owner.source; observed.phase = owner.phase;
+  observed.planned_waves = owner.waves; observed.planned_trials = owner.waves * owner.trials * 4;
+  observed.attempted_waves = m.attempted_waves; observed.completed_waves = m.completed_waves;
+  observed.completed_trials = m.completed_trials; observed.query_count = m.query_count; observed.accepted = m.accepted;
+  observed.ties = m.ties; observed.worse = m.worse; observed.exhausted = m.exhausted;
+  observed.planned_publications = m.planned_publications; observed.requested_publications = m.requested_publications;
+  observed.committed_publications = m.committed; observed.generation = m.generation;
+  observed.owned_bytes = owned_bytes(); observed.reserved_bytes = reserved_bytes();
+  observed.failed_jobs = m.failed; observed.cancelled_jobs = m.cancelled;
+  observed.problem = owner.problem; observed.problem_offset = owner.problem_offset;
+  uint64_t peaks = memory_->peak();
+  for (const auto& object : objects_) if (object.private_budget && !add(peaks, object.private_budget->peak())) peaks = __UINT64_MAX__;
+  const auto* source = owner.session.source(); const auto source_peak = source && source->memory ? source->memory->peak() : 0;
+  if (m.owned_peak_upper_bound_bytes < source_peak || !add(peaks, m.owned_peak_upper_bound_bytes - source_peak)) peaks = __UINT64_MAX__;
+  observed.owned_peak_upper_bound_bytes = peaks;
+  size_t count{}; const auto* journal = owner.session.wave_journal(count);
+  if (count) observed.last_wave_committed = journal[count - 1].committed;
+  result = observed; return true;
+}
+bool workspace::finish(const char* name, run_handle handle, object_handle& result, error& err) noexcept {
+  if (!valid_run(handle, err)) return false;
+  uint32_t slot{}; if (!graph_slot(name, slot, err)) return false;
+  const auto m = run_->session.metrics();
+  if (run_->phase == run_phase::failed || run_->phase == run_phase::finalized || !m.completed_waves ||
+      m.completed_waves != m.attempted_waves)
+    return fail(err, errc::invalid_graph, 0, "finish requires a nonfailed completed wave prefix and finalizes it only once");
+  if (!admission(0, false, err)) return false;
+  auto* budget_allocation = memory_->allocate(sizeof(memory_budget), err); if (!budget_allocation) return false;
+  auto* output_memory = ::new (budget_allocation) memory_budget{options_.output_bytes};
+  auto* graph_allocation = memory_->allocate(sizeof(graph), err);
+  if (!graph_allocation) { output_memory->~memory_budget(); memory_->deallocate(output_memory); return false; }
+  auto* value = ::new (graph_allocation) graph{};
+  load_options options{.memory=output_memory, .storage=options_.storage, .workers=options_.workers,
+                       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+  if (!run_->session.snapshot_merged(*value, options, err)) {
+    value->~graph(); memory_->deallocate(value); output_memory->~memory_budget(); memory_->deallocate(output_memory);
+    if (run_->session.terminal()) { run_->phase = run_phase::failed; run_->problem = err.code; run_->problem_offset = err.offset; }
+    return false;
+  }
+  auto& object = objects_[slot]; memcpy(object.name, name, strlen(name) + 1);
+  object.value = value; object.private_budget = output_memory; object.kind = object_kind::merged_result; object.load_number = 0;
+  run_->reservation -= options_.output_bytes; run_->phase = run_phase::finalized;
+  result = {slot, object.generation, this}; return true;
+}
+
+}  // namespace ogi_phylo::larch3
