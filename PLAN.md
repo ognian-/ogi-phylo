@@ -15,7 +15,71 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign46 complete
+## Current campaign: coordinated Campaign47 planned
+
+Run5/10 planned; completed4 in the shared ledger. Clean app `66fd163`, shared
+`40e4644`, C `12bfa26`, libogi `f0d0d5d`. C46's meaningful bulk gain and small
+residual source helper support returning to useful workflow language work,
+not another automatic fine-grained optimizer variant/default change.
+Review/commit before edits; C15 multiple inputs advances the other real consumer.
+
+### Campaign47: checked numeric command expressions
+
+- [ ] Unsigned decimal literals, binary `+ - *`, parentheses; multiplication
+      precedence, left-associative +/-, check EVERY u64 intermediate. Literal
+      range errors point at literal, operation overflow/underflow at operator,
+      existing COUNT/TRIALS/START-range/domain errors at the whole argument.
+      No wrap/algebraic rescue/unary/names/variables/division/calls/new verbs/MIR.
+- [ ] Per existing live command grammarlet, syntax finds top-level arguments
+      (max existing9), validates names/path/expression structure and emits source-
+      derived syntax facts. Separate semantic rule reads those dependencies,
+      folds numbers and applies old domain checks, no workspace effects during
+      refinement. Preserve18verbs/tworules/16wordfacts; one checked-u32 begin/end
+      raw-token pair packs into each EXISTING numeric word, then semantic value
+      replaces it. SPR words11..13/name order, variadic fitch/merge and seven
+      numeric begin args all fit. No AST owner/persistent pointers/context facts/
+      new command buffer/global token cap; local cursor/ranges only. Numeric
+      expression limit32 meaningful tokens/parenthesis depth8; preserve source/
+      command/memory limits and current malformed diagnostic classification for
+      consumer limit errors. Skip newlines but preserve exact raw indices/spans.
+- [ ] Preserve NeedInput for incomplete nested source, append only before
+      consumption, begin as NEW submission (not editing executed effects).
+      Test changed expression invalidation with unrelated region reuse, source
+      ownership/noop/P1P4, zero workspace side effects, consumed success/failure,
+      output-error committed prefixes and name/source ABA/replay guarantees.
+      Independent literal/manual values pin precedence/grouping/MAX/zero,
+      intermediate overflow/underflow, exact nominal token/depth caps and next
+      valid-overcap expression, bad operators/separators/names, all numeric
+      positions incl seven-argument numeric begin and mixed-name SPR. Extend
+      genuine TWO-round tiny choice-rich arithmetic/literal/direct feedback,
+      comparing full outputs and RNG, source-drop and quota cleanup.
+- [ ] Extend SAME `larch3_sample_batch` native/host/checker with explicit
+      `--numeric-arguments literals|expressions`, default literal contracts intact.
+      Expression-only schema/mode/actual-command observations bind
+      `sample_batch(out,source,2000-21,3*4,2+2);` to seed1979/start12/count4 and
+      IDs12..15, four owned outputs, existing response/full live/direct reference/
+      source history/lifecycle/consumed replay/source drop/stale-handle/cleanup
+      proofs. Keep old job/lifecycle columns and fixed bounded recipe; no new
+      program or generic evidence framework. Independent synthetic host
+      negatives must reject wrong mode/schema/actual command/parameters/IDs/
+      source/lifecycle/work and retain old literal cases.
+- [ ] First finite four canonical real10k children chain/CDRA×P1/P4, one resident
+      load plus separate direct-reference import, existing128MiB private outputs/
+      32MiB controller/512MiB main/16MiB frontend/2GiB resident aggregate and old
+      direct-proof budgets,300s/256GiB, fresh external paths. Real input TREE
+      honestly has0choices; tiny DAG proves RNG, no large diversity claim. No
+      initial serial sample/history/SPR/Fitch/20B/warmup/PB/state export or speed
+      gate. Track source/build/input/actual expression/memory/copy/lifetime facts;
+      max-child RSS, limits, owner-peak sums and VA remain distinct.
+- [ ] Root max4 global jobs/no same-build overlap, isolated private command-TU
+      cost/restoration (not unchanged Fitch/core replay), full Release/relevant
+      focused Debug/ASan/UBSan/TSan and actual CLI, independent non-author source/
+      tests/driver/checker/packet/docs reviews. Companion C15 five profiles/costs.
+      Findings/next recommendation/scoped clean-drained commits/count5 ONCE,
+      immediately ordinal6 under SAME ACTIVE umbrella. No production/host/full-C/
+      biology/allocator win or new language framework requirements.
+
+## Previous completed campaign: coordinated Campaign46 complete
 
 Run4/10 complete at `aaed02c`; the shared ledger owns counting. Independent non-author native/
 adapter/test/paired-trio source reviews and initial9 checks pass. Full Release
