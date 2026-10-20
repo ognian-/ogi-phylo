@@ -6,6 +6,7 @@
 namespace ogi_phylo {
 
 enum class fitch_genome_access { point, stream };
+enum class fitch_emission { two_pass, transition_journal };
 
 // Concrete unit-cost A/C/G/T, with the existing reference projection. UA is
 // fixed to reference by default, or the explicit initialization boundary;
@@ -16,12 +17,18 @@ struct fitch_options {
   // small inputs are valid. The site/work caps may be zero for zero-site input.
   uint64_t tile_sites{16};
   uint64_t max_active_sites{1000000};
-  // One-pass N * active_sites admission bound, NOT actual two-pass work.
+  // One-pass N * active_sites admission bound, NOT total query work.
   uint64_t max_node_site_work{1000000000};
   // Concrete source-leaf and verified-candidate projection, not reduced
   // validation. Default point preserves existing callers and allocations.
   // Stream uses caller-private monotone sparse cursors, reset for each pass.
   fitch_genome_access genome_access{fitch_genome_access::point};
+  // Two-pass is the allocation/work-compatible control. Journal reserves ONCE
+  // min(actual source endpoint score INCLUDING UA, max_journal_entries), uses
+  // one DP pass and stable per-edge scatter, with no implicit fallback/growth.
+  // This cap is generation-only; verification never journals or applies it.
+  fitch_emission emission{fitch_emission::two_pass};
+  uint64_t max_journal_entries{1000000};
 };
 struct fitch_projection_metrics {
   // Logical projected cells in either policy; actual point calls exclude UA
@@ -32,9 +39,15 @@ struct fitch_projection_metrics {
   uint64_t cursor_record_bytes{}, cursor_capacity{}, cursor_workspace_bytes{};
   genome_work genome{};
 };
+struct fitch_journal_metrics {
+  // Configured limit and ACTUAL allocated record capacity/payload; headers are
+  // in budget peaks. Record size remains observable for zero-cap journals.
+  // All fields are zero in two-pass mode. Entries/scatters retain failed work.
+  uint64_t limit{}, capacity{}, record_bytes{}, workspace_bytes{}, entries{}, scattered_records{};
+};
 struct fitch_metrics {
   uint64_t nodes{}, edges{}, leaves{}, active_sites{};
-  // Actual work over TWO DP passes, including partial work on failure.
+  // Actual work over two control passes or ONE journal pass, including failure.
   uint64_t tiles{}, dp_passes{}, node_site_cells{}, edge_site_cells{}, leaf_lookups{};
   uint64_t source_score{}, source_ua_score{}, score{}, ua_score{}, mutations{}, alleles{};
   // Maximum simultaneous explicit scratch payload; headers and other
@@ -42,9 +55,10 @@ struct fitch_metrics {
   uint64_t workspace_bytes{}, payload_copied_bytes{};
   genome_work genome{};
   uint64_t discovery_ns{}, count_ns{}, emit_ns{}, finalize_ns{}, total_ns{};
-  // Both count and emit passes; logical leaf_lookups above stays unchanged.
+  // Both control passes or the single journal pass; logical projected cells.
   // Private projection work is also included ONCE in genome, even on failure.
   fitch_projection_metrics leaf_projection{};
+  fitch_journal_metrics journal{};
 };
 struct fitch_validation_metrics {
   uint64_t nodes{}, edges{}, leaves{}, active_sites{}, score{}, ua_score{};

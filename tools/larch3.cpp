@@ -35,6 +35,8 @@ void usage(FILE* out) {
     "  --max-active-sites N Fitch active-site bound\n"
     "  --max-node-site-work N Fitch work bound\n"
     "  --fitch-genome-access point|stream  assigned-tree projection/verification (default point)\n"
+    "  --fitch-emission two-pass|journal  assigned-tree emission (default two-pass)\n"
+    "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"
     "  spr(PREFIX,SEED,START,TRIALS,TREE0[,TREE1[,TREE2[,TREE3]]]);\n"
@@ -86,6 +88,14 @@ int main(int argc, char** argv) {
       if (!strcmp(value, "point")) options.genome_access = fitch_genome_access::point;
       else if (!strcmp(value, "stream")) options.genome_access = fitch_genome_access::stream;
       else { usage(stderr); return 2; }
+    } else if (!strcmp(key, "--fitch-emission")) {
+      if (!strcmp(value, "two-pass")) options.emission = fitch_emission::two_pass;
+      else if (!strcmp(value, "journal")) options.emission = fitch_emission::transition_journal;
+      else { usage(stderr); return 2; }
+    } else if (!strcmp(key, "--max-fitch-journal-entries")) {
+      // Unlike resource LIMIT flags below, this generation-only cap admits 0.
+      if (!number(value, numeric)) { usage(stderr); return 2; }
+      options.max_journal_entries = numeric;
     } else {
       if (!number(value, numeric) || !numeric) { usage(stderr); return 2; }
       if (!strcmp(key, "--memory-bytes")) memory_bytes = numeric;

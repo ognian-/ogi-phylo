@@ -220,6 +220,10 @@ struct workspace_options {
   // Assigned-tree projection/verification policy; direct working-tree scores
   // retain their separate leaf_access policy. Point preserves existing callers.
   fitch_genome_access genome_access{fitch_genome_access::point};
+  // Assignment emission is independent of genome access. The journal cap is
+  // generation-only and may be zero; retained direct scores use no journal.
+  fitch_emission emission{fitch_emission::two_pass};
+  uint64_t max_journal_entries{1000000};
 };
 class workspace {
   struct entry {

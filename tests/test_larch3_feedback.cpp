@@ -127,11 +127,19 @@ void projection(const fitch_projection_metrics& m,fitch_genome_access access,uin
   else{CHECK(!m.point_lookups&&m.cursor_initializations==passes*capacity&&m.cursor_advances==m.cursor_entries+m.cursor_initializations&&
       m.cursor_record_bytes>0&&m.cursor_capacity==capacity&&m.cursor_workspace_bytes==capacity*m.cursor_record_bytes);}
 }
-void policy_metrics(const fitch_metrics& assignment,const fitch_validation_metrics& validation,fitch_genome_access access){
-  CHECK(assignment.dp_passes==2&&assignment.active_sites>0&&assignment.leaf_lookups==2*assignment.leaves*assignment.active_sites);
-  projection(assignment.leaf_projection,access,assignment.leaves,2,assignment.active_sites);
+void policy_metrics(const fitch_metrics& assignment,const fitch_validation_metrics& validation,fitch_genome_access access,
+                    fitch_emission emission,uint64_t cap){
+  const uint64_t passes=emission==fitch_emission::two_pass?2:1;
+  CHECK(assignment.dp_passes==passes&&assignment.active_sites>0&&assignment.leaf_lookups==passes*assignment.leaves*assignment.active_sites);
+  CHECK(assignment.node_site_cells==passes*assignment.nodes*assignment.active_sites&&assignment.edge_site_cells==passes*assignment.edges*assignment.active_sites);
+  projection(assignment.leaf_projection,access,assignment.leaves,passes,assignment.active_sites);
   projection(validation.leaf_projection,access,validation.leaves,1,validation.active_sites);
   projection(validation.candidate_projection,access,validation.nodes,1,validation.active_sites);
+  const auto& journal=assignment.journal;
+  if(emission==fitch_emission::two_pass)CHECK(!journal.limit&&!journal.capacity&&!journal.record_bytes&&!journal.workspace_bytes&&!journal.entries&&!journal.scattered_records);
+  else{uint64_t bytes{};CHECK(journal.limit==cap&&journal.capacity==(assignment.source_score<cap?assignment.source_score:cap)&&journal.record_bytes>0&&
+      checked_mul(journal.capacity,journal.record_bytes,bytes)&&journal.workspace_bytes==bytes&&assignment.workspace_bytes>=bytes&&
+      journal.entries==assignment.score&&journal.scattered_records==assignment.score);}
 }
 
 bool serial_sample(const graph& source,const graph& actual,const larch3::workspace_options& o,uint64_t id,error& err){
@@ -180,8 +188,9 @@ bool replay(larch3::command_frontend& frontend,larch3::workspace& w,memory_budge
   return okay&&closed&&same_charge(before,observe(main))&&w.reserved_bytes()==reserved&&w.owned_bytes()==owned&&w.object_count()==objects;
 }
 
-void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access){
-  memory_budget memory{uint64_t{64}<<20},typed_memory{uint64_t{64}<<20},typed_parse{uint64_t{16}<<20};auto o=larch3_test::options(backing,workers);o.genome_access=access;error err{};
+void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access,fitch_emission emission){
+  memory_budget memory{uint64_t{64}<<20},typed_memory{uint64_t{64}<<20},typed_parse{uint64_t{16}<<20};auto o=larch3_test::options(backing,workers);
+  o.genome_access=access;o.emission=emission;error err{};
   {
     larch3::workspace w{memory,o},typed{typed_memory,o};larch3::object_handle dag{},typed_dag{};
     larch3::command_frontend first_round{typed_parse},second_round{typed_parse},typed_operations{typed_parse};char script[512]{};
@@ -219,7 +228,7 @@ void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_ge
           job.search_status==sampling_job_status::succeeded&&job.publication_status==sampling_job_status::succeeded&&job.accepted+job.ties+job.worse==1);
         if(!round)CHECK(job.initial.score==7&&job.initial.ua_score==1); // Independent 3-site dense optimum, not stored19.
         CHECK(serial_spr(*input,*output,search.jobs[i],o,err)&&search.jobs[i].working_budget.current_bytes==0&&search.jobs[i].output_budget.current_bytes==output->memory->current());
-        policy_metrics(search.jobs[i].reassignment,search.jobs[i].validation,access);}
+        policy_metrics(search.jobs[i].reassignment,search.jobs[i].validation,access,emission,o.max_journal_entries);}
       const larch3::object_handle input_handles[4]{dag,assigned[0],assigned[1],assigned[2]};larch3::resident_merge_report merge{};
       REQUIRE(w.merge_graphs(next_name,input_handles,4,next,merge,err));CHECK(merge.published==1&&merge.added==4&&merge.merge.graphs_added==4&&merge.merger.current_bytes==0&&merge.validated);
       const graph* inputs[4]{source,w.graph_view(assigned[0],err),w.graph_view(assigned[1],err),w.graph_view(assigned[2],err)};
@@ -279,17 +288,17 @@ void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_ge
     w.clear();typed.clear();CHECK(memory.current()==0&&typed_memory.current()==0&&w.reserved_bytes()==memory.limit()&&typed.reserved_bytes()==typed_memory.limit());
   }
   CHECK(memory.current()==0&&typed_memory.current()==0&&typed_parse.current()==0);
-  printf("resident_feedback storage=%s workers=%u access=%s rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1\n",
-    backing==storage_backend::chain?"chain":"cdra",workers,access==fitch_genome_access::point?"point":"stream");
+  printf("resident_feedback storage=%s workers=%u access=%s emission=%s rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1\n",
+    backing==storage_backend::chain?"chain":"cdra",workers,access==fitch_genome_access::point?"point":"stream",emission==fitch_emission::two_pass?"two-pass":"journal");
 }
 
-void propagation(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access){
-  memory_budget memory{uint64_t{64}<<20};auto o=larch3_test::options(backing,workers);o.genome_access=access;error err{};
+void propagation(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access,fitch_emission emission){
+  memory_budget memory{uint64_t{64}<<20};auto o=larch3_test::options(backing,workers);o.genome_access=access;o.emission=emission;error err{};
   {
     larch3::workspace w{memory,o};larch3::object_handle dag{},tree{},out[4]{};
     REQUIRE(w.load("dag",path,dag,err)&&w.sample("tree",dag,1979,12,tree,err));const auto* source=w.graph_view(tree,err);REQUIRE(source);
     larch3::resident_fitch_request request{tree,"assigned"};larch3::resident_fitch_report report{};
-    REQUIRE(w.fitch_trees(&request,1,out,report,err));policy_metrics(report.jobs[0].reassignment,report.jobs[0].validation,access);
+    REQUIRE(w.fitch_trees(&request,1,out,report,err));policy_metrics(report.jobs[0].reassignment,report.jobs[0].validation,access,emission,o.max_journal_entries);
     REQUIRE(w.graph_view(out[0],err));CHECK(larch3_test::exact_assignment(*source,*w.graph_view(out[0],err)));
     {memory_budget query{o.output_bytes},prepare{o.controller_bytes};tree_fitch owner{};graph expected{};fitch_metrics m{};
       REQUIRE(owner.initialize(*source,frozen_options(prepare,*source,o),err)&&owner.reassign(expected,load_options_for(query,o),point_algorithm(o),m,err));
@@ -297,7 +306,7 @@ void propagation(const char* path,storage_backend backing,uint32_t workers,fitch
     // This diagnostic run is OUTSIDE the bounded feedback inventory (8 slots).
     larch3::run_handle run{};REQUIRE(w.begin_run("run",tree,larch3_test::roots,4,1,1,2718,run,err)&&w.advance(run,err));
     const auto* session=w.search_view(run,err);REQUIRE(session);size_t n{};const auto* records=session->job_journal(n);REQUIRE(records&&n==4);
-    for(unsigned i=0;i<4;++i){policy_metrics(records[i].reassignment,records[i].validation,access);REQUIRE(session->projection(i)&&session->output(i));
+    for(unsigned i=0;i<4;++i){policy_metrics(records[i].reassignment,records[i].validation,access,emission,o.max_journal_entries);REQUIRE(session->projection(i)&&session->output(i));
       CHECK(larch3_test::exact_assignment(*session->projection(i),*session->output(i)));}
     larch3::object_handle saved{};REQUIRE(w.finish("saved",run,saved,err));larch3::run_stats finished{};REQUIRE(w.inspect(run,finished,err));CHECK(finished.phase==larch3::run_phase::finalized);
     const auto* frozen_session=w.search_view(run,err);const auto before=observe(memory);const auto reserved=w.reserved_bytes(),owned=w.owned_bytes();
@@ -309,8 +318,9 @@ void propagation(const char* path,storage_backend backing,uint32_t workers,fitch
   }
 }
 
-void invalid_policy(const char* path,storage_backend backing,uint32_t workers){
-  memory_budget memory{uint64_t{64}<<20};auto o=larch3_test::options(backing,workers);o.genome_access=static_cast<fitch_genome_access>(99);error err{};
+void invalid_policy(const char* path,storage_backend backing,uint32_t workers,bool emission=false){
+  memory_budget memory{uint64_t{64}<<20};auto o=larch3_test::options(backing,workers);
+  if(emission)o.emission=static_cast<fitch_emission>(99);else o.genome_access=static_cast<fitch_genome_access>(99);error err{};
   {
     larch3::workspace w{memory,o};larch3::object_handle dag{},tree{};
     REQUIRE(w.load("dag",path,dag,err)&&w.sample("tree",dag,1979,12,tree,err));const auto* source=w.graph_view(tree,err);REQUIRE(source);
@@ -328,6 +338,71 @@ void invalid_policy(const char* path,storage_backend backing,uint32_t workers){
   // invalid admissions; propagation() separately proves finalized replacement
   // rejection. Source review checks the enum guard precedes run destruction.
 }
+
+void cap_failures(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access){
+  memory_budget memory{uint64_t{64}<<20},control_memory{uint64_t{64}<<20},parse_memory{uint64_t{16}<<20};
+  auto o=larch3_test::options(backing,workers);o.genome_access=access;o.emission=fitch_emission::transition_journal;o.max_journal_entries=0;
+  auto two_pass=o;two_pass.emission=fitch_emission::two_pass;error err{};
+  {
+    larch3::workspace w{memory,o},control{control_memory,two_pass};larch3::object_handle dag{},tree{},control_dag{},control_tree{};
+    REQUIRE(w.load("dag",path,dag,err)&&w.sample("tree",dag,1979,12,tree,err)&&
+      control.load("dag",path,control_dag,err)&&control.sample("tree",control_dag,1979,12,control_tree,err));
+    const auto* source=w.graph_view(tree,err);const auto* expected=control.graph_view(control_tree,err);REQUIRE(source&&expected);
+    const auto source_stamp=stamp(*source);CHECK(larch3_test::same_graph(*source,*expected));
+    const auto current=memory.current(),owned=w.owned_bytes(),reserved=w.reserved_bytes(),count=w.object_count();
+    larch3::object_handle outputs[4]{};sentinel(outputs);const larch3::resident_fitch_request requests[]{{tree,"bad0"},{tree,"bad1"}};
+    larch3::resident_fitch_report fitch{};CHECK(!w.fitch_trees(requests,2,outputs,fitch,err)&&err.code==errc::resource_limit&&untouched(outputs));
+    CHECK(fitch.published==0&&fitch.batch.failed==2&&!fitch.batch.succeeded&&!fitch.controller.current_bytes);
+    for(unsigned i=0;i<2;++i)CHECK(fitch.jobs[i].status==fitch_job_status::failed&&!fitch.jobs[i].output.current_bytes&&
+      fitch.jobs[i].reassignment.dp_passes==1&&fitch.jobs[i].reassignment.journal.limit==0&&fitch.jobs[i].reassignment.journal.entries==0&&
+      fitch.jobs[i].reassignment.journal.scattered_records==0&&fitch.jobs[i].reassignment.journal.record_bytes>0);
+    CHECK(memory.current()==current&&w.owned_bytes()==owned&&w.reserved_bytes()==reserved&&w.object_count()==count&&unchanged(source_stamp,*source));
+    const larch3::object_handle sources[]{tree,tree};larch3::resident_spr_report spr{};
+    CHECK(!w.spr_trees("bad_spr",sources,2,2718,12,1,outputs,spr,err)&&err.code==errc::resource_limit&&untouched(outputs));
+    CHECK(!spr.published&&spr.search.succeeded==2&&spr.publication.failed==2&&!spr.publication.succeeded&&!spr.controller.current_bytes);
+    for(unsigned i=0;i<2;++i)CHECK(spr.jobs[i].search_status==sampling_job_status::succeeded&&spr.jobs[i].publication_status==sampling_job_status::failed&&
+      !spr.jobs[i].working_budget.current_bytes&&!spr.jobs[i].output_budget.current_bytes&&spr.jobs[i].reassignment.dp_passes==1&&
+      spr.jobs[i].reassignment.journal.limit==0&&!spr.jobs[i].reassignment.journal.entries&&!spr.jobs[i].reassignment.journal.scattered_records);
+    CHECK(memory.current()==current&&w.owned_bytes()==owned&&w.reserved_bytes()==reserved&&w.object_count()==count&&
+      unchanged(source_stamp,*source)&&larch3_test::same_graph(*source,*expected));
+    // Cap0 is a valid execution limit, not a rejected option. A ready retained
+    // session starts normally, fails during real assignment, remains observable
+    // and can release every run owner without destroying its source.
+    larch3::run_handle run{};REQUIRE(w.begin_run("limited",tree,larch3_test::roots,4,1,1,2718,run,err));
+    CHECK(!w.advance(run,err)&&err.code==errc::resource_limit);larch3::run_stats state{};REQUIRE(w.inspect(run,state,err));CHECK(state.phase==larch3::run_phase::failed);
+    const auto* session=w.search_view(run,err);REQUIRE(session);size_t n{};const auto* records=session->job_journal(n);REQUIRE(records&&n==4);uint64_t attempted{};
+    for(size_t i=0;i<n;++i)if(records[i].reassignment.journal.record_bytes){++attempted;CHECK(records[i].reassignment.dp_passes==1&&
+      !records[i].reassignment.journal.limit&&!records[i].reassignment.journal.entries&&!records[i].reassignment.journal.scattered_records);}
+    CHECK(attempted>0);REQUIRE(w.retire_run(run,err));CHECK(!w.search_view(run,err)&&memory.current()==current&&w.owned_bytes()==owned&&w.reserved_bytes()==reserved&&
+      unchanged(source_stamp,*source)&&larch3_test::same_graph(*source,*expected));
+    // All THREE paths also succeed with two_pass/cap0: the cap cannot silently
+    // become an output-mutation cap or affect the historical control strategy.
+    larch3::object_handle control_outputs[4]{};const larch3::resident_fitch_request good_requests[]{{control_tree,"good0"},{control_tree,"good1"}};
+    REQUIRE(control.fitch_trees(good_requests,2,control_outputs,fitch,err));
+    for(unsigned i=0;i<2;++i){policy_metrics(fitch.jobs[i].reassignment,fitch.jobs[i].validation,access,fitch_emission::two_pass,0);
+      REQUIRE(control.graph_view(control_outputs[i],err));CHECK(larch3_test::exact_assignment(*expected,*control.graph_view(control_outputs[i],err)));}
+    const larch3::object_handle control_sources[]{control_tree,control_tree};REQUIRE(control.spr_trees("good_spr",control_sources,2,2718,12,1,control_outputs,spr,err));
+    for(unsigned i=0;i<2;++i)policy_metrics(spr.jobs[i].reassignment,spr.jobs[i].validation,access,fitch_emission::two_pass,0);
+    larch3::run_handle good_run{};REQUIRE(control.begin_run("good_run",control_tree,larch3_test::roots,4,1,1,2718,good_run,err)&&control.advance(good_run,err));
+    session=control.search_view(good_run,err);REQUIRE(session);records=session->job_journal(n);REQUIRE(records&&n==4);
+    for(size_t i=0;i<n;++i)policy_metrics(records[i].reassignment,records[i].validation,access,fitch_emission::two_pass,0);
+    REQUIRE(control.retire_run(good_run,err));
+    // Runtime failure preserves the committed prefix, executes no later drop,
+    // and stays consumed even when a different operation reuses its outputname.
+    larch3::command_frontend command{parse_memory};constexpr char text[]="help; fitch(failed,tree,tree); drop(tree);\n";
+    REQUIRE(command.begin({reinterpret_cast<const uint8_t*>(text),sizeof(text)-1},err)&&command.refine(workers,err)==larch3::parse_status::ready);
+    larch3::dispatch_result dispatched{};CHECK(!command.dispatch(w,nullptr,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::resource_limit);
+    const auto failure_code=err.code;const auto failure_offset=err.offset;
+    larch3::object_handle alias{};CHECK(!w.lookup("failed_0",alias,err)&&w.graph_view(tree,err));REQUIRE(w.sample("failed_0",dag,1979,14,alias,err));
+    const auto before=observe(memory);const auto after_owned=w.owned_bytes(),after_reserved=w.reserved_bytes(),after_count=w.object_count();auto* output=tmpfile();REQUIRE(output);
+    CHECK(command.refine(workers,err)==larch3::parse_status::ready&&!command.dispatch(w,output,dispatched,err)&&dispatched.committed_commands==1&&
+      err.code==failure_code&&err.offset==failure_offset&&ftell(output)==0);CHECK(fclose(output)==0);
+    CHECK(same_charge(before,observe(memory))&&w.owned_bytes()==after_owned&&w.reserved_bytes()==after_reserved&&w.object_count()==after_count&&
+      w.graph_view(alias,err)&&w.graph_view(tree,err)&&unchanged(source_stamp,*source)&&larch3_test::same_graph(*source,*expected));
+    w.clear();control.clear();CHECK(!memory.current()&&!control_memory.current());
+  }
+  CHECK(!memory.current()&&!control_memory.current()&&!parse_memory.current());
+}
 } // namespace
 
 int main(){
@@ -336,6 +411,8 @@ int main(){
     if(!larch3_test::fixture(source,{.memory=&memory},err)||!save_native(source,path,memory,err)){fprintf(stderr,"feedback fixture: %s\n",err.message);unlink(path);return 1;}}
   constexpr storage_backend backings[]{storage_backend::chain,storage_backend::cdra};constexpr uint32_t workers[]{1,4};
   constexpr fitch_genome_access access[]{fitch_genome_access::point,fitch_genome_access::stream};
-  for(auto backing:backings)for(auto count:workers){for(auto mode:access){feedback(path,backing,count,mode);propagation(path,backing,count,mode);}invalid_policy(path,backing,count);}
+  constexpr fitch_emission emissions[]{fitch_emission::two_pass,fitch_emission::transition_journal};
+  for(auto backing:backings)for(auto count:workers){for(auto mode:access){for(auto emission:emissions){feedback(path,backing,count,mode,emission);propagation(path,backing,count,mode,emission);}
+      cap_failures(path,backing,count,mode);}invalid_policy(path,backing,count);invalid_policy(path,backing,count,true);}
   CHECK(unlink(path)==0);return failures?1:0;
 }

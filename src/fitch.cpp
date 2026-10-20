@@ -62,6 +62,8 @@ bool options_valid(const load_options& options, const fitch_options& algorithm,
     return fail(err, errc::resource_limit, 0, "Fitch needs a private budget, workers and positive tile width");
   if (algorithm.genome_access != fitch_genome_access::point && algorithm.genome_access != fitch_genome_access::stream)
     return fail(err, errc::invalid_graph, 0, "Fitch genome projection policy is invalid");
+  if (algorithm.emission != fitch_emission::two_pass && algorithm.emission != fitch_emission::transition_journal)
+    return fail(err, errc::invalid_graph, 0, "Fitch emission policy is invalid");
   if (options.memory == source.memory)
     return fail(err, errc::invalid_graph, 0, "Fitch query budget must be distinct from the frozen source budget");
   if (source.nodes.size() > options.max_nodes || source.edges.size() > options.max_edges)
@@ -74,6 +76,11 @@ struct projection_cursor {
   genome_entry lookahead{};
   uint64_t node{};
   bool ready{};
+};
+struct transition {
+  uint64_t edge{};
+  int32_t position{};
+  uint8_t parent{}, child{};
 };
 bool advance(projection_cursor& cursor, const genome_store& storage,
              fitch_projection_metrics& observed, error& err) noexcept {
@@ -109,6 +116,7 @@ struct workspace {
   buffer<uint8_t> references;
   buffer<uint64_t> edge_counts;
   buffer<projection_cursor> leaf_cursors, candidate_cursors;
+  buffer<transition> journal;
   fitch_genome_access access{fitch_genome_access::point};
   uint64_t width{};
   uint64_t& peak;
@@ -116,7 +124,7 @@ struct workspace {
   workspace(memory_budget& budget, uint64_t& observed) noexcept
       : memory{budget}, bitmap{budget, true}, sites{budget, true}, cells{budget, true},
         support{budget, true}, references{budget, true}, edge_counts{budget, true},
-        leaf_cursors{budget, true}, candidate_cursors{budget, true}, peak{observed} {}
+        leaf_cursors{budget, true}, candidate_cursors{budget, true}, journal{budget, true}, peak{observed} {}
 
   bool observe(error& err) noexcept {
     uint64_t bytes{}, amount{};
@@ -131,6 +139,8 @@ struct workspace {
         !checked_mul(uint64_t(leaf_cursors.capacity()), sizeof(projection_cursor), amount) ||
         !checked_add(bytes, amount, bytes) ||
         !checked_mul(uint64_t(candidate_cursors.capacity()), sizeof(projection_cursor), amount) ||
+        !checked_add(bytes, amount, bytes) ||
+        !checked_mul(uint64_t(journal.capacity()), sizeof(transition), amount) ||
         !checked_add(bytes, amount, bytes))
       return fail(err, errc::overflow, 0, "Fitch workspace accounting overflow");
     if (bytes > peak) peak = bytes;
@@ -254,6 +264,20 @@ struct workspace {
     return true;
   }
 
+  bool reserve_journal(uint64_t source_bound, uint64_t limit, fitch_journal_metrics& observed,
+                       error& err) noexcept {
+    observed.limit = limit; observed.record_bytes = sizeof(transition);
+    const auto capacity = source_bound < limit ? source_bound : limit;
+    uint64_t bytes{};
+    if (!checked_mul(capacity, sizeof(transition), bytes) || bytes > __SIZE_MAX__)
+      return fail(err, errc::overflow, 0, "Fitch transition journal size overflow");
+    const bool prepared = journal.reserve(size_t(capacity), err);
+    observed.capacity = journal.capacity();
+    if (!checked_mul(observed.capacity, sizeof(transition), observed.workspace_bytes))
+      return fail(err, errc::overflow, 0, "Fitch transition journal payload overflow");
+    return observe(err) && prepared;
+  }
+
   bool contains(int32_t position) const noexcept {
     size_t low{}, high{sites.size()};
     while (low < high) {
@@ -263,11 +287,14 @@ struct workspace {
     return low < sites.size() && sites[low] == position;
   }
 
-  void release() noexcept {
+  void release_dp() noexcept {
     bitmap = buffer<uint8_t>{memory, true}; sites = buffer<int32_t>{memory, true};
     cells = buffer<uint8_t>{memory, true}; support = buffer<uint64_t>{memory, true};
-    references = buffer<uint8_t>{memory, true}; edge_counts = buffer<uint64_t>{memory, true};
+    references = buffer<uint8_t>{memory, true};
     leaf_cursors = buffer<projection_cursor>{memory, true}; candidate_cursors = buffer<projection_cursor>{memory, true};
+  }
+  void release() noexcept {
+    release_dp(); edge_counts = buffer<uint64_t>{memory, true}; journal = buffer<transition>{memory, true};
   }
 };
 
@@ -445,14 +472,28 @@ bool tree_fitch::reassign(graph& output, const load_options& requested, const fi
   metrics.nodes = source.nodes.size(); metrics.edges = source.edges.size();
   for (uint64_t i = 0; i < source.nodes.size(); ++i) metrics.leaves += source.nodes[i].kind == node_kind::leaf;
   workspace scratch{*options.memory, metrics.workspace_bytes};
+  const bool journal = algorithm.emission == fitch_emission::transition_journal;
   {
     timer discovery{metrics.discovery_ns};
     if (!scratch.discover(source, fixed_boundary_, algorithm, metrics.active_sites, err) ||
         !scratch.prepare(source, algorithm, metrics.leaves, metrics.leaf_projection, nullptr, err) ||
         !source_scores(source, metrics.source_score, metrics.source_ua_score, metrics.genome, err)) return false;
+    if (journal && !scratch.reserve_journal(metrics.source_score, algorithm.max_journal_entries, metrics.journal, err)) return false;
   }
   const auto ignore_node = [](uint64_t, int32_t, int32_t) { return true; };
-  auto count_change = [&](uint64_t edge_id, int32_t, int32_t, int32_t) {
+  auto count_change = [&](uint64_t edge_id, int32_t position, int32_t parent, int32_t child) {
+    if (journal) {
+      if (scratch.journal.size() == scratch.journal.capacity()) {
+        if (algorithm.max_journal_entries < metrics.source_score)
+          return fail(err, errc::resource_limit, edge_id, "Fitch transition journal entry limit exceeded");
+        return fail(err, errc::invalid_graph, edge_id, "Fitch transitions exceed source endpoint witness");
+      }
+      // Reserve happened once above; this push cannot grow. Four concrete base
+      // values fit losslessly in bytes; the journal is synthesized query work,
+      // not a copied-source payload or a node/site assignment matrix.
+      if (!scratch.journal.push({edge_id, position, uint8_t(parent), uint8_t(child)}, err)) return false;
+      metrics.journal.entries = scratch.journal.size();
+    }
     return increase(scratch.edge_counts[size_t(edge_id)], 1, err);
   };
   {
@@ -464,6 +505,9 @@ bool tree_fitch::reassign(graph& output, const load_options& requested, const fi
       return fail(err, errc::invalid_graph, 0, "Fitch minimum exceeds source endpoint score");
   }
   metrics.mutations = metrics.alleles = metrics.score;
+  // Journal emission never queries DP again. Keep only per-edge counts and
+  // sparse transitions live while the final owned graph is acquired/copied.
+  if (journal) scratch.release_dp();
   {
     timer emit{metrics.emit_ns};
     graph_plan plan{.nodes = source.nodes.size(), .edges = source.edges.size(),
@@ -505,10 +549,30 @@ bool tree_fitch::reassign(graph& output, const load_options& requested, const fi
       output.alleles[id] = child;
       return true;
     };
-    uint64_t emitted{}, emitted_ua{}; ++metrics.dp_passes;
-    kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells,
-                                 &metrics.leaf_lookups, metrics.genome, metrics.leaf_projection};
-    if (!run_pass(source, fixed_boundary_, scratch, observed, emitted, emitted_ua, ignore_node, emit_change, err)) return false;
+    uint64_t emitted{}, emitted_ua{};
+    if (journal) {
+      // Tiles/sites were visited monotonically, so encounter order is already
+      // ascending within EACH edge. Prefix offsets scatter directly into the
+      // identical canonical edge-major arrays without sorting or a second DP.
+      for (const auto& change : scratch.journal) {
+        if (change.edge >= source.edges.size())
+          return fail(err, errc::invalid_graph, change.edge, "Fitch journal edge is outside the source");
+        const auto& edge = output.edges[change.edge]; const auto used = scratch.edge_counts[size_t(change.edge)];
+        if (used && output.mutations[edge.mutation_begin + used - 1].position >= change.position)
+          return fail(err, errc::invalid_graph, change.edge, "Fitch journal edge positions are not ascending");
+        if (!emit_change(change.edge, change.position, change.parent, change.child)) return false;
+        ++metrics.journal.scattered_records;
+        if (!increase(emitted, 1, err) ||
+            (source.edges[change.edge].parent == source.root && !increase(emitted_ua, 1, err))) return false;
+      }
+      if (metrics.journal.entries != metrics.score || metrics.journal.scattered_records != metrics.score)
+        return fail(err, errc::invalid_graph, 0, "Fitch journal records disagree with exact score");
+    } else {
+      ++metrics.dp_passes;
+      kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells,
+                                   &metrics.leaf_lookups, metrics.genome, metrics.leaf_projection};
+      if (!run_pass(source, fixed_boundary_, scratch, observed, emitted, emitted_ua, ignore_node, emit_change, err)) return false;
+    }
     if (emitted != metrics.score || emitted_ua != metrics.ua_score)
       return fail(err, errc::invalid_graph, 0, "Fitch count and emission scores disagree");
     for (uint64_t i = 0; i < plan.edges; ++i)
