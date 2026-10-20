@@ -1,0 +1,14 @@
+[0/2] Re-checking globbed directories...
+[1/14] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch.cpp.o
+[2/14] Linking CXX static library libogi_phylo.a
+[3/14] Building CXX object CMakeFiles/test_fitch.dir/tests/test_fitch.cpp.o
+[4/14] Building CXX object CMakeFiles/test_fitch_batch.dir/tests/test_fitch_batch.cpp.o
+[5/14] Building CXX object CMakeFiles/test_fitch_journal.dir/tests/test_fitch_journal.cpp.o
+[6/14] Building CXX object CMakeFiles/test_larch3_feedback.dir/tests/test_larch3_feedback.cpp.o
+[7/14] Linking CXX executable larch3
+[8/14] Linking CXX executable test_fitch
+[9/14] Linking CXX executable test_fitch_batch
+[10/14] Building CXX object CMakeFiles/test_fitch_stream.dir/tests/test_fitch_stream.cpp.o
+[11/14] Linking CXX executable test_fitch_stream
+[12/14] Linking CXX executable test_fitch_journal
+[13/14] Linking CXX executable test_larch3_feedback

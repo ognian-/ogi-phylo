@@ -5,7 +5,159 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [streamed assigned Fitch](#forty-third-campaign-streamed-assigned-fitch-and-exact-verification).
+Latest implementation: [one-pass sparse Fitch emission](#forty-fourth-campaign-one-pass-sparse-fitch-emission).
+Latest completed: [one-pass sparse Fitch emission](#forty-fourth-campaign-one-pass-sparse-fitch-emission).
+
+## Forty-fourth campaign: one-pass sparse Fitch emission
+
+Date: 2026-10-20. Source/tests/paired tools `e85c865`; optional MIR `83fa4ea`
+and C consumer `982399d` add signed comparisons/equality. Independent native/
+adapter/test/driver/host-checker source reviews pass. First6 checks, full
+Release100/100 and all four focused Debug/sanitizer profiles17/17 pass;
+isolated costs and the first four-child acquisition pass. Independent final
+packet/documentation reviews and coordinated closure pass. The shared ledger
+counts ordinal2 once after clean-drained commits; the umbrella remains ACTIVE.
+
+`fitch_emission::transition_journal` is opt-in; `two_pass` remains default.
+It is orthogonal to point/stream genome access. Reassignment computes actual
+source endpoint differences INCLUDING UA, an already validated feasible
+assignment witnessing an upper bound on the optimum—not raw mutation/allele
+record count. ONE checked private reservation is min(witness,caller cap),
+with current16-byte transition records. The same existing DP/reconstruction
+pass records sparse edge/site/parent/child changes; per-edge prefix offsets and
+stable scatter emit exactly the same canonical arrays. No sort, source cache,
+new DP/verifier/framework or node×site matrix. Poor ancestral witnesses can
+reserve substantially more than the optimum: explicit cap/private budget,
+normal resource failure and no silent fallback/growth are intentional.
+
+Trailing `fitch_options::emission/max_journal_entries` and workspace fields
+default to two-pass/1,000,000. CLI `--fitch-emission two-pass|journal` and
+`--max-fitch-journal-entries N` (zero allowed) propagate through Fitch/SPR/
+retained begin assignment; direct working-score behavior is unchanged. Invalid
+enum rejects before effects/run retirement. No new verb/refiner/response schema.
+Cap0 can succeed when optimum0 even if witness>0; cap<optimum fails before
+publication. Verification validates enum but never allocates a journal or
+applies its generation-only cap; all existing semantic/canonical/leaf/actual-UA/
+payload/extra-site checks remain complete.
+
+Actual work is1vs2 assignment passes/cells/leaf projections/cursor resets.
+Trailing journal observations report configured limit, actual capacity/record
+bytes/payload/entries/scattered records. Count time includes record generation;
+emit includes scatter, without per-record timers. Synthesized journal writes
+are not copied-source payload or hardware-traffic observations. Partial failure
+retains work rather than rolling counters back. DP/site/cursor roots release
+BEFORE final graph allocation; journal/edge counts release before finalization.
+Default mode allocates no journal, not zero new public metadata/stack overhead.
+
+Independent dense full-reference actual-UA/canonical controls cover both
+accesses/backings, copied/shared/rich/redundant/reordered/nonbinary/unary/zero/
+tile boundaries, source witness≠raw records, sourcebound>optimum, UA-only and
+inherited nonreference-UA cases. Tests pin exactcap/−1/zero/MAX, whole-query
+quota/−1, actual payload accounting, default-control allocations/work, partial
+prefixes, one-native-success/three-failed batch cleanup and immutable sources.
+Tiny feedback executes BOTH strategies through genuine TWO typed/direct
+rounds and all three forwarding seams, including real cap0 Fitch/SPR/retained
+failure, all-or-none ownership, sticky failed replay and two-pass/cap0 success.
+First native6/6 passes1.98s; no application fixes/retries were needed.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 100/100,135.61s | [Tests](results/campaign44-release-attempt1.log) |
+| Focused strict Debug | 17/17,16.77s | [Tests](results/campaign44-debug-attempt1.log) |
+| Focused Debug ASan | 17/17,37.14s | [Tests](results/campaign44-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 17/17,24.06s | [Tests](results/campaign44-ubsan-attempt1.log) |
+| Focused Debug TSan | 17/17,87.21s | [Tests](results/campaign44-tsan-attempt1.log) |
+
+Focused scope is SIXTEEN native tests (four Fitch, ordinary merge, eleven
+resident) plus ONE CLI test exercising instrumented larch3. The
+[host checker](results/campaign44-host-checker-attempt1.log) passes10 synthetic
+groups; its original-failed-child print is intentional failure-retention
+coverage. Fullsource/projection/journal/work/resource comparisons belong to
+their explicit native/host roles, not an independent large biological oracle.
+
+The isolated one-job/warm/configuration-excluded private Fitch rebuild is
+5.096104553s/99,584KiB maximum-child RSS: ONE TU plus static archive, not a
+clean project, aggregate RSS or consumer fanout. Probe removed after exit;
+exact restored SHA256
+`2c8947e6e313d3014f53c9511e87b184a1cd5b2ccc696ebf3503bacc5042ec52`.
+See [actions](results/campaign44-private-fitch-build.log) and
+[metrics](results/campaign44-private-fitch-build.metrics.tsv).
+
+### Four-child paired native evaluation
+
+Each chain/CDRA×P1/P4 child imports canonical real10k once plus one separate
+full source control, initializes one actual-UA tree_fitch, runs four stream/
+two-pass then four stream/journal jobs with fresh controllers, and compares
+every full output/genome while briefly retaining eight results. ONE8-row jobs
+TSV per child,32 total rows, relevant metrics only. Source128/proof128/eight
+output128/two controller32MiB LIMIT sum1344MiB under explicit2GiB; actual
+batch admission uses current source charges and its phase-specific limits.
+No SPR/sampling/serial-point pipeline, warmups/history/20B/PB/state export.
+300s/256GiB operational child bounds, not host/product/timing/biology or
+allocator gates. The first epoch passed without retries; an independent reviewer
+checked the actual input, raw packet, four job TSVs, source maps, executable/build
+identities and resource/work arithmetic without importing the author's validator.
+
+| Configuration | Four two-pass jobs | Four journal jobs | Paired process wall | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| chain/P1 | 9.871119s | 7.402237s | 17.524381s | 93,696 |
+| chain/P4 | 2.898208s | 2.169703s | 5.334836s | 115,352 |
+| CDRA/P1 | 10.573786s | 7.430911s | 18.258819s | 96,544 |
+| CDRA/P4 | 2.932458s | 2.176952s | 5.367045s | 118,148 |
+
+Input SHA256 remains
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`:
+13,299 nodes, 13,298 edges, 9,984 leaves, 7,150 active sites. Actual source
+endpoint score17,054 includes UA35; assigned score17,051 includes UA32.
+Source/assigned genome entries479,904/479,901. This is ancestral normalization,
+not SPR improvement or dataset enrichment. All live graph records, text,
+weight bits, payload and sparse genomes match between strategies. Independent
+dense biological controls are tiny-test scope, not a separate large-DP oracle.
+
+Each journal job reserves17,054 actual16-byte records (272,864 bytes), records
+and scatters17,051 transitions, and runs ONE DP/447tiles instead of TWO/894.
+Node-site work halves190,175,700→95,087,850; leaf cells142,771,200→71,385,600.
+Cursor initializations19,968→9,984, entries723,706→361,853, advances743,674→371,837.
+Generation workspace3,383,432→3,656,296 bytes is the explicit journal tradeoff.
+Verification remains447tiles/95,087,850 candidate cells, leaf361,853 and
+candidate479,901 streamed entries, with7,426,328 bytes workspace. Source leaf
+cursor payload3,035,136 bytes and candidate payload4,042,896 bytes are private,
+not a dense matrix or source cache. The native driver checks full cursor EOF;
+the host corroborates its exported fields, not absent verification TSV columns.
+
+Representative chain/P1 assignment1.318845→0.658486s, while exact verification
+1.141462/1.169670s remains unchanged in policy. Journal count0.630217s and
+scatter0.009546s replace count0.626059 plus second emit0.674615s. Only assignment
+approximately halves: the complete batch does not. Observed job-lifetime overlap
+is1/4, not proof of CPU occupancy or intra-tree parallelism.
+
+Eight outputs briefly retained cost68,342,520 bytes chain /99,705,216 CDRA.
+Whole-experiment current85,428,462/124,631,520; conservative owner-peak sums
+146,225,304–147,798,168 /185,428,362–187,001,226 bytes are NOT simultaneous RSS.
+Journal adds one allocation/output with unchanged tracked copies. Per-output
+chain peak15,969,255 bytes is identical: full verification dominates the peak.
+Output virtual reservation0chain/32GiBCDRA is not allocated or resident memory.
+The1,344MiB experiment LIMIT sum differs from runtime batch admission based on
+source CURRENT +four128MiB outputs +runtime control. Four61-column jobs TSVs
+contain32 rows/16,993 bytes; no PB/state exports.
+
+The [compact summary](results/campaign44-summary.json) binds actual identities,
+work, resource distinctions and all four observations. Full manifests/raw/TSVs
+remain outside Git in `../ogi-phylo-results`. This single ordered observation
+per configuration has no warmups/statistics/cold-cache/historical allocator claim.
+
+### Next recommended frontier
+
+Verification is now the larger phase. Test opt-in `stream_events` on the SAME
+exact DP, comparing each node's expected ordered nonreference events and
+requiring cursor exhaustion. Retain point/cellwise-stream controls and ALL
+semantic, leaf, payload, canonical endpoint, actual-UA and extra-site checks.
+Current streaming already advances only sparse entries; this removes per-cell
+candidate projection/comparison work, not DP cells or95million trie lookups.
+Keep logical cells distinct from actual event comparisons and measure the
+benefit rather than promise it. Full semantics already rejects redundant
+reference-valued cached entries, making sequence comparison sound. Pair this
+with bounded terminal `if/else` C-to-MIR; no generic CFG, joins or loops.
 
 ## Forty-third campaign: streamed assigned Fitch and exact verification
 

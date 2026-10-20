@@ -1,0 +1,17 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+    Start 16: test_fitch
+1/6 Test #16: test_fitch .......................   Passed    0.35 sec
+    Start 17: test_fitch_batch
+2/6 Test #17: test_fitch_batch .................   Passed    0.11 sec
+    Start 18: test_fitch_journal
+3/6 Test #18: test_fitch_journal ...............   Passed    0.26 sec
+    Start 19: test_fitch_stream
+4/6 Test #19: test_fitch_stream ................   Passed    0.31 sec
+    Start 24: test_larch3_feedback
+5/6 Test #24: test_larch3_feedback .............   Passed    0.80 sec
+    Start 77: test_larch3_genome_access_cli
+6/6 Test #77: test_larch3_genome_access_cli ....   Passed    0.15 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Total Test time (real) =   1.98 sec

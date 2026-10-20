@@ -1,0 +1,5 @@
+verified chain-P1: two_pass=9.871119s journal=7.402237s
+verified chain-P4: two_pass=2.898208s journal=2.169703s
+verified cdra-P1: two_pass=10.573786s journal=7.430911s
+verified cdra-P4: two_pass=2.932458s journal=2.176952s
+complete: /home/ogi-agent/github/ogi-phylo-results/campaign44-fitch-journal-attempt1.tsv

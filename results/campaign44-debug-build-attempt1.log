@@ -1,0 +1,127 @@
+[  0%] Built target ckit_core
+[  6%] Building CXX object CMakeFiles/ogi_phylo.dir/src/merge.cpp.o
+[  6%] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_batch.cpp.o
+[  6%] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_spr.cpp.o
+[  6%] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr.cpp.o
+[  6%] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr_merge.cpp.o
+[ 12%] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch.cpp.o
+[ 12%] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch_batch.cpp.o
+[ 18%] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch.cpp.o
+[ 18%] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch_batch.cpp.o
+[ 18%] Building CXX object CMakeFiles/ogi_phylo.dir/src/retained_spr.cpp.o
+[ 25%] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr.cpp.o
+[ 25%] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_batch.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[ 31%] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_session.cpp.o
+[ 31%] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored.cpp.o
+[ 37%] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_batch.cpp.o
+[ 37%] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_session.cpp.o
+[ 37%] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[ 37%] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained_session.cpp.o
+[ 43%] Linking CXX static library libogi_phylo.a
+[ 87%] Built target ogi_phylo
+[ 93%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[ 93%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[ 93%] Linking CXX static library libogi_larch3.a
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[100%] Linking CXX executable larch3
+[100%] Built target larch3
+[ 93%] Built target ogi_phylo
+[100%] Building CXX object CMakeFiles/test_fitch.dir/tests/test_fitch.cpp.o
+[100%] Linking CXX executable test_fitch
+[100%] Built target test_fitch
+[ 93%] Built target ogi_phylo
+[100%] Building CXX object CMakeFiles/test_fitch_batch.dir/tests/test_fitch_batch.cpp.o
+[100%] Linking CXX executable test_fitch_batch
+[100%] Built target test_fitch_batch
+[ 93%] Built target ogi_phylo
+[ 93%] Building CXX object CMakeFiles/test_fitch_stream.dir/tests/test_fitch_stream.cpp.o
+[100%] Linking CXX executable test_fitch_stream
+[100%] Built target test_fitch_stream
+[ 93%] Built target ogi_phylo
+[100%] Building CXX object CMakeFiles/test_fitch_journal.dir/tests/test_fitch_journal.cpp.o
+[100%] Linking CXX executable test_fitch_journal
+[100%] Built target test_fitch_journal
+[ 93%] Built target ogi_phylo
+[100%] Linking CXX executable test_merge
+[100%] Built target test_merge
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3.dir/tests/test_larch3.cpp.o
+[100%] Linking CXX executable test_larch3
+[100%] Built target test_larch3
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_science.dir/tests/test_larch3_science.cpp.o
+[100%] Linking CXX executable test_larch3_science
+[100%] Built target test_larch3_science
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_lifecycle.dir/tests/test_larch3_lifecycle.cpp.o
+[100%] Linking CXX executable test_larch3_lifecycle
+[100%] Built target test_larch3_lifecycle
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_drop.dir/tests/test_larch3_drop.cpp.o
+[100%] Linking CXX executable test_larch3_drop
+[100%] Built target test_larch3_drop
+[  0%] Built target ckit_core
+[ 93%] Built target ogi_phylo
+[100%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_objects.dir/tests/test_larch3_objects.cpp.o
+[100%] Linking CXX executable test_larch3_objects
+[100%] Built target test_larch3_objects
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o
+[100%] Linking CXX executable test_larch3_save
+[100%] Built target test_larch3_save
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_fitch.dir/tests/test_larch3_fitch.cpp.o
+[100%] Linking CXX executable test_larch3_fitch
+[100%] Built target test_larch3_fitch
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_merge.dir/tests/test_larch3_merge.cpp.o
+[100%] Linking CXX executable test_larch3_merge
+[100%] Built target test_larch3_merge
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_sample_batch.dir/tests/test_larch3_sample_batch.cpp.o
+[100%] Linking CXX executable test_larch3_sample_batch
+[100%] Built target test_larch3_sample_batch
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_spr_batch.dir/tests/test_larch3_spr_batch.cpp.o
+[100%] Linking CXX executable test_larch3_spr_batch
+[100%] Built target test_larch3_spr_batch
+[  0%] Built target ckit_core
+[ 87%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_feedback.dir/tests/test_larch3_feedback.cpp.o
+[100%] Linking CXX executable test_larch3_feedback
+[100%] Built target test_larch3_feedback

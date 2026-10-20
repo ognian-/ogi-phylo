@@ -66,11 +66,24 @@ The first eight finite point/stream measurements pass. Streamed publication
 takes~10.5–10.6s atP1/~3.18–3.22s atP4 versus point~34.8–36.5s/~11.0–11.2s
 in these single observations, with exact outputs and additional budgeted cursor
 memory. Independent final evidence reviews pass; coordinated handoff is
-complete, with1/10 umbrella campaigns complete and the goal still ACTIVE.
-Next recommended: bounded one-pass sparse-journal Fitch emission, keeping
-two-pass default and full exact verification. See
-[the active plan](PLAN.md#campaign43-streamed-final-fitch-and-verification) and
+complete, with1/10 umbrella campaigns complete and the goal still ACTIVE. See
+[the completed plan](PLAN.md#campaign43-streamed-final-fitch-and-verification) and
 [current verification](RESULTS.md#forty-third-campaign-streamed-assigned-fitch-and-exact-verification).
+
+Campaign44 implements optional one-pass sparse-journal Fitch emission while
+keeping two-pass emission and point projection as defaults. All100 Release tests
+and17 focused checks in each Debug/ASan/UBSan/TSan profile pass. The first
+four-child paired packet passes independent audit with exact full outputs.
+For four-job streamed batches, two-pass→journal wall times are9.871→7.402s
+(chain P1),2.898→2.170s (chain P4),10.574→7.431s (CDRA P1) and2.932→2.177s
+(CDRA P4). These are single paired observations, not statistical evidence or
+an allocator ranking. See [the compact summary](results/campaign44-summary.json).
+Independent final documentation review and coordinated closure pass; the umbrella
+remains ACTIVE and the shared ledger owns counting. Candidate verification now dominates journal assignment, so
+the recommended Campaign45 frontier is sparse-event candidate verification,
+retaining full DP/semantic checks and streamed controls. See
+[the current plan](PLAN.md#campaign44-one-pass-sparse-fitch-emission) and
+[the emission policy](#assigned-tree-emission-policy).
 
 ## Larch3 resident workspace
 
@@ -454,7 +467,8 @@ the command response is not expanded into a metric ledger.
 
 Stream mode uses private sparse-genome cursors and lookahead, traversing ascending
 sites across tile boundaries. Assignment has O(L) source-leaf cursor payload,
-reset separately for its count and emit passes. Verification adds O(N) candidate
+reset separately for the default count and emit passes; journal emission uses
+only one assignment pass. Verification adds O(N) candidate
 cursors, including the UA, alongside its source-leaf cursors. These are charged
 to the existing private query/output budget, not the borrowed source; there is
 no full node-by-site matrix, retained projection cache or new quota. Zero-site
@@ -471,25 +485,85 @@ not required. Point retains the historical projection behavior, but public
 metric/job records grow to hold new observations even in point mode—this is
 not a claim of zero whole-library metadata or runtime overhead.
 
-Native `fitch_metrics::leaf_projection` covers both assignment passes;
+Native `fitch_metrics::leaf_projection` covers the actual assignment passes;
 `fitch_validation_metrics` separately records `leaf_projection` and
 `candidate_projection`. `cells` counts logical projected cells, while
 `point_lookups` counts actual point probes. For successful nonzero-site streams,
-cursor initializations are2L in assignment, L for verification's source leaves,
-and N for the verified candidate. Advances include initial lookahead and EOF;
+cursor initializations are2L in default two-pass assignment, L in journal
+assignment, L for verification's source leaves and N for the verified candidate.
+Advances include initial lookahead and EOF;
 entries count records actually returned. Cursor record bytes/capacity/payload
 describe explicit scratch, not allocation headers, total budget peak or RSS.
 The nested `genome` work is already included once in the enclosing legacy
 genome totals, including partial failures; do not add it twice. Legacy assignment
-`leaf_lookups` remains2LS in both policies. Actual source-UA point reads and
-other semantic/policy work remain separate from these projection counts.
+`leaf_lookups` is2LS with two-pass emission or LS with journal emission, for
+either projection policy. Actual source-UA point reads and other semantic/policy
+work remain separate from these projection counts.
 
 Campaign43's large-data policy measurements use direct workspace/native APIs to
 observe these nested counters, not an expanded command response. The separate
 tiny feedback check uses the genuine existing typed dispatcher for two explicit
 sample/SPR/merge/drop rounds; there is no script loop or new optimizer. Those
 native/typed feedback checks now pass in all profiles above; finite policy
-measurements and their independent packet review remain pending.
+measurements and their independent packet review are complete as recorded above.
+
+### Assigned-tree emission policy
+
+The resident CLI additionally accepts `--fitch-emission two-pass|journal`
+(default `two-pass`) and `--max-fitch-journal-entries N` (default1,000,000).
+The cap accepts unsigned decimal0..18446744073709551615, including leading
+zeros. For example:
+
+```sh
+build/larch3 --workers 4 --fitch-genome-access stream \
+  --fitch-emission journal --max-fitch-journal-entries 1000000
+```
+
+The trailing native/workspace fields are `emission` and `max_journal_entries`,
+using `fitch_emission::{two_pass,transition_journal}`. They propagate together
+through resident `fitch`, one-shot `spr` publication and assignments in a
+retained run created by `begin`. Invalid enums reject before effects or retiring
+a finalized run for replacement; bad/missing CLI values reject before opening
+a script. Emission and point/stream projection are independent. Retained direct
+working-tree scores use no transition journal. No command, refinement rule,
+response field, publication boundary or replay behavior changes.
+
+Journal mode reserves once for `min(source endpoint score, cap)` records in the
+existing private query/output budget. The source score counts actual genome
+differences INCLUDING UA edges, not stored mutation/allele records; it is a
+feasible upper bound, not necessarily a tight optimum. One real assignment DP
+pass records sparse edge/site/concrete-parent/child changes and per-edge counts.
+Checked prefix offsets and stable per-edge scatter produce the same canonical
+edge-major, position-ascending mutation arrays without sorting or a second DP.
+There is no full node-by-site cache, journal growth or automatic fallback.
+
+Current transition records occupy16 bytes, observed through `record_bytes`.
+Their payload is additional scratch, not free space: a poor ancestral assignment
+can make the witnessed bound large enough to exhaust the private budget before
+the optimum is known. A smaller cap can reduce that reservation but fails if
+the optimum needs more records. Cap0 is valid and succeeds when the optimum has
+zero transitions, even if the source bound is positive. Failed resident batches
+still publish none. DP/cursor scratch is released before output acquisition;
+journal/count scratch is released after scatter, before ordinary finalization.
+Outputs retain no journal or borrowed source views.
+
+Full exact verification is unchanged, including semantic, frozen actual-UA,
+canonical-policy, payload/weight and every-leaf checks. Verification validates
+the emission enum but neither allocates a journal nor applies its generation-only
+cap to an already constructed candidate. Default two-pass generation allocates
+no transition journal; public metric/job metadata still grows with new fields,
+so this is not a whole-library zero-overhead claim.
+
+Native `fitch_metrics::journal` reports `limit`, actual `capacity`, `record_bytes`,
+`workspace_bytes`, `entries` and `scattered_records`; these fields are all zero
+in two-pass mode. Successful journal entries/scatters equal the exact score;
+failed-attempt counters may retain partial work. Actual DP/cell/leaf/cursor work
+counts one pass versus two; `count_ns` includes journal generation and `emit_ns`
+includes scatter. Sparse record writes are synthesized work, not copied-source
+payload. Neither journal bytes nor tracked-copy counters estimate all physical
+memory traffic; private budget peaks include allocation headers and other scratch
+outside the journal payload metric. The unchanged resident reports already embed
+these native observations without a last-operation ledger or expanded response.
 
 ### Owned multi-input retained-SPR
 
@@ -2054,8 +2128,10 @@ All source mutation positions are discovered, including no-ops, overwritten
 records and internal-only transient sites. `--fitch-tile-sites` defaults to 16;
 effective width is min(requested width, discovered sites). One byte per
 node/tile-site stores masks then assignments, with separate bounded counters,
-site bitmap/list and edge counts. The first DP pass counts exact output sizes;
-the second emits position-sorted, one-allele endpoint changes. New mutation
+site bitmap/list and edge counts. In default two-pass emission, the first DP
+pass counts exact output sizes; the second emits position-sorted, one-allele
+endpoint changes. The native API and resident CLI also offer the optional
+[one-pass sparse journal](#assigned-tree-emission-policy). New mutation
 records contain actual parent, projected reference with `has_reference=true`,
 one child allele and empty chromosome. Old mutation metadata/alternatives are
 not archival reassignment output. Ordinary graph finalization reconstructs
@@ -2064,14 +2140,14 @@ owned genomes. Full source text/sample/annotation tables are copied initially.
 `--fitch-max-active-sites` defaults to 1,000,000 and
 `--fitch-max-node-site-work` to 1,000,000,000, the checked ONE-PASS N×active-sites
 bound. Either cap may be zero to admit zero-site work only; tile width must be
-positive. Reported cells/tiles count TWO actual DP passes; each node/site or
-edge/site is counted once per complete bottom-up/top-down pass, not again for
-the other traversal. Verification work is separate. Tiling bounds memory, NOT
-CPU. The standalone pipeline above retains its historical point default; the
-native API and resident CLI additionally offer the
-[streamed genome-access policy](#assigned-tree-genome-access-policy). It does
-not remove the two assignment passes or full verification. Full20B Fitch is not
-this campaign's gate.
+positive. With default emission, reported cells/tiles count TWO actual DP passes;
+each node/site or edge/site is counted once per complete bottom-up/top-down
+pass, not again for the other traversal. Verification work is separate. Tiling bounds memory, NOT
+CPU. The standalone pipeline above retains its historical point/two-pass
+defaults; the native API and resident CLI additionally offer the
+[streamed genome-access policy](#assigned-tree-genome-access-policy) and journal
+emission. Streaming alone does not remove the second assignment pass, and neither
+policy removes full verification. Full20B Fitch is not this campaign's gate.
 
 Planned libogi pool/frame-domain/task-scope jobs perform reassignment AND exact
 verification/full semantics. They borrow frozen inputs and use distinct private

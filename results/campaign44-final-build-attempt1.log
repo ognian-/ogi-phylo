@@ -1,0 +1,3 @@
+[0/2] Re-checking globbed directories...
+[1/3] Building CXX object CMakeFiles/ogi_phylo_fitch_journal.dir/tools/fitch_journal.cpp.o
+[2/3] Linking CXX executable ogi_phylo_fitch_journal
