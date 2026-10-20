@@ -143,8 +143,8 @@ bool journal(const anchored_retained_session& session,const configuration& c,err
   }if(fclose(out))okay=false;
   if(!okay)return fail(err,errc::io,0,"science trial journal write failed");
   if(!path(name,sizeof(name),c.prefix,"jobs.tsv",err))return false;out=fopen(name,"wx");if(!out)return fail(err,errc::io,0,"cannot exclusively create job journal");
-  okay=fprintf(out,"wave\tid\troot\tinitial_rng\tfinal_rng\toriginal_score\tprior_score\tfinal_score\tfinal_ua\ttrials\tqueries\taccepted\tties\tworse\texhausted\tpublication_requested\tpublication_phase\tcommitted\n")>=0;
-  for(size_t j=0;j<jobs;++j){const auto& x=records[j];const uint64_t fields[]{x.wave,x.trajectory_id,x.source_node,x.initial_rng_state,x.final_rng_state,x.original_score,x.prior_score,x.final_score,x.final_ua_score,x.completed_trials,x.query_count,x.accepted,x.ties,x.worse,x.exhausted,uint64_t(x.publication_requested),uint64_t(x.publication_phase),uint64_t(x.committed)};
+  okay=fprintf(out,"wave\tid\troot\tinitial_rng\tfinal_rng\toriginal_score\tprior_score\tprior_ua\tinitial_score\tinitial_ua\tfinal_score\tfinal_ua\ttrials\tqueries\taccepted\tties\tworse\texhausted\tpublication_requested\tpublication_phase\tcommitted\n")>=0;
+  for(size_t j=0;j<jobs;++j){const auto& x=records[j];const uint64_t fields[]{x.wave,x.trajectory_id,x.source_node,x.initial_rng_state,x.final_rng_state,x.original_score,x.prior_score,x.prior_ua_score,x.initial.score,x.initial.ua_score,x.final_score,x.final_ua_score,x.completed_trials,x.query_count,x.accepted,x.ties,x.worse,x.exhausted,uint64_t(x.publication_requested),uint64_t(x.publication_phase),uint64_t(x.committed)};
     for(size_t k=0;k<sizeof(fields)/sizeof(fields[0]);++k)if(fprintf(out,k?"\t%llu":"%llu",(unsigned long long)fields[k])<0)okay=false;if(fputc('\n',out)==EOF)okay=false;}
   if(fclose(out))okay=false;return okay||fail(err,errc::io,0,"science job journal write failed");
 }

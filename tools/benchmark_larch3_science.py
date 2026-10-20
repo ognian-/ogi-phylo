@@ -152,13 +152,13 @@ def check_observation(packet, configuration, binding, recipe):
     return {key: values[key] for key in SCIENCE}
 
 
-def audit_artifacts(prefix):
-    artifacts = {suffix: identity(Path(str(prefix) + "." + suffix)) for suffix in ARTIFACTS}
-    for left, right in (("sample.pb", "direct-sample.pb"), ("final.pb", "direct-final.pb")):
-        if not files_equal(Path(artifacts[left]["path"]), Path(artifacts[right]["path"])):
-            raise ValueError("actual resident/direct native output bytes differ")
-    with Path(artifacts["trials.tsv"]["path"]).open(newline="") as stream:
-        rows = list(csv.DictReader(stream, delimiter="\t"))
+def audit_transcripts(rows, jobs):
+    """Check recorded transitions, not independent RNG/SPR/Fitch mathematics.
+
+    A first wave has no previous retained score: prior_score/prior_ua are zero
+    initialization sentinels. Its initial DP query establishes the incumbent,
+    potentially below the original stored ancestral assignment's score.
+    """
     if len(rows) != 32 or {(int(row["wave"]), int(row["id"]), int(row["trial"])) for row in rows} != {
             (wave, logical, trial) for wave in range(2) for logical in range(12, 16) for trial in range(4)}:
         raise ValueError("exact trial transcript has missing/duplicate logical rows")
@@ -168,8 +168,6 @@ def audit_artifacts(prefix):
         if bool(int(row["accepted"])) != (int(row["candidate"]) < int(row["incumbent"])):
             raise ValueError("trial acceptance is not a strict score improvement")
     trials = {(int(row["wave"]), int(row["id"]), int(row["trial"])): row for row in rows}
-    with Path(artifacts["jobs.tsv"]["path"]).open(newline="") as stream:
-        jobs = list(csv.DictReader(stream, delimiter="\t"))
     if len(jobs) != 8 or {(int(row["wave"]), int(row["id"])) for row in jobs} != {(wave, logical) for wave in range(2) for logical in range(12, 16)}:
         raise ValueError("exact job journal is incomplete")
     by_job = {(int(row["wave"]), int(row["id"])): row for row in jobs}
@@ -178,18 +176,38 @@ def audit_artifacts(prefix):
         for key, expected in (("trials", 4), ("queries", 5), ("exhausted", 0), ("publication_requested", 1), ("publication_phase", 2), ("committed", 1)):
             if int(row[key]) != expected:
                 raise ValueError(f"job {key} differs from completed fixed recipe")
-        state, score = row["initial_rng"], row["prior_score"]
+        if any(not value.isdigit() for value in row.values()):
+            raise ValueError("invalid normalized job record")
+        state, score, ua = row["initial_rng"], row["initial_score"], row["initial_ua"]
+        if not wave and int(score) > int(row["original_score"]):
+            raise ValueError("initial DP minimum exceeds the stored original score")
+        if wave:
+            previous = by_job[wave - 1, logical]
+            if (state != previous["final_rng"] or score != previous["final_score"] or ua != previous["final_ua"]
+                    or score != row["prior_score"] or ua != row["prior_ua"]):
+                raise ValueError("retained RNG/score/UA continuation changed across waves")
         for trial in range(4):
             observation = trials[wave, logical, trial]
-            if observation["state_before"] != state or observation["incumbent"] != score:
-                raise ValueError("continued trial RNG/score chain is broken")
+            if observation["state_before"] != state or observation["incumbent"] != score or observation["incumbent_ua"] != ua:
+                raise ValueError("continued trial RNG/score/UA chain is broken")
             state = observation["state_after"]
             if int(observation["accepted"]):
                 score = observation["candidate"]
-        if state != row["final_rng"] or score != row["final_score"]:
-            raise ValueError("trial chain does not reach job final RNG/score")
-        if wave and (row["initial_rng"] != by_job[wave - 1, logical]["final_rng"] or row["prior_score"] != by_job[wave - 1, logical]["final_score"]):
-            raise ValueError("retained continuation changed across waves")
+                ua = observation["candidate_ua"]
+        if state != row["final_rng"] or score != row["final_score"] or ua != row["final_ua"]:
+            raise ValueError("trial chain does not reach job final RNG/score/UA")
+
+
+def audit_artifacts(prefix):
+    artifacts = {suffix: identity(Path(str(prefix) + "." + suffix)) for suffix in ARTIFACTS}
+    for left, right in (("sample.pb", "direct-sample.pb"), ("final.pb", "direct-final.pb")):
+        if not files_equal(Path(artifacts[left]["path"]), Path(artifacts[right]["path"])):
+            raise ValueError("actual resident/direct native output bytes differ")
+    with Path(artifacts["trials.tsv"]["path"]).open(newline="") as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    with Path(artifacts["jobs.tsv"]["path"]).open(newline="") as stream:
+        jobs = list(csv.DictReader(stream, delimiter="\t"))
+    audit_transcripts(rows, jobs)
     return artifacts
 
 
