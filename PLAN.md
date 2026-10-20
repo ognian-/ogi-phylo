@@ -283,7 +283,48 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
-### Campaign30: borrowed anchored retained-SPR and compact late publication
+### Completed campaign30: borrowed anchored retained-SPR and compact late publication
+
+Planned at `865ac31`, implemented/frozen at `68b0246`. Private anchored working
+owners borrow source payload/genomes under an authoritative fixed parent boundary;
+chosen compact publication avoids full-source payload/history maps. All413 final
+profile entries and four fresh post-timing checks pass. All28 acquisition children,
+352 proof artifacts plus one tiny input and eight measured rows pass. See
+[RESULTS.md](RESULTS.md#thirtieth-campaign-borrowed-anchored-retained-spr-and-compact-late-publication)
+for exact science, retained development failures and independent closeout.
+Different non-author implementation/evidence/final-prose review passes.
+
+On four capped full20B clades, P4 whole medians owned→borrowed are15.68→15.95s
+chain /16.63→16.51s CDRA: no uniform whole-speed gain. Local batch wall is
+0.099→0.097s /0.106→0.094s; global work dominates. Borrowing removes801,526B
+of seed copies and1.68 /4.59MB retained seed storage. All32 real10k proposals
+worsen; full20B has31 worse/one tie; tiny proofs show two strict improvements.
+This is a bounded local feature on a588,825-leaf source, not dense full20B Fitch.
+
+Next recommend a **bounded persistent repeated-anchor retained session**:
+
+- Keep one frozen source/atlas/merger, prepared executor and private working
+  incumbents across a small fixed number of waves. Retire compact projection/
+  assignment owners only after joined verification and serial publication.
+  Owned controls retain their seed graphs because working owners borrow them.
+  Compose existing retained/compact jobs; preserve C30's fresh-pipeline contract.
+- Add explicit RNG continuation with the old keyed default unchanged. Keep
+  trajectory identity separate from monotonic wave/event journals: current
+  `run_retained_spr` restarts its keyed stream every call. Plan capacity/logs for
+  `waves * trials`, including rolled-back tombstones, with checked arithmetic.
+  Re-score each wave's initial state and compare prior final minimum; do not add
+  score caching or accidentally count normalization as topology improvement.
+- Keep source attachments/generation frozen and report original stored score,
+  prior/current minima, per-wave deltas and cumulative owner peaks separately.
+  Freeze matched scientific controls before timing; do not assume reinitializing
+  from assigned output preserves frozen working ancestry, stable IDs or RNG.
+- Amortize the measured global setup/finalization first. Existing eager outside
+  counts cost only~0.054s per four publications here; batch counts and a rolling
+  scheduler remain later, evidence-led directions, not prerequisites. No source
+  evolution, overlapping cumulative edits or shared concurrent merger mutation.
+
+This next recommendation is not started. Production/release work stays deferred.
+The following bounded C30 plan was committed before implementation:
 
 Start from clean `cfbc816`, with libogi `d7f1a37` unchanged. Commit this plan
 before implementation; preserve earlier results/binaries and production deferrals.
@@ -392,7 +433,7 @@ Next recommend **borrowed anchored retained-SPR with compact late publication**:
   indices. This is not out-of-core loading, cross-boundary SPR, cumulative source
   evolution, concurrent mutation of one merger or a rolling controller.
 
-This is a recommendation, not a started next campaign. Release/production work
+This recommendation is delivered by Campaign30 above. Release/production work
 remains deferred. The following bounded C29 plan was committed before implementation:
 
 Start from clean `ea858c7c8675c82482a321dc1ba42549c7921a7b`, retaining libogi

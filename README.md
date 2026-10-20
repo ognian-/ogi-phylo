@@ -1180,12 +1180,25 @@ build/ogi_phylo_anchored_retained --roots 2770,4163,6936,8212 \
 # --save-prefix PATH adds 22 exclusive proof files after timers/accounting.
 ```
 
+Nonreference UA genomes are not encoded in native protobuf: proof exports pair
+each fragment with its sparse `boundary.tsv` seed and source attachment map.
+
 This experimental driver publishes ALL four chosen fragments through existing
 serial `add_anchored`, including unchanged ties, to compare equal complete work;
 it does not change optimizer publication defaults. Source/atlas/merger binding
 and outside-source scans remain global costs. Source generations stay frozen,
 and cross-boundary SPR, out-of-core loading, cumulative edits and a rolling
-controller are not provided by this slice. See PLAN.md for finite evaluation.
+controller are not provided by this slice.
+
+Campaign30 verifies four capped clades on the full588,825-leaf source, with
+413 final profile tests and exact owned/borrowed output proofs. Whole P4 medians
+are15.68→15.95s chain /16.63→16.51s CDRA, owned→borrowed: no uniform speed win.
+Joined local work is0.099→0.097s /0.106→0.094s, under1% of whole time.
+Borrowing removes801,526B of seed copies; final snapshots/global source and
+merger setup still dominate. See [the anchored retained results](RESULTS.md#thirtieth-campaign-borrowed-anchored-retained-spr-and-compact-late-publication)
+for ranges, bounded coverage and memory tradeoffs. The next recommendation is
+a persistent repeated-anchor retained session with explicit RNG continuation,
+not another required microtuning or strict-host measurement campaign.
 
 ## Fixed-topology tree Fitch reassignment
 

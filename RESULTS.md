@@ -7071,3 +7071,252 @@ empty report are retained; the corrected audit allows only those exact generated
 paths while still verifying every frozen code hash. Initial stderr SHA256
 `ffa7d46ec1b1d942e7698564b6b32635231d85dec4b941fb91144d996e8347e2`.
 This was a reviewer assumption correction, not an acquisition/product failure.
+
+## Thirtieth campaign: borrowed anchored retained-SPR and compact late publication
+
+Campaign30 starts from clean `cfbc816`, planned at `865ac31` and implemented/
+frozen/measured at `68b0246310e52a384b6a11746440d20811db543e`.
+Libogi stays unchanged at `d7f1a37d1a75d35fb0c1003d0abc072f3c315ff2`.
+Previous results/binaries and release/production deferrals are preserved.
+
+### Delivered ownership and execution contracts
+
+`working_tree::initialize(anchor_handle, ...)` now copies only the validated
+clade's mutable topology into local stable DFS IDs: synthetic UA0, real nodes
+1..K, initial edge ID=local child ID−1. Source payload/genomes remain borrowed;
+attempted-trial inventory capacity is planned locally. There is no source-sized
+remap, genome/payload copy or repeated whole-source validation in this initializer.
+The privately latched `boundary()` is the original source parent's genome, not
+the global source UA; copied `anchor_provenance()` survives atlas/handle death
+and is independent of resettable metrics. The frozen graph/budget must still
+outlive this owner/queries. Provenance does not mint a merger-bound capability.
+
+The explicit `snapshot_working_tree_compact` copies full reference plus payload
+belonging only to ACTIVE original fragment nodes. Synthetic UA/graft payload is
+empty and global Newick is omitted. Local stable-slot remap includes tombstones;
+exact endpoint differences emit canonical mutations, sibling/clade order and
+float bits. Ordinary destination reconstruction supports copied/shared genomes
+without a full source-history transfer map. Remap scratch releases before
+finalization. Outputs independently own their payload/genomes. Existing working
+snapshots/default APIs remain unchanged; their full-source costs are not hidden
+behind a new name. Explicit compact materialized Fitch/retained controls use
+the authoritative working boundary and retain complete reassignment/verification.
+
+The new typed `anchored_retained_job` and prepared executor compose owned
+extraction OR borrowed initialization, observation of stored ancestral assignment,
+eight strict-improvement retained trials, and one compact chosen snapshot/Fitch
+reassignment/verification. Each worker has distinct seed/working/score budgets;
+invalid preflight preserves journals/owners. Private failure/cancellation drains
+accepted siblings before any caller publication. Original stored score, baseline
+minimum and chosen minimum are distinct observations. Direct rejects construct
+no assigned graph; full point/stream internal DP is unchanged.
+
+`ogi_phylo_anchored_retained --initialization owned|borrowed --roots ...` is an
+experimental complete-workload driver, not a new optimizer default. After join,
+BOTH paths serially call existing `add_anchored` for ALL four chosen assignments,
+including unchanged ties, then independently snapshot, validate and consume the
+whole result. Source attachment/generation remains frozen. No worker mutates a
+merger; no cumulative source evolution, rolling scheduling, cross-boundary SPR,
+out-of-core loading, incremental DP or full20B dense Fitch is introduced.
+
+### Verification and retained failures
+
+Disjoint agents implemented core/native, compact/scoring/CLI/native and Python
+evidence; root integrated runtime/tests/docs and performed all builds/native
+acquisition. A different non-author reviewed implementation, fixes and evidence.
+Fresh `build-campaign30*` directories preserve older executables.
+
+| Final profile | Passing entries | CTest seconds |
+| --- | ---: | ---: |
+| Release/reference | 73 | 93.65 |
+| Debug | 68 | 231.56 |
+| Release/no-zlib | 68 | 51.40 |
+| Debug/ASan | 1 +67 | 40.42 +338.95 |
+| Release/fail-fast UBSan | 68 | 57.52 |
+| Release/TSan | 68 | 340.74 |
+
+All413 final entries pass, plus four fresh focused Release checks AFTER all
+timing in3.62s. The legacy ASan sampling check ran alone with its unchanged60s
+limit after every build completed. No builds/tests competed with acquisition.
+Logs are retained under `build/workloads/campaign30/logs`.
+
+The initial focused run passed7/9 in5.89s. A new native fixture set aggregate
+quota1, unintentionally rejecting executor startup; it now admits roots but not
+private quotas. The C30 proof oracle incorrectly equated stable working IDs with
+serialized dense IDs/order. C28's rejection-only BFS observations had hidden
+that assumption; DFS clades expose it even before accepted edits. The corrected
+C30 oracle explicitly derives dense active-node rank and parent/sibling edge
+order from independent stable replay, checking exact names/genomes/float bits/
+canonical mutations. Its accepted-SPR regression includes suppressed ID3 and
+new ID10, and rejects altered weight. No actual outputs/counters are normalized
+to conceal differences. Corrected focused run passes9/9 in8.53s. Final profiles,
+initial/fixed/fresh focused total435 CTest executions:433 pass and two retained
+development-check failures, not final-profile failures.
+
+Two compile failures are separately retained: missing `consume_graph` declaration
+headers in the new root integration test, then the CLI. Both includes were fixed
+before focused verification/freeze. Independent review also caught overlapping
+owned extraction/initialization clocks; resetting the initialization clock fixed
+it before initial tests, and phase-sum checks guard the disjoint accounting.
+Release linkage remains libc plus existing C zlib; no-zlib is libc only.
+No hosted C++ standard library facility or new dependency was added to the core.
+
+Native coverage includes chain/CDRA, copied/shared, point/stream/old+compact
+materialized controls, reordered/colliding IDs, nonreference/empty boundaries,
+root-clade/singleton/nested/disjoint/repeated anchors, exact pending/commit/undo
+records/addresses/weights/RNG, strict improvements, stale anchors, caps/overflow/
+quota failure/retry and complete scratch release. Latched boundary/provenance
+survives atlas/foreign-seed destruction and metrics reset; corrupted UA provenance
+is rejected. Compact output survives all borrowed owners; padding unused global
+payload/history leaves its plan unchanged. Prepared-runtime tests cover P1/P4,
+aliases/spans, untouched rejected journals, failed siblings, pre-stop cancellation
+and join/drain. No deterministic mid-kernel interruption hook is claimed.
+
+### Finite acquisition and scientific proof scope
+
+Retained [TSV](results/campaign30-anchored-retained-20b.tsv),
+[manifest](results/campaign30-anchored-retained-20b.tsv.manifest.json) and
+[all terminal children](results/campaign30-anchored-retained-20b.tsv.runs.jsonl).
+Only the immediate completed C20 manifest and actual TREE bytes are bound;
+C29's real10k merged DAG is not atlas-eligible. No historical matrix walk or
+reacquisition ran. Real10k1,035,963B SHA256
+`4638ee43db342523fc55d98cd2ab720cb59e449c78457331cd9ccda5f9a65c74`;
+full20B56,181,107B SHA256
+`fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925`.
+Generated balanced tiny358B SHA256
+`937891bc71a7169c67eb2f64665c9793b1c645a524f869cc045882332f71f7c0`.
+Source counts are tiny N10/E9/L5, real N13,311/E13,310/L9,984 and full
+N772,581/E772,580/L588,825. IDs12..15, keyed seed2718, eight valid trials with
+1000 attempts each, zero unscored moves, shared genomes, tile16.
+
+Full-source local work (N includes synthetic UA; seed entries are source parent):
+
+| Anchor / parent | Local N | Leaves | Sites | Seed entries | Minimum score |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2770 /2777 | 648 | 465 | 981 | 9 | 1,116 |
+| 4163 /4198 | 344 | 256 | 426 | 14 | 464 |
+| 6936 /7380 | 507 | 380 | 725 | 18 | 836 |
+| 8212 /8254 | 426 | 334 | 503 | 19 | 526 |
+
+The four disjoint clades cover1,435 leaves (0.2437% of source), not all leaves
+in dense scoring. Real roots8/10/13/17 have local N1,236/996/697/387 and
+L923/757/516/289. Tiny roots1/2/1/2 exercise nested/repeated clades.
+Source caps1m nodes/600k leaves; local4096 nodes/2048 leaves,1m sites/1B
+node-sites. Source2GiB, controller256MiB, seed/working/score128MiB EACH per
+slot, merge/output2GiB EACH, aggregate10GiB (7.75GiB full quota reservation),
+VA256GiB, deadline3600s. Quota reservation is not allocated RAM.
+
+Exactly28 successful terminal children: eight tiny owned/borrowed×pool×P1/P4
+proofs, four real P4 proofs, four full-source P4 proofs, then four full-source
+P4 warmups plus two measured rounds (second reversed), eight measured rows.
+All acquisition queries use direct streaming; point/compact-control crossings
+are native/Python tests rather than another timing matrix. Each proof exports
+22 files AFTER resource/timer capture: initial/working/assigned natives, source
+anchor map and boundary seed per job, plus merged native and trial TSV.
+That is352 proof artifacts plus one generated input,353 new files. Timed
+children export nothing. Every observation is retained; no redraw, speed gate,
+strict-host qualification, P1 timing/scaling claim or allocator-win requirement.
+
+Native protobuf cannot encode a nonreference UA genome. Independent source
+reconstruction derives each complete clade, parent sparse seed, reference/sample
+payload, incoming-edge map and float bits from ACTUAL source bytes; boundary
+TSV is checked against that source rather than trusted. Evidence-side global
+topology uses packed arrays, with genomes only for selected clades/ancestry, not
+a whole-source dense matrix. Every RNG pair/rejection, ordered topology,
+inventory/tombstone/strict decision and dense chosen projection is replayed.
+Tiny every-score Sankoff is also exhaustive. Bounded chosen assignments on ALL
+datasets are independently checked for optimal score and every ancestral state.
+Original native counters retain exact L/S/E/E+L work and measured phases.
+All actual initial/chosen/assigned/maps/seeds/merged/journal bytes agree across
+prepared configurations. Final whole-DAG semantics use native validation and
+paired actual-byte equality; no independent Python full20B canonical-union
+oracle or global tree optimum is claimed.
+
+Tiny jobs sum stored44→baseline minimum14→chosen12: only the final two-unit
+decrease is topology improvement; normalization is not counted as such. There
+are2 strict accepts/20 ties/10 worse,68 invalid pairs/100 attempts. Real10k
+has0 accepts/0 ties/32 worse,0 invalid pairs, chosen sum4,230/UA4. Full20B has
+0 accepts/1 tie/31 worse,1 invalid pair/33 attempts, chosen sum2,942/UA4;
+stored/baseline/chosen minima agree there. Each full trajectory appends eight
+inactive node slots; edge slots append27/24/27/26 (104 total). Its final canonical
+DAG remains N772,581/E772,580/L588,825 with1,010,591 mutations, despite all four
+explicit publications. Real final N13,311/E13,310/L9,984,17,211 mutations;
+tiny final N20/E33/L5,24 mutations. These observations demonstrate execution,
+not successful real biological optimization or enrichment.
+
+### Measurements and resource tradeoff
+
+Full20B P4 two-run medians; ranges retain BOTH observations:
+
+| Backing/init | Whole seconds (range) | Joined local wall | Trajectory work | Chosen publication work |
+| --- | ---: | ---: | ---: | ---: |
+| chain/owned | 15.679 (15.528–15.830) | 0.0988 | 0.0880 | 0.1310 |
+| chain/borrowed | 15.949 (15.739–16.159) | 0.0972 | 0.0889 | 0.1262 |
+| CDRA/owned | 16.634 (16.321–16.948) | 0.1064 | 0.0935 | 0.1341 |
+| CDRA/borrowed | 16.510 (16.243–16.777) | 0.0940 | 0.0918 | 0.1272 |
+
+Whole medians change+1.72% chain /−0.75% CDRA: no uniform speedup is established.
+Joined local wall falls1.70% /11.59%, but is only0.61% /0.57% of borrowed whole
+time; two repetitions on a warm shared development host cannot establish a
+fine-grained allocator or locality ranking. Summed worker trajectory/publication
+times are WORK, not separate joined wall phases. Both paths already use direct
+rejection and compact chosen publication: this does not benchmark the old
+full-source snapshot path or isolate pure DP against C29's different workload.
+
+Whole covers load, global atlas validation/indexes, initial merger binding,
+runtime preparation, joined private pipelines, serial four-result merge, final
+independent snapshot, validation and consumer. Reporting/proof exports/final
+owner destruction are excluded internally; external wall includes them.
+Borrowed chain/CDRA source load is2.44 /2.49s, atlas2.32 /2.32s, merger bind
+4.44 /4.97s, final snapshot4.97 /5.01s, validation0.71 /0.70s and consumer
+0.91 /0.87s. The remaining serial four-result merge is only~0.054s, despite
+four full outside-source node/edge scans. Global work, not executor microtuning,
+dominates this one-batch comparison.
+
+Owned extraction plus working initialization sums7.84 /10.20ms; borrowed
+initialization0.81 /1.96ms, with no seed allocations/copies. Stored-assignment
+observation is0.49→0.92ms chain /0.53→0.91ms CDRA; query work87.28→88.10ms /
+92.75→91.02ms remains mixed. Keep these costs, rather than attributing all
+local timing differences to allocation. Full stream queries consume281,088
+sparse entries and294,003 next calls over36 queries, with no leaf point probes;
+logical leaf masks and full DP remain. Chosen compact remaps are5,248/2,816/
+4,120/3,472B, not a source-history-sized map.
+
+Tracked copies119,137,934→118,336,408B on both backings remove exactly801,526B
+of owned seed work (0.673% whole copies). Allocations20,857→20,713 chain /
+20,876→20,728 CDRA fall144 /148. Retained live1,693,488,778→1,691,807,364B
+chain /2,231,272,292→2,226,678,948B CDRA falls exactly the retained seed charges:
+1,681,414 /4,593,344B. Conservative owner peak sums1,814,647,344→1,812,915,842B /
+2,341,505,530→2,336,862,098B fall only0.095% /0.198%; scratch envelopes
+141,841,331→141,790,595B. This is bounded local storage, not a large whole-memory
+reduction. Median external RSS1,804,982→1,803,276KiB chain /1,763,956→
+1,759,818KiB CDRA changes under0.24%. Peak envelopes, retained charges, scratch,
+acquired arena/VA history and process RSS are distinct, not additive quantities.
+
+Retain the new explicit borrowed/compact feature. Next recommend a bounded
+persistent repeated-anchor retained session: keep source/atlas/merger/runtime
+and private incumbents across waves, retiring only consumed chosen outputs.
+Add explicit RNG continuation (current calls rekey), permanent wave journals,
+checked waves×trials capacity and distinct original/prior/current scores.
+Owned controls must retain their seed owner; scientific controls cannot simply
+replace frozen working ancestry with assigned-output genomes. Keep source
+generation frozen. Amortize measured global setup/finalization before batch
+outside-count optimization or a rolling scheduler. See PLAN.md; the next
+campaign is recommended, not started.
+
+### Independent closeout
+
+Different non-author Python-only audit passes all28 terminal children,16 proofs,
+352 actual exports plus generated input, and exact reconstruction of eight TSV
+rows. It independently reconstructs source clades/ancestor seeds, ordered RNG/
+topology/tombstone decisions, dense chosen serialization, all chosen sparse
+optimal ancestral states, cursor/work/timer/budget arithmetic, frozen program/
+code/input/libogi identities and413 final profile entries plus retained focused
+and compile logs. It reuses older independent replay primitives, not C30 author
+validators; no native reacquisition or historical benchmark audit ran for review.
+Final non-author prose review also passes against original rows and the audit.
+
+Report `build/workloads/campaign30/final-audit-attempt1/report.json`, SHA256
+`c3fe0121de8e260ff22a82ff00a18b62b3a787939782c3ed82f4f7a9aa609c30`.
+The four fresh post-timing checks' log SHA256 is
+`5ebe939f88d0cf23beba90d53ed5466b5f3c34871454db8af7aae38367dc9d95`.
