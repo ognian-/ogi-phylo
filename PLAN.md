@@ -1,4 +1,122 @@
-# ogi-phylo development plan
+# ogi-phylo / larch3 development plan
+
+## Current direction and coordinated Campaign33
+
+Status (2026-10-20): Campaign32 is complete. Coordinated Campaign33 is planned;
+implementation has not started. The shared living campaign is in
+[ckit/PLAN.md](../ckit/PLAN.md), with the independent C frontend consumer in
+[ckit-c/PLAN.md](../ckit-c/PLAN.md). This section governs the current direction;
+the completed-campaign record and measurements below remain historical evidence.
+
+Evolve this application into **larch3**: a libogi-based phylogenetic workbench
+for 20B and larger datasets, retaining its current scientific/SPR frontier while
+adding a resident interactive workspace and, later, externally developed advanced
+optimization algorithms. Introduce the `larch3` executable/product identity
+without making a repository-wide rename a prerequisite. Preserve current targets,
+public contracts, reference checkouts and recorded evidence.
+
+The scientific/application domain stays here. Ckit owns the shared live syntax
+graph and dependency-driven refinement engine, with syntax and semantic rules
+separately implemented but no mandatory whole-input phase barriers. Ckit-c owns
+the C grammar/semantics and actual MIR lowering. Larch3 consumes ckit through its
+own small grammar and semantic adapter, terminating in typed application commands
+and a resident interpreter, not MIR. Do not import tric's legacy engine,
+authority/provenance layers or full C++ grammar as bootstrap prerequisites.
+
+### Campaign33 application scope
+
+Advance these bounded tracks together, coordinating through the shared plan:
+
+1. **Scientific track: explicit late-publication checkpoints.** Implement the
+   [existing recommendation below](#next-recommended-frontier-explicit-late-publication-checkpoints)
+   without changing its science or default. Stride1/all-waves remains default;
+   stride4/final-only is explicit. On the same sixteen trajectories/four live
+   owners/four eight-trial waves, both execute 512 valid trials/576 queries and
+   preserve exact final trajectory choices and RNG. Publications are 64 versus 16,
+   and merger occurrences 65 versus 17. The final DAGs and occurrence multiplicities
+   deliberately differ: prove each publication recipe against its own ordinary
+   tiny merge, not by claiming equivalent output bytes. Preserve joined failures,
+   cancellation, consume-before-retire and truthful partial-publication records.
+2. **Resident larch3 slice.** Load a native DAG once into an explicitly owned
+   workspace; provide `load`, `stats` and `help` through the same typed command
+   executor for REPL input and script files. Include simple explicit budget
+   admission and clean `quit`/EOF shutdown as needed for usable bounded sessions.
+   Identifiers, quoted paths, integer arguments and command sequences are enough;
+   no general-purpose language or optimizer framework is required. Preserve
+   existing CLI behavior rather than invoking those CLIs as subprocesses.
+3. **Shared compiler-kit exercise.** Use ckit's actual coarse-to-fine refinement,
+   candidate narrowing, dependency wakeups and local invalidation. A language-
+   specific parser bypassing that kernel is not completion. Ckit-c independently
+   exercises preprocessing, semantic dependencies and emission/execution of tiny
+   typed MIR; this application does not implement the C frontend or MIR.
+
+Keep source/parse storage separate from long-lived application owners. Script
+names resolve to checked owner IDs with generations, never unchecked pointers
+into replaceable owners or retired worker slots. Incomplete input returns a
+distinct need-more-input (`NeedInput`) result, not a malformed-command error;
+invalid syntax/semantics/admission must not launch graph work. Dispatch a complete
+command's side effects once, after successful resolution/admission; refining or
+replaying parse results must not execute them again. Transducers remain effect
+free: effects belong to interpreter consumption of an accepted explicit command
+submission. Deliberately submitting the same text again is a new request.
+Scripts stop on failure and report the committed command prefix, not rollback.
+Failed loads preserve existing objects; initial name replacement may be rejected
+rather than requiring two simultaneous 20B owners for staged replacement.
+Initial commands may be bounded and foreground-only, with no promise of concurrent
+REPL responsiveness.
+
+The kernel acceptance tests belong in ckit and are exercised by both consumers:
+independent regions advance while another waits; supplying a prerequisite wakes
+only affected readers; a local edit preserves unrelated identities/cache entries;
+stale work cannot publish. Exercise structural-token boundary repair in the ckit
+kernel without claiming that ckit-c's first integer-macro subset supports all
+delimiter-producing macros. Raw delimiters are not unconditional parallel units.
+Keep the deterministic serial reference and bounded parallel execution comparable.
+
+### Resident-operation contracts and subsequent slices
+
+A general resident DAG is not automatically an eligible anchored-SPR tree.
+Follow load/inspection with explicit sampling/selection of an eligible tree,
+then bounded `begin`/`advance`/`inspect`/`finish` search operations on retained
+owners. Existing output views expire at their documented next-step boundary;
+retaining a script handle does not extend a borrowed view's lifetime.
+The current retained-session `snapshot_merged` finalizes the session, so do not
+advertise it as "save and continue." A nonfinalizing snapshot is a separately
+designed/tested later capability. Merge failure can poison an owner and retain an
+exact committed prefix; do not promise generic rollback for arbitrary commands.
+
+Later add responsive jobs/status/wait and cooperative cancellation at safe
+boundaries using existing libogi executor/scope facilities, not a second task
+runtime or forced kernel preemption. Keep one mutating coordinator for serial
+publication. Then integrate the externally defined optimization algorithms through
+concrete workload-driven adapters, without inventing their interfaces or behavior
+before they are available. Dagbin, bounded caching and larger-than-RAM work remain
+important longer-term directions, not prerequisites for the first resident slice.
+
+### Development and resource discipline
+
+Use libogi primitives instead of hosted C++ standard-library containers, strings,
+algorithms or threads. Mature genuinely general utilities upstream after concrete
+caller use and focused tests; compiler-specific machinery belongs in ckit and
+phylogenetic policy remains here. C/POSIX and optional application C-zlib remain
+allowed; "no-libs" is not required. Release/production qualification stays deferred.
+
+Root coordinates one shared compilation/memory budget across repositories.
+Subagents build narrow targets within that global budget, not independent `-j8`
+builds. Before high-memory 20B runs, stop new competing build admissions and let
+active compiler work drain; documentation/review can continue. Do not contaminate
+measurements with competing builds. Track compilation wall time, peak RSS and
+ordinary edit rebuild scope alongside runtime allocation/memory and scientific
+results; these are development feedback, not host tiebreakers or production gates.
+Keep interfaces small and compiled, and avoid template/grammar coupling that
+forces unrelated consumers to rebuild. No timing win is required for completion.
+
+Complete Campaign33 only after the four shared tracks have their implemented
+vertical slices, focused tests, bounded scientific evaluation, truthful failures
+and limitations, updated living documents and independent integration review.
+Do not start subsequent architecture/algorithm campaigns implicitly.
+
+## Historical completed-campaign record
 
 Status: first campaign complete (sections 1 and 2), including verification and
 initial measurements. See [README.md](README.md) for usage and contracts, and
@@ -287,7 +405,8 @@ allocator replacement, full20B dense Fitch or production qualification.
 
 ### Next recommended frontier: explicit late-publication checkpoints
 
-Recommended, not started. Add an opt-in publication cadence to grouped retained
+Planned scientific track of coordinated Campaign33; implementation not started.
+Add an opt-in publication cadence to grouped retained
 search; keep the current all-chosen-every-wave policy as the default/control.
 Search every wave exactly as today, but permit materialization/assignment/serial
 publication only at explicit checkpoints, always including each trajectory's
