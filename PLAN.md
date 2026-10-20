@@ -7,7 +7,7 @@ ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous
 owns counting/continuation: currently0/10 complete. Campaign43's selected
 frontier is streamed assigned-tree Fitch AND exact verification with point-mode
 controls, plus tiny explicit two-round feedback integration, paired with bounded
-two-parameter C macros. Its concrete plan below awaits review/commit before source edits.
+two-parameter C macros. Its reviewed concrete plans are committed; implementation is in progress.
 Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
@@ -15,7 +15,7 @@ campaign is authorized by this run.
 
 ## Current campaign: coordinated Campaign43
 
-Run1/10;0/10 completed. Not implemented. Start app `9eec8fc`, shared `02f2849`,
+Run1/10;0/10 completed. Implementation in progress. Start app `9eec8fc`, shared `02f2849`,
 C `0e4cb8a`, libogi `f0d0d5d`. Concrete native design review passes; review/
 commit these plans before source edits. [Shared Campaign11](../ckit/PLAN.md#eleventh-coordinated-campaign-streamed-final-fitch-and-two-argument-macros)
 owns coordinated completion and autonomous continuation.
@@ -76,15 +76,21 @@ or speed gates. Point baseline suggests~7–9min total with serial proof, estima
 
 - [ ] NEW tools/larch3_fitch_stream.cpp target ogi_phylo_larch3_fitch_stream,
       benchmark_larch3_fitch_stream.py and test_larch3_fitch_stream_campaign.py.
-      Three external TSVs/child:4jobs/4trials/5life,24artifacts/32jobs/32trials/
-      40life rows, zero PB/state exports. Preserve C42 tools/packets unchanged.
+      Direct workspace load/sample/spr_trees/drop APIs capture the actual owned
+      report ONCE; native report access needs no old response-schema expansion.
+      Three external TSVs/child:4jobs/4trials/4life(before-spr,after-spr,inputs-
+      dropped,cleared),24artifacts/32jobs/32trials/32life rows, zero PB/state
+      exports. Tiny feedback tests cover actual typed dispatch/replay. No fake
+      direct-API replay, parse-without-dispatch or report-capture ledger.
+      Preserve C42 tools/packets unchanged.
 - [ ] One separate reference/sample and ONE serial POINT working/projection/
       assigned control at a time after actual resident input drops. Compare
       full records/payload/genomes/RNG/trials/strict score/UA/logical DP work,
       not policy-dependent projection work/allocations/peaks/copies. Retained
       direct-stream query metrics still match point-publication controls.
       Audit actual per-policy native metrics and live owner charges/cleanup;
-      distinguish product/native phase/command/paired proof wall/RSS/VA/limits.
+      distinguish product/native phase/resident API attribution/paired proof
+      wall/RSS/VA/limits. No frontend-budget/parse timing in this direct driver.
       Tiny scientific oracle is independent; large controls share kernels.
 - [ ] Root-only max4 global compiler jobs/no same-build overlap; full Release/
       focused Debug/ASan/UBSan/TSan and useful changed-component compiler costs,
