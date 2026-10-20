@@ -2,8 +2,9 @@
 
 ## Current campaign: coordinated Campaign35
 
-Status (2026-10-20): planning resident discovery/retirement with ckit Campaign3
-and ckit-c Campaign3. Start clean at `6c900fc`; preserve Campaign34's scientific
+Status (2026-10-20): resident discovery/retirement is implemented and locally
+verified with ckit Campaign3 and ckit-c Campaign3. Finite evaluation/final handoff
+remain unfinished. Started clean at `6c900fc`; preserve Campaign34's scientific
 kernels/defaults/evidence. The [shared plan](../ckit/PLAN.md#third-coordinated-campaign-alias-dependencies-and-resident-exploration)
 owns coordinated completion. Review and commit this scope before implementation.
 
@@ -14,7 +15,7 @@ clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT);
 retire(RUN);
 ```
 
-- [ ] Add a typed inventory API returning caller-owned copied rows and a page
+- [x] Add a typed inventory API returning caller-owned copied rows and a page
       summary. Accept checked sampled-tree handles; validate kind/cursor/ranges/
       buffers before work. Cursor is a raw sampled-runtime node index0..N.
       SCAN>0 bounds examined IDs; LIMIT1..64 bounds emitted rows. Stop immediately
@@ -22,28 +23,30 @@ retire(RUN);
       UA/leaf/nonmatching IDs count as examined. Cursor==N is a completed empty
       page; cursor>N rejects. Empty nonterminal filtered pages must advance and
       must not lose eligible rows.
-- [ ] Emit ascending non-UA INTERNAL node IDs, original source ID, attachment
+- [x] Emit ascending non-UA INTERNAL node IDs, original source ID, attachment
       parent/edge, preorder interval, subtree nodes/leaves and fragment nodes
       (subtree plus synthetic UA). Filter inclusive MIN..MAX leaves with MIN>=2,
       existing max_search_leaves and checked fragment_nodes<=max_search_nodes.
       This is structural/local eligibility, not proof every trial can succeed.
-- [ ] Use a valid same-source run atlas when present, without retiring its
+- [x] Use a valid same-source run atlas when present, without retiring its
       current wave views. Otherwise prepare ONE temporary atlas per page using
       existing main budget/max_nodes/max_edges, releasing it before return.
       Expose prepared N/E, index bytes, reuse and preparation/scan timing/work.
-      Full O(N+E) preparation is separate from SCAN; no hidden persistent cache,
-      duplicate atlas per row or new preparation-limit flag is required.
-- [ ] `retire` resolves a checked joined run in any phase: ready, active,
+      Full validation/index preparation is separate from SCAN: index planning
+      is O(N+E), while existing semantic checks include sorting leaf names.
+      No hidden persistent cache, duplicate atlas per row or new
+      preparation-limit flag is required.
+- [x] `retire` resolves a checked joined run in any phase: ready, active,
       exhausted, failed, finalized. Destroy executor/session/controller/private/
       merger owners, invalidate run handles/views and release its reservation.
       Preserve loaded/sample/named-result graphs and graph generations, existing
       result private quotas and source/load count. No implicit finish/snapshot,
       rollback, graph unload or resetting an external stopped token.
-- [ ] Extend the existing ckit coarse/fine typed command path, not another
+- [x] Extend the existing ckit coarse/fine typed command path, not another
       parser or subprocess CLI. Keep effect-free refinement, NeedInput, one
       execution per accepted submission, sticky committed-command prefixes and
       output errors after committed retirement. Invalid preflight has no effects.
-- [ ] Independently derive tiny inventory metadata from graph topology, including
+- [x] Independently derive tiny inventory metadata from graph topology, including
       pagination with unequal scan/row limits, empty pages and output-bound stop.
       Cover both backings/P1/P4, stale/foreign/wrong-kind handles, limits, temporary
       allocation failure/retry and source immutability. Exercise all retirement

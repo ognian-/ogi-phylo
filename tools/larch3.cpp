@@ -36,9 +36,13 @@ void usage(FILE* out) {
     "  --max-node-site-work N Fitch work bound\n"
     "commands: load(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
     "  begin(RUN,TREE,R0,R1,R2,R3,WAVES,TRIALS,SEED); advance(RUN); inspect(RUN);\n"
-    "  finish(RESULT,RUN); help; quit;\n"
+    "  finish(RESULT,RUN); clades(TREE,CURSOR,MIN_LEAVES,MAX_LEAVES,SCAN,LIMIT);\n"
+    "  retire(RUN); help; quit;\n"
     "Four sampled-runtime roots, WAVES=1..4, TRIALS=1..8, one active run.\n"
     "Finish finalizes a successful prefix; no save-and-continue.\n"
+    "Clades: raw sampled-runtime cursor; MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES,\n"
+    "  SCAN>0 examined IDs, LIMIT=1..64 emitted rows. Full atlas setup is separate.\n"
+    "Retire discards joined run work/history without finishing; named graphs/results remain.\n"
     "Without --script, stdin is a resident REPL (prompts only on a terminal).\n"
     "Scripts stop on failure, retaining the explicitly reported committed prefix.\n");
 }

@@ -278,4 +278,73 @@ bool workspace::finish(const char* name, run_handle handle, object_handle& resul
   result = {slot, object.generation, this}; return true;
 }
 
+bool workspace::inventory(object_handle handle, const clade_query& requested, clade_row* rows,
+                          size_t capacity, clade_page& result, error& err) noexcept {
+  // Copy first: no query or caller output is retained by the workspace.
+  const auto query = requested;
+  const auto* source = graph_view(handle, err); if (!source) return false;
+  if (objects_[handle.slot].kind != object_kind::sampled_tree)
+    return fail(err, errc::invalid_graph, 0, "clades requires a sampled tree; sample the loaded or merged DAG first");
+  if (query.cursor > source->nodes.size() || query.min_leaves < 2 || query.max_leaves < query.min_leaves ||
+      !query.scan_nodes || !query.limit || query.limit > 64 || capacity < query.limit || !rows ||
+      reinterpret_cast<uintptr_t>(rows) % alignof(clade_row) ||
+      reinterpret_cast<uintptr_t>(rows) > __UINTPTR_MAX__ - query.limit * sizeof(clade_row))
+    return fail(err, errc::resource_limit, 0, "invalid clade page (cursor0..N, min2..max, positive scan, rows1..64 and sufficient buffer)");
+  if (!source->finalized || source->nodes.size() > options_.max_nodes || source->edges.size() > options_.max_edges ||
+      !options_.workers || options_.workers > 64 || !options_.max_search_nodes || !options_.max_search_leaves)
+    return fail(err, errc::resource_limit, 0, "clade source or local bounds exceed workspace limits");
+  if (!admission(0, false, err)) return false;
+
+  clade_page page{}; page.source = handle;
+  page.source_nodes = source->nodes.size(); page.source_edges = source->edges.size();
+  anchored_source temporary{}; const anchored_source* atlas{};
+  if (run_ && run_->source.owner == this && run_->source.slot == handle.slot && run_->source.generation == handle.generation) {
+    const auto* existing = run_->session.atlas();
+    if (existing && existing->source() == source && existing->generation() == handle.generation) atlas = existing;
+  }
+  page.reused_atlas = atlas != nullptr;
+  if (!atlas) {
+    load_options options{.memory=memory_, .storage=options_.storage, .workers=options_.workers,
+                         .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+    const auto started = clock_ns();
+    if (!temporary.initialize(*source, handle.generation, options, err)) return false;
+    page.prepare_ns = clock_ns() - started;
+    page.prepared_nodes = page.source_nodes; page.prepared_edges = page.source_edges;
+    atlas = &temporary;
+  }
+  page.index_bytes = atlas->metrics().index_bytes;
+  clade_row staged[64]{};
+  const auto effective_max = query.max_leaves < options_.max_search_leaves ? query.max_leaves : options_.max_search_leaves;
+  const auto started = clock_ns(); auto cursor = query.cursor;
+  while (cursor < page.source_nodes && page.examined < query.scan_nodes && page.row_count < query.limit) {
+    const auto id = cursor++; ++page.examined;
+    const auto& node = source->nodes[id];
+    if (id == source->root || node.kind != node_kind::inner) continue;
+    const auto leaves = atlas->subtree_leaves(id), nodes = atlas->subtree_nodes(id);
+    uint64_t fragment_nodes{};
+    if (leaves < query.min_leaves || leaves > effective_max || !checked_add(nodes, 1, fragment_nodes) ||
+        fragment_nodes > options_.max_search_nodes) continue;
+    anchor_handle anchor{}; if (!atlas->prepare_anchor(id, anchor, err)) return false;
+    staged[page.row_count++] = {id, anchor.source_parent(), anchor.source_edge(), node.source_id,
+                               anchor.preorder_begin(), anchor.preorder_end(), nodes, leaves, fragment_nodes};
+  }
+  page.next_cursor = cursor; page.done = cursor == page.source_nodes; page.scan_ns = clock_ns() - started;
+  if (page.row_count) memcpy(rows, staged, size_t(page.row_count) * sizeof(clade_row));
+  result = page;
+  // temporary's destructor retires its index before the caller receives these
+  // copied values; no persistent inventory owner or borrowed row is published.
+  return true;
+}
+
+bool workspace::retire_run(run_handle handle, error& err) noexcept {
+  if (!valid_run(handle, err)) return false;
+  // All admitted work has joined before any public workspace call returns.
+  // Cleanup deliberately ignores a stopped external token and never snapshots
+  // the private merger, including poisoned failed publication prefixes.
+  auto* retired = run_; run_ = nullptr;
+  if (run_generation_ != __UINT64_MAX__) ++run_generation_;
+  retired->~run_owner(); memory_->deallocate(retired);
+  return true;
+}
+
 }  // namespace ogi_phylo::larch3

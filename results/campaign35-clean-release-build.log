@@ -1,0 +1,201 @@
+ninja: warning: premature end of file; recovering
+[0/2] Re-checking globbed directories...
+[1/2] Cleaning all built files...
+Cleaning... 181 files.
+ninja: warning: premature end of file; recovering
+[0/2] Re-checking globbed directories...
+[1/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/native.cpp.o
+[2/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/graph.cpp.o
+[3/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/input.cpp.o
+[4/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/genome.cpp.o
+[5/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/leaf_set.cpp.o
+[6/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/usher.cpp.o
+[7/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/save_native.cpp.o
+[8/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/merge.cpp.o
+[9/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling.cpp.o
+[10/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr.cpp.o
+[11/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_view.cpp.o
+[12/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_batch.cpp.o
+[13/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_session.cpp.o
+[14/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_spr.cpp.o
+[15/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_export.cpp.o
+[16/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr_merge.cpp.o
+[17/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch.cpp.o
+[18/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch_batch.cpp.o
+[19/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch_batch.cpp.o
+[20/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch.cpp.o
+[21/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/retained_spr.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[22/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr.cpp.o
+[23/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_session.cpp.o
+[24/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_batch.cpp.o
+[25/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored.cpp.o
+[26/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_session.cpp.o
+[27/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_batch.cpp.o
+[28/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[29/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/compact_snapshot.cpp.o
+[30/182] Building CXX object ckit/CMakeFiles/ckit_core.dir/src/core.cpp.o
+[31/182] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained_session.cpp.o
+[32/182] Linking CXX static library libogi_phylo.a
+[33/182] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[34/182] Linking CXX static library ckit/libckit_core.a
+[35/182] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[36/182] Building CXX object CMakeFiles/ogi-phylo.dir/tools/ogi_phylo.cpp.o
+[37/182] Building CXX object CMakeFiles/ogi-phylo.dir/tools/spr_cli.cpp.o
+[38/182] Building CXX object CMakeFiles/ogi-phylo.dir/tools/sampling_cli.cpp.o
+[39/182] Building CXX object CMakeFiles/ogi-phylo.dir/tools/fitch_cli.cpp.o
+[40/182] Building CXX object CMakeFiles/ogi-phylo.dir/tools/scored_spr_cli.cpp.o
+[41/182] Linking CXX static library libogi_larch3.a
+[42/182] Building CXX object CMakeFiles/ogi-phylo.dir/tools/anchored_cli.cpp.o
+[43/182] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[44/182] Building CXX object CMakeFiles/ogi_phylo_larch3_science.dir/tools/larch3_science.cpp.o
+[45/182] Building CXX object CMakeFiles/ogi_phylo_measure.dir/tools/measure_process.cpp.o
+[46/182] Building CXX object CMakeFiles/ogi_phylo_larch3_lifecycle.dir/tools/larch3_lifecycle.cpp.o
+[47/182] Building CXX object CMakeFiles/ogi_phylo_spr_merge.dir/tools/spr_merge.cpp.o
+[48/182] Building CXX object CMakeFiles/ogi_phylo_working_fitch.dir/tools/working_fitch.cpp.o
+[49/182] Building CXX object CMakeFiles/ogi_phylo_retained_spr.dir/tools/retained_spr.cpp.o
+[50/182] Building CXX object CMakeFiles/ogi_phylo_anchored_retained.dir/tools/anchored_retained_spr.cpp.o
+[51/182] Building CXX object CMakeFiles/ogi_phylo_anchored_retained_session.dir/tools/anchored_retained_session.cpp.o
+[52/182] Building CXX object CMakeFiles/ogi_phylo_anchored_retained_groups.dir/tools/anchored_retained_groups.cpp.o
+[53/182] Building CXX object CMakeFiles/ogi_phylo_verify_sampling.dir/tools/verify_sampling.cpp.o
+[54/182] Building CXX object CMakeFiles/ogi_phylo_verify_fitch.dir/tools/verify_fitch.cpp.o
+[55/182] Building CXX object CMakeFiles/test_genome.dir/test/test_genome.cpp.o
+[56/182] Building CXX object CMakeFiles/ogi_phylo_verify_anchor.dir/tools/verify_anchor.cpp.o
+[57/182] Building CXX object CMakeFiles/test_input.dir/test/test_input.cpp.o
+[58/182] Building CXX object CMakeFiles/test_graph.dir/test/test_graph.cpp.o
+[59/182] Building CXX object CMakeFiles/test_merge.dir/test/test_merge.cpp.o
+[60/182] Building CXX object CMakeFiles/test_native.dir/test/test_native.cpp.o
+[61/182] Building CXX object CMakeFiles/test_wire.dir/test/test_wire.cpp.o
+[62/182] Building CXX object CMakeFiles/test_usher.dir/test/test_usher.cpp.o
+[63/182] Building CXX object CMakeFiles/test_anchored.dir/tests/test_anchored.cpp.o
+[64/182] Building CXX object CMakeFiles/test_anchored_merge.dir/tests/test_anchored_merge.cpp.o
+[65/182] Building CXX object CMakeFiles/test_anchored_retained.dir/tests/test_anchored_retained.cpp.o
+[66/182] Building CXX object CMakeFiles/test_anchored_retained_checkpoints.dir/tests/test_anchored_retained_checkpoints.cpp.o
+[67/182] Building CXX object CMakeFiles/test_anchored_retained_groups.dir/tests/test_anchored_retained_groups.cpp.o
+[68/182] Building CXX object CMakeFiles/test_anchored_retained_session.dir/tests/test_anchored_retained_session.cpp.o
+[69/182] Building CXX object CMakeFiles/test_anchored_session.dir/tests/test_anchored_session.cpp.o
+[70/182] Building CXX object CMakeFiles/test_compact_snapshot.dir/tests/test_compact_snapshot.cpp.o
+[71/182] Building CXX object CMakeFiles/test_fitch.dir/tests/test_fitch.cpp.o
+[72/182] Building CXX object CMakeFiles/test_fitch_batch.dir/tests/test_fitch_batch.cpp.o
+[73/182] Building CXX object CMakeFiles/test_fixed_root.dir/tests/test_fixed_root.cpp.o
+[74/182] Building CXX object CMakeFiles/test_genome_transfer.dir/tests/test_genome_transfer.cpp.o
+[75/182] Building CXX object CMakeFiles/test_larch3.dir/tests/test_larch3.cpp.o
+[76/182] Building CXX object CMakeFiles/test_larch3_lifecycle.dir/tests/test_larch3_lifecycle.cpp.o
+[77/182] Building CXX object CMakeFiles/test_leaf_set.dir/tests/test_leaf_set.cpp.o
+[78/182] Building CXX object CMakeFiles/test_larch3_science.dir/tests/test_larch3_science.cpp.o
+[79/182] Building CXX object CMakeFiles/test_merge_ingestion.dir/tests/test_merge_ingestion.cpp.o
+[80/182] Building CXX object CMakeFiles/test_merge_leaf_reuse.dir/tests/test_merge_leaf_reuse.cpp.o
+[81/182] Building CXX object CMakeFiles/test_merge_rank_order.dir/tests/test_merge_rank_order.cpp.o
+[82/182] Building CXX object CMakeFiles/test_merge_spr.dir/tests/test_merge_spr.cpp.o
+[83/182] Building CXX object CMakeFiles/test_multiway_integration.dir/tests/test_multiway_integration.cpp.o
+[84/182] Building CXX object CMakeFiles/test_retained_spr.dir/tests/test_retained_spr.cpp.o
+[85/182] Building CXX object CMakeFiles/test_retained_spr_resume.dir/tests/test_retained_spr_resume.cpp.o
+[86/182] Building CXX object CMakeFiles/test_sampling.dir/tests/test_sampling.cpp.o
+[87/182] Building CXX object CMakeFiles/test_sampling_batch.dir/tests/test_sampling_batch.cpp.o
+[88/182] Building CXX object CMakeFiles/test_sampling_export.dir/tests/test_sampling_export.cpp.o
+[89/182] Building CXX object CMakeFiles/test_sampling_session.dir/tests/test_sampling_session.cpp.o
+[90/182] Building CXX object CMakeFiles/test_sampling_spr.dir/tests/test_sampling_spr.cpp.o
+[91/182] Building CXX object CMakeFiles/test_sampling_spr_boundary.dir/tests/test_sampling_spr_boundary.cpp.o
+[92/182] Building CXX object CMakeFiles/test_sampling_view.dir/tests/test_sampling_view.cpp.o
+[93/182] Building CXX object CMakeFiles/test_save_native.dir/tests/test_save_native.cpp.o
+[94/182] Building CXX object CMakeFiles/test_save_native_view.dir/tests/test_save_native_view.cpp.o
+[95/182] Building CXX object CMakeFiles/test_scored_spr.dir/tests/test_scored_spr.cpp.o
+[96/182] Building CXX object CMakeFiles/test_scored_spr_batch.dir/tests/test_scored_spr_batch.cpp.o
+[97/182] Building CXX object CMakeFiles/test_scored_spr_session.dir/tests/test_scored_spr_session.cpp.o
+[98/182] Building CXX object CMakeFiles/test_snapshot_keys.dir/tests/test_snapshot_keys.cpp.o
+[99/182] Building CXX object CMakeFiles/test_snapshot_keys_integration.dir/tests/test_snapshot_keys_integration.cpp.o
+[100/182] Building CXX object CMakeFiles/test_snapshot_order.dir/tests/test_snapshot_order.cpp.o
+[101/182] Building CXX object CMakeFiles/test_snapshot_transfer.dir/tests/test_snapshot_transfer.cpp.o
+[102/182] Building CXX object CMakeFiles/test_spr.dir/tests/test_spr.cpp.o
+[103/182] Building CXX object CMakeFiles/test_spr_merge.dir/tests/test_spr_merge.cpp.o
+[104/182] Building CXX object CMakeFiles/test_spr_anchored.dir/tests/test_spr_anchored.cpp.o
+[105/182] Building CXX object CMakeFiles/test_spr_trial.dir/tests/test_spr_trial.cpp.o
+[106/182] Building CXX object CMakeFiles/test_spr_snapshot_transfer.dir/tests/test_spr_snapshot_transfer.cpp.o
+[107/182] Building CXX object CMakeFiles/test_spr_view.dir/tests/test_spr_view.cpp.o
+[108/182] Building CXX object CMakeFiles/test_validation.dir/tests/test_validation.cpp.o
+[109/182] Building CXX object CMakeFiles/test_working_fitch_batch.dir/tests/test_working_fitch_batch.cpp.o
+[110/182] Building CXX object CMakeFiles/test_working_fitch.dir/tests/test_working_fitch.cpp.o
+[111/182] Linking CXX executable ogi-phylo
+[112/182] Linking CXX executable larch3
+[113/182] Linking CXX executable ogi_phylo_larch3_science
+[114/182] Linking CXX executable ogi_phylo_larch3_lifecycle
+[115/182] Linking CXX executable ogi_phylo_measure
+[116/182] Linking CXX executable ogi_phylo_spr_merge
+[117/182] Linking CXX executable ogi_phylo_working_fitch
+[118/182] Linking CXX executable ogi_phylo_retained_spr
+[119/182] Linking CXX executable ogi_phylo_anchored_retained
+[120/182] Linking CXX executable ogi_phylo_anchored_retained_session
+[121/182] Linking CXX executable ogi_phylo_anchored_retained_groups
+[122/182] Linking CXX executable ogi_phylo_verify_sampling
+[123/182] Linking CXX executable ogi_phylo_verify_fitch
+[124/182] Linking CXX executable ogi_phylo_verify_anchor
+[125/182] Linking CXX executable test_genome
+[126/182] Linking CXX executable test_graph
+[127/182] Linking CXX executable test_input
+[128/182] Linking CXX executable test_merge
+[129/182] Linking CXX executable test_native
+[130/182] Linking CXX executable test_usher
+[131/182] Linking CXX executable test_wire
+[132/182] Linking CXX executable test_anchored
+[133/182] Linking CXX executable test_anchored_merge
+[134/182] Linking CXX executable test_anchored_retained
+[135/182] Linking CXX executable test_anchored_retained_checkpoints
+[136/182] Linking CXX executable test_anchored_retained_groups
+[137/182] Linking CXX executable test_anchored_retained_session
+[138/182] Linking CXX executable test_anchored_session
+[139/182] Linking CXX executable test_compact_snapshot
+[140/182] Linking CXX executable test_fitch
+[141/182] Linking CXX executable test_fitch_batch
+[142/182] Linking CXX executable test_fixed_root
+[143/182] Linking CXX executable test_genome_transfer
+[144/182] Linking CXX executable test_larch3
+[145/182] Linking CXX executable test_larch3_lifecycle
+[146/182] Linking CXX executable test_larch3_science
+[147/182] Linking CXX executable test_leaf_set
+[148/182] Linking CXX executable test_merge_ingestion
+[149/182] Linking CXX executable test_merge_leaf_reuse
+[150/182] Linking CXX executable test_merge_rank_order
+[151/182] Linking CXX executable test_merge_spr
+[152/182] Linking CXX executable test_multiway_integration
+[153/182] Linking CXX executable test_retained_spr
+[154/182] Linking CXX executable test_retained_spr_resume
+[155/182] Linking CXX executable test_sampling
+[156/182] Linking CXX executable test_sampling_batch
+[157/182] Linking CXX executable test_sampling_export
+[158/182] Linking CXX executable test_sampling_session
+[159/182] Linking CXX executable test_sampling_spr
+[160/182] Linking CXX executable test_sampling_spr_boundary
+[161/182] Linking CXX executable test_sampling_view
+[162/182] Linking CXX executable test_save_native
+[163/182] Linking CXX executable test_save_native_view
+[164/182] Linking CXX executable test_scored_spr
+[165/182] Linking CXX executable test_scored_spr_batch
+[166/182] Linking CXX executable test_scored_spr_session
+[167/182] Linking CXX executable test_snapshot_keys
+[168/182] Linking CXX executable test_snapshot_keys_integration
+[169/182] Linking CXX executable test_snapshot_order
+[170/182] Linking CXX executable test_snapshot_transfer
+[171/182] Linking CXX executable test_spr
+[172/182] Linking CXX executable test_spr_anchored
+[173/182] Linking CXX executable test_spr_merge
+[174/182] Linking CXX executable test_spr_snapshot_transfer
+[175/182] Linking CXX executable test_spr_trial
+[176/182] Linking CXX executable test_spr_view
+[177/182] Linking CXX executable test_validation
+[178/182] Linking CXX executable test_working_fitch
+[179/182] Linking CXX executable test_working_fitch_batch
+[180/182] Building CXX object CMakeFiles/test_working_fitch_stream.dir/tests/test_working_fitch_stream.cpp.o
+[181/182] Linking CXX executable test_working_fitch_stream

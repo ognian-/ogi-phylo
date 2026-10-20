@@ -1,0 +1,39 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign35/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign35/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign35
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 20
+    Start 20: test_larch3
+
+20: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign35/test_larch3
+20: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign35
+20: Test timeout computed to be: 60
+20: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+1/2 Test #20: test_larch3 ......................   Passed    0.21 sec
+test 22
+    Start 22: test_larch3_science
+
+22: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign35/test_larch3_science
+22: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign35
+22: Test timeout computed to be: 180
+22: resident_science backing=chain workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+22: resident_science backing=chain workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+22: resident_science backing=cdra workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+22: resident_science backing=cdra workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+2/2 Test #22: test_larch3_science ..............   Passed    0.16 sec
+
+The following tests passed:
+	test_larch3
+	test_larch3_science
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.38 sec

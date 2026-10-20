@@ -1,0 +1,47 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign35/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign35/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign35
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 21
+    Start 21: test_larch3_lifecycle
+
+21: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign35/test_larch3_lifecycle
+21: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign35
+21: Test timeout computed to be: 180
+21: resident_inventory backing=chain workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+21: resident_retirement backing=chain workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_inventory backing=chain workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+21: resident_retirement backing=chain workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=chain workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_inventory backing=cdra workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+21: resident_retirement backing=cdra workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_inventory backing=cdra workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+21: resident_retirement backing=cdra workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+21: resident_retirement backing=cdra workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+1/1 Test #21: test_larch3_lifecycle ............   Passed    0.33 sec
+
+The following tests passed:
+	test_larch3_lifecycle
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.33 sec

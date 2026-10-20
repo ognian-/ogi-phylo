@@ -35,6 +35,20 @@ struct run_stats {
   errc problem{errc::none};
   uint64_t problem_offset{};
 };
+struct clade_query {
+  uint64_t cursor{}, min_leaves{2}, max_leaves{2048}, scan_nodes{4096}, limit{16};
+};
+struct clade_row {
+  uint64_t node{}, parent{}, edge{};
+  int64_t source_id{};
+  uint64_t preorder_begin{}, preorder_end{}, subtree_nodes{}, subtree_leaves{}, fragment_nodes{};
+};
+struct clade_page {
+  object_handle source{};
+  uint64_t source_nodes{}, source_edges{}, prepared_nodes{}, prepared_edges{};
+  uint64_t examined{}, row_count{}, next_cursor{}, index_bytes{}, prepare_ns{}, scan_ns{};
+  bool done{}, reused_atlas{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -94,9 +108,26 @@ class workspace {
   bool advance(run_handle, error&) noexcept;
   bool inspect(run_handle, run_stats&, error&) const noexcept;
   bool finish(const char* destination, run_handle, object_handle&, error&) noexcept;
+  // Raw runtime-node cursor, not eligible-row offset. Every examined ID counts
+  // toward scan_nodes, including UA/leaves/nonmatches. Stop immediately at the
+  // scan or row bound; a filtered empty page can therefore be nonterminal.
+  // max_leaves is additionally capped by max_search_leaves, and emitted clades
+  // fit max_search_nodes including their synthetic UA. These structural bounds
+  // do not promise successful proposals or feasible requested trial counts.
+  // Reuse a same-source run atlas, otherwise prepare ONE temporary full-source
+  // atlas under the main budget/caps and release it before returning. Full
+  // source validation/index preparation is separate from bounded page scanning.
+  // On failure, caller rows and summary remain unchanged. Rows own plain values.
+  bool inventory(object_handle, const clade_query&, clade_row*, size_t capacity,
+                 clade_page&, error&) noexcept;
+  // All run calls are synchronous/joined. Discard its private work/history in
+  // ANY phase and invalidate its handles/views, without finishing or rollback.
+  // Graph owners/generations and held result quotas survive. External stopped
+  // tokens remain stopped; retirement itself is always allowed for cleanup.
+  bool retire_run(run_handle, error&) noexcept;
   // Borrowed read-only observations, not script values. Graph views survive
-  // until clear/destruction. Search views expire on finalized-run replacement
-  // or clear; their projection/output subviews expire at the NEXT VALID wave.
+  // until clear/destruction. Search views expire on retirement, finalized-run
+  // replacement or clear; projection/output subviews expire at NEXT VALID wave.
   const graph* graph_view(object_handle, error&) const noexcept;
   const anchored_retained_session* search_view(run_handle, error&) const noexcept;
   // Retires every owner and invalidates all issued handles. No script unload

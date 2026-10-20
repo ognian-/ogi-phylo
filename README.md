@@ -53,6 +53,8 @@ begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
 inspect(RUN);
 finish(RESULT, RUN);
+clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT);
+retire(RUN);
 ```
 
 Newlines or semicolons terminate commands outside quotes and delimiters;
@@ -89,8 +91,10 @@ Scripts and piped input stop at the first error. Terminal sessions report the
 error and accept another submission. A script failure reports the number of
 committed commands: earlier effects are not rolled back, and later commands do
 not execute. A failed new load preserves existing objects. Output is flushed at
-each committed command boundary: an output failure after sampling, advancing or
-finishing still reports that command as committed and retains its effects.
+each committed command boundary: an output failure after sampling, advancing,
+finishing or retirement still reports that command as committed and retains its
+effects. A successfully prepared inventory page is one committed command even
+if printing its summary or rows fails; later commands do not execute.
 
 Ckit grammarlet refiners produce effect-free syntax and typed-command facts.
 Only complete, validated submissions reach application dispatch. Re-refinement
@@ -112,8 +116,8 @@ local size. A loaded DAG or finished merged result must be sampled first.
 `begin` uses exactly four explicit non-UA roots, one group, all-wave publication
 (`stride=1`), `WAVES=1..4` and `TRIALS=1..8` per anchor per wave. Roots may repeat.
 They are current sampled-tree runtime indices, not original file/source IDs or
-unverified indices copied from a different sample. Root selection is currently
-an explicit caller/preparation responsibility, not a language command.
+unverified indices copied from a different sample. `clades` exposes metadata for
+explicit root selection; it does not select roots automatically.
 For the eight-leaf choice-rich fixture in
 [the native test helper](tests/larch3_science_fixture.hpp), a saved native copy
 could be used as follows; roots `1,2,3,1` are specific to that fixture/sample:
@@ -121,11 +125,13 @@ could be used as follows; roots `1,2,3,1` are specific to that fixture/sample:
 ```text
 load(main, "/data/choice-rich.pb");
 sample(tree, main, 1979, 12);
+clades(tree, 0, 2, 8, 16, 64);
 begin(search, tree, 1, 2, 3, 1, 2, 4, 2718);
 advance(search);
 inspect(search);
 advance(search);
 finish(result, search);
+retire(search);
 stats(result);
 quit;
 ```
@@ -151,12 +157,60 @@ scientific prefixes are distinct from the committed-command count.
 may finish a successful early prefix before all planned waves run, but it
 finalizes the run: premature/repeated finish and later advance are rejected.
 The fresh named result has an independent private budget and remains owned
-after the run is replaced. This is not save-and-continue. At most one active or
-failed run exists, and neither can be replaced by `begin`; quit/workspace cleanup
-retires it. A finalized run may be replaced: cheap invalid preflight preserves
-it, but accepted replacement retires it before new initialization. If that new
-initialization fails, old run handles/views are already stale; previously
-loaded/sampled/result graphs remain. Occupied graph names are never replaced.
+after run retirement or replacement. This is not save-and-continue. At most one
+active or failed run exists; `begin` cannot replace it until explicit `retire`
+or workspace cleanup. A finalized run may still be replaced directly: cheap
+invalid preflight preserves it, but accepted replacement retires it before new
+initialization. If that new initialization fails, old run handles/views are
+already stale; previously loaded/sampled/result graphs remain. Occupied graph
+names are never replaced.
+
+### Clade pages and explicit retirement
+
+`clades` accepts only a checked sampled-tree handle. `CURSOR` is a raw runtime
+node index in `0..N`, not an offset among eligible rows. `SCAN>0` bounds examined
+node IDs, while `LIMIT=1..64` independently bounds emitted rows. Scanning stops
+immediately at either bound; UA, leaf and filtered-out IDs still count toward
+`examined`. Continue from the reported `next_cursor`, which follows the last
+examined node, not the last emitted row. An empty nonterminal page is valid and
+advances; `CURSOR=N` returns an empty completed page, while `CURSOR>N` rejects.
+
+Rows are copied values in ascending runtime-node order: node ID, stored
+`source_id` provenance, attachment parent/edge, half-open preorder interval,
+subtree nodes/leaves and fragment nodes. Use `node`, not `source_id`, as a root
+argument to `begin`. Only internal non-UA nodes are emitted, with inclusive
+`MIN_LEAVES..MAX_LEAVES` (`MIN_LEAVES>=2`, `MAX_LEAVES>=MIN_LEAVES`), additionally
+capped by `--max-search-leaves`. Fragment nodes include one synthetic UA and
+must fit `--max-search-nodes`. These are structural/local-size checks, not a
+promise that a random SPR trial has a valid proposal or improves the score.
+
+Pagination bounds the scan, not whole-command setup. When a valid same-source
+run atlas exists, inventory borrows it without advancing the run or retiring
+its current wave views. Otherwise each page prepares one temporary atlas under
+the existing main budget/source-node/edge caps, including full-source semantic,
+tree/name validation and indexing; it is released before copied rows return.
+Even an empty page can incur that preparation. There is no persistent inventory
+cache, per-row full-source atlas or new inventory budget flag. Output separates
+`prepared_nodes`/`prepared_edges`, `prepare_ns`, `reused_atlas`, bounded
+`examined`/`rows` and `scan_ns`. `index_bytes` describes index payload, not total
+temporary validation scratch, owner peak, RSS or virtual address space.
+
+`retire(RUN)` discards an already joined run in any ready, active, exhausted,
+failed or finalized phase. It destroys private working/search/journal/merger
+owners, releases the run reservation and invalidates its handles and borrowed
+views. Copy needed diagnostics before retirement. Loaded/sample/named-result
+graphs, their generations, retained result quotas and the load count survive;
+the same tree may start a new run without reloading. A deliberate second retire
+before another run takes that name fails, while replaying the original accepted
+submission cannot repeat its effect.
+
+Retirement does not implicitly finish, snapshot, roll back or preserve unsaved
+private publications. Finish a successful prefix first if a named result is
+wanted. A failed search cannot finish, but can be inspected and retired from a
+new REPL/typed-API submission; scripts still stop at their first failure. Cleanup
+works with a stopped caller-owned cancellation token but does not reset it, and
+cannot make unchanged insufficient resource limits feasible. No background
+cancellation/graph-unload/try-catch language is implied.
 
 All operations remain bounded and foreground-only. There are no background
 jobs, arbitrary-DAG SPR, standalone resident Fitch command, nonfinalizing save,
@@ -187,8 +241,10 @@ The flat search caps are independent stable budgets, not one resizable pool:
 Aggregate admission counts the main budget LIMIT once, the full live run quotas
 and a future finish-output limit, plus every previous finished-result limit.
 Finish transfers its reserved future-output quota to the new result; source
-ownership is not counted twice. Reservations are not allocations. Stats report
-unique current `workspace_owned_bytes` and `reserved_bytes`, not per-object
+ownership is not counted twice. Retirement releases only the remaining run
+quotas; held named-result limits still count when admitting the next run.
+Reservations are not allocations. Stats report unique current
+`workspace_owned_bytes` and `reserved_bytes`, not per-object
 memory or RSS; inspect's independent owner-peak sum is a conservative historical
 upper-bound envelope, not a simultaneous process-memory sample.
 

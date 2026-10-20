@@ -225,7 +225,9 @@ void grammar_validation(uint32_t workers) {
       "sample(tree,dag,0,0);\n",
       "sample(tree,dag,18446744073709551615,18446744073709551615);\n",
       "begin(run,tree,18446744073709551615,0,1,2,4,8,18446744073709551615);\n",
-      "begin(run,tree,\n1,\n2,3,1,2,4,0); advance(run); inspect(run); finish(result,run);\n"
+      "begin(run,tree,\n1,\n2,3,1,2,4,0); advance(run); inspect(run); finish(result,run);\n",
+      "clades(tree,0,2,8,1,64); retire(run);\n",
+      "clades(tree,18446744073709551615,2,18446744073709551615,18446744073709551615,1);\n"
     };
     for (auto source:valid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -240,7 +242,13 @@ void grammar_validation(uint32_t workers) {
       "begin(run,tree,1,2,3,1,0,4,1);\n", "begin(run,tree,1,2,3,1,5,4,1);\n",
       "begin(run,tree,1,2,3,1,2,0,1);\n", "begin(run,tree,1,2,3,1,2,9,1);\n",
       "begin(run,tree,1,2,3,1,2,4);\n", "begin(run,tree,1,2,\"3\",1,2,4,1);\n",
-      "advance();\n", "advance(run,run);\n", "inspect(3);\n", "finish(result);\n", "finish(result,\"run\");\n"
+      "advance();\n", "advance(run,run);\n", "inspect(3);\n", "finish(result);\n", "finish(result,\"run\");\n",
+      "clades(tree,0,2,8,1);\n", "clades(tree,0,2,8,1,1,1);\n", "clades(\"tree\",0,2,8,1,1);\n",
+      "clades(tree,-1,2,8,1,1);\n", "clades(tree,0,2,8,0x10,1);\n", "clades(tree,0,2,8,1.0,1);\n",
+      "clades(tree,0,0,8,1,1);\n", "clades(tree,0,1,8,1,1);\n", "clades(tree,0,3,2,1,1);\n",
+      "clades(tree,0,2,8,0,1);\n", "clades(tree,0,2,8,1,0);\n", "clades(tree,0,2,8,1,65);\n",
+      "clades(tree,0,2,8,1,18446744073709551616);\n", "clades(tree,0,2,8,1;,1);\n",
+      "retire();\n", "retire(run,other);\n", "retire(\"run\");\n", "retire(run;);\n"
     };
     for (auto source:invalid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
@@ -251,6 +259,9 @@ void grammar_validation(uint32_t workers) {
     CHECK(frontend.begin(text(overflow),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
     CHECK(err.offset==uint64_t(strstr(overflow,"184467")-overflow));
     CHECK(strstr(err.message,"uint64"));
+    constexpr const char* bad_limit="help; clades(tree,0,2,8,1,65);\n";
+    CHECK(frontend.begin(text(bad_limit),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
+    CHECK(err.offset==uint64_t(strstr(bad_limit,"65")-bad_limit) && strstr(err.message,"LIMIT"));
     char name[65]{}; for (unsigned i=0;i<63;++i) name[i]='a';
     char command[256]{}; snprintf(command,sizeof(command),"sample(%s,dag,1,2);\n",name);
     CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -414,6 +425,119 @@ void scientific_streams(const char* path, storage_backend backend, uint32_t work
   }
   CHECK(memory.current()==0 && memory.scratch_current()==0);
 }
+void exploration_commands(const char* path, storage_backend backend, uint32_t workers) {
+  memory_budget memory{uint64_t{64} << 20}; error err{};
+  {
+    const auto options=larch3_test::options(backend,workers);
+    larch3::workspace workspace{memory,options}; larch3::command_frontend frontend{memory};
+    larch3::dispatch_result dispatched{};
+    const auto execute=[&](const char* source,FILE* output,uint64_t committed,bool success=true) {
+      CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+      const auto actual=frontend.dispatch(workspace,output,dispatched,err);
+      CHECK(actual==success && dispatched.committed_commands==committed); return actual;
+    };
+    char source[8192]{}; snprintf(source,sizeof(source),"load(dag,\"%s\"); sample(tree,dag,1979,12);\n",path);
+    execute(source,nullptr,2);
+    larch3::object_handle tree{}; CHECK(workspace.lookup("tree",tree,err));
+    const auto* tree_view=workspace.graph_view(tree,err); CHECK(tree_view);
+    const auto base_owned=workspace.owned_bytes(), base_reserved=workspace.reserved_bytes();
+    auto* output=tmpfile(); CHECK(output);
+    execute("clades(tree,0,2,8,1,64);\n",output,1);
+    if (output) {
+      CHECK(captured_contains(output,"prepared_nodes=16 prepared_edges=15"));
+      CHECK(captured_contains(output,"examined=1 rows=0 next_cursor=1 done=0 reused_atlas=0"));
+      const auto position=ftell(output); const auto allocations=memory.allocation_count();
+      CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+      CHECK(frontend.dispatch(workspace,output,dispatched,err) && dispatched.committed_commands==1);
+      CHECK(ftell(output)==position && memory.allocation_count()==allocations);
+      fclose(output);
+    }
+    CHECK(workspace.owned_bytes()==base_owned && workspace.reserved_bytes()==base_reserved);
+    output=tmpfile(); CHECK(output); execute("clades(tree,1,2,8,16,1);\n",output,1);
+    if (output) {
+      CHECK(captured_contains(output,"examined=1 rows=1 next_cursor=2 done=0"));
+      CHECK(captured_contains(output,"clade tree node=1"));
+      CHECK(captured_contains(output,"subtree_nodes=15 subtree_leaves=8 fragment_nodes=16")); fclose(output);
+    }
+    output=tmpfile(); CHECK(output); execute("clades(tree,4,8,8,3,64); clades(tree,16,2,8,1,64);\n",output,2);
+    if (output) {
+      CHECK(captured_contains(output,"examined=3 rows=0 next_cursor=7 done=0"));
+      CHECK(captured_contains(output,"examined=0 rows=0 next_cursor=16 done=1")); fclose(output);
+    }
+    const char* rejected[]{"clades(tree,17,2,8,1,1);\n","clades(dag,0,2,8,1,1);\n","retire(tree);\n","retire(missing);\n"};
+    for (const auto* command:rejected) {
+      const auto allocations=memory.allocation_count(); execute(command,nullptr,0,false);
+      CHECK(workspace.owned_bytes()==base_owned && memory.allocation_count()==allocations);
+      CHECK(workspace.graph_view(tree,err)==tree_view && workspace.load_count()==1);
+    }
+
+    execute("begin(ready,tree,1,2,3,1,2,2,2718);\n",nullptr,1);
+    larch3::run_handle ready{}; CHECK(workspace.lookup_run("ready",ready,err));
+    CHECK(frontend.begin(text("help; clades(tree,01,02,08,016,01); retire(\n"),err));
+    CHECK(frontend.refine(workers,err)==larch3::parse_status::need_input);
+    const auto before_append=frontend.metrics(); larch3::run_stats state{};
+    CHECK(workspace.inspect(ready,state,err) && state.completed_waves==0);
+    CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err) && dispatched.committed_commands==0);
+    CHECK(frontend.append(text("ready);\n"),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(frontend.metrics().reused_regions>before_append.reused_regions);
+    output=tmpfile(); CHECK(output);
+    CHECK(frontend.dispatch(workspace,output,dispatched,err) && dispatched.committed_commands==3);
+    if (output) {
+      CHECK(captured_contains(output,"cursor=1 min_leaves=2 max_leaves=8 scan=16 limit=1"));
+      CHECK(captured_contains(output,"reused_atlas=1")); CHECK(captured_contains(output,"retired ready")); fclose(output);
+    }
+    CHECK(!workspace.inspect(ready,state,err));
+    CHECK(workspace.owned_bytes()==base_owned && workspace.reserved_bytes()==base_reserved);
+    CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(frontend.dispatch(workspace,nullptr,dispatched,err) && dispatched.committed_commands==3);
+    execute("retire(ready);\n",nullptr,0,false); // New submission, not replay.
+
+    execute("begin(active,tree,1,2,3,1,2,2,2718); advance(active);\n",nullptr,2);
+    larch3::run_handle active{}; CHECK(workspace.lookup_run("active",active,err));
+    const auto* search=workspace.search_view(active,err); CHECK(search);
+    const auto* previous_output=search?search->output(0):nullptr;
+    auto* full=fopen("/dev/full","wb"); CHECK(full); char buffer[4096]{};
+    if (full) CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    execute("clades(tree,1,2,8,16,1); retire(active);\n",full,1,false);
+    CHECK(err.code==errc::io);
+    CHECK(workspace.inspect(active,state,err) && state.completed_waves==1);
+    CHECK(workspace.search_view(active,err)==search && (!search || search->output(0)==previous_output));
+    CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err) && dispatched.committed_commands==1 && err.code==errc::io);
+    if (full) fclose(full);
+
+    full=fopen("/dev/full","wb"); CHECK(full);
+    if (full) CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    const auto inspections=workspace.inspection_count();
+    execute("retire(active); stats(tree);\n",full,1,false);
+    CHECK(err.code==errc::io && workspace.inspection_count()==inspections);
+    CHECK(!workspace.inspect(active,state,err) && !workspace.search_view(active,err));
+    CHECK(workspace.object_count()==2 && workspace.owned_bytes()==base_owned && workspace.reserved_bytes()==base_reserved);
+    CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err) && dispatched.committed_commands==1 && err.code==errc::io);
+    if (full) fclose(full);
+    CHECK(workspace.graph_view(tree,err)==tree_view && workspace.load_count()==1);
+
+    execute("begin(done,tree,1,2,3,1,1,2,2718); advance(done); finish(saved,done); retire(done); stats(saved);\n",nullptr,5);
+    larch3::object_handle saved{}; larch3::object_stats saved_stats{};
+    CHECK(workspace.lookup("saved",saved,err) && workspace.inspect(saved,saved_stats,err));
+    CHECK(saved_stats.kind==larch3::object_kind::merged_result);
+    CHECK(workspace.reserved_bytes()==base_reserved+options.output_bytes && workspace.object_count()==3);
+    execute("begin(restarted,tree,1,2,3,1,1,2,2718); retire(restarted);\n",nullptr,2);
+    CHECK(workspace.inspect(saved,saved_stats,err) && workspace.graph_view(tree,err)==tree_view && workspace.load_count()==1);
+
+    // The stream path shares the exact same command execution and prefix.
+    auto* input=input_script("clades(tree,0,2,8,1,2);\nbegin(stream,tree,1,2,3,1,1,2,2718);\nretire(stream);\nstats(saved);\nquit;\n");
+    output=tmpfile(); auto* diagnostics=tmpfile(); CHECK(input&&output&&diagnostics);
+    CHECK(larch3::run_stream(input,output,diagnostics,false,workspace,frontend,workers,err));
+    CHECK(captured_contains(output,"retired stream")); CHECK(captured_contains(output,"stats saved"));
+    fclose(input); fclose(output); fclose(diagnostics);
+    input=input_script("begin(last,tree,1,2,3,1,1,2,2718);\nretire(last);\ninspect(last);\nstats(saved);\n");
+    diagnostics=tmpfile(); CHECK(input&&diagnostics);
+    CHECK(!larch3::run_stream(input,nullptr,diagnostics,false,workspace,frontend,workers,err));
+    CHECK(captured_contains(diagnostics,"committed_commands=2")); fclose(input); fclose(diagnostics);
+    CHECK(workspace.inspect(saved,saved_stats,err) && workspace.load_count()==1 && workspace.object_count()==3);
+  }
+  CHECK(memory.current()==0 && memory.scratch_current()==0);
+}
 }
 int main() {
   char directory[]="/tmp/ogi-larch3-XXXXXX"; CHECK(mkdtemp(directory));
@@ -423,6 +547,7 @@ int main() {
   constexpr uint32_t worker_counts[]{1,4};
   for (auto backend:backends) for (uint32_t workers:worker_counts) {
     roundtrip(path,backend,workers); scientific_commands(science_path,backend,workers); scientific_streams(science_path,backend,workers);
+    exploration_commands(science_path,backend,workers);
   }
   for (uint32_t workers:worker_counts) grammar_validation(workers);
   streams(path); limits_and_failure(path,directory);

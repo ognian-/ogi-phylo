@@ -16,7 +16,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish };
+enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // numeric token indices; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 13, path_end_word = 14;
@@ -30,6 +30,8 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
     case command_kind::inspect: return {"expected inspect(RUN)", 1, 1, 0, false};
     case command_kind::finish: return {"expected finish(RESULT, RUN)", 2, 2, 0, false};
+    case command_kind::clades: return {"expected clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT)", 6, 1, 5, false};
+    case command_kind::retire: return {"expected retire(RUN)", 1, 1, 0, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
 }
@@ -96,7 +98,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "advance")) kind = command_kind::advance;
   else if (text_is(verb, "inspect")) kind = command_kind::inspect;
   else if (text_is(verb, "finish")) kind = command_kind::finish;
-  else { delta.fail("unknown command (load, stats, sample, begin, advance, inspect, finish, help, quit)", tokens[0].source); return; }
+  else if (text_is(verb, "clades")) kind = command_kind::clades;
+  else if (text_is(verb, "retire")) kind = command_kind::retire;
+  else { delta.fail("unknown command (try help)", tokens[0].source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   const auto at = [&](size_t i, const char* expected) { return i < count && text_is(context.text(tokens[i]), expected); };
   const auto expected = shape(kind);
@@ -155,11 +159,19 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     if (kind == command_kind::begin && ((i == 4 && (number < 1 || number > 4)) || (i == 5 && (number < 1 || number > 8)))) {
       delta.fail(i == 4 ? "WAVES must be 1..4" : "TRIALS must be 1..8", token.source); return;
     }
+    if (kind == command_kind::clades) {
+      const char* problem{};
+      if (i == 1 && number < 2) problem = "MIN_LEAVES must be at least 2";
+      else if (i == 2 && number < value.words[numeric_word + 1]) problem = "MAX_LEAVES must be at least MIN_LEAVES";
+      else if (i == 3 && !number) problem = "SCAN must be positive";
+      else if (i == 4 && (!number || number > 64)) problem = "LIMIT must be 1..64";
+      if (problem) { delta.fail(problem, token.source); return; }
+    }
   }
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 511;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 2047;
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -323,14 +335,45 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output) written = fprintf(output, "finished %s run=%s generation=%llu handle=%u:%llu\n", names[0], names[1],
         (unsigned long long)run.generation, handle.slot, (unsigned long long)handle.generation);
+    } else if (kind == command_kind::clades) {
+      clade_row rows[64]{}; clade_page page{};
+      const clade_query query{numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]};
+      if (!workspace.lookup(names[0], source_handle, err) || !workspace.inventory(source_handle, query, rows, 64, page, err)) return failed();
+      ++impl_->committed;
+      if (output) {
+        written = fprintf(output,
+          "clades %s handle=%u:%llu cursor=%llu min_leaves=%llu max_leaves=%llu scan=%llu limit=%llu source_nodes=%llu source_edges=%llu prepared_nodes=%llu prepared_edges=%llu examined=%llu rows=%llu next_cursor=%llu done=%u reused_atlas=%u index_bytes=%llu prepare_ns=%llu scan_ns=%llu\n",
+          names[0], page.source.slot, (unsigned long long)page.source.generation, (unsigned long long)query.cursor,
+          (unsigned long long)query.min_leaves, (unsigned long long)query.max_leaves, (unsigned long long)query.scan_nodes,
+          (unsigned long long)query.limit, (unsigned long long)page.source_nodes, (unsigned long long)page.source_edges,
+          (unsigned long long)page.prepared_nodes, (unsigned long long)page.prepared_edges, (unsigned long long)page.examined,
+          (unsigned long long)page.row_count, (unsigned long long)page.next_cursor, unsigned(page.done), unsigned(page.reused_atlas),
+          (unsigned long long)page.index_bytes, (unsigned long long)page.prepare_ns, (unsigned long long)page.scan_ns);
+        for (uint64_t i = 0; written >= 0 && i < page.row_count; ++i) {
+          const auto& row = rows[i];
+          written = fprintf(output,
+            "clade %s node=%llu source_id=%lld parent=%llu edge=%llu preorder_begin=%llu preorder_end=%llu subtree_nodes=%llu subtree_leaves=%llu fragment_nodes=%llu\n",
+            names[0], (unsigned long long)row.node, (long long)row.source_id, (unsigned long long)row.parent,
+            (unsigned long long)row.edge, (unsigned long long)row.preorder_begin, (unsigned long long)row.preorder_end,
+            (unsigned long long)row.subtree_nodes, (unsigned long long)row.subtree_leaves, (unsigned long long)row.fragment_nodes);
+        }
+      }
+    } else if (kind == command_kind::retire) {
+      if (!workspace.lookup_run(names[0], run, err) || !workspace.retire_run(run, err)) return failed();
+      ++impl_->committed;
+      if (output) written = fprintf(output, "retired %s generation=%llu retained_graphs=%llu loads=%llu workspace_owned_bytes=%llu reserved_bytes=%llu\n",
+        names[0], (unsigned long long)run.generation, (unsigned long long)workspace.object_count(),
+        (unsigned long long)workspace.load_count(), (unsigned long long)workspace.owned_bytes(), (unsigned long long)workspace.reserved_bytes());
     } else if (kind == command_kind::help) {
       ++impl_->committed;
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
+        "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN);\n"
         "Names are identifiers; integers are unsigned decimal. WAVES=1..4, TRIALS=1..8.\n"
+        "Clades use sampled-runtime cursors, MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES, SCAN>0, LIMIT=1..64.\n"
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
-        "Finish finalizes a successful prefix; it is not save-and-continue. Occupied names are rejected.\n");
+        "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n");
     } else { ++impl_->committed; impl_->quit = true; }
     // Flush at the effect boundary: a buffered write error must report the
     // already committed command, not silently surface after later effects.
