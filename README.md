@@ -44,6 +44,7 @@ build/larch3
 
 ```text
 larch3> load(main, "/data/native.pb");
+larch3> objects;
 larch3> stats(main);
 larch3> stats(main);
 larch3> help;
@@ -51,7 +52,7 @@ larch3> quit;
 ```
 
 The grammar retains `load(NAME, "PATH")`, `stats(NAME)`, `help` and `quit`, and
-adds these scientific commands:
+includes these workspace/scientific commands:
 
 ```text
 sample(TREE, DAG, SEED, ID);
@@ -62,6 +63,8 @@ finish(RESULT, RUN);
 clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT);
 retire(RUN);
 drop(NAME);
+objects;
+objects();
 ```
 
 Newlines or semicolons terminate commands outside quotes and delimiters;
@@ -80,6 +83,7 @@ pipeline or MIR is involved. For example, save these commands as `inspect.l3`:
 
 ```text
 load(main, "/data/native.pb");
+objects;
 stats(main);
 stats(main);
 quit;
@@ -102,6 +106,7 @@ each committed command boundary: an output failure after sampling, advancing,
 finishing, retirement or graph drop still reports that command as committed and
 retains its effects. A successfully prepared inventory page is one committed
 command even if printing its summary or rows fails; later commands do not execute.
+The same committed-observation rule applies to `objects` output failures.
 
 Ckit grammarlet refiners produce effect-free syntax and typed-command facts.
 Only complete, validated submissions reach application dispatch. Re-refinement
@@ -109,6 +114,40 @@ or replay cannot execute an accepted submission twice; deliberately entering the
 same command again is a new request. Loaded graphs outlive retired command
 source/parse storage. Graph/run handles are workspace-local and generation-
 checked; command facts never retain borrowed graph/projection pointers.
+
+### Copied workspace inventory
+
+`objects;` and `objects()` take no arguments and list at most 16 graph rows plus
+one optional retained run. Graph rows appear in physical-slot order and contain
+copied names, checked handles, loaded-DAG/sampled-tree/merged-result kind,
+node/edge/mutation counts and load number. The run row gives its copied
+name/handle, phase and source graph handle; it does not advance the run or repeat
+its scientific work.
+
+One summary reports shared main current/LIMIT bytes, actual private-result
+current/quota, unique run-owned bytes/remaining reservation, total owned/reserved,
+aggregate cap and existing load/inspection counters. Main-backed rows say
+`budget=main`, not an invented exclusive byte count. Only genuine private-budget
+result rows include `private_owned_bytes`/`private_reserved_bytes`. Shared source
+and main ownership are counted once, not repeated as each graph's allocation.
+As with other resource reports, limits are not allocated bytes, RSS or virtual
+address space; the separate ckit parse arena is outside these workspace totals.
+
+The const `workspace::list_objects` API returns a fixed `workspace_snapshot`
+value: bounded metadata copying, no dynamic listing storage, graph-payload walk,
+inspection-counter increment, tracked graph copy, RNG/scientific mutation or
+borrowed-view retirement. It works without a loaded graph or a running search.
+There is no pagination, retained listing cache or background job. Copied names
+and values remain readable after drop/reuse; their handles still identify the
+old observation and become stale when that owner is dropped/retired. Keeping a
+listing never extends any graph or run-view lifetime or copies the graph itself.
+
+Each accepted `objects` observation commits once before its first output.
+Printing stops at the first write/flush failure, preserves that command prefix
+and does not execute later commands. Re-refining/replaying the consumed submission
+emits neither its old listing nor a fresh changed-workspace listing, including
+after an output failure. Submit `objects` again explicitly to observe current
+state. Incomplete submissions still request more input without listing or effects.
 
 ### Owned sampling and retained search
 

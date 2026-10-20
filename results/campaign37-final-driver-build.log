@@ -1,0 +1,3 @@
+[0/2] Re-checking globbed directories...
+[1/3] Building CXX object CMakeFiles/ogi_phylo_larch3_workspace_inventory.dir/tools/larch3_workspace_inventory.cpp.o
+[2/3] Linking CXX executable ogi_phylo_larch3_workspace_inventory

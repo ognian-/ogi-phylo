@@ -1,0 +1,127 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign37/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign37/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign37
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 20
+    Start 20: test_larch3
+
+20: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign37/test_larch3
+20: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign37
+20: Test timeout computed to be: 60
+20: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+1/5 Test #20: test_larch3 ......................   Passed    0.33 sec
+test 21
+    Start 21: test_larch3_drop
+
+21: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign37/test_larch3_drop
+21: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign37
+21: Test timeout computed to be: 180
+21: resident_drop backing=chain workers=1 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+2/5 Test #21: test_larch3_drop .................   Passed    0.29 sec
+test 22
+    Start 22: test_larch3_lifecycle
+
+22: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign37/test_larch3_lifecycle
+22: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign37
+22: Test timeout computed to be: 180
+22: resident_inventory backing=chain workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=chain workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_inventory backing=chain workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=chain workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_inventory backing=cdra workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=cdra workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_inventory backing=cdra workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=cdra workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+3/5 Test #22: test_larch3_lifecycle ............   Passed    0.33 sec
+test 23
+    Start 23: test_larch3_objects
+
+23: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign37/test_larch3_objects
+23: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign37
+23: Test timeout computed to be: 180
+23: resident_objects backing=chain workers=1 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+4/5 Test #23: test_larch3_objects ..............   Passed    0.21 sec
+test 24
+    Start 24: test_larch3_science
+
+24: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign37/test_larch3_science
+24: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign37
+24: Test timeout computed to be: 180
+24: resident_science backing=chain workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+24: resident_science backing=chain workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+24: resident_science backing=cdra workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+24: resident_science backing=cdra workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+5/5 Test #24: test_larch3_science ..............   Passed    0.16 sec
+
+The following tests passed:
+	test_larch3
+	test_larch3_drop
+	test_larch3_lifecycle
+	test_larch3_objects
+	test_larch3_science
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =   1.33 sec
