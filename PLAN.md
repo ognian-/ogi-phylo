@@ -1,6 +1,108 @@
 # ogi-phylo / larch3 development plan
 
-## Current campaign: coordinated Campaign34
+## Current campaign: coordinated Campaign35
+
+Status (2026-10-20): planning resident discovery/retirement with ckit Campaign3
+and ckit-c Campaign3. Start clean at `6c900fc`; preserve Campaign34's scientific
+kernels/defaults/evidence. The [shared plan](../ckit/PLAN.md#third-coordinated-campaign-alias-dependencies-and-resident-exploration)
+owns coordinated completion. Review and commit this scope before implementation.
+
+### Campaign35: resident clade discovery and run retirement
+
+```text
+clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT);
+retire(RUN);
+```
+
+- [ ] Add a typed inventory API returning caller-owned copied rows and a page
+      summary. Accept checked sampled-tree handles; validate kind/cursor/ranges/
+      buffers before work. Cursor is a raw sampled-runtime node index0..N.
+      SCAN>0 bounds examined IDs; LIMIT1..64 bounds emitted rows. Stop immediately
+      on either bound, next cursor follows the last examined ID, done means N;
+      UA/leaf/nonmatching IDs count as examined. Cursor==N is a completed empty
+      page; cursor>N rejects. Empty nonterminal filtered pages must advance and
+      must not lose eligible rows.
+- [ ] Emit ascending non-UA INTERNAL node IDs, original source ID, attachment
+      parent/edge, preorder interval, subtree nodes/leaves and fragment nodes
+      (subtree plus synthetic UA). Filter inclusive MIN..MAX leaves with MIN>=2,
+      existing max_search_leaves and checked fragment_nodes<=max_search_nodes.
+      This is structural/local eligibility, not proof every trial can succeed.
+- [ ] Use a valid same-source run atlas when present, without retiring its
+      current wave views. Otherwise prepare ONE temporary atlas per page using
+      existing main budget/max_nodes/max_edges, releasing it before return.
+      Expose prepared N/E, index bytes, reuse and preparation/scan timing/work.
+      Full O(N+E) preparation is separate from SCAN; no hidden persistent cache,
+      duplicate atlas per row or new preparation-limit flag is required.
+- [ ] `retire` resolves a checked joined run in any phase: ready, active,
+      exhausted, failed, finalized. Destroy executor/session/controller/private/
+      merger owners, invalidate run handles/views and release its reservation.
+      Preserve loaded/sample/named-result graphs and graph generations, existing
+      result private quotas and source/load count. No implicit finish/snapshot,
+      rollback, graph unload or resetting an external stopped token.
+- [ ] Extend the existing ckit coarse/fine typed command path, not another
+      parser or subprocess CLI. Keep effect-free refinement, NeedInput, one
+      execution per accepted submission, sticky committed-command prefixes and
+      output errors after committed retirement. Invalid preflight has no effects.
+- [ ] Independently derive tiny inventory metadata from graph topology, including
+      pagination with unequal scan/row limits, empty pages and output-bound stop.
+      Cover both backings/P1/P4, stale/foreign/wrong-kind handles, limits, temporary
+      allocation failure/retry and source immutability. Exercise all retirement
+      phases, held-result quotas, cancelled cleanup, failed-to-successful restart
+      with feasible smaller roots, and exact zero-owned final teardown.
+
+Retirement discards unsaved private work/journals/publication state. Finish a
+successful prefix FIRST to preserve its named result. Cancellation remains
+caller-owned/sticky; cleanup does not promise success with a stopped token or
+insufficient unchanged limits. Borrowed run views expire at retirement even
+though graph handles survive. No background jobs/save-and-continue/optimizer
+framework/arbitrary-DAG SPR or source evolution is added.
+
+### Campaign35 finite workload and completion
+
+Freeze four paired P4 children, real10k/full20B × chain/CDRA, one observation
+each, no warmups/separate preparation children. Immediate actual inputs and
+sample1979/ID12 are the unchanged bytes bound by the compact Campaign34 summary.
+Expected sampled-runtime roots are real8,9,10,11 and full13,19,26,40. Each child
+MUST rediscover them through the new API and an independent topology control
+before search; these are not old source-ID assumptions or adaptive choices.
+
+Load/sample once; discover; run A(one wave,two trials/four roots,seed2718),
+finish result A, retire A; run B(same bounds,seed31415), finish result B, retire B.
+Preserve result A and source/sample exactly throughout. Total16 valid trials,
+24 retained-search score queries and eight publications, with TWO separate
+five-occurrence results, not one nine-occurrence union. Zero exhaustion is
+required for those counts; no improvement or speed/allocator gate.
+
+With a4GiB main limit and existing12GiB aggregate, reservation after begin A is
+9.625GiB; retire A retains6GiB including its2GiB result quota; begin B11.625GiB;
+retire B retains8GiB including both results. Report actual unique live charges,
+conservative owner peaks, quotas, copy counts, VA and paired RSS distinctly.
+
+- [ ] Compare actual direct-control sample/search/publication/final records,
+      payload and scores/RNG before views retire, including result A through B.
+      Tiny tests supply independent choice/assignment controls; large controls
+      share kernels and establish adapter/lifetime equivalence, not biology.
+- [ ] Bind/reuse the immediate Campaign34 chain/P4 `source-before.state` for
+      each input as a read-only canonical field/genome comparison input. Bind
+      its actual identity and compare the complete actual source before/after,
+      without a historical manifest walk or rewriting it.
+      Retain only two new resident final PBs and compact inventory/trial/job/
+      lifecycle transcripts per configuration; avoid duplicate full-source,
+      sample/direct/local-publication exports. All bulk stays outside Git in
+      `../ogi-phylo-results`; retain original failed packets and fresh epochs.
+- [ ] Root controls Release regressions, relevant Debug/ASan/UBSan/TSan and one
+      shared compile budget; drain all compiler jobs before exclusive20B runs.
+      Record isolated clean/private-edit compiler costs/fanout and runtime work.
+      Phase attribution within paired controls is not isolated product latency/
+      RSS. Source trees/overlap/limited coverage stay explicit.
+- [ ] Finish independent non-author implementation/evidence/docs reviews,
+      updated usage/results/status, scoped local commits, clean worktrees and
+      drained workers. Recommend but do not start another campaign. Production
+      and unrelated deferred work remain deferred.
+
+<a id="current-campaign-coordinated-campaign34"></a>
+
+## Completed coordinated Campaign34
 
 Status (2026-10-20): the resident owned-tree/retained-search slice is implemented
 and verified with ckit Campaign2 and ckit-c Campaign2. The frozen six-configuration
