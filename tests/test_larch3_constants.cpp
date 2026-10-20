@@ -48,7 +48,7 @@ void parsing(uint32_t workers){
         frontend.metrics().rule_runs==metrics.rule_runs&&frontend.dispatch(empty,output,result,err)&&!result.committed_commands&&ftell(output)==0);CHECK(!fclose(output));}
     auto* full=fopen("/dev/full","w");REQUIRE(full);CHECK(!setvbuf(full,nullptr,_IONBF,0));
     CHECK(execute(frontend,empty,"const a=1; ; const b=a+1;",workers,0,err,full));fclose(full);
-    const char* malformed[]{"const;","const a;","const a=;","const a=1,2;","const a=(1,2);","const a=\"1\";",
+    const char* malformed[]{"const;","const a;","const a=;","const a=1,2;","const a=(1,2);","const a=\"1\"+\"2\";",
       "const 1a=2;","const a=1=2;","const a=1; a=2;","const a=1; const a+=2;","const a()=1;",
       "const a=+1;","const a=-1;","const a=1/2;","const a=f(1);","const a=1; sample(a+1,dag,a,12);"};
     for(const auto* source:malformed)invalid(frontend,empty,main,workers,source);

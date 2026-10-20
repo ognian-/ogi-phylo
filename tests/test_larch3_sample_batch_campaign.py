@@ -1,4 +1,4 @@
-"""Synthetic C41/C47/C48 checker regressions, not parsing/sampling/biology oracles."""
+"""Synthetic C41/C47/C48/C49 checker regressions, not parsing/sampling/biology oracles."""
 import gzip
 import json
 from pathlib import Path
@@ -14,10 +14,11 @@ BINDING = {"nodes":13299,"edges":13298,"leaves":9984,"mutations":17054,"source_a
 CONFIG = dict(dataset="real10k",storage="chain",workers=4)
 
 
-def lifecycle():
+def lifecycle(numeric_arguments="literals"):
     rows = []
-    for index,name in enumerate(campaign.PHASES):
-        output,source,clear = index in (1,2,3),index < 3,index == 4
+    combined=numeric_arguments=="path-constants"
+    for index,name in enumerate(campaign.lifecycle_phases(numeric_arguments)):
+        output,source,clear = index in (1,2,3),index < 3 and not(combined and index==0),index == 4
         row = dict(phase=name,objects=0 if clear else 4 if index == 3 else 5 if output else 1,loads=1,inspections=0,
             main_current=0 if clear else 20 if index == 3 else 120 if output else 100,main_limit=512*campaign.MIB,
             main_peak=150 if index else 130,main_allocations=12 if index else 10,main_copies=50,
@@ -25,6 +26,7 @@ def lifecycle():
             private_peak_sum=160 if output else 0,private_allocations=16 if output else 0,private_copies=100 if output else 0,
             owned=0 if clear else 140 if index == 3 else 240 if output else 100,
             reserved=(1024 if output else 512)*campaign.MIB,aggregate=2048*campaign.MIB,has_run=0)
+        if combined and index==0:row.update(objects=0,loads=0,main_current=0,main_peak=0,main_allocations=0,main_copies=0,owned=0)
         for i,graph in enumerate(campaign.NAMES):
             present = source if i == 0 else output
             identity = (i,1,int(i != 0),BINDING["nodes"],BINDING["edges"],BINDING["mutations"],int(i == 0),
@@ -48,7 +50,7 @@ def packet(numeric_arguments="literals"):
     values = {"schema":campaign.native_schema(numeric_arguments),"storage":"chain"}
     if numeric_arguments!="literals":
         values.update(numeric_arguments=numeric_arguments,batch_command=campaign.batch_command(numeric_arguments))
-    if numeric_arguments=="constants":
+    if numeric_arguments in ("constants","path-constants"):
         observed=dict(source_bytes=len(campaign.batch_command(numeric_arguments).encode("utf-8")),regions=4,rule_runs=23,
             live_bytes=5000,peak_bytes=9000,reused_regions=0,invalidated_regions=0)
         for stage in campaign.FRONTEND_STAGES:
@@ -69,8 +71,9 @@ def packet(numeric_arguments="literals"):
         retained_output_graph_metadata_bytes=20,retained_output_graph_genome_index_bytes=10,retained_output_graph_virtual_bytes=0,
         frontend_memory_budget_peak_bytes=20,reference_budget_peak_bytes=200,direct_prepare_budget_peak_bytes=20,one_direct_output_budget_peak_bytes=40)
     values.update({k:str(v) for k,v in integers.items()})
-    values.update({k+"_seconds":"0.001" for k in campaign.COMMAND_PHASES})
+    values.update({k+"_seconds":"0.001" for k in campaign.command_phases(numeric_arguments)})
     values.update(resident_command_attribution_seconds="0.005",direct_controls_seconds="0.002",proof_tsv_seconds="0.001",cleanup_seconds="0.001",paired_total_seconds="0.010")
+    if numeric_arguments=="path-constants":values["resident_command_attribution_seconds"]="0.004"
     return {"returncode":0,"timed_out":False,"command":["synthetic-only"],"stdout":"","stderr":"","metrics":values,
         "native_measurements":{"process_wall_seconds":"0.011","peak_rss_kib":"100","user_seconds":"0.008","system_seconds":"0.001"}}
 
@@ -78,9 +81,9 @@ def packet(numeric_arguments="literals"):
 def audit_all(record=None,job_rows=None,life_rows=None,numeric_arguments="literals"):
     record = packet(numeric_arguments) if record is None else record
     job_rows = jobs() if job_rows is None else job_rows
-    life_rows = lifecycle() if life_rows is None else life_rows
+    life_rows = lifecycle(numeric_arguments) if life_rows is None else life_rows
     campaign.check_packet(record,CONFIG,BINDING,numeric_arguments)
-    for key,value in campaign.audit_lifecycle(life_rows,BINDING).items():
+    for key,value in campaign.audit_lifecycle(life_rows,BINDING,numeric_arguments).items():
         campaign.required(record["metrics"],key,value)
     return campaign.audit_jobs(job_rows,life_rows,record["metrics"],BINDING)
 
@@ -345,6 +348,83 @@ class SyntheticSampleBatchCheckerTests(unittest.TestCase):
             changed=packet("constants");changed["metrics"][key]="bad"
             with self.subTest(flag=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
 
+    def test_path_constants_generated_bound_source_and_old_three_contracts(self):
+        mode="path-constants";recipe=campaign.fixed_recipe(mode)
+        expected='const data="'+str(campaign.INPUT)+'"; const input=data; const seed=2000-21; const start=3*4; const count=2+2; load(source,input); sample_batch(out,source,seed,start,count);'
+        self.assertEqual(campaign.batch_command(mode),expected);self.assertEqual(recipe["typed_command"],expected)
+        self.assertEqual(campaign.native_schema(mode),"ogi-phylo-larch3-sample-batch-path-constants-v1")
+        self.assertEqual((recipe["resident_submissions"],recipe["workspace_commands"],recipe["reference_import_before_submission"],recipe["pre_sampling_resident_stamp"]),(1,2,True,False))
+        self.assertEqual((recipe["children"],recipe["job_rows"],recipe["lifecycle_rows"],recipe["artifacts_per_child"]),(4,4,5,2))
+        self.assertEqual((recipe["new_pb_exports"],recipe["new_state_exports"],recipe["warmups"],recipe["preparation_children"]),(0,0,0,0))
+        for old in ("literals","expressions","constants"):
+            self.assertEqual(len(campaign.measurement_columns(old)),32);self.assertIn("resident_load_seconds",campaign.measurement_columns(old))
+            self.assertEqual(campaign.command_phases(old),campaign.COMMAND_PHASES);self.assertEqual(campaign.lifecycle_phases(old),campaign.PHASES)
+            self.assertNotIn("resident_submissions",campaign.fixed_recipe(old));audit_all(numeric_arguments=old)
+        self.assertEqual((len(campaign.JOB_COLUMNS),len(campaign.LIFECYCLE_COLUMNS)),(35,73))
+
+    def test_path_constants_quoting_bounds_and_same_actual_source_binding(self):
+        mode="path-constants"
+        source=campaign.batch_command(mode,'/tmp/a"b\\c.pb')
+        self.assertTrue(source.startswith('const data="/tmp/a\\"b\\\\c.pb"; const input=data;'))
+        self.assertIn('load(source,input); sample_batch(out,source,seed,start,count);',source)
+        self.assertTrue(campaign.batch_command(mode,"x"*4095).startswith('const data="'))
+        for path in ("","x"*4096,"bad\nname","bad\rname","bad\0name"):
+            with self.subTest(path_length=len(path)),self.assertRaises(ValueError):campaign.batch_command(mode,path)
+        changed=packet(mode);changed["metrics"]["batch_command"]=campaign.batch_command(mode,"/different/input.pb")
+        with self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+        with self.assertRaises(ValueError):campaign.check_packet(packet(mode),CONFIG,BINDING|{"source":{"path":"/different/input.pb"}},mode)
+
+    def test_path_constants_empty_combined_lifecycle_and_post_dispatch_controls(self):
+        mode="path-constants";self.assertEqual(audit_all(numeric_arguments=mode),audit_all());rows=lifecycle(mode)
+        self.assertEqual([r["phase"] for r in rows],["before-submission","after-submission","replay","dropped-source","cleared"])
+        self.assertEqual([r["objects"] for r in rows],["0","5","5","4","0"])
+        self.assertEqual([r["loads"] for r in rows],["0","1","1","1","1"])
+        self.assertEqual((rows[0]["owned"],rows[0]["reserved"]),("0",str(512*campaign.MIB)))
+        self.assertEqual(int(rows[0]["source_slot"]),campaign.NO_SLOT)
+        for key in ("objects","loads","main_current","main_peak","main_allocations","main_copies","owned","private_current"):
+            changed=lifecycle(mode);changed[0][key]=str(int(changed[0][key])+1)
+            with self.subTest(first=key),self.assertRaises(ValueError):audit_all(life_rows=changed,numeric_arguments=mode)
+        for index,key in ((0,"source_slot"),(1,"source_generation"),(2,"main_copies"),(3,"source_slot"),(3,"out_0_private_copies"),(4,"owned")):
+            changed=lifecycle(mode);changed[index][key]=str(int(changed[index][key])+1)
+            with self.subTest(phase=index,key=key),self.assertRaises(ValueError):audit_all(life_rows=changed,numeric_arguments=mode)
+        changed=lifecycle(mode);changed[1]["main_copies"]=changed[2]["main_copies"]="0"
+        with self.assertRaises(ValueError):audit_all(life_rows=changed,numeric_arguments=mode)
+
+    def test_path_constants_combined_31_columns_and_truthful_disjoint_timing(self):
+        mode="path-constants";fields=campaign.measurement_columns(mode)
+        self.assertEqual(len(fields),31)
+        for key in ("prepare","dispatch","replay"):
+            self.assertIn("resident_submission_"+key+"_seconds",fields);self.assertNotIn("resident_batch_"+key+"_seconds",fields)
+        self.assertNotIn("resident_load_seconds",fields)
+        for key in campaign.COMMAND_PHASES[:-1]:
+            changed=packet(mode);changed["metrics"][key+"_seconds"]="0"
+            with self.subTest(invented=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+        for key in campaign.command_phases(mode):
+            changed=packet(mode);changed["metrics"].pop(key+"_seconds")
+            with self.subTest(missing=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+            changed=packet(mode);changed["metrics"][key+"_seconds"]="nan"
+            with self.subTest(nonfinite=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+        changed=packet(mode);changed["metrics"]["resident_submission_replay_seconds"]="0.002"
+        with self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+
+    def test_path_constants_actual_frontend_schema_source_and_full_science_negatives(self):
+        mode="path-constants"
+        for old in ("literals","expressions","constants"):
+            with self.subTest(old=old),self.assertRaises(ValueError):audit_all(packet(old),numeric_arguments=mode)
+            with self.subTest(old=old),self.assertRaises(ValueError):audit_all(packet(mode),numeric_arguments=old)
+        for key in ("numeric_arguments","schema","batch_command"):
+            changed=packet(mode);changed["metrics"].pop(key)
+            with self.subTest(missing=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+        for key in campaign.FRONTEND_FIELDS:
+            changed=packet(mode);name="batch_frontend_after_replay_"+key;changed["metrics"][name]=str(int(changed["metrics"][name])+1)
+            with self.subTest(frontend=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+        for key in ("sample_seed","sample_start","sample_count","sample_published","source_nodes","workspace_owned_after_source_drop_bytes","sample_native_allocations"):
+            changed=packet(mode);changed["metrics"][key]=str(int(changed["metrics"][key])+1)
+            with self.subTest(metric=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments=mode)
+        for key in ("id","selected_nodes","choice_groups","rng_draws","selection_signature","output_tracked_copy_bytes"):
+            changed=jobs();changed[0][key]=str(int(changed[0][key])+1)
+            with self.subTest(job=key),self.assertRaises(ValueError):audit_all(job_rows=changed,numeric_arguments=mode)
+
     def test_first_original_failed_child_preserved_before_validation_no_retry(self):
       for numeric_arguments in campaign.NUMERIC_ARGUMENTS:
         with self.subTest(numeric_arguments=numeric_arguments),tempfile.TemporaryDirectory() as temporary:
@@ -372,7 +452,7 @@ class SyntheticSampleBatchCheckerTests(unittest.TestCase):
             manifest = json.loads(Path(str(output)+".manifest.json").read_text())
             self.assertEqual((manifest["status"],manifest["raw_records"]),("failed",1))
             self.assertEqual(manifest.get("numeric_arguments","literals"),numeric_arguments)
-            self.assertEqual(manifest["recipe"],campaign.fixed_recipe(numeric_arguments))
+            self.assertEqual(manifest["recipe"],campaign.fixed_recipe(numeric_arguments,source.resolve()))
             self.assertEqual(manifest["schema"],campaign.SCHEMA if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-"+numeric_arguments+"-measurement-v1")
             if numeric_arguments=="constants":self.assertIn("NOT CLI whole-file execution",manifest["scope_limits"])
             self.assertTrue(Path(str(output)+".failure.json").exists())

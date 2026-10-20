@@ -1,4 +1,4 @@
-// Campaign41/47/48 finite owned batch sampling, not independent large biology.
+// Campaign41/47/48/49 finite owned batch sampling, not independent large biology.
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include "larch3_science_fixture.hpp"
@@ -8,14 +8,14 @@ constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
 constexpr const char* literal_request="sample_batch(out,source,1979,12,4);";
 constexpr const char* expression_request="sample_batch(out,source,2000-21,3*4,2+2);";
 constexpr const char* constant_request="const seed=2000-21; const start=3*4; const count=2+2; sample_batch(out,source,seed,start,count);";
-enum class numeric_arguments {literals,expressions,constants};
+enum class numeric_arguments {literals,expressions,constants,path_constants};
 struct configuration {const char* input{};const char* prefix{};storage_backend storage{storage_backend::chain};uint32_t workers{};numeric_arguments mode{};};
 bool parse(int argc,char** argv,configuration& c){bool storage{},mode_seen{};
   for(int i=1;i<argc;++i){const auto* key=argv[i];if(++i==argc)return false;const auto* v=argv[i];
     if(!strcmp(key,"--input")){if(c.input)return false;c.input=v;}else if(!strcmp(key,"--export-prefix")){if(c.prefix)return false;c.prefix=v;}
     else if(!strcmp(key,"--workers")){if(c.workers)return false;if(!strcmp(v,"1"))c.workers=1;else if(!strcmp(v,"4"))c.workers=4;else return false;}
     else if(!strcmp(key,"--storage")){if(storage)return false;storage=true;if(!strcmp(v,"chain"))c.storage=storage_backend::chain;else if(!strcmp(v,"cdra"))c.storage=storage_backend::cdra;else return false;}
-    else if(!strcmp(key,"--numeric-arguments")){if(mode_seen)return false;mode_seen=true;if(!strcmp(v,"expressions"))c.mode=numeric_arguments::expressions;else if(!strcmp(v,"constants"))c.mode=numeric_arguments::constants;else if(strcmp(v,"literals"))return false;}
+    else if(!strcmp(key,"--numeric-arguments")){if(mode_seen)return false;mode_seen=true;if(!strcmp(v,"expressions"))c.mode=numeric_arguments::expressions;else if(!strcmp(v,"constants"))c.mode=numeric_arguments::constants;else if(!strcmp(v,"path-constants"))c.mode=numeric_arguments::path_constants;else if(strcmp(v,"literals"))return false;}
     else return false;
   }return c.input&&c.prefix&&c.workers&&storage;
 }
@@ -71,8 +71,12 @@ bool literal(const char*& p,const char* s){const auto n=strlen(s);if(strncmp(p,s
 bool integer(const char*& p,uint64_t& value){value=0;const auto* first=p;while(*p>='0'&&*p<='9'){const auto d=uint64_t(*p++-'0');if(value>(none-d)/10)return false;value=value*10+d;}return p!=first;}
 template<size_t N> bool fields(const char*& p,const char* const (&keys)[N],uint64_t (&values)[N]){
  for(size_t i=0;i<N;++i)if(!literal(p," ")||!literal(p,keys[i])||!literal(p,"=")||!integer(p,values[i]))return false;return *p++=='\n'&&!*p;}
-bool read_response(FILE* stream,response& out,error& err){char line[8192]{};
+bool read_response(FILE* stream,response& out,error& err,const larch3::object_handle* loaded=nullptr){char line[8192]{};
  if(fseek(stream,0,SEEK_SET)||!fgets(line,sizeof(line),stream))return fail(err,errc::io,0,"cannot read committed sampling batch");
+ if(loaded){const char* p=line;uint64_t slot{},generation{},loads{};
+  if(!literal(p,"loaded source handle=")||!integer(p,slot)||!literal(p,":")||!integer(p,generation)||!literal(p," loads=")||!integer(p,loads)||*p++!='\n'||*p||slot!=loaded->slot||generation!=loaded->generation||loads!=1)
+   return fail(err,errc::malformed,0,"combined load differs from fixed response");
+  if(!fgets(line,sizeof(line),stream))return fail(err,errc::io,0,"missing combined sampling batch response");}
  const char* p=line;if(!literal(p,"sample_batch out source=")||!integer(p,out.source_slot)||!literal(p,":")||!integer(p,out.source_generation)||!fields(p,summary_fields,out.values))
   return fail(err,errc::malformed,0,"sample batch differs from fixed response");
  for(unsigned i=0;i<4;++i){char prefix[64]{};snprintf(prefix,sizeof(prefix),"sample_job out_%u id=",i);if(!fgets(line,sizeof(line),stream))return fail(err,errc::io,i,"missing sample job");p=line;auto& j=out.jobs[i];
@@ -135,23 +139,31 @@ struct observations {
 int run(const configuration& c){
  error err{};auto failed=[&]{fprintf(stderr,"larch3_sample_batch: %s (code%u offset%llu)\n",err.message,unsigned(err.code),(unsigned long long)err.offset);return 1;};
  const auto started=clock_ns();memory_budget main{512*mib},frontend_memory{16*mib},reference_memory{128*mib},direct_prepare_memory{32*mib};
+ const bool path_constants=c.mode==numeric_arguments::path_constants,constants=c.mode==numeric_arguments::constants,expressions=c.mode==numeric_arguments::expressions;
+ const bool observe_frontend=constants||path_constants;
  larch3::workspace_options o{.storage=c.storage,.workers=c.workers,.aggregate_bytes=2048*mib,.controller_bytes=32*mib,.output_bytes=128*mib};
  larch3::workspace w{main,o};larch3::command_frontend frontend{frontend_memory},batch_frontend{frontend_memory};observations files{};
  if(!files.initialize(c,err))return failed();char text[16384]{},quoted[8192]{};if(!quote(c.input,quoted,sizeof(quoted),err))return failed();snprintf(text,sizeof(text),"load(source, \"%s\");",quoted);
- uint64_t command_ns{},direct_ns{},proof_ns{};auto before=clock_ns();if(!command(frontend,w,text,c.workers,err))return failed();const auto load_ns=clock_ns()-before;command_ns+=load_ns;
- larch3::object_handle source{},outputs[4]{};if(!w.lookup("source",source,err))return failed();const graph* loaded=w.graph_view(source,err);if(!loaded)return failed();
+ uint64_t command_ns{},direct_ns{},proof_ns{},load_ns{};auto before=clock_ns();
+ if(!path_constants){if(!command(frontend,w,text,c.workers,err))return failed();load_ns=clock_ns()-before;command_ns+=load_ns;}
+ larch3::object_handle source{},outputs[4]{};const graph* loaded{};
+ if(!path_constants){if(!w.lookup("source",source,err))return failed();loaded=w.graph_view(source,err);if(!loaded)return failed();}
  graph reference{};load_options reference_options{.memory=&reference_memory,.storage=c.storage,.workers=1};before=clock_ns();
  if(!read_reference(c.input,reference,reference_options,err))return failed();direct_ns+=clock_ns()-before;before=clock_ns();
- if(!larch3_test::same_graph(*loaded,reference))return fail(err,errc::invalid_graph,0,"resident source differs from separate reference"),failed();proof_ns+=clock_ns()-before;
- const bool constants=c.mode==numeric_arguments::constants,expressions=c.mode==numeric_arguments::expressions;
- const auto* request=constants?constant_request:expressions?expression_request:literal_request;before=clock_ns();
+ if(!path_constants&&!larch3_test::same_graph(*loaded,reference))return fail(err,errc::invalid_graph,0,"resident source differs from separate reference"),failed();proof_ns+=clock_ns()-before;
+ if(path_constants){const auto n=snprintf(text,sizeof(text),"const data=\"%s\"; const input=data; const seed=2000-21; const start=3*4; const count=2+2; load(source,input); sample_batch(out,source,seed,start,count);",quoted);
+  if(strlen(c.input)>4095||n<0||size_t(n)>=sizeof(text))return fail(err,errc::resource_limit,0,"combined path-constant source exceeds checked bounds"),failed();}
+ const auto* request=path_constants?text:constants?constant_request:expressions?expression_request:literal_request;before=clock_ns();
  if(!batch_frontend.begin({reinterpret_cast<const uint8_t*>(request),strlen(request),0},err)||batch_frontend.refine(c.workers,err)!=larch3::parse_status::ready)return failed();
- const auto refined_metrics=constants?batch_frontend.metrics():larch3::frontend_metrics{};
+ const auto refined_metrics=observe_frontend?batch_frontend.metrics():larch3::frontend_metrics{};
  const auto prepare_ns=clock_ns()-before;command_ns+=prepare_ns;FILE* response_file=tmpfile();if(!response_file)return fail(err,errc::io,0,"cannot capture sample batch"),failed();
  struct file_owner{FILE* value;~file_owner(){if(value)fclose(value);}} response_owner{response_file};
- larch3::workspace_snapshot first{},after{},replay{},dropped{},cleared{};before=clock_ns();if(!files.phase("before-batch",w,main,first,err))return failed();proof_ns+=clock_ns()-before;
- larch3::dispatch_result dispatch{};before=clock_ns();if(!batch_frontend.dispatch(w,response_file,dispatch,err)||dispatch.committed_commands!=1)return failed();
- const auto dispatch_ns=clock_ns()-before;command_ns+=dispatch_ns;before=clock_ns();response observed{};if(!read_response(response_file,observed,err))return failed();
+ larch3::workspace_snapshot first{},after{},replay{},dropped{},cleared{};before=clock_ns();if(!files.phase(path_constants?"before-submission":"before-batch",w,main,first,err))return failed();proof_ns+=clock_ns()-before;
+ const uint64_t committed=path_constants?2:1;larch3::dispatch_result dispatch{};before=clock_ns();if(!batch_frontend.dispatch(w,response_file,dispatch,err)||dispatch.committed_commands!=committed)return failed();
+ const auto dispatch_ns=clock_ns()-before;command_ns+=dispatch_ns;before=clock_ns();
+ if(path_constants){if(!w.lookup("source",source,err))return failed();loaded=w.graph_view(source,err);
+  if(!loaded||!larch3_test::same_graph(*loaded,reference))return fail(err,errc::invalid_graph,0,"post-combined source differs from pre-imported reference"),failed();}
+ response observed{};if(!read_response(response_file,observed,err,path_constants?&source:nullptr))return failed();
  if(observed.source_slot!=source.slot||observed.source_generation!=source.generation||observed.get("seed")!=1979||observed.get("start")!=12||observed.get("count")!=4||
   observed.get("published")!=4||observed.get("reserved_bytes")!=1056*mib||observed.get("source_prepared")!=1||observed.get("cancelled")||
   observed.get("workers_requested")!=c.workers||observed.get("workers_used")!=c.workers||observed.get("submitted")!=4||observed.get("succeeded")!=4||
@@ -165,7 +177,7 @@ int run(const configuration& c){
    return fail(err,errc::invalid_graph,i,"sample output/report owner differs"),failed();
   for(unsigned k=0;k<i;++k)if(result[k]==result[i]||result[k]->memory==result[i]->memory)return fail(err,errc::invalid_graph,i,"sample outputs alias owners"),failed();
   private_peak+=result[i]->memory->peak();private_allocations+=result[i]->memory->allocation_count();private_copies+=result[i]->memory->tracked_copy_bytes();}
- if(!files.phase("after-batch",w,main,after,err))return failed();
+ if(!files.phase(path_constants?"after-submission":"after-batch",w,main,after,err))return failed();
  const auto live_before=w.owned_bytes(),retained=w.reserved_bytes(),main_allocations=main.allocation_count(),main_copies=main.tracked_copy_bytes(),main_peak=main.peak();
  const auto envelope=main_peak+private_peak+observed.get("controller_peak_bytes");
  if(observed.get("native_owned_live_bytes")!=live_before||observed.get("native_owned_peak_upper_bound_bytes")!=envelope||
@@ -173,9 +185,9 @@ int run(const configuration& c){
   observed.get("native_tracked_copy_bytes")!=main_copies+private_copies+observed.get("controller_tracked_copy_bytes"))
   return fail(err,errc::invalid_graph,0,"successful native borrowed-budget accounting differs"),failed();
  const auto response_end=ftell(response_file);if(response_end<0)return fail(err,errc::io,0,"sample response position failed"),failed();proof_ns+=clock_ns()-before;
- before=clock_ns();if(!batch_frontend.dispatch(w,response_file,dispatch,err)||dispatch.committed_commands!=1)return failed();const auto replay_ns=clock_ns()-before;command_ns+=replay_ns;before=clock_ns();
- const auto replayed_metrics=constants?batch_frontend.metrics():larch3::frontend_metrics{};
- if(constants&&(!same_frontend(refined_metrics,replayed_metrics)||refined_metrics.source_bytes!=strlen(request)||refined_metrics.live_bytes>refined_metrics.peak_bytes))
+ before=clock_ns();if(!batch_frontend.dispatch(w,response_file,dispatch,err)||dispatch.committed_commands!=committed)return failed();const auto replay_ns=clock_ns()-before;command_ns+=replay_ns;before=clock_ns();
+ const auto replayed_metrics=observe_frontend?batch_frontend.metrics():larch3::frontend_metrics{};
+ if(observe_frontend&&(!same_frontend(refined_metrics,replayed_metrics)||refined_metrics.source_bytes!=strlen(request)||refined_metrics.live_bytes>refined_metrics.peak_bytes))
   return fail(err,errc::invalid_graph,0,"constant-prefix frontend changed through consumed replay"),failed();
  if(ftell(response_file)!=response_end||!files.phase("replay",w,main,replay,err)||!same_snapshot(after,replay)||main.allocation_count()!=main_allocations||
   main.tracked_copy_bytes()!=main_copies||main.peak()!=main_peak||!larch3_test::same_graph(*loaded,reference))
@@ -205,9 +217,9 @@ int run(const configuration& c){
  uint64_t graph_va{},graph_planned{},graph_reserved{},graph_metadata{},graph_index{};
  for(const auto* g:result){graph_va+=g->pool.metrics.virtual_bytes;graph_planned+=g->pool.metrics.planned_bytes;graph_reserved+=g->pool.metrics.reserved_bytes;
   graph_metadata+=g->pool.metrics.metadata_bytes;graph_index+=g->genome_storage.index_bytes();}
- value("schema",constants?"ogi-phylo-larch3-sample-batch-constants-v1":expressions?"ogi-phylo-larch3-sample-batch-expressions-v1":"ogi-phylo-larch3-sample-batch-v1");
- if(constants||expressions){value("numeric_arguments",constants?"constants":"expressions");value("batch_command",request);}
- if(constants){frontend_observation("after_refine",refined_metrics);frontend_observation("after_replay",replayed_metrics);}
+ value("schema",path_constants?"ogi-phylo-larch3-sample-batch-path-constants-v1":constants?"ogi-phylo-larch3-sample-batch-constants-v1":expressions?"ogi-phylo-larch3-sample-batch-expressions-v1":"ogi-phylo-larch3-sample-batch-v1");
+ if(path_constants||constants||expressions){value("numeric_arguments",path_constants?"path-constants":constants?"constants":"expressions");value("batch_command",request);}
+ if(observe_frontend){frontend_observation("after_refine",refined_metrics);frontend_observation("after_replay",replayed_metrics);}
  value("storage",c.storage==storage_backend::chain?"chain":"cdra");number("workers",c.workers);number("load_count",w.load_count());
  number("source_nodes",source_nodes);number("source_edges",source_edges);number("source_mutations",source_mutations);number("source_alleles",source_alleles);number("source_leaves",leaves);number("reference_bytes",reference_bytes);
  for(size_t i=0;i<sizeof(summary_fields)/sizeof(*summary_fields);++i){char key[128]{};snprintf(key,sizeof(key),"sample_%s",summary_fields[i]);number(key,observed.values[i]);}
@@ -219,15 +231,16 @@ int run(const configuration& c){
  number("one_direct_output_budget_peak_bytes",direct_peak);
  value("four_independent_outputs","pass");value("exact_post_source_drop_direct_samples","pass");value("exact_sample_work_report","pass");value("source_genomes_preserved","pass");
  value("consumed_replay_no_effect","pass");value("stale_source_handle","pass");value("unique_workspace_accounting","pass");value("one_direct_output_at_a_time","pass");
- seconds("resident_load",load_ns);seconds("resident_batch_prepare",prepare_ns);seconds("resident_batch_dispatch",dispatch_ns);seconds("resident_batch_replay",replay_ns);seconds("resident_drop_source",drop_ns);
+ if(path_constants){seconds("resident_submission_prepare",prepare_ns);seconds("resident_submission_dispatch",dispatch_ns);seconds("resident_submission_replay",replay_ns);}
+ else{seconds("resident_load",load_ns);seconds("resident_batch_prepare",prepare_ns);seconds("resident_batch_dispatch",dispatch_ns);seconds("resident_batch_replay",replay_ns);}seconds("resident_drop_source",drop_ns);
  seconds("resident_command_attribution",command_ns);before=clock_ns();w.clear();reference.~graph();::new(static_cast<void*>(&reference))graph{};
  frontend.~command_frontend();::new(static_cast<void*>(&frontend))larch3::command_frontend{frontend_memory};batch_frontend.~command_frontend();::new(static_cast<void*>(&batch_frontend))larch3::command_frontend{frontend_memory};
  response_owner.value=nullptr;if(fclose(response_file))return fail(err,errc::io,0,"sampling response close failed"),failed();const auto cleanup_ns=clock_ns()-before;before=clock_ns();
  if(!files.phase("cleared",w,main,cleared,err)||main.current()||frontend_memory.current()||reference_memory.current()||direct_prepare_memory.current()||!files.close(err))
   return fail(err,errc::invalid_graph,0,"sampling cleanup retained charged owners"),failed();proof_ns+=clock_ns()-before;
  value("zero_owned_after_cleanup","pass");seconds("direct_controls",direct_ns);seconds("proof_tsv",proof_ns);seconds("cleanup",cleanup_ns);
- value("measurement_scope","prepared pool workers not observed overlap/CPU; four owned samples of one no-choice tree, not four distinct topologies; typed load/batch/replay PLUSdirect source-dropAPI attribution within paired direct/proof context; source dropped before one-at-a-time direct samples; shared sampling kernels not independent large biology");
+ value("measurement_scope",path_constants?"prepared pool workers not observed overlap/CPU; four owned samples of one no-choice tree; actual combined path-alias load+batch API submission/replay PLUSdirect source-drop API within paired proof/direct context; source fullrecords/genomes match pre-imported reference AFTER combined dispatch/replay, not a pre-sampling resident stamp; no CLIcheck/file-reader invocation or isolatedloadtiming; shared sampling kernels not independent large biology":"prepared pool workers not observed overlap/CPU; four owned samples of one no-choice tree, not four distinct topologies; typed load/batch/replay PLUSdirect source-dropAPI attribution within paired direct/proof context; source dropped before one-at-a-time direct samples; shared sampling kernels not independent large biology");
  seconds("paired_total",clock_ns()-started);return fflush(stdout)==0?0:1;
 }
 }
-int main(int argc,char** argv){configuration c{};if(!parse(argc,argv,c)){fprintf(stderr,"usage: ogi_phylo_larch3_sample_batch --input PB --storage chain|cdra --workers 1|4 --export-prefix PATH [--numeric-arguments literals|expressions|constants]\n");return 2;}return run(c);}
+int main(int argc,char** argv){configuration c{};if(!parse(argc,argv,c)){fprintf(stderr,"usage: ogi_phylo_larch3_sample_batch --input PB --storage chain|cdra --workers 1|4 --export-prefix PATH [--numeric-arguments literals|expressions|constants|path-constants]\n");return 2;}return run(c);}

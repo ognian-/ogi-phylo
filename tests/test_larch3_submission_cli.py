@@ -249,6 +249,182 @@ class SubmissionCli(unittest.TestCase):
                     # Complete projected wire bytes, not archival cached-genome equality.
                     self.assertEqual(outputs[0], outputs[1])
 
+    @staticmethod
+    def path_literal(path):
+        # Encode only the existing literal grammar, never evaluate language source.
+        text = str(path).replace("\\", "\\\\").replace('"', '\\"')
+        return '"' + text.replace("\n", "\\n").replace("\t", "\\t") + '"'
+
+    def test_check_help_and_preopen_misuse_in_both_orders(self):
+        help_result = self.invoke(("--help",))
+        self.assertEqual(help_result.returncode, 0, help_result.stderr)
+        self.assertIn("--check", help_result.stdout)
+        self.assertIn("not a runtime dry-run", help_result.stdout)
+        with tempfile.TemporaryDirectory(prefix="ogi-check-options-") as temporary:
+            missing = str(Path(temporary) / "missing.l3")
+            for prefix, suffix in ((["--check"], []), ([], ["--check"])):
+                cases = [
+                    ["--script", missing],
+                    ["--script", missing, "--script-mode", "lines"],
+                    ["--script-mode", "submission"],
+                    ["--script-mode", "submission", "--script", "-"],
+                    ["--script", "-", "--script-mode", "submission"],
+                    ["--script", "", "--script-mode", "submission"],
+                    ["--script", missing, "--script-mode", "bad"],
+                    ["--script", missing, "--script-mode"],
+                    ["--script", missing, "--script-mode", "submission", "--check"],
+                ]
+                for arguments in cases:
+                    with self.subTest(arguments=[*prefix, *arguments, *suffix]):
+                        actual = self.invoke((*prefix, *arguments, *suffix))
+                        self.assertEqual(actual.returncode, 2, actual.stderr)
+                        self.assertEqual(actual.stdout, "")
+                        self.assertIn("usage: larch3", actual.stderr)
+                        self.assertNotIn("cannot open script", actual.stderr)
+            for bad in ("--check=1", "--check=true"):
+                actual = self.invoke(("--script", missing, "--script-mode", "submission", bad))
+                self.assertEqual(actual.returncode, 2, actual.stderr)
+                self.assertNotIn("cannot open script", actual.stderr)
+            for arguments in (("--check",), ("--check", "--script"),
+                              ("--script-mode", "submission", "--check", "--script"),
+                              ("--check", "true", "--script", missing, "--script-mode", "submission"),
+                              ("--script", missing, "--script-mode", "submission", "--check", "extra")):
+                actual = self.invoke(arguments)
+                self.assertEqual(actual.returncode, 2, actual.stderr)
+                self.assertEqual(actual.stdout, "")
+                self.assertIn("usage: larch3", actual.stderr)
+                self.assertNotIn("cannot open script", actual.stderr)
+            self.assertFalse(Path(missing).exists())
+
+    def test_check_is_silent_and_does_not_validate_runtime_state(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-check-runtime-") as temporary:
+            root = Path(temporary)
+            fixture = root / "actual.pb"
+            fixture.write_bytes(feedback_fixture())
+            missing = root / "missing.pb"
+            output = root / "not-created.pb"
+            source = (f"const real={self.path_literal(fixture)};\n"
+                      f"const absent={self.path_literal(missing)}; const input=absent;\n"
+                      f"const out={self.path_literal(output)}; const target=out;\n"
+                      "load(actual,real); save(actual,target);\n"
+                      "load(duplicate,input); load(duplicate,input); save(missing,target);\n"
+                      "sample(tree,missing,1979,12); fitch(assigned,missing);\n"
+                      "spr(proposals,2718,12,1,missing);\n"
+                      "begin(run,missing,1,2,3,1,1,1,2718); advance(run);\n"
+                      "finish(saved,run); merge(merged,missing,missing);\n"
+                      "quit; save(after_quit,target);\n")
+            # Positive CLI limits, but impossible for executing this graph work.
+            impossible = tuple(part for key in (
+                "--aggregate-bytes", "--controller-bytes", "--seed-bytes", "--working-bytes",
+                "--score-bytes", "--merge-bytes", "--output-bytes", "--max-input-bytes",
+                "--max-search-nodes", "--max-search-leaves",
+            ) for part in (key, "1"))
+            for workers in ("1", "4"):
+                actual = self.submission(temporary, source, ("--check", "--workers", workers, *impossible))
+                self.assertEqual(actual.returncode, 0, actual.stderr)
+                self.assertEqual(actual.stdout, "")
+                self.assertEqual(actual.stderr, "")
+                self.assertFalse(output.exists())
+                self.assertFalse(missing.exists())
+            # Generic '-' path values are legal; load's refusal is runtime-only.
+            dash = self.submission(temporary, 'const path="-"; const alias=path; load(x,alias);\n', ("--check",))
+            self.assertEqual(dash.returncode, 0, dash.stderr)
+            self.assertEqual(dash.stdout, "")
+            self.assertEqual(dash.stderr, "")
+
+    def test_check_rejects_path_types_unused_errors_and_save_dash(self):
+        cases = (
+            ('const path="anywhere"; sample(t,d,path,0);', "numeric expression requires a uint64 constant"),
+            ('const number=1; load(d,number);', None),
+            ('const number=1; save(d,number);', None),
+            ('const path="-"; const alias=path; save(d,alias);', "save requires a file path"),
+            ('const unused="";', None),
+            (r'const unused="bad\q";', "path escape"),
+            ('const path="ok"; const number=(path);', "numeric expression requires a uint64 constant"),
+            ('const path=missing;', "unknown constant name"),
+        )
+        with tempfile.TemporaryDirectory(prefix="ogi-check-types-") as temporary:
+            for source, message in cases:
+                with self.subTest(source=source):
+                    self.rejected(self.submission(temporary, "help; " + source + "\n", ("--check",)), message)
+            # Decoder cap is checked even for unused values and no file is opened.
+            good = self.submission(temporary, 'const path="' + "a" * 4095 + '"; load(x,path);\n', ("--check",))
+            self.assertEqual(good.returncode, 0, good.stderr)
+            self.assertEqual(good.stdout, "")
+            self.assertEqual(good.stderr, "")
+            self.rejected(self.submission(temporary, 'const unused="' + "a" * 4096 + '";\n', ("--check",)))
+
+    def test_check_uses_the_same_complete_reader_limits_and_eof_rules(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-check-reader-") as temporary:
+            root = Path(temporary)
+            for source, cap in (("", "1"), ("help;", "6"), ("help;\n", "6"),
+                                ('const path="absent";\n', "64")):
+                actual = self.submission(temporary, source, ("--check", "--max-source-bytes", cap))
+                self.assertEqual(actual.returncode, 0, actual.stderr)
+                self.assertEqual(actual.stdout, "")
+                self.assertEqual(actual.stderr, "")
+            self.rejected(self.submission(temporary, "help;", ("--check", "--max-source-bytes", "5")),
+                          "command source exceeds submission cap")
+            self.rejected(self.submission(temporary, "help; load(", ("--check",)), "EOF in incomplete command")
+            missing = self.invoke(("--check", "--script-mode", "submission", "--script", str(root / "missing.l3")))
+            self.assertEqual(missing.returncode, 1, missing.stderr)
+            self.assertEqual(missing.stdout, "")
+            self.assertIn("cannot open script", missing.stderr)
+            self.rejected(self.invoke(("--check", "--script", temporary, "--script-mode", "submission")),
+                          "command stream read failed")
+            valid = self.submission(temporary, "quit;" + " " * 5000 + 'const p="absent"; load(x,p);\n', ("--check",))
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            self.assertEqual(valid.stdout, "")
+            self.assertEqual(valid.stderr, "")
+            for suffix in ("unknown;", "const bad=missing;", 'const unused="";'):
+                self.rejected(self.submission(temporary, "help; quit;" + " " * 5000 + suffix + "\n", ("--check",)))
+            self.rejected(self.submission(temporary, "help;" + " " * 5000 + "help;\n",
+                                          ("--check", "--max-source-bytes", "4096")),
+                          "command source exceeds submission cap")
+            self.rejected(self.submission(temporary, "help;" * 257 + "\n", ("--check",)), "exhausted")
+            self.rejected(self.submission(temporary, "sample(t,d," + "+".join(["1"] * 17000) + ",0);\n",
+                                          ("--check",)), "exhausted")
+
+    def test_four_escaped_path_alias_files_match_literal_line_outputs(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-path-alias-files-") as temporary:
+            root = Path(temporary)
+            fixture = root / 'input"\\source.pb'
+            fixture.write_bytes(feedback_fixture())
+            separate_lines = self.invoke(source=f"const path={self.path_literal(fixture)}; help;\nload(x,path);\n")
+            self.rejected(separate_lines, "unknown constant name", committed=1)
+            self.assertNotIn("loaded ", separate_lines.stdout)
+            for storage in ("chain", "cdra"):
+                for workers in ("1", "4"):
+                    literal = root / f'literal-{storage}-{workers}"\\result.pb'
+                    aliased = root / f'alias-{storage}-{workers}"\\result.pb'
+                    literal_source = (f"load(source_graph,{self.path_literal(fixture)});\n"
+                                      "sample(result_graph,source_graph,1979,12);\n"
+                                      f"save(result_graph,{self.path_literal(literal)});\n")
+                    script = root / "literal.l3"
+                    script.write_text(literal_source, encoding="ascii")
+                    flags = ("--storage", storage, "--workers", workers,
+                             "--fitch-genome-access", "stream-bulk", "--fitch-emission", "journal")
+                    baseline = self.invoke((*flags, "--script", str(script)))
+                    self.assertEqual(baseline.returncode, 0, baseline.stderr)
+                    self.assertEqual(baseline.stderr, "")
+                    # Constants and graph names occupy independent namespaces.
+                    source = (f"const source_graph={self.path_literal(fixture)};\n"
+                              "const input=source_graph;\n"
+                              f"const result_graph={self.path_literal(aliased)};\n"
+                              "const output=result_graph;\n"
+                              "load(source_graph,input);\n"
+                              "sample(result_graph,source_graph,1979,12);\n"
+                              "save(result_graph,output);\n")
+                    with self.subTest(storage=storage, workers=workers):
+                        actual = self.submission(temporary, source, flags)
+                        self.assertEqual(actual.returncode, 0, actual.stderr)
+                        self.assertEqual(actual.stderr, "")
+                        self.assertTrue(aliased.read_bytes())
+                        self.assertEqual(aliased.read_bytes(), literal.read_bytes())
+                        self.assertTrue(actual.stdout.startswith("loaded source_graph "))
+                        self.assertEqual(len(self.rows(actual, "sampled result_graph ")), 1)
+                        self.assertEqual(len(self.rows(actual, "saved result_graph ")), 1)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

@@ -17,6 +17,7 @@ bool number(const char* input, uint64_t& value) {
 void usage(FILE* out) {
   fprintf(out, "usage: larch3 [--script PATH|-] [options]\n"
     "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
+    "  --check              refine a submission file without executing commands\n"
     "  --memory-bytes N      owned application budget (default 512 MiB, not RSS)\n"
     "  --parser-bytes N      ckit owned-memory budget (default 16 MiB)\n"
     "  --max-source-bytes N  command-submission cap (default 1 MiB)\n"
@@ -48,7 +49,8 @@ void usage(FILE* out) {
     "  finish(RESULT,RUN); clades(TREE,CURSOR,MIN_LEAVES,MAX_LEAVES,SCAN,LIMIT);\n"
     "  retire(RUN); drop(NAME); objects; objects(); help; quit;\n"
     "Numeric arguments accept checked unsigned +,-,* and parentheses.\n"
-    "  const NAME = EXPR; defines an earlier-only numeric value in this submission.\n"
+    "  const NAME = EXPR; or const NAME = \"PATH\"; defines a source-local value.\n"
+    "  A bare earlier name aliases either type; load/save also accept path names.\n"
     "  At most 22 constants, names<=63 bytes; no assignment or persistent REPL bindings.\n"
     "Four sampled-runtime roots, WAVES=1..4, TRIALS=1..8, one active run.\n"
     "Finish finalizes a successful prefix; no save-and-continue.\n"
@@ -77,14 +79,18 @@ void usage(FILE* out) {
     "Submission mode requires --script PATH (not '-'); the whole file shares parser limits.\n"
     "  Read/refinement failures have no application effects, including syntax after quit.\n"
     "  A nonempty file without final newline adds one counted byte inside the source cap.\n"
-    "  After valid refinement, runtime/output failures retain the reported committed prefix.\n");
+    "  After valid refinement, runtime/output failures retain the reported committed prefix.\n"
+    "--check requires explicit --script-mode submission and --script PATH (not '-').\n"
+    "  Success is silent; all syntax/constants/domains, including after quit, are checked.\n"
+    "  This is not a runtime dry-run: referenced files, graph names/collisions, eligibility,\n"
+    "  SPR geometry and runtime budgets are not checked; no command is dispatched.\n");
 }
 
 // This is only a bounded file driver. Source ownership, grammar refinement and
 // command effects remain in the same frontend used by the line-oriented REPL.
 bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
                     larch3::workspace& workspace, larch3::command_frontend& frontend,
-                    uint32_t workers, error& err) {
+                    uint32_t workers, bool check_only, error& err) {
   larch3::dispatch_result result{};
   auto stopped = [&]() {
     if (diagnostics) fprintf(diagnostics,
@@ -116,16 +122,22 @@ bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
   const auto status = frontend.refine(workers, err);
   if (status == larch3::parse_status::need_input)
     return rejected(errc::malformed, frontend.metrics().source_bytes, "EOF in incomplete command");
-  if (status != larch3::parse_status::ready || !frontend.dispatch(workspace, output, result, err)) return stopped();
+  if (status != larch3::parse_status::ready) return stopped();
+  if (check_only) return true;
+  if (!frontend.dispatch(workspace, output, result, err)) return stopped();
   return true;
 }
 }
 int main(int argc, char** argv) {
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};
-  const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{};
+  const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{};
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--help")) { usage(stdout); return 0; }
+    if (!strcmp(argv[i], "--check")) {
+      if (check_only) { usage(stderr); return 2; }
+      check_only = true; continue;
+    }
     if (i + 1 >= argc) { usage(stderr); return 2; }
     const auto* key = argv[i]; const auto* value = argv[++i]; uint64_t numeric{};
     if (!strcmp(key, "--script")) { if (script) { usage(stderr); return 2; } script = value; }
@@ -176,7 +188,8 @@ int main(int argc, char** argv) {
       else { usage(stderr); return 2; }
     }
   }
-  if (mode == script_mode::submission && (!script || !*script || !strcmp(script, "-"))) {
+  if ((check_only && (!mode_seen || mode != script_mode::submission)) ||
+      (mode == script_mode::submission && (!script || !*script || !strcmp(script, "-")))) {
     usage(stderr); return 2;
   }
   FILE* input = stdin;
@@ -190,7 +203,7 @@ int main(int argc, char** argv) {
     larch3::workspace workspace{memory, options}; larch3::command_frontend frontend{memory, parser};
     const bool interactive = !script && isatty(fileno(input));
     okay = mode == script_mode::submission
-      ? run_submission(input, stdout, stderr, workspace, frontend, options.workers, err)
+      ? run_submission(input, stdout, stderr, workspace, frontend, options.workers, check_only, err)
       : larch3::run_stream(input, stdout, stderr, interactive, workspace, frontend, options.workers, err);
     // Refinement diagnostics may borrow frontend storage; preserve the final
     // message before that source/graph is retired.

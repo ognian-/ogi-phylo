@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Four finite owned sampling-batch observations with literals, expressions or constants.
+"""Four finite owned sampling-batch observations with numeric or typed path recipes.
 
 No initial serial sample, preparations, warmups, historical walk or PB/state
 exports. Pool worker capacity is not observed overlap or biological diversity.
@@ -41,17 +41,45 @@ SCIENCE_FIELDS = JOB_FIELDS[:14] + JOB_FIELDS[19:23]
 COMMAND_PHASES = ("resident_load","resident_batch_prepare","resident_batch_dispatch","resident_batch_replay","resident_drop_source")
 EXACT = ("four_independent_outputs","exact_post_source_drop_direct_samples","exact_sample_work_report","source_genomes_preserved",
     "consumed_replay_no_effect","stale_source_handle","unique_workspace_accounting","one_direct_output_at_a_time","zero_owned_after_cleanup")
-NUMERIC_ARGUMENTS = ("literals","expressions","constants")
+NUMERIC_ARGUMENTS = ("literals","expressions","constants","path-constants")
 BATCH_COMMANDS = {"literals":"sample_batch(out,source,1979,12,4);","expressions":"sample_batch(out,source,2000-21,3*4,2+2);",
     "constants":"const seed=2000-21; const start=3*4; const count=2+2; sample_batch(out,source,seed,start,count);"}
 FRONTEND_FIELDS = ("source_bytes","regions","rule_runs","live_bytes","peak_bytes","reused_regions","invalidated_regions")
 FRONTEND_STAGES = ("after_refine","after_replay")
 
 
-def batch_command(numeric_arguments="literals"):
+def batch_command(numeric_arguments="literals",input_path=INPUT):
     if numeric_arguments not in NUMERIC_ARGUMENTS:
         raise ValueError("unknown explicit numeric-arguments mode")
+    if numeric_arguments=="path-constants":
+        path=str(input_path)
+        if not path or len(path.encode("utf-8"))>4095 or any(c in path for c in ("\0","\n","\r")):
+            raise ValueError("bound input path exceeds generated-source quoting bounds")
+        quoted=path.replace("\\","\\\\").replace('"','\\"')
+        return 'const data="'+quoted+'"; const input=data; const seed=2000-21; const start=3*4; const count=2+2; load(source,input); sample_batch(out,source,seed,start,count);'
     return BATCH_COMMANDS[numeric_arguments]
+
+
+def command_phases(numeric_arguments="literals"):
+    batch_command(numeric_arguments)
+    return ("resident_submission_prepare","resident_submission_dispatch","resident_submission_replay","resident_drop_source") if numeric_arguments=="path-constants" else COMMAND_PHASES
+
+
+def lifecycle_phases(numeric_arguments="literals"):
+    batch_command(numeric_arguments)
+    return ("before-submission","after-submission")+PHASES[2:] if numeric_arguments=="path-constants" else PHASES
+
+
+def measurement_columns(numeric_arguments="literals"):
+    batch_command(numeric_arguments)
+    old=("dataset","storage","workers","sample_count","sample_published","sample_workers_used","sample_source_prepare_ns","sample_batch_prepare_ns","sample_batch_ns","sample_total_ns",
+        "resident_load_seconds","resident_batch_prepare_seconds","resident_batch_dispatch_seconds","resident_batch_replay_seconds","resident_drop_source_seconds",
+        "resident_command_attribution_seconds","direct_controls_seconds","proof_tsv_seconds","cleanup_seconds","paired_total_seconds","process_wall_seconds","peak_rss_kib",
+        "workspace_owned_before_source_drop_bytes","workspace_owned_after_source_drop_bytes","workspace_reserved_bytes","sample_reserved_bytes","workspace_peak_upper_bound_bytes",
+        "sample_controller_peak_bytes","cumulative_graph_allocations","cumulative_graph_tracked_copy_bytes","retained_output_graph_virtual_bytes","one_direct_output_budget_peak_bytes")
+    if numeric_arguments!="path-constants":return old
+    rename={"resident_batch_"+k+"_seconds":"resident_submission_"+k+"_seconds" for k in ("prepare","dispatch","replay")}
+    return tuple(rename.get(k,k) for k in old if k!="resident_load_seconds")
 
 
 def native_schema(numeric_arguments="literals"):
@@ -59,7 +87,7 @@ def native_schema(numeric_arguments="literals"):
     return "ogi-phylo-larch3-sample-batch-v1" if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-"+numeric_arguments+"-v1"
 
 
-def fixed_recipe(numeric_arguments="literals"):
+def fixed_recipe(numeric_arguments="literals",input_path=INPUT):
     result = {"children":4,"resident_loads":1,"initial_serial_samples":0,"sample_seed":1979,"start":12,"count":4,
         "logical_ids":[12,13,14,15],"source_preparations":1,"batch_calls":1,"independent_outputs":4,"consumed_replays":1,"dropped_source_graphs":1,
         "direct_reference_imports":1,"direct_sampler_preparations":1,"direct_samples":4,"maximum_live_direct_outputs":1,
@@ -68,9 +96,10 @@ def fixed_recipe(numeric_arguments="literals"):
         "main_bytes":512*MIB,"controller_bytes":32*MIB,"output_bytes":128*MIB,"aggregate_bytes":2048*MIB,
         "frontend_bytes":16*MIB,"reference_bytes":128*MIB,"direct_prepare_bytes":32*MIB,"one_direct_output_bytes":128*MIB,
         "transient_admission_bytes":1056*MIB,"retained_reservation_bytes":1024*MIB,
-        "typed_command":batch_command(numeric_arguments)}
+        "typed_command":batch_command(numeric_arguments,input_path)}
     if numeric_arguments!="literals":
         result["numeric_arguments"]=numeric_arguments
+    if numeric_arguments=="path-constants":result.update(resident_submissions=1,workspace_commands=2,reference_import_before_submission=True,pre_sampling_resident_stamp=False)
     return result
 
 def numeric_rows(rows, text=()):
@@ -133,17 +162,18 @@ def read_table(path):
         return list(csv.DictReader(stream,delimiter="\t"))
 
 
-def audit_lifecycle(rows,binding):
+def audit_lifecycle(rows,binding,numeric_arguments="literals"):
     """Actual five snapshots, unique owners and source retirement."""
     columns(rows,LIFECYCLE_COLUMNS);numeric_rows(rows,("phase",))
-    if len(rows) != 5 or [r["phase"] for r in rows] != list(PHASES):
+    combined=numeric_arguments=="path-constants"
+    if len(rows) != 5 or [r["phase"] for r in rows] != list(lifecycle_phases(numeric_arguments)):
         raise ValueError("sampling lifecycle omits/adds/reorders finite phases")
     before,after,replay,dropped,cleared = rows
     if {k:v for k,v in after.items() if k != "phase"} != {k:v for k,v in replay.items() if k != "phase"}:
         raise ValueError("consumed sampling replay changed actual counters/owner rows")
     for index,row in enumerate(rows):
-        outputs = index in (1,2,3);source = index < 3;empty = index == 4
-        expected = {"objects":0 if empty else 4 if index == 3 else 5 if outputs else 1,"loads":1,"inspections":0,
+        outputs = index in (1,2,3);source = index < 3 and not(combined and index==0);empty = index == 4 or combined and index==0
+        expected = {"objects":0 if empty else 4 if index == 3 else 5 if outputs else 1,"loads":0 if combined and index==0 else 1,"inspections":0,
             "main_limit":512*MIB,"private_reserved":512*MIB if outputs else 0,"reserved":(1024 if outputs else 512)*MIB,"aggregate":2048*MIB,"has_run":0}
         if any(int(row[k]) != v for k,v in expected.items()):
             raise ValueError("actual sample counts/retained reservations differ")
@@ -154,6 +184,8 @@ def audit_lifecycle(rows,binding):
         if empty:
             if any(int(row[k]) for k in ("owned","main_current","private_current","private_peak_sum","private_allocations","private_copies")):
                 raise ValueError("cleared batch retains charged graph ownership")
+            if combined and index==0 and any(int(row[k]) for k in ("main_peak","main_allocations","main_copies")):
+                raise ValueError("empty pre-submission workspace has graph allocation/copy history")
         elif int(row["main_current"]) <= 0:
             raise ValueError("live source/output descriptors lack main owner charges")
         totals = [0,0,0,0]
@@ -167,7 +199,7 @@ def audit_lifecycle(rows,binding):
             if actual[:7] != expected_identity:
                 raise ValueError("source/sample graph identity/kind/counts/load differs")
             if i == 0:
-                if actual != graph_identity(before,name) or any(actual[7:]):
+                if actual != graph_identity(after if combined else before,name) or any(actual[7:]):
                     raise ValueError("source metadata or main-backed accounting changed")
             else:
                 if actual != graph_identity(after,name) or not 0 < actual[7] <= actual[8] == 128*MIB or actual[9] < 1 or actual[10] < 1:
@@ -175,9 +207,10 @@ def audit_lifecycle(rows,binding):
                 totals = [a+b for a,b in zip(totals,actual[7:])]
         if tuple(totals) != tuple(int(row[k]) for k in ("private_current","private_reserved","private_allocations","private_copies")):
             raise ValueError("actual four private owners do not sum once")
-    if int(after["main_current"]) <= int(before["main_current"]) or int(after["main_allocations"]) <= int(before["main_allocations"]) or after["main_copies"] != before["main_copies"] or int(after["main_peak"]) < int(before["main_peak"]):
+    copies_valid=int(after["main_copies"])>int(before["main_copies"]) if combined else after["main_copies"]==before["main_copies"]
+    if int(after["main_current"]) <= int(before["main_current"]) or int(after["main_allocations"]) <= int(before["main_allocations"]) or not copies_valid or int(after["main_peak"]) < int(before["main_peak"]):
         raise ValueError("publication lacks output descriptors or copied shared-main data")
-    if not 0 < int(dropped["main_current"]) < int(before["main_current"]) or not int(dropped["owned"]) < int(after["owned"]):
+    if not 0 < int(dropped["main_current"]) < int((after if combined else before)["main_current"]) or not int(dropped["owned"]) < int(after["owned"]):
         raise ValueError("actual source graph storage was not dropped")
     for row in (dropped,cleared):
         if any(row[k] != after[k] for k in ("main_allocations","main_copies","main_peak")):
@@ -233,9 +266,9 @@ def audit_jobs(rows,lifecycle,values,binding):
     return signatures
 
 
-def audit_disjoint_attribution(values):
+def audit_disjoint_attribution(values,numeric_arguments="literals"):
     command = phase(values,"resident_command_attribution")
-    if abs(sum(phase(values,k) for k in COMMAND_PHASES)-command) > 1e-7:
+    if abs(sum(phase(values,k) for k in command_phases(numeric_arguments))-command) > 1e-7:
         raise ValueError("typed commands plus direct source-drop API attribution does not sum")
     if sum(phase(values,k) for k in ("resident_command_attribution","direct_controls","proof_tsv","cleanup")) > phase(values,"paired_total")+1e-6:
         raise ValueError("disjoint command/control/proof/cleanup attribution exceeds paired wall")
@@ -250,15 +283,17 @@ def check_packet(packet,config,binding,numeric_arguments="literals"):
         if not math.isfinite(v) or v < 0:
             raise ValueError("native wait4 observation absent/invalid")
     values = packet["metrics"]
-    expected_command=batch_command(numeric_arguments)
+    expected_command=batch_command(numeric_arguments,binding.get("source",{}).get("path",INPUT))
     mode_matches=values.get("numeric_arguments","literals")==numeric_arguments
     command_matches=values.get("batch_command",expected_command if numeric_arguments=="literals" else None)==expected_command
     if values.get("schema") != native_schema(numeric_arguments) or not mode_matches or not command_matches or values.get("storage") != config["storage"] or any(values.get(k) != "pass" for k in EXACT):
         raise ValueError("native sampling schema/storage/exact controls incomplete")
-    if numeric_arguments=="constants":
+    if numeric_arguments in ("constants","path-constants"):
         snapshots=[{key:required(values,"batch_frontend_"+stage+"_"+key) for key in FRONTEND_FIELDS} for stage in FRONTEND_STAGES]
         if snapshots[0]!=snapshots[1] or snapshots[0]["source_bytes"]!=len(expected_command.encode("utf-8")) or snapshots[0]["live_bytes"]>snapshots[0]["peak_bytes"]:
             raise ValueError("actual constant-prefix frontend bytes/work/storage changed through consumed replay")
+    if numeric_arguments=="path-constants" and any(k+"_seconds" in values for k in COMMAND_PHASES[:-1]):
+        raise ValueError("combined submission invents isolated load/batch phase attribution")
     expected = {"workers":config["workers"],"load_count":1,"source_nodes":binding["nodes"],"source_edges":binding["edges"],
         "source_mutations":binding["mutations"],"source_alleles":binding["source_alleles"],"source_leaves":binding["leaves"],"reference_bytes":binding["reference_bytes"],
         "sample_seed":1979,"sample_start":12,"sample_count":4,"sample_published":4,"sample_reserved_bytes":1056*MIB,
@@ -280,9 +315,10 @@ def check_packet(packet,config,binding,numeric_arguments="literals"):
         if required(values,"sample_"+k) < 1:
             raise ValueError("native acquired runtime/source/output backing observation absent")
     required(values,"sample_native_virtual_bytes")
-    if sum(required(values,"sample_"+k) for k in ("source_prepare_ns","batch_prepare_ns","batch_ns")) > required(values,"sample_total_ns") or required(values,"sample_total_ns")/1e9 > phase(values,"resident_batch_dispatch")+1e-9:
+    dispatch_phase="resident_submission_dispatch" if numeric_arguments=="path-constants" else "resident_batch_dispatch"
+    if sum(required(values,"sample_"+k) for k in ("source_prepare_ns","batch_prepare_ns","batch_ns")) > required(values,"sample_total_ns") or required(values,"sample_total_ns")/1e9 > phase(values,dispatch_phase)+1e-9:
         raise ValueError("actual source/runtime/batch stages exceed wrapper/typed dispatch")
-    audit_disjoint_attribution(values)
+    audit_disjoint_attribution(values,numeric_arguments)
     if phase(values,"paired_total") > float(native["process_wall_seconds"])+1e-6:
         raise ValueError("paired attribution exceeds actual process wall")
     for k in ("workspace_owned_before_source_drop_bytes","workspace_owned_after_source_drop_bytes","workspace_peak_upper_bound_bytes","main_budget_peak_bytes",
@@ -302,10 +338,10 @@ def check_packet(packet,config,binding,numeric_arguments="literals"):
             raise ValueError("actual separate proof/frontend owner exceeds explicit cap")
 
 
-def audit_artifacts(prefix,binding,values):
+def audit_artifacts(prefix,binding,values,numeric_arguments="literals"):
     artifacts = {suffix:identity(Path(str(prefix)+"."+suffix)) for suffix in ARTIFACTS}
     jobs,lifecycle = (read_table(artifacts[suffix]["path"]) for suffix in ARTIFACTS)
-    for key,value in audit_lifecycle(lifecycle,binding).items():
+    for key,value in audit_lifecycle(lifecycle,binding,numeric_arguments).items():
         required(values,key,value)
     return artifacts,audit_jobs(jobs,lifecycle,values,binding)
 
@@ -327,7 +363,7 @@ def main():
             raise ValueError("epoch exists; retain original attempts and choose fresh paths")
         if directory == output or output.is_relative_to(directory) or directory.is_relative_to(output):
             raise ValueError("distinct output and evidence-directory paths required")
-        recipe = fixed_recipe(args.numeric_arguments); source = args.source.resolve()
+        recipe = fixed_recipe(args.numeric_arguments,args.input.resolve()); source = args.source.resolve()
         programs = {"workload":args.workload.resolve(),"runner":args.runner.resolve()}
         repositories = {"ogi_phylo":source,"libogi":args.libogi_source.resolve(),"ckit":args.ckit_source.resolve()}
         executables = {key:identity(path)|{"build":build_identity(path)} for key,path in programs.items()}
@@ -348,6 +384,10 @@ def main():
             proof_policy=manifest["proof_policy"]+"; actual one-line owned source declares seed/start/count then dispatches one sample command, with canonical captured seed1979/start12/count4/IDs12..15 and no declaration response or host evaluator; seven actual frontend metrics after refinement equal their consumed-replay observations",
             measurement_policy=manifest["measurement_policy"]+"; constants-only frontend source/rule/region/storage counters are observations, not predicted closure callbacks or an isolated prefix-cost comparison. Ckit graph live/peak counters and external frontend implementation-budget peak are separate scopes, neither is total parser/process RSS",
             scope_limits="canonical real10k source is a no-choice tree; four independently owned copies are not distinct topologies or DAG enrichment and consume zero RNG draws; genuine tiny constant/literal/direct choice-rich feedback covers diversity. Native workload uses one owned-source begin/refine/dispatch, NOT CLI whole-file execution; actual multiline CLI coverage is separate tiny-test scope. No PB/state export or independent retained cross-process graph decode; no speed/allocator/biology/overlap gate")
+        elif args.numeric_arguments=="path-constants":manifest.update(schema="ogi-phylo-larch3-sample-batch-path-constants-measurement-v1",numeric_arguments="path-constants",
+            proof_policy="one actual bounded owned source defines a quoted bound input path, path alias and numeric constants, then combined typed load+four-job sample_batch; exactly two committed commands and strict loaded response plus one summary/four jobs. Independent reference is imported BEFORE dispatch; resident full scientific records/genomes match AFTER combined dispatch and replay, NOT a pre-sampling resident stamp/history. Source drop retires actual owner before one-at-a-time direct sample/verify/fulloutput/work/privatebudget comparisons; all charged owners cleaned. Shared kernels, not independent large biology",
+            measurement_policy="prepared workers are pool capacity, not observed overlap/CPU or within-query parallelism. Resident command attribution sums combined source preparation/dispatch/replay plus direct source-drop API, interleaved with separate reference/direct/proof work; no isolated load or batch-dispatch claim. Native source/runtime/batch stages remain actual sampling observations. Paired wall/RSS include all separate reference/direct/parser/proof owners and cleanup; native owner-peak sums exclude those owners and are not simultaneous RSS. Fourteen actual frontend metrics cover the generated whole source, not predicted prefix callbacks or isolated parser cost",
+            scope_limits="canonical real10k source is a no-choice tree, not four distinct topologies/DAG enrichment, zero RNG draws; genuine tiny path/literal/direct scientific feedback covers diversity. Finite workload is native combined API submission, NOT CLI --check or whole-file reader invocation; actual CLI checking/execution remains separate tiny-test scope. No script/PB/state export, host evaluator, historical walk, speed/allocator/biology/overlap gate")
         with manifest_path.open("x") as stream:
             stream.write(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
         owned = True; raw = gzip.open(raw_path,"xt",encoding="utf-8")
@@ -376,7 +416,7 @@ def main():
             manifest["raw_records"] += 1
             raw.write(json.dumps({"raw_sequence":manifest["raw_records"],"configuration":config,**packet},sort_keys=True)+"\n"); raw.flush(); save()
             check_packet(packet,config,binding,args.numeric_arguments)
-            artifacts,science = audit_artifacts(prefix,binding,packet["metrics"])
+            artifacts,science = audit_artifacts(prefix,binding,packet["metrics"],args.numeric_arguments)
             if reference is not None and science != reference:
                 raise ValueError("actual reported scientific records/work differ across backings/worker counts")
             reference = science
@@ -385,11 +425,7 @@ def main():
             print(f"verified real10k-{config['storage']}-poolP{config['workers']} batch={int(packet['metrics']['sample_batch_ns'])/1e9:.9f}s paired={packet['native_measurements']['process_wall_seconds']}s",flush=True)
             recheck()
         raw.close(); raw = None
-        fields = ("dataset","storage","workers","sample_count","sample_published","sample_workers_used","sample_source_prepare_ns","sample_batch_prepare_ns","sample_batch_ns","sample_total_ns",
-            "resident_load_seconds","resident_batch_prepare_seconds","resident_batch_dispatch_seconds","resident_batch_replay_seconds","resident_drop_source_seconds",
-            "resident_command_attribution_seconds","direct_controls_seconds","proof_tsv_seconds","cleanup_seconds","paired_total_seconds","process_wall_seconds","peak_rss_kib",
-            "workspace_owned_before_source_drop_bytes","workspace_owned_after_source_drop_bytes","workspace_reserved_bytes","sample_reserved_bytes","workspace_peak_upper_bound_bytes",
-            "sample_controller_peak_bytes","cumulative_graph_allocations","cumulative_graph_tracked_copy_bytes","retained_output_graph_virtual_bytes","one_direct_output_budget_peak_bytes")
+        fields = measurement_columns(args.numeric_arguments)
         with output.open("x",newline="") as stream:
             writer = csv.DictWriter(stream,fieldnames=fields,delimiter="\t"); writer.writeheader()
             for row in rows:
@@ -403,7 +439,7 @@ def main():
             manifest.update(status="failed",failure=str(failure),failed_utc=datetime.now(timezone.utc).isoformat())
             manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
             failure_path.write_text(json.dumps({"error":str(failure),"traceback":traceback.format_exc()},indent=2)+"\n")
-        print(f"Campaign{ {'literals':41,'expressions':47,'constants':48}[args.numeric_arguments]} failed: {failure}",file=sys.stderr); return 1
+        print(f"Campaign{ {'literals':41,'expressions':47,'constants':48,'path-constants':49}[args.numeric_arguments]} failed: {failure}",file=sys.stderr); return 1
 
 
 if __name__ == "__main__":

@@ -24,6 +24,14 @@ constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, 
 // Path commands have one name, leaving words3/4 free. Word14 forwards the
 // nearest constant owner, or links a constant record to its prior constant.
 constexpr size_t environment_word = 14;
+// Only constants and one-name path commands use this tagged layout. A path
+// borrows its original quoted literal by full owner generation, never by pointer.
+constexpr size_t path_owner_word = 7, constant_type_word = 15;
+enum class constant_type : uint64_t { number = 0, path = 1, path_name = 2 };
+struct constant_value {
+  constant_type type{};
+  uint64_t number{}, begin{}, end{}, owner{};
+};
 // Own syntax + immediate semantic predecessor + the complete constant chain.
 // context.read deduplicates repeated names/expressions without a binding table.
 constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
@@ -110,7 +118,7 @@ bool preceding_environment(ckit::context& context, ckit::delta& delta, uint64_t&
   delta.fail("command owner is not in source order", context.subject().source); return false;
 }
 bool find_constant(ckit::context& context, ckit::delta& delta, uint64_t environment,
-                   ckit::text_view name, bool scan_all, bool& found, uint64_t& value, size_t& visited) noexcept {
+                   ckit::text_view name, bool scan_all, bool& found, constant_value& value, size_t& visited) noexcept {
   found = false; visited = 0;
   while (environment) {
     if (visited == maximum_constants) {
@@ -130,11 +138,51 @@ bool find_constant(ckit::context& context, ckit::delta& delta, uint64_t environm
       delta.fail("invalid constant name anchor", context.subject().source); return false;
     }
     if (ckit::equal(name, {bytes.data + size_t(begin), size_t(end - begin)})) {
-      found = true; value = record.value.words[numeric_word];
+      const auto type = constant_type(record.value.words[constant_type_word]);
+      if (type != constant_type::number && type != constant_type::path) {
+        delta.fail("invalid constant type", context.subject().source); return false;
+      }
+      found = true;
+      value = {type, record.value.words[numeric_word], record.value.words[path_begin_word],
+               record.value.words[path_end_word], record.value.words[path_owner_word]};
       if (!scan_all) return true;
     }
     environment = record.value.words[environment_word];
   }
+  return true;
+}
+bool named_constant(ckit::context& context, ckit::delta& delta, uint64_t environment,
+                    ckit::text_view name, ckit::span use, constant_value& value) noexcept {
+  if (name.size > 63) { delta.fail("constant name exceeds 63 bytes", use); return false; }
+  bool found{}; size_t visited{};
+  if (!find_constant(context, delta, environment, name, false, found, value, visited)) return false;
+  if (!found) { delta.fail("unknown constant name (only earlier declarations are visible)", use); return false; }
+  return true;
+}
+bool anchored_path(ckit::context& context, ckit::delta& delta, const constant_value& value,
+                   ckit::span use, ckit::text_view& text) noexcept {
+  const auto owner = unpack_owner(value.owner);
+  if (!owner) { delta.fail("invalid path literal owner", use); return false; }
+  if (!(owner == context.subject().handle)) {
+    // The flattened origin is another owner in the SAME <=22-declaration
+    // chain. This read therefore fits own syntax + predecessor +22 constants,
+    // even when lookup stopped at a newer alias; repeated reads deduplicate.
+    const auto origin = context.read(owner, command_key);
+    if (!origin.present) { delta.block(); return false; }
+    if (command_kind(origin.value.words[0]) != command_kind::constant ||
+        constant_type(origin.value.words[constant_type_word]) != constant_type::path ||
+        origin.value.words[path_owner_word] != value.owner ||
+        origin.value.words[path_begin_word] != value.begin || origin.value.words[path_end_word] != value.end) {
+      delta.fail("invalid path literal anchor", use); return false;
+    }
+  }
+  // Direct current literals already depend on their own syntax. Reading their
+  // not-yet-produced semantic fact here would incorrectly block on itself.
+  const auto bytes = owner == context.subject().handle ? context.bytes() : context.owner().bytes(owner);
+  if (value.begin > value.end || value.end > bytes.size) {
+    delta.fail("invalid path literal span", use); return false;
+  }
+  text = {bytes.data + size_t(value.begin), size_t(value.end - value.begin)};
   return true;
 }
 bool split_arguments(ckit::context& context, raw_token_range body, raw_token_range (&arguments)[9],
@@ -189,11 +237,12 @@ struct numeric_expression {
     }
     if (token.kind == ckit::token_kind::identifier) {
       if (!evaluate) return true;
-      const auto name = context.text(token);
-      if (name.size > 63) { delta.fail("constant name exceeds 63 bytes", token.source); return false; }
-      bool found{}; size_t visited{};
-      if (!find_constant(context, delta, environment, name, false, found, value, visited)) return false;
-      if (!found) { delta.fail("unknown constant name (only earlier declarations are visible)", token.source); return false; }
+      constant_value constant{};
+      if (!named_constant(context, delta, environment, context.text(token), token.source, constant)) return false;
+      if (constant.type != constant_type::number) {
+        delta.fail("numeric expression requires a uint64 constant", token.source); return false;
+      }
+      value = constant.number;
       return true;
     }
     if (token.kind == ckit::token_kind::punctuation && text_is(context.text(token), "(")) {
@@ -277,6 +326,15 @@ bool decode_path(ckit::text_view text, char* destination, error& err, bool allow
   if (destination) destination[count] = 0;
   return true;
 }
+bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
+                       char* destination, error& err, bool allow_dash = true) noexcept {
+  const auto owner = unpack_owner(value.words[path_owner_word]);
+  if (!owner || !graph.contains(owner)) return fail(err, errc::malformed, 0, "invalid path literal owner");
+  const auto bytes = graph.bytes(owner);
+  const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
+  if (begin > end || end > bytes.size) return fail(err, errc::malformed, 0, "invalid path literal span");
+  return decode_path({bytes.data + size_t(begin), size_t(end - begin)}, destination, err, allow_dash);
+}
 void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
   // Syntax is refined per shared coarse grammarlet, never by a private
   // whole-stream parser. The semantic rule observes this fact separately.
@@ -302,17 +360,29 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!punctuation(context, equal, "=")) { delta.fail(signature, context.token_at(equal).source); return; }
     const raw_token_range expression{next_meaningful(context, equal + 1, end), end};
     if (expression.begin == end) { delta.fail(signature, context.subject().source); return; }
-    uint64_t unused{};
-    if (!numeric_expression{context, delta, expression, false}.read(unused)) return;
-    if (expression.begin > __UINT32_MAX__ || expression.end > __UINT32_MAX__) {
-      delta.fail("numeric expression token range exceeds uint32", range_source(context, expression)); return;
-    }
     ckit::fact_value syntax{};
     syntax.words[0] = uint64_t(command_kind::constant);
     syntax.words[1] = name.source.begin - context.subject().source.begin;
     syntax.words[2] = name.source.end - context.subject().source.begin;
-    syntax.words[numeric_count_word] = 1;
-    syntax.words[numeric_word] = uint64_t(expression.begin) | (uint64_t(expression.end) << 32);
+    const auto first = context.token_at(expression.begin);
+    if (first.kind == ckit::token_kind::quoted) {
+      const auto extra = next_meaningful(context, expression.begin + 1, expression.end);
+      if (extra != expression.end) {
+        delta.fail("path initializer must be one quoted string", context.token_at(extra).source); return;
+      }
+      syntax.words[path_begin_word] = first.source.begin - context.subject().source.begin;
+      syntax.words[path_end_word] = first.source.end - context.subject().source.begin;
+      syntax.words[path_owner_word] = pack_owner(context.subject().handle);
+      syntax.words[constant_type_word] = uint64_t(constant_type::path);
+    } else {
+      uint64_t unused{};
+      if (!numeric_expression{context, delta, expression, false}.read(unused)) return;
+      if (expression.begin > __UINT32_MAX__ || expression.end > __UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32", range_source(context, expression)); return;
+      }
+      syntax.words[numeric_count_word] = 1;
+      syntax.words[numeric_word] = uint64_t(expression.begin) | (uint64_t(expression.end) << 32);
+    }
     if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
@@ -356,8 +426,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     const auto range = arguments[i]; const auto token = context.token_at(range.begin);
     const bool identifier = kind == command_kind::spr ? !i || i >= 4 : i < expected.names;
     if (identifier || expected.path) {
-      const auto required = identifier ? ckit::token_kind::identifier : ckit::token_kind::quoted;
-      if (token.kind != required || next_meaningful(context, range.begin + 1, range.end) != range.end) {
+      const bool accepted = identifier ? token.kind == ckit::token_kind::identifier
+        : token.kind == ckit::token_kind::quoted || token.kind == ckit::token_kind::identifier;
+      if (!accepted || next_meaningful(context, range.begin + 1, range.end) != range.end) {
         delta.fail(expected.signature, range_source(context, range)); return;
       }
     } else {
@@ -387,6 +458,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     const auto token = context.token_at(arguments[1].begin);
     syntax.words[path_begin_word] = token.source.begin - origin;
     syntax.words[path_end_word] = token.source.end - origin;
+    syntax.words[constant_type_word] = uint64_t(token.kind == ckit::token_kind::quoted
+      ? constant_type::path : constant_type::path_name);
+    if (token.kind == ckit::token_kind::quoted) syntax.words[path_owner_word] = pack_owner(context.subject().handle);
   }
   if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
 }
@@ -418,20 +492,54 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       delta.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
     }
   }
+  constant_value path{}; ckit::span path_use{}; bool has_path{};
   if (kind == command_kind::constant) {
     const auto begin = size_t(value.words[1]), end = size_t(value.words[2]);
     const ckit::text_view name{source.data + begin, end - begin};
     const ckit::span definition{context.subject().source.begin + begin, context.subject().source.begin + end};
-    bool duplicate{}; uint64_t ignored{}; size_t declarations{};
+    bool duplicate{}; constant_value ignored{}; size_t declarations{};
     if (!find_constant(context, delta, environment, name, true, duplicate, ignored, declarations)) return;
     if (duplicate) { delta.fail("duplicate constant name", definition); return; }
     if (declarations == maximum_constants) { delta.fail("submission exceeds 22 constant declarations", definition); return; }
+    if (constant_type(value.words[constant_type_word]) == constant_type::path) {
+      has_path = true;
+      path = {constant_type::path, 0, value.words[path_begin_word], value.words[path_end_word], value.words[path_owner_word]};
+      path_use = {context.subject().source.begin + size_t(path.begin), context.subject().source.begin + size_t(path.end)};
+    } else {
+      const auto packed = value.words[numeric_word];
+      const raw_token_range range{size_t(uint32_t(packed)), size_t(uint32_t(packed >> 32))};
+      const auto first = context.token_at(range.begin);
+      if (first.kind == ckit::token_kind::identifier && next_meaningful(context, range.begin + 1, range.end) == range.end) {
+        constant_value alias{};
+        if (!named_constant(context, delta, environment, context.text(first), first.source, alias)) return;
+        expected.numbers = 0; // A sole name infers either type, without numeric coercion.
+        if (alias.type == constant_type::number) value.words[numeric_word] = alias.number;
+        else { has_path = true; path = alias; path_use = first.source; }
+      }
+    }
   }
   if (expected.path) {
-    const auto begin = value.words[path_begin_word], end = value.words[path_end_word]; error err{};
-    if (begin > end || end > source.size || !decode_path({source.data + begin, size_t(end - begin)}, nullptr, err, kind!=command_kind::save)) {
-      delta.fail(err.message[0] ? err.message : "invalid path span", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
+    const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
+    path_use = {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)};
+    if (begin > end || end > source.size) { delta.fail("invalid path span", path_use); return; }
+    if (constant_type(value.words[constant_type_word]) == constant_type::path_name) {
+      if (!named_constant(context, delta, environment, {source.data + size_t(begin), size_t(end - begin)}, path_use, path)) return;
+      if (path.type != constant_type::path) { delta.fail("path argument requires a path constant", path_use); return; }
+    } else {
+      path = {constant_type::path, 0, begin, end, value.words[path_owner_word]};
     }
+    has_path = true;
+  }
+  if (has_path) {
+    ckit::text_view text{}; error err{};
+    if (!anchored_path(context, delta, path, path_use, text)) return;
+    if (!decode_path(text, nullptr, err, kind != command_kind::save)) { delta.fail(err.message, path_use); return; }
+    value.words[path_begin_word] = path.begin;
+    value.words[path_end_word] = path.end;
+    value.words[path_owner_word] = path.owner;
+    value.words[constant_type_word] = uint64_t(constant_type::path);
+    value.words[numeric_count_word] = value.words[numeric_word] = 0;
+    expected.numbers = 0;
   }
   for (size_t i = 0; i < expected.numbers; ++i) {
     const auto packed = value.words[first_number_word(kind) + i];
@@ -606,7 +714,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto* numbers = value.words + first_number_word(kind);
     object_handle handle{}, source_handle{}; object_stats stats{}; run_handle run{}; run_stats run_stats{}; int written{};
     if (kind == command_kind::load) {
-      if (!decode_path({source.data + value.words[path_begin_word], size_t(value.words[path_end_word] - value.words[path_begin_word])}, path, err) ||
+      if (!decode_owned_path(impl_->graph, value, path, err) ||
           !workspace.load(names[0], path, handle, err)) return failed();
       ++impl_->committed;
       if (output) written = fprintf(output, "loaded %s handle=%u:%llu loads=%llu\n", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.load_count());
@@ -955,7 +1063,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         (unsigned long long)workspace.load_count(), (unsigned long long)workspace.owned_bytes(), (unsigned long long)workspace.reserved_bytes());
     } else if (kind == command_kind::save) {
       memory_budget writer{uint64_t{128} << 10}; native_save_metrics metrics{};
-      if (!decode_path({source.data + value.words[path_begin_word], size_t(value.words[path_end_word] - value.words[path_begin_word])}, path, err, false) ||
+      if (!decode_owned_path(impl_->graph, value, path, err, false) ||
           !workspace.lookup(names[0], handle, err) || !workspace.save_graph(handle, path, writer, err, metrics)) {
         char cause[80]{}; snprintf(cause,sizeof(cause),"%s",err.message);
         snprintf(impl_->diagnostic,sizeof(impl_->diagnostic),"save failed: %.54s; any newly created output may be partial",cause);
@@ -1010,8 +1118,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
-        "const NAME = EXPR; defines an earlier-only immutable numeric value within one submission.\n"
-        "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier constants (at most22).\n"
+        "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
+        "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
+        "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
         "Names are identifiers; expression limits32 tokens/depth8. WAVES=1..4, TRIALS=1..8.\n"
         "Clades use sampled-runtime cursors, MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES, SCAN>0, LIMIT=1..64.\n"
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
