@@ -1,3 +1,11 @@
 /build*/
 __pycache__/
 *.pyc
+
+# Full measurement packets/manifests belong in ../ogi-phylo-results.
+/results/*.runs.jsonl
+/results/*.runs.jsonl.gz
+/results/*.manifest.json
+/results/campaign31-anchored-retained-session-20b-attempt2.tsv
+/results/campaign32-anchored-retained-groups-20b.tsv
+/results/campaign33-anchored-retained-checkpoints-20b.tsv

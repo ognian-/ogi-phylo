@@ -1,6 +1,215 @@
 # ogi-phylo campaign results
 
-Latest: [bounded score-only working-tree Fitch](#twenty-seventh-campaign-bounded-score-only-fitch-on-retained-working-trees).
+Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
+`../ogi-phylo-results` archive. Historical `results/FILENAME` paths resolve through
+ignored local compatibility links, not GitHub-hosted files. See the
+[storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
+
+Latest: [resident larch3, live frontends and publication checkpoints](#thirty-third-campaign-live-frontends-resident-larch3-and-publication-checkpoints).
+
+## Thirty-third campaign: live frontends, resident larch3 and publication checkpoints
+
+Completed 2026-10-20, including independent implementation, scientific-packet
+and final documentation review, scoped commits and drained native workers. Application
+implementation measured at `caa00c6`, shared ckit at `9701139`, C consumer at
+`ee9bfcc`, libogi at `f0d0d5d` (foundation code unchanged). The plans were seeded
+before implementation; [ckit/PLAN.md](../ckit/PLAN.md) owns the coordinated scope.
+
+### Delivered vertical slices
+
+- **Ckit:** libogi-owned source/token/grammarlet graph, actual nested candidate
+  refinement, separate semantic facts, dependency suspension/wakeup, deduplicated
+  joined P1/P4 execution, transitive invalidation and stale/duplicate rejection.
+  A real local edit retains unrelated identities/facts and runs two rules versus
+  six fresh. Edits still relex/recarve the whole bounded source; worker batches
+  are joined libogi threads, not a retained coroutine pool. Injected kernel
+  prerequisites/origins are labeled fixtures, not claimed C semantics.
+- **Ckit-c:** real source-derived ordered integer-macro preprocessing, syntax,
+  scopes, bindings/types and executable typed MIR. The fixture executes42/7,
+  changing `START=40` to41 executes43, and a separate local body edit executes61
+  while preserving the unrelated function's owner, MIR storage and result.
+  That edit adds exactly one syntax/binding/lowering call. Actual final MIR and
+  values agree with a fresh P1 compile. This is a tiny decimal-i32 C subset,
+  not full C, an ABI or native backend; macro-context invalidation is conservative.
+- **Larch3:** native DAGs remain owned across `load`, repeated `stats`, `help`
+  and `quit`/EOF. REPL/scripts share ckit refinement and typed dispatch, not CLI
+  subprocesses or MIR. Explicit submissions execute effects once; refinement
+  replay does not. `NeedInput`, malformed input, checked handles, occupied names,
+  failed loads, source retirement and exact committed failure prefixes are tested.
+  No sampling/SPR commands, background jobs or save-and-continue are claimed yet.
+- **Scientific checkpoints:** `publication_stride=1` preserves every-wave
+  defaults; explicit stride4 publishes final choices only. Non-checkpoints
+  record `not_requested`, with no projection/assignment/output/merge, while
+  search and RNG continue. Final publication precedes owner reuse. Cancellation,
+  admission preservation, joined drain and terminal partial prefixes remain
+  covered, including strides not dividing the wave count and API strides>4.
+
+Larch append/refinement tests run two rules versus four fresh, retaining one
+region. Their parser arena reports7,984,196 live/peak requested bytes, excluding
+its separate4KiB owner mapping and native thread stacks. This is work/ownership
+evidence, not a warm-timing reuse claim. Shared code uses no hosted C++ standard
+library; libc/POSIX and optional application C-zlib remain permitted. MIR is an
+optional separate target and is absent from the larch3 link.
+
+### Verification and build costs
+
+The final application Release suite passes **76/76** entries, including legacy
+grouped/default compatibility, the new checkpoint CLI proof and resident tests.
+Focused `test_anchored_retained_checkpoints` and `test_larch3` pass in Debug
+ASan, UBSan and TSan (**2/2 each**). Retained logs:
+[Release](results/campaign33-release.log), [ASan](results/campaign33-asan.log),
+[UBSan](results/campaign33-ubsan.log), [TSan](results/campaign33-tsan.log).
+These are actual focused instrumentation runs, not universal race-freedom or a
+new full historical profile-matrix acquisition.
+
+Ckit's two tests and ckit-c's frontend test each pass strict Release, ordinary
+Debug and all three Debug sanitizer profiles. Independent non-author reviews
+covered code, tests, ownership, sanitizer instrumentation and raw build costs.
+Review found and fixed a queued P4 state race, premature consumer stage-version
+reads, macro keyword/origin issues, incomplete-comment/delimiter classification,
+and a CLI diagnostic lifetime bug before these final passes.
+
+Isolated Release Ninja builds used GCC trunk17.0.0, C++26/reflection, strict
+no-C++-stdlib flags and **one global compile job** for these observations:
+
+| Build operation | Wall seconds | Maximum child RSS, KiB | Translation units |
+| --- | ---: | ---: | ---: |
+| Clean ckit core/MIR/tests | 4.274 | 71,296 | 4 |
+| Actual private core implementation comment edit | 2.517 | 71,456 | 1 |
+| Clean ckit-c plus core/MIR/CLI/test | 4.579 | 71,340 | 6 |
+| Actual private C syntax implementation comment edit | 0.395 | 54,428 | 1 |
+
+Native `ogi_phylo_measure`/`wait4` wrapped CMake. RSS is maximum child-process
+RSS, not aggregate concurrent compiler memory. Configuration is excluded;
+clean-first includes cleaning, compilation, archives and links. Private edits
+were removed, source diffs checked empty, then baseline targets rebuilt/retested.
+The consumer edit left shared core/MIR untouched. These are single warm-filesystem
+observations, not cold-cache, statistical, tric-comparison or timing-gate claims.
+Exact commands, raw action logs, cost metrics, runtime capacity/work and limits
+are retained in [ckit results](../ckit/RESULTS.md) and
+[ckit-c results](../ckit-c/RESULTS.md). The tiny C fixture reserves24,002,616
+combined owned bytes; fixed stable capacity is deliberate, not minimal-memory
+or large-compiler scaling evidence.
+
+### Resident full20B smoke
+
+Two separate post-acquisition, four-worker processes loaded the existing
+full20B native source and ran `stats` twice before clean exit. Both report the
+same handle0:1 and load count1 on both inspections:772,581 nodes,772,580 edges
+and1,010,591 mutations. The source has588,825 leaves. Graphs outlive each
+command's parse storage; repeated inspection does not reload.
+
+| Backing | Complete process wall seconds | Peak RSS, KiB | Workspace owned bytes at both inspections |
+| --- | ---: | ---: | ---: |
+| chain | 2.361 | 560,096 | 468,483,354 |
+| CDRA | 2.380 | 552,712 | 646,615,432 |
+
+Each uses `--script - --memory-bytes 4294967296 --workers 4 --storage BACKING`
+with `load(tree, "ABSOLUTE_NATIVE_PATH"); stats(tree); stats(tree); quit;`.
+The4GiB limit is application ownership admission, not RSS or parser storage.
+These are single load/inspection smokes, not full semantic validation, optimization
+or a loader speed comparison. They are separate from the52 scientific children.
+Raw [chain output](results/campaign33-larch3-20b-chain.log)/
+[metrics](results/campaign33-larch3-20b-chain.metrics.tsv) and
+[CDRA output](results/campaign33-larch3-20b-cdra.log)/
+[metrics](results/campaign33-larch3-20b-cdra.metrics.tsv) are retained.
+
+### Frozen scientific recipe and proof scope
+
+Both cadences search the same16 frozen trajectories in four groups of four live
+owners, four8-trial waves per trajectory:512 valid trials/576 queries per child.
+Stride1 publishes64 variants/65 merger occurrences; stride4 publishes16/17.
+Search decisions, continued RNG and actual final working/assigned bytes agree
+across policies, workers and backings. **Publication/multiplicity recipes differ;
+canonical unions need not.** Tiny actual union bytes differ between cadences;
+real10k and full20B happen to serialize identical canonical unions on these
+trials, despite65 versus17 occurrences. This does not establish equivalent
+publication semantics or retention of potentially useful intermediates on other
+searches. Each policy is checked against its own ordinary tiny merge,
+including actual full-source variants and occurrence accounting.
+
+The finite recipe was frozen before acquisition:24 actual-byte proof children
+(tiny/real10k/full20B × two cadences × two backings × P1/P4), four independent
+tiny ordinary-merge/dump controls, eight export-free full20B warmups and16 timed
+children in two opposite-order rounds: **52 children,3,144 proof artifacts and80
+tiny full variants**. All original packets are retained; no failed child or
+redraw occurred. Every timed science/work signature matches its prepared proof.
+Exact-content assignment oracle reuse is counted, not misrepresented as repeated
+independent oracle computation:960 actual publication obligations were checked
+with40 DP executions and920 exact-content reuses. There is no larger64-trial
+budget experiment.
+
+Proofs replay continued search/RNG/inventory and actual chosen assignments;
+tiny cases independently check all576 queries and ordinary merged unions.
+Full20B has runtime validation and actual chosen/source-embedding checks, **not
+an independent full-source canonical-union/per-node-multiplicity proof**.
+The full source is resident, but optimized clades cover9,765 unique leaves,
+1.6584% of588,825; repeated/nested roots and waves do not multiply coverage.
+This is not dense full20B Fitch, global SPR or source evolution.
+
+### Full20B checkpoint measurements
+
+Medians of two observations per configuration, with reverse order in round2,
+ordinary warm file cache and no competing project builds/native measurements.
+Whole time includes load/setup, search, requested publication, serial merger,
+snapshot, validation, consumer and destruction; no proof exports are timed.
+Joined waves contain trajectory batches, publication batches and serial merge.
+
+| Policy / backing | Whole P1→P4 seconds | Joined waves P1→P4 seconds | P4 publication batch + serial merge seconds |
+| --- | ---: | ---: | ---: |
+| Every wave / chain | 29.619→21.758 | 13.985→6.163 | 3.224 +0.944 |
+| Final only / chain | 23.278→19.093 | 7.326→3.153 | 0.840 +0.243 |
+| Every wave / CDRA | 30.437→23.229 | 14.037→6.334 | 3.334 +0.946 |
+| Final only / CDRA | 23.592→19.435 | 7.230→3.045 | 0.814 +0.233 |
+
+At P4, final-only reduces observed whole time by2.666s chain/3.794s CDRA while
+deliberately omitting48 intermediate publications. Search batch time remains
+roughly2s. Global source/session setup and final snapshot/validation/consumer
+remain substantial; these are policy/work observations, not equivalent-output
+speedups, biological improvement or an allocator ranking.
+
+Conservative summed owner-peak envelopes remain unchanged across cadence:
+1,824,919,465 bytes chain /2,353,713,489 CDRA. Per-policy P4 median process peak RSS is approximately
+1,814,700–1,814,900KiB chain /1,770,800–1,770,900KiB CDRA, also essentially unchanged.
+Tracked copying falls140,216,268→123,543,840 bytes on both. CDRA retained/peak
+arena VA is60GiB plus16KiB; cumulative acquired arena VA falls588→204GiB plus16KiB
+because fewer short-lived publication arenas are acquired. Cumulative acquired
+VA is historical, **not simultaneously retained VA or RSS**. Chain's reported
+16KiB arena VA does not include all heap mappings. Budget ownership is requested/
+reserved storage, not process RSS, and conservative owner-peak sums are not an
+observed simultaneous maximum. Chain remains default; both backings stay useful.
+
+Retained [TSV](results/campaign33-anchored-retained-checkpoints-20b.tsv),
+[manifest](results/campaign33-anchored-retained-checkpoints-20b.tsv.manifest.json)
+and [lossless raw packets](results/campaign33-anchored-retained-checkpoints-20b.tsv.runs.jsonl.gz)
+bind code/build/input identities, complete commands, exact roots/coverage,
+proof artifact hashes and failure policy. Generated proof bytes remain in
+`build/workloads/campaign33-checkpoints` rather than source control.
+Reproduce with fresh output/evidence paths, first `--phase prepare` then
+`--phase measure`, using `tools/benchmark_anchored_retained_checkpoints.py`,
+`build-campaign33/ogi_phylo_anchored_retained_groups`, `ogi-phylo` and
+`ogi_phylo_measure`, and the immediate Campaign32 proof manifest as input binding.
+Do not rerun/rewrite an existing completed epoch or recursively reacquire history.
+
+An independent non-author audit, without importing the author's validators,
+verified all52 sequential terminal packets,16 TSV/raw matches,631 source hashes,
+3,144 proof files (625,174,788 bytes),80 tiny full variants and768 final
+working/assigned file obligations. It independently compared complete trial/job
+science streams, reconstructed selected PB/map geometry, matched each tiny
+ordinary/anchored dump exactly, and confirmed phase/resource arithmetic. Native
+graph exports do not encode merger per-node/edge source-count metadata; identical
+real union bytes therefore do not prove equal occurrence multiplicities.
+
+### Next frontier
+
+Recommend, but do not start, resident owned-tree selection/sampling and bounded
+retained search commands, in parallel with source-driven typedef-sensitive
+refinement in ckit-c. Reuse existing kernels and preserve exact ownership/effect
+contracts; do not grow a scheduler, compiler DSL or optimizer framework.
+Advanced external algorithms, responsive jobs, broad C/preprocessing, disk
+caches, dagbin/out-of-core work and production qualification remain deferred.
+See the living [application plan](PLAN.md#recommended-next-coordinated-frontier-not-started)
+and [shared plan](../ckit/PLAN.md#recommended-next-bounded-coordinated-frontier-not-started).
 
 ## First campaign: implementation and measurements
 

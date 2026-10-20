@@ -15,6 +15,10 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
+Large measurement artifacts are stored outside Git in the sibling
+`../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
+and [checksum index](results/ARCHIVE.tsv); small summaries/test logs remain tracked.
+
 This repository is becoming **larch3**, a resident phylogenetic workbench.
 The new `larch3` executable adds the small interactive slice below; the repository
 name, existing `ogi-phylo` pipeline targets and their scientific features remain
@@ -1365,8 +1369,9 @@ build/ogi_phylo_anchored_retained_groups \
 ```
 
 The campaign CLI fixes16 trajectories, four live slots, four eight-trial waves
-each:512 valid trials,576 direct queries and64 all-chosen publications, followed
-by one snapshot/validation/consumer. `--save-prefix` exports179 proof artifacts
+each:512 valid trials and576 direct queries, followed by one
+snapshot/validation/consumer. The default `--publication-stride 1` publishes64
+chosen variants. `--save-prefix` exports179 proof artifacts at this stride
 from a separate128MiB budget, with export wall explicitly excluded. Initial
 proof graphs are immutable source extractions, not evolved/assigned seeds.
 Nested/repeated roots are independent variants, not cumulative source edits.
@@ -1376,10 +1381,40 @@ Campaign32's same512-trial workload takes median30.58→22.56s chain and
 unique full-source leaves (1.6584%) with at most four live working owners.
 All search histories and actual outputs agree across workers/backings. See
 [the grouped results](RESULTS.md#thirty-second-campaign-bounded-multi-clade-retained-trajectories)
-for phase/resource costs and scientific limits. Next recommend explicit
-late-publication checkpoints; all-waves remains the default, since publishing
-only final choices deliberately omits intermediate variants and changes merger
-occurrence counts. The next campaign is documented in PLAN.md, not started.
+for phase/resource costs and scientific limits. Campaign33 implements the
+explicit checkpoint policy below; all-waves remains the default.
+
+### Explicit publication checkpoints
+
+Set `anchored_retained_session_options::publication_stride` before admission.
+Its default is1; any positive API stride is supported, with the final wave of
+every trajectory always published before owner reuse. The fixed four-wave CLI
+accepts1 through4. For example, add `--publication-stride 4` to the command above
+to publish only each trajectory's final choice.
+
+Both policies execute the same512 trials/576 queries with identical search,
+RNG and final working/assigned choices. Stride1 publishes64 variants and yields65
+merger occurrences including the source; stride4 publishes16 and yields17.
+These are intentionally different DAG recipes, not a general equivalent-result
+speedup claim. The Campaign33 tiny union differs, while real10k/full20B happen
+to serialize identical canonical unions despite different occurrence counts.
+Final-only publication can omit useful intermediate variants and remains an
+explicit caller choice.
+
+Non-checkpoint records expose `publication_requested=false` and
+`publication_phase=not_requested`: search succeeds without projection,
+assignment, publication jobs, output views or merge commits. Do not infer
+publication success from the legacy status field alone. A skipped wave has an
+empty `last_publication()` batch; search/RNG still advance. Invalid admission
+preserves prior consumers. Joined cancellation/failure and terminal committed
+prefixes remain explicit. Finalizing a prefix includes only actual published
+checkpoints, not silently materialized unpublished incumbents.
+
+Stride4 proof exports contain83 artifacts instead of179. The finite Campaign33
+acquisition checks both policies on tiny, real10k and full20B sources, including
+independent tiny ordinary full-variant merges. See
+[Campaign33 results](RESULTS.md#thirty-third-campaign-live-frontends-resident-larch3-and-publication-checkpoints)
+for the actual paired measurements, memory scopes and limits.
 
 ## Fixed-topology tree Fitch reassignment
 
@@ -2350,19 +2385,19 @@ python3 tools/compare_loaders.py \
 python3 tools/benchmark_loaders.py \
   --ogi build/ogi-phylo --larch2 build/ogi_phylo_larch2_reference \
   --format native --storage chain,cdra --workers 1,4 \
-  --rounds 5 --output results/run.tsv input.pb
+  --rounds 5 --output ../ogi-phylo-results/run.tsv input.pb
 
 python3 tools/benchmark_merge.py \
   --ogi build/ogi-phylo --larch2 build/ogi_phylo_larch2_reference \
   --operation merge --format native --storage chain,cdra \
   --genomes copied,shared --workers 1,4 --rounds 3 \
-  --output results/merge-run.tsv a.pb b.pb
+  --output ../ogi-phylo-results/merge-run.tsv a.pb b.pb
 
 python3 tools/benchmark_frontier.py \
   --baseline ../ogi-phylo-baseline-campaign3/build/ogi-phylo \
   --current build/ogi-phylo --larch2 build/ogi_phylo_larch2_reference \
   --operation merge --format native --storage chain,cdra --genomes shared \
-  --output results/frontier-run.tsv a.pb b.pb
+  --output ../ogi-phylo-results/frontier-run.tsv a.pb b.pb
 ```
 
 For UShER add `--reference reference.fa`. The output parent directory must

@@ -2,9 +2,14 @@
 
 ## Current direction and coordinated Campaign33
 
-Status (2026-10-20): Campaign32 is complete. Coordinated Campaign33 is in progress;
-the checkpoint and resident larch3 slices have focused Release passes, with final
-instrumentation and acquisition still pending. The shared living campaign is in
+Evidence storage: large manifests/raw packets/bulk TSVs belong in the non-Git
+`../ogi-phylo-results` directory; keep small summaries and test logs tracked.
+See [results/README.md](results/README.md) for the archive index and local links.
+
+Status (2026-10-20): Campaign33 implementation, verification and acquisition are
+complete: resident larch3, the shared ckit kernel, executable C/MIR consumer and
+explicit scientific checkpoints. Independent code/evidence/documentation reviews
+pass; scoped commits and retained results close the campaign. The shared living campaign is in
 [ckit/PLAN.md](../ckit/PLAN.md), with the independent C frontend consumer in
 [ckit-c/PLAN.md](../ckit-c/PLAN.md). This section governs the current direction;
 the completed-campaign record and measurements below remain historical evidence.
@@ -34,8 +39,8 @@ Advance these bounded tracks together, coordinating through the shared plan:
    stride4/final-only is explicit. On the same sixteen trajectories/four live
    owners/four eight-trial waves, both execute 512 valid trials/576 queries and
    preserve exact final trajectory choices and RNG. Publications are 64 versus 16,
-   and merger occurrences 65 versus 17. The final DAGs and occurrence multiplicities
-   deliberately differ: prove each publication recipe against its own ordinary
+   and merger occurrences 65 versus 17. Publication/multiplicity recipes differ;
+   their canonical unions may coincide. Prove each recipe against its own ordinary
    tiny merge, not by claiming equivalent output bytes. Preserve joined failures,
    cancellation, consume-before-retire and truthful partial-publication records.
 2. **Resident larch3 slice.** Load a native DAG once into an explicitly owned
@@ -116,6 +121,27 @@ Complete Campaign33 only after the four shared tracks have their implemented
 vertical slices, focused tests, bounded scientific evaluation, truthful failures
 and limitations, updated living documents and independent integration review.
 Do not start subsequent architecture/algorithm campaigns implicitly.
+
+### Recommended next coordinated frontier, not started
+
+Expose a bounded useful scientific workflow through the resident interpreter:
+select/sample an independently owned eligible tree from a loaded DAG, then
+`begin`/`advance`/`inspect`/`finish` a retained search with checked application
+handles. Preserve the loaded source, explicit budgets, borrowed-view lifetimes,
+consume-before-retire and exact committed prefixes. Start with the existing
+bounded search kernels and compare against their direct API/CLI controls;
+do not imply arbitrary-DAG SPR, background jobs or nonfinalizing snapshots.
+Choose and freeze a finite workload before acquisition, rather than reopening
+the completed publication-cadence experiment or mixing in a larger search budget.
+
+In parallel, ckit/ckit-c should exercise a real source-derived typedef/type-name
+dependency: preserve ordered C visibility, suspend dependent interpretations,
+refine after the relevant producer completes, and demonstrate local invalidation
+and unrelated MIR reuse. Extend the small shared kernel only as these consumers
+require. Continue recording build fanout/RSS and actual runtime work/storage.
+See [the shared next recommendation](../ckit/PLAN.md#recommended-next-bounded-coordinated-frontier-not-started).
+Advanced externally developed optimizers, responsive jobs, broad preprocessing,
+full C, dagbin/out-of-core work and production qualification remain later work.
 
 ## Historical completed-campaign record
 
@@ -406,9 +432,11 @@ allocator replacement, full20B dense Fitch or production qualification.
 
 ### Next recommended frontier: explicit late-publication checkpoints
 
-Implemented scientific track of coordinated Campaign33 with focused Release
-verification; final instrumentation and bounded acquisition remain in progress.
-The bounded plan adds an opt-in publication cadence to grouped retained
+Implemented and evaluated scientific track of coordinated Campaign33. Release
+and focused sanitizer checks pass; all52 official children,3,144 proof artifacts,
+80 tiny full variants and16 measured rows are retained. Independent raw/actual-byte
+and final documentation reviews pass; see Campaign33 in RESULTS.md.
+The following bounded plan defined the opt-in publication cadence for grouped retained
 search; keep the current all-chosen-every-wave policy as the default/control.
 Search every wave exactly as today, but permit materialization/assignment/serial
 publication only at explicit checkpoints, always including each trajectory's
@@ -426,8 +454,8 @@ last wave before its working owner retires.
 3. Compare stride1/all-waves with stride4/final-only on the same16 roots and
    search recipe. Both execute512 valid trials/576 queries and identical final
    trajectory choices; publications are64 versus16 and merger occurrences65
-   versus17. These are DIFFERENT publication recipes, not equivalent DAG bytes
-   or per-object occurrence multiplicities. Prove each against its own ordinary
+   versus17. These are DIFFERENT publication recipes, not a promise of equivalent
+   DAG bytes or per-object occurrence multiplicities. Prove each against its own ordinary
    tiny merge and independently check every actual chosen assignment.
 4. Keep this policy comparison at eight trials/wave. Higher search budgets via
    the existing64-trial option (256 stable slots/owner,4,096 trials/4,160 queries)
@@ -440,7 +468,7 @@ last wave before its working owner retires.
 
 Campaign32 P4 publication+serial merge costs4.36s chain/4.24s CDRA. Removing
 three of four checkpoints has an optimistic proportional ceiling~3.27/3.18s,
-not a promised speedup; outputs and occurrence accounting deliberately differ.
+not a promised speedup; outputs can differ and occurrence accounting does differ.
 Final-only publication can discard useful intermediate variants, so it stays an
 explicit caller choice rather than replacing the enrichment-oriented default.
 Campaign32's current all-waves schedule has a measured fixed-work scheduling-
