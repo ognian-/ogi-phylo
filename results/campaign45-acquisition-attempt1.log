@@ -1,0 +1,5 @@
+verified chain-P1: stream=7.455803s stream_events=6.256668s
+verified chain-P4: stream=2.188098s stream_events=1.833571s
+verified cdra-P1: stream=7.700670s stream_events=6.364611s
+verified cdra-P4: stream=2.252044s stream_events=1.887307s
+complete: /home/ogi-agent/github/ogi-phylo-results/campaign45-fitch-candidate-events-attempt1.tsv

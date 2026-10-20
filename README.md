@@ -79,11 +79,25 @@ For four-job streamed batches, two-pass→journal wall times are9.871→7.402s
 (CDRA P4). These are single paired observations, not statistical evidence or
 an allocator ranking. See [the compact summary](results/campaign44-summary.json).
 Independent final documentation review and coordinated closure pass; the umbrella
-remains ACTIVE and the shared ledger owns counting. Candidate verification now dominates journal assignment, so
-the recommended Campaign45 frontier is sparse-event candidate verification,
-retaining full DP/semantic checks and streamed controls. See
-[the current plan](PLAN.md#campaign44-one-pass-sparse-fitch-emission) and
+remains ACTIVE and the shared ledger owns counting. Candidate verification now
+dominates journal assignment, motivating Campaign45 below. See
+[the completed plan](PLAN.md#campaign44-one-pass-sparse-fitch-emission) and
 [the emission policy](#assigned-tree-emission-policy).
+
+Campaign45 implements opt-in sparse-event candidate verification on the same
+exact Fitch DP and full semantics. Independent source/test/adapter/tool reviews
+pass, as do Release101/101, all four focused18/18 profiles, the first finite
+paired measurements and independent packet audit. Four-job stream→events
+batch times are7.456→6.257s chain/P1 and2.188→1.834s/P4; CDRA7.701→6.365s
+and2.252→1.887s. These single ordered observations are not statistics or an
+allocator ranking. Independent final documentation review and coordinated closure
+pass; the umbrella stays ACTIVE and the ledger owns counting. See [the summary](results/campaign45-summary.json),
+[the current plan](PLAN.md#campaign45-sparse-event-exact-fitch-verification) and
+[the event policy](#sparse-event-candidate-verification).
+Companion C13 terminal-if/else work belongs to ckit-c/MIR, not the larch3 command
+language or its dependencies. Next recommended C14 accepts one explicit i32
+input; C46 tests bulk reference-gap source-leaf projection with phase timings,
+not a proven leaf-projection bottleneck or timing requirement.
 
 ## Larch3 resident workspace
 
@@ -441,15 +455,15 @@ names after drop/reuse; submit explicitly again for a new attempt.
 
 ### Assigned-tree genome access policy
 
-The resident executable accepts `--fitch-genome-access point|stream`; `point`
-is the default. For example:
+The resident executable accepts `--fitch-genome-access point|stream|stream-events`;
+`point` is the default. For example:
 
 ```sh
 build/larch3 --workers 4 --fitch-genome-access stream
 ```
 
 The same choice is the trailing `workspace_options::genome_access` field,
-using `fitch_genome_access::{point,stream}`. It propagates through all three
+using `fitch_genome_access::{point,stream,stream_events}`. It propagates through all three
 assigned-tree entry points: resident `fitch`, one-shot `spr` publication, and
 the retained search created by `begin` (including its later assignments).
 The CLI rejects unknown or missing values before opening a script; these
@@ -465,8 +479,8 @@ facts, response fields, publication boundaries and replay behavior are unchanged
 The existing native metrics embedded in resident reports carry the new counters;
 the command response is not expanded into a metric ledger.
 
-Stream mode uses private sparse-genome cursors and lookahead, traversing ascending
-sites across tile boundaries. Assignment has O(L) source-leaf cursor payload,
+Both stream modes use private sparse-genome cursors and lookahead, traversing
+ascending sites across tile boundaries. Assignment has O(L) source-leaf cursor payload,
 reset separately for the default count and emit passes; journal emission uses
 only one assignment pass. Verification adds O(N) candidate
 cursors, including the UA, alongside its source-leaf cursors. These are charged
@@ -479,8 +493,8 @@ outputs own their genomes independently and do not retain cursor/source views.
 
 Streaming does not weaken verification: full `validate_semantics`, the frozen
 actual-UA boundary, canonical tie/endpoint policy, provenance, payload/weight
-bits, every leaf genome and extra sparse-site rejection remain checked. Point
-and stream must produce the same assigned science; performance improvement is
+bits, every leaf genome and extra sparse-site rejection remain checked. All three
+policies must produce the same assigned science; performance improvement is
 not required. Point retains the historical projection behavior, but public
 metric/job records grow to hold new observations even in point mode—this is
 not a claim of zero whole-library metadata or runtime overhead.
@@ -497,7 +511,7 @@ describe explicit scratch, not allocation headers, total budget peak or RSS.
 The nested `genome` work is already included once in the enclosing legacy
 genome totals, including partial failures; do not add it twice. Legacy assignment
 `leaf_lookups` is2LS with two-pass emission or LS with journal emission, for
-either projection policy. Actual source-UA point reads and other semantic/policy
+every projection policy. Actual source-UA point reads and other semantic/policy
 work remain separate from these projection counts.
 
 Campaign43's large-data policy measurements use direct workspace/native APIs to
@@ -506,6 +520,57 @@ tiny feedback check uses the genuine existing typed dispatcher for two explicit
 sample/SPR/merge/drop rounds; there is no script loop or new optimizer. Those
 native/typed feedback checks now pass in all profiles above; finite policy
 measurements and their independent packet review are complete as recorded above.
+
+### Sparse-event candidate verification
+
+`--fitch-genome-access stream-events` selects the native `stream_events` enum.
+Source-leaf projection and assignment behave exactly like `stream`, with either
+two-pass or journal emission. Only candidate comparison inside the existing
+exact verifier changes:
+
+```sh
+build/larch3 --workers 4 --fitch-genome-access stream-events --fitch-emission journal
+```
+
+The same deterministic DP still visits all active node/site cells and selects
+every canonical state. Instead of projecting the candidate at each such cell,
+it compares each expected nonreference `(position, base)` event with that node's
+private sparse lookahead, without skipping an unmatched entry. Missing, earlier,
+later or wrong-base entries reject; every node, INCLUDING UA and nodes with no
+expected events, must reach EOF. Mandatory full semantic validation runs first
+and rejects redundant reference-valued sparse entries. Payload/text/weight,
+every-leaf equality, actual-UA boundary, canonical mutations/ties and raw
+extra-site checks remain complete. This is not a sparse DP, reduced semantic
+validation, certificate, source cache or replacement verifier.
+
+`candidate_projection.cells` still counts logical processed cells: N*S on
+success, or the actual prefix on failure, not a precharged total. New native
+`event_comparisons` counts attempted expected nonreference candidate comparisons,
+including failed or missing expected events; final EOF guards are excluded.
+On success it equals the total sparse entries across candidate nodes. Zero in
+point/ordinary-stream/source-leaf roles means that counter is unused, not that
+verification was skipped. Active sites can exist with zero expected events;
+the full DP and final EOF checks still run.
+
+Successful `stream` and `stream-events` use the same leaf/candidate cursor
+initializations, advances, returned entries, cursor payload and genome traversal
+work. The new mode removes per-cell candidate projection/comparison work, not
+the DP or sparse traversal itself. It adds no cursor storage or node-by-site
+matrix beyond `stream`; all scratch uses the same explicit private budget,
+caps and cleanup. Zero-site queries allocate no projection cursors and still
+perform semantic/canonical/extra-site checks. The new scalar observation grows
+public metric/job metadata; neither zero whole-library overhead nor a timing
+improvement is promised. Point and two-pass defaults, retained direct scores,
+all three forwarding seams, eighteen verbs, two refinement rules and command
+response schemas remain unchanged.
+
+CLI coverage includes eight real `stream-events` configurations: two emissions,
+chain/CDRA and P1/P4. A tiny independently encoded native fixture drives actual
+Fitch and retained-run assignment plus two explicit sample/SPR/merge/drop rounds,
+checking scalar science, lifecycle and quota cleanup. Independent dense/full
+canonical proof belongs to the separate native tests, not those CLI assertions
+or the large performance workload. C45 profiles/evaluation and independent
+packet/final documentation reviews and coordinated closure pass.
 
 ### Assigned-tree emission policy
 
@@ -524,7 +589,7 @@ using `fitch_emission::{two_pass,transition_journal}`. They propagate together
 through resident `fitch`, one-shot `spr` publication and assignments in a
 retained run created by `begin`. Invalid enums reject before effects or retiring
 a finalized run for replacement; bad/missing CLI values reject before opening
-a script. Emission and point/stream projection are independent. Retained direct
+a script. Emission and genome-access policy are independent. Retained direct
 working-tree scores use no transition journal. No command, refinement rule,
 response field, publication boundary or replay behavior changes.
 

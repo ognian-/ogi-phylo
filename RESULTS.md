@@ -5,8 +5,166 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [one-pass sparse Fitch emission](#forty-fourth-campaign-one-pass-sparse-fitch-emission).
-Latest completed: [one-pass sparse Fitch emission](#forty-fourth-campaign-one-pass-sparse-fitch-emission).
+Latest implementation: [sparse-event exact Fitch verification](#forty-fifth-campaign-sparse-event-exact-fitch-verification).
+Latest completed: [sparse-event exact Fitch verification](#forty-fifth-campaign-sparse-event-exact-fitch-verification).
+
+## Forty-fifth campaign: sparse-event exact Fitch verification
+
+Date: 2026-10-20. Implementation/tests/tools `ef9057d`, companion optional MIR
+`00d9575` and C `329dd9f`. All non-author native/adapter/test/driver/checker
+source reviews pass. All application profiles below pass. Initial eight checks pass3.22s: SIX native (five Fitch,
+one two-round resident feedback), ONE Python CLI exercising real instrumented
+operations and ONE15-group synthetic host checker. First finite evaluation and
+independent actual-packet/final documentation reviews and coordinated closure
+pass. The shared ledger counts ordinal3 once after clean-drained commits.
+
+`fitch_genome_access::stream_events` is opt-in, CLI `--fitch-genome-access
+stream-events`. Point stays default and old enum values remain. Assignment
+and source-leaf projection in both stream modes are identical. Exact verification
+uses the SAME DP and deterministic expected states, but compares only expected
+nonreference `(position,base)` events against private per-node lookahead. It
+never skips an unexpected earlier entry, and requires EOF for EVERY node/UA,
+including nodes with no expected events. Mandatory full semantics already
+rejects redundant reference-valued cached entries; that check is retained.
+Payload/text/weight/leaf equality, canonical mutations, actual UA/tie/endpoint
+policy, raw extra sparse-site rejection and zero-site guards stay complete.
+No new verifier/DP/certificate/cache/matrix/extra pass or reduced validation.
+
+Logical candidate cells still count every selected node/site (N*S on success,
+actual processed prefix on failure). ONE trailing `event_comparisons` counts
+attempted expected nonreference comparisons, including missing/wrong expected
+events but EXCLUDING final EOF guards. Old modes/source-leaf roles report0
+because the counter is unused, not because verification is absent. Source and
+candidate cursor initializations/entries/advances/genome work/payload remain
+identical between successful stream modes. Current streaming already advances
+only sparse entries; the change removes cellwise candidate projection/reference
+fallback/comparison, NOT DP cells or95million trie lookups. Same O(N+L) private
+cursor allocation, not smaller asymptotic memory or zero new metadata overhead.
+
+Independent dense tiny controls reconstruct the entire reference with actual
+UA and derive traversal, optimum states, full graph/payload/genomes and canonical
+records independently of native discovery/DP/verifier. Three policies cross
+two emissions/backings/rich/sparse/dense/reordered/unary/nonbinary/tiles/zero/MAX.
+Semantically valid wrong ties/reference gaps/missing/wrong/tail entries pin
+literal failed-prefix logical cells and event attempts. Active-site optimum0
+with ALL expected genomes empty specifically requires all-node EOF rejection.
+Illegal redundant-reference caches/raw extra sites/zero-site tails,17 payload
+corruptions/actual UA, exact fresh whole-verification quota/−1, source/candidate
+immutability and once-only work aggregation remain checked. Existing typed
+TWO-round feedback covers all3 policies/2 emissions/all3 forwarding seams and
+real cap/replay/cleanup failures. Eight actual CLI configurations add standalone
+Fitch, retained begin/advance/finish/retire and both feedback rounds; this is
+integration coverage, not an independent large scientific oracle.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 101/101,132.56s | [Tests](results/campaign45-release-attempt1.log) |
+| Focused strict Debug | 18/18,19.70s | [Tests](results/campaign45-debug-attempt1.log) |
+| Focused Debug ASan | 18/18,43.36s | [Tests](results/campaign45-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 18/18,28.32s | [Tests](results/campaign45-ubsan-attempt1.log) |
+| Focused Debug TSan | 18/18,101.09s | [Tests](results/campaign45-tsan-attempt1.log) |
+
+Focused scope is SEVENTEEN native (five Fitch, ordinary merge, eleven resident)
+plus ONE Python CLI test driving real instrumented operations. All profiles
+passed the first epoch without implementation/test corrections. Companion C13
+and optional MIR also pass all five profiles, isolated clean/private costs,
+proper actual CLI and exact restored-source checks. The first C CLI invocation
+put flags after its input path and treated them as function names; its retained
+`invalid_handle` error was an operator argument-order mistake, not a code fix.
+
+The isolated one-job/warm/configuration-excluded private Fitch rebuild is
+5.184692217s/98,976KiB max-child RSS: ONE TU plus archive ONLY, no consumer
+link/clean/aggregate RSS claim. Probe removed after exit; exact restored SHA256
+`6d4539f0d0f5ef21a1a23d0ab221c66cf0bf64db72cbce53f76ea2fbe8094411`.
+See [actions](results/campaign45-private-fitch-build.log) and
+[metrics](results/campaign45-private-fitch-build.metrics.tsv). Initial source
+rebuild also exposes an unchanged legacy misleading-indentation warning in
+`anchored_retained.cpp`; it is not a new Fitch warning or a campaign fix.
+
+### Finite candidate-verification evaluation
+
+The SAME C44 trio adds explicit `--comparison candidate-events`; default
+emission preserves its historical61-column schema/labels/recipe. New mode has
+explicit native/manifest mode schemas and ONE appended actual event column.
+Four journal/stream jobs precede four journal/stream_events jobs, with fresh
+controllers and eight outputs briefly retained for full live scientific/source
+proof. Both generate ONE pass; same DP/logical/cursor work, sparse candidate
+comparisons should equal actual output genome entries. Four real10k children
+chain/CDRA×P1/P4, four62-column TSVs/32rows, no SPR/sampling/history/point replay/
+warmups/PB/state exports. Same direct input/hash and source128/proof128/eight
+output128/two controller32MiB LIMIT sum1,344MiB under2GiB; phase admission uses
+current source charges, not all experiment limits.300s/256GiB operational child
+bounds, no host/product/timing/biology/allocator gate. The first epoch passed
+without retries. An independent reader checked actual identities/maps/build/
+input/raw/all four TSVs and work/resource/phase/cleanup arithmetic without
+importing the author's validator or rerunning native measurements.
+
+| Configuration | Four journal/stream jobs | Four journal/events jobs | Paired process wall | Peak RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| chain/P1 | 7.455803s | 6.256668s | 13.959502s | 93,560 |
+| chain/P4 | 2.188098s | 1.833571s | 4.274824s | 115,460 |
+| CDRA/P1 | 7.700670s | 6.364611s | 14.317118s | 96,676 |
+| CDRA/P4 | 2.252044s | 1.887307s | 4.406571s | 118,144 |
+
+Input SHA256 remains
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`,
+13,299 nodes/13,298 edges/9,984 leaves/7,150 active sites. Source endpoint
+17,054 includes UA35; assigned17,051 includes UA32 and479,901 genome entries.
+This is identical ancestral normalization, not accepted SPR improvement.
+Every full live record/text/weight/payload/genome agrees. Tiny independent
+dense controls are separate from reviewed native large-output comparisons;
+there is no independent retained large-output decode or second large DP.
+
+Per successful job BOTH policies run ONE generation DP/447tiles,95,087,850
+node cells/95,080,700 edge cells/71,385,600 source-leaf cells. Exact validation
+runs the same work again and still counts95,087,850 logical candidate cells.
+Candidate event attempts are0 (unused old-mode counter) versus479,901, NOT
+zero versus a new reduced-verification policy. Cursor work remains9,984 source
+initializations/361,853 entries/371,837 advances per pass and13,299 candidate
+initializations/479,901 entries/493,200 advances during verification. Source
+cursor payload3,035,136 and candidate4,042,896 bytes remain. Native checks full
+verification EOF/payload; host corroborates exported verification fields and
+assignment EOF, not absent columns.
+
+Generation workspace3,656,296 and verification7,426,328 bytes are identical.
+Journal reserves17,054×16=272,864 bytes and records/scatters17,051 transitions
+in BOTH policies. Per-output chain current8,542,815/peak15,969,255/scratchpeak
+7,426,440 bytes,128 allocations and3,253,195 tracked copies also match exactly.
+Eight retained outputs current68,342,520chain/99,705,216CDRA; experiment
+current85,428,462/124,631,520. Conservative owner-peak sums146,225,304–147,798,168
+chain/185,428,362–187,001,226CDRA are not simultaneous RSS. Output VA0chain/
+32GiBCDRA is not allocated memory. All8 outputs now use journal, so experiment
+allocation counts1,024chain/1,032CDRA differ from C44's mixed-emission recipe,
+not because events allocates more. Copies26,025,560 in every child are unchanged.
+
+Representative chain/P1 assignment0.685853/0.702988s varies despite identical
+work; exact validation1.165616→0.852418s (policy1.160600→0.846729s).
+Observed batch ratio~1.19–1.21× is useful, not the~198× comparison-count ratio.
+Across32jobs there are still64 DP passes,6,085,622,400 node cells and
+6,085,164,800 edge cells. Sparse event attempts7,678,416 are not the entire
+verification workload. Job-lifetime overlap1/4 is not CPU/intra-tree concurrency.
+
+The [compact summary](results/campaign45-summary.json) binds actual identities,
+all four observations and unchanged common work/resources. Four62-column TSVs
+contain32rows/17,556 bytes, external output1,510B/rawgzip3,211B; no PB/state
+exports. One ordered observation/configuration, no warmups/statistical/cold-cache/
+historical allocator claim. Paired wall includes BOTH batches, imports, live
+proof, TSV and cleanup; it is not one publication pipeline.
+
+### Next recommended frontier
+
+C14: one explicit builtin-i32 parameter `int f(int x)`, so retained branch MIR
+accepts changing caller-owned input without recompilation. Keep old void forms,
+aggregate limits and no calls/prototypes/general signature framework.
+
+C46: test bulk reference-gap source-leaf tile projection plus sparse overrides,
+with a width-byte private mask template and coarse per-tile phase observation.
+The remaining71,385,600 source-leaf cells/pass make this a bounded hypothesis,
+NOT evidence that leaf projection is already the dominant bottleneck. Preserve
+original-reference/actual-UA semantics, exact tile-bounded sparse-site matching,
+all cursor work/full verification and existing modes. Distinguish physical
+reference fills/patches from confirmed logical failure prefixes. Same DP, no
+new matrix/source cache or timing-win gate; measure its actual value.
 
 ## Forty-fourth campaign: one-pass sparse Fitch emission
 

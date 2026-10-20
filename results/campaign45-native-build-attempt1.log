@@ -1,0 +1,31 @@
+[0/2] Re-checking globbed directories...
+[1/2] Re-running CMake...
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign44
+[0/4] Re-checking globbed directories...
+[1/24] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[2/24] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch.cpp.o
+[3/24] Linking CXX static library libogi_phylo.a
+[4/24] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[5/24] Linking CXX static library libogi_larch3.a
+[6/24] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[7/24] Building CXX object CMakeFiles/ogi_phylo_fitch_journal.dir/tools/fitch_journal.cpp.o
+[8/24] Building CXX object CMakeFiles/test_fitch.dir/tests/test_fitch.cpp.o
+[9/24] Building CXX object CMakeFiles/test_fitch_batch.dir/tests/test_fitch_batch.cpp.o
+[10/24] Building CXX object CMakeFiles/test_fitch_events.dir/tests/test_fitch_events.cpp.o
+[11/24] Building CXX object CMakeFiles/test_fitch_journal.dir/tests/test_fitch_journal.cpp.o
+[12/24] Building CXX object CMakeFiles/test_fitch_stream.dir/tests/test_fitch_stream.cpp.o
+[13/24] Linking CXX executable larch3
+[14/24] Linking CXX executable ogi_phylo_fitch_journal
+[15/24] Linking CXX executable test_fitch
+[16/24] Linking CXX executable test_fitch_batch
+[17/24] Linking CXX executable test_fitch_events
+[18/24] Linking CXX executable test_fitch_journal
+[19/24] Linking CXX executable test_fitch_stream
+[20/24] Building CXX object CMakeFiles/test_larch3_feedback.dir/tests/test_larch3_feedback.cpp.o
+[21/24] Linking CXX executable test_larch3_feedback

@@ -1,0 +1,46 @@
+[0/2] Re-checking globbed directories...
+-- GLOB mismatch!
+The following files were added:
+  +/home/ogi-agent/github/ogi-phylo/tests/test_fitch_events.cpp
+[1/2] Re-running CMake...
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign44
+[0/4] Re-checking globbed directories...
+[1/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_spr.cpp.o
+[2/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr_merge.cpp.o
+[3/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr.cpp.o
+[4/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch.cpp.o
+[5/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/merge.cpp.o
+[6/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch_batch.cpp.o
+[7/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_batch.cpp.o
+[8/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr.cpp.o
+[9/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch.cpp.o
+[10/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/retained_spr.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[11/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch_batch.cpp.o
+[12/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_session.cpp.o
+[13/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored.cpp.o
+[14/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_batch.cpp.o
+[15/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[16/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_batch.cpp.o
+[17/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_session.cpp.o
+[18/22] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained_session.cpp.o
+[19/22] Linking CXX static library libogi_phylo.a
