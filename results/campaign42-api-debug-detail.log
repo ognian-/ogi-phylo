@@ -1,0 +1,27 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign38-debug
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 29
+    Start 29: test_larch3_spr_batch
+
+29: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38-debug/test_larch3_spr_batch
+29: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38-debug
+29: Test timeout computed to be: 180
+29: resident_spr_publication backing=chain workers=1 small_search=309 small_whole=34288 big_search=479 big_whole=34528
+29: resident_spr_publication backing=chain workers=4 small_search=309 small_whole=34288 big_search=479 big_whole=34528
+29: resident_spr_publication backing=cdra workers=1 small_search=309 small_whole=590112 big_search=479 big_whole=590352
+29: resident_spr_publication backing=cdra workers=4 small_search=309 small_whole=590112 big_search=479 big_whole=590352
+1/1 Test #29: test_larch3_spr_batch ............   Passed    1.16 sec
+
+The following tests passed:
+	test_larch3_spr_batch
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   1.16 sec

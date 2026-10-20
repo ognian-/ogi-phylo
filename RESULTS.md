@@ -5,7 +5,152 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [owned one-shot sampling batches](#forty-first-campaign-owned-one-shot-sampling-batches).
+Latest: [owned multi-input retained-SPR](#forty-second-campaign-owned-multi-input-retained-spr).
+
+## Forty-second campaign: owned multi-input retained-SPR
+
+Date: 2026-10-20. Implementation/test source `2e0b04e`, unchanged shared
+core/MIR `5189602`, libogi `f0d0d5d`; C10 source `4e32a99` adds one-argument
+expression macros. Independent source/test reviews and all focused profiles
+pass, including full Release94/94. The first four-child real10k acquisition
+passes, as do independent packet/final documentation reviews. Coordinated
+handoff is complete. Earlier campaign evidence is not C42 completion evidence.
+
+`spr(out,2718,12,1,tree0,tree1,tree2,tree3)` creates separate private working
+owners for1..4 eligible sampled/Fitch trees. ONE existing executor runs joined
+direct-score/stream-leaf retained-SPR followed by compact-snapshot/point-leaf
+Fitch assignment/verification. Only strict score decreases commit. All trials
+have planned stable slots, including rejected rollback tombstones; nonbinary
+nonsuppression may grow live results. The final assignment must match the
+retained final fixed-UA optimum. All independently owned `fitch_tree` outputs
+publish once, or all are discarded, including native successful siblings.
+Sources/retained runs remain unchanged, and outputs survive actual input drops.
+
+The18th typed verb uses the same two pure refiners/16-word facts. NeedInput and
+prefix/unsigned/trial/ID-range checks cause no science. Success commits one
+command BEFORE summary/job/trial output; response failure retains all outputs.
+Consumed successful/failed replay never resolves reused names or reruns search.
+Reports copy bounded native journals and phase/budget values, not temporary
+owner pointers. Prepared/per-phase worker geometry is not observed CPU overlap.
+
+Independent tiny tests span chain/CDRA×P1/P4 and genuinely different topologies.
+A parent/ordered-child/active-inventory model independently draws proposals,
+models suppression/nonsuppression, tombstone IDs and rollback, and computes
+dense fixed-UA Fitch DP for every candidate and canonical final assignment.
+Every move/RNG/strict decision/score/topology/weight/leaf payload/genome is
+checked, including a nonzero-optimum fixture and live-node growth. Immutable
+reference sources remain distinct from actual dropped resident inputs.
+Labelled serial shared-kernel controls complement, not replace, this oracle.
+
+Failure/lifetime tests cover all kinds/five retained phases and views/private
+histories, slots/names/ABA/foreign handles, input versus result caps, exactMAX
+and overflow, prestop, source-drop/Fitch/merge/save and output/replay. Genuine
+attempts1/seed2718/IDs12..15 produce one successful search and three exhausted
+siblings, with zero workspace publication. Calibrated small6-node versus
+balanced16-node output quotas also produce four successful searches followed
+by THREE successful native publications and one resource failure: wrapper
+publication0, every temporary/discarded current charge0. Actual small/large
+whole-pipeline peaks are34,288/34,528 chain and590,112/590,352 CDRA bytes;
+direct-search scratch peaks309/479 bytes are below either quota. These are
+reused-budget observations, not a validation-only fault injection or RSS.
+See the [detailed native test](results/campaign42-api-debug-detail.log).
+
+The [original command-test failure](results/campaign42-command-attempt1.log)
+is retained. Its hand-written expected draws assumed one sampled sibling layout
+and equated prior DAG provenance with compact working IDs. The tests-only fix
+derives validity/RNG expectations independently from EACH actual input topology
+and checks working provenance separately from unchanged payload/genomes;
+production code is unchanged. Independent review and
+[fresh attempt2](results/campaign42-command-attempt2.log) pass.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 94/94,132.79s | [Tests](results/campaign42-release-attempt1.log) |
+| Focused strict Debug | 11/11,8.55s | [Tests](results/campaign42-debug-attempt1.log) |
+| Focused Debug ASan | 11/11,16.45s | [Tests](results/campaign42-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 11/11,12.60s | [Tests](results/campaign42-ubsan-attempt1.log) |
+| Focused Debug TSan | 11/11,43.98s | [Tests](results/campaign42-tsan-attempt1.log) |
+
+Focused set is ordinary `test_merge` plus TEN resident tests, not a claim that
+native `test_retained_spr` itself was separately instrumented in this campaign.
+The full Release suite includes the existing native scientific controls.
+The [host checker](results/campaign42-host-checker-attempt1.log) passes13
+synthetic groups, including exact schema, lifecycle/work/journal corruption,
+freeze bindings and original failed-child retention.
+
+### Finite real10k evaluation
+
+Exactly four children passed on the FIRST epoch: chain/CDRA×P1/P4, one resident
+load/sample and four repeated-source one-valid-trial trajectories, seed2718/
+IDs12..15/attempts1000. No warmups/preparation/history/20B replay, PB/state exports
+or implicit merge. The direct canonical native PB is956,827 bytes, SHA256
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`:
+13,299nodes/13,298edges/9,984leaves/29,903reference bytes/7,150active sites.
+Explicit whole-input caps16,384nodes/10,000leaves do not change local defaults;
+the1B node-site cap is PERquery/pass, not total campaign work.
+
+| Backing/workers | Joined search s | Assignment/verify publication s | Typed SPR dispatch s | Paired wait4 s | Max-child RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| chain/P1 | 3.958837 | 32.767379 | 36.763617 | 73.298638 | 125,780 |
+| chain/P4 | 1.168524 | 10.179213 | 11.386886 | 49.138070 | 126,664 |
+| CDRA/P1 | 4.047526 | 32.355077 | 36.441719 | 74.478812 | 130,924 |
+| CDRA/P4 | 1.214166 | 10.127722 | 11.381993 | 46.776190 | 131,436 |
+
+These are single observations, not cold-cache/matched historical/statistical or
+allocator-ranking claims. Search covers eight direct-score queries; publication
+includes compact reconstruction, setup/semantics, two assignment passes and
+exact verification. Prepared/per-phase1or4 workers do not independently observe
+CPU overlap or within-tree scaling. Typed SPR dispatch is distinct from command
+attribution (typed load/sample/SPR/replay PLUS direct input-drop APIs) and paired
+wall/RSS, which also includes separate reference/sample/direct controls, parser,
+proofs/TSVs and cleanup. One fresh serial working/projection/assigned control at
+a time compares full actual retained outputs AFTER both actual inputs drop.
+Large controls share kernels; tiny independent science is described above.
+No independently serialized/decode proof is claimed: there are zero new PBs.
+
+All configurations reproduce exactly the same trials and scientific work.
+Initial/final fixed-UA optimum is17,051/UA32 for every job. Candidate scores
+for IDs12..15 are17,063/17,057/17,058/17,054; all four are worse and roll back
+(one pair attempt each, accepted0/ties0/worse4). The starting no-choice tree is
+repeated, so results do NOT demonstrate topology diversity or DAG enrichment.
+Original endpoint mutations17,054 become canonical assigned17,051: ancestral
+assignment normalization, NOT accepted SPR improvement. All four independent
+owners survive source/sample drops; replay changes nothing and clear leaves
+charged ownership0. Sixteen job rows, sixteen trial rows and twenty lifecycle
+rows are retained in twelve compact external TSVs.
+
+Main512/controller32/working128/output128MiB×4 with aggregate2GiB admits
+1,568MiB LIMITs, retains1GiB of reservations, then512MiB empty-main reservation
+after clear. These are quotas, not allocations/RSS. Product owned before/after
+input drops is52,704,402/36,189,260 chain and73,881,552/49,869,888 CDRA bytes.
+Conservative product owner-peak sums are~99–100MB chain/~137–138MB CDRA, not
+simultaneous peaks and not paired process RSS. Temporary working peak sums are
+43,875,388/60,928,896 bytes; their current and controller current return0.
+Product tracked copies are19,682,047(P1)/19,685,887(P4), with5,323,868 temporary
+working tracked bytes reported separately. Tracked copying is not all physical
+traffic or zero-copy proof. Retained output-pool VA is0 chain/16GiB CDRA, not
+process VA, resident/committed memory or RSS. Frontend explicit-budget counters
+are not the full ckit arena/process footprint.
+
+See [compact summary](results/campaign42-summary.json) and
+[acquisition transcript](results/campaign42-acquisition-attempt1.log).
+Full metrics, raw packets, manifest/source/build maps and twelve TSVs remain
+outside Git at `../ogi-phylo-results/campaign42-resident-spr-batch-attempt1.tsv`
+and its adjacent manifest/raw/directory. Original failures would be preserved;
+this acquisition needed no retries/redraws. No historical large input was
+replayed. Operational300s/256GiB child caps are experiment settings, not host
+or production requirements.
+
+All five C/core profiles and fresh isolated changed-C costs pass; see
+[C10](../ckit-c/RESULTS.md#campaign10-one-argument-expression-macros) and
+[shared controls](../ckit/RESULTS.md#campaign10-two-consumers-unchanged-shared-kernel).
+No new optimizer/scheduler, implicit merge, full-C/production, mandatory host,
+timing/biology or allocator-replacement gate. Recommended next: budgeted
+streaming for assigned-tree Fitch AND exact verification, with point-mode exact
+controls and a tiny explicit two-round feedback integration script. Final
+publication is the measured larger phase; source inspection identifies repeated
+leaf and candidate-node point lookups, not proof that every publication second
+belongs to them. Pair bounded two-parameter C macros. Neither is started here.
 
 ## Forty-first campaign: owned one-shot sampling batches
 

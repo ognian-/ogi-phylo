@@ -1,0 +1,5 @@
+verified real10k-chain-poolP1 search=3.958836505s publication=32.767379434s paired=73.298637804s
+verified real10k-chain-poolP4 search=1.168523630s publication=10.179212621s paired=49.138070151s
+verified real10k-cdra-poolP1 search=4.047525649s publication=32.355076851s paired=74.478811729s
+verified real10k-cdra-poolP4 search=1.214165958s publication=10.127722482s paired=46.776190054s
+complete: /home/ogi-agent/github/ogi-phylo-results/campaign42-resident-spr-batch-attempt1.tsv

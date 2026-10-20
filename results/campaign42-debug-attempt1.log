@@ -1,0 +1,27 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign38-debug
+      Start  4: test_merge
+ 1/11 Test  #4: test_merge .......................   Passed    0.24 sec
+      Start 20: test_larch3
+ 2/11 Test #20: test_larch3 ......................   Passed    1.59 sec
+      Start 21: test_larch3_drop
+ 3/11 Test #21: test_larch3_drop .................   Passed    0.75 sec
+      Start 22: test_larch3_fitch
+ 4/11 Test #22: test_larch3_fitch ................   Passed    1.09 sec
+      Start 23: test_larch3_lifecycle
+ 5/11 Test #23: test_larch3_lifecycle ............   Passed    0.78 sec
+      Start 24: test_larch3_merge
+ 6/11 Test #24: test_larch3_merge ................   Passed    0.69 sec
+      Start 25: test_larch3_objects
+ 7/11 Test #25: test_larch3_objects ..............   Passed    0.51 sec
+      Start 26: test_larch3_sample_batch
+ 8/11 Test #26: test_larch3_sample_batch .........   Passed    0.66 sec
+      Start 27: test_larch3_save
+ 9/11 Test #27: test_larch3_save .................   Passed    0.84 sec
+      Start 28: test_larch3_science
+10/11 Test #28: test_larch3_science ..............   Passed    0.33 sec
+      Start 29: test_larch3_spr_batch
+11/11 Test #29: test_larch3_spr_batch ............   Passed    1.06 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Total Test time (real) =   8.55 sec

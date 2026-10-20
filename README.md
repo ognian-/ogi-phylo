@@ -23,8 +23,9 @@ This repository is becoming **larch3**, a resident phylogenetic workbench.
 The `larch3` executable adds the bounded interactive workflow below; the repository
 name, existing `ogi-phylo` pipeline targets and their scientific features remain
 available. Its resident commands now sample owned trees and drive the existing
-bounded retained anchored-SPR/Fitch kernels. This is not arbitrary-DAG SPR,
-whole-tree optimization or a general scientific scripting language.
+bounded retained anchored/whole-tree SPR and Fitch kernels. This is not
+arbitrary-DAG SPR, a new optimizer algorithm or a general scientific scripting
+language.
 
 Campaign40 adds explicit ordered named-graph merging into one independent
 result. All90 Release tests and nine focused tests in each Debug/sanitizer
@@ -49,6 +50,13 @@ or allocator ranking. See [current results](RESULTS.md#forty-first-campaign-owne
 and [current plan](PLAN.md#campaign41-owned-one-shot-sampling-batches).
 The coordinated C9 consumer adds real generated effective-token
 grammarlets without changing larch3's two-rule command architecture.
+
+Campaign42 adds bounded owned multi-input retained-SPR followed by verified
+Fitch assignment. All94 Release tests and11 focused tests in each Debug/
+sanitizer profile and first four-child evaluation pass, as do independent
+packet/documentation reviews. Coordinated handoff is complete.
+See [results](RESULTS.md#forty-second-campaign-owned-multi-input-retained-spr)
+and [the current plan](PLAN.md#campaign42-owned-multi-input-retained-spr).
 
 ## Larch3 resident workspace
 
@@ -77,6 +85,7 @@ save(NAME, "PATH");
 sample(TREE, DAG, SEED, ID);
 sample_batch(PREFIX, DAG, SEED, START, COUNT);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
+spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
@@ -290,7 +299,7 @@ cancellation or try-catch language is implied.
 
 `drop(NAME)` removes one loaded, sampled, merged or Fitch graph from memory, freeing
 its name for a later explicit `load`, `sample`, `sample_batch`, `finish`, `fitch`
-or `merge`. It does not delete
+or `spr`/`merge`. It does not delete
 an input protobuf file, cascade to independently owned descendants, retire a run
 or roll back prior commands. Run names are not graph names. The exact source of
 any retained run is protected until `retire`, including ready, exhausted, failed
@@ -403,6 +412,61 @@ failure retains ALL outputs. Failed batches publish none. Consumed successful
 or failed replay never recomputes, prints fresh state or targets replacement
 names after drop/reuse; submit explicitly again for a new attempt.
 
+### Owned multi-input retained-SPR
+
+`spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])` searches
+one to four independent whole-tree working owners, then assigns and verifies
+each final topology. Prefix1..61 generates fresh `PREFIX_0`..`_3`; IDs are
+checked `START+i`, and1..8 trials means VALID proposals per trajectory, not
+random pair draws. Sources may repeat. Sample loaded/merged DAGs first; only
+sampled/Fitch kinds enter, and actual source validation still requires one UA
+edge, unique nonempty explicit leaf names, no unary internals, finite weights
+and consistent semantics. Every working owner freezes its actual source-UA
+genome, including a nonreference boundary.
+
+The existing joined executor first runs direct-score/stream-leaf retained-SPR,
+then compact-snapshot/point-leaf Fitch publication on that SAME runtime. Only
+strict score decreases commit; ties/worse candidates roll back. Stable slot
+capacity covers every valid trial, including rollback tombstones. Nonbinary
+nonsuppressing moves can grow live nodes/edges. Initial and final scores are
+fixed-UA Fitch OPTIMA, not the input endpoint mutation count. Final assignment
+must reproduce the retained final score/UA optimum; even accepted0 can rebuild
+ancestral states and canonical mutations. Final `reassignment.source_score`
+describes the unassigned final working projection, not the original input.
+
+All jobs join/drain before ALL independently owned `fitch_tree` outputs publish,
+or ALL are discarded, including successful siblings after exhaustion, resource
+failure or stop. Sources and existing retained-run science/views stay unchanged.
+Results survive input drops and can feed Fitch, eligible retained search, merge
+and native save under those operations' own compatibility rules. There is no
+implicit merge, new optimizer, background search or resumable batch owner.
+
+`workspace::spr_trees(prefix, sources, count, seed, start, trials, outputs[4],
+report, error)` leaves the entire caller handle array unchanged on any failure.
+Its reset-per-attempt `resident_spr_report` owns copied trial moves, exact RNG
+states/strict decisions, initial query, phase statuses and work metrics—not
+temporary working-owner pointers. `completed_trials` identifies full trial
+resolutions; the following journal slot can retain a partial failed/exhausted
+attempt. Native phase metrics precede wrapper discard. Prepared pool geometry
+and per-phase `min(count,workers)` describe available workers, not observed CPU
+overlap or within-tree parallelism.
+
+Admission adds ONE transient controller LIMIT plus
+`count * (working LIMIT + output LIMIT)` to COMPLETE current workspace
+reservations. Working owns topology/validation/compact projection; each output
+LIMIT reuses direct-query scratch then owns assignment/verification/result.
+There is no extra `--score-bytes` or merge reserve for this command. After
+return, controller/working current charges are0; output current is retained
+only on complete publication. Peaks/copies/cumulative work are not rolled back,
+and admitted main descriptor history may rise even on failure. Quotas are not
+allocated memory or RSS.
+
+Cancellation remains cooperative at existing synchronous boundaries, never
+inside a scoring pass. Success commits ONE command before summary/job/trial
+output; output/flush failure retains ALL results. A failed batch publishes none.
+Consumed successful/failed replay never recomputes, prints fresh state or follows
+reused names; only an explicit new submission retries.
+
 ### Explicit owned named-graph merge
 
 `merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])` ingests one to four named
@@ -501,15 +565,15 @@ The flat scientific caps are independent stable budgets, not one resizable pool:
 | Flag | Default | Budget scope |
 | --- | --- | --- |
 | `--aggregate-bytes` | 12 GiB | Conservative aggregate admission reservation |
-| `--controller-bytes` | 128 MiB | Retained controller/executor/atlas, or transient sampling/Fitch setup/runtime |
+| `--controller-bytes` | 128 MiB | Retained controller/executor/atlas, or transient sampling/Fitch/SPR runtime and bounded journals |
 | `--seed-bytes` | 128 MiB | Each of four seed owners |
-| `--working-bytes` | 128 MiB | Each retained working/projection owner |
-| `--score-bytes` | 128 MiB | Each scoring/assignment owner |
+| `--working-bytes` | 128 MiB | Each retained or one-shot SPR working/projection owner |
+| `--score-bytes` | 128 MiB | Each retained-run scoring/assignment owner; not an extra one-shot SPR quota |
 | `--merge-bytes` | 2 GiB | Retained search merger, or transient named-graph merger |
-| `--output-bytes` | 2 GiB | Each batch-sample/finished/Fitch/named-merge result, including operation scratch |
+| `--output-bytes` | 2 GiB | Each batch-sample/finished/Fitch/SPR/named-merge result, including operation scratch |
 
 Aggregate admission counts the main budget LIMIT once, the full live run quotas
-and a future finish-output limit, plus every held batch-sample/finished/Fitch/named-merge
+and a future finish-output limit, plus every held batch-sample/finished/Fitch/SPR/named-merge
 result limit.
 Finish transfers its reserved future-output quota to the new result; source
 ownership is not counted twice. Retirement releases only the remaining run
@@ -527,7 +591,10 @@ the 12 GiB aggregate once controller reserve is added: choose smaller explicit
 quotas or a larger aggregate, rather than expecting an implicit fallback.
 
 `--max-search-nodes`/`--max-search-leaves` default to 4,096/2,048 per local anchor,
-not global-source bounds. `--attempts` defaults to 1,000 candidate attempts per
+or per ORIGINAL whole input for one-shot `spr`; these are not global DAG-source
+bounds. One-shot candidates/results may grow under the separate workspace/API
+`max_nodes`/`max_edges` and private memory/work caps. `--attempts` defaults to
+1,000 candidate attempts per
 valid trial; `--tile-sites` defaults to 16. `--max-active-sites` (default 1,000,000)
 and `--max-node-site-work` (default 1,000,000,000) bound Fitch work. All CLI resource
 limits must be positive.

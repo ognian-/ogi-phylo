@@ -1,0 +1,3 @@
+[0/2] Re-checking globbed directories...
+[1/3] Building CXX object CMakeFiles/ogi_phylo_larch3_spr_batch.dir/tools/larch3_spr_batch.cpp.o
+[2/3] Linking CXX executable ogi_phylo_larch3_spr_batch
