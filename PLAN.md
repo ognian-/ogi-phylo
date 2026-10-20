@@ -2,7 +2,10 @@
 
 ## Current campaign: coordinated Campaign39
 
-Status (2026-10-20): planned, not implemented or measured. Start clean at
+Status (2026-10-20): complete. All88 Release tests/four focused profiles,
+four-child real10k evaluation and independent source/evidence/documentation
+reviews pass; coordinated handoff is complete. The recommended next frontier
+below is not started. Started clean at
 `0ca183f`, ckit `36fd49d`, ckit-c `e68bc56`, libogi `f0d0d5d`. The
 [shared Campaign7](../ckit/PLAN.md#seventh-coordinated-campaign-owned-parallel-fitch-outputs-and-multiplication)
 owns completion. Independently review/commit scope before source changes.
@@ -14,18 +17,18 @@ fitch(out,tree0,tree1,tree2,tree3);
 fitch(one,tree0);
 ```
 
-- [ ] Checked API accepts1..4 explicit source/new-destination requests, caller
+- [x] Checked API accepts1..4 explicit source/new-destination requests, caller
       output handles and a separate reset-per-attempt report. Copy names first;
       validate count/pointers, unique available names and distinct reusable free
       slots, current handles/kinds/caps before effects. Sources may repeat.
       Caller handles remain unchanged on any failure; report shows real work.
-- [ ] Source kinds sampled_tree/new fitch_tree, genuine tree_fitch eligibility,
+- [x] Source kinds sampled_tree/new fitch_tree, genuine tree_fitch eligibility,
       frozen source-UA boundary. Reuse fitch_batch/reassign/verify unchanged
       science. Append truthful fitch_tree kind; begin/clades accept it while
       retaining stronger anchored eligibility. Preserve source payload/genomes/
       run state/views. Outputs independently own topology/payload/leaf genomes,
       but rebuild ancestors/mutations and clear Newick: not a source archive.
-- [ ] Stage persistent graph/budget descriptors under main, private output
+- [x] Stage persistent graph/budget descriptors under main, private output
       LIMIT per job (including DP/verification scratch), ONE transient
       controller LIMIT reused for serial initialization validation then runtime.
       Checked outer admission = complete snapshot reservations + controller +
@@ -34,23 +37,23 @@ fitch(one,tree0);
       Four default2GiB outputs plus a caller's4GiB main already exceed12GiB
       with transient control: reject honestly or choose smaller quotas, not
       silently changed defaults. CLI's512MiB default main leaves more headroom.
-- [ ] Fully join/stop existing batch, gate cancellation, then publish ALL
+- [x] Fully join/stop existing batch, gate cancellation, then publish ALL
       verified outputs together or destroy ALL including successful siblings.
       Current/quota returns on failure, but admitted descriptor allocations can
       raise historical main allocation/peak counters. Do not call that counter
       rollback or zero-copy reassignment. Preserve old graph records/handles/
       views and load/inspection/scientific counters, including retained runs.
-- [ ] One15th typed verb/mask32767; variable prefix +1..4 sources fits16words
+- [x] One15th typed verb/mask32767; variable prefix +1..4 sources fits16words
       with Fitch-specific name spans/count, same two pure rules/token cap.
       Prefix1..61 bytes generates PREFIX_0.._3 with no prefix owner. NeedInput/
       refinement has no effects; success commits one command BEFORE response.
       Output failure retains all outputs; failed batch publishes none. Sticky
       consumed replay after drop/name reuse never recomputes/prints fresh state.
-- [ ] Add a small existing-batch peak_active_job_lifetimes metric via local
+- [x] Add a small existing-batch peak_active_job_lifetimes metric via local
       libogi atomics/RAII, alive until join/stop. Correct reset/cleanup covers
       success/failure/cancellation. It observes overlapping job lifetimes, not
       simultaneous CPU use or within-tree DP parallelism. Never require4/>1.
-- [ ] Independent tiny tests span chain/CDRA×P1/P4, distinct sources/outputs,
+- [x] Independent tiny tests span chain/CDRA×P1/P4, distinct sources/outputs,
       serial direct comparison plus dense Sankoff/canonical assignment oracle,
       payload/reference/weight/leaf preservation, source-drop independence,
       all retained phases/views, kinds/handles/names/slots, exact quotas/MAX/
@@ -68,11 +71,11 @@ into independent outputs. This tree has no alternatives: explicitly NOT four
 distinct topologies. Tiny tests cover genuinely diverse inputs; large controls
 share scientific kernels. No historical manifest walk or repeated full20B SPR.
 
-- [ ] Main512MiB/output128MiB per job/controller32MiB/aggregate2GiB; existing
+- [x] Main512MiB/output128MiB per job/controller32MiB/aggregate2GiB; existing
       site/tile/work limits. One separate serial direct verified Fitch result
       compares all four outputs exactly while live. Check source/sample payload/
       genomes before/after, replay and publication/accounting independence.
-- [ ] Keep ONLY compact job/lifecycle TSVs per child plus raw/manifest/metrics,
+- [x] Keep ONLY compact job/lifecycle TSVs per child plus raw/manifest/metrics,
       ZERO new PB/state exports/preparation children/warmups. Bulk outside Git
       in `../ogi-phylo-results`, small tracked summary/logs/results. Preserve
       failures/fresh epochs and actual input/build/source bindings. Report actual
@@ -84,14 +87,26 @@ share scientific kernels. No historical manifest walk or repeated full20B SPR.
       A separate reference import/sample/direct result is labelled proof work,
       not another resident load. Use a256GiB process-VA cap/300s child timeout
       as finite experiment settings, not host/product requirements.
-- [ ] Root owns native admission/max4compiler jobs, no same-tree overlaps,
+- [x] Root owns native admission/max4compiler jobs, no same-tree overlaps,
       drain before exclusive observations. Full relevant Release plus focused
       Debug/ASan/UBSan/TSan and isolated changed-MIR/C compile costs. No hosted
       C++ standard library; libc/POSIX/C-zlib/host tools allowed, tric read-only.
-- [ ] Independent non-author code/evidence/docs reviews, living usage/results/
+- [x] Independent non-author code/evidence/docs reviews, living usage/results/
       compact summary, scoped local commits, clean worktrees/drained workers.
       Complete all coordinated tracks, recommend but do not start another
       campaign. Existing science/defaults/history and deferred work stay intact.
+
+### Recommended next frontier, not started
+
+Expose bounded explicit merging of named graphs into ONE new independently
+owned named result. Reuse ordered merge_dag add/snapshot/exact verification,
+with private staged merger/output quotas and no publication on failed adds or
+snapshot. Preserve input order/reference-UA/sample compatibility and sources;
+no implicit normalization, P4 ingestion or archival/commutativity claim.
+Tiny truly different topologies should yield a DAG with real choices; identical
+Fitch outputs only test multiplicity. Pair with bounded C object-macro alias/
+source-point rescan work. Review a proportional finite recipe first; no next
+campaign is started by this recommendation.
 
 <a id="current-campaign-coordinated-campaign38"></a>
 

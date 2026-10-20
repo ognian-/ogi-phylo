@@ -5,7 +5,114 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [explicit native save and projected reload](#thirty-eighth-campaign-explicit-native-save-and-projected-reload).
+Latest: [owned bounded parallel Fitch outputs](#thirty-ninth-campaign-owned-bounded-parallel-fitch-outputs).
+
+## Thirty-ninth campaign: owned bounded parallel Fitch outputs
+
+Implementation, source reviews, verification and the first four-child acquisition
+pass on 2026-10-20, as do independent actual-packet/final documentation reviews
+and coordinated handoff. Code checkpoints are application 164ede1, ckit a2edaf4 and
+libogi f0d0d5d, NOT clean acquisition worktrees: the manifest retains actual
+documentation edits/untracked test logs. See the
+[compact recipe, identities and observations](results/campaign39-summary.json).
+
+### Delivered and verified
+
+The checked resident API accepts 1–4 explicit tree/new-destination requests;
+`fitch(out,tree,tree,tree,tree);` creates four independently owned `fitch_tree`
+outputs through typed ckit dispatch. Sources can repeat and initialize once.
+Each output's private LIMIT pays reassignment, verification and retained storage;
+ONE transient controller LIMIT is reused for initialization and joined execution.
+After join/cancellation checks, all outputs publish together or all staged owners
+are destroyed, including successful siblings. Failed admitted attempts can raise
+historical main descriptor allocation/peak counters; this is not counter rollback.
+Output-stream failure retains successful effects; consumed replay never retries.
+Owned leaf genomes/payload survive source drop, while ancestral assignments and
+mutations are rebuilt and Newick cleared: outputs are not source archives.
+
+Tiny chain/CDRA × P1/P4 tests cover genuinely distinct inputs, independent dense
+Sankoff/canonical assignments, non-reference UA boundaries, source/private-run
+payload/genome/counter/view preservation across five phases, source-drop and
+save/reload composition, names/kinds/handles/slots, exact quota/MAX/overflow,
+mixed native-success/failure with zero publication, cancellation and output-prefix
+replay controls. The overlap metric observes actual job lifetimes, not CPU usage.
+
+Application Release passes **88/88** (132.58s):
+[Release](results/campaign39-release.log). The native batch plus seven resident
+tests pass **8/8** each under strict Debug (6.44s), ASan (13.01s), UBSan (9.01s)
+and TSan (32.59s): [Debug](results/campaign39-debug.log),
+[ASan](results/campaign39-asan.log), [UBSan](results/campaign39-ubsan.log),
+[TSan](results/campaign39-tsan.log). Fifteen host-checker groups are synthetic
+transcript/provenance/ownership regressions, not independent biological oracles.
+
+### Frozen workload and actual outputs
+
+Exactly FOUR children—chain/CDRA × P1/P4 once—use the direct path/hash of
+`build/workloads/campaign4/real-10k.native.pb`: 956,827 bytes,
+13,299 nodes/13,298 edges/9,984 leaves, 17,054 mutations and a 29,903-byte
+reference. It is a canonical **tree with zero choices**, not the earlier merged
+real10k input. Each child loads once, samples seed 1979/ID 12 once, then submits
+FOUR copies of the SAME tree handle/topology into four separate output owners.
+This measures genuine multi-job execution, not diverse-tree throughput or
+within-tree parallelism. There are no preparations, warmups or full20B replays.
+
+All 16 jobs succeed/publish and have identical scientific records/work. Each
+result has 7,150 active sites, total/UA score **17,051/32** versus source
+17,054/35; non-UA remains 17,019. The net three-unit score reduction is entirely
+in the UA component after fixed-topology assignment normalization; unchanged
+non-UA totals do not imply unchanged internal assignments or mutation records.
+This is **not SPR/topology improvement or DAG enrichment**. Per job: two DP
+passes/894 tiles, 190,175,700 node-site
+cells, 190,161,400 edge-site cells and 142,771,200 leaf lookups. Verification
+adds 95,087,850/95,080,700 node/edge-site cells; it is included in batch time.
+
+One separately imported/sampled serial direct result is compared with all four
+actual output graphs while live: meaningful records, payloads, genomes, scores
+and reported work, excluding timings/padding. Source/sample remain exact before/
+after; actual attempt resources match their private budgets. Those direct controls
+share scientific kernels; independent small oracles/diversity remain tiny-test
+coverage. There is no independent retained cross-process graph-byte comparison.
+
+Only job/lifecycle TSVs are exported: **eight files totaling 16,212 bytes**, with
+four job rows and four lifecycle rows per child (before-fitch, after-fitch,
+replay, cleared). Seventeen counters and six copied graph rows corroborate actual
+unique owners/reservations, handles and replay. No PB or state export, source
+baseline duplication or historical manifest walk. Original raw packets are
+retained before validation. Independent actual-packet review passes.
+
+### Joined execution, ownership and attribution
+
+| Backing / workers | Reassign+verify batch, s | Observed lifetime overlap | Command attribution, s | Paired wall, s | Paired peak RSS, KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chain / 1 | 32.628 | 1 | 32.704 | 41.190 | 88,876 |
+| Chain / 4 | 9.350 | 4 | 9.428 | 18.266 | 88,724 |
+| CDRA / 1 | 34.035 | 1 | 34.115 | 42.463 | 91,840 |
+| CDRA / 4 | 9.316 | 4 | 9.392 | 17.814 | 91,360 |
+
+Observed P1/P4 batch ratios are 3.490×/3.654× chain/CDRA: single observations,
+not statistical speedups, allocator rankings or a gate. Overlap four means
+overlapping job lifetimes, not simultaneous CPU use; P4 overlap one would pass.
+Initialization adds 5.31–6.15 ms; direct reference/proof work and cleanup are
+outside batch time but inside paired wall/RSS. Command attribution interleaves
+that work and is not an isolated end-to-end product pipeline.
+
+Admission is 512 MiB main +32 MiB controller +4×128 MiB outputs =1,107,296,256
+bytes under a 2 GiB aggregate; retained reservation is **1 GiB** after controller
+release. Unique live ownership is 50,703,682 bytes chain/73,881,552 CDRA.
+Conservative main+output+controller owner-peak envelopes are 53,374,575/
+54,161,007 bytes chain P1/P4 and 76,552,445/77,338,877 CDRA: not simultaneous
+peaks or RSS. Cumulative graph tracked copying is 17,681,327 bytes P1 versus
+17,685,167 P4; equal scientific work does not imply equal resource counters.
+Six product graph pools retain 0/24 GiB chain/CDRA VA, excluding runtime/proof
+owners; VA is not committed memory or RSS. Cleanup returns every charged owner
+to zero. The 256 GiB process-VA cap and 300s timeout are experiment settings,
+not production host requirements. No timing, biology or allocator gate applies.
+
+Reproduce only into fresh external paths with
+`python3 tools/benchmark_larch3_fitch_batch.py --workload build-campaign39/ogi_phylo_larch3_fitch_batch --runner build-campaign34/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/FRESH.tsv --evidence-directory /home/ogi-agent/github/ogi-phylo-results/FRESH`.
+Raw, manifest, eight TSVs and acquisition log remain outside Git; the summary
+stores actual input/build/source-map/output digests. This campaign does not
+qualify production/release status or start the next frontier.
 
 ## Thirty-eighth campaign: explicit native save and projected reload
 

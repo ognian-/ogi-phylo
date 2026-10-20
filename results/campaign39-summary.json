@@ -1,0 +1,461 @@
+{
+  "campaign": 39,
+  "date": "2026-10-20",
+  "status": "COMPLETE: implementation, source verification, first four-child acquisition, independent actual-packet/final documentation reviews and coordinated handoff PASS",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "epoch": "campaign39-resident-fitch-batch-attempt1.tsv",
+  "scope": "Genuine bounded multi-job resident Fitch outputs on four repeated instances of one canonical real10k tree, not diverse-topology throughput or within-tree parallelism",
+  "recipe": {
+    "address_space_bytes": 274877906944,
+    "aggregate_bytes": 2147483648,
+    "artifacts_per_child": 2,
+    "batch_jobs": 4,
+    "children": 4,
+    "consumed_replays": 1,
+    "controller_bytes": 33554432,
+    "direct_initialization_bytes": 33554432,
+    "direct_output_bytes": 134217728,
+    "direct_sample_bytes": 134217728,
+    "direct_serial_outputs": 1,
+    "distinct_input_handles": 1,
+    "frontend_bytes": 16777216,
+    "independent_outputs": 4,
+    "job_rows": 4,
+    "lifecycle_rows": 4,
+    "main_bytes": 536870912,
+    "new_pb_exports": 0,
+    "new_state_exports": 0,
+    "node_site_work_limit": 1000000000,
+    "output_bytes": 134217728,
+    "preparation_children": 0,
+    "reference_bytes": 134217728,
+    "resident_loads": 1,
+    "resident_samples": 1,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "site_limit": 1000000,
+    "tile_sites": 16,
+    "timeout_seconds": 300,
+    "typed_command": "fitch(out,tree,tree,tree,tree);",
+    "warmups": 0,
+    "configurations": [
+      {
+        "dataset": "real10k",
+        "storage": "chain",
+        "workers": 1
+      },
+      {
+        "dataset": "real10k",
+        "storage": "chain",
+        "workers": 4
+      },
+      {
+        "dataset": "real10k",
+        "storage": "cdra",
+        "workers": 1
+      },
+      {
+        "dataset": "real10k",
+        "storage": "cdra",
+        "workers": 4
+      }
+    ],
+    "lifecycle": [
+      "before-fitch",
+      "after-fitch",
+      "replay",
+      "cleared"
+    ],
+    "lifecycle_counters": 17
+  },
+  "input": {
+    "choice_groups": 0,
+    "distinct_source_handles": 1,
+    "edges": 13298,
+    "leaves": 9984,
+    "mutations": 17054,
+    "nodes": 13299,
+    "reference_bytes": 29903,
+    "repeated_source_jobs": 4,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "source": {
+      "path": "build/workloads/campaign4/real-10k.native.pb",
+      "bytes": 956827,
+      "sha256": "6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8"
+    },
+    "source_is_tree": true
+  },
+  "source_commits": {
+    "ckit": "a2edaf48400a9fa3bf88290ee185d8e63c4c6d8c",
+    "libogi": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",
+    "ogi_phylo": "164ede10620925eccf5dfb74d5da332f388b9675"
+  },
+  "source_freeze_scope": "Code commits/maps were frozen, NOT clean acquisition worktrees: app/ckit documentation edits and untracked test logs are truthfully retained in the external manifest. Libogi was clean.",
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); complete maps retained only externally",
+  "source_maps": {
+    "ckit": {
+      "files": 7,
+      "sha256": "eeb6865c1bf925fb185d5d1ef3a5de3ad8665d0be16a05d4d3f4e65cdbf3bab6"
+    },
+    "libogi": {
+      "files": 416,
+      "sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"
+    },
+    "ogi_phylo": {
+      "files": 242,
+      "sha256": "6d2a250a529479f41ebc9686ea576772097baa52c2c71e74f4ec731786cb0881"
+    }
+  },
+  "build": {
+    "directory": "build-campaign39",
+    "configuration": "Release, Ninja, strict GCC-trunk C++26; no hosted C++ standard library",
+    "compiler_version": "g++-trunk (GCC) 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "1f08ef3e5c289b14705afa463e9c3fff689c64726c458d104e8d640138d2dbe5",
+    "compile_commands_sha256": "aa20fdcee0d1c2edaa1c31707cbfa05ebe7972beb9600348aa1dc2097000efa6",
+    "workload": {
+      "path": "build-campaign39/ogi_phylo_larch3_fitch_batch",
+      "bytes": 1412592,
+      "sha256": "bbefec472cd8c7bf3e05e2b107ce9bc3a53f2281c67c73d3295b8a2b773ff4fd"
+    },
+    "runner": {
+      "path": "build-campaign34/ogi_phylo_measure",
+      "bytes": 15768,
+      "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13",
+      "build_directory": "build-campaign34",
+      "scope": "Reused unchanged native wait4 helper only; no historical workload or packet traversal"
+    }
+  },
+  "verification": {
+    "application_release": {
+      "passed": 88,
+      "total": 88,
+      "seconds": 132.58,
+      "log": "results/campaign39-release.log"
+    },
+    "focused_native_profiles": {
+      "tests_per_profile": 8,
+      "scope": "Existing native batch plus seven resident tests; Release covered by full suite",
+      "profiles": [
+        {
+          "profile": "Strict Debug",
+          "seconds": 6.44,
+          "log": "results/campaign39-debug.log"
+        },
+        {
+          "profile": "Debug ASan",
+          "seconds": 13.01,
+          "log": "results/campaign39-asan.log"
+        },
+        {
+          "profile": "Debug UBSan",
+          "seconds": 9.01,
+          "log": "results/campaign39-ubsan.log"
+        },
+        {
+          "profile": "Debug TSan",
+          "seconds": 32.59,
+          "log": "results/campaign39-tsan.log"
+        }
+      ],
+      "result": "8/8 each"
+    },
+    "host_checker": {
+      "synthetic_groups": 15,
+      "result": "PASS",
+      "scope": "Synthetic transcript/provenance/owner/overlap/failure-preservation regressions, not independent biological oracles"
+    },
+    "independent_source_review": "PASS",
+    "independent_actual_packet_review": "PASS",
+    "final_documentation_review": "PASS",
+    "native_acquisition_failures": 0
+  },
+  "delivered": {
+    "api": "workspace::fitch_trees accepts 1..4 explicit source/destination requests with a separate reset-per-attempt report; repeated sources initialized once",
+    "ownership": "Four staged independently owned fitch_tree graphs/private budgets publish all together after join/cancellation gate; failure destroys all including successful siblings; source/run state and borrowed views preserved",
+    "effects": "Outer admission accounts main once plus controller and all private output LIMITs; failure restores current/quota, not historical descriptor allocation/peak counters. Output failure retains successful effects; consumed replay never retries.",
+    "projection": "Owned topology/payload/leaf genomes; rebuilt ancestral genomes/mutations and cleared Newick are not a source archive",
+    "command": "fitch(out,tree,tree,tree,tree); yields one actual batch response plus four job lines; no last-operation ledger"
+  },
+  "graph_identities": {
+    "source": {
+      "slot": 0,
+      "generation": 1,
+      "kind": "loaded_dag",
+      "load_number": 1
+    },
+    "tree": {
+      "slot": 1,
+      "generation": 1,
+      "kind": "sampled_tree"
+    },
+    "outputs": {
+      "slots": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "generation": 1,
+      "kind": "fitch_tree",
+      "private_limits_bytes": 134217728
+    },
+    "final_objects": 6,
+    "load_count": 1,
+    "inspection_count": 0
+  },
+  "scientific_work_per_job": {
+    "active_sites": 7150,
+    "alleles": 17051,
+    "dp_passes": 2,
+    "edge_site_cells": 190161400,
+    "edges": 13298,
+    "leaf_lookups": 142771200,
+    "leaves": 9984,
+    "mutations": 17051,
+    "node_site_cells": 190175700,
+    "nodes": 13299,
+    "score": 17051,
+    "source_score": 17054,
+    "source_ua_score": 35,
+    "status": 2,
+    "tiles": 894,
+    "ua_score": 32,
+    "validation_edge_site_cells": 95080700,
+    "validation_node_site_cells": 95087850,
+    "validation_score": 17051,
+    "validation_ua_score": 32
+  },
+  "scientific_interpretation": "All sixteen jobs have identical scientific records/work. Source total/UA17054/35 becomes17051/32; non-UA remains17019. After fixed-topology assignment normalization, the net three-unit score reduction is entirely in the UA component. Unchanged non-UA totals do not imply unchanged internal assignments or mutation records. This is NOT SPR/topology improvement or DAG enrichment.",
+  "exact_live_controls": "Full meaningful graph records, ordered payloads and genome entries for each of four actual outputs equal one separately imported/sampled serial direct Fitch output; all source/sample fields/genomes remain unchanged; actual report, validation, copied rows, private budgets, source/load/inspection counters and replay are checked. These controls share scientific kernels; independent dense Sankoff/canonical policy/diverse sources are tiny-test scope.",
+  "observations": [
+    {
+      "storage": "chain",
+      "workers": 1,
+      "submitted": 4,
+      "succeeded": 4,
+      "published": 4,
+      "peak_active_job_lifetimes": 1,
+      "initialization_seconds": 0.005307658,
+      "joined_reassign_verify_batch_seconds": 32.628369993,
+      "resident_command_attribution_seconds": 32.704462215,
+      "paired_process_seconds": 41.190010805,
+      "paired_peak_rss_kib": 88876,
+      "direct_controls_seconds": 8.355572561,
+      "proof_tsv_seconds": 0.119109983,
+      "cleanup_seconds": 0.010126218,
+      "workspace_owned_live_bytes": 50703682,
+      "workspace_reserved_bytes": 1073741824,
+      "transient_admission_bytes": 1107296256,
+      "owner_peak_upper_bound_bytes": 53374575,
+      "controller_peak_bytes": 369805,
+      "controller_final_current_bytes": 0,
+      "private_output_current_bytes": 8542815,
+      "private_output_peak_bytes": 8891191,
+      "private_output_allocations": 124,
+      "private_output_tracked_copy_bytes": 3253195,
+      "cumulative_graph_allocations": 734,
+      "cumulative_graph_tracked_copy_bytes": 17681327,
+      "graph_planned_bytes": 44316562,
+      "graph_reserved_bytes": 44316562,
+      "graph_metadata_bytes": 6048,
+      "graph_genome_index_bytes": 6291456,
+      "graph_retained_virtual_bytes": 0,
+      "all_owners_zero_after_cleanup": true
+    },
+    {
+      "storage": "chain",
+      "workers": 4,
+      "submitted": 4,
+      "succeeded": 4,
+      "published": 4,
+      "peak_active_job_lifetimes": 4,
+      "initialization_seconds": 0.006153157,
+      "joined_reassign_verify_batch_seconds": 9.349736864,
+      "resident_command_attribution_seconds": 9.427689097,
+      "paired_process_seconds": 18.266249001,
+      "paired_peak_rss_kib": 88724,
+      "direct_controls_seconds": 8.709819995,
+      "proof_tsv_seconds": 0.118064599,
+      "cleanup_seconds": 0.00990517,
+      "workspace_owned_live_bytes": 50703682,
+      "workspace_reserved_bytes": 1073741824,
+      "transient_admission_bytes": 1107296256,
+      "owner_peak_upper_bound_bytes": 54161007,
+      "controller_peak_bytes": 1156237,
+      "controller_final_current_bytes": 0,
+      "private_output_current_bytes": 8542815,
+      "private_output_peak_bytes": 8891191,
+      "private_output_allocations": 124,
+      "private_output_tracked_copy_bytes": 3253195,
+      "cumulative_graph_allocations": 738,
+      "cumulative_graph_tracked_copy_bytes": 17685167,
+      "graph_planned_bytes": 44316562,
+      "graph_reserved_bytes": 44316562,
+      "graph_metadata_bytes": 6048,
+      "graph_genome_index_bytes": 6291456,
+      "graph_retained_virtual_bytes": 0,
+      "all_owners_zero_after_cleanup": true
+    },
+    {
+      "storage": "cdra",
+      "workers": 1,
+      "submitted": 4,
+      "succeeded": 4,
+      "published": 4,
+      "peak_active_job_lifetimes": 1,
+      "initialization_seconds": 0.006154344,
+      "joined_reassign_verify_batch_seconds": 34.034900992,
+      "resident_command_attribution_seconds": 34.115194584,
+      "paired_process_seconds": 42.463378288,
+      "paired_peak_rss_kib": 91840,
+      "direct_controls_seconds": 8.22098163,
+      "proof_tsv_seconds": 0.116701156,
+      "cleanup_seconds": 0.009826319,
+      "workspace_owned_live_bytes": 73881552,
+      "workspace_reserved_bytes": 1073741824,
+      "transient_admission_bytes": 1107296256,
+      "owner_peak_upper_bound_bytes": 76552445,
+      "controller_peak_bytes": 369805,
+      "controller_final_current_bytes": 0,
+      "private_output_current_bytes": 12463152,
+      "private_output_peak_bytes": 12811528,
+      "private_output_allocations": 125,
+      "private_output_tracked_copy_bytes": 3253195,
+      "cumulative_graph_allocations": 740,
+      "cumulative_graph_tracked_copy_bytes": 17681327,
+      "graph_planned_bytes": 44316562,
+      "graph_reserved_bytes": 64356352,
+      "graph_metadata_bytes": 3151776,
+      "graph_genome_index_bytes": 6291456,
+      "graph_retained_virtual_bytes": 25769803776,
+      "all_owners_zero_after_cleanup": true
+    },
+    {
+      "storage": "cdra",
+      "workers": 4,
+      "submitted": 4,
+      "succeeded": 4,
+      "published": 4,
+      "peak_active_job_lifetimes": 4,
+      "initialization_seconds": 0.005341321,
+      "joined_reassign_verify_batch_seconds": 9.315595789,
+      "resident_command_attribution_seconds": 9.391714339,
+      "paired_process_seconds": 17.813601832,
+      "paired_peak_rss_kib": 91360,
+      "direct_controls_seconds": 8.296379977,
+      "proof_tsv_seconds": 0.115316552,
+      "cleanup_seconds": 0.009413418,
+      "workspace_owned_live_bytes": 73881552,
+      "workspace_reserved_bytes": 1073741824,
+      "transient_admission_bytes": 1107296256,
+      "owner_peak_upper_bound_bytes": 77338877,
+      "controller_peak_bytes": 1156237,
+      "controller_final_current_bytes": 0,
+      "private_output_current_bytes": 12463152,
+      "private_output_peak_bytes": 12811528,
+      "private_output_allocations": 125,
+      "private_output_tracked_copy_bytes": 3253195,
+      "cumulative_graph_allocations": 744,
+      "cumulative_graph_tracked_copy_bytes": 17685167,
+      "graph_planned_bytes": 44316562,
+      "graph_reserved_bytes": 64356352,
+      "graph_metadata_bytes": 3151776,
+      "graph_genome_index_bytes": 6291456,
+      "graph_retained_virtual_bytes": 25769803776,
+      "all_owners_zero_after_cleanup": true
+    }
+  ],
+  "observed_batch_p1_over_p4_ratios": {
+    "chain": 3.489763451913977,
+    "cdra": 3.653539909083318,
+    "scope": "Single observations only, not statistical speedup estimates, allocator ranking or a timing/scaling gate"
+  },
+  "resource_scope": {
+    "reservations": "512MiB main +32MiB transient controller +4*128MiB output =1,107,296,256B during admission; final retained workspace reservation1GiB; aggregate2GiB. Clear releases actual ownership, retaining only the empty main LIMIT.",
+    "peak": "Conservative main peak +sum four output peaks +controller peak; not a simultaneous peak or process RSS.",
+    "controller": "ONE reused initialization/runtime budget, final current0; native batch accounting before wrapper discard includes borrowed input-budget history and is not final workspace ownership.",
+    "copies": "Cumulative graph counters count shared main once plus each output, excluding controller/direct proof. P4 adds3840B of tracked copying over P1; equal scientific records do not imply equal resource counters.",
+    "virtual": "Six live product graph pools retain0 chain/24GiB CDRA VA; excludes other runtime/proof graphs and is not committed memory/RSS.",
+    "proof": "Separate reference import/sample/direct serial output, parser/proofs and cleanup are included in paired child wall/RSS, not in resident load_count. Frontend budget telemetry is only its explicit charged budget, not the full ckit arena.",
+    "overlap": "Actual observed overlapping job lifetimes1 at P1 and4 at P4, not simultaneous CPU use or within-tree parallelism; overlap1 would also be valid at P4."
+  },
+  "evidence": {
+    "artifacts": 8,
+    "artifact_bytes": 16212,
+    "new_pb_exports": 0,
+    "new_state_exports": 0,
+    "job_rows_total": 16,
+    "lifecycle_rows_total": 16,
+    "files": [
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-chain-workers-1.jobs.tsv",
+        "bytes": 1334,
+        "sha256": "19895815396f62dc999f667266641674c4d19a469d03ce9987be5b917d7cb707"
+      },
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-chain-workers-1.lifecycle.tsv",
+        "bytes": 2711,
+        "sha256": "8bfe927b4895889679cc0c54f07904342ff3a741da019ce247b2c7a46f274030"
+      },
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-chain-workers-4.jobs.tsv",
+        "bytes": 1334,
+        "sha256": "c8a6c886f25091338f65fb46d321ce2ee60e26ccf9bee193d2bfb31374cf639e"
+      },
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-chain-workers-4.lifecycle.tsv",
+        "bytes": 2711,
+        "sha256": "89432d98547ee4d8b5d904e07406f46afca6b1103d6828ac895757511143d087"
+      },
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-cdra-workers-1.jobs.tsv",
+        "bytes": 1342,
+        "sha256": "01d96acc1196c2309499953b92c33fe456a68f407879eb251169eccc4c90f0f2"
+      },
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-cdra-workers-1.lifecycle.tsv",
+        "bytes": 2719,
+        "sha256": "b913942e7b9cb243ed62516a268df1953f3f9bd3dcf30421bf875a6630c8dde8"
+      },
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-cdra-workers-4.jobs.tsv",
+        "bytes": 1342,
+        "sha256": "b8e1372a9834c0f43b8ee099b3d70aeb8268ef44774ce500d4ef7f8dd6e557d1"
+      },
+      {
+        "path": "campaign39-resident-fitch-batch-attempt1/real10k-cdra-workers-4.lifecycle.tsv",
+        "bytes": 2719,
+        "sha256": "a1c5437e2192093fa70a375c8161742b5d2526df8a0443b9d158e074d0748d36"
+      }
+    ],
+    "metrics": {
+      "path": "campaign39-resident-fitch-batch-attempt1.tsv",
+      "bytes": 1996,
+      "sha256": "1edcbf28b266e9e3c320dc95b4814246ed3da07bfafa012f586e983bc3d7311c"
+    },
+    "raw": {
+      "path": "campaign39-resident-fitch-batch-attempt1.tsv.runs.jsonl.gz",
+      "bytes": 2993,
+      "sha256": "d5eb44f358dd3c061e752857b0882d7d91cc1e749d6d50aa35fc35a5122e43f4"
+    },
+    "manifest": {
+      "path": "campaign39-resident-fitch-batch-attempt1.tsv.manifest.json",
+      "bytes": 100548,
+      "sha256": "1076d21e8190dc651213c8623f1d458fac9906685e5c6c5c69e22ab834b09447"
+    },
+    "retention": "Four original children retained before validation; no warmups/preparation/retries or historical manifest walk. No independent retained cross-process graph-byte comparison because no graph exports were made."
+  },
+  "reproduction": [
+    "python3 tools/benchmark_larch3_fitch_batch.py --workload build-campaign39/ogi_phylo_larch3_fitch_batch --runner build-campaign34/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/FRESH.tsv --evidence-directory /home/ogi-agent/github/ogi-phylo-results/FRESH",
+    "python3 tests/test_larch3_fitch_batch_campaign.py"
+  ],
+  "limits": [
+    "Repeated input is a canonical tree with zero choices; four output owners do not mean four distinct topologies.",
+    "All official children have four successful jobs; failures/cancellation/partial siblings/output-prefix semantics and diverse inputs are tiny-test coverage.",
+    "Command attribution is interleaved with direct/proof work, not an isolated end-to-end product pipeline; joined batch includes both reassignment and verification.",
+    "256GiB process-VA cap/300s timeout are experiment settings, not production host requirements.",
+    "No timing, allocator, biological gain, durable/archive format or production-release gate; deferred work remains deferred."
+  ]
+}

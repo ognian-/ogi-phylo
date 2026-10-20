@@ -26,17 +26,17 @@ available. Its resident commands now sample owned trees and drive the existing
 bounded retained anchored-SPR/Fitch kernels. This is not arbitrary-DAG SPR,
 whole-tree optimization or a general scientific scripting language.
 
-Campaign38 adds explicit bounded native `save`, without overwriting, replayed
-effects or graph/science mutation. All86 Release tests and four focused Debug/
-sanitizer profiles pass. Two full20B P4 controls save and explicitly reload one
-result each; the 60,639,073-byte PBs are identical across backings and projected
-reload fields match live direct controls. These results remain trees, not new
-DAG enrichment or archival checkpoints. Independent final packet/documentation
-reviews and coordinated handoff pass.
-See [current results](RESULTS.md#thirty-eighth-campaign-explicit-native-save-and-projected-reload)
-and the [compact evidence summary](results/campaign38-summary.json).
-Campaign37's copied inventory/name-reuse controls remain
-[historical evidence](RESULTS.md#thirty-seventh-campaign-copied-read-only-workspace-inventory).
+Campaign39 adds bounded resident Fitch batches into independent named outputs.
+All88 Release tests and four focused Debug/sanitizer profiles pass, as do the
+four-child real10k evaluation, independent reviews and coordinated handoff.
+Four repeated-tree jobs take 32.63/9.35s with chain P1/P4 and 34.03/9.32s with
+CDRA P1/P4, with observed job-lifetime overlap1/4. These are single observations,
+not within-tree scaling, an allocator ranking or a biological improvement.
+See [current results](RESULTS.md#thirty-ninth-campaign-owned-bounded-parallel-fitch-outputs),
+the [compact evidence summary](results/campaign39-summary.json) and
+[the current plan](PLAN.md#campaign39-owned-bounded-fitch-batches).
+Campaign38's native save/projected reload and Campaign37's copied inventory/
+name-reuse controls remain historical evidence in [RESULTS.md](RESULTS.md).
 
 ## Larch3 resident workspace
 
@@ -63,6 +63,7 @@ includes these workspace/scientific commands:
 ```text
 save(NAME, "PATH");
 sample(TREE, DAG, SEED, ID);
+fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
 inspect(RUN);
@@ -111,7 +112,7 @@ error and accept another submission. A script failure reports the number of
 committed commands: earlier effects are not rolled back, and later commands do
 not execute. A failed new load preserves existing objects. Output is flushed at
 each committed command boundary: an output failure after sampling, advancing,
-finishing, successful saving, retirement or graph drop still reports that command
+finishing, Fitch publication, successful saving, retirement or graph drop still reports that command
 as committed and retains its effects. A successfully prepared inventory page is one committed
 command even if printing its summary or rows fails; later commands do not execute.
 The same committed-observation rule applies to `objects` output failures.
@@ -127,7 +128,7 @@ checked; command facts never retain borrowed graph/projection pointers.
 
 `objects;` and `objects()` take no arguments and list at most 16 graph rows plus
 one optional retained run. Graph rows appear in physical-slot order and contain
-copied names, checked handles, loaded-DAG/sampled-tree/merged-result kind,
+copied names, checked handles, loaded-DAG/sampled-tree/merged-result/Fitch-tree kind,
 node/edge/mutation counts and load number. The run row gives its copied
 name/handle, phase and source graph handle; it does not advance the run or repeat
 its scientific work.
@@ -165,7 +166,9 @@ source order, seed and logical ID, and locally uniform at each reached choice;
 it is not uniform over complete trees. Verification of a sampled TREE does not
 guarantee anchored-SPR eligibility. `begin` additionally checks the sampled tree
 and selected clades, including the existing restrictions on names/topology and
-local size. A loaded DAG or finished merged result must be sampled first.
+local size. An independently owned Fitch tree can also enter `begin`/`clades`,
+subject to those same stronger eligibility checks. A loaded DAG or finished
+merged result must be sampled first.
 
 `begin` uses exactly four explicit non-UA roots, one group, all-wave publication
 (`stride=1`), `WAVES=1..4` and `TRIALS=1..8` per anchor per wave. Roots may repeat.
@@ -224,7 +227,7 @@ names are never replaced.
 
 ### Clade pages and explicit retirement
 
-`clades` accepts only a checked sampled-tree handle. `CURSOR` is a raw runtime
+`clades` accepts a checked sampled-tree or Fitch-tree handle. `CURSOR` is a raw runtime
 node index in `0..N`, not an offset among eligible rows. `SCAN>0` bounds examined
 node IDs, while `LIMIT=1..64` independently bounds emitted rows. Scanning stops
 immediately at either bound; UA, leaf and filtered-out IDs still count toward
@@ -271,8 +274,8 @@ cancellation or try-catch language is implied.
 
 ### Explicit graph drop and name reuse
 
-`drop(NAME)` removes one loaded, sampled or merged graph from memory, freeing
-its name for a later explicit `load`, `sample` or `finish`. It does not delete
+`drop(NAME)` removes one loaded, sampled, merged or Fitch graph from memory, freeing
+its name for a later explicit `load`, `sample`, `finish` or `fitch`. It does not delete
 an input protobuf file, cascade to independently owned descendants, retire a run
 or roll back prior commands. Run names are not graph names. The exact source of
 any retained run is protected until `retire`, including ready, exhausted, failed
@@ -287,7 +290,7 @@ generation, so old handles cannot revive. Occupied names still cannot be
 overwritten directly.
 
 A main-budget graph drop reclaims its actual owned storage, but the main
-`--memory-bytes` LIMIT remains reserved. A finished-result drop also destroys
+`--memory-bytes` LIMIT remains reserved. A finished-result or Fitch-output drop also destroys
 its private budget and releases that result's `--output-bytes` admission quota.
 This can admit another run without clearing unrelated graphs/results; it is not
 a promise that process RSS falls by the released quota.
@@ -298,13 +301,57 @@ failed submission cannot drop a replacement subsequently given the same name;
 a genuinely new `drop(NAME)` submission intentionally targets the current name.
 
 All operations remain bounded and foreground-only. There are no background
-jobs, arbitrary-DAG SPR, standalone resident Fitch command, nonfinalizing run
+jobs, arbitrary-DAG SPR, nonfinalizing run
 snapshot, source evolution or new optimizer algorithm in this slice.
+
+### Owned resident Fitch batches
+
+`fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])` runs one to four independent
+fixed-topology reassignment/verification jobs. `PREFIX` is an identifier of
+1..61 bytes; outputs are fresh names `PREFIX_0` through `PREFIX_3` as needed,
+not a prefix-owned collection. Sources may repeat and must be sampled/Fitch
+trees; sample loaded or merged graphs first. Actual `tree_fitch` validation
+uses the frozen source-UA genome, not an assumed reference-only boundary.
+
+Every result is a new `fitch_tree` owner. Topology, payload/weight bits and leaf
+genomes survive; ancestral genomes and canonical edge mutations are rebuilt,
+and stale Newick is cleared. This is not unchanged-source sampling validation,
+an archival copy, SPR or topology optimization. Outputs survive source drops.
+See [the existing Fitch contract](#fixed-topology-tree-fitch-reassignment).
+
+All jobs join/stop before ALL verified outputs publish together, or ALL staged
+outputs are discarded, including successful siblings of a failed job. Sources,
+load/inspection counters and retained-run science/views stay unchanged. Main
+descriptor allocations may increase historical main allocation/peak counters,
+even on an admitted failed attempt; cleanup releases current charges/quota,
+not historical observations. Run aggregate accounting can reflect that shared
+main budget without implying scientific mutation.
+
+The typed `workspace::fitch_trees` accepts 1..4 explicit source/destination
+requests, a fixed four-handle output array and `resident_fitch_report`. Any
+failure leaves every caller handle unchanged. The reset-per-attempt report
+retains native job statuses/work and budgets even when none publish. Output
+`current_bytes` is measured after discard/publication; native batch ownership
+metrics precede wrapper cleanup and include borrowed source-budget history.
+One transient controller LIMIT is reused for serial initialization scratch
+then batch runtime; each persistent output has its own `--output-bytes` LIMIT,
+including DP/verification scratch. No source budget is used for query scratch.
+
+`workers_used` reports prepared workers. `peak_active_job_lifetimes` observes
+overlapping bodies after the first cancellation check through reassignment and
+verification, not simultaneous CPU use or parallelism within one tree. No
+minimum overlap above one entered job is promised. Cancellation is cooperative
+at existing kernel/publication boundaries, not inside a synchronous DP pass.
+
+Success commits one command before printing its summary/job rows; a response
+failure retains ALL outputs. Failed batches publish none. Consumed successful
+or failed replay never recomputes, prints fresh state or targets replacement
+names after drop/reuse; submit explicitly again for a new attempt.
 
 ### Explicit native save
 
 `save(NAME, "PATH")` exclusively creates a new plain native protobuf from any
-loaded, sampled or merged graph. The path must not already exist; existing files,
+loaded, sampled, merged or Fitch graph. The path must not already exist; existing files,
 symlinks, FIFOs, devices and stream aliases are not overwritten. Saving leaves
 graph ownership, handles, load/inspection counters, scientific state and run
 views unchanged, including when a run is failed or finalized. It is synchronous,
@@ -349,20 +396,20 @@ frontend's small application owner and loader worker stacks use the main budget.
 File mappings and CDRA virtual-address reservations are distinct from owned
 bytes and process RSS; these limits do not cap process RSS or total address space.
 
-The flat search caps are independent stable budgets, not one resizable pool:
+The flat scientific caps are independent stable budgets, not one resizable pool:
 
 | Flag | Default | Budget scope |
 | --- | --- | --- |
 | `--aggregate-bytes` | 12 GiB | Conservative aggregate admission reservation |
-| `--controller-bytes` | 128 MiB | Retained controller/executor/atlas |
+| `--controller-bytes` | 128 MiB | Retained controller/executor/atlas, or transient Fitch setup/runtime |
 | `--seed-bytes` | 128 MiB | Each of four seed owners |
 | `--working-bytes` | 128 MiB | Each retained working/projection owner |
 | `--score-bytes` | 128 MiB | Each scoring/assignment owner |
 | `--merge-bytes` | 2 GiB | Retained merger |
-| `--output-bytes` | 2 GiB | Each independently owned finished result |
+| `--output-bytes` | 2 GiB | Each independently owned finished/Fitch result, including Fitch scratch |
 
 Aggregate admission counts the main budget LIMIT once, the full live run quotas
-and a future finish-output limit, plus every previous finished-result limit.
+and a future finish-output limit, plus every held finished/Fitch-result limit.
 Finish transfers its reserved future-output quota to the new result; source
 ownership is not counted twice. Retirement releases only the remaining run
 quotas; held named-result limits still count when admitting the next run.
@@ -371,6 +418,12 @@ Reservations are not allocations. Stats report unique current
 `workspace_owned_bytes` and `reserved_bytes`, not per-object
 memory or RSS; inspect's independent owner-peak sum is a conservative historical
 upper-bound envelope, not a simultaneous process-memory sample.
+
+Resident Fitch admission adds one transient controller LIMIT plus
+`job_count * output LIMIT` to complete current workspace reservations using
+checked arithmetic. Four default 2 GiB outputs plus a 4 GiB main already exceed
+the 12 GiB aggregate once controller reserve is added: choose smaller explicit
+quotas or a larger aggregate, rather than expecting an implicit fallback.
 
 `--max-search-nodes`/`--max-search-leaves` default to 4,096/2,048 per local anchor,
 not global-source bounds. `--attempts` defaults to 1,000 candidate attempts per

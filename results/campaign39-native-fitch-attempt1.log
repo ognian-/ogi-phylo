@@ -1,0 +1,24 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign39/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign39/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign39
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 17
+    Start 17: test_fitch_batch
+
+17: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign39/test_fitch_batch
+17: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign39
+17: Test timeout computed to be: 60
+17: Fitch planned batches admission/cancellation/lifetime passed
+1/1 Test #17: test_fitch_batch .................   Passed    0.11 sec
+
+The following tests passed:
+	test_fitch_batch
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.11 sec

@@ -1,0 +1,32 @@
+[0/2] Re-checking globbed directories...
+-- GLOB mismatch!
+The following files were added:
+  +/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fitch.cpp
+[1/2] Re-running CMake...
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign39
+[0/4] Re-checking globbed directories...
+[1/12] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/larch3.cpp: In member function ‘bool ogi_phylo::larch3::command_frontend::_ZN9ogi_phylo6larch316command_frontend8dispatchERNS0_9workspaceEP8_IO_FILERNS0_15dispatch_resultERNS_5errorE.part.0(ogi_phylo::larch3::workspace&, FILE*, ogi_phylo::larch3::dispatch_result&, ogi_phylo::error&)’:
+/home/ogi-agent/github/ogi-phylo/src/larch3.cpp:344:64: warning: ‘%u’ directive output may be truncated writing 1 byte into a region of size between 0 and 63 [-Wformat-truncation=]
+  344 |         snprintf(destinations[i], sizeof(destinations[i]), "%s_%u", names[0], unsigned(i));
+      |                                                                ^~
+/home/ogi-agent/github/ogi-phylo/src/larch3.cpp:344:60: note: directive argument in the range [0, 4]
+  344 |         snprintf(destinations[i], sizeof(destinations[i]), "%s_%u", names[0], unsigned(i));
+      |                                                            ^~~~~~~
+/home/ogi-agent/github/ogi-phylo/src/larch3.cpp:344:17: note: ‘snprintf’ output between 3 and 66 bytes into a destination of size 64
+  344 |         snprintf(destinations[i], sizeof(destinations[i]), "%s_%u", names[0], unsigned(i));
+      |         ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+[2/12] Building CXX object ckit/CMakeFiles/ckit_core.dir/src/core.cpp.o
+[3/12] Linking CXX static library ckit/libckit_core.a
+[4/12] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[5/12] Linking CXX static library libogi_larch3.a
+[6/12] Building CXX object CMakeFiles/ogi_phylo_larch3_fitch_batch.dir/tools/larch3_fitch_batch.cpp.o
+[7/12] Linking CXX executable ogi_phylo_larch3_fitch_batch
+[8/12] Building CXX object CMakeFiles/test_larch3.dir/tests/test_larch3.cpp.o
+[9/12] Linking CXX executable test_larch3

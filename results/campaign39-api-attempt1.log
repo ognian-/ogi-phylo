@@ -1,0 +1,27 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign39/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign39/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign39
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 22
+    Start 22: test_larch3_fitch
+
+22: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign39/test_larch3_fitch
+22: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign39
+22: Test timeout computed to be: 180
+22: resident_fitch backing=chain workers=1 diverse_inputs=2 all_or_none=1 exact_oracle=1
+22: resident_fitch backing=chain workers=4 diverse_inputs=2 all_or_none=1 exact_oracle=1
+22: resident_fitch backing=cdra workers=1 diverse_inputs=2 all_or_none=1 exact_oracle=1
+22: resident_fitch backing=cdra workers=4 diverse_inputs=2 all_or_none=1 exact_oracle=1
+1/1 Test #22: test_larch3_fitch ................   Passed    0.27 sec
+
+The following tests passed:
+	test_larch3_fitch
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.27 sec
