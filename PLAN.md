@@ -1,6 +1,101 @@
 # ogi-phylo / larch3 development plan
 
-## Current campaign: coordinated Campaign38
+## Current campaign: coordinated Campaign39
+
+Status (2026-10-20): planned, not implemented or measured. Start clean at
+`0ca183f`, ckit `36fd49d`, ckit-c `e68bc56`, libogi `f0d0d5d`. The
+[shared Campaign7](../ckit/PLAN.md#seventh-coordinated-campaign-owned-parallel-fitch-outputs-and-multiplication)
+owns completion. Independently review/commit scope before source changes.
+
+### Campaign39: owned bounded Fitch batches
+
+```text
+fitch(out,tree0,tree1,tree2,tree3);
+fitch(one,tree0);
+```
+
+- [ ] Checked API accepts1..4 explicit source/new-destination requests, caller
+      output handles and a separate reset-per-attempt report. Copy names first;
+      validate count/pointers, unique available names and distinct reusable free
+      slots, current handles/kinds/caps before effects. Sources may repeat.
+      Caller handles remain unchanged on any failure; report shows real work.
+- [ ] Source kinds sampled_tree/new fitch_tree, genuine tree_fitch eligibility,
+      frozen source-UA boundary. Reuse fitch_batch/reassign/verify unchanged
+      science. Append truthful fitch_tree kind; begin/clades accept it while
+      retaining stronger anchored eligibility. Preserve source payload/genomes/
+      run state/views. Outputs independently own topology/payload/leaf genomes,
+      but rebuild ancestors/mutations and clear Newick: not a source archive.
+- [ ] Stage persistent graph/budget descriptors under main, private output
+      LIMIT per job (including DP/verification scratch), ONE transient
+      controller LIMIT reused for serial initialization validation then runtime.
+      Checked outer admission = complete snapshot reservations + controller +
+      count*output, counting shared main once and accepting valid exactMAX sums.
+      No new flags/caps needed; existing output/controller limits are explicit.
+      Four default2GiB outputs plus a caller's4GiB main already exceed12GiB
+      with transient control: reject honestly or choose smaller quotas, not
+      silently changed defaults. CLI's512MiB default main leaves more headroom.
+- [ ] Fully join/stop existing batch, gate cancellation, then publish ALL
+      verified outputs together or destroy ALL including successful siblings.
+      Current/quota returns on failure, but admitted descriptor allocations can
+      raise historical main allocation/peak counters. Do not call that counter
+      rollback or zero-copy reassignment. Preserve old graph records/handles/
+      views and load/inspection/scientific counters, including retained runs.
+- [ ] One15th typed verb/mask32767; variable prefix +1..4 sources fits16words
+      with Fitch-specific name spans/count, same two pure rules/token cap.
+      Prefix1..61 bytes generates PREFIX_0.._3 with no prefix owner. NeedInput/
+      refinement has no effects; success commits one command BEFORE response.
+      Output failure retains all outputs; failed batch publishes none. Sticky
+      consumed replay after drop/name reuse never recomputes/prints fresh state.
+- [ ] Add a small existing-batch peak_active_job_lifetimes metric via local
+      libogi atomics/RAII, alive until join/stop. Correct reset/cleanup covers
+      success/failure/cancellation. It observes overlapping job lifetimes, not
+      simultaneous CPU use or within-tree DP parallelism. Never require4/>1.
+- [ ] Independent tiny tests span chain/CDRA×P1/P4, distinct sources/outputs,
+      serial direct comparison plus dense Sankoff/canonical assignment oracle,
+      payload/reference/weight/leaf preservation, source-drop independence,
+      all retained phases/views, kinds/handles/names/slots, exact quotas/MAX/
+      overflow and cleanup. Deterministic work-cap mixed failure can leave
+      native successful siblings but publishes zero workspace owners. Test
+      prestop/joined cancellation, output-error prefixes and replay changes.
+
+### Campaign39 finite evaluation and completion
+
+Freeze FOUR real10k children, chain/CDRA×P1/P4 once. Bind actual canonical
+`build/workloads/campaign4/real-10k.native.pb` (956827bytes, SHA256
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`).
+One resident load/sample(seed1979/id12), then FOUR repeated input-handle jobs
+into independent outputs. This tree has no alternatives: explicitly NOT four
+distinct topologies. Tiny tests cover genuinely diverse inputs; large controls
+share scientific kernels. No historical manifest walk or repeated full20B SPR.
+
+- [ ] Main512MiB/output128MiB per job/controller32MiB/aggregate2GiB; existing
+      site/tile/work limits. One separate serial direct verified Fitch result
+      compares all four outputs exactly while live. Check source/sample payload/
+      genomes before/after, replay and publication/accounting independence.
+- [ ] Keep ONLY compact job/lifecycle TSVs per child plus raw/manifest/metrics,
+      ZERO new PB/state exports/preparation children/warmups. Bulk outside Git
+      in `../ogi-phylo-results`, small tracked summary/logs/results. Preserve
+      failures/fresh epochs and actual input/build/source bindings. Report actual
+      overlap/work/copies/quotas/VA/RSS; no speedup/allocator/biology/host gate.
+      Two TSVs/child, eight total: four job rows and four lifecycle rows
+      (before-fitch, after-fitch, replay, cleared). Native driver
+      `tools/larch3_fitch_batch.cpp`, host `tools/benchmark_larch3_fitch_batch.py`
+      and `tests/test_larch3_fitch_batch_campaign.py` are new focused files.
+      A separate reference import/sample/direct result is labelled proof work,
+      not another resident load. Use a256GiB process-VA cap/300s child timeout
+      as finite experiment settings, not host/product requirements.
+- [ ] Root owns native admission/max4compiler jobs, no same-tree overlaps,
+      drain before exclusive observations. Full relevant Release plus focused
+      Debug/ASan/UBSan/TSan and isolated changed-MIR/C compile costs. No hosted
+      C++ standard library; libc/POSIX/C-zlib/host tools allowed, tric read-only.
+- [ ] Independent non-author code/evidence/docs reviews, living usage/results/
+      compact summary, scoped local commits, clean worktrees/drained workers.
+      Complete all coordinated tracks, recommend but do not start another
+      campaign. Existing science/defaults/history and deferred work stay intact.
+
+<a id="current-campaign-coordinated-campaign38"></a>
+
+## Completed coordinated Campaign38
 
 Status (2026-10-20): complete. All86 Release tests/four focused profiles,
 two-child save/reload evaluation and independent source/evidence/documentation
@@ -82,7 +177,7 @@ Original input is a tree; unique selected leaves remain374/588825, not global.
       Complete all coordinated tracks, recommend but do not start another
       campaign. Existing kernels/defaults/history and deferred work stay intact.
 
-### Recommended next frontier, not started
+### Frontier selected for Campaign39 above
 
 Make existing Fitch reassignment available explicitly from resident eligible
 trees into NEW independently owned named trees, with exact verification and
@@ -93,7 +188,7 @@ merely by requesting P4. Avoid a new arbitrary-graph score-only adapter when
 the verified reassignment/output path already exists. Retain explicit limits,
 joined failure/cancellation and output/replay semantics; choose a proportional
 finite workload, not automatic repetition of all old large acquisitions.
-Coordinate with the C multiplicative-precedence slice. No campaign started.
+Campaign39 above owns this scope with the C multiplicative-precedence slice.
 
 <a id="current-campaign-coordinated-campaign37"></a>
 
