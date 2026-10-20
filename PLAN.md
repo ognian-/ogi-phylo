@@ -4,19 +4,74 @@
 
 Ten NEW coordinated campaigns, larch43–52 / shared-C11–20, are authorized under
 ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
-owns counting/continuation: currently1/10 complete. Campaign43's streamed
+owns counting/continuation: currently2/10 complete. Campaign43's streamed
 assigned-tree Fitch/verification and tiny feedback campaign is complete.
-Campaign44's selected next frontier is optional one-pass sparse-journal Fitch
-emission, paired with C12 signed comparisons/equality. Reviewed plans preceded
-implementation; source/test reviews, all profiles, isolated cost and the first
-four-child paired packet and independent final documentation review pass.
-Coordinated closure is complete; the shared ledger owns counting.
+Campaign44's optional one-pass sparse-journal Fitch emission and C12 signed
+comparisons/equality are complete, with all profiles/costs/first packet and
+independent final reviews passed. Campaign45 now plans sparse-event exact Fitch
+verification paired with terminal C13 if/else. The shared ledger owns counting.
 Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign44
+## Current campaign: coordinated Campaign45 planned
+
+Run3/10 planned; completed2. Start clean app `dde2420`, shared `3a506d2`,
+C `1ea175e`, libogi `f0d0d5d`. C44 journal assignment~0.66s versus unchanged
+exact verification~1.17s selects this next scope. Review/commit before edits.
+
+### Campaign45: sparse-event exact Fitch verification
+
+- [ ] Append `fitch_genome_access::stream_events` without renumbering old modes;
+      point stays default. Reassignment/source-leaf projection treats BOTH stream
+      modes identically in every prepare/start/project path. Same cursor payload,
+      allocation limits, journal/two-pass choices and source immutability.
+- [ ] Exact verification reuses SAME existing DP and deterministic selected states;
+      compare only expected nonreference `(position,base)` events against each
+      node's private lookahead. Earlier/later/missing/wrong entries reject, then
+      every node INCLUDING UA and nodes with no expected events must reach EOF.
+      Retain mandatory full semantics, payload/text/weight/leaf equality, actual
+      UA/canonical mutations/tie policy and raw extra-site scan. Full semantics
+      already forbids redundant reference-valued entries; do not weaken it.
+      Zero-site streams still allocate no projection cursors. No new DP/verifier,
+      matrix/source cache/certificate/fallback or extra passes.
+- [ ] Keep candidate_projection.cells as truthful logical processed cells (N*S
+      on success, actual prefix on failure). Append event_comparisons for actual
+      expected nonreference comparisons including failed/missing expected events,
+      excluding final EOF guards. Old modes/source leaves report0 (unused
+      counter, not no verification). Current stream already advances sparse
+      entries: same cursor init/entries/advances/payload/genome work on success.
+      Only per-cell candidate projection/comparison work is removed, not DP.
+- [ ] Workspace/CLI accepts `--fitch-genome-access stream-events`, forwarding all
+      Fitch/SPR/retained-begin seams with early enum rejection. Keep18verbs/two
+      refiners/response shapes/direct working scorer. Independent dense tiny/full
+      canonical controls cross3policies/2emissions/backings/actualUA/rich/reordered/
+      zero/MAXtile; include active-site optimum0 with ZERO expected events, coherent
+      wrong-ancestor/tie/ref-gap/tail, missing/wrong/tile-boundary events and illegal
+      redundant-reference cached entries. Fresh exact wholeverify quota/-1,
+      source/candidate immutability, once aggregation/partial failure, typed and
+      direct feedback/CLI controls preserve ownership/replay/cap failures.
+- [ ] Extend existing `fitch_journal` native tool/host/checker with explicit
+      `--comparison emission|candidate-events`, defaultemission retaining old
+      labels/schema/61columns. New mode uses stream/stream_events labels and
+      explicit mode metadata/schema plus ONE actual event column. Four journal/
+      stream jobs then four journal/events jobs, fresh controllers,8outputs
+      briefly retained for full live pair proof. BOTH generation1pass, same
+      logical DP/cursor work; new comparisons=actual output genome entries.
+      Four children real10k chain/CDRA×P1/P4, one8-row TSV each,32rows. Same
+      direct956827B SHA6a6dcf... input/source+separateproof/actual-UA tree_fitch,
+      source128/proof128/8output128/2controller32MiB LIMITs=1344MiB under2GiB;
+      300s/256GiB child bounds. NoSPR/sampling/history/point/warmup/PB/state export.
+- [ ] Root max4 compiler jobs/no same-build overlap, isolated private Fitch TU
+      cost, full Release/focused Debug/ASan/UBSan/TSan and drained finite first
+      acquisition. Independent source/test/actual packet/docs reviews, truthful
+      phase/work/current/peak/LIMIT/VA/RSS distinctions, external bulk and concise
+      tracked summary. No timing/biology/allocator/host/production gate. Update
+      next recommendation, scoped commits/clean-drained count3 ONCE and continue
+      ordinal4 under SAME ACTIVE ten-campaign goal.
+
+## Previous completed campaign: coordinated Campaign44
 
 Run2/10 implemented at `e85c865`;1 complete. Independent source/test/driver/
 checker reviews, first6/full Release100 and focused17 in all four profiles,
