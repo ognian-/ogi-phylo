@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Four finite owned sampling-batch observations, with literal or expression arguments.
+"""Four finite owned sampling-batch observations with literals, expressions or constants.
 
 No initial serial sample, preparations, warmups, historical walk or PB/state
 exports. Pool worker capacity is not observed overlap or biological diversity.
@@ -41,8 +41,11 @@ SCIENCE_FIELDS = JOB_FIELDS[:14] + JOB_FIELDS[19:23]
 COMMAND_PHASES = ("resident_load","resident_batch_prepare","resident_batch_dispatch","resident_batch_replay","resident_drop_source")
 EXACT = ("four_independent_outputs","exact_post_source_drop_direct_samples","exact_sample_work_report","source_genomes_preserved",
     "consumed_replay_no_effect","stale_source_handle","unique_workspace_accounting","one_direct_output_at_a_time","zero_owned_after_cleanup")
-NUMERIC_ARGUMENTS = ("literals","expressions")
-BATCH_COMMANDS = {"literals":"sample_batch(out,source,1979,12,4);","expressions":"sample_batch(out,source,2000-21,3*4,2+2);"}
+NUMERIC_ARGUMENTS = ("literals","expressions","constants")
+BATCH_COMMANDS = {"literals":"sample_batch(out,source,1979,12,4);","expressions":"sample_batch(out,source,2000-21,3*4,2+2);",
+    "constants":"const seed=2000-21; const start=3*4; const count=2+2; sample_batch(out,source,seed,start,count);"}
+FRONTEND_FIELDS = ("source_bytes","regions","rule_runs","live_bytes","peak_bytes","reused_regions","invalidated_regions")
+FRONTEND_STAGES = ("after_refine","after_replay")
 
 
 def batch_command(numeric_arguments="literals"):
@@ -53,7 +56,7 @@ def batch_command(numeric_arguments="literals"):
 
 def native_schema(numeric_arguments="literals"):
     batch_command(numeric_arguments)
-    return "ogi-phylo-larch3-sample-batch-v1" if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-expressions-v1"
+    return "ogi-phylo-larch3-sample-batch-v1" if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-"+numeric_arguments+"-v1"
 
 
 def fixed_recipe(numeric_arguments="literals"):
@@ -66,7 +69,7 @@ def fixed_recipe(numeric_arguments="literals"):
         "frontend_bytes":16*MIB,"reference_bytes":128*MIB,"direct_prepare_bytes":32*MIB,"one_direct_output_bytes":128*MIB,
         "transient_admission_bytes":1056*MIB,"retained_reservation_bytes":1024*MIB,
         "typed_command":batch_command(numeric_arguments)}
-    if numeric_arguments=="expressions":
+    if numeric_arguments!="literals":
         result["numeric_arguments"]=numeric_arguments
     return result
 
@@ -252,6 +255,10 @@ def check_packet(packet,config,binding,numeric_arguments="literals"):
     command_matches=values.get("batch_command",expected_command if numeric_arguments=="literals" else None)==expected_command
     if values.get("schema") != native_schema(numeric_arguments) or not mode_matches or not command_matches or values.get("storage") != config["storage"] or any(values.get(k) != "pass" for k in EXACT):
         raise ValueError("native sampling schema/storage/exact controls incomplete")
+    if numeric_arguments=="constants":
+        snapshots=[{key:required(values,"batch_frontend_"+stage+"_"+key) for key in FRONTEND_FIELDS} for stage in FRONTEND_STAGES]
+        if snapshots[0]!=snapshots[1] or snapshots[0]["source_bytes"]!=len(expected_command.encode("utf-8")) or snapshots[0]["live_bytes"]>snapshots[0]["peak_bytes"]:
+            raise ValueError("actual constant-prefix frontend bytes/work/storage changed through consumed replay")
     expected = {"workers":config["workers"],"load_count":1,"source_nodes":binding["nodes"],"source_edges":binding["edges"],
         "source_mutations":binding["mutations"],"source_alleles":binding["source_alleles"],"source_leaves":binding["leaves"],"reference_bytes":binding["reference_bytes"],
         "sample_seed":1979,"sample_start":12,"sample_count":4,"sample_published":4,"sample_reserved_bytes":1056*MIB,
@@ -337,6 +344,10 @@ def main():
         if args.numeric_arguments=="expressions":manifest.update(schema="ogi-phylo-larch3-sample-batch-expressions-measurement-v1",numeric_arguments="expressions",
             proof_policy=manifest["proof_policy"]+"; actual typed command text is bound to checked numeric expressions, canonical captured seed1979/start12/count4 and IDs12..15, with no host evaluator",
             scope_limits="canonical real10k source is a no-choice tree; four independently owned copies are not distinct topologies or DAG enrichment and consume zero RNG draws; genuine tiny arithmetic/literal/direct choice-rich feedback covers diversity. No PB/state export or independent retained cross-process graph decode; no speed/allocator/biology/overlap gate")
+        elif args.numeric_arguments=="constants":manifest.update(schema="ogi-phylo-larch3-sample-batch-constants-measurement-v1",numeric_arguments="constants",
+            proof_policy=manifest["proof_policy"]+"; actual one-line owned source declares seed/start/count then dispatches one sample command, with canonical captured seed1979/start12/count4/IDs12..15 and no declaration response or host evaluator; seven actual frontend metrics after refinement equal their consumed-replay observations",
+            measurement_policy=manifest["measurement_policy"]+"; constants-only frontend source/rule/region/storage counters are observations, not predicted closure callbacks or an isolated prefix-cost comparison. Ckit graph live/peak counters and external frontend implementation-budget peak are separate scopes, neither is total parser/process RSS",
+            scope_limits="canonical real10k source is a no-choice tree; four independently owned copies are not distinct topologies or DAG enrichment and consume zero RNG draws; genuine tiny constant/literal/direct choice-rich feedback covers diversity. Native workload uses one owned-source begin/refine/dispatch, NOT CLI whole-file execution; actual multiline CLI coverage is separate tiny-test scope. No PB/state export or independent retained cross-process graph decode; no speed/allocator/biology/overlap gate")
         with manifest_path.open("x") as stream:
             stream.write(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
         owned = True; raw = gzip.open(raw_path,"xt",encoding="utf-8")
@@ -392,7 +403,7 @@ def main():
             manifest.update(status="failed",failure=str(failure),failed_utc=datetime.now(timezone.utc).isoformat())
             manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
             failure_path.write_text(json.dumps({"error":str(failure),"traceback":traceback.format_exc()},indent=2)+"\n")
-        print(f"Campaign{47 if args.numeric_arguments=='expressions' else 41} failed: {failure}",file=sys.stderr); return 1
+        print(f"Campaign{ {'literals':41,'expressions':47,'constants':48}[args.numeric_arguments]} failed: {failure}",file=sys.stderr); return 1
 
 
 if __name__ == "__main__":

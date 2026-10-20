@@ -4,6 +4,7 @@
 
 using namespace ogi_phylo;
 namespace {
+enum class script_mode { lines, submission };
 bool number(const char* input, uint64_t& value) {
   if (!input || !*input) return false;
   value = 0;
@@ -15,6 +16,7 @@ bool number(const char* input, uint64_t& value) {
 }
 void usage(FILE* out) {
   fprintf(out, "usage: larch3 [--script PATH|-] [options]\n"
+    "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
     "  --memory-bytes N      owned application budget (default 512 MiB, not RSS)\n"
     "  --parser-bytes N      ckit owned-memory budget (default 16 MiB)\n"
     "  --max-source-bytes N  command-submission cap (default 1 MiB)\n"
@@ -45,6 +47,9 @@ void usage(FILE* out) {
     "  begin(RUN,TREE,R0,R1,R2,R3,WAVES,TRIALS,SEED); advance(RUN); inspect(RUN);\n"
     "  finish(RESULT,RUN); clades(TREE,CURSOR,MIN_LEAVES,MAX_LEAVES,SCAN,LIMIT);\n"
     "  retire(RUN); drop(NAME); objects; objects(); help; quit;\n"
+    "Numeric arguments accept checked unsigned +,-,* and parentheses.\n"
+    "  const NAME = EXPR; defines an earlier-only numeric value in this submission.\n"
+    "  At most 22 constants, names<=63 bytes; no assignment or persistent REPL bindings.\n"
     "Four sampled-runtime roots, WAVES=1..4, TRIALS=1..8, one active run.\n"
     "Finish finalizes a successful prefix; no save-and-continue.\n"
     "Sample batch: PREFIX_0.._3, PREFIX<=61, COUNT=1..4, checked contiguous IDs from START.\n"
@@ -68,19 +73,69 @@ void usage(FILE* out) {
     "Save exclusively creates a new projected native PB (dedicated 128 KiB writer limit).\n"
     "  No overwrite/stdout/atomic/durable promise; a failed write may leave a new partial file.\n"
     "Without --script, stdin is a resident REPL (prompts only on a terminal).\n"
-    "Scripts stop on failure, retaining the explicitly reported committed prefix.\n");
+    "Lines mode preserves per-line submissions and their committed prefixes.\n"
+    "Submission mode requires --script PATH (not '-'); the whole file shares parser limits.\n"
+    "  Read/refinement failures have no application effects, including syntax after quit.\n"
+    "  A nonempty file without final newline adds one counted byte inside the source cap.\n"
+    "  After valid refinement, runtime/output failures retain the reported committed prefix.\n");
+}
+
+// This is only a bounded file driver. Source ownership, grammar refinement and
+// command effects remain in the same frontend used by the line-oriented REPL.
+bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
+                    larch3::workspace& workspace, larch3::command_frontend& frontend,
+                    uint32_t workers, error& err) {
+  larch3::dispatch_result result{};
+  auto stopped = [&]() {
+    if (diagnostics) fprintf(diagnostics,
+      "larch3: stopped after committed_commands=%llu; %s (offset %llu)\n",
+      (unsigned long long)result.committed_commands, err.message, (unsigned long long)err.offset);
+    return false;
+  };
+  auto rejected = [&](errc code, uint64_t offset, const char* message) {
+    fail(err, code, offset, message); return stopped();
+  };
+  if (!input) return rejected(errc::io, 0, "missing command input stream");
+  if (!frontend.begin({}, err)) return stopped();
+  uint8_t chunk[4096]{}; bool nonempty{}; uint8_t last{};
+  for (;;) {
+    const auto size = fread(chunk, 1, sizeof(chunk), input);
+    if (ferror(input)) return rejected(errc::io, frontend.metrics().source_bytes, "command stream read failed");
+    if (size) {
+      if (!frontend.append({chunk, size, 0}, err)) return stopped();
+      nonempty = true; last = chunk[size - 1];
+    }
+    if (size != sizeof(chunk)) break;
+  }
+  // Match the frontend's newline termination convention without changing an
+  // empty/already-terminated file or growing beyond its explicit source cap.
+  if (nonempty && last != '\n') {
+    constexpr uint8_t newline = '\n';
+    if (!frontend.append({&newline, 1, 0}, err)) return stopped();
+  }
+  const auto status = frontend.refine(workers, err);
+  if (status == larch3::parse_status::need_input)
+    return rejected(errc::malformed, frontend.metrics().source_bytes, "EOF in incomplete command");
+  if (status != larch3::parse_status::ready || !frontend.dispatch(workspace, output, result, err)) return stopped();
+  return true;
 }
 }
 int main(int argc, char** argv) {
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};
-  const char* script{};
+  const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{};
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--help")) { usage(stdout); return 0; }
     if (i + 1 >= argc) { usage(stderr); return 2; }
     const auto* key = argv[i]; const auto* value = argv[++i]; uint64_t numeric{};
     if (!strcmp(key, "--script")) { if (script) { usage(stderr); return 2; } script = value; }
-    else if (!strcmp(key, "--storage")) {
+    else if (!strcmp(key, "--script-mode")) {
+      if (mode_seen) { usage(stderr); return 2; }
+      mode_seen = true;
+      if (!strcmp(value, "lines")) mode = script_mode::lines;
+      else if (!strcmp(value, "submission")) mode = script_mode::submission;
+      else { usage(stderr); return 2; }
+    } else if (!strcmp(key, "--storage")) {
       if (!strcmp(value, "chain")) options.storage = storage_backend::chain;
       else if (!strcmp(value, "cdra")) options.storage = storage_backend::cdra;
       else { usage(stderr); return 2; }
@@ -121,6 +176,9 @@ int main(int argc, char** argv) {
       else { usage(stderr); return 2; }
     }
   }
+  if (mode == script_mode::submission && (!script || !*script || !strcmp(script, "-"))) {
+    usage(stderr); return 2;
+  }
   FILE* input = stdin;
   if (script && strcmp(script, "-")) {
     input = fopen(script, "rb");
@@ -131,7 +189,9 @@ int main(int argc, char** argv) {
   {
     larch3::workspace workspace{memory, options}; larch3::command_frontend frontend{memory, parser};
     const bool interactive = !script && isatty(fileno(input));
-    okay = larch3::run_stream(input, stdout, stderr, interactive, workspace, frontend, options.workers, err);
+    okay = mode == script_mode::submission
+      ? run_submission(input, stdout, stderr, workspace, frontend, options.workers, err)
+      : larch3::run_stream(input, stdout, stderr, interactive, workspace, frontend, options.workers, err);
     // Refinement diagnostics may borrow frontend storage; preserve the final
     // message before that source/graph is retired.
     if (!okay) { snprintf(message, sizeof(message), "%s", err.message); err.message = message; }

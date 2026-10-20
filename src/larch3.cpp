@@ -17,10 +17,16 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, constant };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
-constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 13, path_end_word = 14;
+constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
+// Path commands have one name, leaving words3/4 free. Word14 forwards the
+// nearest constant owner, or links a constant record to its prior constant.
+constexpr size_t environment_word = 14;
+// Own syntax + immediate semantic predecessor + the complete constant chain.
+// context.read deduplicates repeated names/expressions without a binding table.
+constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // Name-list commands reuse the ordinary numeric words for up-to-five span
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
@@ -46,6 +52,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::save: return {"expected save(NAME, \"PATH\")", 2, 1, 0, true};
     case command_kind::fitch: return {"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])", 2, 2, 0, false};
     case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
+    case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
 }
@@ -75,6 +82,60 @@ bool punctuation(ckit::context& context, size_t index, const char* spelling) noe
 }
 ckit::span range_source(ckit::context& context, raw_token_range range) noexcept {
   return {context.token_at(range.begin).source.begin, context.token_at(range.end - 1).source.end};
+}
+uint64_t pack_owner(ckit::region_handle owner) noexcept {
+  return owner ? uint64_t(owner.slot) | (uint64_t(owner.generation) << 32) : 0;
+}
+ckit::region_handle unpack_owner(uint64_t packed) noexcept {
+  return packed ? ckit::region_handle{uint32_t(packed), uint32_t(packed >> 32)} : ckit::region_handle{};
+}
+bool preceding_environment(ckit::context& context, ckit::delta& delta, uint64_t& environment) noexcept {
+  ckit::region_handle previous{};
+  const auto subject = context.subject().handle;
+  for (size_t i = 0; i < context.owner().region_count(); ++i) {
+    const auto current = context.owner().region(i).handle;
+    if (current == subject) {
+      environment = 0;
+      if (!previous) return true;
+      // A PRESENT predecessor semantic fact certifies its whole valid prefix.
+      // Aggregate availability cannot distinguish producer completion here.
+      const auto preceding = context.read(previous, command_key);
+      if (!preceding.present) { delta.block(); return false; }
+      environment = command_kind(preceding.value.words[0]) == command_kind::constant
+        ? pack_owner(previous) : preceding.value.words[environment_word];
+      return true;
+    }
+    previous = current;
+  }
+  delta.fail("command owner is not in source order", context.subject().source); return false;
+}
+bool find_constant(ckit::context& context, ckit::delta& delta, uint64_t environment,
+                   ckit::text_view name, bool scan_all, bool& found, uint64_t& value, size_t& visited) noexcept {
+  found = false; visited = 0;
+  while (environment) {
+    if (visited == maximum_constants) {
+      delta.fail("constant environment exceeds 22 declarations", context.subject().source); return false;
+    }
+    const auto owner = unpack_owner(environment);
+    const auto record = context.read(owner, command_key);
+    if (!record.present) { delta.block(); return false; }
+    if (command_kind(record.value.words[0]) != command_kind::constant) {
+      delta.fail("invalid constant environment record", context.subject().source); return false;
+    }
+    ++visited;
+    // Source bytes are inspected ONLY after the versioned semantic read.
+    const auto bytes = context.owner().bytes(owner);
+    const auto begin = record.value.words[1], end = record.value.words[2];
+    if (begin > end || end > bytes.size || end - begin > 63) {
+      delta.fail("invalid constant name anchor", context.subject().source); return false;
+    }
+    if (ckit::equal(name, {bytes.data + size_t(begin), size_t(end - begin)})) {
+      found = true; value = record.value.words[numeric_word];
+      if (!scan_all) return true;
+    }
+    environment = record.value.words[environment_word];
+  }
+  return true;
 }
 bool split_arguments(ckit::context& context, raw_token_range body, raw_token_range (&arguments)[9],
                      size_t& count, ckit::delta& delta, const char* signature) noexcept {
@@ -109,6 +170,7 @@ struct numeric_expression {
   ckit::delta& delta;
   raw_token_range range;
   bool evaluate{};
+  uint64_t environment{};
   size_t cursor{};
 
   void skip() noexcept { cursor = next_meaningful(context, cursor, range.end); }
@@ -123,6 +185,15 @@ struct numeric_expression {
       if (evaluate && !unsigned_decimal(context.text(token), value)) {
         delta.fail("integer must be unsigned decimal within uint64 range", token.source); return false;
       }
+      return true;
+    }
+    if (token.kind == ckit::token_kind::identifier) {
+      if (!evaluate) return true;
+      const auto name = context.text(token);
+      if (name.size > 63) { delta.fail("constant name exceeds 63 bytes", token.source); return false; }
+      bool found{}; size_t visited{};
+      if (!find_constant(context, delta, environment, name, false, found, value, visited)) return false;
+      if (!found) { delta.fail("unknown constant name (only earlier declarations are visible)", token.source); return false; }
       return true;
     }
     if (token.kind == ckit::token_kind::punctuation && text_is(context.text(token), "(")) {
@@ -214,9 +285,37 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   // Only the real final command separator is ignorable; nested ';' stays in
   // its argument and must fail. Preserve all raw indices, including newlines.
   if (end > begin && punctuation(context, end - 1, ";")) end = meaningful_end(context, begin, end - 1);
-  if (begin == end) { delta.complete(); return; }
+  if (begin == end) {
+    if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   const auto verb_token = context.token_at(begin);
   const auto verb = context.text(verb_token); command_kind kind{};
+  if (text_is(verb, "const")) {
+    constexpr const char* signature = "expected const NAME = EXPR";
+    const auto name_index = next_meaningful(context, begin + 1, end);
+    if (name_index == end) { delta.fail(signature, context.subject().source); return; }
+    const auto name = context.token_at(name_index);
+    if (name.kind != ckit::token_kind::identifier) { delta.fail("expected constant identifier", name.source); return; }
+    const auto equal = next_meaningful(context, name_index + 1, end);
+    if (equal == end) { delta.fail(signature, context.subject().source); return; }
+    if (!punctuation(context, equal, "=")) { delta.fail(signature, context.token_at(equal).source); return; }
+    const raw_token_range expression{next_meaningful(context, equal + 1, end), end};
+    if (expression.begin == end) { delta.fail(signature, context.subject().source); return; }
+    uint64_t unused{};
+    if (!numeric_expression{context, delta, expression, false}.read(unused)) return;
+    if (expression.begin > __UINT32_MAX__ || expression.end > __UINT32_MAX__) {
+      delta.fail("numeric expression token range exceeds uint32", range_source(context, expression)); return;
+    }
+    ckit::fact_value syntax{};
+    syntax.words[0] = uint64_t(command_kind::constant);
+    syntax.words[1] = name.source.begin - context.subject().source.begin;
+    syntax.words[2] = name.source.end - context.subject().source.begin;
+    syntax.words[numeric_count_word] = 1;
+    syntax.words[numeric_word] = uint64_t(expression.begin) | (uint64_t(expression.end) << 32);
+    if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   if (text_is(verb, "load")) kind = command_kind::load;
   else if (text_is(verb, "stats")) kind = command_kind::stats;
   else if (text_is(verb, "help")) kind = command_kind::help;
@@ -296,16 +395,37 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (!syntax.present) { delta.block(); return; }
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
+  uint64_t environment{};
+  if (!preceding_environment(context, delta, environment)) return;
+  value.words[environment_word] = environment;
+  if (kind == command_kind::empty) {
+    if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
+    return;
+  }
   auto expected = shape(kind);
   if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
   for (size_t i = 0; i < expected.names; ++i) {
     const auto begin = value.words[1 + i * 2], end = value.words[2 + i * 2];
-    if (begin > end || end > source.size || end - begin > 63) { delta.fail("object name exceeds 63 bytes"); return; }
+    if (begin > end || end > source.size || end - begin > 63) {
+      if (kind == command_kind::constant)
+        delta.fail("constant name exceeds 63 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
+      else delta.fail("object name exceeds 63 bytes");
+      return;
+    }
     char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
     if (!valid_name(name)) { delta.fail("invalid object identifier", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return; }
     if ((kind == command_kind::fitch || kind == command_kind::sample_batch || kind == command_kind::spr) && !i && end - begin > 61) {
       delta.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
     }
+  }
+  if (kind == command_kind::constant) {
+    const auto begin = size_t(value.words[1]), end = size_t(value.words[2]);
+    const ckit::text_view name{source.data + begin, end - begin};
+    const ckit::span definition{context.subject().source.begin + begin, context.subject().source.begin + end};
+    bool duplicate{}; uint64_t ignored{}; size_t declarations{};
+    if (!find_constant(context, delta, environment, name, true, duplicate, ignored, declarations)) return;
+    if (duplicate) { delta.fail("duplicate constant name", definition); return; }
+    if (declarations == maximum_constants) { delta.fail("submission exceeds 22 constant declarations", definition); return; }
   }
   if (expected.path) {
     const auto begin = value.words[path_begin_word], end = value.words[path_end_word]; error err{};
@@ -317,7 +437,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     const auto packed = value.words[first_number_word(kind) + i];
     const raw_token_range range{size_t(uint32_t(packed)), size_t(uint32_t(packed >> 32))};
     uint64_t number{};
-    if (!numeric_expression{context, delta, range, true}.read(number)) return;
+    if (!numeric_expression{context, delta, range, true, environment}.read(number)) return;
     const auto argument_source = range_source(context, range);
     value.words[first_number_word(kind) + i] = number;
     if (kind == command_kind::begin && ((i == 4 && (number < 1 || number > 4)) || (i == 5 && (number < 1 || number > 8)))) {
@@ -475,6 +595,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto source = impl_->graph.bytes(region.handle);
     const auto fact = impl_->graph.fact(region.handle, command_key); if (!fact.present) continue;
     const auto& value = fact.value; const auto kind = command_kind(value.words[0]);
+    // Declarations and empty forwarding owners belong to refinement only.
+    // They are consumed exactly once without output, effects or command count.
+    if (kind == command_kind::constant || kind == command_kind::empty) continue;
     char names[5][64]{}; char path[4096]{};
     auto expected = shape(kind);
     if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
@@ -887,7 +1010,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
-        "Names are identifiers; integers are unsigned decimal. WAVES=1..4, TRIALS=1..8.\n"
+        "const NAME = EXPR; defines an earlier-only immutable numeric value within one submission.\n"
+        "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier constants (at most22).\n"
+        "Names are identifiers; expression limits32 tokens/depth8. WAVES=1..4, TRIALS=1..8.\n"
         "Clades use sampled-runtime cursors, MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES, SCAN>0, LIMIT=1..64.\n"
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
         "Sample batches publish PREFIX_0.._3 together from one prepared source; COUNT=1..4, PREFIX<=61.\n"

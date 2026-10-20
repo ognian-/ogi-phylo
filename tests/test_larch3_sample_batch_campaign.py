@@ -1,4 +1,4 @@
-"""Synthetic C41/C47 checker regressions, not native parsing/sampling/biology oracles."""
+"""Synthetic C41/C47/C48 checker regressions, not parsing/sampling/biology oracles."""
 import gzip
 import json
 from pathlib import Path
@@ -46,8 +46,13 @@ def jobs():
 
 def packet(numeric_arguments="literals"):
     values = {"schema":campaign.native_schema(numeric_arguments),"storage":"chain"}
-    if numeric_arguments=="expressions":
-        values.update(numeric_arguments="expressions",batch_command=campaign.batch_command(numeric_arguments))
+    if numeric_arguments!="literals":
+        values.update(numeric_arguments=numeric_arguments,batch_command=campaign.batch_command(numeric_arguments))
+    if numeric_arguments=="constants":
+        observed=dict(source_bytes=len(campaign.batch_command(numeric_arguments).encode("utf-8")),regions=4,rule_runs=23,
+            live_bytes=5000,peak_bytes=9000,reused_regions=0,invalidated_regions=0)
+        for stage in campaign.FRONTEND_STAGES:
+            values.update({"batch_frontend_"+stage+"_"+key:str(value) for key,value in observed.items()})
     values.update({k:"pass" for k in campaign.EXACT})
     integers = dict(workers=4,load_count=1,source_nodes=BINDING["nodes"],source_edges=BINDING["edges"],source_mutations=BINDING["mutations"],
         source_alleles=BINDING["source_alleles"],source_leaves=BINDING["leaves"],reference_bytes=BINDING["reference_bytes"],sample_seed=1979,sample_start=12,
@@ -269,6 +274,77 @@ class SyntheticSampleBatchCheckerTests(unittest.TestCase):
         record=packet("expressions");record["metrics"]["resident_drop_source_seconds"]="0.002"
         with self.assertRaises(ValueError):audit_all(record,numeric_arguments="expressions")
 
+    def test_constants_minimal_third_mode_and_prior_two_recipes_unchanged(self):
+        source="const seed=2000-21; const start=3*4; const count=2+2; sample_batch(out,source,seed,start,count);"
+        self.assertEqual(campaign.batch_command("constants"),source)
+        self.assertEqual(campaign.native_schema("constants"),"ogi-phylo-larch3-sample-batch-constants-v1")
+        old=campaign.fixed_recipe();new=campaign.fixed_recipe("constants")
+        self.assertEqual(new,old|{"numeric_arguments":"constants","typed_command":source})
+        self.assertEqual(campaign.fixed_recipe("expressions"),old|{"numeric_arguments":"expressions","typed_command":"sample_batch(out,source,2000-21,3*4,2+2);"})
+        self.assertEqual((len(campaign.JOB_COLUMNS),len(campaign.LIFECYCLE_COLUMNS)),(35,73))
+        self.assertEqual((new["children"],new["job_rows"],new["lifecycle_rows"],new["artifacts_per_child"]),(4,4,5,2))
+        self.assertEqual((new["sample_seed"],new["start"],new["count"],new["logical_ids"]),(1979,12,4,[12,13,14,15]))
+        self.assertEqual((new["new_pb_exports"],new["new_state_exports"],new["warmups"],new["preparation_children"]),(0,0,0,0))
+        self.assertEqual(audit_all(numeric_arguments="constants"),audit_all())
+
+    def test_constants_actual_frontend_snapshots_unchanged_and_bytes_exact(self):
+        record=packet("constants");self.assertEqual(len(campaign.FRONTEND_FIELDS)*len(campaign.FRONTEND_STAGES),14)
+        for key in campaign.FRONTEND_FIELDS:
+            self.assertEqual(record["metrics"]["batch_frontend_after_refine_"+key],record["metrics"]["batch_frontend_after_replay_"+key])
+            changed=packet("constants");name="batch_frontend_after_replay_"+key
+            changed["metrics"][name]=str(int(changed["metrics"][name])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+        changed=packet("constants")
+        for stage in campaign.FRONTEND_STAGES:
+            key="batch_frontend_"+stage+"_source_bytes";changed["metrics"][key]=str(int(changed["metrics"][key])+1)
+        with self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+
+    def test_constants_frontend_unsigned_storage_bounds_not_predicted_callback_counts(self):
+        for stage in campaign.FRONTEND_STAGES:
+            for key in campaign.FRONTEND_FIELDS:
+                changed=packet("constants");changed["metrics"].pop("batch_frontend_"+stage+"_"+key)
+                with self.subTest(missing=stage+key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+        for bad in ("-1","nan","1.0",str(1<<64)):
+            changed=packet("constants");changed["metrics"]["batch_frontend_after_refine_rule_runs"]=bad
+            with self.subTest(bad=bad),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+        changed=packet("constants")
+        for stage in campaign.FRONTEND_STAGES:
+            changed["metrics"]["batch_frontend_"+stage+"_live_bytes"]="9001"
+        with self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+        for count in (1,1000000):
+            changed=packet("constants")
+            for stage in campaign.FRONTEND_STAGES:
+                changed["metrics"]["batch_frontend_"+stage+"_rule_runs"]=str(count)
+            audit_all(changed,numeric_arguments="constants") # Actual observation, not a predicted prefix-closure count gate.
+
+    def test_constants_wrong_mode_schema_and_actual_source_rejected(self):
+        for old in ("literals","expressions"):
+            with self.subTest(old=old),self.assertRaises(ValueError):audit_all(packet(old),numeric_arguments="constants")
+            with self.subTest(old=old),self.assertRaises(ValueError):audit_all(packet("constants"),numeric_arguments=old)
+        for key,value in (("numeric_arguments","expressions"),("schema",campaign.native_schema("expressions")),
+                ("batch_command",campaign.batch_command("expressions")),("batch_command","sample_batch(out,source,seed,start,count);"),
+                ("batch_command",campaign.batch_command("constants")+"\n")):
+            changed=packet("constants");changed["metrics"][key]=value
+            with self.subTest(key=key,value=value),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+        for key in ("numeric_arguments","schema","batch_command"):
+            changed=packet("constants");changed["metrics"].pop(key)
+            with self.subTest(missing=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+
+    def test_constants_canonical_science_work_lifecycle_and_resource_controls(self):
+        for key in ("sample_seed","sample_start","sample_count","sample_published","source_nodes","sample_native_allocations",
+                "workspace_owned_after_source_drop_bytes","workspace_reserved_bytes","one_direct_output_budget_peak_bytes"):
+            changed=packet("constants");changed["metrics"][key]=str(int(changed["metrics"][key])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+        for key in ("id","selected_nodes","choice_groups","rng_draws","source_edges_examined","selection_signature","output_tracked_copy_bytes"):
+            rows=jobs();rows[0][key]=str(int(rows[0][key])+1)
+            with self.subTest(job=key),self.assertRaises(ValueError):audit_all(job_rows=rows,numeric_arguments="constants")
+        for index,key in ((0,"source_kind"),(2,"main_copies"),(3,"source_slot"),(3,"out_0_private_copies"),(4,"owned")):
+            rows=lifecycle();rows[index][key]=str(int(rows[index][key])+1)
+            with self.subTest(phase=index,key=key),self.assertRaises(ValueError):audit_all(life_rows=rows,numeric_arguments="constants")
+        for key in ("consumed_replay_no_effect","source_genomes_preserved","zero_owned_after_cleanup"):
+            changed=packet("constants");changed["metrics"][key]="bad"
+            with self.subTest(flag=key),self.assertRaises(ValueError):audit_all(changed,numeric_arguments="constants")
+
     def test_first_original_failed_child_preserved_before_validation_no_retry(self):
       for numeric_arguments in campaign.NUMERIC_ARGUMENTS:
         with self.subTest(numeric_arguments=numeric_arguments),tempfile.TemporaryDirectory() as temporary:
@@ -297,7 +373,8 @@ class SyntheticSampleBatchCheckerTests(unittest.TestCase):
             self.assertEqual((manifest["status"],manifest["raw_records"]),("failed",1))
             self.assertEqual(manifest.get("numeric_arguments","literals"),numeric_arguments)
             self.assertEqual(manifest["recipe"],campaign.fixed_recipe(numeric_arguments))
-            self.assertEqual(manifest["schema"],campaign.SCHEMA if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-expressions-measurement-v1")
+            self.assertEqual(manifest["schema"],campaign.SCHEMA if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-"+numeric_arguments+"-measurement-v1")
+            if numeric_arguments=="constants":self.assertIn("NOT CLI whole-file execution",manifest["scope_limits"])
             self.assertTrue(Path(str(output)+".failure.json").exists())
             self.assertFalse(output.exists())
 
