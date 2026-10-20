@@ -267,7 +267,9 @@ void grammar_validation(uint32_t workers) {
       "begin(run,tree,\n1,\n2,3,1,2,4,0); advance(run); inspect(run); finish(result,run);\n",
       "clades(tree,0,2,8,1,64); retire(run); drop(tree); objects; objects();\n",
       "clades(tree,18446744073709551615,2,18446744073709551615,18446744073709551615,1);\n",
-      "save(tree,\"/new/output.pb\");\n"
+      "save(tree,\"/new/output.pb\");\n",
+      "fitch(one,tree);\n", "fitch(pair,first,second);\n",
+      "help; fitch(all,first,second,third,fourth);\n"
     };
     for (auto source:valid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -292,7 +294,10 @@ void grammar_validation(uint32_t workers) {
       "drop();\n", "drop(first,second);\n", "drop(1);\n", "drop(\"name\");\n", "drop(name;);\n",
       "objects(name);\n", "objects(1);\n", "objects(\"name\");\n", "objects(;);\n", "objects(name,other);\n",
       "save();\n", "save(tree);\n", "save(1,\"x\");\n", "save(\"tree\",\"x\");\n", "save(tree,path);\n",
-      "save(tree,\"x\",1);\n", "save(tree;,\"x\");\n", "save(tree,\"\");\n", "save(tree,\"-\");\n", "save(tree,\"bad\\q\");\n"
+      "save(tree,\"x\",1);\n", "save(tree;,\"x\");\n", "save(tree,\"\");\n", "save(tree,\"-\");\n", "save(tree,\"bad\\q\");\n",
+      "fitch;\n", "fitch();\n", "fitch(out);\n", "fitch(out,a,b,c,d,e);\n",
+      "fitch(1,tree);\n", "fitch(out,1);\n", "fitch(\"out\",tree);\n", "fitch(out,\"tree\");\n",
+      "fitch(out,tree;);\n", "fitch(out,first;,second);\n", "fitch(out,first,,second);\n"
     };
     for (auto source:invalid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
@@ -317,6 +322,15 @@ void grammar_validation(uint32_t workers) {
     CHECK(strstr(err.message,"63")); name[63]=0;
     snprintf(command,sizeof(command),"drop(%s);\n",name);
     CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    // Fitch's private span layout keeps all five names region-relative, with
+    // no integer/path fields. The generated suffix needs two reserved bytes.
+    snprintf(command,sizeof(command),"help; fitch(out,a,b,c,%s);\n",name);
+    CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    name[61]=0; snprintf(command,sizeof(command),"help; fitch(%s,tree);\n",name);
+    CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    name[61]='a'; name[62]=0; snprintf(command,sizeof(command),"help; fitch(%s,tree);\n",name);
+    CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
+    CHECK(strstr(err.message,"61") && err.offset==12);
     CHECK(frontend.begin(text("begin(run,tree,1,\n"),err));
     CHECK(frontend.refine(workers,err)==larch3::parse_status::need_input);
     CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err));
@@ -883,6 +897,116 @@ void save_commands(const char* input_path,const char* directory,storage_backend 
   }
   CHECK(memory.current()==0&&memory.scratch_current()==0);
 }
+void fitch_commands(const char* path,storage_backend backend,uint32_t workers) {
+  memory_budget memory{uint64_t{64}<<20};error err{};
+  {
+    larch3::workspace workspace{memory,larch3_test::options(backend,workers)};
+    larch3::command_frontend commands{memory},success{memory},preflight_failure{memory},output_failure{memory};
+    larch3::dispatch_result dispatched{};
+    auto prepare=[&](larch3::command_frontend& frontend,const char* source){
+      CHECK(frontend.begin(text(source),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    };
+    auto execute=[&](const char* source,uint64_t count){
+      prepare(commands,source);CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==count);
+    };
+    char source[8192]{};snprintf(source,sizeof(source),"load(dag,\"%s\"); sample(tree,dag,1979,12); sample(other,dag,1979,14);\n",path);
+    execute(source,3);
+    larch3::object_handle tree{},other{},handle{};
+    CHECK(workspace.lookup("tree",tree,err)&&workspace.lookup("other",other,err));
+    const auto* tree_view=workspace.graph_view(tree,err);const auto* other_view=workspace.graph_view(other,err);
+    CHECK(tree_view&&other_view&&!larch3_test::same_graph(*tree_view,*other_view)); // Actual distinct choices, not assumed from IDs.
+    const auto source_allocations=tree_view->memory->allocation_count(),source_copies=tree_view->memory->tracked_copy_bytes();
+    const auto tree_copies=tree_view->metrics.copied_bytes;
+    CHECK(success.begin(text("help; fitch(out,tree,\n"),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::need_input);
+    CHECK(!success.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&workspace.object_count()==3);
+    const auto before_append=success.metrics();
+    CHECK(success.append(text("other,tree,other);\n"),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready&&success.metrics().reused_regions>before_append.reused_regions);
+    CHECK(workspace.object_count()==3&&workspace.load_count()==1&&workspace.inspection_count()==0);
+    auto* output=tmpfile();CHECK(output);
+    CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2);
+    CHECK(workspace.object_count()==7&&workspace.load_count()==1&&workspace.inspection_count()==0);
+    CHECK(captured_contains(output,"fitch out count=4 initialized_sources=2 published=4"));
+    CHECK(captured_occurrences(output,"fitch_job out_")==4&&captured_contains(output,"peak_active_job_lifetimes="));fclose(output);
+    larch3::workspace_snapshot snapshot{};CHECK(workspace.list_objects(snapshot,err));
+    for(unsigned i=0;i<4;++i){
+      char name[64]{};snprintf(name,sizeof(name),"out_%u",i);CHECK(workspace.lookup(name,handle,err));
+      const auto* view=workspace.graph_view(handle,err);CHECK(view&&larch3_test::exact_assignment(i%2?*other_view:*tree_view,*view));
+      CHECK(snapshot.graphs[handle.slot].kind==larch3::object_kind::fitch_tree);
+      CHECK(snapshot.graphs[handle.slot].private_budget&&snapshot.graphs[handle.slot].private_reserved_bytes==(uint64_t{32}<<20));
+    }
+    // Main descriptor allocations are permitted; source graph backing copies
+    // stay unchanged. No claim of allocation-counter rollback or zero-copy DP.
+    CHECK(tree_view->memory->allocation_count()>=source_allocations&&tree_view->memory->tracked_copy_bytes()==source_copies);
+    CHECK(tree_view->metrics.copied_bytes==tree_copies);
+    execute("fitch(one,out_1); clades(one_0,0,2,8,64,3); begin(run,one_0,1,2,3,1,1,1,2718); retire(run);\n",4);
+    CHECK(workspace.lookup("one_0",handle,err)&&larch3_test::exact_assignment(*other_view,*workspace.graph_view(handle,err)));
+    char prefix[62]{};for(unsigned i=0;i<61;++i)prefix[i]='p';
+    snprintf(source,sizeof(source),"fitch(%s,tree);\n",prefix);execute(source,1);
+    char long_name[64]{};snprintf(long_name,sizeof(long_name),"%s_0",prefix);CHECK(workspace.lookup(long_name,handle,err));
+
+    // Consumed successful replay does not resolve names or print a different
+    // snapshot after another frontend replaces a published output.
+    CHECK(workspace.lookup("out_0",handle,err));const auto old_output=handle;
+    execute("drop(out_0); sample(out_0,other,1979,99);\n",2);
+    CHECK(workspace.lookup("out_0",handle,err)&&handle.generation!=old_output.generation);
+    output=tmpfile();CHECK(output);const auto replay_count=workspace.object_count(),replay_reserved=workspace.reserved_bytes();
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2&&ftell(output)==0);fclose(output);
+    CHECK(workspace.object_count()==replay_count&&workspace.reserved_bytes()==replay_reserved&&workspace.graph_view(handle,err));
+
+    // Collision at a later generated name rejects the WHOLE command. Reusing
+    // names after failure cannot turn consumed replay into an implicit retry.
+    execute("sample(collision_1,tree,1979,1);\n",1);
+    prepare(preflight_failure,"fitch(collision,tree,other); drop(tree);\n");
+    const auto before_failed=workspace.owned_bytes(),reserved_failed=workspace.reserved_bytes();
+    CHECK(!preflight_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0);
+    CHECK(workspace.owned_bytes()==before_failed&&workspace.reserved_bytes()==reserved_failed&&!workspace.lookup("collision_0",handle,err));
+    execute("drop(collision_1); sample(collision_0,other,1979,2);\n",2);
+    output=tmpfile();CHECK(output);
+    CHECK(!preflight_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==0&&ftell(output)==0);fclose(output);
+    CHECK(!workspace.lookup("collision_1",handle,err)&&workspace.graph_view(tree,err));
+
+    // ALL outputs exist before a response fails, including buffered flush.
+    prepare(output_failure,"fitch(bad,tree,other); drop(tree);\n");
+    auto* full=fopen("/dev/full","wb");CHECK(full);char buffer[8192]{};
+    if(full)CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    CHECK(!output_failure.dispatch(workspace,full,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io);
+    if(full)fclose(full);
+    CHECK(workspace.lookup("bad_0",handle,err)&&workspace.lookup("bad_1",handle,err)&&workspace.graph_view(tree,err));
+    execute("drop(bad_0); drop(bad_1); sample(bad_0,other,1979,3);\n",3);
+    output=tmpfile();CHECK(output);const auto before_output_replay=workspace.object_count();
+    CHECK(output_failure.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(!output_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io&&ftell(output)==0);fclose(output);
+    CHECK(workspace.object_count()==before_output_replay&&!workspace.lookup("bad_1",handle,err)&&workspace.graph_view(tree,err));
+    prepare(commands,"fitch(wrong,dag); drop(tree);\n");
+    CHECK(!commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&!workspace.lookup("wrong_0",handle,err));
+    auto* input=input_script("fitch(stream,tree,other);\nstats(missing);\ndrop(tree);\n");auto* diagnostics=tmpfile();CHECK(input&&diagnostics);
+    CHECK(!larch3::run_stream(input,nullptr,diagnostics,false,workspace,commands,workers,err));
+    CHECK(captured_contains(diagnostics,"committed_commands=1"));fclose(input);fclose(diagnostics);
+    CHECK(workspace.lookup("stream_0",handle,err)&&workspace.lookup("stream_1",handle,err)&&workspace.graph_view(tree,err));
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+  {
+    auto options=larch3_test::options(backend,workers);options.max_active_sites=2; // Fixture has three active sites.
+    larch3::workspace workspace{memory,options};larch3::command_frontend failure{memory},commands{memory};larch3::dispatch_result dispatched{};
+    char source[8192]{};snprintf(source,sizeof(source),"load(dag,\"%s\"); sample(tree,dag,1979,12);\n",path);
+    CHECK(commands.begin(text(source),err)&&commands.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==2);
+    CHECK(failure.begin(text("help; fitch(failed,tree,tree); drop(tree);\n"),err)&&failure.refine(workers,err)==larch3::parse_status::ready);
+    const auto before=workspace.owned_bytes(),reserved=workspace.reserved_bytes();
+    CHECK(!failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1);
+    larch3::object_handle handle{};CHECK(workspace.object_count()==2&&workspace.owned_bytes()==before&&workspace.reserved_bytes()==reserved);
+    CHECK(!workspace.lookup("failed_0",handle,err)&&!workspace.lookup("failed_1",handle,err));
+    CHECK(commands.begin(text("sample(failed_0,tree,1979,14);\n"),err)&&commands.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1);
+    auto* output=tmpfile();CHECK(output);
+    CHECK(!failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&ftell(output)==0);fclose(output);
+    CHECK(workspace.object_count()==3&&!workspace.lookup("failed_1",handle,err)&&workspace.lookup("tree",handle,err));
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+}
 }
 int main() {
   char directory[]="/tmp/ogi-larch3-XXXXXX"; CHECK(mkdtemp(directory));
@@ -896,6 +1020,7 @@ int main() {
     graph_drop_commands(science_path,backend,workers);
     object_commands(science_path,backend,workers);
     save_commands(science_path,directory,backend,workers);
+    fitch_commands(science_path,backend,workers);
   }
   for (uint32_t workers:worker_counts) grammar_validation(workers);
   streams(path); limits_and_failure(path,directory);

@@ -3,6 +3,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi_phylo/fitch.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
@@ -16,7 +17,7 @@ namespace ogi_phylo::larch3 {
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
 struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
-enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result };
+enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree };
 struct object_stats {
   object_handle handle{};
   uint64_t nodes{}, edges{}, mutations{}, owned_bytes{}, load_number{};
@@ -73,6 +74,34 @@ struct workspace_snapshot {
   uint64_t run_owned_bytes{}, run_reserved_bytes{}, owned_bytes{}, reserved_bytes{}, aggregate_limit_bytes{};
   uint64_t load_count{}, inspection_count{};
 };
+struct resident_fitch_request {
+  object_handle source{};
+  const char* destination{};
+};
+struct resident_fitch_budget {
+  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_fitch_job_report {
+  object_handle source{};
+  fitch_job_status status{fitch_job_status::pending};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  // Observed after publication/discard: current is zero for discarded jobs.
+  resident_fitch_budget output{};
+};
+struct resident_fitch_report {
+  uint64_t count{}, initialized_sources{}, published{}, initialization_ns{}, reserved_bytes{};
+  // Native observations precede wrapper discard and include borrowed input
+  // budgets. These are NOT the workspace's final owned/reserved totals.
+  fitch_batch_metrics batch{};
+  // One LIMIT reused for serial initialization scratch, then joined runtime.
+  // Its peak is the observed reused-budget peak, not the sum of phase peaks.
+  resident_fitch_budget controller{};
+  resident_fitch_job_report jobs[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -97,7 +126,7 @@ class workspace {
   struct entry {
     char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
     object_kind kind{};
-    // Null means main budget. Finished results retain a fresh private budget.
+    // Null means main budget. Finished/Fitch results retain private budgets.
     memory_budget* private_budget{};
   };
   struct run_owner;
@@ -155,6 +184,21 @@ class workspace {
   // SPR eligibility (e.g. no unary internals/duplicate names) is checked by begin.
   bool sample(const char* destination, object_handle source, uint64_t seed,
               uint64_t logical_id, object_handle&, error&) noexcept;
+  // Joined 1..4 independently owned Fitch outputs from sampled/Fitch trees.
+  // Names are copied before effects; sources may repeat. Serial initialization
+  // validates the actual tree with its frozen UA boundary using one transient
+  // controller budget, then fitch_batch reuses that budget. Each output gets a
+  // distinct private output LIMIT, including DP/verification scratch. Admission
+  // adds controller + count*output LIMIT to the complete workspace reservation.
+  // ALL verified outputs publish together, or ALL staged outputs are destroyed,
+  // even native successful siblings. Sources/run science/views are unchanged.
+  // The four caller handles remain unchanged on ANY failure; success writes
+  // only the first count. Report resets before preflight and retains real work,
+  // including successful-but-discarded sibling status/peaks. Admitted failures
+  // can increase historical main descriptor-allocation/peak counters; current
+  // charges/quota are released, not those historical observations rolled back.
+  bool fitch_trees(const resident_fitch_request*, size_t count,
+                   object_handle (&outputs)[4], resident_fitch_report&, error&) noexcept;
   // Cheap invalid preflight preserves finalized state. Accepted replacement
   // retires it BEFORE acquiring a new run: even failed new initialization makes
   // old run handles/views stale, but never retires previous graph/result owners.

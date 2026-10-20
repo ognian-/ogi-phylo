@@ -82,6 +82,10 @@ struct fitch_batch_options {
 struct fitch_batch_metrics {
   uint32_t workers_requested{}, workers_used{};
   uint64_t submitted{}, succeeded{}, failed{}, cancelled{};
+  // Observed overlapping job-body lifetimes after the first cancellation
+  // check, through reassignment/verification. NOT CPU concurrency or parallel
+  // work within a tree; no minimum overlap beyond one entered job is promised.
+  uint64_t peak_active_job_lifetimes{};
   // Both queue fields are BYTES, not slots. Control includes aligned root
   // payloads/slack/headers. Queue contributes planned virtual span in both pools.
   uint64_t queue_capacity{}, queue_bytes{}, stack_bytes{}, frame_bytes{}, scope_bytes{}, control_bytes{};

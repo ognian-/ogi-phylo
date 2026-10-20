@@ -24,6 +24,24 @@ bool run_reservation(const workspace_options& o, uint64_t& result) noexcept {
       !add(result, o.merge_bytes) || !add(result, o.output_bytes)) return false;
   return true;
 }
+resident_fitch_budget fitch_budget(const memory_budget& memory) noexcept {
+  return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
+          memory.allocation_count(), memory.tracked_copy_bytes()};
+}
+struct staged_fitch_output {
+  memory_budget* main{};
+  memory_budget* memory{};
+  graph* value{};
+  void discard(resident_fitch_budget* observation = nullptr) noexcept {
+    // Tables/genomes must be destroyed before their private budget descriptor.
+    if (value) { value->~graph(); main->deallocate(value); value = nullptr; }
+    if (memory) {
+      if (observation) *observation = fitch_budget(*memory);
+      memory->~memory_budget(); main->deallocate(memory); memory = nullptr;
+    }
+  }
+  ~staged_fitch_output() { discard(); }
+};
 }
 
 struct workspace::run_owner {
@@ -223,6 +241,131 @@ bool workspace::sample(const char* name, object_handle source_handle, uint64_t s
   object.value = value; object.kind = object_kind::sampled_tree; object.load_number = 0;
   result = {slot, object.generation, this}; return true;
 }
+bool workspace::fitch_trees(const resident_fitch_request* requested, size_t count,
+                           object_handle (&outputs)[4], resident_fitch_report& report, error& err) noexcept {
+  report = {};
+  report.count = count;
+  if (!requested || !count || count > 4)
+    return fail(err, errc::resource_limit, 0, "resident Fitch needs 1..4 source/destination requests");
+
+  char names[4][64]{};
+  object_handle handles[4]{};
+  const graph* sources[4]{};
+  uint32_t slots[4]{};
+  // Copy every borrowed name/handle before effects. No request storage survives
+  // the call, including when an input name points into an existing owner.
+  for (size_t i = 0; i < count; ++i) {
+    handles[i] = requested[i].source; report.jobs[i].source = handles[i];
+    if (!valid_name(requested[i].destination))
+      return fail(err, errc::malformed, i, "invalid Fitch destination (identifier, at most 63 bytes)");
+    memcpy(names[i], requested[i].destination, strlen(requested[i].destination) + 1);
+  }
+  bool reserved_slots[16]{};
+  for (size_t i = 0; i < count; ++i) {
+    uint32_t available{};
+    if (!graph_slot(names[i], available, err)) { err.offset = i; return false; }
+    for (size_t j = 0; j < i; ++j) if (!strcmp(names[i], names[j]))
+      return fail(err, errc::invalid_graph, i, "Fitch destination names must be distinct");
+    slots[i] = 16;
+    for (uint32_t j = 0; j < 16; ++j)
+      if (!objects_[j].value && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
+        slots[i] = j; reserved_slots[j] = true; break;
+      }
+    if (slots[i] == 16) return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for Fitch batch");
+    sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
+    const auto kind = objects_[handles[i].slot].kind;
+    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree)
+      return fail(err, errc::invalid_graph, i, "Fitch requires independently owned sampled/Fitch trees; sample a DAG first");
+    if (!sources[i]->finalized || sources[i]->root >= sources[i]->nodes.size() ||
+        sources[i]->nodes.size() > options_.max_nodes || sources[i]->edges.size() > options_.max_edges)
+      return fail(err, errc::resource_limit, i, "Fitch source exceeds workspace graph bounds");
+  }
+  if (!options_.workers || options_.workers > 64 || !options_.controller_bytes ||
+      !options_.output_bytes || !options_.tile_sites)
+    return fail(err, errc::resource_limit, 0, "invalid resident Fitch worker/controller/output/tile plan");
+  workspace_snapshot snapshot{};
+  if (!list_objects(snapshot, err)) return false;
+  uint64_t private_limits{}, reservation{};
+  if (!checked_mul(count, options_.output_bytes, private_limits) ||
+      !checked_add(snapshot.reserved_bytes, options_.controller_bytes, reservation) ||
+      !checked_add(reservation, private_limits, reservation))
+    return fail(err, errc::overflow, 0, "resident Fitch aggregate reservation overflow");
+  report.reserved_bytes = reservation;
+  if (reservation > options_.aggregate_bytes)
+    return fail(err, errc::resource_limit, 0, "resident Fitch controller/output limits exceed aggregate capacity");
+
+  memory_budget controller{options_.controller_bytes};
+  staged_fitch_output staged[4]{};
+  tree_fitch owners[4]{};
+  const tree_fitch* job_owners[4]{};
+  fitch_job jobs[4]{};
+  for (size_t i = 0; i < count; ++i) {
+    staged[i].main = memory_; report.jobs[i].output.limit_bytes = options_.output_bytes;
+  }
+  const bool succeeded = [&]() noexcept {
+    const auto initialization_start = clock_ns();
+    for (size_t i = 0; i < count; ++i) {
+      for (size_t j = 0; j < i; ++j) if (sources[j] == sources[i]) { job_owners[i] = job_owners[j]; break; }
+      if (job_owners[i]) continue;
+      load_options options{.memory=&controller, .storage=options_.storage, .workers=options_.workers,
+                           .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
+                           .root_boundary={&sources[i]->genome_storage, sources[i]->nodes[sources[i]->root].genome}};
+      if (!owners[i].initialize(*sources[i], options, err)) {
+        report.initialization_ns = clock_ns() - initialization_start;
+        report.jobs[i].status = fitch_job_status::failed;
+        report.jobs[i].problem = err.code; report.jobs[i].problem_offset = err.offset;
+        return false;
+      }
+      job_owners[i] = &owners[i]; ++report.initialized_sources;
+    }
+    report.initialization_ns = clock_ns() - initialization_start;
+    // Serial initialization's scratch is gone. The SAME bounded controller now
+    // owns only the joined native runtime; no phantom simultaneous setup LIMIT.
+    for (size_t i = 0; i < count; ++i) {
+      auto* budget_allocation = memory_->allocate(sizeof(memory_budget), err);
+      if (!budget_allocation) return false;
+      staged[i].memory = ::new (budget_allocation) memory_budget{options_.output_bytes};
+      auto* graph_allocation = memory_->allocate(sizeof(graph), err);
+      if (!graph_allocation) return false;
+      staged[i].value = ::new (graph_allocation) graph{};
+      jobs[i].id = i; jobs[i].owner = job_owners[i]; jobs[i].output = staged[i].value;
+      jobs[i].options = {.memory=staged[i].memory, .storage=options_.storage, .workers=options_.workers,
+                         .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+      jobs[i].algorithm = {options_.tile_sites, options_.max_active_sites, options_.max_node_site_work};
+    }
+    fitch_batch_options batch_options{.memory=&controller, .workers=options_.workers,
+      .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+    const bool completed = fitch_batch(jobs, count, batch_options, report.batch, err);
+    for (size_t i = 0; i < count; ++i) {
+      auto& observed = report.jobs[i]; const auto& job = jobs[i];
+      observed.status = job.status; observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
+      observed.reassignment = job.reassignment; observed.validation = job.validation;
+    }
+    if (!completed) return false;
+    if (options_.cancellation.stop_requested())
+      return fail(err, errc::unsupported, 0, "resident Fitch cancelled before publication; all outputs discarded");
+
+    // Joined verified owners publish as one bounded noninterruptible commit.
+    // Preserve each free slot's existing generation, including reused slots.
+    object_handle committed[4]{};
+    for (size_t i = 0; i < count; ++i) {
+      auto& object = objects_[slots[i]];
+      memcpy(object.name, names[i], strlen(names[i]) + 1);
+      object.value = staged[i].value; object.private_budget = staged[i].memory;
+      object.kind = object_kind::fitch_tree; object.load_number = 0;
+      report.jobs[i].output = fitch_budget(*staged[i].memory);
+      staged[i].value = nullptr; staged[i].memory = nullptr;
+      committed[i] = {slots[i], object.generation, this};
+    }
+    report.published = count;
+    for (size_t i = 0; i < count; ++i) outputs[i] = committed[i];
+    return true;
+  }();
+  // Successful native siblings on a failed attempt are destroyed here too.
+  for (size_t i = 0; i < count; ++i) staged[i].discard(&report.jobs[i].output);
+  report.controller = fitch_budget(controller);
+  return succeeded;
+}
 bool workspace::valid_run(run_handle handle, error& err) const noexcept {
   return (handle.owner == this && run_ && handle.generation == run_generation_) ||
     fail(err, errc::invalid_graph, 0, "invalid, foreign or stale retained-search handle");
@@ -242,8 +385,8 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
   for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
     return fail(err, errc::invalid_graph, 0, "search name is occupied by a graph");
   const auto* source = graph_view(source_handle, err); if (!source) return false;
-  if (objects_[source_handle.slot].kind != object_kind::sampled_tree)
-    return fail(err, errc::invalid_graph, 0, "begin requires an independently owned eligible sampled tree; sample first");
+  if (objects_[source_handle.slot].kind != object_kind::sampled_tree && objects_[source_handle.slot].kind != object_kind::fitch_tree)
+    return fail(err, errc::invalid_graph, 0, "begin requires an independently owned eligible sampled/Fitch tree; sample first");
   if (root_count != 4 || !roots || !waves || waves > 4 || !trials || trials > 8 ||
       (options_.workers != 1 && options_.workers != 4) || !options_.controller_bytes ||
       !options_.seed_bytes || !options_.working_bytes || !options_.score_bytes || !options_.merge_bytes || !options_.output_bytes ||
@@ -359,8 +502,8 @@ bool workspace::inventory(object_handle handle, const clade_query& requested, cl
   // Copy first: no query or caller output is retained by the workspace.
   const auto query = requested;
   const auto* source = graph_view(handle, err); if (!source) return false;
-  if (objects_[handle.slot].kind != object_kind::sampled_tree)
-    return fail(err, errc::invalid_graph, 0, "clades requires a sampled tree; sample the loaded or merged DAG first");
+  if (objects_[handle.slot].kind != object_kind::sampled_tree && objects_[handle.slot].kind != object_kind::fitch_tree)
+    return fail(err, errc::invalid_graph, 0, "clades requires a sampled/Fitch tree; sample the loaded or merged DAG first");
   if (query.cursor > source->nodes.size() || query.min_leaves < 2 || query.max_leaves < query.min_leaves ||
       !query.scan_nodes || !query.limit || query.limit > 64 || capacity < query.limit || !rows ||
       reinterpret_cast<uintptr_t>(rows) % alignof(clade_row) ||

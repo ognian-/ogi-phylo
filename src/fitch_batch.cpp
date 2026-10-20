@@ -2,6 +2,7 @@
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
+#include <ogi/atomic.hpp>
 
 namespace ogi_phylo {
 namespace {
@@ -11,6 +12,23 @@ struct job_traits : ogi::planned_io_trait {
 };
 using scope_type = ogi::task_scope<job_traits>;
 using pool_type = ogi::thread_pool<>;
+
+struct job_lifetimes {
+  uint64_t current{}, peak{};
+};
+class active_job_lifetime {
+  job_lifetimes* observed_;
+ public:
+  explicit active_job_lifetime(job_lifetimes& observed) noexcept : observed_{&observed} {
+    const auto active = ogi::atomic_fetch_add(&observed.current, uint64_t{1}, ogi::memory_order::relaxed) + 1;
+    auto peak = ogi::atomic_load(&observed.peak, ogi::memory_order::relaxed);
+    while (peak < active && !ogi::atomic_compare_exchange_weak(&observed.peak, &peak, active,
+               ogi::memory_order::relaxed, ogi::memory_order::relaxed)) {}
+  }
+  ~active_job_lifetime() {
+    (void)ogi::atomic_fetch_sub(&observed_->current, uint64_t{1}, ogi::memory_order::relaxed);
+  }
+};
 
 uint64_t saturated_add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
@@ -43,12 +61,13 @@ class aligned_root {
   }
 };
 
-ogi::task<void, job_traits> run_job(fitch_job* job) {
+ogi::task<void, job_traits> run_job(fitch_job* job, job_lifetimes* observed) {
   job->status = fitch_job_status::running;
   if (co_await ogi::cancel_point{}) {
     job->status = fitch_job_status::cancelled;
     co_return;
   }
+  active_job_lifetime active{*observed};
   if (!job->owner->reassign(*job->output, job->options, job->algorithm,
                              job->reassignment, job->problem)) {
     job->status = fitch_job_status::failed;
@@ -176,6 +195,8 @@ bool fitch_batch(fitch_job* jobs, size_t count, const fitch_batch_options& optio
   metrics.scope_bytes = scope_required->backing_bytes;
   error admission_problem{};
   bool prepared{};
+  // Stack lifetime extends through all coroutine destruction, join and stop.
+  job_lifetimes observed{};
   {
     aligned_root pool_root{}, frame_root{}, scope_root{};
     auto execute = [&]() noexcept {
@@ -211,7 +232,7 @@ bool fitch_batch(fitch_job* jobs, size_t count, const fitch_batch_options& optio
         }};
         for (size_t i = 0; i < count; ++i) {
           jobs[i].reassignment = {}; jobs[i].validation = {}; jobs[i].problem = {};
-          auto submitted = scope->try_spawn([job = jobs + i]() { return run_job(job); });
+          auto submitted = scope->try_spawn([job = jobs + i, &observed]() { return run_job(job, &observed); });
           if (!submitted) {
             admission_problem = {errc::resource_limit, i, "Fitch job admission failed or batch cancelled"};
             (void)scope->request_cancel();
@@ -232,6 +253,7 @@ bool fitch_batch(fitch_job* jobs, size_t count, const fitch_batch_options& optio
   }
 
   // All task final-suspend destructors and runtime roots are gone now.
+  metrics.peak_active_job_lifetimes = ogi::atomic_load(&observed.peak, ogi::memory_order::relaxed);
   account_budget(*options.memory, metrics);
   for (size_t i = 0; i < count; ++i) {
     if (first_source_budget(jobs, i, options.memory))
