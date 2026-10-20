@@ -1,16 +1,19 @@
-// Campaign41 finite owned batch sampling, not independent large biology.
+// Campaign41/47 finite owned batch sampling, not independent large biology.
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include "larch3_science_fixture.hpp"
 using namespace ogi_phylo;
 namespace {
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
-struct configuration {const char* input{};const char* prefix{};storage_backend storage{storage_backend::chain};uint32_t workers{};};
-bool parse(int argc,char** argv,configuration& c){bool storage{};
+constexpr const char* literal_request="sample_batch(out,source,1979,12,4);";
+constexpr const char* expression_request="sample_batch(out,source,2000-21,3*4,2+2);";
+struct configuration {const char* input{};const char* prefix{};storage_backend storage{storage_backend::chain};uint32_t workers{};bool expressions{};};
+bool parse(int argc,char** argv,configuration& c){bool storage{},numeric_arguments{};
   for(int i=1;i<argc;++i){const auto* key=argv[i];if(++i==argc)return false;const auto* v=argv[i];
     if(!strcmp(key,"--input")){if(c.input)return false;c.input=v;}else if(!strcmp(key,"--export-prefix")){if(c.prefix)return false;c.prefix=v;}
     else if(!strcmp(key,"--workers")){if(c.workers)return false;if(!strcmp(v,"1"))c.workers=1;else if(!strcmp(v,"4"))c.workers=4;else return false;}
     else if(!strcmp(key,"--storage")){if(storage)return false;storage=true;if(!strcmp(v,"chain"))c.storage=storage_backend::chain;else if(!strcmp(v,"cdra"))c.storage=storage_backend::cdra;else return false;}
+    else if(!strcmp(key,"--numeric-arguments")){if(numeric_arguments)return false;numeric_arguments=true;if(!strcmp(v,"expressions"))c.expressions=true;else if(strcmp(v,"literals"))return false;}
     else return false;
   }return c.input&&c.prefix&&c.workers&&storage;
 }
@@ -133,8 +136,8 @@ int run(const configuration& c){
  graph reference{};load_options reference_options{.memory=&reference_memory,.storage=c.storage,.workers=1};before=clock_ns();
  if(!read_reference(c.input,reference,reference_options,err))return failed();direct_ns+=clock_ns()-before;before=clock_ns();
  if(!larch3_test::same_graph(*loaded,reference))return fail(err,errc::invalid_graph,0,"resident source differs from separate reference"),failed();proof_ns+=clock_ns()-before;
- const char request[]="sample_batch(out,source,1979,12,4);";before=clock_ns();
- if(!batch_frontend.begin({reinterpret_cast<const uint8_t*>(request),sizeof(request)-1,0},err)||batch_frontend.refine(c.workers,err)!=larch3::parse_status::ready)return failed();
+ const auto* request=c.expressions?expression_request:literal_request;before=clock_ns();
+ if(!batch_frontend.begin({reinterpret_cast<const uint8_t*>(request),strlen(request),0},err)||batch_frontend.refine(c.workers,err)!=larch3::parse_status::ready)return failed();
  const auto prepare_ns=clock_ns()-before;command_ns+=prepare_ns;FILE* response_file=tmpfile();if(!response_file)return fail(err,errc::io,0,"cannot capture sample batch"),failed();
  struct file_owner{FILE* value;~file_owner(){if(value)fclose(value);}} response_owner{response_file};
  larch3::workspace_snapshot first{},after{},replay{},dropped{},cleared{};before=clock_ns();if(!files.phase("before-batch",w,main,first,err))return failed();proof_ns+=clock_ns()-before;
@@ -190,7 +193,9 @@ int run(const configuration& c){
  uint64_t graph_va{},graph_planned{},graph_reserved{},graph_metadata{},graph_index{};
  for(const auto* g:result){graph_va+=g->pool.metrics.virtual_bytes;graph_planned+=g->pool.metrics.planned_bytes;graph_reserved+=g->pool.metrics.reserved_bytes;
   graph_metadata+=g->pool.metrics.metadata_bytes;graph_index+=g->genome_storage.index_bytes();}
- value("schema","ogi-phylo-larch3-sample-batch-v1");value("storage",c.storage==storage_backend::chain?"chain":"cdra");number("workers",c.workers);number("load_count",w.load_count());
+ value("schema",c.expressions?"ogi-phylo-larch3-sample-batch-expressions-v1":"ogi-phylo-larch3-sample-batch-v1");
+ if(c.expressions){value("numeric_arguments","expressions");value("batch_command",request);}
+ value("storage",c.storage==storage_backend::chain?"chain":"cdra");number("workers",c.workers);number("load_count",w.load_count());
  number("source_nodes",source_nodes);number("source_edges",source_edges);number("source_mutations",source_mutations);number("source_alleles",source_alleles);number("source_leaves",leaves);number("reference_bytes",reference_bytes);
  for(size_t i=0;i<sizeof(summary_fields)/sizeof(*summary_fields);++i){char key[128]{};snprintf(key,sizeof(key),"sample_%s",summary_fields[i]);number(key,observed.values[i]);}
  number("workspace_owned_before_source_drop_bytes",live_before);number("workspace_owned_after_source_drop_bytes",live_after);number("workspace_reserved_bytes",retained);
@@ -212,4 +217,4 @@ int run(const configuration& c){
  seconds("paired_total",clock_ns()-started);return fflush(stdout)==0?0:1;
 }
 }
-int main(int argc,char** argv){configuration c{};if(!parse(argc,argv,c)){fprintf(stderr,"usage: ogi_phylo_larch3_sample_batch --input PB --storage chain|cdra --workers 1|4 --export-prefix PATH\n");return 2;}return run(c);}
+int main(int argc,char** argv){configuration c{};if(!parse(argc,argv,c)){fprintf(stderr,"usage: ogi_phylo_larch3_sample_batch --input PB --storage chain|cdra --workers 1|4 --export-prefix PATH [--numeric-arguments literals|expressions]\n");return 2;}return run(c);}

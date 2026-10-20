@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Campaign41: four finite owned sampling-batch observations on a bound tree.
+"""Four finite owned sampling-batch observations, with literal or expression arguments.
 
 No initial serial sample, preparations, warmups, historical walk or PB/state
 exports. Pool worker capacity is not observed overlap or biological diversity.
@@ -41,10 +41,23 @@ SCIENCE_FIELDS = JOB_FIELDS[:14] + JOB_FIELDS[19:23]
 COMMAND_PHASES = ("resident_load","resident_batch_prepare","resident_batch_dispatch","resident_batch_replay","resident_drop_source")
 EXACT = ("four_independent_outputs","exact_post_source_drop_direct_samples","exact_sample_work_report","source_genomes_preserved",
     "consumed_replay_no_effect","stale_source_handle","unique_workspace_accounting","one_direct_output_at_a_time","zero_owned_after_cleanup")
+NUMERIC_ARGUMENTS = ("literals","expressions")
+BATCH_COMMANDS = {"literals":"sample_batch(out,source,1979,12,4);","expressions":"sample_batch(out,source,2000-21,3*4,2+2);"}
 
 
-def fixed_recipe():
-    return {"children":4,"resident_loads":1,"initial_serial_samples":0,"sample_seed":1979,"start":12,"count":4,
+def batch_command(numeric_arguments="literals"):
+    if numeric_arguments not in NUMERIC_ARGUMENTS:
+        raise ValueError("unknown explicit numeric-arguments mode")
+    return BATCH_COMMANDS[numeric_arguments]
+
+
+def native_schema(numeric_arguments="literals"):
+    batch_command(numeric_arguments)
+    return "ogi-phylo-larch3-sample-batch-v1" if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-expressions-v1"
+
+
+def fixed_recipe(numeric_arguments="literals"):
+    result = {"children":4,"resident_loads":1,"initial_serial_samples":0,"sample_seed":1979,"start":12,"count":4,
         "logical_ids":[12,13,14,15],"source_preparations":1,"batch_calls":1,"independent_outputs":4,"consumed_replays":1,"dropped_source_graphs":1,
         "direct_reference_imports":1,"direct_sampler_preparations":1,"direct_samples":4,"maximum_live_direct_outputs":1,
         "job_rows":4,"lifecycle_rows":5,"artifacts_per_child":2,"new_pb_exports":0,"new_state_exports":0,
@@ -52,7 +65,10 @@ def fixed_recipe():
         "main_bytes":512*MIB,"controller_bytes":32*MIB,"output_bytes":128*MIB,"aggregate_bytes":2048*MIB,
         "frontend_bytes":16*MIB,"reference_bytes":128*MIB,"direct_prepare_bytes":32*MIB,"one_direct_output_bytes":128*MIB,
         "transient_admission_bytes":1056*MIB,"retained_reservation_bytes":1024*MIB,
-        "typed_command":"sample_batch(out,source,1979,12,4);"}
+        "typed_command":batch_command(numeric_arguments)}
+    if numeric_arguments=="expressions":
+        result["numeric_arguments"]=numeric_arguments
+    return result
 
 def numeric_rows(rows, text=()):
     for row in rows:
@@ -222,7 +238,7 @@ def audit_disjoint_attribution(values):
         raise ValueError("disjoint command/control/proof/cleanup attribution exceeds paired wall")
 
 
-def check_packet(packet,config,binding):
+def check_packet(packet,config,binding,numeric_arguments="literals"):
     if packet["returncode"] or packet["timed_out"]:
         raise RuntimeError(f"original sample-batch child failed: {packet['command']}: {packet['stderr']}")
     native = packet["native_measurements"]
@@ -231,7 +247,10 @@ def check_packet(packet,config,binding):
         if not math.isfinite(v) or v < 0:
             raise ValueError("native wait4 observation absent/invalid")
     values = packet["metrics"]
-    if values.get("schema") != "ogi-phylo-larch3-sample-batch-v1" or values.get("storage") != config["storage"] or any(values.get(k) != "pass" for k in EXACT):
+    expected_command=batch_command(numeric_arguments)
+    mode_matches=values.get("numeric_arguments","literals")==numeric_arguments
+    command_matches=values.get("batch_command",expected_command if numeric_arguments=="literals" else None)==expected_command
+    if values.get("schema") != native_schema(numeric_arguments) or not mode_matches or not command_matches or values.get("storage") != config["storage"] or any(values.get(k) != "pass" for k in EXACT):
         raise ValueError("native sampling schema/storage/exact controls incomplete")
     expected = {"workers":config["workers"],"load_count":1,"source_nodes":binding["nodes"],"source_edges":binding["edges"],
         "source_mutations":binding["mutations"],"source_alleles":binding["source_alleles"],"source_leaves":binding["leaves"],"reference_bytes":binding["reference_bytes"],
@@ -289,6 +308,7 @@ def main():
     for key in ("workload","runner","output","evidence-directory"):
         parser.add_argument("--"+key,type=Path,required=True)
     parser.add_argument("--input",type=Path,default=INPUT)
+    parser.add_argument("--numeric-arguments",choices=NUMERIC_ARGUMENTS,default="literals")
     parser.add_argument("--source",type=Path,default=Path(__file__).resolve().parents[1])
     parser.add_argument("--libogi-source",type=Path,default=Path("/home/ogi-agent/github/libogi"))
     parser.add_argument("--ckit-source",type=Path,default=Path("/home/ogi-agent/github/ckit"))
@@ -300,7 +320,7 @@ def main():
             raise ValueError("epoch exists; retain original attempts and choose fresh paths")
         if directory == output or output.is_relative_to(directory) or directory.is_relative_to(output):
             raise ValueError("distinct output and evidence-directory paths required")
-        recipe = fixed_recipe(); source = args.source.resolve()
+        recipe = fixed_recipe(args.numeric_arguments); source = args.source.resolve()
         programs = {"workload":args.workload.resolve(),"runner":args.runner.resolve()}
         repositories = {"ogi_phylo":source,"libogi":args.libogi_source.resolve(),"ckit":args.ckit_source.resolve()}
         executables = {key:identity(path)|{"build":build_identity(path)} for key,path in programs.items()}
@@ -314,6 +334,9 @@ def main():
             "measurement_policy":"prepared pool workers not observed CPU/job overlap or within-query parallelism; source preparation and runtime prepare/joined batch separate; resident_command_attribution includes typed load/batch/replay PLUS direct workspace.drop_graph API, interleaved with direct/proof work; paired wall/RSS include separate reference/import/one-at-a-time direct output/parse/proof/cleanup; native observations before wrapper discard include borrowed main/source plus controller history, not generic final workspace ownership",
             "scope_limits":"canonical real10k source is a no-choice tree; four independently owned copies are not distinct topologies or DAG enrichment and consume zero RNG draws; actual diverse C40 literal DAG/independent provenance oracle is tiny-test scope; no PB/state export or independent retained cross-process graph decode; no speed/allocator/biology/overlap gate",
             "failure_policy":"original raw child retained/flushed before validation, stop and preserve original failure/partial TSVs, never overwrite/retry/redraw; explicitly fresh paths for authorized later attempts"}
+        if args.numeric_arguments=="expressions":manifest.update(schema="ogi-phylo-larch3-sample-batch-expressions-measurement-v1",numeric_arguments="expressions",
+            proof_policy=manifest["proof_policy"]+"; actual typed command text is bound to checked numeric expressions, canonical captured seed1979/start12/count4 and IDs12..15, with no host evaluator",
+            scope_limits="canonical real10k source is a no-choice tree; four independently owned copies are not distinct topologies or DAG enrichment and consume zero RNG draws; genuine tiny arithmetic/literal/direct choice-rich feedback covers diversity. No PB/state export or independent retained cross-process graph decode; no speed/allocator/biology/overlap gate")
         with manifest_path.open("x") as stream:
             stream.write(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
         owned = True; raw = gzip.open(raw_path,"xt",encoding="utf-8")
@@ -337,10 +360,11 @@ def main():
             prefix = directory/f"real10k-{config['storage']}-workers-{config['workers']}"
             command = [str(programs["workload"]),"--input",binding["source"]["path"],"--storage",config["storage"],
                 "--workers",str(config["workers"]),"--export-prefix",str(prefix)]
+            if args.numeric_arguments!="literals":command += ["--numeric-arguments",args.numeric_arguments]
             packet = run_command(command,programs["runner"],recipe["timeout_seconds"],recipe["address_space_bytes"])
             manifest["raw_records"] += 1
             raw.write(json.dumps({"raw_sequence":manifest["raw_records"],"configuration":config,**packet},sort_keys=True)+"\n"); raw.flush(); save()
-            check_packet(packet,config,binding)
+            check_packet(packet,config,binding,args.numeric_arguments)
             artifacts,science = audit_artifacts(prefix,binding,packet["metrics"])
             if reference is not None and science != reference:
                 raise ValueError("actual reported scientific records/work differ across backings/worker counts")
@@ -368,7 +392,7 @@ def main():
             manifest.update(status="failed",failure=str(failure),failed_utc=datetime.now(timezone.utc).isoformat())
             manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
             failure_path.write_text(json.dumps({"error":str(failure),"traceback":traceback.format_exc()},indent=2)+"\n")
-        print(f"Campaign41 failed: {failure}",file=sys.stderr); return 1
+        print(f"Campaign{47 if args.numeric_arguments=='expressions' else 41} failed: {failure}",file=sys.stderr); return 1
 
 
 if __name__ == "__main__":

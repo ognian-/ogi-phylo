@@ -144,9 +144,27 @@ class GenomeAccessCli(unittest.TestCase):
                     self.assertNotIn("cannot open script", actual.stderr)
                     self.assertFalse(missing.exists())
 
+    def test_numeric_errors_reject_before_any_command_effect(self):
+        cases = (
+            ("18446744073709551615+1", "uint64 addition overflow"),
+            ("0-1", "uint64 subtraction underflow"),
+            ("18446744073709551615*2", "uint64 multiplication overflow"),
+            ("0*(18446744073709551615+1)", "uint64 addition overflow"),
+            ("1/2", "unexpected token in numeric expression"),
+            ("1+-2", "expected unsigned integer or parenthesized expression"),
+        )
+        for expression, diagnostic in cases:
+            with self.subTest(expression=expression):
+                actual = self.invoke(source=f"help; sample(tree,missing,{expression},0); quit;\n")
+                self.assertEqual(actual.returncode, 1, actual.stderr)
+                self.assertEqual(actual.stdout, "")
+                self.assertIn(diagnostic, actual.stderr)
+                self.assertIn("committed_commands=0", actual.stderr)
+
     def test_stream_policies_execute_tiny_feedback_and_all_assignment_seams(self):
         # Same explicit two-round workflow as test_larch3_feedback.cpp, with
-        # real option parsing/file loading. Native tests own full output proofs.
+        # real option/file/expression parsing. Literal science controls below
+        # stay fixed; native tests own full expression/literal/direct proofs.
         mib = 1 << 20
         limits = (
             "--memory-bytes", str(64 * mib), "--aggregate-bytes", str(512 * mib),
@@ -160,18 +178,18 @@ class GenomeAccessCli(unittest.TestCase):
             fixture.write_bytes(feedback_fixture())
             script = Path(temporary) / "feedback.l3"
             commands = [
-                f'load(dag0,"{fixture}");', "sample(probe,dag0,1979,12);",
-                "fitch(check,probe);", "begin(run,probe,1,2,3,1,1,1,2718);",
+                f'load(dag0,"{fixture}");', "sample(probe,dag0,2000-\n21,3*4);",
+                "fitch(check,probe);", "begin(run,probe,(2-1),1+1,1+2,3-2,2-1,3-2,2700+3*6);",
                 "advance(run);", "finish(saved,run);", "retire(run);",
                 "drop(probe);", "drop(check_0);", "drop(saved);",
             ]
             for round_number in range(2):
-                start = 12 + round_number * 3
+                start = f"3*4+{round_number}*3"
                 samples, assigned = f"s{round_number}", f"a{round_number}"
                 source, destination = f"dag{round_number}", f"dag{round_number + 1}"
                 commands += [
-                    f"sample_batch({samples},{source},1979,{start},3);",
-                    f"spr({assigned},2718,{start},1,{samples}_0,{samples}_1,{samples}_2);",
+                    f"sample_batch({samples},{source},2000-21,{start},1+2);",
+                    f"spr({assigned},2700+18,({start}),2-1,{samples}_0,{samples}_1,{samples}_2);",
                     f"merge({destination},{source},{assigned}_0,{assigned}_1,{assigned}_2);",
                 ]
                 commands += [f"drop({prefix}_{slot});" for prefix in (samples, assigned) for slot in range(3)]
@@ -193,7 +211,11 @@ class GenomeAccessCli(unittest.TestCase):
                                         for line in actual.stdout.splitlines() if line.startswith(prefix)]
 
                             self.assertEqual(len(rows("loaded ")), 1)
-                            self.assertEqual(len(rows("begun ")), 1)
+                            begun = rows("begun ")
+                            self.assertEqual(len(begun), 1)
+                            self.assertEqual(int(begun[0]["seed"]), 2718)
+                            self.assertEqual(int(begun[0]["waves"]), 1)
+                            self.assertEqual(int(begun[0]["trials_per_anchor_wave"]), 1)
                             self.assertEqual(len(rows("advanced ")), 1)
                             self.assertEqual(len(rows("finished ")), 1)
                             self.assertEqual(len(rows("retired ")), 1)
@@ -206,6 +228,13 @@ class GenomeAccessCli(unittest.TestCase):
                                 self.assertEqual(int(fitch[0][key]), expected, key)
                             samples = rows("sample_job ")
                             self.assertEqual(len(samples), 6)
+                            self.assertEqual([int(row["id"]) for row in samples], list(range(12, 18)))
+                            batches = rows("sample_batch ")
+                            self.assertEqual(len(batches), 2)
+                            for round_number, row in enumerate(batches):
+                                self.assertEqual(int(row["seed"]), 1979)
+                                self.assertEqual(int(row["start"]), 12 + round_number * 3)
+                                self.assertEqual(int(row["count"]), 3)
                             for row in samples[:3]:
                                 self.assertEqual(int(row["selected_nodes"]), 16)
                                 self.assertEqual(int(row["selected_edges"]), 15)
@@ -216,7 +245,10 @@ class GenomeAccessCli(unittest.TestCase):
                             self.assertEqual(len(searches), 2)
                             self.assertEqual(len(jobs), 6)
                             self.assertEqual(len(rows("spr_trial ")), 6)
-                            for row in searches:
+                            for round_number, row in enumerate(searches):
+                                self.assertEqual(int(row["seed"]), 2718)
+                                self.assertEqual(int(row["start"]), 12 + round_number * 3)
+                                self.assertEqual(int(row["trials"]), 1)
                                 self.assertEqual(int(row["count"]), 3)
                                 self.assertEqual(int(row["published"]), 3)
                                 self.assertEqual(int(row["search_succeeded"]), 3)

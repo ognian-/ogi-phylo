@@ -19,7 +19,7 @@ namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
 enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr };
 // Facts are pointer-free and all spans are region-relative. Syntax records
-// numeric token indices; the separate semantic rule turns them into values.
+// packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 13, path_end_word = 14;
 // Name-list commands reuse the ordinary numeric words for up-to-five span
 // pairs. Their count fits the last word; all other fact layouts stay put.
@@ -60,6 +60,128 @@ bool unsigned_decimal(ckit::text_view text, uint64_t& value) noexcept {
   }
   return true;
 }
+struct raw_token_range { size_t begin{}, end{}; };
+size_t next_meaningful(ckit::context& context, size_t begin, size_t end) noexcept {
+  while (begin < end && context.token_at(begin).kind == ckit::token_kind::newline) ++begin;
+  return begin;
+}
+size_t meaningful_end(ckit::context& context, size_t begin, size_t end) noexcept {
+  while (end > begin && context.token_at(end - 1).kind == ckit::token_kind::newline) --end;
+  return end;
+}
+bool punctuation(ckit::context& context, size_t index, const char* spelling) noexcept {
+  const auto token = context.token_at(index);
+  return token.kind == ckit::token_kind::punctuation && text_is(context.text(token), spelling);
+}
+ckit::span range_source(ckit::context& context, raw_token_range range) noexcept {
+  return {context.token_at(range.begin).source.begin, context.token_at(range.end - 1).source.end};
+}
+bool split_arguments(ckit::context& context, raw_token_range body, raw_token_range (&arguments)[9],
+                     size_t& count, ckit::delta& delta, const char* signature) noexcept {
+  count = 0;
+  auto begin = next_meaningful(context, body.begin, body.end);
+  if (begin == body.end) return true;
+  size_t depth{};
+  auto append = [&](size_t end) noexcept {
+    const auto first = next_meaningful(context, begin, end);
+    const auto last = meaningful_end(context, first, end);
+    if (first == last || count == 9) { delta.fail(signature, context.subject().source); return false; }
+    arguments[count++] = {first, last}; return true;
+  };
+  for (size_t i = begin; i < body.end; ++i) {
+    if (punctuation(context, i, "(")) ++depth;
+    else if (punctuation(context, i, ")")) {
+      if (!depth) { delta.fail(signature, context.token_at(i).source); return false; }
+      --depth;
+    } else if (!depth && punctuation(context, i, ",")) {
+      if (!append(i)) return false;
+      begin = i + 1;
+    }
+  }
+  if (depth) { delta.fail(signature, context.subject().source); return false; }
+  return append(body.end);
+}
+// One bounded grammar reader serves TWO pure refinement stages. Syntax mode
+// recognizes structure only: no literal conversion, arithmetic or folded fact.
+// Semantic mode checks every operation in the original evaluation order.
+struct numeric_expression {
+  ckit::context& context;
+  ckit::delta& delta;
+  raw_token_range range;
+  bool evaluate{};
+  size_t cursor{};
+
+  void skip() noexcept { cursor = next_meaningful(context, cursor, range.end); }
+  ckit::span here() noexcept {
+    skip(); return cursor < range.end ? context.token_at(cursor).source : range_source(context, range);
+  }
+  bool primary(uint64_t& value, unsigned depth) noexcept {
+    skip();
+    if (cursor == range.end) { delta.fail("expected unsigned integer or parenthesized expression", here()); return false; }
+    const auto token = context.token_at(cursor++);
+    if (token.kind == ckit::token_kind::integer) {
+      if (evaluate && !unsigned_decimal(context.text(token), value)) {
+        delta.fail("integer must be unsigned decimal within uint64 range", token.source); return false;
+      }
+      return true;
+    }
+    if (token.kind == ckit::token_kind::punctuation && text_is(context.text(token), "(")) {
+      if (depth == 8) { delta.fail("numeric expression exceeds parenthesis depth 8", token.source); return false; }
+      if (!sum(value, depth + 1)) return false;
+      skip();
+      if (cursor == range.end || !punctuation(context, cursor, ")")) {
+        delta.fail("expected ')' in numeric expression", here()); return false;
+      }
+      ++cursor; return true;
+    }
+    delta.fail("expected unsigned integer or parenthesized expression", token.source); return false;
+  }
+  bool product(uint64_t& value, unsigned depth) noexcept {
+    if (!primary(value, depth)) return false;
+    for (;;) {
+      skip();
+      if (cursor == range.end || !punctuation(context, cursor, "*")) return true;
+      const auto operation = context.token_at(cursor++); uint64_t right{};
+      if (!primary(right, depth)) return false;
+      if (evaluate && !checked_mul(value, right, value)) {
+        delta.fail("uint64 multiplication overflow", operation.source); return false;
+      }
+    }
+  }
+  bool sum(uint64_t& value, unsigned depth) noexcept {
+    if (!product(value, depth)) return false;
+    for (;;) {
+      skip();
+      if (cursor == range.end) return true;
+      const bool plus = punctuation(context, cursor, "+");
+      if (!plus && !punctuation(context, cursor, "-")) return true;
+      const auto operation = context.token_at(cursor++); uint64_t right{};
+      if (!product(right, depth)) return false;
+      if (!evaluate) continue;
+      if (plus) {
+        if (!checked_add(value, right, value)) { delta.fail("uint64 addition overflow", operation.source); return false; }
+      } else {
+        if (value < right) { delta.fail("uint64 subtraction underflow", operation.source); return false; }
+        value -= right;
+      }
+    }
+  }
+  bool read(uint64_t& value) noexcept {
+    if (range.begin >= range.end || range.end > context.token_count()) {
+      delta.fail("invalid numeric expression token range", context.subject().source); return false;
+    }
+    size_t count{};
+    for (size_t i = range.begin; i < range.end; ++i)
+      if (context.token_at(i).kind != ckit::token_kind::newline && ++count > 32) {
+        delta.fail("numeric expression exceeds 32 tokens", context.token_at(i).source); return false;
+      }
+    cursor = range.begin;
+    if (!sum(value, 0)) return false;
+    skip();
+    if (cursor != range.end) { delta.fail("unexpected token in numeric expression", here()); return false; }
+    return true;
+  }
+};
 bool decode_path(ckit::text_view text, char* destination, error& err, bool allow_dash=true) noexcept {
   if (text.size < 2 || text.data[0] != '"' || text.data[text.size - 1] != '"')
     return fail(err, errc::malformed, 0, "path must be a quoted string");
@@ -87,24 +209,14 @@ bool decode_path(ckit::text_view text, char* destination, error& err, bool allow
 void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
   // Syntax is refined per shared coarse grammarlet, never by a private
   // whole-stream parser. The semantic rule observes this fact separately.
-  ckit::token tokens[24]{}; size_t token_indices[24]{}; size_t count{};
-  for (size_t i = 0; i < context.token_count(); ++i) {
-    const auto token = context.token_at(i);
-    if (token.kind == ckit::token_kind::newline) continue;
-    if (text_is(context.text(token), ";")) {
-      bool trailing = true;
-      for (size_t j = i + 1; j < context.token_count(); ++j)
-        if (context.token_at(j).kind != ckit::token_kind::newline) { trailing = false; break; }
-      // Only the command's actual final separator is ignorable. A nested
-      // semicolon is punctuation and must fail the command's argument grammar.
-      if (trailing) continue;
-    }
-    if (count == 24) { delta.fail("too many tokens in command", token.source); return; }
-    token_indices[count] = i;
-    tokens[count++] = token;
-  }
-  if (!count) { delta.complete(); return; }
-  const auto verb = context.text(tokens[0]); command_kind kind{};
+  const auto begin = next_meaningful(context, 0, context.token_count());
+  auto end = meaningful_end(context, begin, context.token_count());
+  // Only the real final command separator is ignorable; nested ';' stays in
+  // its argument and must fail. Preserve all raw indices, including newlines.
+  if (end > begin && punctuation(context, end - 1, ";")) end = meaningful_end(context, begin, end - 1);
+  if (begin == end) { delta.complete(); return; }
+  const auto verb_token = context.token_at(begin);
+  const auto verb = context.text(verb_token); command_kind kind{};
   if (text_is(verb, "load")) kind = command_kind::load;
   else if (text_is(verb, "stats")) kind = command_kind::stats;
   else if (text_is(verb, "help")) kind = command_kind::help;
@@ -123,44 +235,59 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "save")) kind = command_kind::save;
   else if (text_is(verb, "fitch")) kind = command_kind::fitch;
   else if (text_is(verb, "merge")) kind = command_kind::merge;
-  else { delta.fail("unknown command (try help)", tokens[0].source); return; }
+  else { delta.fail("unknown command (try help)", verb_token.source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
-  const auto at = [&](size_t i, const char* expected) { return i < count && text_is(context.text(tokens[i]), expected); };
   auto expected = shape(kind);
-  if (name_list(kind) && count >= 6 && count <= 12 && !(count % 2))
-    expected.arguments = expected.names = uint8_t((count - 2) / 2);
-  if (kind == command_kind::spr && count >= 12 && count <= 18 && !(count % 2)) {
-    expected.arguments = uint8_t((count - 2) / 2); expected.names = uint8_t(expected.arguments - 3);
-  }
-  if (expected.arguments) {
-    bool valid = count == size_t(expected.arguments) * 2 + 2 && at(1, "(") && at(count - 1, ")");
-    for (size_t i = 0; valid && i < expected.arguments; ++i) {
-      const auto index = 2 + i * 2;
-      const bool identifier = kind == command_kind::spr ? !i || i >= 4 : i < expected.names;
-      const auto required = identifier ? ckit::token_kind::identifier :
-                            expected.path ? ckit::token_kind::quoted : ckit::token_kind::integer;
-      valid = tokens[index].kind == required && (i + 1 == expected.arguments || at(index + 1, ","));
+  raw_token_range arguments[9]{}; size_t count{};
+  const auto after_verb = next_meaningful(context, begin + 1, end);
+  if (after_verb < end) {
+    if (!punctuation(context, after_verb, "(") || !punctuation(context, end - 1, ")")) {
+      delta.fail(expected.signature, context.subject().source); return;
     }
-    if (!valid) { delta.fail(expected.signature, context.subject().source); return; }
-  } else if (count != 1 && !(count == 3 && at(1, "(") && at(2, ")"))) {
+    if (!split_arguments(context, {after_verb + 1, end - 1}, arguments, count, delta, expected.signature)) return;
+  }
+  if (name_list(kind) && count >= 2 && count <= 5) expected.arguments = expected.names = uint8_t(count);
+  if (kind == command_kind::spr && count >= 5 && count <= 8) {
+    expected.arguments = uint8_t(count); expected.names = uint8_t(count - 3);
+  }
+  if (count != expected.arguments || (expected.arguments && after_verb == end)) {
     delta.fail(expected.signature, context.subject().source); return;
+  }
+  for (size_t i = 0; i < count; ++i) {
+    const auto range = arguments[i]; const auto token = context.token_at(range.begin);
+    const bool identifier = kind == command_kind::spr ? !i || i >= 4 : i < expected.names;
+    if (identifier || expected.path) {
+      const auto required = identifier ? ckit::token_kind::identifier : ckit::token_kind::quoted;
+      if (token.kind != required || next_meaningful(context, range.begin + 1, range.end) != range.end) {
+        delta.fail(expected.signature, range_source(context, range)); return;
+      }
+    } else {
+      uint64_t unused{};
+      if (!numeric_expression{context, delta, range, false}.read(unused)) return;
+    }
   }
   ckit::fact_value syntax{}; syntax.words[0] = uint64_t(kind);
   const auto origin = context.subject().source.begin;
   for (size_t i = 0; i < expected.names; ++i) {
     const auto argument = kind == command_kind::spr && i ? i + 3 : i;
-    syntax.words[1 + i * 2] = tokens[2 + argument * 2].source.begin - origin;
-    syntax.words[2 + i * 2] = tokens[2 + argument * 2].source.end - origin;
+    const auto token = context.token_at(arguments[argument].begin);
+    syntax.words[1 + i * 2] = token.source.begin - origin;
+    syntax.words[2 + i * 2] = token.source.end - origin;
   }
   if (wide_names(kind)) syntax.words[list_name_count_word] = expected.names;
   else syntax.words[numeric_count_word] = expected.numbers;
   for (size_t i = 0; i < expected.numbers; ++i) {
     const auto argument = kind == command_kind::spr ? i + 1 : expected.names + i;
-    syntax.words[first_number_word(kind) + i] = token_indices[2 + argument * 2];
+    const auto range = arguments[argument];
+    if (range.begin > __UINT32_MAX__ || range.end > __UINT32_MAX__) {
+      delta.fail("numeric expression token range exceeds uint32", range_source(context, range)); return;
+    }
+    syntax.words[first_number_word(kind) + i] = uint64_t(range.begin) | (uint64_t(range.end) << 32);
   }
   if (expected.path) {
-    syntax.words[path_begin_word] = tokens[4].source.begin - origin;
-    syntax.words[path_end_word] = tokens[4].source.end - origin;
+    const auto token = context.token_at(arguments[1].begin);
+    syntax.words[path_begin_word] = token.source.begin - origin;
+    syntax.words[path_end_word] = token.source.end - origin;
   }
   if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
 }
@@ -187,14 +314,14 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     }
   }
   for (size_t i = 0; i < expected.numbers; ++i) {
-    const auto token = context.token_at(size_t(value.words[first_number_word(kind) + i]));
+    const auto packed = value.words[first_number_word(kind) + i];
+    const raw_token_range range{size_t(uint32_t(packed)), size_t(uint32_t(packed >> 32))};
     uint64_t number{};
-    if (!unsigned_decimal(context.text(token), number)) {
-      delta.fail("integer must be unsigned decimal within uint64 range", token.source); return;
-    }
+    if (!numeric_expression{context, delta, range, true}.read(number)) return;
+    const auto argument_source = range_source(context, range);
     value.words[first_number_word(kind) + i] = number;
     if (kind == command_kind::begin && ((i == 4 && (number < 1 || number > 4)) || (i == 5 && (number < 1 || number > 8)))) {
-      delta.fail(i == 4 ? "WAVES must be 1..4" : "TRIALS must be 1..8", token.source); return;
+      delta.fail(i == 4 ? "WAVES must be 1..4" : "TRIALS must be 1..8", argument_source); return;
     }
     if (kind == command_kind::clades) {
       const char* problem{};
@@ -202,19 +329,19 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       else if (i == 2 && number < value.words[numeric_word + 1]) problem = "MAX_LEAVES must be at least MIN_LEAVES";
       else if (i == 3 && !number) problem = "SCAN must be positive";
       else if (i == 4 && (!number || number > 64)) problem = "LIMIT must be 1..64";
-      if (problem) { delta.fail(problem, token.source); return; }
+      if (problem) { delta.fail(problem, argument_source); return; }
     }
     if (kind == command_kind::sample_batch && i == 2) {
-      if (number < 1 || number > 4) { delta.fail("COUNT must be 1..4", token.source); return; }
+      if (number < 1 || number > 4) { delta.fail("COUNT must be 1..4", argument_source); return; }
       if (value.words[numeric_word + 1] > __UINT64_MAX__ - (number - 1)) {
-        delta.fail("START + COUNT - 1 exceeds uint64 range", token.source); return;
+        delta.fail("START + COUNT - 1 exceeds uint64 range", argument_source); return;
       }
     }
     if (kind == command_kind::spr) {
       if (i == 1 && number > __UINT64_MAX__ - uint64_t(expected.names - 2)) {
-        delta.fail("START + source count - 1 exceeds uint64 range", token.source); return;
+        delta.fail("START + source count - 1 exceeds uint64 range", argument_source); return;
       }
-      if (i == 2 && (number < 1 || number > 8)) { delta.fail("TRIALS must be 1..8", token.source); return; }
+      if (i == 2 && (number < 1 || number > 8)) { delta.fail("TRIALS must be 1..8", argument_source); return; }
     }
   }
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");

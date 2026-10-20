@@ -200,7 +200,7 @@ bool replay(larch3::command_frontend& frontend,larch3::workspace& w,memory_budge
   return okay&&closed&&same_charge(before,observe(main))&&w.reserved_bytes()==reserved&&w.owned_bytes()==owned&&w.object_count()==objects;
 }
 
-void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access,fitch_emission emission){
+void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access,fitch_emission emission,bool arithmetic=false){
   memory_budget memory{uint64_t{64}<<20},typed_memory{uint64_t{64}<<20},typed_parse{uint64_t{16}<<20};auto o=larch3_test::options(backing,workers);
   o.genome_access=access;o.emission=emission;error err{};
   {
@@ -250,7 +250,9 @@ void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_ge
       // submission executes sample_batch -> SPR -> ordered current+3 merge.
       // Its next round consumes its own merged owner after every input drops.
       CHECK(unchanged(source_stamp,*source)&&larch3_test::same_graph(*source,*typed_source));
-      snprintf(script,sizeof(script),"sample_batch(s%u,dag%u,1979,%llu,3); spr(a%u,2718,%llu,1,s%u_0,s%u_1,s%u_2); merge(dag%u,dag%u,a%u_0,a%u_1,a%u_2);\n",
+      if(arithmetic)snprintf(script,sizeof(script),"sample_batch(s%u,dag%u,2000-21,3*4+%u*3,1+2); spr(a%u,2700+3*6,3*4+%u*3,4-3,s%u_0,s%u_1,s%u_2); merge(dag%u,dag%u,a%u_0,a%u_1,a%u_2);\n",
+        round,round,round,round,round,round,round,round,round+1,round,round,round,round);
+      else snprintf(script,sizeof(script),"sample_batch(s%u,dag%u,1979,%llu,3); spr(a%u,2718,%llu,1,s%u_0,s%u_1,s%u_2); merge(dag%u,dag%u,a%u_0,a%u_1,a%u_2);\n",
         round,round,(unsigned long long)start,round,(unsigned long long)start,round,round,round,round+1,round,round,round,round);
       auto& typed_round=round?second_round:first_round;REQUIRE(execute(typed_round,typed,script,workers,3,err));inventory(typed,typed_memory,o,8);
       larch3::object_handle typed_sampled[3]{},typed_assigned[3]{},typed_next{};
@@ -268,7 +270,7 @@ void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_ge
       snprintf(script,sizeof(script),"drop(s%u_0); drop(s%u_1); drop(s%u_2); drop(a%u_0); drop(a%u_1); drop(a%u_2); drop(dag%u);\n",round,round,round,round,round,round,round);
       REQUIRE(execute(typed_operations,typed,script,workers,7,err));typed_dag=typed_next;inventory(typed,typed_memory,o,1);
       for(auto handle:retired_typed)CHECK(!typed.graph_view(handle,err));
-      snprintf(script,sizeof(script),"sample(a%u_0,dag%u,1979,18);\n",round,round+1);REQUIRE(execute(typed_operations,typed,script,workers,1,err));
+      snprintf(script,sizeof(script),arithmetic?"sample(a%u_0,dag%u,2000-21,3*6);\n":"sample(a%u_0,dag%u,1979,18);\n",round,round+1);REQUIRE(execute(typed_operations,typed,script,workers,1,err));
       larch3::object_handle alias{};char alias_name[16]{};snprintf(alias_name,sizeof(alias_name),"a%u_0",round);REQUIRE(typed.lookup(alias_name,alias,err));
       bool reused{};for(auto handle:retired_typed)if(handle.slot==alias.slot){reused=true;CHECK(alias.generation>handle.generation&&!typed.graph_view(handle,err));}CHECK(reused);
       CHECK(replay(typed_round,typed,typed_memory,workers,3,err)&&typed.graph_view(alias,err)&&typed.graph_view(typed_dag,err));
@@ -280,8 +282,8 @@ void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_ge
     // The final real merged DAG is sampled through the actual command seam.
     // Its consumed submission must not execute again after name/slot ABA reuse.
     memory_budget parse_memory{uint64_t{16}<<20};larch3::command_frontend command{parse_memory};
-    constexpr char text[]="sample_batch(final,dag2,1979,18,3);\n";
-    REQUIRE(command.begin({reinterpret_cast<const uint8_t*>(text),sizeof(text)-1},err)&&command.refine(workers,err)==larch3::parse_status::ready);
+    const char* text=arithmetic?"sample_batch(final,dag2,2000-21,3*(2+4),1+2);\n":"sample_batch(final,dag2,1979,18,3);\n";
+    REQUIRE(command.begin({reinterpret_cast<const uint8_t*>(text),strlen(text)},err)&&command.refine(workers,err)==larch3::parse_status::ready);
     larch3::dispatch_result dispatched{};REQUIRE(command.dispatch(w,nullptr,dispatched,err));CHECK(dispatched.committed_commands==1);inventory(w,memory,o,4);
     REQUIRE(execute(typed_operations,typed,text,workers,1,err));inventory(typed,typed_memory,o,4);
     larch3::object_handle final[3]{};const auto* source=w.graph_view(dag,err);REQUIRE(source);
@@ -300,9 +302,9 @@ void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_ge
     w.clear();typed.clear();CHECK(memory.current()==0&&typed_memory.current()==0&&w.reserved_bytes()==memory.limit()&&typed.reserved_bytes()==typed_memory.limit());
   }
   CHECK(memory.current()==0&&typed_memory.current()==0&&typed_parse.current()==0);
-  printf("resident_feedback storage=%s workers=%u access=%s emission=%s rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1\n",
+  printf("resident_feedback storage=%s workers=%u access=%s emission=%s numeric=%s rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1\n",
     backing==storage_backend::chain?"chain":"cdra",workers,access==fitch_genome_access::point?"point":access==fitch_genome_access::stream?"stream":
-      access==fitch_genome_access::stream_events?"stream-events":"stream-bulk",emission==fitch_emission::two_pass?"two-pass":"journal");
+      access==fitch_genome_access::stream_events?"stream-events":"stream-bulk",emission==fitch_emission::two_pass?"two-pass":"journal",arithmetic?"expressions":"literals");
 }
 
 void propagation(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access,fitch_emission emission){
@@ -427,5 +429,10 @@ int main(){
   constexpr fitch_emission emissions[]{fitch_emission::two_pass,fitch_emission::transition_journal};
   for(auto backing:backings)for(auto count:workers){for(auto mode:access){for(auto emission:emissions){feedback(path,backing,count,mode,emission);propagation(path,backing,count,mode,emission);}
       cap_failures(path,backing,count,mode);}invalid_policy(path,backing,count);invalid_policy(path,backing,count,true);}
+  // Preserve the complete old literal/policy/emission matrix. Four additional
+  // arithmetic workflows use the SAME independent+serial direct controls;
+  // literal-vs-direct and expression-vs-direct full equality pins all three
+  // without duplicating another whole policy/emission workload matrix.
+  for(auto backing:backings)for(auto count:workers)feedback(path,backing,count,fitch_genome_access::stream_bulk,fitch_emission::transition_journal,true);
   CHECK(unlink(path)==0);return failures?1:0;
 }

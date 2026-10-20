@@ -1,4 +1,4 @@
-"""Synthetic C41 checker regressions, not native sampling/biology oracles."""
+"""Synthetic C41/C47 checker regressions, not native parsing/sampling/biology oracles."""
 import gzip
 import json
 from pathlib import Path
@@ -44,8 +44,10 @@ def jobs():
         output_scratch_peak_bytes=10,output_allocations=4,output_tracked_copy_bytes=25).items()} for i in range(4)]
 
 
-def packet():
-    values = {"schema":"ogi-phylo-larch3-sample-batch-v1","storage":"chain"}
+def packet(numeric_arguments="literals"):
+    values = {"schema":campaign.native_schema(numeric_arguments),"storage":"chain"}
+    if numeric_arguments=="expressions":
+        values.update(numeric_arguments="expressions",batch_command=campaign.batch_command(numeric_arguments))
     values.update({k:"pass" for k in campaign.EXACT})
     integers = dict(workers=4,load_count=1,source_nodes=BINDING["nodes"],source_edges=BINDING["edges"],source_mutations=BINDING["mutations"],
         source_alleles=BINDING["source_alleles"],source_leaves=BINDING["leaves"],reference_bytes=BINDING["reference_bytes"],sample_seed=1979,sample_start=12,
@@ -68,11 +70,11 @@ def packet():
         "native_measurements":{"process_wall_seconds":"0.011","peak_rss_kib":"100","user_seconds":"0.008","system_seconds":"0.001"}}
 
 
-def audit_all(record=None,job_rows=None,life_rows=None):
-    record = packet() if record is None else record
+def audit_all(record=None,job_rows=None,life_rows=None,numeric_arguments="literals"):
+    record = packet(numeric_arguments) if record is None else record
     job_rows = jobs() if job_rows is None else job_rows
     life_rows = lifecycle() if life_rows is None else life_rows
-    campaign.check_packet(record,CONFIG,BINDING)
+    campaign.check_packet(record,CONFIG,BINDING,numeric_arguments)
     for key,value in campaign.audit_lifecycle(life_rows,BINDING).items():
         campaign.required(record["metrics"],key,value)
     return campaign.audit_jobs(job_rows,life_rows,record["metrics"],BINDING)
@@ -210,24 +212,92 @@ class SyntheticSampleBatchCheckerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 campaign.archived(path)
 
+    def test_expression_mode_minimal_recipe_and_literal_contract_unchanged(self):
+        old,new=campaign.fixed_recipe(),campaign.fixed_recipe("expressions")
+        self.assertEqual(old,campaign.fixed_recipe("literals"));self.assertNotIn("numeric_arguments",old)
+        self.assertEqual(old["typed_command"],"sample_batch(out,source,1979,12,4);")
+        self.assertEqual(new,old|{"numeric_arguments":"expressions","typed_command":"sample_batch(out,source,2000-21,3*4,2+2);"})
+        self.assertEqual(campaign.native_schema(),"ogi-phylo-larch3-sample-batch-v1")
+        self.assertEqual(campaign.native_schema("expressions"),"ogi-phylo-larch3-sample-batch-expressions-v1")
+        self.assertEqual((len(campaign.JOB_COLUMNS),len(campaign.LIFECYCLE_COLUMNS)),(35,73))
+        self.assertEqual((new["children"],new["job_rows"],new["lifecycle_rows"],new["artifacts_per_child"]),(4,4,5,2))
+        self.assertEqual((new["new_pb_exports"],new["new_state_exports"],new["warmups"],new["preparation_children"]),(0,0,0,0))
+        self.assertEqual((new["timeout_seconds"],new["address_space_bytes"]),(300,256<<30))
+        for helper in (campaign.batch_command,campaign.native_schema,campaign.fixed_recipe):
+            with self.assertRaises(ValueError):helper("bad")
+
+    def test_expression_mode_same_reported_science_lifecycle_and_canonical_numbers(self):
+        self.assertEqual(audit_all(numeric_arguments="expressions"),audit_all())
+        record=packet("expressions")
+        self.assertEqual(record["metrics"]["batch_command"],"sample_batch(out,source,2000-21,3*4,2+2);")
+        self.assertEqual(tuple(record["metrics"]["sample_"+k] for k in ("seed","start","count","published")),("1979","12","4","4"))
+        self.assertEqual([j["id"] for j in jobs()],["12","13","14","15"])
+        self.assertEqual(tuple(audit_all(numeric_arguments="expressions")[0][k] for k in ("choice_groups","rng_draws")),(0,0))
+
+    def test_expression_wrong_mode_schema_missing_or_wrong_actual_command_rejected(self):
+        for requested,record in (("literals",packet("expressions")),("expressions",packet())):
+            with self.subTest(requested=requested),self.assertRaises(ValueError):audit_all(record,numeric_arguments=requested)
+        for key,value in (("schema",campaign.native_schema()),("numeric_arguments","literals"),("numeric_arguments","expression"),
+                ("batch_command",campaign.batch_command()),("batch_command","sample_batch(out,source,1979,3*4,2+2);"),
+                ("batch_command","sample_batch(out,source,2000-21,3*4,2+2)")):
+            record=packet("expressions");record["metrics"][key]=value
+            with self.subTest(key=key,value=value),self.assertRaises(ValueError):audit_all(record,numeric_arguments="expressions")
+        for key in ("schema","numeric_arguments","batch_command"):
+            record=packet("expressions");record["metrics"].pop(key)
+            with self.subTest(missing=key),self.assertRaises(ValueError):audit_all(record,numeric_arguments="expressions")
+
+    def test_expression_numeric_ids_source_work_and_lifecycle_corruptions(self):
+        for key in ("sample_seed","sample_start","sample_count","sample_published","source_nodes","source_mutations"):
+            record=packet("expressions");record["metrics"][key]=str(int(record["metrics"][key])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit_all(record,numeric_arguments="expressions")
+        for key in ("id","slot","generation","selected_nodes","selected_mutations","choice_groups","rng_draws","source_edges_examined","selection_signature"):
+            rows=jobs();rows[0][key]=str(int(rows[0][key])+1)
+            with self.subTest(job=key),self.assertRaises(ValueError):audit_all(job_rows=rows,numeric_arguments="expressions")
+        for index,key in ((0,"source_kind"),(2,"main_copies"),(3,"source_slot"),(3,"out_0_private_copies"),(4,"owned")):
+            rows=lifecycle();rows[index][key]=str(int(rows[index][key])+1)
+            with self.subTest(phase=index,key=key),self.assertRaises(ValueError):audit_all(life_rows=rows,numeric_arguments="expressions")
+
+    def test_expression_resource_replay_cleanup_and_disjoint_scope_checks_unchanged(self):
+        for key in ("workspace_owned_before_source_drop_bytes","workspace_owned_after_source_drop_bytes","workspace_reserved_bytes",
+                "workspace_peak_upper_bound_bytes","cumulative_graph_allocations","cumulative_graph_tracked_copy_bytes",
+                "sample_native_allocations","sample_native_tracked_copy_bytes","sample_reserved_bytes","one_direct_output_budget_peak_bytes"):
+            record=packet("expressions");record["metrics"][key]=str(int(record["metrics"][key])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit_all(record,numeric_arguments="expressions")
+        for key in ("consumed_replay_no_effect","source_genomes_preserved","zero_owned_after_cleanup"):
+            record=packet("expressions");record["metrics"][key]="bad"
+            with self.subTest(flag=key),self.assertRaises(ValueError):audit_all(record,numeric_arguments="expressions")
+        record=packet("expressions");record["metrics"]["resident_drop_source_seconds"]="0.002"
+        with self.assertRaises(ValueError):audit_all(record,numeric_arguments="expressions")
+
     def test_first_original_failed_child_preserved_before_validation_no_retry(self):
-        with tempfile.TemporaryDirectory() as temporary:
+      for numeric_arguments in campaign.NUMERIC_ARGUMENTS:
+        with self.subTest(numeric_arguments=numeric_arguments),tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary);output = root/"epoch.tsv";directory = root/"evidence"
             workload,runner,source = root/"workload",root/"runner",root/"source.pb"
             for path in (workload,runner,source):
                 path.write_bytes(b"synthetic fixture")
-            record = packet();record["returncode"] = 7;record["stderr"] = "preserved synthetic failure"
+            record = packet(numeric_arguments);record["returncode"] = 7;record["stderr"] = "preserved synthetic failure"
             argv = ["checker","--workload",str(workload),"--runner",str(runner),"--input",str(source),"--output",str(output),"--evidence-directory",str(directory)]
+            if numeric_arguments!="literals":argv += ["--numeric-arguments",numeric_arguments]
             with patch.object(sys,"argv",argv),patch.object(campaign,"archived",side_effect=lambda p:Path(p).resolve()),\
                     patch.object(campaign,"build_identity",return_value={}),patch.object(campaign,"source_identity",return_value={"commit":"synthetic","source_sha256":{}}),\
                     patch.object(campaign,"input_binding",return_value=BINDING|{"source":campaign.identity(source)}),patch.object(campaign,"run_command",return_value=record) as run:
                 self.assertEqual(campaign.main(),1)
                 self.assertEqual(run.call_count,1)
+                command=run.call_args.args[0]
+                self.assertEqual("--numeric-arguments" in command,numeric_arguments!="literals")
+                if numeric_arguments!="literals":self.assertEqual(command[-2:],["--numeric-arguments",numeric_arguments])
+                saved_manifest=Path(str(output)+".manifest.json").read_bytes()
+                self.assertEqual(campaign.main(),1);self.assertEqual(run.call_count,1) # Fresh paths required, no overwrite/retry.
+                self.assertEqual(Path(str(output)+".manifest.json").read_bytes(),saved_manifest)
             with gzip.open(str(output)+".runs.jsonl.gz","rt") as stream:
                 raw = [json.loads(line) for line in stream]
             self.assertEqual((len(raw),raw[0]["returncode"],raw[0]["stderr"]),(1,7,"preserved synthetic failure"))
             manifest = json.loads(Path(str(output)+".manifest.json").read_text())
             self.assertEqual((manifest["status"],manifest["raw_records"]),("failed",1))
+            self.assertEqual(manifest.get("numeric_arguments","literals"),numeric_arguments)
+            self.assertEqual(manifest["recipe"],campaign.fixed_recipe(numeric_arguments))
+            self.assertEqual(manifest["schema"],campaign.SCHEMA if numeric_arguments=="literals" else "ogi-phylo-larch3-sample-batch-expressions-measurement-v1")
             self.assertTrue(Path(str(output)+".failure.json").exists())
             self.assertFalse(output.exists())
 
