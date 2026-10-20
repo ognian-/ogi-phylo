@@ -5,7 +5,146 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [graph drop, quota recovery and checked name reuse](#thirty-sixth-campaign-graph-drop-quota-recovery-and-checked-name-reuse).
+Latest: [copied read-only workspace inventory](#thirty-seventh-campaign-copied-read-only-workspace-inventory).
+
+## Thirty-seventh campaign: copied read-only workspace inventory
+
+Implementation, local verification, the first two-child acquisition and its
+independent actual-packet audit pass on 2026-10-20. The final C syntax guard and
+refreshed verification pass, as do independent final documentation review and
+coordinated handoff. Acquisition
+binds application `0c126d5` (implementation `a767386`), ckit `e94cbf0`
+(controls `fff741f`) and libogi `f0d0d5d`. The separately verified final C
+checkpoint is `35afbf8` (original implementation `5289715`). Its C-only
+adjacent-increment exclusion fix cannot change the linked application or these
+acquired observations. Plans were reviewed/committed
+before implementation and source was frozen before acquisition. Core/MIR/
+foundation implementations and scientific kernels remain unchanged.
+See the [compact recipe, identities and observations](results/campaign37-summary.json).
+
+### Delivered and verified
+
+The [copied workspace inventory](README.md#copied-workspace-inventory) uses
+the existing typed ckit command path and a fixed copied observation of at most 16
+graphs plus one retained run. Graph rows contain names, checked handles/kinds
+and counts; the run identifies its phase and actual sampled source. One summary
+counts shared main ownership once, then genuine private-result and unique run
+ownership/reservations. Main-backed rows have no invented exclusive allocation.
+The const API stages the full snapshot before publication; checked arithmetic
+accepts exact UINT64_MAX. No pagination, cache or background work is added.
+
+Listing copies bounded metadata, not graph payloads. It performs no graph walk,
+admission, load/sample/search, inspection-counter increment, tracked graph copy,
+RNG/scientific mutation or borrowed-view retirement. Copied values survive
+drop/reuse while their old handles become stale. Tiny API/script controls cover
+empty/full 16+run, all kinds/five phases, stopped reads, independent accounting,
+payload/genomes/views, exactly-once error prefixes/replay and zero-owned teardown
+at chain/CDRA × P1/P4.
+
+Application Release passes **84/84** (125.43s):
+[Release](results/campaign37-release.log). Five focused resident tests pass
+Release and Debug ASan/UBSan/TSan **5/5 each**:
+[resident Release](results/campaign37-resident-release.log),
+[ASan](results/campaign37-asan.log), [UBSan](results/campaign37-ubsan.log),
+[TSan](results/campaign37-tsan.log). The checker has eleven synthetic groups,
+not eleven independent native biological controls. Ckit's unchanged nineteen
+acceptance groups plus MIR pass all five focused profiles (2/2 each).
+
+C checkpoint `35afbf8` passes five updated profiles (1/1 each) and a post-cost
+final Release check, implementing statement-form
+ordinary assignment with prior-value RHS binding, outer writes through child
+exit, inner-shadow isolation, normalized linear MIR and retained unrelated
+edit results. The narrow final guard rejects adjacent increment spelling while
+preserving valid spaced unary pluses. Final isolated one-job clean/private-edit
+observations are **8.557/1.202 s**, maximum child RSS **70,872/59,032 KiB**,
+compiling six/one translation units for the C-consumer build. Original pre-guard
+8.427/1.162 s rows
+remain historical. See [C5 results](../ckit-c/RESULTS.md) and
+[core controls](../ckit/RESULTS.md). Ckit's older cost rows remain historical;
+no fresh Campaign5 core-cost observation or timing improvement is claimed.
+
+### Frozen workflow, evidence and limits
+
+Exactly TWO full20B P4 children, chain/CDRA once each, completed the first epoch
+without failure or redraw. No real10k repeat, preparation child or warmup was
+acquired. Only the immediate compact C36 summary selects actual PB bytes and
+one existing read-only canonical state; no historical walk or copied baseline.
+Sample 1979/ID 12 and runtime roots 13/19/26/40 are frozen by those bytes. Root 40
+nests inside 13: unique coverage is 374/588,825 leaves (0.06352%), not summed across
+overlapping anchors. The source is a canonical tree; tiny tests supply DAG choices.
+
+Each child loads/samples once and runs **one wave × one trial × four roots**
+with seed 161803: **4 valid trials, 8 retained-search score queries, 4 publications,
+zero exhaustion and one five-occurrence result**. Publication assignment is
+additional work. Actual decisions are **zero accepted, one tie and three worse**
+per child; the tie is root 40/logical trajectory 15. All four proposals use one
+attempt each, eight RNG state draws per child. No biological improvement or
+global optimization follows.
+
+Nine checkpoints are empty, loaded, sampled, ready, exhausted, parent-dropped,
+finalized, retired and cleared. Each emits actual copied metadata plus before/
+after observations of **20 ownership/allocation/copy/load/inspection/scientific
+counters**. Complete source fields/genomes match the bound 793,713,046-byte state
+before/after search, BEFORE intentional parent drop. All source-bound sampling/
+verification helpers have already retired. The run borrows the independently
+owned sampled tree, so dropping the loaded parent does not invalidate it.
+
+Finish reuses the SAME source name/slot 0, changing generation 1/loaded kind to
+generation 2/merged-result kind. Its retained copied loaded row stays unchanged
+and its old handle is stale. Tree slot 1/generation 1 and run source binding stay
+stable. Reservation is 4 GiB initially, 9.625 GiB through ready/exhausted/drop/finish,
+6 GiB holding tree+result after retirement, then 4 GiB main LIMIT with zero owned
+bytes after clear. Main LIMIT is a reservation, not a leaked allocation.
+
+Native controls compare actual sample/working records and payloads/genomes,
+moves, scores/UA/RNG, publications and the independently owned final result
+against separate direct owners, before borrowed views expire. Large direct
+controls share scientific kernels: this is adapter/lifetime evidence, not an
+independent large biological oracle. Large data demonstrate ready/exhausted/
+finalized only; tiny controls cover active/failed phases.
+
+Only **eight compact TSVs, 12,153 bytes total**, are newly retained: objects,
+states, trials and jobs per child. There are ZERO new PB/state exports and no
+independently retained large output-byte claim. Each child has 12 graph rows,
+4 run rows, 9 state rows, 4 trials and 4 jobs. Actual trial/job bytes match across
+backings; copied scientific identities match after excluding allocator-specific
+private charges. Original packets are retained before validation.
+
+Independent non-author actual-packet audit passes: source/build/executable/
+compiler/input/state/raw/output and all eight artifact identities, actual
+row/accounting sums, lifecycle/generation changes, 20 unchanged before/after
+counters, private result allocation/copy survival, and every RNG/decision chain
+are checked. Complete scientific payload/genome preservation relies on reviewed
+native live comparisons, NOT independently retained PB/after-state decoding.
+Final independent documentation review passes.
+
+### Observations and ownership
+
+| Full20B backing, P4 | Command/API seconds | Paired process seconds | Paired peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| Chain | 18.392 | 46.395 | 3,317,248 |
+| CDRA | 19.319 | 49.621 | 3,234,652 |
+
+Nine typed inventory submissions plus replay total 2.685/2.854 ms chain/CDRA,
+including parsing/refinement/dispatch with null output—not isolated listing
+kernel latency. Command/API timings interleave direct controls and proofs.
+Paired wall/RSS includes separate direct sample/final owners, baseline reads,
+parsing and proof/TSV work. No scaling, allocator ranking or timing gate follows
+from these single observations or a different historical recipe.
+
+After retirement, unique live resident ownership is 804,050,076/1,120,870,872 bytes
+chain/CDRA against 6 GiB reservation. Conservative owner-peak upper bounds are
+2,226,874,819/2,919,406,281 bytes, not simultaneous measured peaks or paired RSS.
+Cumulative tracked resident copying is 356,976,794 bytes on both, counting main
+once and including the intentionally dropped original. Result allocation/copy
+counters survive retirement unchanged; teardown releases all charged graph,
+control and frontend budgets.
+
+Active-session retained VA is 16 KiB chain / 56 GiB + 16 KiB CDRA, not whole-process
+VA or RSS. The 256 GiB address-space cap and 12 GiB aggregate are evaluation settings,
+not production host requirements. Bounded snapshot value copying is real work;
+this is not a zero-copy/zero-CPU claim. Production/release qualification and
+unrelated algorithm work remain deferred.
 
 ## Thirty-sixth campaign: graph drop, quota recovery and checked name reuse
 

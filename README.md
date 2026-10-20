@@ -26,11 +26,15 @@ available. Its resident commands now sample owned trees and drive the existing
 bounded retained anchored-SPR/Fitch kernels. This is not arbitrary-DAG SPR,
 whole-tree optimization or a general scientific scripting language.
 
-Campaign36's two full20B controls now exercise explicit drop, reclaimed result
-quota and checked name/slot reuse without reloading. Implementation/tests,
-acquisition, independent packet/documentation reviews and coordinated handoff pass.
-See [current results](RESULTS.md#thirty-sixth-campaign-graph-drop-quota-recovery-and-checked-name-reuse)
-and the [compact evidence summary](results/campaign36-summary.json).
+Campaign37's two full20B controls exercise copied read-only workspace inventories
+around one load/sample/search/parent-drop/name-reuse workflow. Implementation,
+tests, first-epoch acquisition, independent packet audit and the final C syntax
+guard verification pass, as do independent final documentation review and
+coordinated handoff.
+Each P4 child completes 4 trials, 8 search queries and 4 publications, retaining only
+four compact TSVs and no new PB/state exports.
+See [current results](RESULTS.md#thirty-seventh-campaign-copied-read-only-workspace-inventory)
+and the [compact evidence summary](results/campaign37-summary.json).
 
 ## Larch3 resident workspace
 

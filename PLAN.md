@@ -2,8 +2,10 @@
 
 ## Current campaign: coordinated Campaign37
 
-Status (2026-10-20): planning copied read-only workspace inventory with ckit5/C5.
-Start clean at `4a35c48`; preserve kernels/defaults/historical evidence.
+Status (2026-10-20): copied inventory is implemented/verified with ckit5/C5.
+All84 Release tests/four resident profiles pass, as do two full20B P4 children
+and independent actual packet audit. Independent final documentation review and
+coordinated handoff pass. Started clean at `4a35c48`; kernels/defaults/history remain controls.
 The [shared plan](../ckit/PLAN.md#fifth-coordinated-campaign-copied-inventories-and-ordered-value-updates)
 owns completion. Independently review/commit this scope before implementation.
 
@@ -14,24 +16,24 @@ objects;
 objects();
 ```
 
-- [ ] Add const `list_objects(workspace_snapshot&,error&)`, staged before output.
+- [x] Add const `list_objects(workspace_snapshot&,error&)`, staged before output.
       Fixed16 copied graph rows/one optional run need no caller buffer, capacity
       argument, pagination or cache. Copy names, handles/kinds, graph counts/
       load number and retained run name/handle/phase/source, in physical-slot order.
-- [ ] Summary counts shared main current/LIMIT once, private-result current/
+- [x] Summary counts shared main current/LIMIT once, private-result current/
       quota and unique run current/remaining reservation, total actual/reserved,
       aggregate cap and existing load/inspection counters. Main-backed rows have
       no invented exclusive-byte attribution; private rows identify true budgets.
       Checked arithmetic accepts exact UINT64_MAX, not sentinel rejection.
-- [ ] No admission, graph allocation/load/sample/search, inspection increment,
+- [x] No admission, graph allocation/load/sample/search, inspection increment,
       tracked graph-copy/RNG/scientific mutation, source traversal or view expiry.
       Snapshot value copying is bounded work. Preserve output on actual checked
       arithmetic/invariant failure; do not add debug mutation APIs to force it.
-- [ ] Use the existing effect-free typed ckit command path, thirteenth mask8191
+- [x] Use the existing effect-free typed ckit command path, thirteenth mask8191
       and unchanged fixed facts. Commit one observation before output; stop at
       first row/flush failure and retain sticky prefix. Consumed replay after
       workspace changes emits no fresh output or later effects; NeedInput stays pure.
-- [ ] Independent tiny API/script controls cover both backings/P1/P4, empty/full
+- [x] Independent tiny API/script controls cover both backings/P1/P4, empty/full
       slots plus run, all five phases/kinds, independent accounting and exact
       payload/genome/view/counter preservation, stopped reads, retained copied
       names/values after drop/reuse, stale handles and zero-owned teardown.
@@ -45,28 +47,39 @@ Sample1979/ID12, roots13/19/26/40, one wave/one trial/seed161803:4 valid trials,
 8 retained-search queries/4 publications/one five-occurrence result per child.
 Require zero exhaustion for those counts, not improvement or a timing win.
 
-- [ ] Observe copied inventories through load/sample/ready/exhausted/parent-drop/
+- [x] Observe copied inventories through load/sample/ready/exhausted/parent-drop/
       finalized/retired states. Tiny controls cover active/failed phases; do not
       imply the one-wave large run does. Compare actual live direct science,
       payloads/genomes and source field stream before/after search BEFORE drop.
-- [ ] Intentionally drop loaded `source`; run borrows independent `tree`.
+- [x] Intentionally drop loaded `source`; run borrows independent `tree`.
       Retire source-bound sampling/verification helpers and consume every old
       source observation before drop; never dereference its old pointer afterward.
       Finish into the SAME `source` name/slot with fresh generation and merged
       kind, retire, and preserve sampled tree/result. Retained old snapshot is
       unchanged as copied values; old handle is stale. Check actual counters,
       allocations, accounting and views around each read-only observation.
-- [ ] Retain only FOUR compact TSVs per child (`objects`, `states`, `trials`,
+- [x] Retain only FOUR compact TSVs per child (`objects`, `states`, `trials`,
       `jobs`), ZERO new PB/state exports, plus
       raw/manifest/metrics and small tracked summary. All bulk is outside Git in
       `../ogi-phylo-results`. Live direct controls share kernels; no independently
       retained large output-byte, global optimization or allocator-ranking claim.
-- [ ] Root owns native admission/max4compiler jobs, no concurrent builds/tests
+- [x] Root owns native admission/max4compiler jobs, no concurrent builds/tests
       in one tree, exclusive drained full20B observations. Run relevant Release/
       Debug/sanitizers and actual changed-C compiler costs, not repeated historical
       quota science. Preserve failures/fresh epochs. Finish independent code/
       evidence/docs reviews, scoped commits, clean worktrees and drained workers.
       Recommend but do not start another campaign; production stays deferred.
+
+### Recommended next frontier, not started
+
+Expose explicit `save(NAME,"PATH")` through the same typed command path and
+existing bounded exclusive native writer. No overwriting/stdout/REPL targets;
+keep graph ownership/science unchanged and test consumed replay/output errors.
+A writer failure may leave a NEW partial file even though that command failed:
+state this separately from the committed prefix, with no implicit retry/rollback
+or atomic/durable/archival promise. Preserve existing projected wire limitations.
+Coordinate with the C signed-arithmetic slice; review future scope first.
+No new campaign has started.
 
 <a id="current-campaign-coordinated-campaign36"></a>
 

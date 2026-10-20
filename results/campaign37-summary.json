@@ -1,0 +1,338 @@
+{
+  "campaign": 37,
+  "date": "2026-10-20",
+  "status": "complete: implementation/verification/acquisition/independent packet/documentation reviews and coordinated handoff pass",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "epoch": "campaign37-resident-workspace-inventory-attempt1.tsv",
+  "scope": "Copied read-only workspace metadata/accounting around one retained scientific workflow; paired adapter/lifetime controls, not global optimization",
+  "recipe": {
+    "address_space_bytes": 274877906944,
+    "aggregate_bytes": 12884901888,
+    "artifacts_per_child": 4,
+    "children": 2,
+    "frontend_bytes": 16777216,
+    "graph_rows": 12,
+    "main_bytes": 4294967296,
+    "new_pb_exports": 0,
+    "new_state_exports": 0,
+    "occurrences_per_result": 5,
+    "output_bytes": 2147483648,
+    "preparation_children": 0,
+    "publication_stride": 1,
+    "publications": 4,
+    "roots": [
+      13,
+      19,
+      26,
+      40
+    ],
+    "run_rows": 4,
+    "runs": 1,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "search_queries": 8,
+    "search_seed": 161803,
+    "snapshot_checkpoints": 9,
+    "timeout_seconds": 1200,
+    "trials_per_wave": 1,
+    "valid_trials": 4,
+    "warmups": 0,
+    "waves_per_run": 1,
+    "width": 4,
+    "configurations": [
+      [
+        "full20b",
+        "chain",
+        4
+      ],
+      [
+        "full20b",
+        "cdra",
+        4
+      ]
+    ],
+    "read_only_counters_per_checkpoint": 20,
+    "checkpoints": [
+      "empty",
+      "loaded",
+      "sampled",
+      "ready",
+      "exhausted",
+      "parent-dropped",
+      "finalized",
+      "retired",
+      "cleared"
+    ]
+  },
+  "immediate_c36_summary": {
+    "path": "results/campaign36-summary.json",
+    "bytes": 8434,
+    "sha256": "e2ae84d0a9d013920db6103f8678c9bb9831772b646850cd8e49c3571310fb1c"
+  },
+  "input": {
+    "path": "build/workloads/campaign4/20b.native.pb",
+    "bytes": 56181107,
+    "sha256": "fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925",
+    "nodes": 772581,
+    "edges": 772580,
+    "leaves": 588825,
+    "roots": [
+      13,
+      19,
+      26,
+      40
+    ],
+    "root_leaf_counts": [
+      211,
+      68,
+      95,
+      204
+    ],
+    "unique_covered_leaves": 374,
+    "nested_root": "40 inside 13",
+    "read_only_state": {
+      "path": "campaign34-resident-science-attempt2/full20b-chain-workers-4.source-before.state",
+      "bytes": 793713046,
+      "sha256": "72a1bcd30ce4ecba98a8a5d36aec61e79ab88d633cb11fe4c85baf8bc0a9362c"
+    }
+  },
+  "source_commits": {
+    "ogi_phylo": "0c126d502e71efe6f1e8e91d8aa29e117e1bcfba",
+    "ogi_phylo_implementation": "a767386dcf810c4d241e0740e747ccbac6a77f2a",
+    "ckit": "e94cbf09591dcd2a51860928ff4dd894f340790a",
+    "ckit_core_controls": "fff741f46011a38a1073b17bb5b48fa5def557a0",
+    "libogi": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",
+    "ckit_c_separately_verified": "35afbf826cda4596fae2567a5b40fe4c1789c212",
+    "ckit_c_original_implementation": "5289715916f3167743ba30a2b4de0524f8958a08"
+  },
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); complete maps retained only in external manifest",
+  "source_maps": {
+    "ckit": {
+      "files": 7,
+      "sha256": "957409c70665fde6fcbf329e11726a0b3e58b97f27aae5a103800567c79c898c"
+    },
+    "libogi": {
+      "files": 416,
+      "sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"
+    },
+    "ogi_phylo": {
+      "files": 234,
+      "sha256": "da0d08b0296363a323d86a514ecb9e9895aec81cf3b0525c7906e98f99783e6f"
+    }
+  },
+  "build": {
+    "directory": "build-campaign37",
+    "configuration": "Release, Ninja, C++26, strict no hosted C++ standard library",
+    "compiler_version": "g++-trunk (GCC) 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "6b19e6010b34f56a8a08ba9a393b93972383d4ce9c7afe919ed78c27ebc03429",
+    "compile_commands_sha256": "6a3eee118e5ee315cb8363f8e0a5e2906fa6a604f3af016bb4114a973fb66f78",
+    "workload": {
+      "name": "ogi_phylo_larch3_workspace_inventory",
+      "bytes": 1365552,
+      "sha256": "a80223e793c7ff8a8a1626844b73c3e9b834ddbd6a0c98e962c0b108850a86c7"
+    },
+    "runner": {
+      "name": "ogi_phylo_measure",
+      "bytes": 15768,
+      "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"
+    }
+  },
+  "verification": {
+    "application_release": {
+      "passed": 84,
+      "total": 84,
+      "seconds": 125.43,
+      "log": "results/campaign37-release.log"
+    },
+    "resident_profiles": {
+      "tests_per_profile": 5,
+      "profiles": [
+        "Release",
+        "Debug ASan",
+        "Debug UBSan",
+        "Debug TSan"
+      ],
+      "result": "5/5 each"
+    },
+    "host_checker": {
+      "synthetic_groups": 11,
+      "scope": "transcript/provenance regressions, not independent native biology oracles"
+    },
+    "ckit_controls": {
+      "profiles": 5,
+      "tests_per_profile": 2,
+      "result": "2/2 each; nineteen acceptance groups plus MIR unchanged"
+    },
+    "ckit_c": {
+      "profiles": 5,
+      "tests_per_profile": 1,
+      "result": "Final checkpoint35afbf8:1/1 in five updated profiles and post-cost final Release pass",
+      "syntax_guard": "Reject adjacent ++ spelling while preserving valid spaced unary pluses; C-only change leaves scientific acquisition unchanged"
+    },
+    "changed_c_build_cost": {
+      "clean_seconds": 8.557484138,
+      "clean_maximum_child_rss_kib": 70872,
+      "clean_c_translation_units": 6,
+      "private_edit_seconds": 1.201841206,
+      "private_edit_maximum_child_rss_kib": 59032,
+      "private_edit_c_translation_units": 1,
+      "scope": "Final checkpoint35afbf8; one-job isolated warm-filesystem observation, configuration excluded, source restored; pre-guard5289715 costs retained separately",
+      "clean_log": "../ckit-c/results/campaign5-final-clean-build.log",
+      "private_edit_log": "../ckit-c/results/campaign5-final-private-edit-build.log"
+    },
+    "ckit_build_cost": "No fresh Campaign5 core cost acquisition; previous rows remain historical"
+  },
+  "reservation_gib": {
+    "empty_loaded_sampled": 4,
+    "ready_exhausted_parent_dropped": 9.625,
+    "finalized": 9.625,
+    "retired_holding_tree_and_result": 6,
+    "cleared_main_limit_only": 4
+  },
+  "graph_identities": {
+    "old_loaded_source": {
+      "name": "source",
+      "slot": 0,
+      "generation": 1,
+      "kind": "loaded_dag"
+    },
+    "sampled_tree": {
+      "name": "tree",
+      "slot": 1,
+      "generation": 1,
+      "kind": "sampled_tree"
+    },
+    "replacement_same_source_name": {
+      "name": "source",
+      "slot": 0,
+      "generation": 2,
+      "kind": "merged_result"
+    },
+    "run": {
+      "name": "search",
+      "generation": 1,
+      "source_slot": 1,
+      "source_generation": 1
+    }
+  },
+  "per_child_science": {
+    "loads": 1,
+    "valid_trials": 4,
+    "retained_search_score_queries": 8,
+    "publications": 4,
+    "occurrences": 5,
+    "accepted": 0,
+    "ties": 1,
+    "worse": 3,
+    "exhausted": 0,
+    "tie": "root40/logical trajectory15",
+    "rng_state_draws": 8,
+    "final_nodes": 772581,
+    "final_edges": 772580,
+    "final_mutations": 1010591,
+    "large_run_phases": [
+      "ready",
+      "exhausted",
+      "finalized"
+    ]
+  },
+  "observations": [
+    {
+      "storage": "chain",
+      "workers": 4,
+      "command_api_attribution_seconds": 18.391838299,
+      "nine_objects_commands_seconds": 0.002684909,
+      "paired_process_seconds": 46.395401046,
+      "paired_peak_rss_kib": 3317248,
+      "load_seconds": 2.290396913,
+      "sample_seconds": 3.518609351,
+      "begin_seconds": 6.650863413,
+      "advance_seconds": 0.064333951,
+      "drop_seconds": 0.041351558,
+      "finish_seconds": 5.756040309,
+      "retire_seconds": 0.067557895,
+      "direct_controls_seconds": 16.01146856,
+      "proof_and_tsv_seconds": 11.848956289,
+      "workspace_owned_live_bytes": 804050076,
+      "workspace_reserved_bytes": 6442450944,
+      "workspace_peak_upper_bound_bytes": 2226874819,
+      "main_budget_peak_bytes": 917931972,
+      "frontend_memory_budget_peak_bytes": 192,
+      "owned_tracked_copy_bytes": 356976794,
+      "owned_allocations": 23260,
+      "active_session_retained_virtual_bytes": 16384
+    },
+    {
+      "storage": "cdra",
+      "workers": 4,
+      "command_api_attribution_seconds": 19.319331063,
+      "nine_objects_commands_seconds": 0.002854065,
+      "paired_process_seconds": 49.620640889,
+      "paired_peak_rss_kib": 3234652,
+      "load_seconds": 2.397196671,
+      "sample_seconds": 3.640978058,
+      "begin_seconds": 7.389353365,
+      "advance_seconds": 0.062550274,
+      "drop_seconds": 0.044561464,
+      "finish_seconds": 5.71795851,
+      "retire_seconds": 0.063878656,
+      "direct_controls_seconds": 16.507523833,
+      "proof_and_tsv_seconds": 13.647010691,
+      "workspace_owned_live_bytes": 1120870872,
+      "workspace_reserved_bytes": 6442450944,
+      "workspace_peak_upper_bound_bytes": 2919406281,
+      "main_budget_peak_bytes": 1254474448,
+      "frontend_memory_budget_peak_bytes": 192,
+      "owned_tracked_copy_bytes": 356976794,
+      "owned_allocations": 23276,
+      "active_session_retained_virtual_bytes": 60129558528
+    }
+  ],
+  "evidence": {
+    "native_children": 2,
+    "failed_children": 0,
+    "artifacts": 8,
+    "artifact_bytes": 12153,
+    "new_pb_exports": 0,
+    "new_state_exports": 0,
+    "object_rows_per_child": {
+      "graphs": 12,
+      "runs": 4
+    },
+    "state_rows_per_child": 9,
+    "read_only_counters_per_state": 20,
+    "trial_rows_per_child": 4,
+    "job_rows_per_child": 4,
+    "scientific_transcript_sha256": {
+      "trials": "f665f7a1d82d0b82f10b4500cb4b854991d9d4f71ed27a2030b6fabc803c9438",
+      "jobs": "bb199334e540bfc61e9322e0e4eb085f657773a7ccb21d3be6442d839f509297"
+    },
+    "output": {
+      "path": "campaign37-resident-workspace-inventory-attempt1.tsv",
+      "bytes": 1069,
+      "sha256": "804d79dd4c5c6f61a38c8835aade472b4a94ca686482e3ba933006f2464aa26a"
+    },
+    "raw": {
+      "path": "campaign37-resident-workspace-inventory-attempt1.tsv.runs.jsonl.gz",
+      "bytes": 2051,
+      "sha256": "e6e8bcaa2f90a92ad9e28fc204e3606054ab833eff1a2c6b4d7c35ad60a43226"
+    },
+    "packet_review": "pass",
+    "documentation_review": "pass"
+  },
+  "limits": [
+    "Full20B input is a canonical tree; frozen roots cover 374/588825 unique leaves; tiny controls supply DAG-choice/independent algorithm coverage",
+    "Zero accepted moves, one tie and three worse proposals per child; one independent five-occurrence result, not global optimization",
+    "Large snapshots cover ready/exhausted/finalized, not active/failed; tiny controls cover all five phases and both backings/P1/P4",
+    "Source field/genome stream is checked before/after search BEFORE intentional source drop; source-bound helpers are retired before dropping that parent",
+    "Large live direct controls share scientific kernels; exact payload/genome comparison is live, with ZERO new PB/state exports and no independently retained large output-byte claim",
+    "Snapshot copies bounded metadata; no zero-CPU or zero-value-copy claim; actual 20-counter before/after rows and live borrowed views remain unchanged",
+    "Command/API attribution interleaves controls/proofs and is not isolated product latency; paired RSS includes independent direct owners, parsing, baseline reads and proof",
+    "Cumulative copying/allocations include the dropped original source; main ownership counted once and conservative owner-peak sums are not RSS",
+    "Main/private/run limits, actual allocations, retained session VA and paired RSS differ; 256 GiB AS cap / 12 GiB aggregate are evaluation settings, not production host requirements",
+    "The 192-byte frontend memory_budget peak is not the complete ckit parse arena or process memory",
+    "Independent actual-packet/documentation audits and final C syntax-guard verification pass; no allocator winner, timing win or production qualification claim"
+  ]
+}
+
