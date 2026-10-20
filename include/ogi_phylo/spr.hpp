@@ -65,7 +65,15 @@ struct spr_metrics {
 };
 struct spr_impl;
 class sampled_tree_view;
+class anchor_handle;
 class working_tree;
+
+// Copied provenance, not a merge capability. All IDs refer to the frozen
+// source graph's runtime tables; the interval excludes the synthetic UA.
+struct spr_anchor_provenance {
+  uint64_t generation{}, source_node{spr_no_id}, source_parent{spr_no_id}, source_edge{spr_no_id};
+  uint64_t preorder_begin{}, preorder_end{};
+};
 
 // A copyable capability for one live owner's single outstanding trial. Copies
 // do not own or resolve it. The owner must outlive every use; no destructor
@@ -110,6 +118,15 @@ class working_tree {
   // an explicit boundary must equal it and cannot reseed borrowed genomes.
   // As with other view consumers, source mutation/reallocation is forbidden.
   bool initialize(const sampled_tree_view&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
+  // Borrow one complete clade from an already validated immutable atlas. Local
+  // IDs are 0 for a payload-free synthetic UA and 1..K in source DFS order;
+  // edge i-1 ends at local node i. The UA borrows the source attachment parent's
+  // exact genome, including a nonreference or empty boundary. Null caller
+  // boundary inherits it; an explicit boundary must compare equal, not reseed.
+  // Only clade-sized topology/inventories are allocated, with no genome/text
+  // copies or source-sized scratch. Atlas, handle and atlas budget may die
+  // after this call; frozen source graph and its budget must outlive the owner.
+  bool initialize(const anchor_handle&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
   bool usable() const noexcept;
   // Frozen source is exposed only for a usable owner. The memory pointer is
   // latched when owner allocation begins (including a failed allocation), not
@@ -117,6 +134,12 @@ class working_tree {
   // or permits source mutation while working records borrow it.
   const graph* source() const noexcept;
   memory_budget* memory() const noexcept;
+  // Authoritative frozen UA context, independent of resettable metrics and of
+  // the original caller's seed owner. Null only when this owner is unusable.
+  root_genome_boundary boundary() const noexcept;
+  // Private copied attachment/interval identity, or null for ordinary/view
+  // owners and unusable owners. It never grants add_anchored authority.
+  const spr_anchor_provenance* anchor_provenance() const noexcept;
   uint64_t root() const noexcept;
   uint64_t tree_root() const noexcept;
   uint64_t node_slots() const noexcept;

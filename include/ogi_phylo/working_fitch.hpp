@@ -35,7 +35,7 @@ struct working_fitch_metrics {
 // Borrow a usable private topology and its frozen source for this call. The
 // scratch budget must differ from BOTH input owners; input records, metrics and
 // budgets are unchanged, even on failure. Scratch is fully released on return.
-// The inherited source UA is fixed (including explicit nonreference boundaries),
+// The owner's latched UA is fixed (including an anchored source-parent boundary),
 // and UA outgoing changes contribute to both score and ua_score. The UA
 // component uses existing Fitch's subtree-optimum-mask tie policy, not the least
 // boundary changes among every globally tied assignment. Leaf genomes and

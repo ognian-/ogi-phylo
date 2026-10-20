@@ -79,7 +79,7 @@ def immediate_binding(path):
     return result
 
 
-def parse_sparse_tree(path):
+def parse_sparse_tree(path, root_state=None):
     """Bounded sparse native reader: no N by reference-length genome matrix."""
     from test_sampling_campaign import fields
     nodes, edges, ref_id, reference = {}, [], b"", b""
@@ -113,7 +113,10 @@ def parse_sparse_tree(path):
     roots = [node for node in nodes if not incoming[node]]
     if len(roots) != 1 or any(len(incoming[node]) != 1 for node in nodes if node != roots[0]):
         raise ValueError("proof topology is not singly rooted")
-    root = roots[0]; order = [root]; genomes = {root: {}}
+    initial = dict(root_state or {})
+    if any(not 1 <= p <= len(refs) or not 0 <= b <= 3 or b == refs[p - 1] for p, b in initial.items()):
+        raise ValueError("invalid explicit sparse proof root boundary")
+    root = roots[0]; order = [root]; genomes = {root: initial}
     for node in order:
         for edge in outgoing[node]:
             child = edge[4]
@@ -185,9 +188,9 @@ def tiny_sankoff(path, score=None, ua_score=None, candidate=None):
             "nodes": len(tree["nodes"]), "sites": len(tree["refs"]), "internal_variables": len(inner)}
 
 
-def check_fitch_output(source_path, candidate_path, score, ua_score):
+def check_fitch_output(source_path, candidate_path, score, ua_score, root_state=None):
     """Actual sparse payload/leaf/topology checks, not a real10k optimum oracle."""
-    source, candidate = parse_sparse_tree(source_path), parse_sparse_tree(candidate_path)
+    source, candidate = parse_sparse_tree(source_path, root_state), parse_sparse_tree(candidate_path, root_state)
     for key in ("nodes", "reference", "reference_id", "root", "order"):
         if source[key] != candidate[key]:
             raise ValueError("Fitch output changed topology/sample/reference identity")

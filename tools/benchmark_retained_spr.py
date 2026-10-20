@@ -106,8 +106,8 @@ def journal_text(rows):
     return stream.getvalue()
 
 
-def initial_state(path):
-    tree = parse_sparse_tree(path)
+def initial_state(path, root_state=None):
+    tree = parse_sparse_tree(path, root_state)
     ids = sorted(tree["nodes"])
     if ids != list(range(len(ids))) or tree["root"] != 0:
         raise ValueError("initial proof must retain dense BFS working IDs")
@@ -268,8 +268,8 @@ def tiny_score(state):
     return total, ua, chosen
 
 
-def check_final_working(state, path):
-    actual = parse_sparse_tree(path); original = state["tree"]
+def check_final_working(state, path, root_state=None):
+    actual = parse_sparse_tree(path, root_state); original = state["tree"]
     if (actual["reference"], actual["reference_id"], actual["root"]) != (original["reference"], original["reference_id"], original["root"]):
         raise ValueError("chosen working reference/root changed")
     if actual["nodes"] != {node: state["nodes"][node] for node in state["active"]}:
@@ -294,8 +294,8 @@ def check_final_working(state, path):
             raise ValueError("chosen working mutations differ from canonical endpoint changes")
 
 
-def replay(initial, rows, values, logical, recipe, tiny=False):
-    state = initial_state(initial); prefix = f"sample_{logical}_"
+def replay(initial, rows, values, logical, recipe, tiny=False, root_state=None):
+    state = initial_state(initial, root_state); prefix = f"sample_{logical}_"
     if len(rows) != recipe["trials"]:
         raise ValueError("retained trial journal omits or adds a prescribed valid trial")
     rng = keyed_seed(recipe["spr_seed"], logical)

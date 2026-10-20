@@ -332,7 +332,7 @@ before implementation; preserve earlier results/binaries and production deferral
    1000 attempts/trial, tile16, no unscored warm moves. Proof exports only after
    timer/resource capture: per job initial/working/assigned native, anchor map and
    sparse boundary seed, plus merged native and trial TSV (22 per proof child,
-   352 total). No exports during timing, speed gate/redraw/host qualification,
+   352 proof exports, plus one generated tiny input). No exports during timing, speed gate/redraw/host qualification,
    P1 scaling claim or historical benchmark reacquisition.
 6. Bind immediate completed C20 manifest actual TREE inputs (not C29 merged DAG):
    real10k `campaign14/proof-10k/chain-shared-workers-1.fitch-0.pb`, full20B

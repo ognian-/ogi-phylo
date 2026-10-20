@@ -11,9 +11,9 @@ bool preflight(const working_fitch_job& j,error& err) noexcept {
   if (!j.input||reinterpret_cast<uintptr_t>(j.input)%alignof(working_tree)||!j.memory||
       reinterpret_cast<uintptr_t>(j.memory)%alignof(memory_budget)||
       j.options.memory!=j.memory||!j.algorithm.tile_sites||
-      (j.mode!=working_fitch_mode::direct&&j.mode!=working_fitch_mode::snapshot)||
+      (j.mode!=working_fitch_mode::direct&&j.mode!=working_fitch_mode::snapshot&&j.mode!=working_fitch_mode::compact_snapshot)||
       (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
-      (j.mode==working_fitch_mode::snapshot&&j.leaf_access!=working_fitch_leaf_access::point)||
+      (j.mode!=working_fitch_mode::direct&&j.leaf_access!=working_fitch_leaf_access::point)||
       (j.mode==working_fitch_mode::direct?(j.projection||j.output):
         (!j.projection||!j.output||reinterpret_cast<uintptr_t>(j.projection)%alignof(graph)||
           reinterpret_cast<uintptr_t>(j.output)%alignof(graph))))
@@ -62,9 +62,10 @@ bool run_working_fitch(working_fitch_job& job) noexcept {
       job.score_ns=clock_ns()-stage;job.score=job.direct.score;job.ua_score=job.direct.ua_score;return scored;
     }
     auto projection_options=options;projection_options.memory=&working_memory;
-    const auto& source=*input->source();
-    projection_options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
-    auto stage=clock_ns();const bool emitted=input->snapshot(*projection,projection_options,job.problem);
+    projection_options.root_boundary=input->boundary();
+    auto stage=clock_ns();const bool emitted=mode==working_fitch_mode::compact_snapshot
+      ?snapshot_working_tree_compact(*input,*projection,projection_options,job.compact,job.problem)
+      :input->snapshot(*projection,projection_options,job.problem);
     job.snapshot_ns=clock_ns()-stage;if(!emitted)return false;
     stage=clock_ns();const bool verified=input->verify_snapshot(*projection,job.problem)&&
       validate_semantics(*projection,projection_options,job.problem);

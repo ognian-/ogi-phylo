@@ -73,8 +73,11 @@ struct workspace {
       order.reserve(size_t(nodes), err);
     if (!observe(err) || !prepared) return false;
     const auto& ua = tree.node_at(root);
+    const auto boundary=tree.boundary();
+    const bool anchored=tree.anchor_provenance()!=nullptr;
     if (!ua.active || ua.kind != node_kind::ua || ua.parent_edge != spr_no_id || ua.child_count != 1 ||
-        ua.source_node != source.root)
+        ua.source_node != (anchored?spr_no_id:source.root) || boundary.storage!=&source.genome_storage ||
+        boundary.genome.id!=ua.genome.id || boundary.genome.count!=ua.genome.count)
       return fail(err, errc::invalid_graph, root, "working Fitch requires one inherited fixed UA edge");
     dense[size_t(root)] = 1;
     if (!order.push(root, err)) return false; // Capacity was reserved above.
@@ -91,7 +94,7 @@ struct workspace {
         const auto& original = source.nodes[node.source_node];
         if (node.genome.id != original.genome.id || node.genome.count != original.genome.count || node.kind != original.kind)
           return fail(err, errc::invalid_graph, id, "working Fitch original node state changed");
-      } else if (node.kind != node_kind::inner) {
+      } else if (node.kind != node_kind::inner && !(id==root&&anchored&&node.kind==node_kind::ua)) {
         return fail(err, errc::invalid_graph, id, "working Fitch synthetic node is not internal");
       }
       if (!increase(metrics.nodes, 1, err) ||

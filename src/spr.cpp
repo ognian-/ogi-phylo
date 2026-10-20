@@ -1,5 +1,6 @@
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi_phylo/anchored.hpp>
 #include "genome_transfer.hpp"
 #include "graph_internal.hpp"
 
@@ -170,6 +171,9 @@ struct spr_impl {
   append_table<spr_edge> edges{};
   buffer<uint64_t> active_ids{}, active_positions{};
   uint64_t root{}, live_nodes{}, live_edges{};
+  root_genome_boundary frozen_boundary{};
+  spr_anchor_provenance anchor{};
+  bool anchored{};
   bool okay{};
   // One local SPR removes at most four old edges. Each unlink can change its
   // two neighbours; each of the two old parents receiving new edges can also
@@ -187,6 +191,7 @@ struct spr_impl {
   bool trial_pending{};
   spr_impl(const graph& source, const load_options& requested)
       : base{source}, options{requested}, active_ids{*requested.memory}, active_positions{*requested.memory}, root{source.root} {
+    frozen_boundary = {&source.genome_storage, source.nodes[source.root].genome};
     // Initialization validates the caller seed once. Later snapshots borrow
     // only the frozen base, never that external boundary context.
     options.root_boundary = requested.root_boundary.storage
@@ -438,6 +443,102 @@ bool working_tree::initialize(const sampled_tree_view& view, const load_options&
   return true;
 }
 
+bool working_tree::initialize(const anchor_handle& handle, const load_options& options, error& err,
+                              const spr_capacity_plan& plan) noexcept {
+  const auto* atlas = handle.source();
+  if (impl_ || !options.memory || !options.workers || options.workers > 256 ||
+      (options.storage != storage_backend::chain && options.storage != storage_backend::cdra) ||
+      (options.genomes != genome_mode::copied && options.genomes != genome_mode::shared) ||
+      !atlas || !atlas->source() || !atlas->source()->finalized ||
+      options.memory == atlas->memory() || options.memory == atlas->source()->memory)
+    return fail(err, errc::invalid_graph, 0, "SPR needs a fresh private owner and frozen complete-clade anchor");
+  if (!atlas->validate_anchor(handle, err)) return false;
+  const auto& base = *atlas->source();
+  const auto begin = handle.preorder_begin(), end = handle.preorder_end();
+  if (begin >= end || end > base.nodes.size() || handle.source_parent() >= base.nodes.size() ||
+      handle.source_edge() >= base.edges.size())
+    return fail(err, errc::invalid_graph, 0, "SPR anchor interval or attachment changed");
+  const auto count = end - begin;
+  uint64_t nodes{}, index_capacity{};
+  if (!checked_add(count, 1, nodes) ||
+      !checked_add(nodes, plan.additional_node_slots, index_capacity) ||
+      index_capacity > uint64_t(__INT64_MAX__) || index_capacity > __SIZE_MAX__/(2*sizeof(uint64_t)))
+    return fail(err, errc::overflow, 0, "SPR planned anchored index capacity overflow");
+  if (nodes > options.max_nodes || count > options.max_edges)
+    return fail(err, errc::resource_limit, 0, "SPR anchored clade exceeds graph limits");
+  const root_genome_boundary inherited{&base.genome_storage, base.nodes[handle.source_parent()].genome};
+  if (!options.root_boundary.storage) {
+    if (options.root_boundary.genome.id || options.root_boundary.genome.count)
+      return fail(err, errc::invalid_graph, 0, "root boundary handle needs its owning store");
+  } else {
+    int order{};
+    if (!options.root_boundary.storage->compare(options.root_boundary.genome, *inherited.storage,
+                                                inherited.genome, order, err)) return false;
+    if (order) return fail(err, errc::invalid_graph, 0, "SPR boundary cannot reseed a borrowed anchored clade");
+  }
+  // The atlas has already validated the full frozen source, including unique
+  // explicit leaf names. Check only this concrete interval/attachment. Parent
+  // ranks map directly into local IDs; no whole-source map or genome scan is
+  // required. Frozen-source mutation is forbidden, as for sampled views.
+  for (uint64_t rank = begin; rank < end; ++rank) {
+    const auto id = atlas->preorder_node(rank);
+    if (id >= base.nodes.size() || atlas->preorder_rank(id) != rank)
+      return fail(err, errc::invalid_graph, rank, "SPR anchored preorder identity changed");
+    const auto& node = base.nodes[id];
+    if (node.incoming_count != 1 || node.incoming_begin >= base.incoming.size() ||
+        (node.kind == node_kind::leaf ? node.outgoing_count != 0 :
+          node.kind != node_kind::inner || node.outgoing_count < 2))
+      return fail(err, errc::invalid_graph, id, "SPR anchored source degree changed");
+    const auto edge_id = base.incoming[node.incoming_begin];
+    if (edge_id >= base.edges.size())
+      return fail(err, errc::invalid_graph, id, "SPR anchored incoming edge is out of range");
+    const auto& edge = base.edges[edge_id];
+    if (edge.child != id || edge.parent >= base.nodes.size() || !finite(edge.weight))
+      return fail(err, errc::invalid_graph, edge_id, "SPR anchored incoming endpoint or weight changed");
+    if (rank == begin) {
+      if (id != handle.source_node() || edge_id != handle.source_edge() || edge.parent != handle.source_parent())
+        return fail(err, errc::invalid_graph, id, "SPR anchored attachment changed");
+    } else {
+      const auto parent_rank = atlas->preorder_rank(edge.parent);
+      if (parent_rank < begin || parent_rank >= rank)
+        return fail(err, errc::invalid_graph, id, "SPR anchored parent is outside its preceding interval");
+    }
+  }
+  memory_ = options.memory;
+  auto* allocation = memory_->allocate(sizeof(spr_impl), err);
+  if (!allocation) return false;
+  impl_ = ::new (allocation) spr_impl{base, options}; auto& m = *impl_;
+  m.root = 0; m.anchored = true; m.frozen_boundary = inherited;
+  m.options.root_boundary = inherited;
+  m.anchor = {.generation = handle.generation(), .source_node = handle.source_node(),
+    .source_parent = handle.source_parent(), .source_edge = handle.source_edge(),
+    .preorder_begin = begin, .preorder_end = end};
+  if (!m.pool.initialize(*memory_, options.storage, err) || !m.nodes.initialize(m.pool, *memory_, err) ||
+      !m.edges.initialize(m.pool, *memory_, err)) return false;
+  if (!m.active_ids.reserve(size_t(index_capacity), err) || !m.active_positions.reserve(size_t(index_capacity), err) ||
+      !m.active_ids.resize(size_t(nodes), err) || !m.active_positions.resize(size_t(nodes), err)) return false;
+  uint64_t published{};
+  if (!m.nodes.push({.genome = inherited.genome, .kind = node_kind::ua, .active = true}, published, err)) return false;
+  m.active_ids[0] = m.active_positions[0] = 0;
+  for (uint64_t rank = begin; rank < end; ++rank) {
+    const auto id = atlas->preorder_node(rank), local = rank - begin + 1;
+    const auto& original = base.nodes[id];
+    if (!m.nodes.push({.source_node = id, .genome = original.genome, .kind = original.kind, .active = true}, published, err))
+      return false;
+    m.active_ids[size_t(local)] = m.active_positions[size_t(local)] = local;
+    const auto& edge = base.edges[base.incoming[original.incoming_begin]];
+    const auto parent = local == 1 ? 0 : atlas->preorder_rank(edge.parent) - begin + 1;
+    if (!m.edges.push({.parent = parent, .child = local, .weight = edge.weight}, published, err)) return false;
+  }
+  // DFS local child IDs preserve each source parent's ordered clade sequence,
+  // exactly as extract→initialize does, even with permuted source runtime IDs.
+  for (uint64_t edge = 0; edge < count; ++edge) m.link(edge);
+  m.live_nodes = nodes; m.okay = true;
+  metrics.initial_nodes = nodes; metrics.initial_edges = count;
+  metrics.planned_additional_node_slots = plan.additional_node_slots; m.refresh(metrics);
+  return true;
+}
+
 bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
                               spr_trial_token* token, error& err) noexcept {
   if (!usable()) return fail(err, errc::invalid_graph, 0, "SPR owner is uninitialized");
@@ -601,6 +702,12 @@ bool working_tree::random_trial(uint64_t& state, uint64_t max_attempts, spr_resu
 
 const graph* working_tree::source() const noexcept { return usable() ? &impl_->base : nullptr; }
 memory_budget* working_tree::memory() const noexcept { return memory_; }
+root_genome_boundary working_tree::boundary() const noexcept {
+  return usable() ? impl_->frozen_boundary : root_genome_boundary{};
+}
+const spr_anchor_provenance* working_tree::anchor_provenance() const noexcept {
+  return usable() && impl_->anchored ? &impl_->anchor : nullptr;
+}
 
 bool working_tree::validate(error& err) const noexcept {
   if (!usable()) return fail(err, errc::invalid_graph, 0, "SPR owner is uninitialized");
@@ -608,7 +715,11 @@ bool working_tree::validate(error& err) const noexcept {
   buffer<uint8_t> reached{*memory_, true}, seen_edges{*memory_, true}; buffer<uint64_t> queue{*memory_, true};
   if (m.nodes.size() > __SIZE_MAX__ || m.edges.size() > __SIZE_MAX__ ||
       !reached.resize(size_t(m.nodes.size()), err) || !seen_edges.resize(size_t(m.edges.size()), err)) return false;
-  if (!m.nodes[m.root].active || m.nodes[m.root].parent_edge != none || m.nodes[m.root].child_count != 1)
+  if (!m.nodes[m.root].active || m.nodes[m.root].kind != node_kind::ua ||
+      m.nodes[m.root].parent_edge != none || m.nodes[m.root].child_count != 1 ||
+      m.nodes[m.root].source_node != (m.anchored ? none : m.base.root) ||
+      m.nodes[m.root].genome.id != m.frozen_boundary.genome.id ||
+      m.nodes[m.root].genome.count != m.frozen_boundary.genome.count)
     return fail(err, errc::invalid_graph, m.root, "invalid SPR UA");
   reached[size_t(m.root)] = 1; if (!queue.push(m.root, err)) return false;
   uint64_t nodes = 0, edges = 0;

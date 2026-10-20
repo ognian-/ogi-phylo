@@ -5,6 +5,7 @@
 #include <ogi_phylo/spr_merge.hpp>
 #include <ogi_phylo/working_fitch_batch.hpp>
 #include <ogi_phylo/retained_spr.hpp>
+#include <ogi_phylo/anchored_retained.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -197,6 +198,10 @@ ogi::task<void, job_traits> run_working_fitch_job(working_fitch_job* job) {
 ogi::task<void, job_traits> run_retained_spr_job(retained_spr_job* job,ogi::stop_token token) {
   if(co_await ogi::cancel_point{}){job->status=sampling_job_status::cancelled;co_return;}
   (void)ogi_phylo::run_retained_spr(*job,token);
+}
+ogi::task<void, job_traits> run_anchored_retained_job(anchored_retained_job* job,ogi::stop_token token) {
+  if(co_await ogi::cancel_point{}){job->status=sampling_job_status::cancelled;co_return;}
+  (void)ogi_phylo::run_anchored_retained(*job,token);
 }
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
@@ -512,9 +517,9 @@ bool check_working_fitch_jobs(const working_fitch_job* jobs,size_t count,
         reinterpret_cast<uintptr_t>(j.memory)%alignof(memory_budget)||
         j.options.memory!=j.memory||j.memory==options.memory||j.status!=sampling_job_status::pending||
         !j.algorithm.tile_sites||!j.options.workers||j.options.workers>256||
-        (j.mode!=working_fitch_mode::direct&&j.mode!=working_fitch_mode::snapshot)||
+        (j.mode!=working_fitch_mode::direct&&j.mode!=working_fitch_mode::snapshot&&j.mode!=working_fitch_mode::compact_snapshot)||
         (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
-        (j.mode==working_fitch_mode::snapshot&&j.leaf_access!=working_fitch_leaf_access::point)||
+        (j.mode!=working_fitch_mode::direct&&j.leaf_access!=working_fitch_leaf_access::point)||
         (j.mode==working_fitch_mode::direct?(j.projection||j.output):(!j.projection||!j.output||
           reinterpret_cast<uintptr_t>(j.projection)%alignof(graph)||reinterpret_cast<uintptr_t>(j.output)%alignof(graph))))
       return fail(err,errc::invalid_graph,i,"working Fitch needs pending independently owned queries");
@@ -597,9 +602,9 @@ bool check_retained_spr_jobs(const retained_spr_job* jobs,size_t count,
         !j.options.workers||j.options.workers>256||!j.operation.trials||j.operation.trials>64||!j.operation.attempts||
         !j.trials||reinterpret_cast<uintptr_t>(j.trials)%alignof(retained_spr_trial)||
         j.trial_capacity<j.operation.trials||
-        (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot)||
+        (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot&&j.mode!=retained_spr_mode::compact_snapshot)||
         (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
-        (j.mode==retained_spr_mode::snapshot&&j.leaf_access!=working_fitch_leaf_access::point))
+        (j.mode!=retained_spr_mode::direct&&j.leaf_access!=working_fitch_leaf_access::point))
       return fail(err,errc::invalid_graph,i,"retained SPR needs pending bounded private trajectories");
     if(!checked_mul(j.trial_capacity,sizeof(retained_spr_trial),trial_span)||trial_span>__SIZE_MAX__||
         trial_span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(j.trials))
@@ -1048,6 +1053,52 @@ bool sampling_executor::run_retained_spr(retained_spr_job* jobs,size_t count,
   if(earliest!=count){err=jobs[earliest].problem;return false;}
   if(admission_problem.code!=errc::none){err=admission_problem;return false;}
   if(metrics.cancelled)return fail(err,errc::unsupported,0,"retained SPR batch cancelled");
+  return true;
+}
+
+bool sampling_executor::run_anchored_retained(anchored_retained_job* jobs,size_t count,
+                                              sampling_spr_batch_metrics& metrics,error& err) noexcept {
+  err={};metrics={};
+  if(!impl_||!impl_->ready||!count||count>impl_->capacity)
+    return fail(err,errc::invalid_graph,0,"anchored retained executor unprepared or capacity exceeded");
+  auto& s=*impl_;metrics.workers_requested=s.options.workers;
+  metrics.workers_used=count<s.options.workers?uint32_t(count):s.options.workers;
+  if(!anchored_retained_detail::check_jobs(jobs,count,s.options.memory,s.options.aggregate_owned_bytes,
+                                          metrics.aggregate_reserved_bytes,err))return false;
+  auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
+  const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+    s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+  if(!reservation||!region)return fail(err,errc::resource_limit,0,"anchored retained scope reservation failed");
+  auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
+  if(!scope)return fail(err,errc::resource_limit,0,"anchored retained scope preparation failed");
+  metrics.started=true;const auto started=clock_ns();error admission_problem{};
+  for(size_t i=0;i<count;++i) {
+    auto& j=jobs[i];j.problem={};j.extraction={};j.search={};j.publication={};
+    j.original_score=j.original_ua_score=0;j.original_genome_work={};
+    j.extraction_ns=j.initialization_ns=j.original_score_ns=j.trajectory_ns=j.publication_ns=j.total_ns=0;
+  }
+  {
+    ogi::stop_callback cancel{s.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};
+    for(size_t i=0;i<count;++i) {
+      const auto submitted=scope->try_spawn([job=jobs+i,token=s.options.cancellation](){return run_anchored_retained_job(job,token);});
+      if(!submitted){admission_problem={errc::resource_limit,i,"anchored retained admission failed or cancelled"};
+        (void)scope->request_cancel();break;}
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  while(s.pool->drain_destroy(s.capacity)){}
+  metrics.total_ns=clock_ns()-started;size_t earliest=count;
+  for(size_t i=0;i<count;++i) {
+    auto& j=jobs[i];if(j.status==sampling_job_status::pending)j.status=sampling_job_status::cancelled;
+    if(j.status==sampling_job_status::succeeded)++metrics.succeeded;
+    else if(j.status==sampling_job_status::failed) {
+      ++metrics.failed;if(earliest==count||j.id<jobs[earliest].id)earliest=i;
+    } else ++metrics.cancelled;
+  }
+  if(earliest!=count){err=jobs[earliest].problem;return false;}
+  if(admission_problem.code!=errc::none){err=admission_problem;return false;}
+  if(metrics.cancelled)return fail(err,errc::unsupported,0,"anchored retained batch cancelled");
   return true;
 }
 

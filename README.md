@@ -1148,6 +1148,45 @@ an allocator ranking or full20B scoring result. Next recommend borrowed anchored
 retained search with genuinely compact chosen-fragment publication; the current
 full-source snapshot path is not already a bounded fragment implementation.
 
+## Borrowed anchored retained search
+
+`working_tree::initialize(const anchor_handle&, ...)` owns only a clade's local
+mutable topology and planned trial slots, borrowing immutable source payloads
+and genomes. Local UA0 is fixed to the original source parent's genome.
+`boundary()` and copied `anchor_provenance()` are authoritative owner state,
+independent of resettable diagnostics. The atlas/handle may die after this
+initialization; the frozen source graph and its budget must outlive the working
+owner and queries. Provenance alone is not a merger-bound anchor capability.
+
+The separate [compact snapshot API](include/ogi_phylo/compact_snapshot.hpp)
+copies reference and active original fragment payload only, reconstructing
+destination genomes without a full source-history import map. Its remap scales
+with local stable slots, including tombstones. Outputs own their data; synthetic
+UA/grafts have no source text payload and global Newick is omitted. Existing
+working snapshots/default scoring APIs are unchanged. Explicit
+`working_fitch_mode::compact_snapshot` controls support the same fixed boundary.
+
+[anchored_retained.hpp](include/ogi_phylo/anchored_retained.hpp) composes owned
+extraction or borrowed initialization, bounded strict-improvement trials and
+one compact chosen reassignment/verification on distinct private budgets. The
+prepared libogi executor joins/drains every accepted job before serial merging.
+Initial stored-assignment score, baseline minimum and chosen minimum are distinct
+observations; reassignment gains are not automatically topology improvements.
+
+```sh
+build/ogi_phylo_anchored_retained --roots 2770,4163,6936,8212 \
+  --initialization borrowed --leaf-access stream --storage chain --workers 4 tree.pb
+# --initialization owned selects the independently extracted seed control.
+# --save-prefix PATH adds 22 exclusive proof files after timers/accounting.
+```
+
+This experimental driver publishes ALL four chosen fragments through existing
+serial `add_anchored`, including unchanged ties, to compare equal complete work;
+it does not change optimizer publication defaults. Source/atlas/merger binding
+and outside-source scans remain global costs. Source generations stay frozen,
+and cross-boundary SPR, out-of-core loading, cumulative edits and a rolling
+controller are not provided by this slice. See PLAN.md for finite evaluation.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

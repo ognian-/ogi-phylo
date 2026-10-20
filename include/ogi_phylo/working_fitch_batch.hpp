@@ -1,13 +1,14 @@
 #pragma once
 
 #include <ogi_phylo/working_fitch.hpp>
+#include <ogi_phylo/compact_snapshot.hpp>
 #include <ogi_phylo/spr_merge.hpp>
 
 namespace ogi_phylo {
 
-enum class working_fitch_mode { direct, snapshot };
+enum class working_fitch_mode { direct, snapshot, compact_snapshot };
 // A caller-owned read-only query on a retained private working topology. The
-// direct path needs neither graph. Snapshot controls put projection in the
+// direct path needs neither graph. Both snapshot controls put projection in the
 // working budget and output/DP in the distinct scoring budget, as required by
 // the existing tree_fitch API. Every owner survives the complete scope join.
 struct working_fitch_job {
@@ -24,6 +25,7 @@ struct working_fitch_job {
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
   working_fitch_metrics direct{};
+  compact_snapshot_metrics compact{};
   fitch_metrics reassignment{};
   fitch_validation_metrics validation{};
   uint64_t score{}, ua_score{};

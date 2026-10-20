@@ -4,15 +4,16 @@
 
 namespace ogi_phylo {
 
-enum class retained_spr_mode { direct, snapshot };
+enum class retained_spr_mode { direct, snapshot, compact_snapshot };
 struct retained_spr_options {
   uint64_t trials{8}, seed{2718}, attempts{1000};
 };
-// All per-query graph owners in snapshot mode are fresh and destroyed before
+// All per-query graph owners in either snapshot mode are fresh and destroyed before
 // the next query. Geometry is acquired history, NOT retained output storage.
 struct retained_spr_query {
   uint64_t score{}, ua_score{};
   working_fitch_metrics direct{};
+  compact_snapshot_metrics compact{};
   fitch_metrics reassignment{};
   fitch_validation_metrics validation{};
   uint64_t snapshot_ns{}, verification_ns{}, initialize_ns{}, score_ns{}, total_ns{};
