@@ -111,6 +111,12 @@ if(BUILD_TESTING)
   # The expanded ownership/policy crossings are intentionally bounded, but
   # instrumented builds need more than the ordinary native test's 60 seconds.
   set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr test_spr_anchored test_compact_snapshot test_anchored_retained test_retained_spr_resume test_anchored_retained_session PROPERTIES TIMEOUT 180)
+  if(OGI_PHYLO_SANITIZER STREQUAL "thread")
+    # The legacy exhaustive sampler matrix exceeds 60s even in isolation under
+    # unoptimized TSan. Keep its workload and instrumentation; bound it like the
+    # larger ownership tests rather than imposing a host-speed requirement.
+    set_tests_properties(test_sampling PROPERTIES TIMEOUT 180)
+  endif()
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
   add_test(NAME test_exact_comparison COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_compare_loaders.py")
   add_test(NAME test_sampling_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_campaign.py"
