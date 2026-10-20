@@ -7,13 +7,94 @@ ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous
 owns counting/continuation: currently0/10 complete. Campaign43's selected
 frontier is streamed assigned-tree Fitch AND exact verification with point-mode
 controls, plus tiny explicit two-round feedback integration, paired with bounded
-two-parameter C macros. Review/commit its concrete design before source edits.
+two-parameter C macros. Its concrete plan below awaits review/commit before source edits.
 Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign42
+## Current campaign: coordinated Campaign43
+
+Run1/10;0/10 completed. Not implemented. Start app `9eec8fc`, shared `02f2849`,
+C `0e4cb8a`, libogi `f0d0d5d`. Concrete native design review passes; review/
+commit these plans before source edits. [Shared Campaign11](../ckit/PLAN.md#eleventh-coordinated-campaign-streamed-final-fitch-and-two-argument-macros)
+owns coordinated completion and autonomous continuation.
+
+### Campaign43: streamed final Fitch and verification
+
+- [ ] Append concrete fitch_genome_access{point,stream} policy to fitch_options,
+      defaultpoint (existing3-scalar initializers stay compatible). Budgeted
+      private L leaf cursor records feed count/emit separately and verify;
+      N candidate cursor records feed every node including UA in verification.
+      Ascending sites cross tiles monotonically; reset per pass, skip cursor
+      allocation on zero sites, checked capacities/sizes/quotas, no N×S matrix.
+- [ ] Retain full validate_semantics, actual frozen source-UA, deterministic
+      optimum/tie reconstruction, exact copied payload/weight/provenance/leaf
+      equality/canonical endpoint checks and explicit extra-sparse-site scan,
+      including zero-site/tail corruption. Streaming is a projection policy,
+      not reduced validation. Release roots before finalizer, count partial
+      failure work and preserve borrowed source/candidate immutability.
+- [ ] Native fitch_projection_metrics has cells,point_lookups,cursor init/
+      advance/entries/record bytes/capacity/payload and private genome_work.
+      Reassign gets leaf_projection; verify leaf_projection+candidate_projection.
+      Keep legacy logical leaf_lookups=2LS and inclusive default-point genome
+      totals; aggregate projection work ONCE on all returns. Actual-UA ordinary
+      point reads and other existing observations remain separate. Successful
+      nonzero stream init counts2L assignment/L verify/N candidate, advances
+      include initial lookahead and EOF; payload != allocator header/RSS.
+- [ ] Trailing workspace_options.genome_access defaultpoint, explicit CLI
+      --fitch-genome-access point|stream, reject invalid enum before allocations/
+      finalized-run retirement in fitch_trees/spr_trees/begin_run. Propagate
+      algorithm policy through those THREE seams; direct working score keeps
+      separate leaf_access, compact native guard stayspoint. Keep18verbs/two
+      pure rules/old response schemas and historical defaultpoint controls.
+      Native reports already contain new metrics; no extra command/ledger.
+- [ ] New independent test_fitch_stream uses dense fixed-UA oracle/full output
+      comparison and cross-policy verify, rich payload/copied/shared/collision/
+      reordered/binary/nonbinary/unary/UA/zero/sparse/tile1/nondivisor/MAX cases.
+      Reject semantic-valid wrong ties, extra ancestral sparse sites+leafreturn,
+      changed leaves/payload/weights/provenance/canonical records. Exercise exact
+      caps/invalidpolicy/quota exact+onebelow, partial cleanup and immutable input
+      histories; label whole-query quota calibration honestly.
+- [ ] Tiny explicit TWO-round resident feedback on genuine choice-rich named
+      DAG: sample_batch3→spr3→merge(current DAG,three assigned)→drop superseded
+      owners, then repeat and sample final DAG. Peak8 graph slots. Compare
+      round-specific choices/RNG/full science with serial controls and point/
+      stream, source-drop/replay/ABA/reservations/all THREE policy propagation
+      paths, invalid policy admission and finalized-run replacement safety.
+      No script loop/variables/new science command or mandatory enrichment.
+
+### Campaign43 finite evaluation and completion
+
+EIGHT children: point/stream×chain/CDRA×P1/P4 once, no warmup/prep/history/20B.
+Same direct canonical real10k PB/hash and four repeated-source one-valid-trial
+recipe as C42: sample1979/12,SPR2718/IDs12..15/trials1/attempts1000; actual
+input13,299N/13,298E/9,984L/ref29,903/sites7,150, explicit local16,384N/10,000L,
+1B work cap PERquery. Main512/controller32/working128/output128MiB perjob/
+aggregate2GiB;1568MiB admission. Frozen300s/256GiB finite child bounds, not host
+or speed gates. Point baseline suggests~7–9min total with serial proof, estimate.
+
+- [ ] NEW tools/larch3_fitch_stream.cpp target ogi_phylo_larch3_fitch_stream,
+      benchmark_larch3_fitch_stream.py and test_larch3_fitch_stream_campaign.py.
+      Three external TSVs/child:4jobs/4trials/5life,24artifacts/32jobs/32trials/
+      40life rows, zero PB/state exports. Preserve C42 tools/packets unchanged.
+- [ ] One separate reference/sample and ONE serial POINT working/projection/
+      assigned control at a time after actual resident input drops. Compare
+      full records/payload/genomes/RNG/trials/strict score/UA/logical DP work,
+      not policy-dependent projection work/allocations/peaks/copies. Retained
+      direct-stream query metrics still match point-publication controls.
+      Audit actual per-policy native metrics and live owner charges/cleanup;
+      distinguish product/native phase/command/paired proof wall/RSS/VA/limits.
+      Tiny scientific oracle is independent; large controls share kernels.
+- [ ] Root-only max4 global compiler jobs/no same-build overlap; full Release/
+      focused Debug/ASan/UBSan/TSan and useful changed-component compiler costs,
+      drained exclusive observations, preserve failures/fresh epochs. Bulk/raw/
+      maps/manifest outside Git. Independent source/evidence/docs reviews,
+      living usage/results/limits/next frontier, scoped commits and clean/drained
+      closure. Count1/10 only then; continue ordinal2 automatically, umbrella
+      stays ACTIVE. No optimizer/full-C/production/timing/biology/allocator gate.
+
+## Completed coordinated Campaign42
 
 Status (2026-10-20): complete, implemented at `2e0b04e`; independent source/test reviews
 and all profiles pass (94 Release,11 focused in each Debug/sanitizer profile).
