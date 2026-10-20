@@ -1154,11 +1154,20 @@ frontend_metrics command_frontend::metrics() const noexcept {
 }
 
 bool run_stream(FILE* input, FILE* output, FILE* diagnostics, bool interactive, workspace& workspace,
-                command_frontend& frontend, uint32_t workers, error& err) noexcept {
+                command_frontend& frontend, uint32_t workers, error& err, uint64_t committed_prefix) noexcept {
   uint64_t total_committed{}; bool pending{}, continuation{}; char chunk[4096]{};
   auto failed = [&]() {
-    if (diagnostics) fprintf(diagnostics, "larch3: stopped after committed_commands=%llu; %s (offset %llu)\n",
-      (unsigned long long)total_committed, err.message, (unsigned long long)err.offset);
+    if (diagnostics) {
+      uint64_t cumulative{};
+      if (checked_add(committed_prefix, total_committed, cumulative))
+        fprintf(diagnostics, "larch3: stopped after committed_commands=%llu; %s (offset %llu)\n",
+          (unsigned long long)cumulative, err.message, (unsigned long long)err.offset);
+      else
+        fprintf(diagnostics,
+          "larch3: stopped after committed_commands=overflow; prior_committed_commands=%llu; stream_committed_commands=%llu; %s (offset %llu)\n",
+          (unsigned long long)committed_prefix, (unsigned long long)total_committed,
+          err.message, (unsigned long long)err.offset);
+    }
     return false;
   };
   auto rejected = [&](errc code, uint64_t offset, const char* message) {

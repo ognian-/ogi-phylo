@@ -18,6 +18,7 @@ void usage(FILE* out) {
   fprintf(out, "usage: larch3 [--script PATH|-] [options]\n"
     "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
     "  --check              refine a submission file without executing commands\n"
+    "  --stay               continue a successful submission in the same workspace on stdin\n"
     "  --memory-bytes N      owned application budget (default 512 MiB, not RSS)\n"
     "  --parser-bytes N      ckit owned-memory budget (default 16 MiB)\n"
     "  --max-source-bytes N  command-submission cap (default 1 MiB)\n"
@@ -83,15 +84,20 @@ void usage(FILE* out) {
     "--check requires explicit --script-mode submission and --script PATH (not '-').\n"
     "  Success is silent; all syntax/constants/domains, including after quit, are checked.\n"
     "  This is not a runtime dry-run: referenced files, graph names/collisions, eligibility,\n"
-    "  SPR geometry and runtime budgets are not checked; no command is dispatched.\n");
+    "  SPR geometry and runtime budgets are not checked; no command is dispatched.\n"
+    "--stay requires explicit --script-mode submission and --script PATH (not '-').\n"
+    "  It excludes --check; setup failure or quit prevents stdin execution.\n"
+    "  The setup file closes before stdin; resident graphs/runs remain, constants do not.\n"
+    "  Stopped diagnostics count committed commands across setup and stdin.\n"
+    "  Stdin keeps line submissions/recovery, with prompts only on a terminal.\n");
 }
 
 // This is only a bounded file driver. Source ownership, grammar refinement and
 // command effects remain in the same frontend used by the line-oriented REPL.
 bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
                     larch3::workspace& workspace, larch3::command_frontend& frontend,
-                    uint32_t workers, bool check_only, error& err) {
-  larch3::dispatch_result result{};
+                    uint32_t workers, bool check_only, larch3::dispatch_result& result, error& err) {
+  result = {};
   auto stopped = [&]() {
     if (diagnostics) fprintf(diagnostics,
       "larch3: stopped after committed_commands=%llu; %s (offset %llu)\n",
@@ -131,12 +137,16 @@ bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
 int main(int argc, char** argv) {
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};
-  const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{};
+  const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{};
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--help")) { usage(stdout); return 0; }
     if (!strcmp(argv[i], "--check")) {
       if (check_only) { usage(stderr); return 2; }
       check_only = true; continue;
+    }
+    if (!strcmp(argv[i], "--stay")) {
+      if (stay) { usage(stderr); return 2; }
+      stay = true; continue;
     }
     if (i + 1 >= argc) { usage(stderr); return 2; }
     const auto* key = argv[i]; const auto* value = argv[++i]; uint64_t numeric{};
@@ -188,7 +198,8 @@ int main(int argc, char** argv) {
       else { usage(stderr); return 2; }
     }
   }
-  if ((check_only && (!mode_seen || mode != script_mode::submission)) ||
+  if (((check_only || stay) && (!mode_seen || mode != script_mode::submission)) ||
+      (check_only && stay) ||
       (mode == script_mode::submission && (!script || !*script || !strcmp(script, "-")))) {
     usage(stderr); return 2;
   }
@@ -201,15 +212,32 @@ int main(int argc, char** argv) {
   bool okay{}; char message[256]{};
   {
     larch3::workspace workspace{memory, options}; larch3::command_frontend frontend{memory, parser};
-    const bool interactive = !script && isatty(fileno(input));
-    okay = mode == script_mode::submission
-      ? run_submission(input, stdout, stderr, workspace, frontend, options.workers, check_only, err)
-      : larch3::run_stream(input, stdout, stderr, interactive, workspace, frontend, options.workers, err);
+    if (mode == script_mode::submission) {
+      larch3::dispatch_result setup{};
+      okay = run_submission(input, stdout, stderr, workspace, frontend, options.workers, check_only, setup, err);
+      if (stay) {
+        // A continuation never borrows the setup stream. Even failed fclose
+        // consumes the FILE, so clear it before any exit or stdin handoff.
+        const bool closed = fclose(input) == 0; input = nullptr;
+        if (!closed && okay) {
+          fail(err, errc::io, frontend.metrics().source_bytes, "command stream close failed");
+          fprintf(stderr, "larch3: stopped after committed_commands=%llu; %s (offset %llu)\n",
+            (unsigned long long)setup.committed_commands, err.message, (unsigned long long)err.offset);
+          okay = false;
+        }
+        if (okay && !setup.quit)
+          okay = larch3::run_stream(stdin, stdout, stderr, isatty(fileno(stdin)), workspace,
+            frontend, options.workers, err, setup.committed_commands);
+      }
+    } else {
+      const bool interactive = !script && isatty(fileno(input));
+      okay = larch3::run_stream(input, stdout, stderr, interactive, workspace, frontend, options.workers, err);
+    }
     // Refinement diagnostics may borrow frontend storage; preserve the final
     // message before that source/graph is retired.
     if (!okay) { snprintf(message, sizeof(message), "%s", err.message); err.message = message; }
   }
-  if (input != stdin) fclose(input);
+  if (input && input != stdin) fclose(input);
   if (!okay) fprintf(stderr, "larch3: %s (code %u, offset %llu)\n", err.message, unsigned(err.code), (unsigned long long)err.offset);
   if (memory.current()) { fprintf(stderr, "larch3: internal ownership imbalance: %llu bytes\n", (unsigned long long)memory.current()); return 1; }
   return okay ? 0 : 1;

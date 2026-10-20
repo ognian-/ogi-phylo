@@ -446,8 +446,12 @@ class command_frontend {
 
 // Stream is borrowed. Interactive mode prints prompts; script mode stops at
 // the first error. EOF succeeds only with no unfinished submission. Both use
-// exactly the same frontend and typed-command dispatcher.
+// exactly the same frontend and typed-command dispatcher. committed_prefix is
+// a diagnostic-only prior count: failures report its checked sum with this
+// stream's commits, or both exact components if that sum cannot fit uint64.
+// It does not preserve source bindings or change dispatch/admission behavior.
 bool run_stream(FILE* input, FILE* output, FILE* diagnostics, bool interactive,
-                workspace&, command_frontend&, uint32_t workers, error&) noexcept;
+                workspace&, command_frontend&, uint32_t workers, error&,
+                uint64_t committed_prefix = 0) noexcept;
 
 }  // namespace ogi_phylo::larch3
