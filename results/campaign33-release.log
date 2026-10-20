@@ -1,0 +1,157 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign33
+      Start 69: test_anchored_retained_checkpoints_campaign
+      Start 68: test_anchored_retained_groups_campaign
+ 1/76 Test #68: test_anchored_retained_groups_campaign ........   Passed   35.55 sec
+      Start 67: test_anchored_retained_session_campaign
+ 2/76 Test #69: test_anchored_retained_checkpoints_campaign ...   Passed   44.73 sec
+      Start 12: test_anchored_retained_groups
+ 3/76 Test #12: test_anchored_retained_groups .................   Passed    5.03 sec
+      Start 66: test_anchored_retained_campaign
+ 4/76 Test #67: test_anchored_retained_session_campaign .......   Passed   15.99 sec
+      Start 60: test_sampling_parallel_export_campaign
+ 5/76 Test #66: test_anchored_retained_campaign ...............   Passed    3.57 sec
+      Start 35: test_sampling_view
+ 6/76 Test #60: test_sampling_parallel_export_campaign ........   Passed    3.05 sec
+      Start 65: test_streaming_fitch_campaign
+ 7/76 Test #35: test_sampling_view ............................   Passed    3.15 sec
+      Start 64: test_retained_spr_campaign
+ 8/76 Test #65: test_streaming_fitch_campaign .................   Passed    2.60 sec
+      Start 59: test_sampling_export_campaign
+ 9/76 Test #64: test_retained_spr_campaign ....................   Passed    2.44 sec
+      Start 58: test_sampling_view_campaign
+10/76 Test #59: test_sampling_export_campaign .................   Passed    2.23 sec
+      Start 76: test_anchored_schedule_campaign
+11/76 Test #58: test_sampling_view_campaign ...................   Passed    1.79 sec
+      Start 32: test_sampling_session
+12/76 Test #76: test_anchored_schedule_campaign ...............   Passed    1.54 sec
+      Start 75: test_anchored_collection_campaign
+13/76 Test #32: test_sampling_session .........................   Passed    1.62 sec
+      Start 29: test_sampling
+14/76 Test #75: test_anchored_collection_campaign .............   Passed    1.47 sec
+      Start 74: test_anchored_session_campaign
+15/76 Test #74: test_anchored_session_campaign ................   Passed    1.41 sec
+      Start 72: test_scored_spr_session_campaign
+16/76 Test #29: test_sampling .................................   Passed    1.65 sec
+      Start 50: test_spr_view
+17/76 Test #72: test_scored_spr_session_campaign ..............   Passed    1.13 sec
+      Start 57: test_sampling_session_campaign
+18/76 Test #50: test_spr_view .................................   Passed    1.06 sec
+      Start 11: test_anchored_retained_checkpoints
+19/76 Test #57: test_sampling_session_campaign ................   Passed    0.91 sec
+      Start 13: test_anchored_retained_session
+20/76 Test #11: test_anchored_retained_checkpoints ............   Passed    1.39 sec
+      Start 61: test_sampling_spr_campaign
+21/76 Test #13: test_anchored_retained_session ................   Passed    0.88 sec
+      Start 14: test_anchored_session
+22/76 Test #61: test_sampling_spr_campaign ....................   Passed    0.81 sec
+      Start 63: test_working_fitch_campaign
+23/76 Test #14: test_anchored_session .........................   Passed    0.80 sec
+      Start 62: test_spr_merge_campaign
+24/76 Test #63: test_working_fitch_campaign ...................   Passed    0.75 sec
+      Start 48: test_spr_snapshot_transfer
+25/76 Test #62: test_spr_merge_campaign .......................   Passed    0.72 sec
+      Start 71: test_scored_spr_campaign
+26/76 Test #48: test_spr_snapshot_transfer ....................   Passed    0.53 sec
+      Start 56: test_sampling_campaign
+27/76 Test #71: test_scored_spr_campaign ......................   Passed    0.52 sec
+      Start 24: test_merge_rank_order
+28/76 Test #56: test_sampling_campaign ........................   Passed    0.48 sec
+      Start 27: test_retained_spr
+29/76 Test #24: test_merge_rank_order .........................   Passed    0.40 sec
+      Start 73: test_anchored_campaign
+30/76 Test #27: test_retained_spr .............................   Passed    0.41 sec
+      Start 40: test_scored_spr_session
+31/76 Test #73: test_anchored_campaign ........................   Passed    0.35 sec
+      Start 16: test_fitch
+32/76 Test #40: test_scored_spr_session .......................   Passed    0.37 sec
+      Start 70: test_fitch_campaign
+33/76 Test #16: test_fitch ....................................   Passed    0.37 sec
+      Start 37: test_save_native_view
+34/76 Test #70: test_fitch_campaign ...........................   Passed    0.35 sec
+      Start 22: test_merge_ingestion
+35/76 Test #37: test_save_native_view .........................   Passed    0.35 sec
+      Start 23: test_merge_leaf_reuse
+36/76 Test #22: test_merge_ingestion ..........................   Passed    0.31 sec
+      Start 25: test_merge_spr
+37/76 Test #23: test_merge_leaf_reuse .........................   Passed    0.26 sec
+      Start 26: test_multiway_integration
+38/76 Test #25: test_merge_spr ................................   Passed    0.21 sec
+      Start 28: test_retained_spr_resume
+39/76 Test #26: test_multiway_integration .....................   Passed    0.18 sec
+      Start 21: test_leaf_set
+40/76 Test #28: test_retained_spr_resume ......................   Passed    0.18 sec
+      Start 10: test_anchored_retained
+41/76 Test #21: test_leaf_set .................................   Passed    0.17 sec
+      Start 52: test_working_fitch
+42/76 Test #10: test_anchored_retained ........................   Passed    0.16 sec
+      Start  9: test_anchored_merge
+43/76 Test #52: test_working_fitch ............................   Passed    0.15 sec
+      Start 30: test_sampling_batch
+44/76 Test  #9: test_anchored_merge ...........................   Passed    0.14 sec
+      Start 15: test_compact_snapshot
+45/76 Test #30: test_sampling_batch ...........................   Passed    0.14 sec
+      Start 33: test_sampling_spr
+46/76 Test #15: test_compact_snapshot .........................   Passed    0.14 sec
+      Start 31: test_sampling_export
+47/76 Test #33: test_sampling_spr .............................   Passed    0.13 sec
+      Start 54: test_working_fitch_stream
+48/76 Test #31: test_sampling_export ..........................   Passed    0.13 sec
+      Start 46: test_spr_anchored
+49/76 Test #54: test_working_fitch_stream .....................   Passed    0.13 sec
+      Start 44: test_snapshot_transfer
+50/76 Test #46: test_spr_anchored .............................   Passed    0.13 sec
+      Start 17: test_fitch_batch
+51/76 Test #44: test_snapshot_transfer ........................   Passed    0.12 sec
+      Start 49: test_spr_trial
+52/76 Test #17: test_fitch_batch ..............................   Passed    0.11 sec
+      Start 45: test_spr
+53/76 Test #49: test_spr_trial ................................   Passed    0.11 sec
+      Start 47: test_spr_merge
+54/76 Test #45: test_spr ......................................   Passed    0.09 sec
+      Start 55: test_exact_comparison
+55/76 Test #47: test_spr_merge ................................   Passed    0.09 sec
+      Start 42: test_snapshot_keys_integration
+56/76 Test #55: test_exact_comparison .........................   Passed    0.09 sec
+      Start 53: test_working_fitch_batch
+57/76 Test #42: test_snapshot_keys_integration ................   Passed    0.08 sec
+      Start  4: test_merge
+58/76 Test #53: test_working_fitch_batch ......................   Passed    0.08 sec
+      Start 18: test_fixed_root
+59/76 Test  #4: test_merge ....................................   Passed    0.06 sec
+      Start  1: test_genome
+60/76 Test  #1: test_genome ...................................   Passed    0.04 sec
+      Start 39: test_scored_spr_batch
+61/76 Test #18: test_fixed_root ...............................   Passed    0.06 sec
+      Start 38: test_scored_spr
+62/76 Test #38: test_scored_spr ...............................   Passed    0.04 sec
+      Start  8: test_anchored
+63/76 Test #39: test_scored_spr_batch .........................   Passed    0.05 sec
+      Start 20: test_larch3
+64/76 Test  #8: test_anchored .................................   Passed    0.04 sec
+      Start 51: test_validation
+65/76 Test #20: test_larch3 ...................................   Passed    0.04 sec
+      Start  5: test_native
+66/76 Test  #5: test_native ...................................   Passed    0.01 sec
+      Start 19: test_genome_transfer
+67/76 Test #51: test_validation ...............................   Passed    0.03 sec
+      Start 43: test_snapshot_order
+68/76 Test #19: test_genome_transfer ..........................   Passed    0.01 sec
+      Start 34: test_sampling_spr_boundary
+69/76 Test #34: test_sampling_spr_boundary ....................   Passed    0.01 sec
+      Start  6: test_usher
+70/76 Test #43: test_snapshot_order ...........................   Passed    0.01 sec
+      Start 36: test_save_native
+71/76 Test  #6: test_usher ....................................   Passed    0.00 sec
+72/76 Test #36: test_save_native ..............................   Passed    0.00 sec
+      Start 41: test_snapshot_keys
+      Start  3: test_input
+73/76 Test #41: test_snapshot_keys ............................   Passed    0.00 sec
+      Start  2: test_graph
+74/76 Test  #3: test_input ....................................   Passed    0.00 sec
+      Start  7: test_wire
+75/76 Test  #2: test_graph ....................................   Passed    0.00 sec
+76/76 Test  #7: test_wire .....................................   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 76
+
+Total Test time (real) =  72.17 sec

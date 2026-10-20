@@ -22,6 +22,17 @@ def steps(recipe):
             yield group * recipe["waves"] + local, group, local
 
 
+def publication_requested(recipe, local):
+    stride = recipe.get("publication_stride", 1)
+    if not isinstance(stride, int) or not 1 <= stride <= recipe["waves"]:
+        raise ValueError("publication stride must be within the planned trajectory")
+    return (local + 1) % stride == 0 or local + 1 == recipe["waves"]
+
+
+def publications(recipe):
+    return recipe["count"] * sum(publication_requested(recipe, local) for local in range(recipe["waves"]))
+
+
 def trial_rows(values, recipe, wave, logical):
     group, local = divmod(wave, recipe["waves"])
     prefix = sample_prefix(0, wave, logical)
@@ -37,7 +48,7 @@ def all_trials(values, recipe):
 
 
 def all_waves(values, recipe):
-    result = []
+    result = []; merged = 1
     for wave, group, local in steps(recipe):
         prefixes = [sample_prefix(0, wave, logical) for logical in trajectory_ids(recipe, group)]
         result.append({"wave": wave, "generation": recipe["generation"],
@@ -45,9 +56,10 @@ def all_waves(values, recipe):
             "valid_trials": recipe["width"] * recipe["trials"],
             "query_count": recipe["width"] * (recipe["trials"] + 1),
             **{name: sum(int(values[prefix + name]) for prefix in prefixes) for name in ("accepted", "ties", "worse")},
-            "merge_graphs_before": 1 + wave * recipe["width"],
-            "merge_graphs_after": 1 + (wave + 1) * recipe["width"],
+            "merge_graphs_before": merged,
+            "merge_graphs_after": merged + (recipe["width"] if publication_requested(recipe, local) else 0),
             "group": group, "trajectory_wave": local})
+        merged = result[-1]["merge_graphs_after"]
     return result
 
 

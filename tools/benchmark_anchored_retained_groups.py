@@ -23,7 +23,7 @@ from anchored_retained_evidence import (boundary_rows, check_compact_final_worki
     check_initial, chosen_assignment, source_clades)
 from anchored_retained_groups_evidence import (AssignmentCache, TRIAL_FIELDS, WAVE_FIELDS,
     all_trials, all_waves, begin_trajectory, journal_text, replay_group_wave,
-    root_geometry, sample_prefix, steps, trajectory_ids, trial_rows)
+    root_geometry, sample_prefix, steps, trajectory_ids, trial_rows, publication_requested, publications)
 import benchmark_anchored_retained_session as session
 import benchmark_anchored_retained_spr as anchored
 import benchmark_retained_spr as retained
@@ -58,6 +58,8 @@ def command_for(executable, source, config, recipe, roots, prefix=None):
     command = [str(executable), "--initialization", "borrowed", "--leaf-access", config["leaf_access"],
         "--storage", config["storage"], "--genomes", recipe["genomes"], "--workers", str(config["workers"]),
         "--roots", ",".join(map(str, roots))]
+    if "publication_stride" in config:
+        command += ["--publication-stride", str(config["publication_stride"])]
     for name in ("source_bytes", "controller_bytes", "seed_bytes", "working_bytes", "score_bytes", "merge_bytes", "output_bytes",
             "aggregate_bytes", "source_max_nodes", "source_max_leaves", "max_nodes", "max_leaves", "tile_sites",
             "max_active_sites", "max_node_site_work", "generation", "waves", "trials", "spr_seed", "attempts"):
@@ -207,6 +209,7 @@ def check_resources(values, config, recipe, binding):
 
 
 def check_observation(record, config, recipe, binding):
+    recipe = {**recipe, "publication_stride": config.get("publication_stride", 1)}
     validate_native_measurements(record); retained.scalar_stream(record)
     values = record["metrics"]
     for key, value in values.items():
@@ -218,6 +221,7 @@ def check_observation(record, config, recipe, binding):
         if values[P + name] != expected:
             raise ValueError("requested grouped-session policy differs")
     nsteps, jobs = recipe["groups"] * recipe["waves"], recipe["count"] * recipe["waves"]
+    published = publications(recipe)
     exact = {"waves": nsteps, "waves_per_trajectory": recipe["waves"], "groups": recipe["groups"], "width": recipe["width"],
         "trajectories": recipe["count"], "sample_start": recipe["start"], "workers_requested": config["workers"],
         "workers_used": min(config["workers"], recipe["width"]), "epochs": 1, "trials_per_wave": recipe["trials"],
@@ -228,8 +232,14 @@ def check_observation(record, config, recipe, binding):
         "source_preparations": 1, "executor_preparations": 1, "finalizations": 1,
         "current_group": recipe["groups"] - 1, "initialized_trajectories": recipe["count"],
         "retired_working_owners": recipe["count"] - recipe["width"], "live_working_owners": recipe["width"],
-        "peak_live_working_owners": recipe["width"], "merge_graphs_added": jobs + 1, "merge_graphs_added_sum": jobs + 1}
+        "peak_live_working_owners": recipe["width"], "merge_graphs_added": published + 1, "merge_graphs_added_sum": published + 1}
     require_ints(values, {P + key: expected for key, expected in exact.items()})
+    if "publication_stride" in config:
+        require_ints(values, {P + "publication_stride": recipe["publication_stride"],
+            P + "planned_publications": published, P + "requested_publications": published,
+            P + "skipped_publications": jobs - published, P + "committed_publications": published,
+            "epoch_0_publication_stride": recipe["publication_stride"], "epoch_0_planned_publications": published,
+            "epoch_0_requested_publications": published, "epoch_0_skipped_publications": jobs - published})
     proof_limit = (128 << 20) if "--save-prefix" in record.get("command", []) else 0
     require_ints(values, {P + "proof_reserved_bytes": proof_limit, P + "proof_limit_bytes": proof_limit,
         P + "proof_owned_live_bytes": 0})
@@ -263,7 +273,9 @@ def check_observation(record, config, recipe, binding):
     work = {key: 0.0 for key in ("trajectory", "publication", "query", "proposal", "decision")}
     local_nodes = local_edges = outside_nodes = outside_edges = 0
     common = {"trajectories": []}; phases = {key: 0.0 for key in ("group_prepare", "group_retirement", "retirement", "dispatch", "publication", "commit", "total")}
+    merged = 1
     for wave, group, local in steps(recipe):
+        requested = publication_requested(recipe, local)
         times = {"dispatch": [], "publication": []}
         for slot, logical in enumerate(trajectory_ids(recipe, group)):
             prefix = sample_prefix(0, wave, logical)
@@ -276,8 +288,20 @@ def check_observation(record, config, recipe, binding):
                 prefix + "event_id": wave * recipe["width"] + slot, prefix + "trajectory_id": logical,
                 prefix + "working_planned_additional_node_slots": recipe["waves"] * recipe["trials"],
                 prefix + "working_inventory_growths": 0, prefix + "working_inventory_copied_bytes": 0,
-                prefix + "publication_eligible": 1, prefix + "committed": 1, prefix + "exhausted": 0,
+                prefix + "publication_eligible": int(requested), prefix + "committed": int(requested), prefix + "exhausted": 0,
                 prefix + "trial_begin": (wave * recipe["width"] + slot) * recipe["trials"], prefix + "trial_capacity": recipe["trials"]})
+            if "publication_stride" in config:
+                require_ints(values, {prefix + "publication_requested": int(requested)})
+                if values[prefix + "publication_status"] != ("succeeded" if requested else "not-requested"):
+                    raise ValueError("publication phase does not describe requested versus skipped work")
+            if not requested:
+                for key, value in values.items():
+                    if key.startswith((prefix + "publication_", prefix + "compact_")) and key not in (
+                            prefix + "publication_requested", prefix + "publication_status", prefix + "publication_eligible") and float(value) != 0:
+                        raise ValueError("skipped checkpoint reports hidden publication work")
+                for graph in ("projection", "publication"):
+                    require_ints(values, {prefix + graph + "_" + field: 0 for field in
+                        ("planned_bytes", "reserved_bytes", "metadata_bytes", "index_bytes", "virtual_bytes")})
             if int(values[prefix + "initial_score"]) > int(values[prefix + "original_score"]):
                 raise ValueError("minimum exceeds original frozen stored assignment")
             if local:
@@ -318,20 +342,24 @@ def check_observation(record, config, recipe, binding):
                 totals["proposal_attempts"] += row["attempts"]; totals["invalid_proposals"] += row["invalid_proposals"]
                 trial = prefix + f"trial_{row['trial']}_"
                 work["proposal"] += float(values[trial + "proposal_seconds"]); work["decision"] += float(values[trial + "decision_seconds"])
-            pn, pe = session._check_publication(values, prefix, recipe, leaves)
-            local_nodes += pn; local_edges += pe
-            initial = sample_prefix(0, group * recipe["waves"], logical)
-            original_clade = int(values[initial + "initial_node_slots"]) - 1
-            outside_nodes += binding["nodes"] - original_clade; outside_edges += binding["edges"] - original_clade
+            if requested:
+                pn, pe = session._check_publication(values, prefix, recipe, leaves)
+                local_nodes += pn; local_edges += pe
+                initial = sample_prefix(0, group * recipe["waves"], logical)
+                original_clade = int(values[initial + "initial_node_slots"]) - 1
+                outside_nodes += binding["nodes"] - original_clade; outside_edges += binding["edges"] - original_clade
             common["trajectories"].append({"wave": wave, "group": group, "trajectory_wave": local,
                 "physical_slot": slot, "id": logical, **session._job_science(values, prefix), "trials": rows})
         wp = ep + f"wave_{wave}_"
         require_ints(values, {wp + "wave": wave, wp + "group": group, wp + "trajectory_wave": local,
             wp + "generation": recipe["generation"], wp + "first_trajectory": recipe["start"] + group * recipe["width"],
-            wp + "trajectory_count": recipe["width"], wp + "completed": 1, wp + "committed": recipe["width"],
-            wp + "merge_graphs_before": 1 + wave * recipe["width"], wp + "merge_graphs_after": 1 + (wave + 1) * recipe["width"],
-            **{wp + owner + name: recipe["width"] if name in ("submitted", "succeeded") else 0 for owner in ("batch_", "publication_batch_")
+            wp + "trajectory_count": recipe["width"], wp + "completed": 1, wp + "committed": recipe["width"] if requested else 0,
+            wp + "merge_graphs_before": merged, wp + "merge_graphs_after": merged + (recipe["width"] if requested else 0),
+            **{wp + owner + name: recipe["width"] if name in ("submitted", "succeeded") and (owner == "batch_" or requested) else 0 for owner in ("batch_", "publication_batch_")
                for name in ("submitted", "succeeded", "failed", "cancelled")}})
+        if "publication_stride" in config:
+            require_ints(values, {wp + "publication_requested": int(requested)})
+        merged += recipe["width"] if requested else 0
         for name, job_times in times.items():
             wall = float(values[wp + name + "_seconds"])
             if max(job_times) > wall + 2e-9 or sum(job_times) > config["workers"] * wall + 5e-9:
@@ -347,11 +375,11 @@ def check_observation(record, config, recipe, binding):
         require_ints(values, {ep + name: amount, P + name: amount})
     require_ints(values, {ep + "batch_submitted": jobs, ep + "batch_succeeded": jobs, ep + "batch_failed": 0, ep + "batch_cancelled": 0,
         ep + "valid_trials": jobs * recipe["trials"], ep + "query_count": jobs * (recipe["trials"] + 1),
-        ep + "publication_eligible": jobs, ep + "committed": jobs,
-        ep + "merge_graphs_added": jobs + 1, ep + "merge_anchored_calls": jobs, ep + "merge_anchored_successes": jobs,
+        ep + "publication_eligible": published, ep + "committed": published,
+        ep + "merge_graphs_added": published + 1, ep + "merge_anchored_calls": published, ep + "merge_anchored_successes": published,
         ep + "merge_anchored_failures": 0, ep + "merge_anchored_local_nodes": local_nodes, ep + "merge_anchored_local_edges": local_edges,
         ep + "merge_anchored_outside_nodes": outside_nodes, ep + "merge_anchored_outside_edges": outside_edges,
-        ep + "merge_anchored_outside_node_scans": jobs * binding["nodes"], ep + "merge_anchored_outside_edge_scans": jobs * binding["edges"],
+        ep + "merge_anchored_outside_node_scans": published * binding["nodes"], ep + "merge_anchored_outside_edge_scans": published * binding["edges"],
         ep + "merge_source_nodes": binding["nodes"] + local_nodes + outside_nodes,
         ep + "merge_source_edges": binding["edges"] + local_edges + outside_edges})
     for stage, amount in work.items():
@@ -375,6 +403,7 @@ def check_observation(record, config, recipe, binding):
 
 
 def audit_artifacts(prefix, config, recipe, values, binding, clades, tiny=False):
+    recipe = {**recipe, "publication_stride": config.get("publication_stride", 1)}
     expected = {Path(str(prefix) + suffix) for suffix in (".trials.tsv", ".waves.tsv", ".merged.pb")}
     rows = all_trials(values, recipe)
     if Path(str(prefix) + ".trials.tsv").read_text() != journal_text(rows, TRIAL_FIELDS) or Path(str(prefix) + ".waves.tsv").read_text() != journal_text(all_waves(values, recipe), WAVE_FIELDS):
@@ -402,11 +431,14 @@ def audit_artifacts(prefix, config, recipe, values, binding, clades, tiny=False)
             wave = group * recipe["waves"] + local; current = sample_prefix(0, wave, logical)
             current_rows = [row for row in rows if row["wave"] == wave and row["id"] == logical]
             checked = replay_group_wave(trajectory, current_rows, values, current, logical, wave, recipe, tiny)
-            chosen = {kind: Path(f"{prefix}.wave-{wave}.{logical}.{suffix}") for kind, suffix in
-                (("working", "working.pb"), ("assigned", "fitch.pb"))}
-            expected.update(chosen.values()); check_compact_final_working(trajectory["state"], chosen["working"], boundary)
-            checked["assignment"], checked["assignment_proof_reused"] = ASSIGNMENTS.check(chosen["working"], chosen["assigned"], boundary,
-                checked["final_score"], checked["final_ua_score"], tiny, chosen_assignment)
+            chosen = {}
+            if publication_requested(recipe, local):
+                chosen = {kind: Path(f"{prefix}.wave-{wave}.{logical}.{suffix}") for kind, suffix in
+                    (("working", "working.pb"), ("assigned", "fitch.pb"))}
+                expected.update(chosen.values()); check_compact_final_working(trajectory["state"], chosen["working"], boundary)
+                checked["assignment"], checked["assignment_proof_reused"] = ASSIGNMENTS.check(chosen["working"], chosen["assigned"], boundary,
+                    checked["final_score"], checked["final_ua_score"], tiny, chosen_assignment)
+            checked["publication_requested"] = publication_requested(recipe, local)
             require_ints(values, {current + "original_score": original, current + "original_ua_score": original_ua})
             for query in _query_prefixes(current, recipe):
                 check_projection({**values, "retained_spr_genomes": values[P + "genomes"]}, query, config, projection)
@@ -415,7 +447,7 @@ def audit_artifacts(prefix, config, recipe, values, binding, clades, tiny=False)
                 continuation="original_frozen_genomes_ordered_inventory_and_tombstones_not_assigned_or_previous_group_reseed")
             checks.append(checked)
             artifacts.extend({"kind": kind, "logical_id": logical, "wave": wave, **identity(path)} for kind, path in chosen.items())
-    if set(prefix.parent.glob(prefix.name + ".*")) != expected or len(artifacts) != 179 or len(checks) != 64:
+    if set(prefix.parent.glob(prefix.name + ".*")) != expected or len(artifacts) != 3 + 3 * recipe["count"] + 2 * publications(recipe) or len(checks) != recipe["count"] * recipe["waves"]:
         raise ValueError("missing/unexpected/overwritten grouped proof artifact")
     return artifacts, checks
 

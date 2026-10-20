@@ -2,8 +2,9 @@
 
 ## Current direction and coordinated Campaign33
 
-Status (2026-10-20): Campaign32 is complete. Coordinated Campaign33 is planned;
-implementation has not started. The shared living campaign is in
+Status (2026-10-20): Campaign32 is complete. Coordinated Campaign33 is in progress;
+the checkpoint and resident larch3 slices have focused Release passes, with final
+instrumentation and acquisition still pending. The shared living campaign is in
 [ckit/PLAN.md](../ckit/PLAN.md), with the independent C frontend consumer in
 [ckit-c/PLAN.md](../ckit-c/PLAN.md). This section governs the current direction;
 the completed-campaign record and measurements below remain historical evidence.
@@ -405,8 +406,9 @@ allocator replacement, full20B dense Fitch or production qualification.
 
 ### Next recommended frontier: explicit late-publication checkpoints
 
-Planned scientific track of coordinated Campaign33; implementation not started.
-Add an opt-in publication cadence to grouped retained
+Implemented scientific track of coordinated Campaign33 with focused Release
+verification; final instrumentation and bounded acquisition remain in progress.
+The bounded plan adds an opt-in publication cadence to grouped retained
 search; keep the current all-chosen-every-wave policy as the default/control.
 Search every wave exactly as today, but permit materialization/assignment/serial
 publication only at explicit checkpoints, always including each trajectory's

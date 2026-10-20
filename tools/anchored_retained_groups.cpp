@@ -1,5 +1,5 @@
-// Campaign32 bounded grouped trajectory runner. The Campaign31 runner and its
-// persistent/fresh-prefix evidence remain unchanged.
+// Campaign32 grouped trajectory runner, with opt-in Campaign33 publication
+// checkpoints. Stride1 preserves the original all-wave execution and proofs.
 #include <ogi_phylo/anchored_retained_session.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
@@ -21,6 +21,7 @@ struct configuration {
   working_fitch_leaf_access leaf_access{working_fitch_leaf_access::stream};
   storage_backend storage{storage_backend::chain};genome_mode genomes{genome_mode::shared};
   retained_spr_options operation{};fitch_options algorithm{};uint32_t workers{1};uint64_t generation{1};
+  uint64_t publication_stride{1};
   uint64_t source_bytes{uint64_t{2}<<30},controller_bytes{uint64_t{256}<<20};
   uint64_t seed_bytes{uint64_t{128}<<20},working_bytes{uint64_t{128}<<20},score_bytes{uint64_t{128}<<20};
   uint64_t merge_bytes{uint64_t{2}<<30},output_bytes{uint64_t{2}<<30},aggregate_bytes{uint64_t{10}<<30};
@@ -32,12 +33,14 @@ void usage(FILE* out) {
     "  --initialization owned|borrowed --leaf-access point|stream (default stream)\n"
     "  --storage chain|cdra --genomes shared|copied --workers N (1 or4)\n"
     "  --trials N (1..64; default8) --spr-seed N (2718) --attempts N (1000) --generation N (1)\n"
+    "  --publication-stride N (1..4; default1; final wave always publishes;4 is final-only)\n"
     "  --source-bytes N --controller-bytes N --seed-bytes N --working-bytes N --score-bytes N\n"
     "  --merge-bytes N --output-bytes N --aggregate-bytes N\n"
     "  --source-max-nodes N (1000000) --source-max-leaves N (600000)\n"
     "  --max-nodes N (4096) --max-leaves N (2048) --tile-sites N (16)\n"
     "  --max-active-sites N (1000000) --max-node-site-work N (1000000000)\n"
-    "  --save-prefix PATH (179 exclusive proof artifacts; separate128MiB budget, export wall excluded)\n");
+    "  --save-prefix PATH (179 artifacts at stride1,83 at stride4; actual publications only;\n"
+    "                      exclusive creation, separate128MiB budget, export wall excluded)\n");
 }
 bool number(const char* text,uint64_t& out) {
   if(!text||!*text)return false;out=0;
@@ -64,6 +67,7 @@ bool parse(int argc,char** argv,configuration& c) {
       else if(!strcmp(key,"--spr-seed"))c.operation.seed=n;
       else if(!strcmp(key,"--attempts"))c.operation.attempts=n;
       else if(!strcmp(key,"--generation"))c.generation=n;
+      else if(!strcmp(key,"--publication-stride")){if(!n||n>waves)return false;c.publication_stride=n;}
       else if(!strcmp(key,"--waves")){if(n!=waves)return false;}
       else if(!strcmp(key,"--source-bytes"))c.source_bytes=n;
       else if(!strcmp(key,"--controller-bytes"))c.controller_bytes=n;
@@ -117,6 +121,14 @@ struct printer {
 const char* status_name(sampling_job_status status) {
   switch(status){case sampling_job_status::pending:return "pending";case sampling_job_status::running:return "running";
     case sampling_job_status::succeeded:return "succeeded";case sampling_job_status::failed:return "failed";case sampling_job_status::cancelled:return "cancelled";}
+  return "invalid";
+}
+const char* publication_name(anchored_retained_publication_phase phase) {
+  switch(phase){case anchored_retained_publication_phase::not_requested:return "not-requested";
+    case anchored_retained_publication_phase::pending:return "pending";
+    case anchored_retained_publication_phase::succeeded:return "succeeded";
+    case anchored_retained_publication_phase::failed:return "failed";
+    case anchored_retained_publication_phase::cancelled:return "cancelled";}
   return "invalid";
 }
 void budget(const printer& p,const char* name,const anchored_budget_observation& m) {
@@ -196,8 +208,9 @@ struct exports {
     if(ordinal>=wave_count||jobs<(ordinal+1)*width)return fail(err,errc::invalid_graph,ordinal,"session proof wave unavailable");
     uint64_t accepted{},ties{},worse{};
     for(size_t i=0;i<width;++i){const auto& record=records[ordinal*width+i];const auto id=record.trajectory_id;
-      if(!path(name,config.prefix,id,"working.pb",err,ordinal)||!save_native(*session.projection(i),name.data(),memory,err)||
-         !path(name,config.prefix,id,"fitch.pb",err,ordinal)||!save_native(*session.output(i),name.data(),memory,err))return false;
+      if(record.publication_requested&&record.publication_phase==anchored_retained_publication_phase::succeeded&&
+        (!path(name,config.prefix,id,"working.pb",err,ordinal)||!save_native(*session.projection(i),name.data(),memory,err)||
+         !path(name,config.prefix,id,"fitch.pb",err,ordinal)||!save_native(*session.output(i),name.data(),memory,err)))return false;
       for(uint64_t k=0;k<record.completed_trials;++k){const auto& t=entries[record.trial_begin+k];const auto& m=t.move;
         const uint64_t values[]{ordinal,id,k+1,t.state_before,t.state_after,t.attempts,t.invalid_proposals,t.incumbent_score,t.incumbent_ua_score,
           t.candidate_score,t.candidate_ua_score,uint64_t(t.accepted),m.src,m.dst,m.old_parent,m.old_destination_parent,m.new_parent,m.bridge_child,
@@ -236,6 +249,7 @@ void print_job(uint64_t epoch,const anchored_retained_session_job_record& r,cons
   p.integer("node_slots",r.working.node_slots);p.integer("edge_slots",r.working.edge_slots);p.integer("retained_nodes",r.working.live_nodes);p.integer("retained_edges",r.working.live_edges);
   p.integer("allocation_delta",r.search_allocation_delta);p.integer("tracked_copy_delta_bytes",r.search_copy_delta);p.integer("trial_pending",r.trial_pending);
   p.integer("publication_eligible",r.publication_eligible);p.integer("committed",r.committed);p.integer("trial_begin",r.trial_begin);p.integer("trial_capacity",r.trial_capacity);
+  p.integer("publication_requested",r.publication_requested);p.text("publication_status",publication_name(r.publication_phase));
   p.seconds("initial_score",r.search_initial_score_ns);p.seconds("trials",r.search_trials_ns);p.seconds("validation",r.search_validation_ns);
   p.seconds("total",r.total_ns);p.seconds("trajectory",r.trajectory_ns);p.seconds("publication",r.publication_ns);
   const char* phase_names[]{"seed_budget","working_budget","score_budget"};
@@ -288,6 +302,7 @@ struct totals {
   uint64_t acquired_planned{},acquired_reserved{},acquired_metadata{},acquired_index{},acquired_working_index{},acquired_virtual{};
   uint64_t load_ns{},initialize_ns{},source_prepare_ns{},bind_ns{},runtime_ns{},slot_ns{},group_prepare_ns{},group_retirement_ns{},wave_ns{},trajectory_ns{},publication_ns{},merge_ns{},wave_retirement_ns{};
   uint64_t initialized_trajectories{},retired_working_owners{},live_working_owners{},peak_live_working_owners{},current_group{};
+  uint64_t planned_publications{},requested_publications{},skipped_publications{},committed_publications{};
   uint64_t snapshot_ns{},validation_ns{},consumer_ns{},epoch_retirement_ns{},total_ns{},accounted_ns{},residual_ns{};
   uint64_t initialization_work_ns{},extraction_work_ns{},observation_work_ns{},trajectory_work_ns{},publication_work_ns{},query_work_ns{},proposal_work_ns{},decision_work_ns{};
   uint64_t final_score{},final_ua{},original_score{},original_ua{},final_merge_graphs{},merge_graphs_sum{};
@@ -304,7 +319,7 @@ bool run_epoch(const configuration& c,uint64_t epoch,uint64_t prefix_waves,uint6
     .algorithm=c.algorithm,.batch={.memory=&controller,.workers=c.workers,.aggregate_owned_bytes=c.aggregate_bytes},.roots=c.roots,.root_count=trajectory_count,
     .waves=waves,.width=width,.trajectory_start=start_id,.generation=c.generation,.operation=c.operation,.initialization=c.initialization,.leaf_access=c.leaf_access,
     .seed_bytes=c.seed_bytes,.working_bytes=c.working_bytes,.score_bytes=c.score_bytes,.merge_bytes=c.merge_bytes};
-  options.groups=groups;options.max_nodes=c.max_nodes;options.max_leaves=c.max_leaves;
+  options.groups=groups;options.max_nodes=c.max_nodes;options.max_leaves=c.max_leaves;options.publication_stride=c.publication_stride;
   if(!session.initialize(source,options,err))return false;const auto initialized=clock_ns();
   if(!proof.initialize(session,err))return false;
   for(uint64_t wave=0;wave<prefix_waves;++wave){if(!session.run_wave(err))return false;
@@ -318,6 +333,7 @@ bool run_epoch(const configuration& c,uint64_t epoch,uint64_t prefix_waves,uint6
   if(!proof.finish(output,err))return false;
   printer p{};snprintf(p.prefix,sizeof(p.prefix),"epoch_%llu_",(unsigned long long)epoch);
   p.integer("waves",prefix_waves);p.integer("planned_waves",total_waves);p.integer("waves_per_trajectory",waves);p.integer("groups",groups);p.integer("width",width);p.integer("planned_trials_per_slot",waves*c.operation.trials);
+  p.integer("publication_stride",c.publication_stride);p.integer("planned_publications",metrics.planned_publications);p.integer("requested_publications",metrics.requested_publications);p.integer("skipped_publications",metrics.skipped_publications);
   p.integer("workers_requested",c.workers);p.integer("workers_used",width<c.workers?uint32_t(width):c.workers);p.integer("samples",trajectory_count);p.integer("sample_start",start_id);
   p.integer("trials_per_sample",c.operation.trials);p.integer("spr_seed",c.operation.seed);p.integer("attempts",c.operation.attempts);p.integer("generation",c.generation);
   p.integer("source_nodes",source.nodes.size());p.integer("source_edges",source.edges.size());p.integer("source_leaves",source_leaves);p.integer("source_encoded_bytes",input.metrics().source_bytes);p.integer("source_decoded_bytes",input.metrics().decoded_bytes);
@@ -339,6 +355,7 @@ bool run_epoch(const configuration& c,uint64_t epoch,uint64_t prefix_waves,uint6
   }
   for(size_t i=0;i<wave_count;++i){const auto& w=journal[i];printer q{};snprintf(q.prefix,sizeof(q.prefix),"epoch_%llu_wave_%llu_",(unsigned long long)epoch,(unsigned long long)i);
     q.integer("wave",w.wave);q.integer("group",w.group);q.integer("trajectory_wave",w.trajectory_wave);q.integer("generation",c.generation);q.integer("first_trajectory",start_id+w.group*width);q.integer("trajectory_count",width);q.integer("completed",w.completed);q.integer("committed",w.committed);
+    q.integer("publication_requested",w.publication_requested);
     q.integer("merge_graphs_before",w.merge_graphs_before);q.integer("merge_graphs_after",w.merge_graphs_after);q.integer("aggregate_admission_bytes",w.aggregate_admission_bytes);q.integer("owned_live_bytes",w.owned_live_bytes);q.integer("retained_virtual_bytes",w.retained_virtual_bytes);
     q.integer("batch_submitted",w.search.submitted);q.integer("batch_succeeded",w.search.succeeded);q.integer("batch_failed",w.search.failed);q.integer("batch_cancelled",w.search.cancelled);
     q.integer("publication_batch_submitted",w.publication.submitted);q.integer("publication_batch_succeeded",w.publication.succeeded);q.integer("publication_batch_failed",w.publication.failed);q.integer("publication_batch_cancelled",w.publication.cancelled);
@@ -383,6 +400,7 @@ bool run_epoch(const configuration& c,uint64_t epoch,uint64_t prefix_waves,uint6
   all.load_ns+=loaded-started;all.initialize_ns+=initialized-loaded;all.source_prepare_ns+=metrics.source_prepare_ns;all.bind_ns+=metrics.merger_prepare_ns;all.runtime_ns+=metrics.executor_prepare_ns;all.slot_ns+=metrics.slot_prepare_ns;
   all.group_prepare_ns+=metrics.group_prepare_ns;all.group_retirement_ns+=metrics.group_retirement_ns;
   all.current_group=metrics.current_group;all.initialized_trajectories=metrics.initialized_trajectories;all.retired_working_owners=metrics.retired_working_owners;all.live_working_owners=metrics.live_working_owners;all.peak_live_working_owners=metrics.peak_live_working_owners;
+  all.planned_publications+=metrics.planned_publications;all.requested_publications+=metrics.requested_publications;all.skipped_publications+=metrics.skipped_publications;all.committed_publications+=metrics.committed;
   all.wave_ns+=wave_work;all.trajectory_ns+=metrics.dispatch_ns;all.publication_ns+=metrics.publication_ns;all.merge_ns+=metrics.commit_ns;all.wave_retirement_ns+=metrics.retirement_ns;
   all.snapshot_ns+=metrics.final_snapshot_ns;all.validation_ns+=metrics.final_validation_ns;all.consumer_ns+=completed-finalized;all.epoch_retirement_ns+=retirement;all.total_ns+=total;all.accounted_ns+=accounted;all.residual_ns+=total-accounted;
   all.trajectory_work_ns+=trajectory_work;all.publication_work_ns+=publication_work;all.query_work_ns+=query_work;all.proposal_work_ns+=proposal_work;all.decision_work_ns+=decision_work;
@@ -400,6 +418,7 @@ int run(const configuration& c) {
   printer p{};snprintf(p.prefix,sizeof(p.prefix),"anchored_retained_groups_");
   p.text("execution","grouped-persistent");p.text("initialization",c.initialization==anchored_working_initialization::borrowed?"borrowed":"owned");p.text("leaf_access",c.leaf_access==working_fitch_leaf_access::stream?"stream":"point");
   p.text("storage",c.storage==storage_backend::chain?"chain":"cdra");p.text("genomes",c.genomes==genome_mode::shared?"shared":"copied");p.text("mode","direct");p.text("publication_policy","all-chosen-experiment");
+  p.integer("publication_stride",c.publication_stride);p.integer("planned_publications",all.planned_publications);p.integer("requested_publications",all.requested_publications);p.integer("skipped_publications",all.skipped_publications);p.integer("committed_publications",all.committed_publications);
   p.integer("workers_requested",c.workers);p.integer("workers_used",width<c.workers?width:c.workers);p.integer("waves",total_waves);p.integer("waves_per_trajectory",waves);p.integer("groups",groups);p.integer("width",width);p.integer("trajectories",trajectory_count);p.integer("sample_start",start_id);p.integer("trials_per_wave",c.operation.trials);p.integer("spr_seed",c.operation.seed);p.integer("attempts",c.operation.attempts);p.integer("generation",c.generation);
   const auto useful_trials=total_waves*width*c.operation.trials,useful_queries=total_waves*width*(c.operation.trials+1);
   p.integer("useful_valid_trials",useful_trials);p.integer("useful_query_count",useful_queries);p.integer("executed_waves",all.executed_waves);p.integer("executed_valid_trials",all.valid_trials);p.integer("executed_query_count",all.queries);

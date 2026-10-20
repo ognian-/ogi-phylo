@@ -1,4 +1,4 @@
-# ogi-phylo
+# ogi-phylo / larch3
 
 Phylogenetic DAG storage, loading and incremental merging built on libogi.
 Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
@@ -14,6 +14,86 @@ boundary parent and merge independent variants of the same frozen source.
 The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
+
+This repository is becoming **larch3**, a resident phylogenetic workbench.
+The new `larch3` executable adds the small interactive slice below; the repository
+name, existing `ogi-phylo` pipeline targets and their scientific features remain
+available. Sampling, Fitch and SPR are not yet commands in the resident language.
+
+## Larch3 resident workspace
+
+Load a native DAG once, then inspect it repeatedly without reloading:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOGI_PHYLO_BUILD_REFERENCE=OFF
+cmake --build build --target larch3 -j2
+build/larch3
+```
+
+```text
+larch3> load(main, "/data/native.pb");
+larch3> stats(main);
+larch3> stats(main);
+larch3> help;
+larch3> quit;
+```
+
+The initial grammar supports `load(NAME, "PATH")`, `stats(NAME)`, `help` and
+`quit`. Newlines or semicolons terminate commands outside quotes and delimiters;
+an open quote or argument list requests continuation with `... ` on a terminal.
+Names are identifiers of at most 63 bytes. Paths use double quotes and support
+`\\`, `\"`, `\n` and `\t` escapes, with at most 4,095 decoded bytes. Native
+plain/gzip file loading uses the existing importer; `load(..., "-")` is rejected
+because stdin belongs to the command stream. This first workspace holds at most
+16 named DAGs and rejects occupied names rather than staging a second large
+owner for replacement. EOF exits cleanly unless a command is unfinished.
+
+The same typed dispatcher runs scripts and stdin input; no subprocess CLI
+pipeline or MIR is involved. For example, save these commands as `inspect.l3`:
+
+```text
+load(main, "/data/native.pb");
+stats(main);
+stats(main);
+quit;
+```
+
+```sh
+build/larch3 --script inspect.l3
+printf 'help; quit;\n' | build/larch3 --script -
+build/larch3 --storage cdra --workers 4 --memory-bytes 2147483648 \
+  --parser-bytes 16777216 --max-source-bytes 1048576 \
+  --max-input-bytes 1099511627776 --script inspect.l3
+```
+
+Without `--script`, stdin is the REPL; prompts appear only on a terminal.
+Scripts and piped input stop at the first error. Terminal sessions report the
+error and accept another submission. A script failure reports the number of
+committed commands: earlier loads/inspections are not rolled back, and later
+commands do not execute. A failed new load preserves existing objects.
+
+Ckit grammarlet refiners produce effect-free syntax and typed-command facts.
+Only complete, validated submissions reach application dispatch. Re-refinement
+or replay cannot execute an accepted submission twice; deliberately entering the
+same command again is a new request. Loaded graphs outlive retired command
+source/parse storage, and workspace object handles are generation-checked.
+Operations are bounded and foreground-only in this slice: no background jobs,
+save, sampling, optimization, arbitrary-DAG SPR or save-and-continue contract is
+advertised yet.
+
+`--memory-bytes` defaults to 512 MiB of accounted application ownership, not an
+RSS cap. `--parser-bytes` separately bounds ckit arena storage (default 16 MiB);
+the small core-owner mapping and ckit worker stacks sit outside that arena.
+Loader worker stacks use the application budget. File mappings are
+capped/reported separately from owned heap bytes.
+`--max-source-bytes` caps one command submission (default 1 MiB), not a whole
+streaming script. `--max-input-bytes` caps encoded/decoded native input and spool
+bytes (default 1 TiB). `--workers` accepts 1 or 4 for loading/refinement; it does
+not make command effects concurrent. Stats report `workspace_owned_bytes`, not
+per-object memory or process RSS. See `build/larch3 --help` for the full option
+list and [PLAN.md](PLAN.md) for subsequent resident operations.
+
+## Existing scientific workloads
 
 Campaign13 samples independently owned trees from a frozen DAG, using libogi's
 planned pool, frame domain and task scope. On the full 588,825-leaf input, four
@@ -74,8 +154,11 @@ cmake --build build -j4
 ctest --test-dir build --output-on-failure
 ```
 
-Override `CMAKE_CXX_COMPILER`, `OGI_PHYLO_LIBOGI_SOURCE`, and
-`OGI_PHYLO_LARCH2_SOURCE` to use other paths. `OGI_PHYLO_BUILD_REFERENCE=OFF`
+Override `CMAKE_CXX_COMPILER`, `OGI_PHYLO_LIBOGI_SOURCE`,
+`OGI_PHYLO_CKIT_SOURCE`, and `OGI_PHYLO_LARCH2_SOURCE` to use other paths.
+The resident executable builds by default against the local ckit checkout;
+`OGI_PHYLO_BUILD_LARCH3=OFF` preserves a build without that executable/dependency.
+`OGI_PHYLO_BUILD_REFERENCE=OFF`
 builds without the independent larch2 executable and its differential tests.
 `OGI_PHYLO_WITH_ZLIB=OFF` additionally removes gzip compatibility; combine it
 with reference building disabled. Default application builds use libogi's strict

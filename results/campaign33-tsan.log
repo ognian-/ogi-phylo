@@ -1,0 +1,35 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign33-tsan/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign33-tsan/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign33-tsan
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 11
+    Start 11: test_anchored_retained_checkpoints
+
+11: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-tsan/test_anchored_retained_checkpoints
+11: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-tsan
+11: Test timeout computed to be: 60
+1/2 Test #11: test_anchored_retained_checkpoints ...   Passed   10.13 sec
+test 20
+    Start 20: test_larch3
+
+20: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-tsan/test_larch3
+20: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-tsan
+20: Test timeout computed to be: 60
+20: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+2/2 Test #20: test_larch3 ..........................   Passed    0.27 sec
+
+The following tests passed:
+	test_anchored_retained_checkpoints
+	test_larch3
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =  10.40 sec
