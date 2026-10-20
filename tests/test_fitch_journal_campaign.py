@@ -1,4 +1,4 @@
-"""Synthetic C44/C45 checker regressions; native scientific oracle is tiny-test scope."""
+"""Synthetic C44/C45/C46 checker regressions; native scientific oracle is tiny-test scope."""
 import csv
 import gzip
 import json
@@ -17,7 +17,7 @@ CONFIG=dict(dataset="real10k",storage="chain",workers=4)
 def jobs(binding=BINDING,comparison="emission"):
     result=[];n,e,l,s=(binding[k] for k in ("nodes","edges","leaves","active_sites"));entries=binding["leaf_genome_entries"]
     for mode,strategy in enumerate(campaign.strategies(comparison)):
-        passes=2-mode if comparison=="emission" else 1;journal=comparison=="candidate-events" or mode==1
+        passes=2-mode if comparison=="emission" else 1;journal=comparison!="emission" or mode==1
         for i in range(4):
             j={k:0 for k in campaign.columns(comparison)};j.update(strategy=strategy,id=i,status=2,nodes=n,edges=e,leaves=l,active_sites=s,
                 source_score=binding["endpoint_score"],source_ua_score=binding["endpoint_ua_score"],score=17051,ua_score=32,mutations=17051,alleles=17051,
@@ -36,7 +36,12 @@ def jobs(binding=BINDING,comparison="emission"):
                 owned_peak_bytes=10000000+mode*1000000,scratch_peak_bytes=9000000,allocations=4+mode,tracked_copy_bytes=200+40*mode,
                 discovery_ns=100,count_ns=100,emit_ns=100,finalize_ns=100,reassignment_ns=1000,
                 validation_semantics_ns=100,validation_policy_ns=100,validation_ns=1000)
-            if comparison=="candidate-events":j["candidate_event_comparisons"]=j["output_genome_entries"] if mode else 0
+            if comparison!="emission":j["candidate_event_comparisons"]=j["output_genome_entries"] if comparison=="bulk-leaves" or mode else 0
+            if comparison=="bulk-leaves":
+                for prefix in ("leaf","validation_leaf"):
+                    j.update({prefix+"_"+key:value for key,value in dict(reference_fill_cells=l*s if mode else 0,
+                        reference_fill_bytes=l*s if mode else 0,sparse_overrides=entries if mode else 0,
+                        reference_template_bytes=min(s,16) if mode and l and s else 0,tile_projection_ns=50).items()})
             result.append({k:str(v) for k,v in j.items()})
     return result
 
@@ -44,7 +49,7 @@ def jobs(binding=BINDING,comparison="emission"):
 def packet(binding=BINDING,comparison="emission"):
     rows=[{k:int(v) for k,v in r.items() if k!="strategy"} for r in jobs(binding,comparison)]
     values={"schema":campaign.native_schema(comparison),"storage":"chain"};values.update({k:"pass" for k in campaign.EXACT})
-    if comparison=="candidate-events":values["comparison"]=comparison
+    if comparison!="emission":values["comparison"]=comparison
     ints=dict(workers=4,source_nodes=binding["nodes"],source_edges=binding["edges"],source_leaves=binding["leaves"],source_mutations=binding["mutations"],
         source_alleles=binding["alleles"],reference_bytes=binding["reference_bytes"],source_genome_entries=500000,
         source_leaf_genome_entries=binding["leaf_genome_entries"],aggregate_limit_bytes=2048*campaign.MIB,experiment_limit_sum_bytes=1344*campaign.MIB,
@@ -223,6 +228,75 @@ class SyntheticJournalCheckerTests(unittest.TestCase):
             record=packet(comparison=comparison);record["metrics"][key]=str(int(record["metrics"][key])+1)
             with self.subTest(key=key),self.assertRaises(ValueError):audit(record,comparison=comparison)
 
+    def test_bulk_leaves_explicit_recipe_and_prior_schemas_unchanged(self):
+        comparison="bulk-leaves";recipe=campaign.fixed_recipe(comparison)
+        self.assertEqual((recipe["comparison"],recipe["strategy_order"],recipe["access"],recipe["emission"]),
+            (comparison,["stream_events","stream_bulk"],["stream_events","stream_bulk"],"transition_journal"))
+        self.assertEqual(tuple(len(campaign.columns(mode)) for mode in campaign.COMPARISONS),(61,62,72))
+        self.assertEqual(campaign.columns(comparison),campaign.columns("candidate-events")+campaign.BULK_COLUMNS)
+        self.assertEqual(len(campaign.BULK_COLUMNS),10)
+        self.assertEqual(campaign.native_schema(comparison),"ogi-phylo-fitch-bulk-leaves-v1")
+        self.assertEqual((recipe["children"],recipe["jobs_per_child"],recipe["job_rows"],recipe["experiment_limit_sum_bytes"]),
+            (4,8,8,1344*campaign.MIB))
+        self.assertEqual((recipe["SPR"],recipe["sampling"],recipe["warmups"],recipe["preparation_children"],recipe["new_pb_exports"],recipe["new_state_exports"]),(0,0,0,0,0,0))
+
+    def test_bulk_fill_sparse_patch_template_and_same_logical_work(self):
+        comparison="bulk-leaves";self.assertEqual(len(audit(comparison=comparison)),4);rows=jobs(comparison=comparison)
+        for prefix in ("leaf","validation_leaf"):
+            self.assertEqual(tuple(rows[0][prefix+"_"+k] for k in ("reference_fill_cells","reference_fill_bytes","sparse_overrides","reference_template_bytes")),("0","0","0","0"))
+            self.assertEqual(tuple(rows[4][prefix+"_"+k] for k in ("reference_fill_cells","reference_fill_bytes","sparse_overrides","reference_template_bytes")),
+                (str(BINDING["leaves"]*BINDING["active_sites"]),str(BINDING["leaves"]*BINDING["active_sites"]),str(BINDING["leaf_genome_entries"]),"16"))
+        for key in ("dp_passes","tiles","node_site_cells","edge_site_cells","leaf_lookups","leaf_cells","leaf_cursor_initializations",
+                "leaf_cursor_advances","leaf_cursor_entries","candidate_cells","candidate_cursor_initializations","candidate_cursor_entries",
+                "candidate_event_comparisons","payload_copied_bytes"):
+            self.assertEqual(rows[0][key],rows[4][key])
+        self.assertGreater(int(rows[4]["leaf_reference_fill_bytes"]),int(rows[4]["payload_copied_bytes"])) # Not copied user payload/traffic.
+        self.assertNotEqual(rows[0]["owned_peak_bytes"],rows[4]["owned_peak_bytes"]) # Additional allocation/peaks are legitimate.
+
+    def test_bulk_role_counters_and_enclosing_tile_timers_corruption(self):
+        comparison="bulk-leaves"
+        for index in (0,4):
+            for prefix in ("leaf","validation_leaf"):
+                for field in ("reference_fill_cells","reference_fill_bytes","sparse_overrides","reference_template_bytes"):
+                    rows=jobs(comparison=comparison);key=prefix+"_"+field;rows[index][key]=str(int(rows[index][key])+1)
+                    with self.subTest(index=index,key=key),self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+                key=prefix+"_tile_projection_ns";rows=jobs(comparison=comparison)
+                rows[index][key]=str(int(rows[index]["count_ns"])+int(rows[index]["emit_ns"])+1 if prefix=="leaf" else int(rows[index]["validation_policy_ns"])+1)
+                with self.subTest(index=index,timer=key),self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+        rows=jobs(comparison=comparison)
+        for row in rows:
+            row["leaf_tile_projection_ns"]=row["validation_leaf_tile_projection_ns"]="0"
+        audit(rows=rows,comparison=comparison) # Clock positivity is not a gate.
+        for bad in ("-1","nan",str(1<<64)):
+            rows=jobs(comparison=comparison);rows[4]["leaf_reference_fill_bytes"]=bad
+            with self.subTest(bad=bad),self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+
+    def test_bulk_template_charged_without_resource_equality_or_copy_conflation(self):
+        comparison="bulk-leaves"
+        for key in ("workspace_bytes","validation_workspace_bytes","payload_copied_bytes","candidate_event_comparisons"):
+            rows=jobs(comparison=comparison);j=rows[4]
+            if key=="workspace_bytes":j[key]=str(int(j["leaf_cursor_workspace_bytes"])+int(j["journal_workspace_bytes"])+15)
+            elif key=="validation_workspace_bytes":j[key]=str((BINDING["nodes"]+BINDING["leaves"])*int(j["leaf_cursor_record_bytes"])+15)
+            else:j[key]=str(int(j[key])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+        for key in ("stream_events_native_owned_live_bytes","stream_bulk_native_owned_peak_upper_bound_bytes","stream_events_native_allocations",
+                "stream_bulk_native_tracked_copy_bytes","stream_bulk_native_reserved_bytes"):
+            record=packet(comparison=comparison);record["metrics"][key]=str(int(record["metrics"][key])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit(record,comparison=comparison)
+
+    def test_bulk_wrong_mode_schema_missing_fields_and_prior_mode_controls(self):
+        comparison="bulk-leaves"
+        for old in ("emission","candidate-events"):
+            with self.subTest(old=old),self.assertRaises(ValueError):audit(packet(comparison=old),comparison=comparison)
+            with self.subTest(old=old),self.assertRaises(ValueError):audit(packet(comparison=comparison),comparison=old)
+            with self.subTest(old_rows=old),self.assertRaises(ValueError):audit(rows=jobs(comparison=old),comparison=comparison)
+        for key in ("comparison","schema"):
+            record=packet(comparison=comparison);record["metrics"].pop(key)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit(record,comparison=comparison)
+        rows=jobs(comparison=comparison);rows[0].pop("leaf_tile_projection_ns")
+        with self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+        audit();audit(comparison="candidate-events") # Historical controls remain executable.
+
     def test_original_first_failed_child_retained_before_validation_no_retry(self):
       for comparison in campaign.COMPARISONS:
         with self.subTest(comparison=comparison),tempfile.TemporaryDirectory() as tmp:
@@ -242,7 +316,7 @@ class SyntheticJournalCheckerTests(unittest.TestCase):
             self.assertEqual((len(raw),raw[0]["returncode"],raw[0]["stderr"]),(1,7,"original synthetic failure"))
             manifest=json.loads(Path(str(output)+".manifest.json").read_text());self.assertEqual((manifest["status"],manifest["raw_records"]),("failed",1))
             self.assertEqual(manifest.get("comparison","emission"),comparison)
-            self.assertEqual(manifest["schema"],campaign.SCHEMA if comparison=="emission" else "ogi-phylo-fitch-candidate-events-measurement-v1")
+            self.assertEqual(manifest["schema"],campaign.SCHEMA if comparison=="emission" else "ogi-phylo-fitch-"+comparison+"-measurement-v1")
             self.assertTrue(Path(str(output)+".failure.json").exists());self.assertFalse(output.exists())
 
 

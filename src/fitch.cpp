@@ -61,7 +61,7 @@ bool options_valid(const load_options& options, const fitch_options& algorithm,
   if (!options.memory || !options.workers || options.workers > 256 || !algorithm.tile_sites)
     return fail(err, errc::resource_limit, 0, "Fitch needs a private budget, workers and positive tile width");
   if (algorithm.genome_access != fitch_genome_access::point && algorithm.genome_access != fitch_genome_access::stream &&
-      algorithm.genome_access != fitch_genome_access::stream_events)
+      algorithm.genome_access != fitch_genome_access::stream_events && algorithm.genome_access != fitch_genome_access::stream_bulk)
     return fail(err, errc::invalid_graph, 0, "Fitch genome projection policy is invalid");
   if (algorithm.emission != fitch_emission::two_pass && algorithm.emission != fitch_emission::transition_journal)
     return fail(err, errc::invalid_graph, 0, "Fitch emission policy is invalid");
@@ -115,6 +115,7 @@ struct workspace {
   buffer<uint8_t> cells;
   buffer<uint64_t> support;
   buffer<uint8_t> references;
+  buffer<uint8_t> reference_masks;
   buffer<uint64_t> edge_counts;
   buffer<projection_cursor> leaf_cursors, candidate_cursors;
   buffer<transition> journal;
@@ -124,13 +125,14 @@ struct workspace {
 
   workspace(memory_budget& budget, uint64_t& observed) noexcept
       : memory{budget}, bitmap{budget, true}, sites{budget, true}, cells{budget, true},
-        support{budget, true}, references{budget, true}, edge_counts{budget, true},
+        support{budget, true}, references{budget, true}, reference_masks{budget, true}, edge_counts{budget, true},
         leaf_cursors{budget, true}, candidate_cursors{budget, true}, journal{budget, true}, peak{observed} {}
 
   bool observe(error& err) noexcept {
     uint64_t bytes{}, amount{};
     if (!checked_add(uint64_t(bitmap.capacity()), uint64_t(cells.capacity()), bytes) ||
         !checked_add(bytes, uint64_t(references.capacity()), bytes) ||
+        !checked_add(bytes, uint64_t(reference_masks.capacity()), bytes) ||
         !checked_mul(uint64_t(sites.capacity()), sizeof(int32_t), amount) ||
         !checked_add(bytes, amount, bytes) ||
         !checked_mul(uint64_t(support.capacity()), sizeof(uint64_t), amount) ||
@@ -222,6 +224,11 @@ struct workspace {
     if (!checked_mul(leaf_projection.cursor_capacity, sizeof(projection_cursor), leaf_projection.cursor_workspace_bytes))
       return fail(err, errc::overflow, 0, "Fitch leaf cursor payload overflow");
     if (!observe(err) || !allocated) return false;
+    if (access == fitch_genome_access::stream_bulk && leaves) {
+      allocated = reference_masks.resize(size_t(width), err);
+      leaf_projection.reference_template_bytes = reference_masks.capacity();
+      if (!observe(err) || !allocated) return false;
+    }
     if (!candidate_projection) return true;
     candidate_projection->cursor_record_bytes = sizeof(projection_cursor);
     allocated = candidate_cursors.resize(size_t(source.nodes.size()), err);
@@ -244,6 +251,48 @@ struct workspace {
 
   bool project_leaves(const graph& source, uint64_t begin, uint64_t tile,
                       fitch_projection_metrics& observed, error& err) noexcept {
+    timer projected{observed.tile_projection_ns};
+    if (access == fitch_genome_access::stream_bulk) {
+      if (leaf_cursors.empty()) return true;
+      for (uint64_t site = 0; site < tile; ++site)
+        reference_masks[size_t(site)] = uint8_t(1U << references[size_t(site)]);
+      const auto first = sites[size_t(begin)], last = sites[size_t(begin + tile - 1)];
+      for (size_t leaf = 0; leaf < leaf_cursors.size(); ++leaf) {
+        auto& cursor = leaf_cursors[leaf]; auto* masks = cells.data() + size_t(cursor.node * width);
+        memcpy(masks, reference_masks.data(), size_t(tile));
+        if (!increase(observed.reference_fill_cells, tile, err) ||
+            !increase(observed.reference_fill_bytes, tile, err)) return false;
+        uint64_t confirmed{};
+        while (cursor.ready && cursor.lookahead.position <= last) {
+          const auto entry = cursor.lookahead;
+          if (entry.position < first)
+            return fail(err, errc::invalid_graph, cursor.node, "Fitch bulk leaf entry precedes active tile");
+          // Active coordinates need not be contiguous. Search ONLY this tile;
+          // never silently skip an entry absent from the frozen active set.
+          uint64_t low = confirmed, high = tile;
+          while (low < high) {
+            const auto middle = low + (high - low) / 2;
+            if (sites[size_t(begin + middle)] < entry.position) low = middle + 1; else high = middle;
+          }
+          // Ordered lookahead proves the preceding initialized gap really is
+          // reference, even if this next entry itself fails validation below.
+          if (!increase(observed.cells, low - confirmed, err)) return false;
+          if (low == tile || sites[size_t(begin + low)] != entry.position)
+            return fail(err, errc::invalid_graph, cursor.node, "Fitch bulk leaf entry is outside active sites");
+          if (entry.base < 0 || entry.base > 3)
+            return fail(err, errc::invalid_graph, cursor.node, "Fitch bulk leaf base is not concrete");
+          masks[size_t(low)] = uint8_t(1U << uint32_t(entry.base));
+          if (!increase(observed.sparse_overrides, 1, err) || !increase(observed.cells, 1, err)) return false;
+          confirmed = low + 1;
+          if (!advance(cursor, source.genome_storage, observed, err)) return false;
+        }
+        // EOF or a strictly later lookahead confirms the remaining tile gap.
+        if (!increase(observed.cells, tile - confirmed, err)) return false;
+        if (begin + tile == sites.size() && cursor.ready)
+          return fail(err, errc::invalid_graph, cursor.node, "Fitch bulk leaf has entries after active sites");
+      }
+      return true;
+    }
     for (size_t leaf = 0; leaf < leaf_cursors.size(); ++leaf) {
       auto& cursor = leaf_cursors[leaf]; auto* masks = cells.data() + size_t(cursor.node * width);
       for (uint64_t site = 0; site < tile; ++site) {
@@ -291,7 +340,7 @@ struct workspace {
   void release_dp() noexcept {
     bitmap = buffer<uint8_t>{memory, true}; sites = buffer<int32_t>{memory, true};
     cells = buffer<uint8_t>{memory, true}; support = buffer<uint64_t>{memory, true};
-    references = buffer<uint8_t>{memory, true};
+    references = buffer<uint8_t>{memory, true}; reference_masks = buffer<uint8_t>{memory, true};
     leaf_cursors = buffer<projection_cursor>{memory, true}; candidate_cursors = buffer<projection_cursor>{memory, true};
   }
   void release() noexcept {
@@ -672,7 +721,7 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
   }
   auto check_node = [&](uint64_t id, int32_t position, int32_t expected) {
     bool present{}; int32_t actual{};
-    if (algorithm.genome_access == fitch_genome_access::stream_events) {
+    if (algorithm.genome_access == fitch_genome_access::stream_events || algorithm.genome_access == fitch_genome_access::stream_bulk) {
       auto& cursor = scratch.candidate_cursors[size_t(id)];
       if (!increase(metrics.candidate_projection.event_comparisons, 1, err)) return false;
       // Full semantics above proves canonical sparse genomes, so reference
@@ -707,10 +756,10 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
   if (!scratch.start_candidates(candidate, metrics.candidate_projection, err)) return false;
   kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells,
                                nullptr, metrics.genome, metrics.leaf_projection};
-  if (algorithm.genome_access == fitch_genome_access::stream_events)
+  if (algorithm.genome_access == fitch_genome_access::stream_events || algorithm.genome_access == fitch_genome_access::stream_bulk)
     observed.sparse_candidate_cells = &metrics.candidate_projection.cells;
   if (!run_pass(source, fixed_boundary_, scratch, observed, metrics.score, metrics.ua_score, check_node, check_change, err)) return false;
-  if (algorithm.genome_access == fitch_genome_access::stream_events) {
+  if (algorithm.genome_access == fitch_genome_access::stream_events || algorithm.genome_access == fitch_genome_access::stream_bulk) {
     // Includes UA and nodes with ZERO expected events. Zero-site queries have
     // no cursors; full semantics/canonical/extra-site checks still ran above.
     for (const auto& cursor : scratch.candidate_cursors)

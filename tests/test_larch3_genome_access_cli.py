@@ -2,6 +2,7 @@
 """Bounded policy parsing and tiny real CLI feedback; native full proofs are separate."""
 
 import argparse
+from itertools import product
 from pathlib import Path
 import subprocess
 import sys
@@ -57,7 +58,7 @@ class GenomeAccessCli(unittest.TestCase):
         self.assertEqual(default.returncode, 0, default.stderr)
         self.assertEqual(default.stderr, "")
         self.assertIn("spr(PREFIX, SEED, START, TRIALS", default.stdout)
-        for policy in ("point", "stream", "stream-events"):
+        for policy in ("point", "stream", "stream-events", "stream-bulk"):
             for workers in ("1", "4"):
                 with self.subTest(policy=policy, workers=workers):
                     actual = self.invoke(("--fitch-genome-access", policy, "--workers", workers))
@@ -66,12 +67,13 @@ class GenomeAccessCli(unittest.TestCase):
                     self.assertEqual(actual.stdout, default.stdout)
 
     def test_usage_documents_policy_without_replacing_commands(self):
-        for arguments in (("--help",), ("--fitch-genome-access", "stream-events", "--help")):
+        for arguments in (("--help",), ("--fitch-genome-access", "stream-events", "--help"),
+                          ("--fitch-genome-access", "stream-bulk", "--help")):
             with self.subTest(arguments=arguments):
                 actual = self.invoke(arguments, source="")
                 self.assertEqual(actual.returncode, 0, actual.stderr)
                 self.assertEqual(actual.stderr, "")
-                self.assertIn("--fitch-genome-access point|stream|stream-events", actual.stdout)
+                self.assertIn("--fitch-genome-access point|stream|stream-events|stream-bulk", actual.stdout)
                 self.assertIn("(default point)", actual.stdout)
                 self.assertIn("--fitch-emission two-pass|journal", actual.stdout)
                 self.assertIn("(default two-pass)", actual.stdout)
@@ -84,7 +86,7 @@ class GenomeAccessCli(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ogi-larch3-policy-cli-") as temporary:
             missing = Path(temporary) / "not-created.script"
             for policy in ("", "invalid", "POINT", "Stream", "stream_events", "STREAM-EVENTS",
-                           "stream-event", "events", "1", "--help"):
+                           "stream-event", "events", "stream_bulk", "STREAM-BULK", "bulk", "1", "--help"):
                 with self.subTest(policy=policy):
                     actual = self.invoke(("--script", str(missing), "--fitch-genome-access", policy), source="")
                     self.assertEqual(actual.returncode, 2, actual.stderr)
@@ -104,7 +106,7 @@ class GenomeAccessCli(unittest.TestCase):
     def test_emission_is_independent_and_journal_cap_accepts_zero(self):
         default = self.invoke()
         self.assertEqual(default.returncode, 0, default.stderr)
-        for access in ("point", "stream", "stream-events"):
+        for access in ("point", "stream", "stream-events", "stream-bulk"):
             for emission in ("two-pass", "journal"):
                 with self.subTest(access=access, emission=emission):
                     actual = self.invoke(("--fitch-genome-access", access, "--fitch-emission", emission,
@@ -142,7 +144,7 @@ class GenomeAccessCli(unittest.TestCase):
                     self.assertNotIn("cannot open script", actual.stderr)
                     self.assertFalse(missing.exists())
 
-    def test_stream_events_executes_tiny_feedback_and_all_assignment_seams(self):
+    def test_stream_policies_execute_tiny_feedback_and_all_assignment_seams(self):
         # Same explicit two-round workflow as test_larch3_feedback.cpp, with
         # real option parsing/file loading. Native tests own full output proofs.
         mib = 1 << 20
@@ -153,7 +155,7 @@ class GenomeAccessCli(unittest.TestCase):
             "--merge-bytes", str(32 * mib), "--output-bytes", str(32 * mib),
             "--max-search-nodes", "64", "--max-search-leaves", "8", "--tile-sites", "2",
         )
-        with tempfile.TemporaryDirectory(prefix="ogi-larch3-events-feedback-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ogi-larch3-stream-feedback-") as temporary:
             fixture = Path(temporary) / "feedback.pb"
             fixture.write_bytes(feedback_fixture())
             script = Path(temporary) / "feedback.l3"
@@ -178,10 +180,10 @@ class GenomeAccessCli(unittest.TestCase):
             script.write_text("\n".join(commands) + "\n", encoding="ascii")
             for storage in ("chain", "cdra"):
                 for workers in ("1", "4"):
-                    for emission in ("two-pass", "journal"):
-                        with self.subTest(storage=storage, workers=workers, emission=emission):
+                    for emission, policy in product(("two-pass", "journal"), ("stream-events", "stream-bulk")):
+                        with self.subTest(storage=storage, workers=workers, emission=emission, policy=policy):
                             actual = self.invoke((*limits, "--script", str(script), "--storage", storage,
-                                                  "--workers", workers, "--fitch-genome-access", "stream-events",
+                                                  "--workers", workers, "--fitch-genome-access", policy,
                                                   "--fitch-emission", emission), source="")
                             self.assertEqual(actual.returncode, 0, actual.stderr)
                             self.assertEqual(actual.stderr, "")

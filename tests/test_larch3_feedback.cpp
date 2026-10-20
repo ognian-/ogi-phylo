@@ -136,9 +136,17 @@ void policy_metrics(const fitch_metrics& assignment,const fitch_validation_metri
   projection(validation.leaf_projection,access,validation.leaves,1,validation.active_sites);
   projection(validation.candidate_projection,access,validation.nodes,1,validation.active_sites);
   CHECK(!assignment.leaf_projection.event_comparisons&&!validation.leaf_projection.event_comparisons);
-  if(access==fitch_genome_access::stream_events)CHECK(validation.candidate_projection.event_comparisons>0&&
+  if(access==fitch_genome_access::stream_events||access==fitch_genome_access::stream_bulk)CHECK(validation.candidate_projection.event_comparisons>0&&
       validation.candidate_projection.event_comparisons<=validation.candidate_projection.cells);
   else CHECK(!validation.candidate_projection.event_comparisons);
+  const auto source_fill=[&](const fitch_projection_metrics& value){
+    if(access==fitch_genome_access::stream_bulk)CHECK(value.reference_fill_cells==value.cells&&value.reference_fill_bytes==value.cells&&
+      value.sparse_overrides==value.cursor_entries&&value.reference_template_bytes>0&&value.reference_template_bytes<=assignment.active_sites);
+    else CHECK(!value.reference_fill_cells&&!value.reference_fill_bytes&&!value.sparse_overrides&&!value.reference_template_bytes);
+    if(access==fitch_genome_access::point)CHECK(!value.tile_projection_ns);
+  };
+  source_fill(assignment.leaf_projection);source_fill(validation.leaf_projection);const auto& candidate=validation.candidate_projection;
+  CHECK(!candidate.reference_fill_cells&&!candidate.reference_fill_bytes&&!candidate.sparse_overrides&&!candidate.reference_template_bytes&&!candidate.tile_projection_ns);
   const auto& journal=assignment.journal;
   if(emission==fitch_emission::two_pass)CHECK(!journal.limit&&!journal.capacity&&!journal.record_bytes&&!journal.workspace_bytes&&!journal.entries&&!journal.scattered_records);
   else{uint64_t bytes{};CHECK(journal.limit==cap&&journal.capacity==(assignment.source_score<cap?assignment.source_score:cap)&&journal.record_bytes>0&&
@@ -293,7 +301,8 @@ void feedback(const char* path,storage_backend backing,uint32_t workers,fitch_ge
   }
   CHECK(memory.current()==0&&typed_memory.current()==0&&typed_parse.current()==0);
   printf("resident_feedback storage=%s workers=%u access=%s emission=%s rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1\n",
-    backing==storage_backend::chain?"chain":"cdra",workers,access==fitch_genome_access::point?"point":access==fitch_genome_access::stream?"stream":"stream-events",emission==fitch_emission::two_pass?"two-pass":"journal");
+    backing==storage_backend::chain?"chain":"cdra",workers,access==fitch_genome_access::point?"point":access==fitch_genome_access::stream?"stream":
+      access==fitch_genome_access::stream_events?"stream-events":"stream-bulk",emission==fitch_emission::two_pass?"two-pass":"journal");
 }
 
 void propagation(const char* path,storage_backend backing,uint32_t workers,fitch_genome_access access,fitch_emission emission){
@@ -414,7 +423,7 @@ int main(){
   {memory_budget memory{uint64_t{32}<<20};graph source{};error err{};
     if(!larch3_test::fixture(source,{.memory=&memory},err)||!save_native(source,path,memory,err)){fprintf(stderr,"feedback fixture: %s\n",err.message);unlink(path);return 1;}}
   constexpr storage_backend backings[]{storage_backend::chain,storage_backend::cdra};constexpr uint32_t workers[]{1,4};
-  constexpr fitch_genome_access access[]{fitch_genome_access::point,fitch_genome_access::stream,fitch_genome_access::stream_events};
+  constexpr fitch_genome_access access[]{fitch_genome_access::point,fitch_genome_access::stream,fitch_genome_access::stream_events,fitch_genome_access::stream_bulk};
   constexpr fitch_emission emissions[]{fitch_emission::two_pass,fitch_emission::transition_journal};
   for(auto backing:backings)for(auto count:workers){for(auto mode:access){for(auto emission:emissions){feedback(path,backing,count,mode,emission);propagation(path,backing,count,mode,emission);}
       cap_failures(path,backing,count,mode);}invalid_policy(path,backing,count);invalid_policy(path,backing,count,true);}

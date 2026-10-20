@@ -5,7 +5,7 @@
 
 namespace ogi_phylo {
 
-enum class fitch_genome_access { point, stream, stream_events };
+enum class fitch_genome_access { point, stream, stream_events, stream_bulk };
 enum class fitch_emission { two_pass, transition_journal };
 
 // Concrete unit-cost A/C/G/T, with the existing reference projection. UA is
@@ -21,9 +21,11 @@ struct fitch_options {
   uint64_t max_node_site_work{1000000000};
   // Concrete source-leaf and verified-candidate projection, not reduced
   // validation. Default point preserves existing callers and allocations.
-  // Both stream modes use caller-private monotone sparse cursors, reset per
+  // All stream modes use caller-private monotone sparse cursors, reset per
   // pass. Events changes only candidate verification: exact nonreference
   // sequence comparison plus EOF for every node, never reduced semantics.
+  // Bulk additionally fills source leaf tiles from original-reference masks
+  // then patches exact sparse events; it uses the same events verifier.
   fitch_genome_access genome_access{fitch_genome_access::point};
   // Two-pass is the allocation/work-compatible control. Journal reserves ONCE
   // min(actual source endpoint score INCLUDING UA, max_journal_entries), uses
@@ -44,6 +46,15 @@ struct fitch_projection_metrics {
   // including failed/missing expected entries; final EOF guards are excluded.
   // Zero in point/stream/source-leaf roles means UNUSED, not no verification.
   uint64_t event_comparisons{};
+  // Bulk source-leaf roles only. Physical reference fills count completed
+  // memcpy spans; logical cells count confirmed gaps/validated patches, which
+  // can be smaller on failure. These synthesized fills are not copied source
+  // payload or a claim about hardware traffic. Template is one effective tile.
+  uint64_t reference_fill_cells{}, reference_fill_bytes{}, sparse_overrides{}, reference_template_bytes{};
+  // Source stream/events/bulk helper time, coarse per tile (including failure),
+  // contained in count/emit or verification policy time. Point/candidate0 is
+  // an unused timer, not a promise of zero work. No per-cell clock reads.
+  uint64_t tile_projection_ns{};
 };
 struct fitch_journal_metrics {
   // Configured limit and ACTUAL allocated record capacity/payload; headers are

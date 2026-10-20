@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Four paired native Fitch observations: emission (default) or candidate events."""
+"""Four paired native Fitch observations: emission (default), events or bulk leaves."""
 import argparse
 import csv
 from datetime import datetime, timezone
@@ -24,22 +24,24 @@ CONFIGURATIONS=[dict(dataset="real10k",storage=s,workers=w) for s in ("chain","c
 STRATEGIES=("two_pass","journal")
 COLUMNS=("strategy","id","status","nodes","edges","leaves","active_sites","source_score","source_ua_score","score","ua_score","mutations","alleles","dp_passes","tiles","node_site_cells","edge_site_cells","leaf_lookups","workspace_bytes","payload_copied_bytes","leaf_cells","leaf_cursor_initializations","leaf_cursor_advances","leaf_cursor_entries","leaf_cursor_record_bytes","leaf_cursor_capacity","leaf_cursor_workspace_bytes","journal_limit","journal_capacity","journal_record_bytes","journal_workspace_bytes","journal_entries","journal_scattered_records","validation_score","validation_ua_score","validation_tiles","validation_node_site_cells","validation_edge_site_cells","validation_workspace_bytes","validation_leaf_cells","validation_leaf_cursor_initializations","validation_leaf_cursor_entries","candidate_cells","candidate_cursor_initializations","candidate_cursor_entries","candidate_cursor_workspace_bytes","projection_point_lookups","output_genome_entries","owned_live_bytes","owned_peak_bytes","scratch_peak_bytes","allocations","tracked_copy_bytes","discovery_ns","count_ns","emit_ns","finalize_ns","reassignment_ns","validation_semantics_ns","validation_policy_ns","validation_ns")
 EXACT=("exact_pair_records_genomes","source_immutable","native_exact_verification","eight_independent_outputs","zero_owned_after_cleanup")
-COMPARISONS=("emission","candidate-events")
+COMPARISONS=("emission","candidate-events","bulk-leaves")
+BULK_COLUMNS=tuple(prefix+"_"+field for prefix in ("leaf","validation_leaf") for field in (
+    "reference_fill_cells","reference_fill_bytes","sparse_overrides","reference_template_bytes","tile_projection_ns"))
 
 
 def strategies(comparison="emission"):
     if comparison not in COMPARISONS:raise ValueError("unknown explicit comparison mode")
-    return STRATEGIES if comparison=="emission" else ("stream","stream_events")
+    return STRATEGIES if comparison=="emission" else ("stream","stream_events") if comparison=="candidate-events" else ("stream_events","stream_bulk")
 
 
 def columns(comparison="emission"):
     strategies(comparison)
-    return COLUMNS if comparison=="emission" else COLUMNS+("candidate_event_comparisons",)
+    return COLUMNS if comparison=="emission" else COLUMNS+("candidate_event_comparisons",)+(BULK_COLUMNS if comparison=="bulk-leaves" else ())
 
 
 def native_schema(comparison="emission"):
     strategies(comparison)
-    return "ogi-phylo-fitch-journal-v1" if comparison=="emission" else "ogi-phylo-fitch-candidate-events-v1"
+    return "ogi-phylo-fitch-journal-v1" if comparison=="emission" else "ogi-phylo-fitch-"+comparison+"-v1"
 
 
 def fixed_recipe(comparison="emission"):
@@ -49,7 +51,7 @@ def fixed_recipe(comparison="emission"):
         source_bytes=128*MIB,proof_bytes=128*MIB,each_output_bytes=128*MIB,each_controller_bytes=32*MIB,
         experiment_limit_sum_bytes=1344*MIB,aggregate_limit_bytes=2048*MIB,timeout_seconds=300,address_space_bytes=256<<30,
         new_pb_exports=0,new_state_exports=0,warmups=0,preparation_children=0,SPR=0,sampling=0,serial_point_controls=0)
-    if comparison=="candidate-events":result.update(comparison=comparison,access=["stream","stream_events"],emission="transition_journal")
+    if comparison!="emission":result.update(comparison=comparison,access=list(strategies(comparison)),emission="transition_journal")
     return result
 
 
@@ -116,8 +118,21 @@ def audit_jobs(rows,values,binding,comparison="emission"):
             candidate_cells=n*s,candidate_cursor_initializations=n,candidate_cursor_entries=j["output_genome_entries"])
         if any(j[k]!=v for k,v in expected.items()):
             raise ValueError("actual one/two-pass/verification/cursor work or score differs")
-        if comparison=="candidate-events" and j["candidate_event_comparisons"]!=(j["output_genome_entries"] if index>=4 else 0):
+        if comparison!="emission" and j["candidate_event_comparisons"]!=(j["output_genome_entries"] if comparison=="bulk-leaves" or index>=4 else 0):
             raise ValueError("expected nonreference event comparisons differ; zero in old mode means unused, EOF guards excluded")
+        if comparison=="bulk-leaves":
+            bulk=index>=4;template=min(s,16) if bulk and l and s else 0
+            for prefix in ("leaf","validation_leaf"):
+                expected_bulk=dict(reference_fill_cells=l*s if bulk else 0,reference_fill_bytes=l*s if bulk else 0,
+                    sparse_overrides=entries if bulk else 0,reference_template_bytes=template)
+                if any(j[prefix+"_"+k]!=v for k,v in expected_bulk.items()):
+                    raise ValueError("actual source reference fill/override/template payload differs")
+            if j["leaf_tile_projection_ns"]>j["count_ns"]+j["emit_ns"] or j["validation_leaf_tile_projection_ns"]>j["validation_policy_ns"]:
+                raise ValueError("source tile projection timer exceeds its enclosing phase")
+            if j["leaf_cursor_workspace_bytes"]+j["journal_workspace_bytes"]+j["leaf_reference_template_bytes"]>j["workspace_bytes"] or (n+l)*j["leaf_cursor_record_bytes"]+j["validation_leaf_reference_template_bytes"]>j["validation_workspace_bytes"]:
+                raise ValueError("actual source reference template omitted from scratch payload")
+            if j["payload_copied_bytes"]!=jobs[j["id"]]["payload_copied_bytes"]:
+                raise ValueError("synthesized reference fill changed copied user payload")
         if not 0<=j["ua_score"]<=j["score"]<=j["source_score"] or j["mutations"]!=j["score"] or j["alleles"]!=j["score"] or j["output_genome_entries"]<entries:
             raise ValueError("verified optimum/UA/canonical mutation/genome record differs")
         if comparison=="emission" and index<4:
@@ -220,6 +235,10 @@ def main():
             proof_policy="one direct canonical source plus separate full-source reference; one actual-UA tree_fitch owner; four journal/stream then four journal/stream_events jobs with fresh controllers; every output exact-native-verified and full live graph/payload/weight/ordered-genome compared by pair and to control0; source science/budget/genome history preserved; all charged owners cleaned. Large controls share kernels; independent dense/canonical oracle is tiny-test scope",
             measurement_policy="assignment/verification per-job, native preparation/joined batch/dispatch and paired wall/RSS separate. Both policies retain identical one-pass generation, logical DP cells and cursor work; candidate event comparisons count expected nonreference checks, exclude EOF guards; old stream zero is UNUSED, not no verification. Native phase budgets omit proof/held other-phase outputs; experiment owner-peak sum is not simultaneous RSS. Overlap is job lifetime, not CPU/intratree concurrency. Sequential policy order is one observation, no statistics/timing/allocator gate",
             scope_limits="one no-choice canonical source repeated4, not topology enrichment; science versus stream exact verifier and full live outputs, no independently retained output decode. Both modes use witness-bounded transition journal and full DP. Only candidate checks become sparse, not DP/genome-trie work or overall speed. No SPR/sampling/point controls/history/PB/state/warmups")
+        elif comparison=="bulk-leaves":manifest.update(schema="ogi-phylo-fitch-bulk-leaves-measurement-v1",comparison=comparison,
+            proof_policy="one direct canonical source plus separate full-source reference; one actual-UA tree_fitch owner; four journal/stream_events then four journal/stream_bulk jobs with fresh controllers; all outputs exact-native-verified and full live graph/payload/weight/ordered-genome compared by pair and control0; source science/budget/genome history preserved and all charged owners cleaned. Large controls share kernels; independent dense/canonical oracle is tiny-test scope",
+            measurement_policy="per-job assignment/verification, native preparation/joined batch/dispatch and paired wall/RSS separate. Source tile timers measure existing scalar-events AND bulk helper work within enclosing phases, may be zero, are not disjoint from those phases. Bulk reference fills count synthesized mask cells/bytes, not copied user payload or hardware traffic; actual template payload/allocations/peaks may differ. Logical DP/cursor/candidate-event work is unchanged. Native phase budgets omit proof/held other-phase outputs; experiment owner-peak sum is not simultaneous RSS. Sequential policy order is one observation, no statistics/timing/allocator gate",
+            scope_limits="one no-choice canonical source repeated4, not topology enrichment; full live science comparison, not independently retained output decode. Both policies retain one-pass witness-bounded journal generation, full DP and event-exact verifier. Only source-leaf tile projection changes, with a private effective-width reference-mask template; no matrix/cache/source writes. Fill work is not fewer logical cells or a DP-speed claim. No SPR/sampling/point/history/PB/state/warmups")
         with manifest_path.open("x") as stream:
             stream.write(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
         owned = True; raw = gzip.open(raw_path,"xt",encoding="utf-8")
@@ -275,7 +294,7 @@ def main():
             manifest.update(status="failed",failure=str(failure),failed_utc=datetime.now(timezone.utc).isoformat())
             manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
             failure_path.write_text(json.dumps({"error":str(failure),"traceback":traceback.format_exc()},indent=2)+"\n")
-        print(f"{'Campaign45' if args.comparison=='candidate-events' else 'Campaign44'} failed: {failure}",file=sys.stderr); return 1
+        print(f"Campaign{ {'emission':44,'candidate-events':45,'bulk-leaves':46}[args.comparison]} failed: {failure}",file=sys.stderr); return 1
 
 
 if __name__ == "__main__":
