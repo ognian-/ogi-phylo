@@ -283,6 +283,77 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
+### Campaign30: borrowed anchored retained-SPR and compact late publication
+
+Start from clean `cfbc816`, with libogi `d7f1a37` unchanged. Commit this plan
+before implementation; preserve earlier results/binaries and production deferrals.
+
+1. Add `working_tree::initialize(anchor_handle, ...)`, copying only the clade's
+   mutable topology into stable local DFS IDs (synthetic UA0, real nodes1..K).
+   Borrow source payload/genomes, latch the original source-parent genome boundary
+   and copied anchor provenance authoritatively, and reserve attempted-trial slots.
+   No source-sized remap, payload/genome copy or repeated global validation.
+   The atlas/handle may die after initialization; the frozen graph/budget may not.
+   Exposing provenance does not mint a merger-bound publication capability.
+2. Add a separate compact working snapshot with explicit metrics. Copy reference
+   and payload belonging only to active original fragment nodes; synthetic nodes
+   have empty payload, global Newick is omitted. Preserve stable working IDs,
+   sibling/clade order, weights and exact endpoint mutations. Reconstruct genomes
+   locally in the destination (copied/shared), without full source-history transfer
+   maps. Remap scratch scales with local stable slots/tombstones. Keep old snapshot
+   defaults; add explicit compact materialized Fitch controls and derive all fixed
+   boundaries from the working owner, never assume the global source root.
+3. Add a bounded typed anchored-retained job to the existing prepared libogi
+   executor: owned extraction or borrowed initialization, initial stored-assignment
+   observation, eight strict-improvement retained trials, then one compact chosen
+   snapshot/Fitch reassignment/verification. Distinct private budgets/owners,
+   preflight before journal mutation, exact rollback/RNG/tombstones, cancellation
+   at synchronous phase boundaries and full join/drain before publication.
+   Distinguish original stored score, baseline minimum and chosen minimum.
+   A separate experimental CLI serially calls existing `add_anchored` for ALL four
+   chosen results in both paths, even unchanged ties, to measure equal complete
+   publication work; this does not change optimizer acceptance/publication defaults.
+4. Delegate disjoint core/native, compact-publication/scoring/native and Python
+   evidence/oracle work; root owns runtime/CLI integration, CMake/docs, all builds
+   and native acquisition. A different non-author reviews implementation/evidence/
+   prose. Cover both backings/genome modes, point/stream, nonreference boundaries,
+   repeated/nested/disjoint/root-clade/leaf anchors, temporary owner lifetimes,
+   source padding/history independence, caps/overflow/quota/retry, immutability,
+   aliases, pending edits/cancellation/siblings. Compare owned extraction and
+   materialized controls, exact tiny Sankoff/ordered trial replay and assigned
+   output; include strict improvements in native fixtures. Run Release/reference,
+   Debug, no-zlib, ASan, fail-fast UBSan and TSan, isolating legacy ASan sampling.
+5. Freeze28 acquisition children before measuring: tiny eight owned/borrowed ×
+   chain/CDRA ×P1/P4 proofs; real10k four P4 proofs; full20B four P4 proofs;
+   then four full20B P4 warmups and two measured rounds (second reversed), yielding
+   eight measured rows. Direct streaming queries in all acquisitions; point and
+   compact materialized parity are covered by focused native/Python tests, not
+   extra timing configurations. Four IDs12..15, seed2718, eight valid trials,
+   1000 attempts/trial, tile16, no unscored warm moves. Proof exports only after
+   timer/resource capture: per job initial/working/assigned native, anchor map and
+   sparse boundary seed, plus merged native and trial TSV (22 per proof child,
+   352 total). No exports during timing, speed gate/redraw/host qualification,
+   P1 scaling claim or historical benchmark reacquisition.
+6. Bind immediate completed C20 manifest actual TREE inputs (not C29 merged DAG):
+   real10k `campaign14/proof-10k/chain-shared-workers-1.fitch-0.pb`, full20B
+   `campaign4/20b.native.pb`. Tiny uses the existing balanced fixture with roots
+   1/2/1/2; real roots8/10/13/17; full roots2770/4163/6936/8212 (at most648 local
+   nodes/465 leaves). Source cap1m nodes/600k leaves; local caps4096 nodes/2048
+   leaves, active sites1m/node-sites1B. Source2GiB, controller256MiB, private seed/
+   working/score128MiB EACH per slot, merge/output2GiB EACH, aggregate10GiB
+   (7.75GiB complete quotas), VA256GiB, child deadline3600s. Account source/atlas/
+   merger setup and outside-source scans honestly; per-clade work is bounded,
+   not out-of-core loading or full20B dense Fitch. No cross-boundary SPR, source
+   evolution, shared concurrent merging, rolling controller or incremental DP.
+7. Retain all observations/failures. Report preparation-inclusive whole, joined
+   local work, initialization/scoring/compact chosen publication/reassignment/
+   serial merge phases, logical versus actual genome work, payload copies,
+   allocations/live/peak/scratch/RSS/VA with precise lifetime/timer boundaries.
+   Finish reviewed README/PLAN/RESULTS, raw evidence, clean scoped commits and
+   terminal workers. Success means implemented, verified and evaluated, even
+   if global costs hide a local improvement; recommend but do not start another
+   frontier.
+
 ### Completed campaign29: bounded streaming leaf-state projection
 
 Planned at `ce2fa59`, implemented/frozen at `209af9d`. Explicit private streamed
