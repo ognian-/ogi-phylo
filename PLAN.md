@@ -15,7 +15,101 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign48 complete
+## Current campaign: coordinated Campaign49 planned
+
+Run7/10 planned; completed6. Planning baseline app `0163e24`, shared
+`f9c3d7a`, C `2c594b5`, libogi `f0d0d5d`. C48's numeric constants/whole-file
+workflow and first packet pass all controls; actual four-owner prefix uses11
+callbacks without replay work, so do not optimize it speculatively. Make
+complete recipes reusable and safely checkable before large application work.
+Source/API/read-budget feasibility passes; review/commit plans before edits.
+
+### Campaign49: typed path aliases and pure script checking
+
+- [ ] `const data="PATH"; const input=data;` adds quoted-path constants.
+      Sole bare-identifier aliases infer the earlier numeric OR path type;
+      parentheses/arithmetic stay numeric-only. Load/save accept one quoted
+      path or bare path-name. No concatenation/general string expressions,
+      coercions/assignment/forward/self/shadow/persistent REPL bindings. All
+      numeric/path declarations share existing22 cap, case-sensitive63-byte
+      full names and separate workspace namespace; validate unused initializers.
+- [ ] SAME two rules/two16-word facts. Const name1/2 and previous environment14
+      remain; semantic tag15 is u64(0)/path(1). Numeric value6/count5=1 remain.
+      Path span3/4 belongs to original literal owner7, packed FULL slot32+gen32;
+      path count5/value6 clear. Aliases flatten original literal anchors, never
+      retain decoded local pointers. Load/save normalized paths use3/4/7 with
+      name1/2 intact; no change to other scientific layouts. Syntax identifies
+      structural quoted/alias forms; separate semantics resolves/validates types.
+- [ ] Own syntax+immediate predecessor semantic certify the completed prefix;
+      unknown/duplicate/type checks use context.read, pending blocks. Before
+      older origin bytes, read that generation-qualified constant semantic fact
+      and validate source spans. Direct current literals use current bytes/own
+      syntax, NEVER self-semantic reads. An origin is another member of the SAME
+      <=22 earlier constant owners, so dedup preserves24 total reads even if
+      lookup stopped at a newer alias. No table/new facts/core/caps/token prepass.
+      Preserve whole-begin retirement/identical new effects/unconsumed append
+      prefix reuse/consumed sticky replay; no public middle-edit promise.
+- [ ] Existing path decoder stays authoritative: backslash/quote/n/t escapes,
+      no empty/NUL/invalid escape, decoded max4095B. Invalid literal diagnostics
+      retain existing whole-quote span; type mismatch points at USE identifier.
+      Numeric use of a path rejects, numeric alias in path position rejects.
+      Generic const `"-"` is valid; load alias/literal '-' still fails at runtime
+      in workspace.load, save alias/literal '-' fails during semantics (at its
+      argument). Dispatch decodes source-owned anchor into existing4096B local
+      buffer before I/O; no new public path/value API or shipped dependency.
+- [ ] Valueless CLI `--check` requires explicit --script-mode submission and
+      nonempty/non-'-' --script PATH. Missing/bad/duplicate/misuse rejects before
+      script open, independent flag order. Reuse SAME4096B file reader/counted
+      missing-final-newline/global limits/refinement, then SKIP dispatch.
+      Success exits0 with empty stdout/no prompt/no application effects; errors
+      retain actual diagnostics and0 committed commands. Validate all bytes,
+      including suffix after quit. This is syntax/constants/domain checking,
+      NOT a runtime dry-run: graph names/collisions, referenced files/protobufs,
+      graph eligibility/SPR geometry and runtime budgets are not checked.
+      Old lines/REPL/public run_stream remain unchanged.
+- [ ] Independent new native path tests preserve old constants/numeric suites:
+      mixed type aliases/escapes/4095vs4096/unused errors/case/names/unknown/self/
+      forward/type-use spans/shared22vs23; oldest path after nonconstant help
+      exercises all24 reads, separate newest-alias origin access dedups within
+      same22-owner set. Source copy/append/changed/identicalbegin/P1P4/lifetime/
+      stale names/consumed success+failure/output prefix and real alias load/save
+      with projected reload/source preservation. Preserve literal controls and
+      genuine TWO-round independent/direct science/RNG; four extra path-recipe
+      cases bulk+journal chain/CDRA×P1P4 suffice, no giant matrix. Actual CLI
+      tests check missing referenced paths/objects succeed without commands or
+      created outputs, valid/invalid suffix after quit, misuse-before-open,
+      read/cap/EOF/no-final-newline parity, and alias file execution/full exports.
+- [ ] SAME sampling native/host/checker adds --numeric-arguments path-constants;
+      all old3 schemas/stdout/recipes stay exact. One bounded actual owned source:
+      `const data="<escaped bound canonical PB path>"; const input=data; const seed=2000-21; const start=3*4; const count=2+2; load(source,input); sample_batch(out,source,seed,start,count);`
+      Check generated length/escaping, bind host/native actual source to input
+      identity, no script artifact/host evaluator/new binary. Import independent
+      reference BEFORE dispatch; actual empty first lifecycle row has0 objects/
+      loads/source/output owners but existing512MiB main LIMIT still reserved.
+      Strict loaded response+one batch/four jobs and2commits; after/replay5/drop4/
+      clear0 owners, load_count1 after first dispatch, exact no-effect replay.
+      Full source equals pre-imported reference AFTER combined dispatch/replay,
+      not a pre-sampling resident stamp. Full output/work/direct post-source-drop/
+      stale-source/cleanup/budget proofs remain; old modes keep old proofs.
+- [ ] New explicit native/measurement schema has31 aggregate columns: omit
+      nonexistent isolated resident_load_seconds; rename prepare/dispatch/replay
+      to resident_submission_* for combined source. Preserve old32-column modes,
+      existing job/lifecycle TSV columns and14 actual frontend before/replay
+      observations/byte-length equality; no predicted callback/storage gate.
+      Same FOUR canonical real10k native children chain/CDRA×P1P4,8TSVs16job20life,
+      old main/controller/private/frontend/separate-proof budgets/300s/256GiB,
+      fresh external epoch. No PB/state/script exports/CLIcheck acquisition,
+      warmups/history/20B/Fitch/SPR replay. NativeAPI combined execution and tiny
+      actual CLI check/file-execution proofs remain explicitly separate; real
+      source TREE0choices/RNG versus tiny independent diversity is unchanged.
+- [ ] Root max4 global jobs/no same-build overlap/drained isolated useful command
+      and CLI TU costs/exact restoration. Five companion compiler profiles/CLI/
+      costs, full app Release/relevant focused Debug/ASan/UBSan/TSan, independent
+      source/test/trio/actual packet/summary/docs reviews, concrete next frontier,
+      scoped clean-drained closure/count7 ONCE then8 under SAME ACTIVE umbrella.
+      No production/full-C/host/biology/allocator/performance gate/framework.
+
+## Previous campaign: coordinated Campaign48 complete
 
 Run6/10 implementation/evidence and final independent summary/documentation
 reviews pass. Source app `3b218bd`, MIR `25027f8`, C `0cac495`.
