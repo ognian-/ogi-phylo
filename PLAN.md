@@ -1,5 +1,18 @@
 # ogi-phylo / larch3 development plan
 
+## Autonomous continuation
+
+Ten NEW coordinated campaigns, larch43–52 / shared-C11–20, are authorized under
+ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
+owns counting/continuation: currently0/10 complete. Campaign43's selected
+frontier is streamed assigned-tree Fitch AND exact verification with point-mode
+controls, plus tiny explicit two-round feedback integration, paired with bounded
+two-parameter C macros. Review/commit its concrete design before source edits.
+Subsequent scopes follow the preceding campaign's findings automatically;
+completed Campaign42 below stays historical. Existing libogi/resource/lifetime
+and deferred-production rules remain; no automatic20B replay or eleventh
+campaign is authorized by this run.
+
 ## Current campaign: coordinated Campaign42
 
 Status (2026-10-20): complete, implemented at `2e0b04e`; independent source/test reviews
