@@ -1,0 +1,36 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign43
+    Start 16: test_fitch
+1/5 Test #16: test_fitch .......................   Passed    0.36 sec
+    Start 17: test_fitch_batch
+2/5 Test #17: test_fitch_batch .................   Passed    0.11 sec
+    Start 18: test_fitch_stream
+3/5 Test #18: test_fitch_stream ................   Passed    0.34 sec
+    Start 23: test_larch3_feedback
+4/5 Test #23: test_larch3_feedback .............***Failed    0.21 sec
+resident feedback assertion failed at 174
+resident_feedback storage=chain workers=1 access=point rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+resident feedback assertion failed at 174
+resident feedback assertion failed at 174
+resident feedback assertion failed at 174
+resident feedback assertion failed at 174
+resident feedback assertion failed at 174
+resident feedback assertion failed at 174
+resident feedback assertion failed at 174
+resident_feedback storage=chain workers=1 access=stream rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+resident_feedback storage=chain workers=4 access=point rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+resident_feedback storage=chain workers=4 access=stream rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+resident_feedback storage=cdra workers=1 access=point rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+resident_feedback storage=cdra workers=1 access=stream rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+resident_feedback storage=cdra workers=4 access=point rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+resident_feedback storage=cdra workers=4 access=stream rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+
+    Start 76: test_larch3_genome_access_cli
+5/5 Test #76: test_larch3_genome_access_cli ....   Passed    0.10 sec
+
+80% tests passed, 1 tests failed out of 5
+
+Total Test time (real) =   1.12 sec
+
+The following tests FAILED:
+	 23 - test_larch3_feedback (Failed)
+Errors while running CTest

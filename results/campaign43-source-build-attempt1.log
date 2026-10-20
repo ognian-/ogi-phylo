@@ -1,0 +1,55 @@
+[0/2] Re-checking globbed directories...
+[1/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/native.cpp.o
+[2/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/graph.cpp.o
+[3/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/input.cpp.o
+[4/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/genome.cpp.o
+[5/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/leaf_set.cpp.o
+[6/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/usher.cpp.o
+[7/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/save_native.cpp.o
+[8/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/merge.cpp.o
+[9/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling.cpp.o
+[10/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr.cpp.o
+[11/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_view.cpp.o
+[12/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_batch.cpp.o
+[13/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_session.cpp.o
+[14/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_spr.cpp.o
+[15/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_export.cpp.o
+[16/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/spr_merge.cpp.o
+[17/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch_batch.cpp.o
+[18/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/fitch.cpp.o
+[19/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch_batch.cpp.o
+[20/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/working_fitch.cpp.o
+[21/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/retained_spr.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/retained_spr.cpp:7:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    7 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[22/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr.cpp.o
+[23/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_session.cpp.o
+[24/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/scored_spr_batch.cpp.o
+[25/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored.cpp.o
+[26/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_batch.cpp.o
+[27/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_session.cpp.o
+[28/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained.cpp.o
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp: In function ‘bool ogi_phylo::{anonymous}::overlap(const void*, uint64_t, const void*, uint64_t)’:
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:3: warning: this ‘if’ clause does not guard... [-Wmisleading-indentation]
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |   ^~
+/home/ogi-agent/github/ogi-phylo/src/anchored_retained.cpp:6:26: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘if’
+    6 |   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+      |                          ^~~~~
+[29/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/compact_snapshot.cpp.o
+[30/41] Building CXX object ckit/CMakeFiles/ckit_core.dir/src/core.cpp.o
+[31/41] Building CXX object CMakeFiles/ogi_phylo.dir/src/anchored_retained_session.cpp.o
+[32/41] Linking CXX static library libogi_phylo.a
+[33/41] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[34/41] Linking CXX static library ckit/libckit_core.a
+[35/41] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[36/41] Building CXX object CMakeFiles/ogi_phylo_measure.dir/tools/measure_process.cpp.o
+[37/41] Linking CXX executable ogi_phylo_measure
+[38/41] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[39/41] Linking CXX static library libogi_larch3.a
+[40/41] Linking CXX executable larch3

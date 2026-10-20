@@ -4,37 +4,38 @@
 
 Ten NEW coordinated campaigns, larch43–52 / shared-C11–20, are authorized under
 ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
-owns counting/continuation: currently0/10 complete. Campaign43's selected
+owns counting/continuation: currently1/10 complete. Campaign43's selected
 frontier is streamed assigned-tree Fitch AND exact verification with point-mode
 controls, plus tiny explicit two-round feedback integration, paired with bounded
-two-parameter C macros. Its reviewed concrete plans are committed; implementation is in progress.
+two-parameter C macros. Source/tests, all profiles/costs and first finite
+evaluation and independent final reviews pass; coordinated handoff complete.
 Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign43
+## Completed coordinated Campaign43
 
-Run1/10;0/10 completed. Implementation in progress. Start app `9eec8fc`, shared `02f2849`,
-C `0e4cb8a`, libogi `f0d0d5d`. Concrete native design review passes; review/
-commit these plans before source edits. [Shared Campaign11](../ckit/PLAN.md#eleventh-coordinated-campaign-streamed-final-fitch-and-two-argument-macros)
+Run1/10 complete. Implementation, all verification, first eight-child
+evaluation and independent final reviews pass; coordinated handoff complete. Start app `9eec8fc`, shared `02f2849`,
+C `0e4cb8a`, libogi `f0d0d5d`. Concrete native design review and plan commits preceded source edits. [Shared Campaign11](../ckit/PLAN.md#eleventh-coordinated-campaign-streamed-final-fitch-and-two-argument-macros)
 owns coordinated completion and autonomous continuation.
 
 ### Campaign43: streamed final Fitch and verification
 
-- [ ] Append concrete fitch_genome_access{point,stream} policy to fitch_options,
+- [x] Append concrete fitch_genome_access{point,stream} policy to fitch_options,
       defaultpoint (existing3-scalar initializers stay compatible). Budgeted
       private L leaf cursor records feed count/emit separately and verify;
       N candidate cursor records feed every node including UA in verification.
       Ascending sites cross tiles monotonically; reset per pass, skip cursor
       allocation on zero sites, checked capacities/sizes/quotas, no N×S matrix.
-- [ ] Retain full validate_semantics, actual frozen source-UA, deterministic
+- [x] Retain full validate_semantics, actual frozen source-UA, deterministic
       optimum/tie reconstruction, exact copied payload/weight/provenance/leaf
       equality/canonical endpoint checks and explicit extra-sparse-site scan,
       including zero-site/tail corruption. Streaming is a projection policy,
       not reduced validation. Release roots before finalizer, count partial
       failure work and preserve borrowed source/candidate immutability.
-- [ ] Native fitch_projection_metrics has cells,point_lookups,cursor init/
+- [x] Native fitch_projection_metrics has cells,point_lookups,cursor init/
       advance/entries/record bytes/capacity/payload and private genome_work.
       Reassign gets leaf_projection; verify leaf_projection+candidate_projection.
       Keep legacy logical leaf_lookups=2LS and inclusive default-point genome
@@ -42,21 +43,21 @@ owns coordinated completion and autonomous continuation.
       point reads and other existing observations remain separate. Successful
       nonzero stream init counts2L assignment/L verify/N candidate, advances
       include initial lookahead and EOF; payload != allocator header/RSS.
-- [ ] Trailing workspace_options.genome_access defaultpoint, explicit CLI
+- [x] Trailing workspace_options.genome_access defaultpoint, explicit CLI
       --fitch-genome-access point|stream, reject invalid enum before allocations/
       finalized-run retirement in fitch_trees/spr_trees/begin_run. Propagate
       algorithm policy through those THREE seams; direct working score keeps
       separate leaf_access, compact native guard stayspoint. Keep18verbs/two
       pure rules/old response schemas and historical defaultpoint controls.
       Native reports already contain new metrics; no extra command/ledger.
-- [ ] New independent test_fitch_stream uses dense fixed-UA oracle/full output
+- [x] New independent test_fitch_stream uses dense fixed-UA oracle/full output
       comparison and cross-policy verify, rich payload/copied/shared/collision/
       reordered/binary/nonbinary/unary/UA/zero/sparse/tile1/nondivisor/MAX cases.
       Reject semantic-valid wrong ties, extra ancestral sparse sites+leafreturn,
       changed leaves/payload/weights/provenance/canonical records. Exercise exact
       caps/invalidpolicy/quota exact+onebelow, partial cleanup and immutable input
       histories; label whole-query quota calibration honestly.
-- [ ] Tiny explicit TWO-round resident feedback on genuine choice-rich named
+- [x] Tiny explicit TWO-round resident feedback on genuine choice-rich named
       DAG: sample_batch3→spr3→merge(current DAG,three assigned)→drop superseded
       owners, then repeat and sample final DAG. Peak8 graph slots. Compare
       round-specific choices/RNG/full science with serial controls and point/
@@ -74,7 +75,7 @@ input13,299N/13,298E/9,984L/ref29,903/sites7,150, explicit local16,384N/10,000L,
 aggregate2GiB;1568MiB admission. Frozen300s/256GiB finite child bounds, not host
 or speed gates. Point baseline suggests~7–9min total with serial proof, estimate.
 
-- [ ] NEW tools/larch3_fitch_stream.cpp target ogi_phylo_larch3_fitch_stream,
+- [x] NEW tools/larch3_fitch_stream.cpp target ogi_phylo_larch3_fitch_stream,
       benchmark_larch3_fitch_stream.py and test_larch3_fitch_stream_campaign.py.
       Direct workspace load/sample/spr_trees/drop APIs capture the actual owned
       report ONCE; native report access needs no old response-schema expansion.
@@ -83,7 +84,7 @@ or speed gates. Point baseline suggests~7–9min total with serial proof, estima
       exports. Tiny feedback tests cover actual typed dispatch/replay. No fake
       direct-API replay, parse-without-dispatch or report-capture ledger.
       Preserve C42 tools/packets unchanged.
-- [ ] One separate reference/sample and ONE serial POINT working/projection/
+- [x] One separate reference/sample and ONE serial POINT working/projection/
       assigned control at a time after actual resident input drops. Compare
       full records/payload/genomes/RNG/trials/strict score/UA/logical DP work,
       not policy-dependent projection work/allocations/peaks/copies. Retained
@@ -92,7 +93,7 @@ or speed gates. Point baseline suggests~7–9min total with serial proof, estima
       distinguish product/native phase/resident API attribution/paired proof
       wall/RSS/VA/limits. No frontend-budget/parse timing in this direct driver.
       Tiny scientific oracle is independent; large controls share kernels.
-- [ ] Root-only max4 global compiler jobs/no same-build overlap; full Release/
+- [x] Root-only max4 global compiler jobs/no same-build overlap; full Release/
       focused Debug/ASan/UBSan/TSan and useful changed-component compiler costs,
       drained exclusive observations, preserve failures/fresh epochs. Bulk/raw/
       maps/manifest outside Git. Independent source/evidence/docs reviews,

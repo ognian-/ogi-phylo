@@ -5,7 +5,191 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [owned multi-input retained-SPR](#forty-second-campaign-owned-multi-input-retained-spr).
+Latest: [streamed assigned Fitch](#forty-third-campaign-streamed-assigned-fitch-and-exact-verification).
+
+## Forty-third campaign: streamed assigned Fitch and exact verification
+
+Date: 2026-10-20. Frozen implementation/test source `02ea95f`; this is ordinal1
+of the ten-campaign continuation. Source/test reviews and all verification
+profiles below and the first eight-child finite evaluation pass. Independent
+packet/final documentation reviews pass; coordinated handoff is complete:
+1/10 umbrella campaigns complete. The umbrella goal remains ACTIVE.
+Historical point observations are controls, not C43 timing evidence.
+
+The trailing native `fitch_options::genome_access` and workspace option select
+`fitch_genome_access::{point,stream}`, defaultpoint. Resident CLI
+`--fitch-genome-access point|stream` forwards through `fitch_trees`, `spr_trees`
+assignment and retained `begin_run` assignment. Invalid policy rejects before
+allocation/finalized-run retirement; CLI invalid/missing values reject before
+script opening. Direct working-score `leaf_access` and the compact snapshot
+control's point guard remain separate. Eighteen verbs, two pure refiners,
+fixed facts,139-field SPR job responses and publication/replay semantics stay
+unchanged. Existing native reports contain the added metrics, not a new ledger.
+
+Streaming uses private O(L) source-leaf cursors across ascending sites, reset
+for count/emit/verify, plus O(N) candidate cursors including UA during exact
+verification. Zero-site streams allocate no projection cursors. Existing query/
+output caps charge cursor payload and headers; no source-owned cache or N×site
+matrix is retained. Full semantics, actual-UA/canonical tie/endpoint policy,
+payload/provenance/weight/leaf equality and extra sparse-site rejection remain.
+Temporary cursor roots die before return; outputs independently own genomes.
+Public metric/job metadata grows even in point mode: preserving historical
+point behavior is not a zero-overhead claim for the whole library.
+
+Assignment `leaf_projection` covers both passes; verification separately
+reports leaf and candidate projection. Logical `cells` and legacy2LS
+`leaf_lookups` are not actual point probes. Successful nonzero stream cursor
+initializations are2L/L/N; advances include lookahead/EOF and entries count
+actual returned records. Nested genome work is included ONCE in enclosing
+totals, including partial failures. Explicit cursor payload is neither complete
+budget peak nor RSS. Native dense fixed-UA/cross-policy tests cover exact outputs,
+corrupted candidates, sparse tails/zero sites, quotas/cleanup and immutable
+borrowed records/genomes/budget histories.
+
+Tiny choice-rich feedback now runs TWO explicit sample3→SPR3→merge→drop rounds
+through the genuine typed dispatcher and a separate direct resident control,
+then samples the final DAG. Peak inventory is8 graph slots; round choices,
+trial moves/RNG/strict decisions, complete assigned science, source-drop/ABA,
+replay and quotas are checked against independent tiny models and labelled
+serial controls. All three workspace policy-forwarding paths and invalid
+policy admission are covered. Immutable constructor options make an invalid
+policy plus an already valid finalized run unreachable without a fault hook;
+ordinary finalized-run preflight preservation and early guard placement are
+tested/reviewed separately, without adding setters or mutation hooks.
+
+The [initial feedback-test failure](results/campaign43-native-attempt1.log) is
+preserved. All eight failures came from expecting the loaded source's shared
+MAIN budget history to remain unchanged after sampling allocated new owner
+descriptors. The test now checks actual source graph/pool/genome stamps and
+full source equality; exact budget-history equality remains for the genuinely
+private second-round source. A separate slot-reuse expectation was corrected
+before this first run and was not its cause. These are fixture corrections,
+not a production allocator/science change.
+Fresh rebuilt feedback checks pass in the full Release and focused profiles.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 98/98,148.69s | [Tests](results/campaign43-release-attempt1.log) |
+| Focused strict Debug | 16/16,16.46s | [Tests](results/campaign43-debug-attempt1.log) |
+| Focused Debug ASan | 16/16,33.85s | [Tests](results/campaign43-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 16/16,20.60s | [Tests](results/campaign43-ubsan-attempt1.log) |
+| Focused Debug TSan | 16/16,73.93s | [Tests](results/campaign43-tsan-attempt1.log) |
+
+The focused set includes native Fitch/batch/stream, ordinary merge, resident
+scientific/lifecycle/feedback checks and the bounded CLI test; it is not a claim
+that every older pipeline target was instrumented in each profile. Host
+checker14/14 passes both [attempt1](results/campaign43-host-checker-attempt1.log)
+and [attempt2](results/campaign43-host-checker-attempt2.log), the latter after
+mechanical trailing-blank-line cleanup. Its printed `synthetic-only` failure is the
+intentional original-failed-child preservation regression, not an acquisition.
+
+The isolated [Fitch rebuild](results/campaign43-private-fitch-build.log) takes
+4.764661627s and94,696KiB max-child RSS
+([metrics](results/campaign43-private-fitch-build.metrics.tsv)). Its scope is
+ONE `fitch.cpp` translation unit plus the static archive, with one native job,
+warm filesystem, configuration excluded and no competing native work. It is
+not a clean project or consumer fanout build. Exact restored source SHA256 is
+`840931ba263721535dbb95d89d33f8a1de9b8785d0b7ce301a705e693ecc7bdf`.
+
+### Finite policy evaluation
+
+The first epoch passes all eight real10k children: point/stream×chain/CDRA×P1/P4,
+one resident load/sample and four repeated-source one-valid-trial trajectories.
+It uses the same direct canonical input and explicit whole-tree caps as C42,
+without warmups, historical reacquisition,20B replay or PB/state exports.
+Main512/controller32/working128/output128MiB perjob with aggregate2GiB admits
+1,568MiB of LIMITs, not allocated memory/RSS. Source/working/output ownership,
+projection payload, conservative peak sums and virtual backing remain distinct.
+
+Large policy measurements use direct workspace/native APIs for the nested
+projection metrics, not an expanded typed response. After actual input drops,
+ONE serial POINT working/projection/assigned control at a time compares full
+science/RNG/logical work, not policy-dependent projection counts or allocation
+history. This is separate from the genuine typed tiny feedback proof above;
+large controls share science kernels. There are24 external TSVs containing32
+job/32 trial/32 lifecycle rows. Finite300s/256GiB child bounds are experiment
+scope, not performance/host/product gates.
+
+Input is the direct canonical956,827-byte real10k native PB, SHA256
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`:
+13,299nodes/13,298edges/9,984leaves/29,903reference bytes/7,150active sites.
+Sample1979/12 then one direct `spr_trees` call with seed2718/IDs12..15/
+trials1/attempts1000; explicit local caps16,384nodes/10,000leaves,1B node-site
+work PERquery. The large driver performs no frontend parsing or fabricated
+API replay. All four independent results survive both actual input drops.
+
+| Backing/P/policy | Search s | Publication s | SPR API s | Paired wait4 s | Max child KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| chain/1/point | 4.127550 | 34.815587 | 38.980157 | 79.156673 | 114,032 |
+| chain/1/stream | 4.234854 | 10.585284 | 14.857711 | 56.125404 | 121,084 |
+| chain/4/point | 1.243297 | 11.197790 | 12.481153 | 54.359197 | 114,992 |
+| chain/4/stream | 1.199295 | 3.215454 | 4.452661 | 44.423570 | 142,580 |
+| CDRA/1/point | 4.121436 | 36.534025 | 40.694699 | 80.518889 | 118,852 |
+| CDRA/1/stream | 4.076200 | 10.542008 | 14.658806 | 55.109717 | 126,044 |
+| CDRA/4/point | 1.213893 | 10.957430 | 12.209952 | 52.992798 | 119,636 |
+| CDRA/4/stream | 1.216341 | 3.178513 | 4.433786 | 44.612766 | 147,348 |
+
+These are single finite observations, not statistical/cold-cache/historical
+speedups or allocator rankings. Publication includes compact reconstruction,
+assignment and full exact verification. Search is unchanged direct/stream
+retained scoring. Prepared/per-phase1or4 workers are not independently observed
+CPU overlap. SPR API excludes load/sample/drop; their API attribution sums
+~4.50–40.76s. Paired wall/RSS also include ~39.65–41.71s of fresh serial point
+controls, proof/full live genome comparisons, TSVs and cleanup. Do not present
+the44–81s paired observations as product pipeline time.
+
+Every configuration preserves exact trials/RNG and final scientific records.
+Fixed-UA score17,051/UA32 remains unchanged; candidates17,063/17,057/17,058/
+17,054 are all worse/rejected. Original endpoint17,054/UA35→assigned17,051/UA32
+is ancestral normalization, not accepted SPR improvement or DAG enrichment.
+Each output has479,901 actual sparse genome entries. No independently decoded
+retained output is claimed: zero PB/state exports were produced.
+
+Across four jobs each child projects1,236,978,600 logical role cells. Point
+performs that many role lookups; stream performs zero, with173,004 cursor
+initializations/6,261,840 entries/6,434,844 advances (entries+initializations).
+The40,452,672-byte role-payload SUM spans three roles/four jobs and is not a
+simultaneous peak. Actual-UA source reads remain separate. Successful per-job
+stream output peak16,469,435 chain/19,889,592 CDRA bytes is7,078,064 above
+point, reflecting overlapping leaf/candidate verification cursors. Nested role
+work is once-inclusive; large lower-bound checks complement exact tiny work
+subtraction controls rather than deriving all genome work independently.
+
+Persistent owned bytes before/after input drops remain52,704,402/36,189,260
+chain and73,881,552/49,869,888 CDRA under either policy. Conservative product
+owner-peak sums rise by28,312,256 bytes with stream, not simultaneous process
+RSS. Temporary working peak sums43,875,388/60,928,896 and tracked copies
+5,323,868 are separate from product tracked19,682,047(P1)/19,685,887(P4).
+These counters are not all hardware traffic. Retained output-pool VA0 chain/
+16GiB CDRA is not allocated/resident memory. Clear releases owned charges0;
+empty MAIN still has its512MiB reservation, not an allocation.
+
+See [compact summary](results/campaign43-summary.json) and
+[acquisition transcript](results/campaign43-acquisition-attempt1.log).
+Full raw packets/source/build maps/manifest and24 TSVs remain external at
+`../ogi-phylo-results/campaign43-fitch-stream-attempt1.tsv` and its adjacent
+raw/manifest/directory. C11/core verification and changed-C costs are in
+[C results](../ckit-c/RESULTS.md) and [shared results](../ckit/RESULTS.md).
+
+### Recommended next frontier
+
+Keep streaming opt-in and point default. Next, add opt-in **single-pass sparse
+transition-journal emission** while keeping the existing two-pass assignment
+as default/control and exact verification unchanged. The validated source's
+actual endpoint score INCLUDING UA is an existing witnessed upper bound on
+assigned transitions. Plan a capped private journal from that bound, record
+changes during ONE existing DP/reconstruction pass, then prefix-scatter into
+the exact canonical output arrays. No N×site matrix or new verifier/framework.
+Report real one-pass work, journal capacity/use/payload and scatter work; poor
+ancestral witnesses may need more memory, so no universal win/fallback claim.
+
+This evidence-driven choice supersedes the provisional direct-working
+publication idea: actual compact construction is only~31–43ms/job, while chain
+stream assignment is~1.37–1.66s and verification~1.19–1.48s. Avoiding that
+temporary graph can remain a later ownership/memory frontier, not the next
+latency priority. Pair C12 signed comparisons/equality on optional MIR; use a
+small native paired Fitch evaluation rather than replaying unrelated SPR and
+serial-point proofs. Neither next feature has started in this campaign.
 
 ## Forty-second campaign: owned multi-input retained-SPR
 

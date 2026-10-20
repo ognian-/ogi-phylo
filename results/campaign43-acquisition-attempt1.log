@@ -1,0 +1,9 @@
+verified real10k-chain-poolP1-point search=4.127549514s publication=34.815586813s paired=79.156672860s
+verified real10k-chain-poolP1-stream search=4.234854364s publication=10.585284383s paired=56.125403806s
+verified real10k-chain-poolP4-point search=1.243297247s publication=11.197790014s paired=54.359196682s
+verified real10k-chain-poolP4-stream search=1.199294723s publication=3.215454031s paired=44.423570002s
+verified real10k-cdra-poolP1-point search=4.121436306s publication=36.534025432s paired=80.518888515s
+verified real10k-cdra-poolP1-stream search=4.076199547s publication=10.542007509s paired=55.109717423s
+verified real10k-cdra-poolP4-point search=1.213892739s publication=10.957429622s paired=52.992798163s
+verified real10k-cdra-poolP4-stream search=1.216341444s publication=3.178512670s paired=44.612766204s
+complete: /home/ogi-agent/github/ogi-phylo-results/campaign43-fitch-stream-attempt1.tsv

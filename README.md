@@ -58,6 +58,20 @@ packet/documentation reviews. Coordinated handoff is complete.
 See [results](RESULTS.md#forty-second-campaign-owned-multi-input-retained-spr)
 and [the current plan](PLAN.md#campaign42-owned-multi-input-retained-spr).
 
+Campaign43 adds selectable streamed assigned-tree Fitch projection and exact
+verification, alongside a tiny explicit two-round resident feedback check.
+Implementation/source `02ea95f` passes98/98 Release tests and16/16 focused checks
+in each Debug/ASan/UBSan/TSan profile, including native, feedback and CLI checks.
+The first eight finite point/stream measurements pass. Streamed publication
+takes~10.5–10.6s atP1/~3.18–3.22s atP4 versus point~34.8–36.5s/~11.0–11.2s
+in these single observations, with exact outputs and additional budgeted cursor
+memory. Independent final evidence reviews pass; coordinated handoff is
+complete, with1/10 umbrella campaigns complete and the goal still ACTIVE.
+Next recommended: bounded one-pass sparse-journal Fitch emission, keeping
+two-pass default and full exact verification. See
+[the active plan](PLAN.md#campaign43-streamed-final-fitch-and-verification) and
+[current verification](RESULTS.md#forty-third-campaign-streamed-assigned-fitch-and-exact-verification).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -412,6 +426,71 @@ failure retains ALL outputs. Failed batches publish none. Consumed successful
 or failed replay never recomputes, prints fresh state or targets replacement
 names after drop/reuse; submit explicitly again for a new attempt.
 
+### Assigned-tree genome access policy
+
+The resident executable accepts `--fitch-genome-access point|stream`; `point`
+is the default. For example:
+
+```sh
+build/larch3 --workers 4 --fitch-genome-access stream
+```
+
+The same choice is the trailing `workspace_options::genome_access` field,
+using `fitch_genome_access::{point,stream}`. It propagates through all three
+assigned-tree entry points: resident `fitch`, one-shot `spr` publication, and
+the retained search created by `begin` (including its later assignments).
+The CLI rejects unknown or missing values before opening a script; these
+workspace entry points reject invalid enum values before allocation or retiring
+a finalized run for replacement. Workspace options are immutable after
+construction; this adds no policy-changing command or setter.
+
+This is independent of `working_fitch_leaf_access`: retained direct-score
+queries keep their stream-leaf policy, while the compact-snapshot control's
+leaf-access guard stays point. Neither guard chooses the assigned-tree genome
+projection policy. Existing eighteen verbs, two effect-free refinement rules,
+facts, response fields, publication boundaries and replay behavior are unchanged.
+The existing native metrics embedded in resident reports carry the new counters;
+the command response is not expanded into a metric ledger.
+
+Stream mode uses private sparse-genome cursors and lookahead, traversing ascending
+sites across tile boundaries. Assignment has O(L) source-leaf cursor payload,
+reset separately for its count and emit passes. Verification adds O(N) candidate
+cursors, including the UA, alongside its source-leaf cursors. These are charged
+to the existing private query/output budget, not the borrowed source; there is
+no full node-by-site matrix, retained projection cache or new quota. Zero-site
+streams allocate no projection cursors, but ordinary validation and other
+scratch work still apply. Checked sizes, active-site/work caps, explicit private
+limits and failure cleanup remain in force. Cursor scratch is released on return;
+outputs own their genomes independently and do not retain cursor/source views.
+
+Streaming does not weaken verification: full `validate_semantics`, the frozen
+actual-UA boundary, canonical tie/endpoint policy, provenance, payload/weight
+bits, every leaf genome and extra sparse-site rejection remain checked. Point
+and stream must produce the same assigned science; performance improvement is
+not required. Point retains the historical projection behavior, but public
+metric/job records grow to hold new observations even in point mode—this is
+not a claim of zero whole-library metadata or runtime overhead.
+
+Native `fitch_metrics::leaf_projection` covers both assignment passes;
+`fitch_validation_metrics` separately records `leaf_projection` and
+`candidate_projection`. `cells` counts logical projected cells, while
+`point_lookups` counts actual point probes. For successful nonzero-site streams,
+cursor initializations are2L in assignment, L for verification's source leaves,
+and N for the verified candidate. Advances include initial lookahead and EOF;
+entries count records actually returned. Cursor record bytes/capacity/payload
+describe explicit scratch, not allocation headers, total budget peak or RSS.
+The nested `genome` work is already included once in the enclosing legacy
+genome totals, including partial failures; do not add it twice. Legacy assignment
+`leaf_lookups` remains2LS in both policies. Actual source-UA point reads and
+other semantic/policy work remain separate from these projection counts.
+
+Campaign43's large-data policy measurements use direct workspace/native APIs to
+observe these nested counters, not an expanded command response. The separate
+tiny feedback check uses the genuine existing typed dispatcher for two explicit
+sample/SPR/merge/drop rounds; there is no script loop or new optimizer. Those
+native/typed feedback checks now pass in all profiles above; finite policy
+measurements and their independent packet review remain pending.
+
 ### Owned multi-input retained-SPR
 
 `spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])` searches
@@ -425,7 +504,9 @@ and consistent semantics. Every working owner freezes its actual source-UA
 genome, including a nonreference boundary.
 
 The existing joined executor first runs direct-score/stream-leaf retained-SPR,
-then compact-snapshot/point-leaf Fitch publication on that SAME runtime. Only
+then compact-snapshot Fitch publication on that SAME runtime. Its snapshot
+control retains the separate point-leaf guard; assigned-tree projection follows
+the [selected genome-access policy](#assigned-tree-genome-access-policy). Only
 strict score decreases commit; ties/worse candidates roll back. Stable slot
 capacity covers every valid trial, including rollback tombstones. Nonbinary
 nonsuppressing moves can grow live nodes/edges. Initial and final scores are
@@ -1986,8 +2067,11 @@ bound. Either cap may be zero to admit zero-site work only; tile width must be
 positive. Reported cells/tiles count TWO actual DP passes; each node/site or
 edge/site is counted once per complete bottom-up/top-down pass, not again for
 the other traversal. Verification work is separate. Tiling bounds memory, NOT
-CPU. Leaf point lookups and double traversal
-remain deliberate initial costs; full20B Fitch is not this campaign's gate.
+CPU. The standalone pipeline above retains its historical point default; the
+native API and resident CLI additionally offer the
+[streamed genome-access policy](#assigned-tree-genome-access-policy). It does
+not remove the two assignment passes or full verification. Full20B Fitch is not
+this campaign's gate.
 
 Planned libogi pool/frame-domain/task-scope jobs perform reassignment AND exact
 verification/full semantics. They borrow frozen inputs and use distinct private

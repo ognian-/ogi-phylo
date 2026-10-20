@@ -1,0 +1,287 @@
+{
+  "campaign": 43,
+  "date": "2026-10-20",
+  "umbrella_ordinal": 1,
+  "status": "COMPLETE: implementation/profiles/first eight-child acquisition and independent source/test/packet/documentation reviews PASS; coordinated handoff complete, umbrella1/10, goal ACTIVE",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "epoch": "campaign43-fitch-stream-attempt1.tsv",
+  "sources": {
+    "ckit": {
+      "commit": "082c27eac9bbc5a1e008205014d9647215de7ae9",
+      "source_files": 7,
+      "source_map_sha256": "9b465c178e72fe2373c282d4e1a74dde5ca55e0f27813bcd83695049fd12d75b"
+    },
+    "libogi": {
+      "commit": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",
+      "source_files": 416,
+      "source_map_sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"
+    },
+    "ogi_phylo": {
+      "commit": "02ea95f4bf150752c89b456d5bc614e0b3e0ef53",
+      "source_files": 260,
+      "source_map_sha256": "844aaf285c12a2fb7f11e4acfbd8ed0e6dcd6b0629a3b5a519f30b3345fed399"
+    }
+  },
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); full maps external",
+  "source_scope": "App02ea95f, shared core/MIR implementation5189602 (ckit plan-only HEAD082c27e), libogif0d0d5d. Ccffba41 separately verified/not linked. Code/source maps frozen; docs/log worktree dirt recorded, not falsely clean acquisition.",
+  "build": {
+    "runner": {
+      "path": "/home/ogi-agent/github/ogi-phylo/build-campaign43/ogi_phylo_measure",
+      "bytes": 15768,
+      "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13",
+      "build_type": "Release",
+      "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+      "cmake_cache_sha256": "f718e4ae0a48d0e51f39d6241468f7ef4777e5474c79f1ad83660fa19dfed9ef",
+      "compile_commands_sha256": "e1df96f3c6eeff257fddbb0b064cea34041083bc20522bd972199ec24c373e0f"
+    },
+    "workload": {
+      "path": "/home/ogi-agent/github/ogi-phylo/build-campaign43/ogi_phylo_larch3_fitch_stream",
+      "bytes": 1388520,
+      "sha256": "1846f06f78a9f63ca3cb5f329d8ed101bc577a9f87659bb7e8e933696665c491",
+      "build_type": "Release",
+      "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+      "cmake_cache_sha256": "f718e4ae0a48d0e51f39d6241468f7ef4777e5474c79f1ad83660fa19dfed9ef",
+      "compile_commands_sha256": "e1df96f3c6eeff257fddbb0b064cea34041083bc20522bd972199ec24c373e0f"
+    }
+  },
+  "input": {
+    "active_sites": 7150,
+    "choice_groups": 0,
+    "distinct_source_handles": 1,
+    "edges": 13298,
+    "finite_weights": true,
+    "leaves": 9984,
+    "logical_ids": [
+      12,
+      13,
+      14,
+      15
+    ],
+    "mutations": 17054,
+    "nodes": 13299,
+    "reference_bytes": 29903,
+    "root_outdegree": 1,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "source": {
+      "bytes": 956827,
+      "path": "/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb",
+      "sha256": "6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8"
+    },
+    "source_alleles": 17054,
+    "source_is_tree": true,
+    "spr_seed": 2718,
+    "unary_internals": 0,
+    "unique_explicit_leaf_names": true
+  },
+  "recipe": {
+    "children": 8,
+    "configurations": "point/stream x chain/CDRA x P1/P4, one each; point before stream within backing/P pair",
+    "resident_loads": 1,
+    "resident_samples": 1,
+    "repeated_source_jobs": 4,
+    "spr_trials_each": 1,
+    "attempts": 1000,
+    "search_queries": 8,
+    "serial_point_controls": 4,
+    "max_live_direct_working_projection_assigned": 1,
+    "typed_dispatches": 0,
+    "large_replays": 0,
+    "actual_inputs_dropped": 2,
+    "phase_rows": [
+      "before-spr",
+      "after-spr",
+      "inputs-dropped",
+      "cleared"
+    ],
+    "artifacts": 24,
+    "job_rows": 32,
+    "trial_rows": 32,
+    "lifecycle_rows": 32,
+    "new_pb_or_state_exports": 0,
+    "warmup_or_preparation_children": 0,
+    "max_search_nodes": 16384,
+    "max_search_leaves": 10000,
+    "node_site_cap_per_query": 1000000000,
+    "main_bytes": 536870912,
+    "controller_bytes": 33554432,
+    "each_working_or_output_bytes": 134217728,
+    "aggregate_bytes": 2147483648,
+    "transient_admission_bytes": 1644167168,
+    "retained_reservation_bytes": 1073741824,
+    "empty_main_reservation_bytes": 536870912,
+    "timeout_seconds": 300,
+    "finite_child_va_cap_bytes": 274877906944
+  },
+  "verification": {
+    "release": "98/98,148.69s",
+    "focused": "15native (merge, Fitch/batch/stream, eleven resident) plus ONE CLI Python test exercising instrumented larch3",
+    "debug": "16/16,16.46s",
+    "asan": "16/16,33.85s",
+    "ubsan": "16/16,20.60s",
+    "tsan": "16/16,73.93s",
+    "host": "14/14 twice; second after mechanical EOF blank-line cleanup, synthetic failed-child print intentional",
+    "tiny_science": "Independent dense fixed-UA/canonical science, source-preservation/corruption/quota/work-accounting controls; two complete typed feedback rounds with independent sampling/RNG/DP and labelled direct shared-kernel controls",
+    "original_failure": "campaign43-native-attempt1.log: eight shared-MAIN budget history assertions after legitimate owner descriptor allocation; tests-only graph/genome/stamp preservation fix, private-D1 histories still exact. ABA fix was pre-first-run.",
+    "fitch_private_cost": {
+      "wall_seconds": 4.764661627,
+      "max_child_rss_kib": 94696,
+      "scope": "One job/warm filesystem/configuration excluded/isolated private Fitch TU plus archive only; not clean build or consumer fanout",
+      "restored_source_sha256": "840931ba263721535dbb95d89d33f8a1de9b8785d0b7ce301a705e693ecc7bdf"
+    }
+  },
+  "science": {
+    "source": "One no-choice tree, repeated input; no enrichment/diversity claim",
+    "initial_and_final_score": 17051,
+    "initial_and_final_ua": 32,
+    "original_endpoint_score": 17054,
+    "original_endpoint_ua": 35,
+    "output_genome_entries_each": 479901,
+    "candidate_scores": [
+      17063,
+      17057,
+      17058,
+      17054
+    ],
+    "decisions": "All four worse/rejected, accepted0/ties0; endpoint17054->17051 is ancestral normalization, not accepted SPR improvement",
+    "outputs": "Full records/genomes compared after both actual resident inputs drop; ONE fresh serial POINT control at a time. Controls share kernels; no independent output decode/serialization."
+  },
+  "projection_per_child": {
+    "logical_cells": 1236978600,
+    "point_actual_lookups": 1236978600,
+    "stream_actual_lookups": 0,
+    "stream_cursor_initializations": 173004,
+    "stream_cursor_entries": 6261840,
+    "stream_cursor_advances": 6434844,
+    "stream_role_payload_sum_bytes": 40452672,
+    "scope": "Sum of three roles across four jobs, not simultaneous peak; actual UA point reads excluded. Verify leaf/candidate payloads overlap; assignment cursor separate."
+  },
+  "measurements": [
+    {
+      "storage": "chain",
+      "workers": 1,
+      "fitch_genome_access": "point",
+      "spr_search_ns": 4127549514,
+      "spr_publication_ns": 34815586813,
+      "resident_api_spr_seconds": 38.980157307,
+      "process_wall_seconds": 79.15667286,
+      "peak_rss_kib": 114032,
+      "workspace_owned_before_input_drop_bytes": 52704402,
+      "workspace_owned_after_input_drop_bytes": 36189260,
+      "workspace_peak_upper_bound_bytes": 99257579,
+      "cumulative_graph_tracked_copy_bytes": 19682047
+    },
+    {
+      "storage": "chain",
+      "workers": 1,
+      "fitch_genome_access": "stream",
+      "spr_search_ns": 4234854364,
+      "spr_publication_ns": 10585284383,
+      "resident_api_spr_seconds": 14.857710634,
+      "process_wall_seconds": 56.125403806,
+      "peak_rss_kib": 121084,
+      "workspace_owned_before_input_drop_bytes": 52704402,
+      "workspace_owned_after_input_drop_bytes": 36189260,
+      "workspace_peak_upper_bound_bytes": 127569835,
+      "cumulative_graph_tracked_copy_bytes": 19682047
+    },
+    {
+      "storage": "chain",
+      "workers": 4,
+      "fitch_genome_access": "point",
+      "spr_search_ns": 1243297247,
+      "spr_publication_ns": 11197790014,
+      "resident_api_spr_seconds": 12.481152832,
+      "process_wall_seconds": 54.359196682,
+      "peak_rss_kib": 114992,
+      "workspace_owned_before_input_drop_bytes": 52704402,
+      "workspace_owned_after_input_drop_bytes": 36189260,
+      "workspace_peak_upper_bound_bytes": 100044011,
+      "cumulative_graph_tracked_copy_bytes": 19685887
+    },
+    {
+      "storage": "chain",
+      "workers": 4,
+      "fitch_genome_access": "stream",
+      "spr_search_ns": 1199294723,
+      "spr_publication_ns": 3215454031,
+      "resident_api_spr_seconds": 4.452661467,
+      "process_wall_seconds": 44.423570002,
+      "peak_rss_kib": 142580,
+      "workspace_owned_before_input_drop_bytes": 52704402,
+      "workspace_owned_after_input_drop_bytes": 36189260,
+      "workspace_peak_upper_bound_bytes": 128356267,
+      "cumulative_graph_tracked_copy_bytes": 19685887
+    },
+    {
+      "storage": "cdra",
+      "workers": 1,
+      "fitch_genome_access": "point",
+      "spr_search_ns": 4121436306,
+      "spr_publication_ns": 36534025432,
+      "resident_api_spr_seconds": 40.694699131,
+      "process_wall_seconds": 80.518888515,
+      "peak_rss_kib": 118852,
+      "workspace_owned_before_input_drop_bytes": 73881552,
+      "workspace_owned_after_input_drop_bytes": 49869888,
+      "workspace_peak_upper_bound_bytes": 137488237,
+      "cumulative_graph_tracked_copy_bytes": 19682047
+    },
+    {
+      "storage": "cdra",
+      "workers": 1,
+      "fitch_genome_access": "stream",
+      "spr_search_ns": 4076199547,
+      "spr_publication_ns": 10542007509,
+      "resident_api_spr_seconds": 14.658805586,
+      "process_wall_seconds": 55.109717423,
+      "peak_rss_kib": 126044,
+      "workspace_owned_before_input_drop_bytes": 73881552,
+      "workspace_owned_after_input_drop_bytes": 49869888,
+      "workspace_peak_upper_bound_bytes": 165800493,
+      "cumulative_graph_tracked_copy_bytes": 19682047
+    },
+    {
+      "storage": "cdra",
+      "workers": 4,
+      "fitch_genome_access": "point",
+      "spr_search_ns": 1213892739,
+      "spr_publication_ns": 10957429622,
+      "resident_api_spr_seconds": 12.209952275,
+      "process_wall_seconds": 52.992798163,
+      "peak_rss_kib": 119636,
+      "workspace_owned_before_input_drop_bytes": 73881552,
+      "workspace_owned_after_input_drop_bytes": 49869888,
+      "workspace_peak_upper_bound_bytes": 138274669,
+      "cumulative_graph_tracked_copy_bytes": 19685887
+    },
+    {
+      "storage": "cdra",
+      "workers": 4,
+      "fitch_genome_access": "stream",
+      "spr_search_ns": 1216341444,
+      "spr_publication_ns": 3178512670,
+      "resident_api_spr_seconds": 4.433785603,
+      "process_wall_seconds": 44.612766204,
+      "peak_rss_kib": 147348,
+      "workspace_owned_before_input_drop_bytes": 73881552,
+      "workspace_owned_after_input_drop_bytes": 49869888,
+      "workspace_peak_upper_bound_bytes": 166586925,
+      "cumulative_graph_tracked_copy_bytes": 19685887
+    }
+  ],
+  "identities": {
+    "output": {
+      "bytes": 4335,
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign43-fitch-stream-attempt1.tsv",
+      "sha256": "7675c59deca78e6751c04c14fe08890732289c17fcbcbf39b00aef8e6a0f0dfb"
+    },
+    "raw": {
+      "bytes": 5459,
+      "path": "/home/ogi-agent/github/ogi-phylo-results/campaign43-fitch-stream-attempt1.tsv.runs.jsonl.gz",
+      "sha256": "8c944db2909db5408cb28aa83e1f120adf0168ec77301517d1f45e0e41bfb7f2"
+    }
+  },
+  "limitations": "Single finite observations, no cold-cache/statistical/allocator ranking/speed/biology gate. Phase wall separated from paired proof/control wall/RSS; prepared/per-phase workers not independently observed CPU overlap. Public metric metadata grows even default-point. Cursor payload, budget peaks, conservative owner-peak sums, LIMITs, VA and process RSS are distinct.",
+  "next_recommendation": "C12 signed comparisons/equality with six appended optional MIR ops; C44 optional bounded sparse transition-journal emission from ONE existing Fitch DP pass, two-pass default/control and exact verification retained. Actual compact snapshot costs only~31-43ms/job vs stream assignment~1.37-1.66s and verification~1.19-1.48s (chain), so defer direct working publication bypass as next latency priority. Finite native paired Fitch-only evaluation, not repeated SPR/serial-point proof pipeline."
+}
