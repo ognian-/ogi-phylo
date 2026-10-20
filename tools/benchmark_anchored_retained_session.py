@@ -8,6 +8,7 @@ cost.  Sixteen proof children precede twelve export-free timing children.
 import argparse
 import csv
 from datetime import datetime, timezone
+import importlib
 import json
 import math
 import os
@@ -38,6 +39,26 @@ TINY_CONFIGURATIONS = [dict(execution=execution, storage=pool, workers=workers, 
     for pool in ("chain", "cdra") for workers in (1, 4) for execution in ("persistent", "fresh-prefix")]
 CONFIGURATIONS = [item for item in TINY_CONFIGURATIONS if item["workers"] == 4]
 ROOTS = prior_campaign.ROOTS
+
+
+def configure_oracles(source):
+    """Resolve the independent sparse reader before creating an epoch.
+
+    CTest starts in ``tests/`` and can otherwise hide a missing bootstrap that
+    fails only during standalone acquisition.  Bind both code identity and the
+    imported helper to this campaign's own checkout, not an inherited module.
+    """
+    source = Path(source).resolve()
+    if source != Path(__file__).resolve().parents[1]:
+        raise ValueError("oracle source must match the running campaign checkout")
+    tests = source / "tests"
+    expected = tests / "test_sampling_campaign.py"
+    if not expected.is_file():
+        raise ValueError("independent sparse-reader helper is missing")
+    sys.path.insert(0, str(tests))
+    module = importlib.import_module("test_sampling_campaign")
+    if Path(module.__file__).resolve() != expected.resolve() or not callable(getattr(module, "fields", None)):
+        raise ValueError("independent sparse reader came from another checkout")
 
 
 def fixed_recipe():
@@ -489,6 +510,7 @@ def main():
             {name: source_identity(path) for name, path in directories.items()}, immediate_binding(prior))
 
     try:
+        configure_oracles(args.source)
         if args.phase == "prepare":
             if any(path.exists() for path in (output, manifest_path, raw_path, failure_path, evidence)):
                 raise ValueError("exclusive epoch exists; retain it and choose new paths")

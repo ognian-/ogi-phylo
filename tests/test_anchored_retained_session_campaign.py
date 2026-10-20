@@ -156,6 +156,38 @@ class AnchoredRetainedSessionCampaign(unittest.TestCase):
             with self.assertRaises(ValueError):
                 campaign.immediate_binding(prior)
 
+    def test_standalone_isolated_sparse_oracle_bootstrap_before_epoch_creation(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-oracle-bootstrap-") as temporary:
+            directory = Path(temporary); fixture = directory / "fixture.pb"; write_fixture(fixture)
+            source = Path(campaign.__file__).resolve().parents[1]
+            script = """
+import importlib.util
+from pathlib import Path
+import sys
+source, fixture = map(Path, sys.argv[1:])
+sys.path.insert(0, str(source / 'tools'))
+import benchmark_anchored_retained_session as campaign
+assert importlib.util.find_spec('test_sampling_campaign') is None
+campaign.configure_oracles(source)
+actual = campaign.parse_sparse_tree(fixture)
+assert len(actual['nodes']) == 10 and len(actual['edges']) == 9
+assert actual['root'] == 0
+"""
+            child = subprocess.run([sys.executable, "-I", "-c", script, str(source), str(fixture)],
+                capture_output=True, text=True, cwd=directory, timeout=30)
+            self.assertEqual(child.returncode, 0, child.stderr)
+            # A source mismatch must fail preflight, before even creating the
+            # evidence directory or exclusive manifest/raw/failure artifacts.
+            output, evidence = directory / "rows.tsv", directory / "evidence"
+            flags = ["campaign", "--workload", str(directory / "must-not-run"),
+                "--input-proof-manifest", str(directory / "must-not-read"), "--source", str(directory),
+                "--output", str(output), "--evidence-directory", str(evidence), "--phase", "prepare"]
+            with patch.object(sys, "argv", flags), patch.object(campaign, "run_command") as native, redirect_stderr(io.StringIO()):
+                self.assertEqual(campaign.main(), 1)
+            native.assert_not_called()
+            self.assertFalse(evidence.exists())
+            self.assertFalse(any(directory.glob("rows.tsv*")))
+
     def test_epoch_grammar_and_ragged_journal_rejection(self):
         self.assertEqual(epochs("persistent", 4), [(0, (0, 1, 2, 3))])
         self.assertEqual(epochs("fresh-prefix", 4), [(0, (0,)), (1, (0, 1)), (2, (0, 1, 2)), (3, (0, 1, 2, 3))])
