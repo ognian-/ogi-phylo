@@ -58,18 +58,25 @@ bool make_merge_choice_native(const char* path,const char* first,const char* sec
     workspace.merge_graphs("choice",sources,2,output,report,err)&&workspace.save_graph(output,path,writer,err,saved);
 }
 bool captured_contains(FILE* stream, const char* expected) {
-  char content[8192]{};
+  char content[16384]{};
   if (fflush(stream) || fseek(stream,0,SEEK_SET)) return false;
-  const auto bytes = fread(content,1,sizeof(content)-1,stream); content[bytes]=0;
-  return strstr(content,expected) != nullptr;
+  while(fgets(content,sizeof(content),stream))if(strstr(content,expected))return true;
+  return false;
 }
 uint64_t captured_occurrences(FILE* stream,const char* expected) {
-  char content[8192]{};
+  char content[16384]{};
   if (fflush(stream) || fseek(stream,0,SEEK_SET)) return 0;
-  const auto bytes=fread(content,1,sizeof(content)-1,stream); content[bytes]=0;
-  uint64_t count{}; const auto step=strlen(expected); const char* at=content;
-  while (step && (at=strstr(at,expected))) { ++count; at+=step; }
+  uint64_t count{};const auto step=strlen(expected);
+  while(fgets(content,sizeof(content),stream)){const char* at=content;while(step&&(at=strstr(at,expected))){++count;at+=step;}}
   return count;
+}
+bool captured_number(FILE* stream,const char* row,const char* key,uint64_t& value) {
+  char line[16384]{},field[128]{};snprintf(field,sizeof(field)," %s=",key);
+  if(fflush(stream)||fseek(stream,0,SEEK_SET))return false;
+  while(fgets(line,sizeof(line),stream))if(!strncmp(line,row,strlen(row))){
+    const auto* at=strstr(line,field);unsigned long long parsed{};
+    if(!at||sscanf(at+strlen(field),"%llu",&parsed)!=1)return false;value=uint64_t(parsed);return true;
+  }return false;
 }
 FILE* input_script(const char* source) {
   auto* stream=tmpfile(); if (!stream) return nullptr;
@@ -300,7 +307,10 @@ void grammar_validation(uint32_t workers) {
       "merge(one,first); merge(four,first,second,third,fourth);\n",
       "sample_batch(out,dag,1979,12,4);\n", "sample_batch(out,dag,0001979,00012,0004);\n",
       "sample_batch(out,dag,18446744073709551615,18446744073709551615,1);\n",
-      "sample_batch(out,dag,0,18446744073709551612,4);\n"
+      "sample_batch(out,dag,0,18446744073709551612,4);\n",
+      "spr(out,2718,12,1,tree);\n", "spr(out,0002718,00012,08,first,second,third,fourth);\n",
+      "spr(out,18446744073709551615,18446744073709551615,8,tree);\n",
+      "help; spr(out,0,18446744073709551612,1,first,second,third,fourth);\n"
     };
     for (auto source:valid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -338,7 +348,13 @@ void grammar_validation(uint32_t workers) {
       "sample_batch(out,dag,1,2,0);\n", "sample_batch(out,dag,1,2,5);\n", "sample_batch(out,dag,1,2,18446744073709551615);\n",
       "sample_batch(out,dag,18446744073709551616,2,3);\n", "sample_batch(out,dag,1,18446744073709551616,3);\n",
       "sample_batch(out,dag,1,18446744073709551615,2);\n", "sample_batch(out,dag,1,18446744073709551613,4);\n",
-      "sample_batch(out,dag,1;,2,3);\n", "sample_batch(out,dag,1,2,3;);\n"
+      "sample_batch(out,dag,1;,2,3);\n", "sample_batch(out,dag,1,2,3;);\n",
+      "spr;\n", "spr();\n", "spr(out,1,2,3);\n", "spr(out,1,2,3,a,b,c,d,e);\n",
+      "spr(1,1,2,3,a);\n", "spr(out,seed,2,3,a);\n", "spr(out,1,start,3,a);\n", "spr(out,1,2,trials,a);\n",
+      "spr(out,1,2,3,\"tree\");\n", "spr(out,1,2,3,tree,4);\n", "spr(out,-1,2,3,tree);\n", "spr(out,1,+2,3,tree);\n",
+      "spr(out,1,2,0,tree);\n", "spr(out,1,2,9,tree);\n", "spr(out,1,2,18446744073709551616,tree);\n",
+      "spr(out,1,18446744073709551615,1,a,b);\n", "spr(out,1,18446744073709551613,1,a,b,c,d);\n",
+      "spr(out,1;,2,3,a);\n", "spr(out,1,2,3,a;);\n", "spr(out,1,2,3,a,,b);\n"
     };
     for (auto source:invalid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
@@ -355,6 +371,12 @@ void grammar_validation(uint32_t workers) {
     constexpr const char* bad_range="help; sample_batch(out,dag,0,18446744073709551615,2);\n";
     CHECK(frontend.begin(text(bad_range),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
     CHECK(err.offset==uint64_t(strstr(bad_range,",2)")-bad_range+1)&&strstr(err.message,"START"));
+    constexpr const char* spr_range="help; spr(out,0,18446744073709551615,1,a,b);\n";
+    CHECK(frontend.begin(text(spr_range),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
+    CHECK(err.offset==uint64_t(strstr(spr_range,"184467")-spr_range)&&strstr(err.message,"START"));
+    constexpr const char* spr_trials="help; spr(out,0,12,9,a,b);\n";
+    CHECK(frontend.begin(text(spr_trials),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
+    CHECK(err.offset==uint64_t(strstr(spr_trials,",9,")-spr_trials+1)&&strstr(err.message,"TRIALS"));
     char name[65]{}; for (unsigned i=0;i<63;++i) name[i]='a';
     char command[256]{}; snprintf(command,sizeof(command),"sample(%s,dag,1,2);\n",name);
     CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -385,6 +407,12 @@ void grammar_validation(uint32_t workers) {
     CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid&&strstr(err.message,"61"));
     name[62]='a';name[63]=0;snprintf(command,sizeof(command),"help; sample_batch(out,%s,1,2,3);\n",name);
     CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    snprintf(command,sizeof(command),"help; spr(out,1,2,3,a,b,c,%s);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    name[61]=0;snprintf(command,sizeof(command),"help; spr(%s,1,2,3,a);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    name[61]='a';name[62]=0;snprintf(command,sizeof(command),"help; spr(%s,1,2,3,a);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid&&strstr(err.message,"61"));
     CHECK(frontend.begin(text("begin(run,tree,1,\n"),err));
     CHECK(frontend.refine(workers,err)==larch3::parse_status::need_input);
     CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err));
@@ -1264,6 +1292,135 @@ void sample_batch_commands(const char* path,storage_backend backend,uint32_t wor
   }
   CHECK(memory.current()==0&&memory.scratch_current()==0);
 }
+void spr_commands(const char* path,storage_backend backend,uint32_t workers) {
+  memory_budget memory{uint64_t{64}<<20};error err{};
+  {
+    larch3::workspace workspace{memory,larch3_test::options(backend,workers)};
+    larch3::command_frontend commands{memory},success{memory},preflight_failure{memory},output_failure{memory};larch3::dispatch_result dispatched{};
+    auto prepare=[&](larch3::command_frontend& frontend,const char* source){
+      CHECK(frontend.begin(text(source),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    };
+    auto execute=[&](const char* source,uint64_t count){
+      prepare(commands,source);CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==count);
+    };
+    char source[8192]{};snprintf(source,sizeof(source),"load(dag,\"%s\"); sample_batch(tree,dag,1979,12,4);\n",path);execute(source,2);
+    larch3::object_handle dag{},trees[4]{},outputs[4]{},handle{};CHECK(workspace.lookup("dag",dag,err));
+    for(unsigned i=0;i<4;++i){char name[64]{};snprintf(name,sizeof(name),"tree_%u",i);CHECK(workspace.lookup(name,trees[i],err));}
+    CHECK(!larch3_test::same_graph(*workspace.graph_view(trees[0],err),*workspace.graph_view(trees[2],err)));
+    CHECK(success.begin(text("help; spr(out,\n"),err));CHECK(success.refine(workers,err)==larch3::parse_status::need_input);
+    CHECK(!success.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&workspace.object_count()==5);
+    const auto before_append=success.metrics();CHECK(success.append(text("002718,00012,04,tree_0,tree_1,\ntree_2,tree_3);\n"),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready&&success.metrics().reused_regions>before_append.reused_regions);
+    CHECK(workspace.object_count()==5&&workspace.load_count()==1&&workspace.inspection_count()==0);
+    auto* output=tmpfile();CHECK(output);CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2);
+    CHECK(workspace.object_count()==9&&workspace.load_count()==1&&workspace.inspection_count()==0);
+    CHECK(captured_contains(output,"spr out seed=2718 start=12 trials=4 count=4 published=4"));
+    CHECK(captured_occurrences(output,"spr_job out_")==4&&captured_occurrences(output,"spr_trial out_")==16);
+    CHECK(captured_contains(output,"working_current_bytes=0")&&captured_contains(output,"controller_current_bytes=0"));
+    CHECK(!workspace.lookup("out",handle,err));
+    larch3::workspace_snapshot snapshot{};CHECK(workspace.list_objects(snapshot,err));
+    for(unsigned i=0;i<4;++i){
+      char name[64]{},row[128]{};snprintf(name,sizeof(name),"out_%u",i);CHECK(workspace.lookup(name,outputs[i],err));
+      const auto* input=workspace.graph_view(trees[i],err);const auto* assigned=workspace.graph_view(outputs[i],err);
+      CHECK(input&&assigned&&input->mutations.size()==5&&assigned->mutations.size()==0&&larch3_test::exact_assignment(*input,*assigned));
+      CHECK(snapshot.graphs[outputs[i].slot].kind==larch3::object_kind::fitch_tree&&snapshot.graphs[outputs[i].slot].private_budget);
+      for(uint64_t n=0;n<input->nodes.size();++n)if(input->nodes[n].kind==node_kind::leaf){
+        CHECK(larch3_test::same_node_payload(*input,n,*assigned,n,false));
+        CHECK(assigned->nodes[n].source_id==int64_t(n)); // Compact provenance is the working ID, not the older DAG ID.
+      }
+      uint64_t parent[6]{};CHECK(input->nodes.size()==6);
+      for(uint64_t n=0;n<6;++n)if(n!=input->root)parent[n]=input->edges[input->incoming[input->nodes[n].incoming_begin]].parent;
+      const auto tree_root=input->edges[input->outgoing[input->nodes[input->root].outgoing_begin]].child;
+      uint64_t state=larch3_test::avalanche(2718+0x9e3779b97f4a7c15ULL*uint64_t(13+i)),actual{};
+      snprintf(row,sizeof(row),"spr_job out_%u id=%u ",i,12+i);
+      CHECK(captured_number(output,row,"initial_rng_state",actual)&&actual==state);
+      CHECK(captured_number(output,row,"initial_score",actual)&&actual==0); // NOT the five original endpoint mutations.
+      CHECK(captured_number(output,row,"final_score",actual)&&actual==0);
+      CHECK(captured_number(output,row,"accepted",actual)&&actual==0&&captured_number(output,row,"ties",actual)&&actual==4);
+      CHECK(captured_number(output,row,"query_count",actual)&&actual==5);
+      for(unsigned t=0;t<4;++t){
+        snprintf(row,sizeof(row),"spr_trial out_%u id=%u trial=%u ",i,12+i,t);
+        CHECK(captured_number(output,row,"state_before",actual)&&actual==state);
+        // Independent pair draws and structural predicate, using THIS input's
+        // runtime topology. Ties restore the six original active IDs exactly;
+        // canonical snapshot/BFS ordering need not match a hand-drawn tree.
+        auto draw=[&](){if(!state)state=0x9e3779b97f4a7c15ULL;state^=state>>12;state^=state<<25;state^=state>>27;return state*2685821657736338717ULL;};
+        uint64_t attempts{},src{},dst{};bool valid{};
+        for(attempts=1;attempts<=1000;++attempts){
+          src=draw()%6;dst=draw()%6;
+          valid=src!=input->root&&dst!=input->root&&src!=dst&&src!=tree_root;
+          if(valid){const auto old_parent=parent[src];const auto suppress=input->nodes[old_parent].outgoing_count==2;
+            if(suppress&&(dst==old_parent||parent[dst]==old_parent))valid=false;
+            for(auto n=dst;valid&&n!=input->root;n=parent[n])if(n==src)valid=false;
+          }
+          if(valid)break;
+        }
+        CHECK(valid&&attempts<=1000);
+        CHECK(captured_number(output,row,"attempts",actual)&&actual==attempts);
+        CHECK(captured_number(output,row,"invalid_proposals",actual)&&actual+1==attempts);
+        CHECK(captured_number(output,row,"src",actual)&&actual==src&&captured_number(output,row,"dst",actual)&&actual==dst);
+        CHECK(captured_number(output,row,"state_after",actual)&&actual==state);
+        CHECK(captured_number(output,row,"incumbent_score",actual)&&actual==0&&captured_number(output,row,"candidate_score",actual)&&actual==0);
+        CHECK(captured_number(output,row,"accepted",actual)&&actual==0);
+      }
+      snprintf(row,sizeof(row),"spr_job out_%u id=%u ",i,12+i);CHECK(captured_number(output,row,"final_rng_state",actual)&&actual==state);
+    }fclose(output);
+    execute("spr(single,0,18446744073709551615,1,out_0); drop(single_0); fitch(reassigned,out_0); merge(enriched,out_0,out_2,reassigned_0); drop(reassigned_0); drop(enriched);\n",6);
+    char prefix[62]{};for(unsigned i=0;i<61;++i)prefix[i]='r';snprintf(source,sizeof(source),"spr(%s,2718,12,1,tree_0);\n",prefix);execute(source,1);
+    char long_name[64]{};memcpy(long_name,prefix,61);long_name[61]='_';long_name[62]='0';CHECK(workspace.lookup(long_name,handle,err));
+    snprintf(source,sizeof(source),"drop(%s);\n",long_name);execute(source,1);
+    prepare(commands,"spr(wrong,2718,12,1,dag); drop(tree_0);\n");
+    CHECK(!commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&!workspace.lookup("wrong_0",handle,err));
+
+    execute("sample(occupied_1,tree_0,0,0);\n",1);prepare(preflight_failure,"spr(occupied,2718,12,1,tree_0,tree_2); drop(tree_0);\n");
+    const auto before_failed=workspace.owned_bytes(),reserved_failed=workspace.reserved_bytes();
+    CHECK(!preflight_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0);
+    CHECK(workspace.owned_bytes()==before_failed&&workspace.reserved_bytes()==reserved_failed&&!workspace.lookup("occupied_0",handle,err));
+    execute("drop(occupied_1); sample(occupied_0,tree_2,0,0);\n",2);output=tmpfile();CHECK(output);
+    CHECK(!preflight_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==0&&ftell(output)==0);fclose(output);
+    CHECK(!workspace.lookup("occupied_1",handle,err)&&workspace.graph_view(trees[0],err));
+
+    prepare(output_failure,"spr(bad,2718,12,1,tree_0,tree_2); drop(tree_0);\n");
+    auto* full=fopen("/dev/full","wb");CHECK(full);char buffer[16384]{};if(full)CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    CHECK(!output_failure.dispatch(workspace,full,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io);if(full)fclose(full);
+    CHECK(workspace.lookup("bad_0",handle,err)&&workspace.lookup("bad_1",handle,err)&&workspace.graph_view(trees[0],err));
+    execute("drop(bad_0); drop(bad_1); sample(bad_0,tree_2,0,0);\n",3);output=tmpfile();CHECK(output);
+    CHECK(!output_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io&&ftell(output)==0);fclose(output);
+    CHECK(!workspace.lookup("bad_1",handle,err));
+    auto* input=input_script("spr(stream,2718,12,1,tree_0,tree_2);\nstats(missing);\ndrop(tree_0);\n");auto* diagnostics=tmpfile();CHECK(input&&diagnostics);
+    CHECK(!larch3::run_stream(input,nullptr,diagnostics,false,workspace,commands,workers,err));CHECK(captured_contains(diagnostics,"committed_commands=1"));fclose(input);fclose(diagnostics);
+    CHECK(workspace.lookup("stream_0",handle,err)&&workspace.lookup("stream_1",handle,err));
+    // Drop the actual loaded source and reuse both an input and an output
+    // name; consumed replay must never resolve or mutate any replacement.
+    execute("drop(dag); drop(out_0); sample(out_0,tree_2,0,0); drop(tree_0); sample(tree_0,tree_2,0,0);\n",5);
+    CHECK(workspace.lookup("out_0",handle,err)&&handle.generation!=outputs[0].generation);const auto replacement=handle;
+    CHECK(workspace.lookup("tree_0",handle,err)&&handle.generation!=trees[0].generation);const auto replacement_source=handle;
+    CHECK(workspace.graph_view(outputs[1],err)&&workspace.graph_view(outputs[2],err)&&workspace.graph_view(outputs[3],err));
+    const auto before_replay=workspace.owned_bytes(),reserved_replay=workspace.reserved_bytes();output=tmpfile();CHECK(output);
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready&&success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2&&ftell(output)==0);
+    CHECK(!preflight_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==0&&ftell(output)==0);
+    CHECK(!output_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&ftell(output)==0);fclose(output);
+    CHECK(workspace.owned_bytes()==before_replay&&workspace.reserved_bytes()==reserved_replay&&workspace.graph_view(replacement,err)&&workspace.graph_view(replacement_source,err));
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+  {
+    auto options=larch3_test::options(backend,workers);options.attempts=1;
+    larch3::workspace workspace{memory,options};larch3::command_frontend commands{memory},failure{memory};larch3::dispatch_result dispatched{};
+    char source[8192]{};snprintf(source,sizeof(source),"load(dag,\"%s\"); sample_batch(tree,dag,1979,12,4);\n",path);
+    CHECK(commands.begin(text(source),err)&&commands.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==2);
+    CHECK(failure.begin(text("help; spr(failed,2718,12,1,tree_0,tree_1,tree_2,tree_3); drop(tree_0);\n"),err)&&failure.refine(workers,err)==larch3::parse_status::ready);
+    const auto before=workspace.owned_bytes(),reserved=workspace.reserved_bytes();
+    CHECK(!failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1);
+    larch3::object_handle handle{};CHECK(workspace.object_count()==5&&workspace.owned_bytes()==before&&workspace.reserved_bytes()==reserved);
+    CHECK(!workspace.lookup("failed_0",handle,err)&&!workspace.lookup("failed_1",handle,err)&&!workspace.lookup("failed_2",handle,err)&&!workspace.lookup("failed_3",handle,err));
+    CHECK(commands.begin(text("sample(failed_0,tree_2,0,0);\n"),err)&&commands.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1);
+    auto* output=tmpfile();CHECK(output);CHECK(!failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&ftell(output)==0);fclose(output);
+    CHECK(workspace.object_count()==6&&!workspace.lookup("failed_1",handle,err)&&workspace.lookup("tree_0",handle,err));
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+}
 }
 int main() {
   char directory[]="/tmp/ogi-larch3-XXXXXX"; CHECK(mkdtemp(directory));
@@ -1285,6 +1442,7 @@ int main() {
     fitch_commands(science_path,backend,workers);
     merge_commands(merge_a,merge_b,merge_c,backend,workers);
     sample_batch_commands(merge_choice,backend,workers);
+    spr_commands(merge_choice,backend,workers);
   }
   for (uint32_t workers:worker_counts) grammar_validation(workers);
   streams(path); limits_and_failure(path,directory);

@@ -6,6 +6,7 @@
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/retained_spr.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
@@ -157,6 +158,46 @@ struct resident_merge_report {
   resident_merge_budget merger{}, output{};
   resident_merge_input_report inputs[4]{};
 };
+struct resident_spr_budget {
+  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_spr_job_report {
+  object_handle source{};
+  uint64_t id{};
+  bool initialized{};
+  sampling_job_status status{sampling_job_status::pending};
+  sampling_job_status search_status{sampling_job_status::pending};
+  sampling_job_status publication_status{sampling_job_status::pending};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  retained_spr_query initial{};
+  uint64_t initial_rng_state{}, final_rng_state{}, initial_node_slots{}, initial_edge_slots{};
+  uint64_t final_score{}, final_ua_score{}, completed_trials{}, accepted{}, ties{}, worse{}, query_count{}, exhausted{};
+  // Owned value journal, not retained_spr_job's owner/budget/record pointers.
+  // completed_trials identifies complete resolutions; a following slot may
+  // contain the native partial failed/exhausted attempt's diagnostic prefix.
+  retained_spr_trial trials[8]{};
+  spr_metrics working{};
+  compact_snapshot_metrics compact{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  // After cleanup: working current is zero; output current is retained only
+  // for an all-published result. Peaks/cumulative attempt work do not roll back.
+  resident_spr_budget working_budget{}, output_budget{};
+  uint64_t prepare_ns{}, search_ns{}, publication_ns{};
+};
+struct resident_spr_report {
+  uint64_t seed{}, start{}, trials{}, count{}, published{}, reserved_bytes{}, prepare_ns{}, total_ns{};
+  bool cancelled{};
+  // Runtime is acquired pool geometry; each native phase uses min(count,
+  // requested workers). These pre-wrapper-discard observations prove neither
+  // CPU overlap nor final workspace ownership. One executor serves both phases.
+  sampling_batch_metrics runtime{};
+  sampling_spr_batch_metrics search{}, publication{};
+  resident_spr_budget controller{};
+  resident_spr_job_report jobs[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -263,6 +304,28 @@ class workspace {
   bool sample_trees(const char* prefix, object_handle source, uint64_t seed,
                     uint64_t start, size_t count, object_handle (&outputs)[4],
                     resident_sample_report&, error&) noexcept;
+  // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
+  // trees, followed by assigned exact-verified fitch_tree owners PREFIX_0.._3.
+  // Prefix is an identifier1..61; IDs are checked start+i; trials1..8 counts
+  // VALID proposals, with all-trial capacity including rollback tombstones.
+  // Sources may repeat; graph-based initialization proves actual eligibility
+  // with each source's frozen UA. Local search caps bound the ORIGINAL input;
+  // nonbinary nonsuppression can grow live results under global graph caps.
+  // Full workspace reservations + controller + count*(working+output LIMIT)
+  // are checked before allocation. Working owns topology/compact projection;
+  // the same output LIMIT serves direct-score scratch then assigned output.
+  // ONE joined executor runs direct/stream search then compact/point Fitch.
+  // Final assignment score/UA must equal the retained final optimum. Initial
+  // and final optima are NOT original endpoint mutation counts; final native
+  // reassignment.source_score describes the unassigned working projection.
+  // Join/drain, final stop gate, then publish ALL or destroy ALL including
+  // successful siblings. Entire caller array stays unchanged on any failure.
+  // Reports reset before preflight and copy values, not native owner pointers.
+  // Sources/run science/views stay unchanged; admitted main history may rise.
+  // Published outputs survive source drop; temporary owners do not escape.
+  bool spr_trees(const char* prefix, const object_handle* sources, size_t count,
+                 uint64_t seed, uint64_t start, uint64_t trials,
+                 object_handle (&outputs)[4], resident_spr_report&, error&) noexcept;
   // Joined 1..4 independently owned Fitch outputs from sampled/Fitch trees.
   // Names are copied before effects; sources may repeat. Serial initialization
   // validates the actual tree with its frozen UA boundary using one transient
