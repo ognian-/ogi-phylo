@@ -1,0 +1,5 @@
+verified chain-P1: stream_events=6.459055s stream_bulk=5.390767s
+verified chain-P4: stream_events=1.906328s stream_bulk=1.597785s
+verified cdra-P1: stream_events=6.834990s stream_bulk=5.488318s
+verified cdra-P4: stream_events=1.914301s stream_bulk=1.599945s
+complete: /home/ogi-agent/github/ogi-phylo-results/campaign46-fitch-bulk-leaves-attempt1.tsv

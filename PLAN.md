@@ -4,7 +4,7 @@
 
 Ten NEW coordinated campaigns, larch43–52 / shared-C11–20, are authorized under
 ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
-owns counting/continuation: currently3/10 complete. Campaign43's streamed
+owns counting/continuation. Campaign43's streamed
 assigned-tree Fitch/verification and tiny feedback campaign is complete.
 Campaign44's optional one-pass sparse-journal Fitch emission and C12 signed
 comparisons/equality are complete, with all profiles/costs/first packet and
@@ -15,24 +15,39 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign46 planned
+## Current campaign: coordinated Campaign46 complete
 
-Run4/10 planned; completed3. Clean app `7278189`, shared `a9630c5`,
+Run4/10 complete at `aaed02c`; the shared ledger owns counting. Independent non-author native/
+adapter/test/paired-trio source reviews and initial9 checks pass. Full Release
+102/102 (133.21s) and focused19 in Debug23.25/ASan50.81/UBSan33.64/TSan118.69s
+pass. First four-child finite acquisition passes (~16–20% lower bulk batch
+observations, identical full science/DP/cursors/events/user-copy and explicit
+16B template/16B workspace/32B peak/TWO extra allocations per job).
+Final independent packet/documentation reviews pass; this handoff records clean-drained closure.
+Companion C/MIR five profiles/costs/restoration and final compiler evidence pass.
+Recommend larch47 checked unsigned constant arithmetic (+,-,*,parentheses) in
+existing numeric arguments through the same two live syntax/semantic rules,
+typed interpreter and verbs, no MIR. Pair C15 multiple uniform i32 inputs under
+unchanged aggregate budgets. Pivot to real workflow functionality after useful
+projection progress; no further automatic tiny optimizer variant/default change.
+Concrete reviewed next plans follow current closure.
+Clean app `7278189`, shared `a9630c5`,
 C `597cd27`, libogi `f0d0d5d`. C45 confirms a modest event-verification gain,
 with unchanged DP and71,385,600 source-leaf cells/pass. Bulk fill is a bounded
 measured hypothesis, NOT proven projection dominance. Review/commit before edits.
 
 ### Campaign46: bulk reference-gap leaf projection
 
-- [ ] Append fitch_genome_access::stream_bulk /CLI stream-bulk, preserving all
+- [x] Append fitch_genome_access::stream_bulk /CLI stream-bulk, preserving all
       old values/defaultpoint/defaulttwo_pass. It combines bulk source-leaf
       tile projection with SAME stream_events candidate comparison/full verifier.
       Audit all source and event-policy gates plus THREE workspace guards/seams;
       keep verbs/refiners/responses/direct-working score algorithms unchanged.
-- [ ] Bulk-only width-byte private original-reference MASK template, normalized
+- [x] Bulk-only width-byte private original-reference MASK template, normalized
       effective tile width, no allocation for zero sites/leaves. Observe/charge
-      actual payload+budget headers, release with DP scratch BEFORE final graph
-      allocation. Copy template into EXISTING source leaf tile rows; consume
+      actual payload+budget headers, release with DP scratch BEFORE graph
+      allocation in journal mode; old two-pass retains it through second emit
+      DP and releases before finalizer. Copy into EXISTING leaf tile rows; consume
       sparse entries in order and exact-match tile-bounded lower_bound in active
       positions, patch concrete masks. No contiguous-position assumption/silent
       dropped entry, no UA-state template: leaf storage is original-reference-
@@ -40,7 +55,7 @@ measured hypothesis, NOT proven projection dominance. Review/commit before edits
       every pass, preserve cursor work/EOF, sameDP/ties/active sites/canonical
       mutations/full semantics/payload/leaf/UA/raw extra-site checks. No matrix,
       source cache/fallback/working-score rewrite or new allocator/framework.
-- [ ] Append projection reference_fill_cells/bytes, sparse_overrides,
+- [x] Append projection reference_fill_cells/bytes, sparse_overrides,
       reference_template_bytes and tile_projection_ns. Fill counters AFTER
       completed memcpy; logical cells advance only confirmed reference gaps and
       validated patched cells, not fullrow precharge. Keep real failure prefixes,
@@ -50,7 +65,7 @@ measured hypothesis, NOT proven projection dominance. Review/commit before edits
       no percell clocks. Point/candidate timer unused0, all oldmode fill/patch/
       template fields0. Successful bulk LS logical/fill cells, LS bytes, leaf
       entry count overrides per pass; cursor work/candidate events unchanged.
-- [ ] Independent dense full-reference actual-UA/canonical four-policy×emission/
+- [x] Independent dense full-reference actual-UA/canonical four-policy×emission/
       backing controls, gaps/nonreference original reference/reversions/UA-only/
       inheritedUA/rich/reordered/shared/collision/unary/nonbinary/width1/lasttile/
       nondivisor/MAX/zero sites/leaves. Whole fresh quota exact/−1 and template
@@ -58,7 +73,7 @@ measured hypothesis, NOT proven projection dominance. Review/commit before edits
       generation cap failure prefix/fill/override counters and immutable source/
       candidate histories. Extend existing typed/direct TWO-round feedback and
       real CLI loops to bulk without new responses; full scientific proof native.
-- [ ] Extend SAME paired native/host/checker with --comparison bulk-leaves.
+- [x] Extend SAME paired native/host/checker with --comparison bulk-leaves.
       Default emission61 and candidate-events62 schemas/labels/recipes preserved;
       new mode events/stream_bulk labels, explicit schema, prior62columns+TEN
       source-role observations=72. Four journal/events then four journal/bulk,
@@ -67,7 +82,7 @@ measured hypothesis, NOT proven projection dominance. Review/commit before edits
       equality or timing win. Same4real10k children chain/CDRA×P1/P4/32rows/
       inputhash/source+proof/1,344MiB LIMIT sum under2GiB/300s/256GiB. No SPR/
       sampling/history/point replay/warmup/PB/state export; external fresh epoch.
-- [ ] Root max4 compiler jobs/no same-build overlap; isolated private Fitch TU,
+- [x] Root max4 compiler jobs/no same-build overlap; isolated private Fitch TU,
       full Release/focused Debug/ASan/UBSan/TSan and drained finite acquisition.
       Independent source/tests/packet/docs review, actual phase attribution and
       current/peak/LIMIT/VA/RSS/copy distinctions, failures retained, concise live

@@ -1,0 +1,43 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign33-ubsan
+      Start  4: test_merge
+ 1/19 Test  #4: test_merge .......................   Passed    0.32 sec
+      Start 16: test_fitch
+ 2/19 Test #16: test_fitch .......................   Passed    4.14 sec
+      Start 17: test_fitch_batch
+ 3/19 Test #17: test_fitch_batch .................   Passed    1.49 sec
+      Start 18: test_fitch_bulk
+ 4/19 Test #18: test_fitch_bulk ..................   Passed    3.55 sec
+      Start 19: test_fitch_events
+ 5/19 Test #19: test_fitch_events ................   Passed    2.62 sec
+      Start 20: test_fitch_journal
+ 6/19 Test #20: test_fitch_journal ...............   Passed    2.25 sec
+      Start 21: test_fitch_stream
+ 7/19 Test #21: test_fitch_stream ................   Passed    2.87 sec
+      Start 24: test_larch3
+ 8/19 Test #24: test_larch3 ......................   Passed    1.84 sec
+      Start 25: test_larch3_drop
+ 9/19 Test #25: test_larch3_drop .................   Passed    0.97 sec
+      Start 26: test_larch3_feedback
+10/19 Test #26: test_larch3_feedback .............   Passed    4.57 sec
+      Start 27: test_larch3_fitch
+11/19 Test #27: test_larch3_fitch ................   Passed    1.45 sec
+      Start 28: test_larch3_lifecycle
+12/19 Test #28: test_larch3_lifecycle ............   Passed    1.06 sec
+      Start 29: test_larch3_merge
+13/19 Test #29: test_larch3_merge ................   Passed    0.90 sec
+      Start 30: test_larch3_objects
+14/19 Test #30: test_larch3_objects ..............   Passed    0.69 sec
+      Start 31: test_larch3_sample_batch
+15/19 Test #31: test_larch3_sample_batch .........   Passed    0.88 sec
+      Start 32: test_larch3_save
+16/19 Test #32: test_larch3_save .................   Passed    1.10 sec
+      Start 33: test_larch3_science
+17/19 Test #33: test_larch3_science ..............   Passed    0.41 sec
+      Start 34: test_larch3_spr_batch
+18/19 Test #34: test_larch3_spr_batch ............   Passed    1.41 sec
+      Start 79: test_larch3_genome_access_cli
+19/19 Test #79: test_larch3_genome_access_cli ....   Passed    1.09 sec
+
+100% tests passed, 0 tests failed out of 19
+
+Total Test time (real) =  33.64 sec

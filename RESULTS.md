@@ -5,8 +5,155 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [sparse-event exact Fitch verification](#forty-fifth-campaign-sparse-event-exact-fitch-verification).
-Latest completed: [sparse-event exact Fitch verification](#forty-fifth-campaign-sparse-event-exact-fitch-verification).
+Latest implementation: [bulk reference-gap leaf projection](#forty-sixth-campaign-bulk-reference-gap-leaf-projection).
+Latest completed: [bulk reference-gap leaf projection](#forty-sixth-campaign-bulk-reference-gap-leaf-projection).
+
+## Forty-sixth campaign: bulk reference-gap leaf projection
+
+Status: implementation, all profiles, first evaluation and final reviews complete.
+Frozen application implementation/tests/tools `aaed02c`, companion
+optional MIR `31ee60d` and C `5564609`. Independent non-author native, adapter,
+test and paired-tool/checker source reviews pass. The umbrella goal remains
+ACTIVE; the shared ledger records this run4 clean-drained count checkpoint.
+
+Opt-in `fitch_genome_access::stream_bulk`, CLI `--fitch-genome-access
+stream-bulk`, combines bulk source-leaf tile projection with the SAME sparse-event
+candidate verification from C45. Point and two-pass remain defaults, old enum
+values remain unchanged, and both emission strategies support bulk. One private
+width-byte mask template uses the ORIGINAL reference sequence, not the actual
+UA genome. Each tile copies it into existing leaf rows, then consumes ordered
+sparse entries using exact tile-bounded lookup in active-site coordinates.
+Noncontiguous positions, inherited nonreference-UA states and reversions retain
+their original-reference-relative meaning; unmapped entries are not skipped.
+Cursor resets/EOF, DP/ties, site discovery, canonical output and full semantic,
+payload, weight, leaf, actual-UA and raw extra-site checks remain intact.
+
+The effective template width is `min(requested width, active sites)`; it does
+not allocate for zero active sites or leaves. Its payload and allocation headers
+use the existing private query/output budget. Journal generation releases DP,
+cursor and template scratch BEFORE final graph allocation; two-pass retains
+them through its second emit pass, then releases them before finalization.
+Verification releases its scratch on return. Outputs retain no template or
+source views. There is no full node-by-site cache, source-owned scratch, new
+quota, fallback, working-score rewrite or generic projection framework.
+
+Trailing source-role metrics distinguish completed physical fills from confirmed
+logical work. `reference_fill_cells` and `reference_fill_bytes` advance after
+template-copy spans; `cells` advances only over confirmed reference gaps and
+validated patches. `sparse_overrides` counts those patches once, while
+`reference_template_bytes` reports payload, not the full budget charge. A
+successful bulk pass has L*S logical/fill cells and fill bytes, with one byte
+per mask and one override per source-leaf sparse entry. These synthesized fills
+are not copied-user payload or measurements of all hardware memory traffic.
+Old-policy fill/override/template fields and all candidate-role new fields are
+unused zero. Source `tile_projection_ns` observes the coarse helper per tile
+for stream, events AND bulk, including failed work. It is NESTED within
+assignment count/emit or verification policy time, not an additive component;
+point/candidate zero means unused, not zero work. No per-cell clocks were added.
+
+Independent dense/full-reference controls cover four policies × two emissions,
+actual UA, non-A original reference, inheritance/reversions, sparse coordinate
+gaps, rich/shared/collision/reordered/unary/nonbinary inputs, tile boundaries,
+zero sites/leaves, exact whole-query/verification quotas and one-byte-short
+failures. Source/candidate payload and owner histories, cursor work, once-only
+aggregation, allocation/template cleanup and real generation-failure prefixes
+are checked. One explicitly defensive test corrupts a frozen source AFTER
+valid initialization: four physically filled cells exceed the two confirmed
+logical cells before an unmapped sparse entry rejects. This tests diagnostics,
+not accepted-input science or equivalence with old policies on invalid input.
+Existing two-round resident feedback and real CLI integration extend to sixteen
+events/bulk × emission × backing × P1/P4 configurations, preserving all three
+forwarding seams, publication/replay rules and quota cleanup. No verbs, response
+schema or retained direct working-score algorithm changed.
+
+Initial [nine checks](results/campaign46-native-attempt1.log) pass in 4.42s:
+seven native tests (six Fitch plus resident feedback), the real instrumented
+CLI workflow and the 20-group synthetic host checker.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 102/102, 133.21s | [Tests](results/campaign46-release-attempt1.log) |
+| Focused strict Debug | 19/19, 23.25s | [Tests](results/campaign46-debug-attempt1.log) |
+| Focused Debug ASan | 19/19, 50.81s | [Tests](results/campaign46-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 19/19, 33.64s | [Tests](results/campaign46-ubsan-attempt1.log) |
+| Focused Debug TSan | 19/19, 118.69s | [Tests](results/campaign46-tsan-attempt1.log) |
+
+Focused scope is eighteen native tests (six Fitch, ordinary merge, eleven
+resident) plus ONE Python CLI driving real instrumented operations. Every
+application profile passes the first epoch without source/test corrections.
+
+The isolated one-job, warm, configuration-excluded private Fitch rebuild is
+5.089298590s / 99,304KiB max-child RSS: ONE Fitch translation unit plus archive
+ONLY, not a consumer link, clean build or aggregate-RSS measurement. The probe
+was removed after exit; exact restored source SHA256 is
+`e228c9c497fec0108f5ff449d97cb8175b74cec3f8d23f410ea0e88c713cccfa`.
+See [actions](results/campaign46-private-fitch-build.log) and
+[metrics](results/campaign46-private-fitch-build.metrics.tsv).
+
+### Paired bulk-leaf evaluation
+
+The existing paired native/host/checker trio adds explicit `--comparison
+bulk-leaves`; historical emission and candidate-events schemas/recipes remain
+unchanged. The new 72-column mode pairs four journal/events with four
+journal/bulk jobs per real10k child, chain/CDRA × P1/P4, using fresh controllers
+and full live output/source comparisons. It reports both source-role
+projection observations, extra template allocation/peaks and unchanged
+scientific/cursor work without requiring equal resources or a timing win.
+Source/proof/eight outputs/two controller LIMITs sum to 1,344MiB under 2GiB;
+these reservations are not allocated memory or RSS. The bounded recipe adds
+no SPR, sampling, historical replay, warmups or PB/state exports. No C46 paired
+performance gate was imposed. The first finite acquisition passes without a
+retry; all native jobs are drained. Independent final actual-packet and
+documentation reviews pass; this handoff records clean-drained closure.
+
+| Backing / workers | Events four-job batch | Bulk four-job batch |
+| --- | ---: | ---: |
+| Chain / 1 | 6.459055218s | 5.390766544s |
+| Chain / 4 | 1.906328160s | 1.597785493s |
+| CDRA / 1 | 6.834989906s | 5.488318058s |
+| CDRA / 4 | 1.914300892s | 1.599944915s |
+
+These ordered observations show about16–20% lower batch wall time (1.19–1.25×
+ratio), not a universal/cold-cache/statistical/allocator result. The same
+95,087,850 node/site DP cells per pass,71,385,600 logical source-leaf cells,
+361,853 source-leaf entries and479,901 candidate event comparisons remain.
+Bulk physically fills71,385,600 synthesized mask bytes and patches361,853
+entries per source pass; this is not fewer logical cells or copied-user data.
+All full live graphs, payloads, weights and genomes match, with full exact
+verification and unchanged source history. Assigned17,051 including UA32 versus
+source17,054 including UA35 is ancestral normalization, not SPR improvement.
+
+Representative chain/P1 job0 assignment is0.705842→0.565920s and verification
+0.899305→0.783246s. Nested source helper observations are0.179535→0.047659s
+and0.179840→0.049348s respectively; do NOT add them to enclosing phases.
+The16-byte template adds16B to each observed query workspace and32B to the
+observed private/owned peak including headers. Generation plus verification
+adds TWO allocations/job (chain128→130, CDRA129→131). Retained output current,
+tracked/user-copy bytes and cursor/genome work stay unchanged. The observed
+bulk helper is now a small fraction of total assignment/verification; this
+does not establish the next DP optimization or require further microvariants.
+
+Eight briefly retained outputs use68,342,520B chain or99,705,216B CDRA; whole
+experiment current is85,428,462B or124,631,520B. Owner-peak sums are not
+simultaneous RSS. LIMITs differ from phase admission using source CURRENT plus
+four output LIMITs/controller; CDRA32GiB retained virtual reservation is not
+allocated/resident memory. Observed overlap1/4 is job lifetime, not CPU or
+intratree parallelism. The [compact summary](results/campaign46-summary.json)
+binds sources/build/input and exact work/resource/timing fields; the
+[first acquisition log](results/campaign46-acquisition-attempt1.log) points to
+the external raw/manifest/four TSVs,32 rows with72 columns. Large controls share
+kernels; independent dense scientific proof remains tiny-test scope.
+
+Next recommended larch47: checked unsigned constant arithmetic (`+`, `-`, `*`,
+parentheses) in existing numeric command arguments, retaining separate syntax/
+semantic live refinement, typed workspace interpretation and existing verbs/
+response shapes; no MIR, variables or scripting framework. Exercise literal/
+direct controls and a finite useful workflow. Pair C15 multiple uniform builtin
+i32 parameters within unchanged aggregate local/AST/item/instruction budgets,
+exact ordered input spans and alias-safe retained execution. This pivots to
+practical consumer functionality after meaningful projection progress, rather
+than more tiny optimizer comparisons. Defaults remain unchanged. These are
+recommendations: concrete next plans follow current clean-drained closure.
 
 ## Forty-fifth campaign: sparse-event exact Fitch verification
 

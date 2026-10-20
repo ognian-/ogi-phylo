@@ -92,12 +92,34 @@ batch times are7.456→6.257s chain/P1 and2.188→1.834s/P4; CDRA7.701→6.365s
 and2.252→1.887s. These single ordered observations are not statistics or an
 allocator ranking. Independent final documentation review and coordinated closure
 pass; the umbrella stays ACTIVE and the ledger owns counting. See [the summary](results/campaign45-summary.json),
-[the current plan](PLAN.md#campaign45-sparse-event-exact-fitch-verification) and
+[the completed plan](PLAN.md#campaign45-sparse-event-exact-fitch-verification) and
 [the event policy](#sparse-event-candidate-verification).
 Companion C13 terminal-if/else work belongs to ckit-c/MIR, not the larch3 command
-language or its dependencies. Next recommended C14 accepts one explicit i32
-input; C46 tests bulk reference-gap source-leaf projection with phase timings,
-not a proven leaf-projection bottleneck or timing requirement.
+language or its dependencies.
+
+Campaign46 implements optional bulk reference-gap source-leaf projection at
+source `aaed02c`. All102 Release tests and19 focused checks in each Debug/ASan/
+UBSan/TSan profile pass. The first four-child paired packet passes with exact
+full outputs: four-job events→bulk batches take6.459→5.391s chain/P1 and
+1.906→1.598s/P4; CDRA6.835→5.488s and1.914→1.600s. These single ordered
+observations show~16–20% lower batch walls here, not a statistical guarantee or
+allocator ranking. Full science, DP/cursor/event work, user-copy counts and
+retained output-current charges remain unchanged. See
+[the compact summary](results/campaign46-summary.json),
+[the current plan](PLAN.md#campaign46-bulk-reference-gap-leaf-projection) and
+[the bulk policy](#bulk-reference-gap-leaf-projection).
+Independent actual-packet/final documentation reviews pass; Campaign46 is
+complete and the shared ledger records clean-drained closure. The umbrella is ACTIVE.
+Companion C14's one explicit i32 input belongs to ckit-c/MIR, not larch3's
+language or dependencies.
+
+Next recommended Campaign47 adds checked u64 constant `+`, `-`, `*` and grouping
+in numeric command arguments through the existing typed interpreter: the same
+two refinement rules, eighteen verbs and sixteen-word facts, with no MIR.
+Finite literal/direct workflow controls should establish correctness. This is
+not another automatic Fitch microvariant campaign or a default-policy change.
+Companion C15 would add uniform multiple builtin-i32 parameters under unchanged
+budgets, separately from larch3's language.
 
 ## Larch3 resident workspace
 
@@ -455,7 +477,8 @@ names after drop/reuse; submit explicitly again for a new attempt.
 
 ### Assigned-tree genome access policy
 
-The resident executable accepts `--fitch-genome-access point|stream|stream-events`;
+The resident executable accepts
+`--fitch-genome-access point|stream|stream-events|stream-bulk`;
 `point` is the default. For example:
 
 ```sh
@@ -463,8 +486,8 @@ build/larch3 --workers 4 --fitch-genome-access stream
 ```
 
 The same choice is the trailing `workspace_options::genome_access` field,
-using `fitch_genome_access::{point,stream,stream_events}`. It propagates through all three
-assigned-tree entry points: resident `fitch`, one-shot `spr` publication, and
+using `fitch_genome_access::{point,stream,stream_events,stream_bulk}`. It propagates
+through all three assigned-tree entry points: resident `fitch`, one-shot `spr` publication, and
 the retained search created by `begin` (including its later assignments).
 The CLI rejects unknown or missing values before opening a script; these
 workspace entry points reject invalid enum values before allocation or retiring
@@ -479,7 +502,7 @@ facts, response fields, publication boundaries and replay behavior are unchanged
 The existing native metrics embedded in resident reports carry the new counters;
 the command response is not expanded into a metric ledger.
 
-Both stream modes use private sparse-genome cursors and lookahead, traversing
+All stream modes use private sparse-genome cursors and lookahead, traversing
 ascending sites across tile boundaries. Assignment has O(L) source-leaf cursor payload,
 reset separately for the default count and emit passes; journal emission uses
 only one assignment pass. Verification adds O(N) candidate
@@ -493,7 +516,7 @@ outputs own their genomes independently and do not retain cursor/source views.
 
 Streaming does not weaken verification: full `validate_semantics`, the frozen
 actual-UA boundary, canonical tie/endpoint policy, provenance, payload/weight
-bits, every leaf genome and extra sparse-site rejection remain checked. All three
+bits, every leaf genome and extra sparse-site rejection remain checked. All four
 policies must produce the same assigned science; performance improvement is
 not required. Point retains the historical projection behavior, but public
 metric/job records grow to hold new observations even in point mode—this is
@@ -564,13 +587,79 @@ improvement is promised. Point and two-pass defaults, retained direct scores,
 all three forwarding seams, eighteen verbs, two refinement rules and command
 response schemas remain unchanged.
 
-CLI coverage includes eight real `stream-events` configurations: two emissions,
+C45 CLI coverage includes eight real `stream-events` configurations: two emissions,
 chain/CDRA and P1/P4. A tiny independently encoded native fixture drives actual
 Fitch and retained-run assignment plus two explicit sample/SPR/merge/drop rounds,
 checking scalar science, lifecycle and quota cleanup. Independent dense/full
 canonical proof belongs to the separate native tests, not those CLI assertions
 or the large performance workload. C45 profiles/evaluation and independent
 packet/final documentation reviews and coordinated closure pass.
+
+### Bulk reference-gap leaf projection
+
+`--fitch-genome-access stream-bulk` selects native `stream_bulk`: bulk source-leaf
+tile projection plus the SAME sparse-event candidate comparison described above.
+Point and two-pass remain defaults; both emission strategies work with bulk:
+
+```sh
+build/larch3 --workers 4 --fitch-genome-access stream-bulk --fitch-emission journal
+```
+
+One private byte-per-position mask template uses the effective tile width
+`min(requested width, active sites)`. Each tile initializes it from the ORIGINAL
+reference sequence, copies it into existing leaf tile rows, then patches sparse
+nonreference entries in order. Tile-bounded exact lookup in active coordinates
+handles noncontiguous positions; entries are not silently skipped. The template
+is not a UA-genome template: inherited nonreference-UA states and reversions
+remain original-reference-relative. Source projection resets every pass, with
+the same successful cursor/EOF/genome work, deterministic DP, active sites,
+tie policy, canonical outputs and full semantic/event verification.
+
+The extra template allocation and its headers are charged to the existing
+private query/output budget; `reference_template_bytes` reports payload, not
+the complete charge. No template allocates for zero active sites or leaves.
+There is no full node-by-site cache, new quota, source-owned scratch or automatic
+fallback. In journal generation, DP/cursor/template scratch releases BEFORE
+final graph allocation; two-pass generation retains it through its second emit
+pass, then releases it before ordinary finalization. Verification releases its
+own scratch on return. Outputs never retain template/source views. Retained
+direct working-tree scoring is unchanged and does not use this template.
+
+New source-role projection metrics distinguish completed fills from confirmed
+logical work. `reference_fill_cells` and `reference_fill_bytes` advance AFTER a
+completed template-copy span; each mask occupies one byte. `cells` advances only
+for confirmed reference gaps and validated sparse patches, so an invalid-source
+diagnostic can report more filled cells than confirmed cells. `sparse_overrides`
+counts validated patches once. On successful bulk passes, logical/fill cells
+and fill bytes equal L*S, while overrides equal source-leaf sparse entries per
+pass. Point/candidate and non-bulk fill/override/template counters are unused0.
+These are synthesized reference fills, not copied-user payload or measurements
+of all physical memory traffic. Defensive tests corrupting a frozen source
+exercise failure diagnostics, not accepted scientific input.
+
+`tile_projection_ns` is coarse source-helper time per tile for stream, events
+AND bulk, including attempted failed work. It is nested inside assignment
+count/emit or verification policy time, NOT an additive wall-time component;
+cursor setup and other work outside that helper are not included. Point and
+candidate roles leave this timer unused0, not zero-work guarantees. New metric
+fields grow public records; there are no per-cell clocks. Dense sparse streams
+or width1 can trade template-copy/search overhead against scalar work; that is
+a separate hypothesis, not a behavior established by the real10k packet.
+
+The first packet's width16 adds16 bytes of observed template/workspace payload
+per query and32 bytes of observed peak charge including headers. Each job makes
+TWO additional allocations, one for generation and one for verification, with
+no retained output-current or user-copy change. The measured batch reductions
+above do not eliminate the same full DP, cursor traversal or candidate events;
+nested helper timings must still not be added to their enclosing phases.
+
+The real CLI workflow now covers sixteen events/bulk × emission × chain/CDRA ×
+P1/P4 configurations, retaining literal tiny-science, two-round source-drop,
+retained-assignment and final quota-cleanup checks. Independent dense/full
+canonical proof remains native-test scope. Eighteen verbs, two refiners,
+responses, publication/replay rules and all three forwarding seams are unchanged.
+C46 full profiles, first paired evaluation and independent packet/final
+documentation reviews pass; the shared ledger records clean closure.
 
 ### Assigned-tree emission policy
 
@@ -608,8 +697,8 @@ can make the witnessed bound large enough to exhaust the private budget before
 the optimum is known. A smaller cap can reduce that reservation but fails if
 the optimum needs more records. Cap0 is valid and succeeds when the optimum has
 zero transitions, even if the source bound is positive. Failed resident batches
-still publish none. DP/cursor scratch is released before output acquisition;
-journal/count scratch is released after scatter, before ordinary finalization.
+still publish none. Journal DP/cursor/template scratch is released before output
+acquisition; journal/count scratch is released after scatter, before ordinary finalization.
 Outputs retain no journal or borrowed source views.
 
 Full exact verification is unchanged, including semantic, frozen actual-UA,
