@@ -1,0 +1,5 @@
+verified real10k-chain-poolP1 batch=0.143098159s paired=0.423273462s
+verified real10k-chain-poolP4 batch=0.041269844s paired=0.323274289s
+verified real10k-cdra-poolP1 batch=0.145245919s paired=0.425599595s
+verified real10k-cdra-poolP4 batch=0.041977686s paired=0.325257573s
+complete: /home/ogi-agent/github/ogi-phylo-results/campaign49-sample-batch-path-constants-attempt1.tsv

@@ -1,0 +1,151 @@
+{
+  "schema": "ogi-phylo-campaign49-summary-v1",
+  "campaign": 49,
+  "title": "Typed path aliases in one checked load-and-sample submission",
+  "status": {"evaluation": "PASS", "independent_packet_review": "PASS", "independent_summary_review": "PASS", "final_documentation_review": "PASS", "closure": "COMPLETE", "umbrella_completed": 7, "umbrella_target": 10, "ordinal": 7},
+  "epoch": {
+    "attempt": 1, "children": 4, "successful_children": 4, "timeouts": 0,
+    "started_utc": "2026-10-20T22:59:34.614488+00:00",
+    "completed_utc": "2026-10-20T22:59:36.859900+00:00",
+    "manifest": "/home/ogi-agent/github/ogi-phylo-results/campaign49-sample-batch-path-constants-attempt1.tsv.manifest.json",
+    "manifest_bytes": 104829, "manifest_sha256": "45207c89650c11787ef7005652a81a133632ab7e9186754b27432dfe179d3b63",
+    "aggregate_tsv": {"path": "/home/ogi-agent/github/ogi-phylo-results/campaign49-sample-batch-path-constants-attempt1.tsv", "bytes": 1840, "sha256": "aa8a9eb010fccbb1fa9f217d12812093291867a693739740e9dacb285f2d2c9e", "rows": 4, "columns": 31},
+    "raw": {"path": "/home/ogi-agent/github/ogi-phylo-results/campaign49-sample-batch-path-constants-attempt1.tsv.runs.jsonl.gz", "bytes": 3859, "sha256": "dad30294f1bb4a23c3501b3e5e41b2b63422f73949737011e219326ea14755d6", "records": 4},
+    "artifacts": {"directory": "/home/ogi-agent/github/ogi-phylo-results/campaign49-sample-batch-path-constants-attempt1", "tsvs": 8, "bytes": 16751, "job_rows": 16, "lifecycle_rows": 20, "identities_sha256": "53d206329547f561601d3d21b04017dbf933f3f33a13987d04110f6c388bf851"},
+    "digest_encoding": "SHA256 of UTF-8 json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True); artifact identity list sorted by absolute path; source-map digest hashes its complete source_sha256 map. Full maps/build metadata/artifact identities remain in the external manifest."
+  },
+  "source_freeze": {
+    "ogi_phylo": {"commit": "39b548ed99a3394e8d26a3c1bd2f1e177d719456", "source_files": 270, "source_map_sha256": "242d37c2f5346ca0d15ee5fed8c84b84f00c92ea8d82ffd72a7e6c17a4b77ace"},
+    "ckit": {"commit": "3ff924cd9c8e2336edf3adddac9460ec0f9ee829", "source_files": 7, "source_map_sha256": "c1793adf97779af3504ae4fe029d8f7d52d9bade2855572495f8bea109e70e30"},
+    "libogi": {"commit": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e", "source_files": 416, "source_map_sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"},
+    "companion_ckit_c": {"checkpoint_reported_by_root": "9ca5be1", "scope": "Separate C17 implementation/verification; not linked into this native acquisition."},
+    "worktrees": "Source-frozen code commits, NOT clean acquisition worktrees: app/ckit manifests record PLAN/README/RESULTS edits and untracked result logs; libogi is clean. Final scoped clean-drained closure is COMPLETE; acquisition worktree metadata is unchanged."
+  },
+  "build": {
+    "type": "Release", "flags": "-O3 -DNDEBUG",
+    "compiler": "/home/ogi-agent/install/gcc-trunk/bin/g++-trunk",
+    "compiler_version": "g++-trunk (GCC) 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "81c41200ea570e266f53c84b5614c70e5679c78cc8748749c1a89626d193c178",
+    "compile_commands_sha256": "5f65e0f9e904999d164bffd050296b260797d72038bea41236edbf3706a26862",
+    "workload": {"path": "/home/ogi-agent/github/ogi-phylo/build-campaign44/ogi_phylo_larch3_sample_batch", "bytes": 1501752, "sha256": "dfc0a17d6ab57bcf0bb1f241b5032676db13d9351cebb4fbb83baca245df6ac2"},
+    "runner": {"path": "/home/ogi-agent/github/ogi-phylo/build-campaign44/ogi_phylo_measure", "bytes": 15768, "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"}
+  },
+  "input": {
+    "path": "/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb",
+    "bytes": 956827, "sha256": "6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8",
+    "nodes": 13299, "edges": 13298, "mutations": 17054, "alleles": 17054, "leaves": 9984, "reference_bytes": 29903,
+    "source_is_tree": true, "choice_groups": 0, "distinct_source_handles": 1
+  },
+  "recipe": {
+    "native_schema": "ogi-phylo-larch3-sample-batch-path-constants-v1",
+    "measurement_schema": "ogi-phylo-larch3-sample-batch-path-constants-measurement-v1",
+    "numeric_arguments": "path-constants",
+    "actual_source": "const data=\"/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb\"; const input=data; const seed=2000-21; const start=3*4; const count=2+2; load(source,input); sample_batch(out,source,seed,start,count);",
+    "source_bytes": 226, "source_sha256": "a726e688447626c243704114adb593e8bb9cf87d57ea220493be5398eac90651",
+    "path_binding": "Actual generated/owned source includes the quoted frozen input path and earlier-only input alias; host requires exact whole-source bytes, native checks quoting/buffer bounds. No host evaluator or exported script.",
+    "resident_submissions_per_child": 1, "resident_loads_per_child": 1, "initial_serial_samples": 0,
+    "batch_calls_per_child": 1, "source_preparations_per_child": 1, "seed": 1979, "logical_ids": [12, 13, 14, 15], "count": 4,
+    "native_asserted_workspace_commands": 2, "native_strict_response": "One loaded-source line followed by exactly one sampling summary and four jobs; declarations add no response/committed command.",
+    "independent_outputs_per_child": 4, "direct_reference_imports_per_child": 1, "reference_import_before_dispatch": true, "pre_sampling_resident_stamp": false,
+    "direct_sampler_preparations_per_child": 1, "direct_samples_per_child": 4, "maximum_live_direct_outputs": 1,
+    "consumed_replays_per_child": 1, "dropped_sources_per_child": 1,
+    "lifecycle": ["before-submission", "after-submission", "replay", "dropped-source", "cleared"],
+    "new_pb_exports": 0, "new_state_exports": 0, "new_script_exports": 0, "CLI_check_children": 0, "warmups": 0, "preparation_children": 0, "history_walks": 0, "SPR": 0, "Fitch": 0, "runs_20B": 0
+  },
+  "frontend_common_to_all_four_children": {
+    "after_refine": {"source_bytes": 226, "regions": 7, "rule_runs": 20, "live_bytes": 8041540, "peak_bytes": 8041540, "reused_regions": 0, "invalidated_regions": 0},
+    "after_replay": {"source_bytes": 226, "regions": 7, "rule_runs": 20, "live_bytes": 8041540, "peak_bytes": 8041540, "reused_regions": 0, "invalidated_regions": 0},
+    "external_frontend_implementation_budget_peak_bytes": 192,
+    "scope": "Fourteen actual metrics per child; counters/storage equal through combined dispatch and consumed replay. Rule_runs=20 is observed, not a predicted callback gate or isolated path-prefix cost. Ckit graph live/peak and external implementation-budget peak are distinct, neither total parser/process RSS."
+  },
+  "science_common_to_all_sixteen_jobs": {
+    "status": "succeeded", "nodes": 13299, "edges": 13298, "mutations": 17054, "alleles": 17054, "clades": 13298,
+    "choice_groups": 0, "rng_draws": 0, "source_edges_examined": 13298,
+    "selection_signature": "18292765387683707212",
+    "signature_encoding": "Exact unsigned-64 decimal string; never converted through a JavaScript floating-point number.",
+    "workspace_bytes": 600632, "payload_copied_bytes": 4129987,
+    "validation_nodes": 13299, "validation_edges": 13298, "validation_clades": 13298, "validation_leaves": 9984,
+    "source_handle_after_dispatch": "0:1", "output_handles_per_child": ["1:1", "2:1", "3:1", "4:1"],
+    "limits": "One no-choice tree produces four independently owned copies, NOT four distinct topologies or DAG enrichment. Large controls share sampler/verification kernels; independent diverse scientific/provenance oracle is tiny-test scope."
+  },
+  "bounds": {
+    "timeout_seconds_per_child": 300, "address_space_bytes_per_child": 274877906944,
+    "resident_aggregate_bytes": 2147483648, "main_bytes": 536870912, "controller_bytes": 33554432, "each_output_bytes": 134217728,
+    "outer_transient_reservation_bytes": 1107296256, "retained_reservation_bytes": 1073741824,
+    "separate_frontend_bytes": 16777216, "separate_reference_bytes": 134217728, "separate_direct_prepare_bytes": 33554432, "separate_one_direct_output_bytes": 134217728,
+    "before_submission": {"objects": 0, "loads": 0, "owned_bytes": 0, "main_limit_reservation_bytes": 536870912},
+    "after_clear": {"objects": 0, "owned_bytes": 0, "private_reserved_bytes": 0, "main_limit_reservation_bytes": 536870912},
+    "controller_current_after_join_bytes": 0
+  },
+  "observations": [
+    {
+      "storage": "chain", "workers_requested": 1, "prepared_workers_used": 1,
+      "source_prepare_ns": 5633957, "batch_prepare_ns": 121314, "batch_ns": 143098159, "sample_total_ns": 148984732,
+      "resident_submission_prepare_seconds": 0.003206972, "resident_submission_dispatch_seconds": 0.171597664, "resident_submission_replay_seconds": 0.000002305,
+      "resident_drop_source_seconds": 0.000762737, "resident_command_attribution_seconds": 0.175569678,
+      "direct_controls_seconds": 0.174758959, "proof_tsv_seconds": 0.067994612, "cleanup_seconds": 0.004292585,
+      "paired_native_seconds": 0.422838420, "process_wall_seconds": 0.423273462, "peak_rss_kib": 56684,
+      "workspace_live_before_source_drop_bytes": 40419199, "workspace_live_after_source_drop_bytes": 31871980, "workspace_owner_peak_upper_bound_bytes": 44794900,
+      "native_phase_admission_bytes": 545806080, "controller_peak_bytes": 370669,
+      "cumulative_graph_allocations": 542, "cumulative_graph_tracked_copy_bytes": 17071660,
+      "each_output_current_bytes": 7963675, "each_output_peak_bytes": 8888539, "retained_output_virtual_bytes": 0
+    },
+    {
+      "storage": "chain", "workers_requested": 4, "prepared_workers_used": 4,
+      "source_prepare_ns": 5440287, "batch_prepare_ns": 189479, "batch_ns": 41269844, "sample_total_ns": 47045229,
+      "resident_submission_prepare_seconds": 0.002653689, "resident_submission_dispatch_seconds": 0.070045642, "resident_submission_replay_seconds": 0.000001886,
+      "resident_drop_source_seconds": 0.000931543, "resident_command_attribution_seconds": 0.073632760,
+      "direct_controls_seconds": 0.176726600, "proof_tsv_seconds": 0.066341959, "cleanup_seconds": 0.005583951,
+      "paired_native_seconds": 0.322767241, "process_wall_seconds": 0.323274289, "peak_rss_kib": 59684,
+      "workspace_live_before_source_drop_bytes": 40419199, "workspace_live_after_source_drop_bytes": 31871980, "workspace_owner_peak_upper_bound_bytes": 45581332,
+      "native_phase_admission_bytes": 546592512, "controller_peak_bytes": 1157101,
+      "cumulative_graph_allocations": 546, "cumulative_graph_tracked_copy_bytes": 17075500,
+      "each_output_current_bytes": 7963675, "each_output_peak_bytes": 8888539, "retained_output_virtual_bytes": 0
+    },
+    {
+      "storage": "cdra", "workers_requested": 1, "prepared_workers_used": 1,
+      "source_prepare_ns": 6489582, "batch_prepare_ns": 116845, "batch_ns": 145245919, "sample_total_ns": 152011514,
+      "resident_submission_prepare_seconds": 0.002359169, "resident_submission_dispatch_seconds": 0.175003685, "resident_submission_replay_seconds": 0.000002374,
+      "resident_drop_source_seconds": 0.000764553, "resident_command_attribution_seconds": 0.178129781,
+      "direct_controls_seconds": 0.177123226, "proof_tsv_seconds": 0.065845597, "cleanup_seconds": 0.003696210,
+      "paired_native_seconds": 0.425035208, "process_wall_seconds": 0.425599595, "peak_rss_kib": 58988,
+      "workspace_live_before_source_drop_bytes": 58644744, "workspace_live_after_source_drop_bytes": 46177344, "workspace_owner_peak_upper_bound_bytes": 63020445,
+      "native_phase_admission_bytes": 549726261, "controller_peak_bytes": 370669,
+      "cumulative_graph_allocations": 547, "cumulative_graph_tracked_copy_bytes": 17071660,
+      "each_output_current_bytes": 11540016, "each_output_peak_bytes": 12464880, "retained_output_virtual_bytes": 17179869184
+    },
+    {
+      "storage": "cdra", "workers_requested": 4, "prepared_workers_used": 4,
+      "source_prepare_ns": 5187462, "batch_prepare_ns": 190457, "batch_ns": 41977686, "sample_total_ns": 47479992,
+      "resident_submission_prepare_seconds": 0.002792115, "resident_submission_dispatch_seconds": 0.072255210, "resident_submission_replay_seconds": 0.000001885,
+      "resident_drop_source_seconds": 0.001029880, "resident_command_attribution_seconds": 0.076079090,
+      "direct_controls_seconds": 0.178680407, "proof_tsv_seconds": 0.063648946, "cleanup_seconds": 0.006074656,
+      "paired_native_seconds": 0.324743680, "process_wall_seconds": 0.325257573, "peak_rss_kib": 61020,
+      "workspace_live_before_source_drop_bytes": 58644744, "workspace_live_after_source_drop_bytes": 46177344, "workspace_owner_peak_upper_bound_bytes": 63806877,
+      "native_phase_admission_bytes": 550512693, "controller_peak_bytes": 1157101,
+      "cumulative_graph_allocations": 551, "cumulative_graph_tracked_copy_bytes": 17075500,
+      "each_output_current_bytes": 11540016, "each_output_peak_bytes": 12464880, "retained_output_virtual_bytes": 17179869184
+    }
+  ],
+  "proofs_all_four_children": {
+    "four_independent_outputs": "PASS", "exact_post_source_drop_direct_samples": "PASS", "exact_sample_work_report": "PASS",
+    "source_genomes_preserved": "PASS", "consumed_replay_no_effect": "PASS", "stale_source_handle": "PASS",
+    "unique_workspace_accounting": "PASS", "one_direct_output_at_a_time": "PASS", "zero_owned_after_cleanup": "PASS",
+    "source_scope": "Reference is imported BEFORE combined dispatch; actual resident full records/payload/weights/ordered genomes compare AFTER combined load+sampling and again through replay. This is NOT a pre-sampling live resident stamp or source-allocation-history proof.",
+    "output_scope": "After source helpers retire and actual source drops, one separately owned serial sample/verify at a time compares every output/full payload/genomes/work/private budget. Reviewed live native controls share kernels, not independent retained output decoding; no PB/state output was exported.",
+    "lifecycle_scope": "Actual object counts0/5/5/4/0, load counts0/1/1/1/1 and inspections0; initial source/output metadata absent. Strict loaded response and two committed commands are native assertions. Replay preserves exact rows/counters. Dropped source handle is stale while independent outputs survive; clear releases actual owners but retains main LIMIT reservation."
+  },
+  "measurement_limits": [
+    "Exactly four native children, one observation/configuration: no statistical, speed, allocator-replacement, biology or minimum-overlap gate.",
+    "workers_used describes prepared pool workers, NOT observed CPU/job overlap or within-query parallelism.",
+    "New aggregate has31 columns: combined resident_submission prepare/dispatch/replay, NO nonexistent isolated resident_load or resident_batch dispatch timing. Native sampling source/runtime/batch metrics remain actual suboperations.",
+    "Resident command attribution includes combined typed submission/replay PLUS direct workspace.drop_graph API, interleaved with proof/direct controls; not isolated product end-to-end latency.",
+    "Paired wall/max-child RSS include separate reference/direct samples, ckit graph/frontend, proofs/TSVs and cleanup. Workspace owner-peak sums exclude those separate proof/parser owners and are not simultaneous RSS.",
+    "Native phase admission uses source/main LIVE charges plus private LIMITS/runtime; outer resident admission uses main LIMIT/controller/four output LIMITS. Neither is actual allocation. CDRA virtual span is not committed memory/RSS.",
+    "Seven-owner parser counters are actual observations, not an isolated increment versus reacquired older modes; all three earlier contracts are preserved without extra official children.",
+    "Finite native workload invokes neither CLI --check nor its whole-file reader. Pure checking and real CLI file execution/full-output proofs remain separate tiny-test scope; no additional check child or script artifact was acquired.",
+    "Original raw records were flushed before validation; exclusive fresh paths preserve original failures/partial artifacts without automatic retry/redraw. This first epoch succeeded."
+  ],
+  "reproduce_frozen_recipe": "python3 -B tools/benchmark_larch3_sample_batch.py --numeric-arguments path-constants --workload build-campaign44/ogi_phylo_larch3_sample_batch --runner build-campaign44/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/NEW-campaign49.tsv --evidence-directory /home/ogi-agent/github/ogi-phylo-results/NEW-campaign49-evidence"
+}

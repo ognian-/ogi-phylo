@@ -1,0 +1,27 @@
+[0/2] Re-checking globbed directories...
+[1/27] Linking CXX executable ogi_phylo_larch3_science
+[2/27] Linking CXX executable ogi_phylo_larch3_lifecycle
+[3/27] Linking CXX executable ogi_phylo_larch3_graph_drop
+[4/27] Linking CXX executable ogi_phylo_larch3_workspace_inventory
+[5/27] Linking CXX executable ogi_phylo_larch3_save_reload
+[6/27] Linking CXX executable ogi_phylo_larch3_fitch_batch
+[7/27] Linking CXX executable ogi_phylo_larch3_named_merge
+[8/27] Linking CXX executable ogi_phylo_larch3_sample_batch
+[9/27] Linking CXX executable ogi_phylo_larch3_spr_batch
+[10/27] Linking CXX executable ogi_phylo_larch3_fitch_stream
+[11/27] Linking CXX executable test_larch3
+[12/27] Linking CXX executable test_larch3_constants
+[13/27] Linking CXX executable test_larch3_drop
+[14/27] Linking CXX executable test_larch3_feedback
+[15/27] Linking CXX executable test_larch3_fitch
+[16/27] Linking CXX executable test_larch3_lifecycle
+[17/27] Linking CXX executable test_larch3_merge
+[18/27] Linking CXX executable test_larch3_numeric
+[19/27] Linking CXX executable test_larch3_objects
+[20/27] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[21/27] Linking CXX executable test_larch3_paths
+[22/27] Linking CXX executable larch3
+[23/27] Linking CXX executable test_larch3_sample_batch
+[24/27] Linking CXX executable test_larch3_save
+[25/27] Linking CXX executable test_larch3_science
+[26/27] Linking CXX executable test_larch3_spr_batch

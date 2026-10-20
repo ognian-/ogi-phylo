@@ -141,10 +141,16 @@ There are no persistent interactive bindings or new compiler/MIR dependency.
 Companion C16's checked signed `/` and `%`, runtime guards and lazy evaluation
 remain separate C/MIR work. Release/production qualification remains deferred.
 
-Recommended next, NOT started: source-local quoted-path constants/aliases beside
-numeric constants, plus explicit side-effect-free whole-script checking. Retain
-the22-binding bound and source-derived facts, not a persistent environment, REPL
-state or core binding table. Concrete reviewed scope follows C48 closure.
+Campaign49 implements source-local typed path aliases and silent check-only file
+submissions at source `39b548e`, preserving the same22-binding/read24 bounds and
+two-rule frontend. All106 Release tests and sixteen focused checks in each
+Debug/ASan/UBSan/TSan profile pass, as do restored9/9 checks and independent
+profile/cost/source-restoration audits. The first four-child combined-recipe
+packet and independent packet/summary/final-documentation reviews pass.
+Campaign49 and scoped clean-drained closure are complete; the umbrella remains
+ACTIVE at7/10. See
+[the current plan](PLAN.md#campaign49-typed-path-aliases-and-pure-script-checking)
+and [typed constant recipes](#source-local-constants-and-file-submissions).
 
 ## Larch3 resident workspace
 
@@ -170,6 +176,7 @@ includes these workspace/scientific commands:
 
 ```text
 const NAME = EXPR;
+const NAME = "PATH";
 save(NAME, "PATH");
 sample(TREE, DAG, SEED, ID);
 sample_batch(PREFIX, DAG, SEED, START, COUNT);
@@ -189,7 +196,8 @@ objects();
 
 Newlines or semicolons terminate commands outside quotes and delimiters;
 an open quote or argument list requests continuation with `... ` on a terminal.
-Names are identifiers of at most 63 bytes. Paths use double quotes and support
+Names are identifiers of at most 63 bytes. Load/save accept a quoted path or
+bare earlier path-constant name. Quoted paths use double quotes and support
 `\\`, `\"`, `\n` and `\t` escapes, with at most 4,095 decoded bytes. Native
 plain/gzip file loading uses the existing importer; `load(..., "-")` and
 `save(..., "-")` are rejected because stdin/stdout belong to the interpreter.
@@ -243,8 +251,9 @@ checked; command facts never retain borrowed graph/projection pointers.
 ### Checked numeric command expressions
 
 Arithmetic is available in ALL existing numeric argument positions: seeds/IDs,
-counts, roots, waves/trials and clade-page bounds. Object-name and quoted-path
-arguments remain literal; numeric expressions can use earlier constants.
+counts, roots, waves/trials and clade-page bounds. Object names stay literal;
+numeric expressions can use earlier numeric constants, and load/save path
+positions additionally accept a bare earlier path-constant name.
 For example, after loading `main`:
 
 ```text
@@ -312,12 +321,17 @@ speedup claim or allocator ranking. See the linked compact packet summary.
 
 ### Source-local constants and file submissions
 
-`const NAME = EXPR;` defines an immutable u64 value visible only to later numeric
-expressions in the SAME submission. Names are case-sensitive identifiers of at
-most63 bytes, in a separate namespace from named graphs/runs. Every declaration,
-including unused ones, is validated. Duplicate definitions, self/forward/missing
-references, assignment and nonnumeric values reject; there is no shadowing or
-implicit workspace lookup. Existing checked arithmetic/domain rules still apply.
+`const NAME = EXPR;` defines an immutable u64 value; `const NAME = "PATH";`
+defines a quoted-path value. A sole bare identifier, such as `const input=data;`,
+infers either type from an earlier declaration. Grouping and arithmetic remain
+numeric-only: there is no concatenation, general string expression or coercion.
+Bindings are visible only later in the SAME submission. Names are case-sensitive
+identifiers of at most63 bytes, in a separate namespace from named graphs/runs.
+Both types share ONE22-declaration limit. Every declaration, including unused
+ones, is validated. Duplicate definitions, self/forward/missing references and
+assignment reject; there is no shadowing or implicit workspace lookup. Existing
+checked arithmetic/domain rules still apply. A path in numeric arithmetic or a
+numeric constant in a path position reports the actual identifier USE span.
 Declarations produce no output and do not increment `committed_commands`;
 declaration-only and empty submissions succeed with0 scientific effects.
 
@@ -328,11 +342,21 @@ constants. For example:
 const seed = 2000-(20+1);
 const start = 3*4;
 const count = 2+2;
-load(main, "/data/native.pb");
+const data = "/data/native.pb";
+const input = data;
+const output = "/data/new-sample.pb";
+load(main, input);
 sample_batch(trees, main, seed, start, count);
+save(trees_0, output);
 objects;
 quit;
 ```
+
+The existing path decoder remains authoritative: backslash/quote/`n`/`t`
+escapes, no empty/NUL/invalid escape and at most4095 decoded bytes. Bad literals
+report their whole quoted definition span, even when unused. Generic `"-"`
+constants are valid, but load rejects literal/aliased `-` at runtime; save rejects
+it during semantic refinement at its argument span. Literal paths remain valid.
 
 The default `--script-mode lines` and existing REPL/piped input are unchanged:
 constants do NOT survive separately executed lines/submissions, though multiple
@@ -357,6 +381,22 @@ failure retains the exact earlier committed command prefix; this is not a
 transactional rollback. A valid `quit` still stops dispatch. The public
 `run_stream` API retains its line-oriented behavior.
 
+To check a complete file without running any command:
+
+```sh
+build/larch3 --check --script-mode submission --script recipe.l3
+```
+
+`--check` takes no value and requires explicit file-submission mode and a
+nonempty/non-`-` script path. Misuse or duplicate flags reject before opening the
+script. It reuses the SAME bounded reader, counted EOF newline and refinement,
+then skips dispatch: success exits0 with empty stdout, no prompt and no
+application effects, even for `load`, `save`, `objects` or `quit`. Syntax,
+constants and numeric domains are checked throughout the file, including after
+`quit`. This is NOT a runtime dry-run: graph names/collisions, referenced files
+or protobuf contents, graph eligibility/SPR geometry and runtime budgets are
+not checked. Parser/resource/read errors still fail with0 committed commands.
+
 The same two rules and two sixteen-word facts per owner carry the bindings.
 Each semantic record observes its immediate predecessor's SEMANTIC fact as a
 completed-prefix certificate, then follows full-generation constant-owner links
@@ -366,12 +406,58 @@ The bound22 declarations is the existing24-read budget minus own syntax and
 immediate predecessor; repeated reads deduplicate across all expressions.
 Normal records forward the nearest constant, so binding lookup skips intervening
 commands; finding the immediate predecessor still scans bounded source order.
-One-name load/save path spans move to words3/4; no public binding API, binding
-table, injected context facts or extra rules/facts are added. Prefix closure is
+Const semantic tag15 distinguishes u64/path; numeric count5/value6 remain, while
+path records clear them and use spans3/4 plus the original literal's FULL
+slot32/generation32 owner7. Aliases flatten this anchor without replacing the
+previous-binding link14. Load/save normalize into the same3/4/7 path layout.
+Before older literal bytes are borrowed, a tracked semantic read observes their
+generation-qualified owner; that origin is another of the SAME22 earlier
+declarations, so deduplication stays within24 reads. Direct current literals
+depend on their own syntax, never their not-yet-produced semantic fact. Dispatch
+decodes the graph-owned anchor into the existing4096-byte local buffer before
+I/O; no decoded pointer survives in a workspace or binding. Whole-source
+replacement retires these anchors, unconsumed append retains valid closed
+prefixes, and consumed success/failure replay never resolves replacement paths
+or repeats I/O. No public binding API, binding table, injected context facts or
+extra rules/facts are added. Prefix closure is
 source-ordered and may add real blocked/retry/storage work, not predicted counts.
 The coarse carver skips separators/newlines when no owner has started, so public
 empty/separator-only input has zero raw owners. Defensive empty-record forwarding
 does not manufacture such owners.
+
+#### Campaign49 verification status
+
+At source `39b548e`, all106 Release tests pass143.74s; sixteen focused checks
+pass in each Debug/ASan/UBSan/TSan profile (14.84/28.89/20.91/75.31s).
+Restored checks pass9/9 in4.95s. Independent profile/build-cost/exact-source
+restoration audit passes. The command-TU probe takes2.486870716s/86,324KiB
+maximum-child RSS (one TU+archive ONLY); the CLI takes0.544820695s/75,532KiB
+(one TU+link). Both use one admitted job, drained/warm conditions and exclude
+configuration—not clean-project or runtime parsing costs.
+
+The existing sampling trio's new `path-constants` mode owns one actual source
+containing path/numeric declarations, `load(source,input)` and `sample_batch`.
+It commits TWO commands together, unlike the old literal/expression/numeric-
+constant modes' separately loaded source and one-command batch. Its new
+31-column aggregate schema labels combined submission prepare/dispatch/replay
+phases and omits nonexistent isolated resident-load time; old three modes and
+job/lifecycle schemas remain unchanged. The new driver's controls pre-import a
+separate reference before dispatch, compare the full resident source after
+dispatch/replay, and preserve direct/output/drop/cleanup proofs.
+
+The first four-native-child packet passes. All four configurations observe226
+source bytes, seven regions, twenty rule callbacks and8,041,540 parser graph
+live=peak bytes, with reused=invalidated0. All seven fields remain unchanged on
+consumed replay. This is graph-owned arena footprint, not incremental path/
+lookup cost, process RSS or this mode's separate192-byte wrapper-budget peak.
+Native four-output batch times are143.098/41.270ms for chain P1/P4 and
+145.246/41.978ms for CDRA P1/P4. Combined load+sample dispatch takes
+171.598/70.046ms and175.004/72.255ms respectively. These single observations
+are not isolated load timing, a paired literal comparison, a parsing speedup,
+observed worker overlap or an allocator ranking. Tiny actual CLI file/check
+tests are separate from this native full-source API workload; check mode is not
+an acquired child. Independent packet/summary/final-documentation reviews pass;
+Campaign49 and scoped clean-drained closure are complete at7/10.
 
 #### Campaign48 verification status
 

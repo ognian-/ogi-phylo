@@ -1,0 +1,165 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 24
+    Start 24: test_larch3
+
+24: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3
+24: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+24: Test timeout computed to be: 60
+24: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+1/9 Test #24: test_larch3 .........................   Passed    0.85 sec
+test 25
+    Start 25: test_larch3_constants
+
+25: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_constants
+25: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+25: Test timeout computed to be: 180
+25: constant command cascade/manual-values/names/24reads/lifetime/replay tests passed
+2/9 Test #25: test_larch3_constants ...............   Passed    0.17 sec
+test 27
+    Start 27: test_larch3_feedback
+
+27: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_feedback
+27: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+27: Test timeout computed to be: 180
+27: resident_feedback storage=chain workers=1 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+27: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+3/9 Test #27: test_larch3_feedback ................   Passed    2.10 sec
+test 31
+    Start 31: test_larch3_numeric
+
+31: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_numeric
+31: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+31: Test timeout computed to be: 180
+31: numeric command manual-values/diagnostics/bounds/pure-refinement/lifetime/replay tests passed
+4/9 Test #31: test_larch3_numeric .................   Passed    0.16 sec
+test 33
+    Start 33: test_larch3_paths
+
+33: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_paths
+33: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+33: Test timeout computed to be: 180
+33: path command types/aliases/24reads/escaped-files/ownership/replay tests passed
+5/9 Test #33: test_larch3_paths ...................   Passed    0.07 sec
+test 34
+    Start 34: test_larch3_sample_batch
+
+34: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_sample_batch
+34: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+34: Test timeout computed to be: 180
+34: resident_sample_batch backing=chain workers=1 small_peak=43704 large_peak=43792 discarded_native_success=1
+34: resident_sample_batch backing=chain workers=4 small_peak=43704 large_peak=43792 discarded_native_success=1
+34: resident_sample_batch backing=cdra workers=1 small_peak=607560 large_peak=607648 discarded_native_success=1
+34: resident_sample_batch backing=cdra workers=4 small_peak=607560 large_peak=607648 discarded_native_success=1
+6/9 Test #34: test_larch3_sample_batch ............   Passed    0.27 sec
+test 79
+    Start 79: test_larch3_sample_batch_campaign
+
+79: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_sample_batch_campaign.py"
+79: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+79: Test timeout computed to be: 1500
+79: .............Campaign41 failed: original sample-batch child failed: ['synthetic-only']: preserved synthetic failure
+79: Campaign41 failed: epoch exists; retain original attempts and choose fresh paths
+79: Campaign47 failed: original sample-batch child failed: ['synthetic-only']: preserved synthetic failure
+79: Campaign47 failed: epoch exists; retain original attempts and choose fresh paths
+79: Campaign48 failed: original sample-batch child failed: ['synthetic-only']: preserved synthetic failure
+79: Campaign48 failed: epoch exists; retain original attempts and choose fresh paths
+79: Campaign49 failed: original sample-batch child failed: ['synthetic-only']: preserved synthetic failure
+79: Campaign49 failed: epoch exists; retain original attempts and choose fresh paths
+79: ..............
+79: ----------------------------------------------------------------------
+79: Ran 27 tests in 0.159s
+79: 
+79: OK
+7/9 Test #79: test_larch3_sample_batch_campaign ...   Passed    0.29 sec
+test 82
+    Start 82: test_larch3_genome_access_cli
+
+82: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_genome_access_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+82: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+82: Test timeout computed to be: 180
+82: .......
+82: ----------------------------------------------------------------------
+82: Ran 7 tests in 0.433s
+82: 
+82: OK
+8/9 Test #82: test_larch3_genome_access_cli .......   Passed    0.51 sec
+test 83
+    Start 83: test_larch3_submission_cli
+
+83: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_submission_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+83: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+83: Test timeout computed to be: 180
+83: .............
+83: ----------------------------------------------------------------------
+83: Ran 13 tests in 0.441s
+83: 
+83: OK
+9/9 Test #83: test_larch3_submission_cli ..........   Passed    0.52 sec
+
+The following tests passed:
+	test_larch3
+	test_larch3_constants
+	test_larch3_feedback
+	test_larch3_numeric
+	test_larch3_paths
+	test_larch3_sample_batch
+	test_larch3_sample_batch_campaign
+	test_larch3_genome_access_cli
+	test_larch3_submission_cli
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =   4.95 sec

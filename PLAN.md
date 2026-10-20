@@ -15,32 +15,46 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign49 planned
+## Current campaign: coordinated Campaign49 complete
 
-Run7/10 planned; completed6. Planning baseline app `0163e24`, shared
+Run7/10 complete at app `39b548e`, MIR `3ff924c`, C `9ca5be1`; the shared ledger owns counting.
+All independent source/native/CLI/trio reviews pass. Initial9 checks pass4.78s;
+full Release106/106143.74s, focused16 in Debug14.84/ASan28.89/UBSan20.91/
+TSan75.31 pass. No native/source correction; one superseded quoted-constant
+negative was migrated to unsupported concatenation before execution, with
+positive new path coverage. Costs/restoration and first finite combined-source
+packet pass independent audits. Final summary/documentation reviews and scoped
+coordinated closure pass. Actual226B source/7owners/20callbacks and all7
+frontend metrics stay unchanged on replay;8,041,540B parser arena and192B
+wrapper peak are separate scopes. Four native children execute actual alias
+load+sample with2commits and0→5→5→4→0 owners; no CLIcheck child or prestamp claim.
+Recommend explicit setup-script→resident-stdin continuation in the SAME workspace,
+retiring source-local bindings but preserving graphs/results, paired with
+guarded fixed-i32 C shifts. Next concrete plans follow clean closure.
+Planning baseline app `0163e24`, shared
 `f9c3d7a`, C `2c594b5`, libogi `f0d0d5d`. C48's numeric constants/whole-file
 workflow and first packet pass all controls; actual four-owner prefix uses11
 callbacks without replay work, so do not optimize it speculatively. Make
 complete recipes reusable and safely checkable before large application work.
-Source/API/read-budget feasibility passes; review/commit plans before edits.
+Source/API/read-budget feasibility passed; plans were reviewed/committed before edits.
 
 ### Campaign49: typed path aliases and pure script checking
 
-- [ ] `const data="PATH"; const input=data;` adds quoted-path constants.
+- [x] `const data="PATH"; const input=data;` adds quoted-path constants.
       Sole bare-identifier aliases infer the earlier numeric OR path type;
       parentheses/arithmetic stay numeric-only. Load/save accept one quoted
       path or bare path-name. No concatenation/general string expressions,
       coercions/assignment/forward/self/shadow/persistent REPL bindings. All
       numeric/path declarations share existing22 cap, case-sensitive63-byte
       full names and separate workspace namespace; validate unused initializers.
-- [ ] SAME two rules/two16-word facts. Const name1/2 and previous environment14
+- [x] SAME two rules/two16-word facts. Const name1/2 and previous environment14
       remain; semantic tag15 is u64(0)/path(1). Numeric value6/count5=1 remain.
       Path span3/4 belongs to original literal owner7, packed FULL slot32+gen32;
       path count5/value6 clear. Aliases flatten original literal anchors, never
       retain decoded local pointers. Load/save normalized paths use3/4/7 with
       name1/2 intact; no change to other scientific layouts. Syntax identifies
       structural quoted/alias forms; separate semantics resolves/validates types.
-- [ ] Own syntax+immediate predecessor semantic certify the completed prefix;
+- [x] Own syntax+immediate predecessor semantic certify the completed prefix;
       unknown/duplicate/type checks use context.read, pending blocks. Before
       older origin bytes, read that generation-qualified constant semantic fact
       and validate source spans. Direct current literals use current bytes/own
@@ -49,7 +63,7 @@ Source/API/read-budget feasibility passes; review/commit plans before edits.
       lookup stopped at a newer alias. No table/new facts/core/caps/token prepass.
       Preserve whole-begin retirement/identical new effects/unconsumed append
       prefix reuse/consumed sticky replay; no public middle-edit promise.
-- [ ] Existing path decoder stays authoritative: backslash/quote/n/t escapes,
+- [x] Existing path decoder stays authoritative: backslash/quote/n/t escapes,
       no empty/NUL/invalid escape, decoded max4095B. Invalid literal diagnostics
       retain existing whole-quote span; type mismatch points at USE identifier.
       Numeric use of a path rejects, numeric alias in path position rejects.
@@ -57,7 +71,7 @@ Source/API/read-budget feasibility passes; review/commit plans before edits.
       in workspace.load, save alias/literal '-' fails during semantics (at its
       argument). Dispatch decodes source-owned anchor into existing4096B local
       buffer before I/O; no new public path/value API or shipped dependency.
-- [ ] Valueless CLI `--check` requires explicit --script-mode submission and
+- [x] Valueless CLI `--check` requires explicit --script-mode submission and
       nonempty/non-'-' --script PATH. Missing/bad/duplicate/misuse rejects before
       script open, independent flag order. Reuse SAME4096B file reader/counted
       missing-final-newline/global limits/refinement, then SKIP dispatch.
@@ -67,7 +81,7 @@ Source/API/read-budget feasibility passes; review/commit plans before edits.
       NOT a runtime dry-run: graph names/collisions, referenced files/protobufs,
       graph eligibility/SPR geometry and runtime budgets are not checked.
       Old lines/REPL/public run_stream remain unchanged.
-- [ ] Independent new native path tests preserve old constants/numeric suites:
+- [x] Independent new native path tests preserve old constants/numeric suites:
       mixed type aliases/escapes/4095vs4096/unused errors/case/names/unknown/self/
       forward/type-use spans/shared22vs23; oldest path after nonconstant help
       exercises all24 reads, separate newest-alias origin access dedups within
@@ -79,7 +93,7 @@ Source/API/read-budget feasibility passes; review/commit plans before edits.
       tests check missing referenced paths/objects succeed without commands or
       created outputs, valid/invalid suffix after quit, misuse-before-open,
       read/cap/EOF/no-final-newline parity, and alias file execution/full exports.
-- [ ] SAME sampling native/host/checker adds --numeric-arguments path-constants;
+- [x] SAME sampling native/host/checker adds --numeric-arguments path-constants;
       all old3 schemas/stdout/recipes stay exact. One bounded actual owned source:
       `const data="<escaped bound canonical PB path>"; const input=data; const seed=2000-21; const start=3*4; const count=2+2; load(source,input); sample_batch(out,source,seed,start,count);`
       Check generated length/escaping, bind host/native actual source to input
@@ -91,7 +105,7 @@ Source/API/read-budget feasibility passes; review/commit plans before edits.
       Full source equals pre-imported reference AFTER combined dispatch/replay,
       not a pre-sampling resident stamp. Full output/work/direct post-source-drop/
       stale-source/cleanup/budget proofs remain; old modes keep old proofs.
-- [ ] New explicit native/measurement schema has31 aggregate columns: omit
+- [x] New explicit native/measurement schema has31 aggregate columns: omit
       nonexistent isolated resident_load_seconds; rename prepare/dispatch/replay
       to resident_submission_* for combined source. Preserve old32-column modes,
       existing job/lifecycle TSV columns and14 actual frontend before/replay
@@ -102,7 +116,7 @@ Source/API/read-budget feasibility passes; review/commit plans before edits.
       warmups/history/20B/Fitch/SPR replay. NativeAPI combined execution and tiny
       actual CLI check/file-execution proofs remain explicitly separate; real
       source TREE0choices/RNG versus tiny independent diversity is unchanged.
-- [ ] Root max4 global jobs/no same-build overlap/drained isolated useful command
+- [x] Root max4 global jobs/no same-build overlap/drained isolated useful command
       and CLI TU costs/exact restoration. Five companion compiler profiles/CLI/
       costs, full app Release/relevant focused Debug/ASan/UBSan/TSan, independent
       source/test/trio/actual packet/summary/docs reviews, concrete next frontier,

@@ -5,8 +5,117 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [source-local numeric constant recipes](#forty-eighth-campaign-source-local-numeric-constant-recipes).
-Latest completed: [source-local numeric constant recipes](#forty-eighth-campaign-source-local-numeric-constant-recipes).
+Latest implementation: [typed path aliases and pure script checking](#forty-ninth-campaign-typed-path-aliases-and-pure-script-checking).
+Latest completed: [typed path aliases and pure script checking](#forty-ninth-campaign-typed-path-aliases-and-pure-script-checking).
+
+## Forty-ninth campaign: typed path aliases and pure script checking
+
+Implementation `39b548e`, shared `3ff924c`. Independent source, native/CLI test,
+sampling-trio, profile/cost/hash and actual-packet audits pass. Initial checks,
+all application profiles, exact restoration and the first combined acquisition
+pass, as do independent final packet/summary/documentation reviews. Campaign49
+and scoped clean-drained closure are complete. The umbrella remains ACTIVE at
+7/10 completed.
+
+`const data="PATH"; const input=data;` adds immutable source-local path values.
+A sole identifier alias infers its earlier numeric OR path type; arithmetic and
+grouping remain numeric-only. Load/save accept quoted paths or bare path aliases.
+Both types share the existing 22-declaration/24-read bounds, full case-sensitive
+names, unused-initializer validation and numeric/workspace namespace separation.
+The same two rules/two sixteen-word facts retain full slot/generation binding
+and original-literal owner links. Aliases flatten source anchors, not decoded
+pointers; older literal bytes require a tracked read of their generation-qualified
+semantic owner, deduplicated within the SAME 22 earlier declarations. Current
+literals depend on own syntax, never their unproduced semantic fact. Dispatch
+uses the existing bounded path decoder/local buffer. Escapes, 4095-byte decoded
+limit and use-span type errors stay explicit; no concatenation, coercion, binding
+table, persistent REPL state or new core environment is introduced.
+
+Valueless CLI `--check` requires explicit file-submission mode and a non-stdin
+script path. It reuses the bounded whole-file reader and refinement, including
+all bytes after `quit`, but SKIPS dispatch. Success has empty stdout and zero
+application effects. This checks syntax, constants and numeric domains, NOT
+runtime graph names/collisions, referenced files/protobufs, eligibility/SPR
+geometry or runtime budgets. In particular, load `"-"` remains a runtime-only
+rejection; the existing semantic save `"-"` rejection still applies. Tiny actual
+CLI tests establish check-only and file-execution behavior, not a large acquired
+CLI-check result. Default lines/REPL/public `run_stream` are unchanged.
+
+Independent controls exercise mixed aliases/types, exact read/origin bounds,
+escapes/decoded limits, source copy/append/replacement/lifetime, consumed replay,
+output prefixes, actual alias load/save with projected reload and four extra
+two-round path/literal/direct scientific/RNG workflows. Before native testing,
+the obsolete C48 quoted-initializer negative became an unsupported-concatenation
+negative with new positive path coverage. No C49 native-test or production-source
+correction was needed in these first epochs.
+
+The initial [nine checks](results/campaign49-native-attempt1.log) pass in 4.78s:
+six native tests, one host checker and two actual CLI workflows. Focused scope
+is fourteen resident native tests plus those two CLI workflows.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 106/106, 143.74s | [Tests](results/campaign49-release-attempt1.log) |
+| Focused strict Debug | 16/16, 14.84s | [Tests](results/campaign49-debug-attempt1.log) |
+| Focused Debug ASan | 16/16, 28.89s | [Tests](results/campaign49-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 16/16, 20.91s | [Tests](results/campaign49-ubsan-attempt1.log) |
+| Focused Debug TSan | 16/16, 75.31s | [Tests](results/campaign49-tsan-attempt1.log) |
+
+Isolated costs use one job, drained native work, warm build trees and excluded
+configuration time. Command scope is one TU plus archive ONLY:
+2.486870716s / 86,324KiB max-child RSS; CLI scope is one TU plus ONE executable
+link: 0.544820695s / 75,532KiB. The command source was restored AND rebuilt before
+the CLI probe; neither observation is a clean/cold build or aggregate RSS.
+See command [actions](results/campaign49-private-command-build.log)/[metrics](results/campaign49-private-command-build.metrics.tsv),
+CLI [actions](results/campaign49-private-cli-build.log)/[metrics](results/campaign49-private-cli-build.metrics.tsv)
+and [exact source hashes](results/campaign49-restored-source-hashes.log).
+The [restored nine checks](results/campaign49-restored-release.log) pass in 4.95s.
+
+### Combined path-recipe evaluation
+
+The SAME trio adds `--numeric-arguments path-constants`: one source defines the
+bound input path/alias and numeric parameters, then executes load and sample
+with TWO commits. Independent reference import precedes dispatch; full resident
+source comparison occurs AFTER combined dispatch/replay, not before sampling.
+The first lifecycle row is genuinely empty while reserving the main LIMIT;
+source/output ownership, direct post-drop science, replay and cleanup remain
+checked. The actual lifecycle has 0 → 5 → 5 → 4 → 0 owners (before dispatch,
+after, consumed replay, source drop, clear), with one load and two commits.
+The old three modes stay unchanged; job/lifecycle columns, budgets and
+C48's fourteen frontend observations remain controls. The new 31-column
+aggregate schema attributes combined `resident_submission_*` phases and omits a
+nonexistent isolated load timer. All four native real10k children pass full
+scientific/source/direct/drop/replay/cleanup checks in the
+[first acquisition](results/campaign49-acquisition-attempt1.log).
+
+| Backing / workers | Four-job batch | Combined dispatch | Whole process wall | Max-child RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Chain / 1 | 0.143098159s | 0.171597664s | 0.423273462s | 56,684 |
+| Chain / 4 | 0.041269844s | 0.070045642s | 0.323274289s | 59,684 |
+| CDRA / 1 | 0.145245919s | 0.175003685s | 0.425599595s | 58,988 |
+| CDRA / 4 | 0.041977686s | 0.072255210s | 0.325257573s | 61,020 |
+
+Every child observes 226 source bytes, seven regions, twenty rule callbacks,
+8,041,540B parser-graph live=peak storage, zero reuse and zero invalidation;
+all seven fields remain identical after consumed replay. This is not
+incremental constant/path cost, process RSS or the separate frontend wrapper
+implementation-budget peak of 192B. The new mode initializes one frontend;
+historical C48's two-wrapper 384B observation is unchanged. Combined dispatch
+includes load AND sampling; source proof is POST-dispatch against a separately
+PRE-imported reference, not a pre-sampling resident stamp. No isolated load,
+literal-paired parse win, CPU overlap or acquired CLI-check result is claimed.
+Tiny actual CLI check/file-execution proof remains separate from this native
+whole-source execution.
+
+Eight TSVs contain sixteen job/twenty lifecycle rows and 16,751B; compact
+packets total 1,840B and compressed raw records 3,859B. No exports, warmups,
+history, 20B or Fitch/SPR are added. Parser storage, external frontend budget,
+LIMIT/current/peaks, virtual reservation and RSS remain distinct. The real
+no-choice TREE and tiny independent DAG diversity retain their prior scope.
+The [compact summary](results/campaign49-summary.json) and independent final
+packet/summary/documentation reviews pass. Scoped clean-drained closure is
+complete at 7/10; acquisition manifests retain their original source-frozen,
+not-clean worktree metadata.
 
 ## Forty-eighth campaign: source-local numeric constant recipes
 

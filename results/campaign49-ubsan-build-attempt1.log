@@ -1,0 +1,81 @@
+[  0%] Built target ckit_core
+[ 92%] Built target ogi_phylo
+[ 92%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[100%] Linking CXX static library libogi_larch3.a
+[100%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3
+[100%] Built target test_larch3
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Linking CXX executable test_larch3_drop
+[100%] Built target test_larch3_drop
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_feedback.dir/tests/test_larch3_feedback.cpp.o
+[100%] Linking CXX executable test_larch3_feedback
+[100%] Built target test_larch3_feedback
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_fitch
+[100%] Built target test_larch3_fitch
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_lifecycle
+[100%] Built target test_larch3_lifecycle
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_merge
+[100%] Built target test_larch3_merge
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Linking CXX executable test_larch3_objects
+[100%] Built target test_larch3_objects
+[  0%] Built target ckit_core
+[ 92%] Built target ogi_phylo
+[100%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_numeric
+[100%] Built target test_larch3_numeric
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_constants.dir/tests/test_larch3_constants.cpp.o
+[100%] Linking CXX executable test_larch3_constants
+[100%] Built target test_larch3_constants
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_paths.dir/tests/test_larch3_paths.cpp.o
+[100%] Linking CXX executable test_larch3_paths
+[100%] Built target test_larch3_paths
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_sample_batch
+[100%] Built target test_larch3_sample_batch
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_save
+[100%] Built target test_larch3_save
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_science
+[100%] Built target test_larch3_science
+[  0%] Built target ckit_core
+[ 92%] Built target ogi_phylo
+[100%] Built target ogi_larch3
+[100%] Linking CXX executable test_larch3_spr_batch
+[100%] Built target test_larch3_spr_batch
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[100%] Linking CXX executable larch3
+[100%] Built target larch3

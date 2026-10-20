@@ -1,0 +1,23 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+    Start 24: test_larch3
+1/9 Test #24: test_larch3 .........................   Passed    0.85 sec
+    Start 25: test_larch3_constants
+2/9 Test #25: test_larch3_constants ...............   Passed    0.16 sec
+    Start 27: test_larch3_feedback
+3/9 Test #27: test_larch3_feedback ................   Passed    2.01 sec
+    Start 31: test_larch3_numeric
+4/9 Test #31: test_larch3_numeric .................   Passed    0.16 sec
+    Start 33: test_larch3_paths
+5/9 Test #33: test_larch3_paths ...................   Passed    0.06 sec
+    Start 34: test_larch3_sample_batch
+6/9 Test #34: test_larch3_sample_batch ............   Passed    0.26 sec
+    Start 79: test_larch3_sample_batch_campaign
+7/9 Test #79: test_larch3_sample_batch_campaign ...   Passed    0.29 sec
+    Start 82: test_larch3_genome_access_cli
+8/9 Test #82: test_larch3_genome_access_cli .......   Passed    0.49 sec
+    Start 83: test_larch3_submission_cli
+9/9 Test #83: test_larch3_submission_cli ..........   Passed    0.50 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =   4.78 sec

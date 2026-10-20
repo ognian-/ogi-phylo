@@ -1,0 +1,18 @@
+[0/2] Re-checking globbed directories...
+[1/18] Linking CXX executable ogi_phylo_larch3_science
+[2/18] Linking CXX executable ogi_phylo_larch3_lifecycle
+[3/18] Linking CXX executable ogi_phylo_larch3_graph_drop
+[4/18] Linking CXX executable ogi_phylo_larch3_workspace_inventory
+[5/18] Linking CXX executable ogi_phylo_larch3_save_reload
+[6/18] Linking CXX executable ogi_phylo_larch3_fitch_batch
+[7/18] Linking CXX executable ogi_phylo_larch3_named_merge
+[8/18] Linking CXX executable ogi_phylo_larch3_spr_batch
+[9/18] Linking CXX executable ogi_phylo_larch3_fitch_stream
+[10/18] Linking CXX executable test_larch3_drop
+[11/18] Linking CXX executable test_larch3_fitch
+[12/18] Linking CXX executable test_larch3_lifecycle
+[13/18] Linking CXX executable test_larch3_objects
+[14/18] Linking CXX executable test_larch3_merge
+[15/18] Linking CXX executable test_larch3_save
+[16/18] Linking CXX executable test_larch3_science
+[17/18] Linking CXX executable test_larch3_spr_batch
