@@ -1,0 +1,80 @@
+{
+  "schema": "ogi-phylo-campaign50-summary-v1",
+  "campaign": 50,
+  "title": "Actual CLI setup-file handoff to the same resident stdin workspace",
+  "status": {"evaluation": "PASS", "independent_packet_review": "PASS", "independent_summary_review": "PASS", "final_documentation_review": "PASS", "closure": "COMPLETE", "umbrella_completed": 8, "umbrella_target": 10, "ordinal": 8},
+  "epoch": {
+    "attempt": 1, "children": 8, "successful_children": 8, "timeouts": 0, "retries": 0,
+    "started_utc": "2026-10-20T23:28:42.869570+00:00", "completed_utc": "2026-10-20T23:28:45.674460+00:00",
+    "manifest": "/home/ogi-agent/github/ogi-phylo-results/campaign50-cli-stay-attempt1.tsv.manifest.json",
+    "manifest_bytes": 135106, "manifest_sha256": "7e454167af8129fec706d6c11e26aea37d40e3da36728ea8a02ac05d3b8822c5",
+    "aggregate": {"path": "/home/ogi-agent/github/ogi-phylo-results/campaign50-cli-stay-attempt1.tsv", "rows": 8, "columns": 14, "bytes": 1117, "sha256": "4b2271563119e20c21239bbc19459af8523c744ff4ac5d493569e59ce13dd817"},
+    "raw": {"path": "/home/ogi-agent/github/ogi-phylo-results/campaign50-cli-stay-attempt1.tsv.runs.jsonl.gz", "records": 8, "bytes": 5484, "sha256": "34eb06bdfac3d0dc9243f1c34ee5cf0053185c2ad5c81e3b18838a188cd5eb45"},
+    "PBs": {"directory": "/home/ogi-agent/github/ogi-phylo-results/campaign50-cli-stay-attempt1", "count": 48, "bytes": 49636752, "identities_sha256": "a6539ee2c7521b5148d1f9de9e0ea3bcac57da9d60ff2a9ec4f299b83d0691a2"},
+    "request_identities_sha256": "7cc2ef89e88f23fda10a823abb9cdef8ad3015d8fb2ae4cbdb40b0ba9d6e908a",
+    "digest_encoding": "SHA256 UTF-8 json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True); PB identities sorted by absolute path; request list in raw order contains configuration/mode/command/stdin_sha256. Complete maps/build/argv/stdin/stdout/artifact records remain external."
+  },
+  "source_freeze": {
+    "ogi_phylo": {"commit": "674eefe799a0a7b6fef87a5ce3d7f73dde3374bf", "source_files": 274, "source_map_sha256": "6002345532dce7c9f048de437379f62ebb40ff7c98301475584a0464f17890da"},
+    "ckit": {"commit": "e896cc4577e00006f9eee6d1ae1883c6bd2639ff", "source_files": 7, "source_map_sha256": "6d8d8d4cf4edc3e5bec230fdc50db7849826a4b70ad89d5df2fae59b96057d9e"},
+    "libogi": {"commit": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e", "source_files": 416, "source_map_sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"},
+    "worktrees": "Code commits/source maps frozen, NOT clean acquisition worktrees: app/ckit record PLAN/README/RESULTS edits and untracked logs; libogi clean. Final coordinated clean-drained closure is COMPLETE; acquisition metadata is unchanged."
+  },
+  "build": {
+    "type": "Release", "flags": "-O3 -DNDEBUG", "compiler": "/home/ogi-agent/install/gcc-trunk/bin/g++-trunk", "compiler_version": "GCC 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "81c41200ea570e266f53c84b5614c70e5679c78cc8748749c1a89626d193c178", "compile_commands_sha256": "06c52561216a35e7e9bea2e8ab2ad3024281963d3c5fd8ca6fe9f4f08dd1d2e3",
+    "workload": {"path": "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3", "bytes": 1430544, "sha256": "4d64732fbe33a3f1b24a1d1a339dd28d53dfdbbf37b05951b1c9d96dedba3161"},
+    "runner": {"path": "/home/ogi-agent/github/ogi-phylo/build-campaign44/ogi_phylo_measure", "bytes": 15768, "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"}
+  },
+  "input": {"path": "/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb", "bytes": 956827, "sha256": "6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8", "nodes": 13299, "edges": 13298, "mutations": 17054, "alleles": 17054, "leaves": 9984, "reference_bytes": 29903, "source_is_tree": true},
+  "recipe": {
+    "schema": "ogi-phylo-larch3-stay-measurement-v1", "configurations": ["chain/P1", "chain/P4", "cdra/P1", "cdra/P4"], "mode_order_per_configuration": ["literal", "stay"],
+    "setup": {"path": "/home/ogi-agent/github/ogi-phylo-results/campaign50-cli-stay-attempt1/setup.l3", "bytes": 130, "sha256": "3e97f8db26cd9a642ac4efc86f3a4e2328ccf590328098c127b57578d8c5b08d"},
+    "setup_text": "const data=\"/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb\";\nconst input=data;\nload(source,input);\n",
+    "literal_control": "Default old line-oriented stdin: literal load followed by the same scientific/inspection/save/drop workflow; no --script/--stay.",
+    "stay": "--script setup.l3 --script-mode submission --stay; setup loads once, same workspace/frontend continues on piped stdin without prompts.",
+    "stdin_workflow": "objects; stats(source); save(source,before); sample_batch(out,source,1979,12,4); save(source,after); drop(source); objects; save(out_0..3,four fresh paths); drop(out_0..3); objects; quit;",
+    "per_child": {"loads": 1, "seed": 1979, "logical_ids": [12,13,14,15], "owned_samples": 4, "workspace_effects": 18, "setup_effects_for_stay": 1, "stdin_effects_after_setup": 17, "stdout_lines": 26, "PBs": 6},
+    "no_extra_work": {"warmups": 0, "preparation_children": 0, "extra_stdin_files": 0, "history_walks": 0, "runs_20B": 0, "SPR": 0, "Fitch": 0}
+  },
+  "actual_science_and_workflow": {
+    "sample_jobs": 32, "selected_nodes_each": 13299, "selected_edges_each": 13298, "selected_mutations_each": 17054, "selected_alleles_each": 17054,
+    "clades_each": 13298, "source_edges_examined_each": 13298, "choice_groups_each": 0, "rng_draws_each": 0, "selection_signature": "18292765387683707212",
+    "signature_encoding": "Exact u64 decimal STRING, never converted through JavaScript floating point.",
+    "retained_source_handle": "0:1", "sample_handles": ["1:1","2:1","3:1","4:1"], "inventory_graph_counts": [1,4,0], "inventory_load_counts": [1,1,1], "inventory_inspection_counts": [0,1,1],
+    "cleanup": "All eight exit0 with empty stderr; source drops BEFORE all four sample saves, then all samples drop. Final inventory has graphs0/private ownership0/private reservation0, main current192B and main LIMIT512MiB; reviewed CLI guard checks shared budget0 AFTER workspace/frontend destruction, not at final inventory."
+  },
+  "complete_projected_byte_proof": {
+    "status": "PASS", "each_PB_bytes": 1034099, "source_PBs": 16, "sample_PBs": 32,
+    "source_before_and_after_sha256": "bf9cba76b5a5e2904a5220ea7a56bfaba568d9765d733af96f044daab0d26e07",
+    "all_sample_PBs_sha256": "41b705494f15495a430f2dd9762dc2e4960cba002fc756990900a16f387b3901",
+    "comparison": "Every source-before/source-after pair, all four samples, paired literal/stay outputs and every cross-configuration control compare COMPLETE file bytes, not hashes/counts alone. Source and sample projections form two distinct byte classes.",
+    "limits": "Native wire PROJECTION, not archival labels/annotations/Newick/source-ID/cached-genome equality or an independent biological oracle. Real source has no choices; four owned copies are not new topologies/DAG enrichment. Independent choice-rich scientific controls remain tiny native/CLI test scope."
+  },
+  "bounds_and_actual_resources": {
+    "limits_bytes": {"main": 536870912, "parser": 16777216, "controller": 33554432, "each_output": 134217728, "aggregate": 2147483648, "writer": 131072}, "timeout_seconds": 300, "address_space_bytes": 274877906944,
+    "outer_sampling_reservation_bytes": 1107296256, "retained_reservation_bytes": 1073741824, "final_main_reservation_bytes": 536870912,
+    "per_backing_after_source_drop": {"chain": {"private_bytes": 31854700, "owned_bytes": 31872172, "batch_live_bytes": 40419391, "batch_acquired_virtual_bytes": 16384}, "cdra": {"private_bytes": 46160064, "owned_bytes": 46177536, "batch_live_bytes": 58644936, "batch_acquired_virtual_bytes": 21474852864}},
+    "batch_owner_peak_upper_bounds_bytes_P1_P4": {"chain": [44795092,45581524], "cdra": [63020637,63807069]}, "native_tracked_copy_bytes_P1_P4": [17071660,17075500],
+    "writer_each": {"bytes_written": 1034099, "write_calls": 16, "buffer_bytes": 65536, "scratch_charge_bytes": 65552, "allocations": 1, "tracked_copy_bytes": 0}
+  },
+  "observations": [
+    {"storage":"chain","workers":1,"mode":"literal","process_wall_seconds":0.191814481,"peak_rss_kib":48588,"user_seconds":0.155341000,"system_seconds":0.036356000,"batch_ns":141249251,"source_prepare_ns":6347525,"native_reserved_bytes":545806272,"private_output_bytes":31854700,"retained_owned_bytes":31872172,"final_main_bytes":192,"pb_bytes":6204594},
+    {"storage":"chain","workers":1,"mode":"stay","process_wall_seconds":0.193926483,"peak_rss_kib":48672,"user_seconds":0.153759000,"system_seconds":0.040111000,"batch_ns":140016762,"source_prepare_ns":5516693,"native_reserved_bytes":545806272,"private_output_bytes":31854700,"retained_owned_bytes":31872172,"final_main_bytes":192,"pb_bytes":6204594},
+    {"storage":"chain","workers":4,"mode":"literal","process_wall_seconds":0.091761323,"peak_rss_kib":51000,"user_seconds":0.180839000,"system_seconds":0.032879000,"batch_ns":40973507,"source_prepare_ns":5882731,"native_reserved_bytes":546592704,"private_output_bytes":31854700,"retained_owned_bytes":31872172,"final_main_bytes":192,"pb_bytes":6204594},
+    {"storage":"chain","workers":4,"mode":"stay","process_wall_seconds":0.094826098,"peak_rss_kib":50828,"user_seconds":0.173809000,"system_seconds":0.043452000,"batch_ns":42564143,"source_prepare_ns":5634725,"native_reserved_bytes":546592704,"private_output_bytes":31854700,"retained_owned_bytes":31872172,"final_main_bytes":192,"pb_bytes":6204594},
+    {"storage":"cdra","workers":1,"mode":"literal","process_wall_seconds":0.195581441,"peak_rss_kib":50136,"user_seconds":0.162370000,"system_seconds":0.033136000,"batch_ns":139794876,"source_prepare_ns":5981627,"native_reserved_bytes":549726453,"private_output_bytes":46160064,"retained_owned_bytes":46177536,"final_main_bytes":192,"pb_bytes":6204594},
+    {"storage":"cdra","workers":1,"mode":"stay","process_wall_seconds":0.195197524,"peak_rss_kib":49952,"user_seconds":0.168648000,"system_seconds":0.026454000,"batch_ns":141338928,"source_prepare_ns":5886713,"native_reserved_bytes":549726453,"private_output_bytes":46160064,"retained_owned_bytes":46177536,"final_main_bytes":192,"pb_bytes":6204594},
+    {"storage":"cdra","workers":4,"mode":"literal","process_wall_seconds":0.094144796,"peak_rss_kib":52348,"user_seconds":0.184185000,"system_seconds":0.035544000,"batch_ns":42932276,"source_prepare_ns":5162179,"native_reserved_bytes":550512885,"private_output_bytes":46160064,"retained_owned_bytes":46177536,"final_main_bytes":192,"pb_bytes":6204594},
+    {"storage":"cdra","workers":4,"mode":"stay","process_wall_seconds":0.091066541,"peak_rss_kib":52408,"user_seconds":0.170850000,"system_seconds":0.037966000,"batch_ns":39515082,"source_prepare_ns":6204280,"native_reserved_bytes":550512885,"private_output_bytes":46160064,"retained_owned_bytes":46177536,"final_main_bytes":192,"pb_bytes":6204594}
+  ],
+  "measurement_limits": [
+    "One whole actual CLI process observation per mode/configuration; fixed literal-then-stay order. Startup/setup/handoff/sampling/saves/drops/cleanup all contribute; no isolated parsing/handoff speed or statistical/timing/allocator/biology gate.",
+    "Prepared workers are pool capacity, not observed overlap/CPU or within-query parallelism. Process maxRSS is not graph current, parser arena, owner-peak sum, reservation LIMIT or CDRA virtual span.",
+    "Main budget includes the frontend implementation; ckit graph arena is a separate parser scope. Batch acquired virtual bytes include source/output/runtime backing, not final retained committed/RSS memory. Writer0 tracked-copy bytes does not mean no hardware copying or zero process-wide copying.",
+    "Resident graph/name/load continuity is observed through actual CLI responses and surviving saves after source drop. Source-local constant retirement, error-prefix and terminal-prompt behavior are independently tested tiny CLI/native controls, not inferred from this successful piped workflow.",
+    "Original argv/stdin/stdout/stderr/wait4 packets were flushed before validation; all48 actual PBs and setup remain outside Git, no history walk, automatic retry or redraw. Acquisition worktree dirtiness remains explicit, separately from completed final coordinated closure."
+  ],
+  "reproduce": "python3 -B tools/benchmark_larch3_stay.py --workload build-campaign44/larch3 --runner build-campaign44/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/NEW-campaign50.tsv --evidence-directory /home/ogi-agent/github/ogi-phylo-results/NEW-campaign50-evidence"
+}

@@ -1,0 +1,28 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 85
+    Start 85: test_larch3_stay_cli
+
+85: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_stay_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+85: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+85: Test timeout computed to be: 180
+85: .......
+85: ----------------------------------------------------------------------
+85: Ran 7 tests in 0.165s
+85: 
+85: OK
+1/1 Test #85: test_larch3_stay_cli .............   Passed    0.26 sec
+
+The following tests passed:
+	test_larch3_stay_cli
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.27 sec

@@ -1,0 +1,26 @@
+[0/2] Re-checking globbed directories...
+[1/26] Linking CXX executable ogi_phylo_larch3_lifecycle
+[2/26] Linking CXX executable ogi_phylo_larch3_science
+[3/26] Linking CXX executable ogi_phylo_larch3_graph_drop
+[4/26] Linking CXX executable ogi_phylo_larch3_workspace_inventory
+[5/26] Linking CXX executable ogi_phylo_larch3_save_reload
+[6/26] Linking CXX executable ogi_phylo_larch3_fitch_batch
+[7/26] Linking CXX executable ogi_phylo_larch3_sample_batch
+[8/26] Linking CXX executable ogi_phylo_larch3_named_merge
+[9/26] Linking CXX executable ogi_phylo_larch3_fitch_stream
+[10/26] Linking CXX executable ogi_phylo_larch3_spr_batch
+[11/26] Linking CXX executable test_larch3_constants
+[12/26] Linking CXX executable test_larch3
+[13/26] Linking CXX executable test_larch3_drop
+[14/26] Linking CXX executable test_larch3_feedback
+[15/26] Linking CXX executable test_larch3_fitch
+[16/26] Linking CXX executable test_larch3_lifecycle
+[17/26] Linking CXX executable test_larch3_merge
+[18/26] Linking CXX executable test_larch3_numeric
+[19/26] Linking CXX executable test_larch3_objects
+[20/26] Linking CXX executable test_larch3_paths
+[21/26] Linking CXX executable test_larch3_sample_batch
+[22/26] Linking CXX executable test_larch3_save
+[23/26] Linking CXX executable test_larch3_spr_batch
+[24/26] Linking CXX executable test_larch3_science
+[25/26] Linking CXX executable test_larch3_stay

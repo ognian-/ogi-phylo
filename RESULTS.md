@@ -5,8 +5,114 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [typed path aliases and pure script checking](#forty-ninth-campaign-typed-path-aliases-and-pure-script-checking).
-Latest completed: [typed path aliases and pure script checking](#forty-ninth-campaign-typed-path-aliases-and-pure-script-checking).
+Latest implementation: [setup-file to resident-stdin continuation](#fiftieth-campaign-setup-file-to-resident-stdin-continuation).
+Latest completed: [setup-file to resident-stdin continuation](#fiftieth-campaign-setup-file-to-resident-stdin-continuation).
+
+## Fiftieth campaign: setup-file to resident-stdin continuation
+
+Implementation `674eefe`, shared `e896cc4`, C `260b276`. Independent source,
+native and CLI reviews pass. Initial checks, all application profiles and the
+first finite workflow acquisition pass; private costs/restoration are recorded
+below. Independent packet/summary/final-documentation reviews pass; Campaign50
+and scoped clean-drained closure are complete. The umbrella remains ACTIVE at
+8/10 completed. All five shared/C profiles pass separately,
+including the C TSan run in 91.43s; that is not application verification.
+
+Opt-in, valueless `--stay` runs a bounded whole setup submission, closes its
+file, then continues on stdin in the SAME workspace/frontend. It requires
+explicit `--script-mode submission` and a nonempty/non-`-` script path, excludes
+`--check`, and rejects duplicate/misused options before opening the file in
+either flag order. Old modes/defaults remain unchanged. Setup read/refinement/
+runtime/output/close failure or genuine `quit` suppresses stdin entirely;
+whole-file refinement still checks syntax after `quit`. Earlier effects are
+not rolled back. Successful handoff preserves graph/run/result owners and
+checked handles without reload/copy while retiring setup facts and source-local
+numeric/path bindings, even on immediate stdin EOF. Prompts use `isatty(stdin)`;
+piped input has none. No persistent variables, nested execution or new scheduler.
+
+The trailing defaulted `run_stream(..., uint64_t committed_prefix=0)` changes
+ONLY the stopped-diagnostic baseline: old call sites/default-zero formatting
+remain compatible. Setup plus local committed commands add with a checked u64
+sum. If mathematically unrepresentable, diagnostics say
+`committed_commands=overflow` and print exact `prior_committed_commands` and
+`stream_committed_commands`, never wrap or introduce an admission cap. Existing
+stdin parsing, recovery, NeedInput, EOF and command-effect semantics remain.
+
+Native tests check default/baseline/overflow diagnostics and same-owner binding
+retirement with resident graphs preserved. Seven actual CLI test groups cover
+flag order/misuse, setup failures/quit/output prefix, retired constants/live
+objects, cumulative counts, empty/no-final-newline/EOF cases, prompt behavior
+and continued sample/drop/objects workflows. The [initial native check](results/campaign50-native-attempt1.log)
+passes 1/1 in 0.05s; the [real CLI check](results/campaign50-cli-attempt1.log)
+passes 1/1 in 0.27s. These are correctness scopes, not the finite paired packet.
+
+| Application verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 109/109, 152.85s | [Tests](results/campaign50-release-attempt1.log) |
+| Focused strict Debug | 18/18, 16.59s | [Tests](results/campaign50-debug-attempt2.log) |
+| Focused Debug ASan | 18/18, 31.26s | [Tests](results/campaign50-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 18/18, 22.06s | [Tests](results/campaign50-ubsan-attempt1.log) |
+| Focused Debug TSan | 18/18, 74.92s | [Tests](results/campaign50-tsan-attempt1.log) |
+
+Debug build [attempt1](results/campaign50-debug-build-attempt1.log) could not
+find the new GLOB-discovered `test_larch3_stay` target in its stale configuration.
+Explicit [reconfiguration](results/campaign50-debug-configure-attempt2.log)
+preceded the passing attempt2. This was build orchestration, not a source or
+test fix.
+
+| Isolated rebuild | Wall time | Max-child RSS KiB | Exact scope |
+| --- | ---: | ---: | --- |
+| [Command](results/campaign50-private-command-build.metrics.tsv) | 2.659419619s | 86,584 | ONE command TU + archive ONLY |
+| [CLI](results/campaign50-private-cli-build.metrics.tsv) | 0.590755519s | 76,416 | ONE CLI TU + one executable link |
+
+Both observations use one admitted job, drained native work, warm build trees
+and exclude configuration; neither is a clean/cold build or aggregate RSS.
+The command probe was removed, exactly restored and `larch3` rebuilt BEFORE
+the CLI probe. Command [actions](results/campaign50-private-command-build.log),
+CLI [actions](results/campaign50-private-cli-build.log) and
+[restored hashes](results/campaign50-restored-source-hashes.log) preserve the
+`674eefe` source identity. The completed [restored checks](results/campaign50-restored-release.log)
+pass 7/7 in 1.81s.
+
+### Actual setup-to-stdin workflow evaluation
+
+The [first acquisition](results/campaign50-acquisition-attempt1.log) passes all
+eight actual CLI children: literal stdin then setup-file `--stay` for each
+chain/CDRA × P1/P4 configuration. One load retains source handle `0:1`; inventory
+graph counts are 1 → 4 → 0 with load count 1 throughout. The source is dropped
+BEFORE saving the four independent outputs. Complete bytes of projected
+source-before/source-after exports and each sample match their corresponding
+old-literal/stay and cross-configuration controls, not merely hashes. All 48 PB
+proofs, setup, original stdout/raw records and manifest remain in the non-Git
+`../ogi-phylo-results/campaign50-cli-stay-attempt1*` packet. This proves workflow
+and export equivalence, not original archival metadata or independent biology.
+
+| Backing / workers | Mode | Whole process wall | Max-child RSS KiB |
+| --- | --- | ---: | ---: |
+| Chain / 1 | Literal | 0.191814481s | 48,588 |
+| Chain / 1 | Stay | 0.193926483s | 48,672 |
+| Chain / 4 | Literal | 0.091761323s | 51,000 |
+| Chain / 4 | Stay | 0.094826098s | 50,828 |
+| CDRA / 1 | Literal | 0.195581441s | 50,136 |
+| CDRA / 1 | Stay | 0.195197524s | 49,952 |
+| CDRA / 4 | Literal | 0.094144796s | 52,348 |
+| CDRA / 4 | Stay | 0.091066541s | 52,408 |
+
+Each whole-process observation includes startup, setup/handoff where applicable,
+sampling, SIX PB saves, drops and cleanup; it is not isolated phase time,
+statistical/scaling superiority, observed CPU overlap or an allocator ranking.
+Owner current/LIMIT/VA, parser storage and process RSS stay distinct. Final
+objects0 still reports 192B main current before destruction; successful CLI exit
+checks the shared budget reaches zero AFTER destruction. The real source is a
+no-choice TREE with zero sampling RNG draws; tiny choice-rich independent
+science remains separate. No warmups, history, 20B, Fitch/SPR or retries were added.
+
+Recommended next, not started: explicit resident validation through the existing
+exact validator, allowing parallel work across up to four input graphs rather
+than claiming the current per-graph validator is internally parallel. Concrete
+plans follow this closure. Independent actual-packet/summary/final-documentation
+reviews pass; scoped clean-drained closure is complete at 8/10. Original
+acquisition worktree metadata remains source-frozen, not clean.
 
 ## Forty-ninth campaign: typed path aliases and pure script checking
 

@@ -1,0 +1,41 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign38-debug
+      Start 24: test_larch3
+ 1/18 Test #24: test_larch3 ......................   Passed    1.67 sec
+      Start 25: test_larch3_constants
+ 2/18 Test #25: test_larch3_constants ............   Passed    0.34 sec
+      Start 26: test_larch3_drop
+ 3/18 Test #26: test_larch3_drop .................   Passed    0.71 sec
+      Start 27: test_larch3_feedback
+ 4/18 Test #27: test_larch3_feedback .............   Passed    4.87 sec
+      Start 28: test_larch3_fitch
+ 5/18 Test #28: test_larch3_fitch ................   Passed    1.18 sec
+      Start 29: test_larch3_lifecycle
+ 6/18 Test #29: test_larch3_lifecycle ............   Passed    0.84 sec
+      Start 30: test_larch3_merge
+ 7/18 Test #30: test_larch3_merge ................   Passed    0.72 sec
+      Start 31: test_larch3_numeric
+ 8/18 Test #31: test_larch3_numeric ..............   Passed    0.40 sec
+      Start 32: test_larch3_objects
+ 9/18 Test #32: test_larch3_objects ..............   Passed    0.53 sec
+      Start 33: test_larch3_paths
+10/18 Test #33: test_larch3_paths ................   Passed    0.15 sec
+      Start 34: test_larch3_sample_batch
+11/18 Test #34: test_larch3_sample_batch .........   Passed    0.66 sec
+      Start 35: test_larch3_save
+12/18 Test #35: test_larch3_save .................   Passed    0.86 sec
+      Start 36: test_larch3_science
+13/18 Test #36: test_larch3_science ..............   Passed    0.36 sec
+      Start 37: test_larch3_spr_batch
+14/18 Test #37: test_larch3_spr_batch ............   Passed    1.11 sec
+      Start 38: test_larch3_stay
+15/18 Test #38: test_larch3_stay .................   Passed    0.11 sec
+      Start 83: test_larch3_genome_access_cli
+16/18 Test #83: test_larch3_genome_access_cli ....   Passed    0.89 sec
+      Start 84: test_larch3_submission_cli
+17/18 Test #84: test_larch3_submission_cli .......   Passed    0.83 sec
+      Start 85: test_larch3_stay_cli
+18/18 Test #85: test_larch3_stay_cli .............   Passed    0.34 sec
+
+100% tests passed, 0 tests failed out of 18
+
+Total Test time (real) =  16.59 sec

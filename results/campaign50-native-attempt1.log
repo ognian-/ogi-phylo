@@ -1,0 +1,24 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 38
+    Start 38: test_larch3_stay
+
+38: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_stay
+38: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+38: Test timeout computed to be: 180
+38: resident stream default/cumulative/overflow/binding-retirement/science tests passed
+1/1 Test #38: test_larch3_stay .................   Passed    0.05 sec
+
+The following tests passed:
+	test_larch3_stay
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.05 sec

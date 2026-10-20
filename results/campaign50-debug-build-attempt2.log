@@ -1,0 +1,92 @@
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Built target larch3
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Built target test_larch3
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_stay.dir/tests/test_larch3_stay.cpp.o
+[100%] Linking CXX executable test_larch3_stay
+[100%] Built target test_larch3_stay
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_drop.dir/tests/test_larch3_drop.cpp.o
+[100%] Linking CXX executable test_larch3_drop
+[100%] Built target test_larch3_drop
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[100%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_feedback.dir/tests/test_larch3_feedback.cpp.o
+[100%] Linking CXX executable test_larch3_feedback
+[100%] Built target test_larch3_feedback
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_fitch.dir/tests/test_larch3_fitch.cpp.o
+[100%] Linking CXX executable test_larch3_fitch
+[100%] Built target test_larch3_fitch
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_lifecycle.dir/tests/test_larch3_lifecycle.cpp.o
+[100%] Linking CXX executable test_larch3_lifecycle
+[100%] Built target test_larch3_lifecycle
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_merge.dir/tests/test_larch3_merge.cpp.o
+[100%] Linking CXX executable test_larch3_merge
+[100%] Built target test_larch3_merge
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_objects.dir/tests/test_larch3_objects.cpp.o
+[100%] Linking CXX executable test_larch3_objects
+[100%] Built target test_larch3_objects
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_numeric.dir/tests/test_larch3_numeric.cpp.o
+[100%] Linking CXX executable test_larch3_numeric
+[100%] Built target test_larch3_numeric
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_constants.dir/tests/test_larch3_constants.cpp.o
+[100%] Linking CXX executable test_larch3_constants
+[100%] Built target test_larch3_constants
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_paths.dir/tests/test_larch3_paths.cpp.o
+[100%] Linking CXX executable test_larch3_paths
+[100%] Built target test_larch3_paths
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[100%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_sample_batch.dir/tests/test_larch3_sample_batch.cpp.o
+[100%] Linking CXX executable test_larch3_sample_batch
+[100%] Built target test_larch3_sample_batch
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o
+[100%] Linking CXX executable test_larch3_save
+[100%] Built target test_larch3_save
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_science.dir/tests/test_larch3_science.cpp.o
+[100%] Linking CXX executable test_larch3_science
+[100%] Built target test_larch3_science
+[  0%] Built target ckit_core
+[ 81%] Built target ogi_phylo
+[ 93%] Built target ogi_larch3
+[ 93%] Building CXX object CMakeFiles/test_larch3_spr_batch.dir/tests/test_larch3_spr_batch.cpp.o
+[100%] Linking CXX executable test_larch3_spr_batch
+[100%] Built target test_larch3_spr_batch

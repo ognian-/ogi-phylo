@@ -1,0 +1,101 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 24
+    Start 24: test_larch3
+
+24: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3
+24: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+24: Test timeout computed to be: 60
+24: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+1/7 Test #24: test_larch3 ......................   Passed    0.88 sec
+test 25
+    Start 25: test_larch3_constants
+
+25: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_constants
+25: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+25: Test timeout computed to be: 180
+25: constant command cascade/manual-values/names/24reads/lifetime/replay tests passed
+2/7 Test #25: test_larch3_constants ............   Passed    0.17 sec
+test 31
+    Start 31: test_larch3_numeric
+
+31: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_numeric
+31: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+31: Test timeout computed to be: 180
+31: numeric command manual-values/diagnostics/bounds/pure-refinement/lifetime/replay tests passed
+3/7 Test #31: test_larch3_numeric ..............   Passed    0.18 sec
+test 33
+    Start 33: test_larch3_paths
+
+33: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_paths
+33: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+33: Test timeout computed to be: 180
+33: path command types/aliases/24reads/escaped-files/ownership/replay tests passed
+4/7 Test #33: test_larch3_paths ................   Passed    0.07 sec
+test 38
+    Start 38: test_larch3_stay
+
+38: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_stay
+38: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+38: Test timeout computed to be: 180
+38: resident stream default/cumulative/overflow/binding-retirement/science tests passed
+5/7 Test #38: test_larch3_stay .................   Passed    0.06 sec
+test 85
+    Start 85: test_larch3_stay_cli
+
+85: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_stay_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+85: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+85: Test timeout computed to be: 180
+85: .......
+85: ----------------------------------------------------------------------
+85: Ran 7 tests in 0.158s
+85: 
+85: OK
+6/7 Test #85: test_larch3_stay_cli .............   Passed    0.24 sec
+test 86
+    Start 86: test_larch3_stay_campaign
+
+86: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_stay_campaign.py"
+86: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+86: Test timeout computed to be: 180
+86: ..verified chain-P1-literal
+86: verified chain-P1-stay
+86: verified chain-P4-literal
+86: verified chain-P4-stay
+86: verified cdra-P1-literal
+86: verified cdra-P1-stay
+86: verified cdra-P4-literal
+86: verified cdra-P4-stay
+86: Campaign50 failed: epoch exists; preserve original attempts and choose fresh paths
+86: ...Campaign50 failed: original CLI child failed: preserved original synthetic failure
+86: Campaign50 failed: epoch exists; preserve original attempts and choose fresh paths
+86: .......
+86: ----------------------------------------------------------------------
+86: Ran 12 tests in 0.082s
+86: 
+86: OK
+86: complete: /tmp/tmpgc9ko3mw/epoch.tsv
+7/7 Test #86: test_larch3_stay_campaign ........   Passed    0.21 sec
+
+The following tests passed:
+	test_larch3
+	test_larch3_constants
+	test_larch3_numeric
+	test_larch3_paths
+	test_larch3_stay
+	test_larch3_stay_cli
+	test_larch3_stay_campaign
+
+100% tests passed, 0 tests failed out of 7
+
+Total Test time (real) =   1.81 sec

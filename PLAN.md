@@ -15,41 +15,52 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: Campaign50 planned — setup script to resident workspace
+## Current campaign: Campaign50 complete — setup script to resident workspace
 
-Run8/10; completed7. Planning baselines application `8f155a5`, shared
+Run8/10 complete at app `674eefe`; shared ledger owns counting. Independent source/native/
+CLI reviews pass; first native1/1(.05s), actualCLI7groups(.27s) and focused18
+Debug16.59s/ASan31.26s/UBSan22.06s/TSan74.92s and full109 Release152.85s pass.
+Private costs/exact restoration/restored7 checks and first actual eight-child
+CLI evaluation pass. Independent final packet/summary/docs reviews and scoped
+coordinated closure pass. Recommend explicit bounded resident graph validation, parallel
+across independent input graphs without claiming the serial exact validator's
+internals scale. Pair unary C ! using existing MIR eq; plans follow closure.
+Debug attempt1 was
+an orchestration failure (old Make directory lacked the new glob target);
+explicit configure preceded successful attempt2, with no source correction.
+Planning baselines application `8f155a5`, shared
 `5cb7399`, C `04762c8`, libogi `f0d0d5d`. C49's complete path recipes are
 correct; now make them useful for the original resident large-DAG workbench.
 No extra parser-prefix optimization or unchanged science timing packet.
-Review and commit plans before edits.
+These plans were independently reviewed/committed before edits.
 
-- [ ] Valueless opt-in --stay requires explicit --script-mode submission and
+- [x] Valueless opt-in --stay requires explicit --script-mode submission and
       nonempty/non-'-' --script PATH. Reject duplicates, --check combination
       and misuse before fopen independent of option order. Old CLI modes and
       check-only behavior remain unchanged. Execute existing bounded file
       submission first; expose its actual private dispatch_result to main.
       Setup failure/output failure or genuine quit suppresses stdin entirely;
       valid syntax after quit still undergoes whole-file refinement as before.
-- [ ] Close owned setup file before continuation; close failure stops with IO
+- [x] Close owned setup file before continuation; close failure stops with IO
       and actual setup committed prefix. Reuse SAME workspace/frontend in
       existing run_stream(stdin), terminal prompts from isatty(stdin), no
       piped prompts. Its existing begin({}) retires setup facts/source-local
       numeric/path bindings even on immediate EOF, while resident graph/run/
       result owners persist; no reload/copy/persistent variable or nested source.
-- [ ] One trailing defaulted uint64 diagnostic baseline in run_stream keeps
+- [x] One trailing defaulted uint64 diagnostic baseline in run_stream keeps
       old call sites/default0 formatting unchanged. Stopped diagnostics report
       checked prior+local committed count across setup/stdin. Only if this
       mathematical sum exceeds u64, print committed_commands=overflow plus
       both exact components, never wrap or add a new input/dispatch capacity
       gate. Existing stdin parse/recovery/NeedInput/EOF/effect semantics remain.
-- [ ] Independent actual CLI tests: both option orders/misuse-before-open,
+- [x] Independent actual CLI tests: both option orders/misuse-before-open,
       empty/const-only setup, no final newline, setup quit/failure/syntax-after-
       quit/runtime partial prefix/output failure/no stdin effects, immediate
       stdinEOF, retired constants with graph names still live, exact cumulative
       prefix, successful sample/drop/objects, no piped prompts and terminal
       prompt/recovery smoke. Native run_stream baseline/default/overflow and
       same-owner source-retirement controls; preserve old scientific tests.
-- [ ] Finite first actual CLI evaluation: canonical real10k input, chain/CDRA
+- [x] Finite first actual CLI evaluation: canonical real10k input, chain/CDRA
       ×P1P4, one setup load then piped objects/stats/sample_batch four IDs12..15/
       source-before/after exports/drop/cleanup. Compare every projected sample
       and unchanged source against matched old literal line-workflow controls;
@@ -58,7 +69,7 @@ Review and commit plans before edits.
       real source is a single tree; byte equality is not independent biology.
       Exact finite recipe/budgets/timeout reviewed before acquisition. No native
       sampling-trio schema/new scientific kernel/history/20B/PB-in-git changes.
-- [ ] Root max4 global jobs; full app Release and relevant focused Debug/
+- [x] Root max4 global jobs; full app Release and relevant focused Debug/
       ASan/UBSan/TSan including profile-local real CLI. Useful isolated private
       changed command/CLI TU costs, restoration; independent non-author source/
       tests/first workflow evidence/docs reviews. Updated usage/limitations/next

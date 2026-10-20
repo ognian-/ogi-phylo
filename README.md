@@ -152,6 +152,16 @@ ACTIVE at7/10. See
 [the current plan](PLAN.md#campaign49-typed-path-aliases-and-pure-script-checking)
 and [typed constant recipes](#source-local-constants-and-file-submissions).
 
+Campaign50 implements explicit setup-file→resident-stdin continuation with
+`--stay` at source `674eefe`. All109 Release tests and eighteen focused checks in
+each Debug/ASan/UBSan/TSan profile pass, as do restored7/7 checks and isolated
+cost/restoration controls. The first eight-process paired CLI workflow passes
+with48 matching projected PBs, source preservation, one load and cleanup.
+Independent packet/summary/final-documentation reviews pass; Campaign50 and
+scoped clean-drained closure are complete. The umbrella remains ACTIVE at8/10. See
+[the current plan](PLAN.md)
+and [resident continuation](#setup-script-to-resident-stdin).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -486,6 +496,61 @@ Tiny actual CLI checks exercise whole-file submission separately from the native
 full-source workload. Independent actual-packet/summary/final-documentation
 reviews pass. Scoped clean closure is recorded in the shared ledger; none of
 this creates persistent REPL bindings. See [the compact summary](results/campaign48-summary.json).
+
+### Setup script to resident stdin
+
+Use `--stay` to execute one whole setup file, then continue on stdin in the SAME
+workspace. For example, save this as `setup.l3` without a final `quit`:
+
+```text
+const data = "/data/native.pb";
+load(main, data);
+```
+
+```sh
+build/larch3 --stay --script-mode submission --script setup.l3
+```
+
+After the load, `objects;`, `stats(main);`, sampling and other existing commands
+operate on the retained graph. Prompts appear only when stdin is a terminal;
+piped stdin uses the same linewise dispatcher without prompts. The setup file
+uses the existing whole-file source/parser limits and counted EOF newline.
+`--stay` is valueless, requires explicit submission mode and a nonempty/non-`-`
+script path, and excludes `--check`. Duplicates/misuse reject before file open,
+independently of option order. Old script, check-only and REPL modes are unchanged.
+
+The setup stream closes before stdin begins. Setup read/refinement/runtime/
+output failure, close failure or a genuine setup `quit` prevents ALL stdin
+execution; earlier committed setup effects are not rolled back. As before, the
+whole setup file is refined even after `quit`, so an invalid suffix cannot hide.
+Successful handoff reuses the same workspace/frontend. Its first stdin
+submission retires setup facts and numeric/path bindings, even on immediate EOF,
+but graph/run/result owners and their checked handles survive without reload or
+graph copying. `data` above is therefore unavailable in subsequent stdin
+submissions; `main` remains a graph name. This adds no persistent variables,
+nested file execution or general scripting environment.
+
+Stopped diagnostics count committed commands across setup and stdin; declarations
+remain zero-count. A setup load plus one successful stdin `stats`, followed by
+a failure, reports `committed_commands=2`. Native `run_stream` has one trailing
+defaulted `uint64_t committed_prefix=0`, used ONLY for this diagnostic baseline;
+old calls and default0 formatting remain unchanged. Its checked sum never wraps:
+an unrepresentable total reports `committed_commands=overflow` with exact
+`prior_committed_commands` and `stream_committed_commands` components. This adds
+no input/admission cap and changes no dispatch or interactive recovery behavior.
+
+At source `674eefe`, all109 Release tests pass152.85s and eighteen focused checks
+pass in each Debug/ASan/UBSan/TSan profile; restored checks pass7/7 in1.81s.
+One-job, drained/warm command-TU cost is2.659419619s/86,584KiB maximum-child RSS
+(one TU+archive), and CLI cost is0.590755519s/76,416KiB (one TU+link), with exact
+source restoration. The first real CLI packet runs eight paired processes over
+chain/CDRA×P1P4: all48 projected PBs and recorded work match, sources remain
+unchanged, each workflow loads once and cleanup passes. This is actual file→stdin
+workflow evidence, not a new scientific kernel, independent biological oracle
+or performance/production-readiness claim. See [Campaign50 results](RESULTS.md#fiftieth-campaign-setup-file-to-resident-stdin-continuation).
+Independent packet/summary/final-documentation reviews pass; Campaign50 and
+scoped clean-drained closure are complete at8/10. Recommended next, NOT started: explicit bounded resident semantic
+validation; exact API/scratch/parallelism scope follows C50 closure.
 
 ### Copied workspace inventory
 
