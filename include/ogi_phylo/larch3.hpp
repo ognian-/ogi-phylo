@@ -49,6 +49,29 @@ struct clade_page {
   uint64_t examined{}, row_count{}, next_cursor{}, index_bytes{}, prepare_ns{}, scan_ns{};
   bool done{}, reused_atlas{};
 };
+struct workspace_graph_row {
+  char name[64]{};
+  object_handle handle{};
+  object_kind kind{};
+  uint64_t nodes{}, edges{}, mutations{}, load_number{};
+  bool private_budget{};
+  uint64_t private_owned_bytes{}, private_reserved_bytes{};
+};
+struct workspace_run_row {
+  char name[64]{};
+  run_handle handle{};
+  run_phase phase{};
+  object_handle source{};
+};
+struct workspace_snapshot {
+  workspace_graph_row graphs[16]{};
+  uint64_t graph_count{};
+  bool has_run{};
+  workspace_run_row run{};
+  uint64_t main_owned_bytes{}, main_reserved_bytes{}, private_owned_bytes{}, private_reserved_bytes{};
+  uint64_t run_owned_bytes{}, run_reserved_bytes{}, owned_bytes{}, reserved_bytes{}, aggregate_limit_bytes{};
+  uint64_t load_count{}, inspection_count{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -94,6 +117,18 @@ class workspace {
   bool load(const char* name, const char* path, object_handle&, error&) noexcept;
   bool lookup(const char* name, object_handle&, error&) const noexcept;
   bool inspect(object_handle, object_stats&, error&) noexcept;
+  // Fixed-capacity copied inventory, ordered by occupied physical graph slot.
+  // Names/scalars own their values; handles remain workspace-local identities,
+  // not ownership of graphs/run. Their targets can later retire independently.
+  // Main budget actual/LIMIT appears ONCE in the summary, never attributed to
+  // each main-backed graph. A nonprivate row's zero private bytes are NOT a
+  // claim that graph owns zero storage. Run bytes exclude its borrowed source
+  // budget; remaining run reservation includes any future finish output quota.
+  // Const/bounded observation: no allocation, inspection increment, admission,
+  // source walk, tracked graph copy, execution or borrowed-view retirement.
+  // Stage all fields first; checked arithmetic/invariant failure leaves output
+  // unchanged. Exact UINT64_MAX is a valid sum, not an overflow sentinel.
+  bool list_objects(workspace_snapshot&, error&) const noexcept;
   // Destroy one checked graph/name owner and invalidate its handles/views.
   // The source of ANY retained run phase is protected until that run retires.
   // Independent sampled/result copies and unrelated graphs/runs survive; this

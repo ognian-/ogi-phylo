@@ -33,6 +33,14 @@ bool captured_contains(FILE* stream, const char* expected) {
   const auto bytes = fread(content,1,sizeof(content)-1,stream); content[bytes]=0;
   return strstr(content,expected) != nullptr;
 }
+uint64_t captured_occurrences(FILE* stream,const char* expected) {
+  char content[8192]{};
+  if (fflush(stream) || fseek(stream,0,SEEK_SET)) return 0;
+  const auto bytes=fread(content,1,sizeof(content)-1,stream); content[bytes]=0;
+  uint64_t count{}; const auto step=strlen(expected); const char* at=content;
+  while (step && (at=strstr(at,expected))) { ++count; at+=step; }
+  return count;
+}
 FILE* input_script(const char* source) {
   auto* stream=tmpfile(); if (!stream) return nullptr;
   if (fwrite(source,1,strlen(source),stream)!=strlen(source) || fseek(stream,0,SEEK_SET)) { fclose(stream); return nullptr; }
@@ -226,7 +234,7 @@ void grammar_validation(uint32_t workers) {
       "sample(tree,dag,18446744073709551615,18446744073709551615);\n",
       "begin(run,tree,18446744073709551615,0,1,2,4,8,18446744073709551615);\n",
       "begin(run,tree,\n1,\n2,3,1,2,4,0); advance(run); inspect(run); finish(result,run);\n",
-      "clades(tree,0,2,8,1,64); retire(run); drop(tree);\n",
+      "clades(tree,0,2,8,1,64); retire(run); drop(tree); objects; objects();\n",
       "clades(tree,18446744073709551615,2,18446744073709551615,18446744073709551615,1);\n"
     };
     for (auto source:valid) {
@@ -249,7 +257,8 @@ void grammar_validation(uint32_t workers) {
       "clades(tree,0,2,8,0,1);\n", "clades(tree,0,2,8,1,0);\n", "clades(tree,0,2,8,1,65);\n",
       "clades(tree,0,2,8,1,18446744073709551616);\n", "clades(tree,0,2,8,1;,1);\n",
       "retire();\n", "retire(run,other);\n", "retire(\"run\");\n", "retire(run;);\n",
-      "drop();\n", "drop(first,second);\n", "drop(1);\n", "drop(\"name\");\n", "drop(name;);\n"
+      "drop();\n", "drop(first,second);\n", "drop(1);\n", "drop(\"name\");\n", "drop(name;);\n",
+      "objects(name);\n", "objects(1);\n", "objects(\"name\");\n", "objects(;);\n", "objects(name,other);\n"
     };
     for (auto source:invalid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
@@ -636,6 +645,101 @@ void graph_drop_commands(const char* path, storage_backend backend, uint32_t wor
   }
   CHECK(memory.current()==0 && memory.scratch_current()==0);
 }
+void object_commands(const char* path, storage_backend backend, uint32_t workers) {
+  memory_budget memory{uint64_t{64} << 20}; error err{};
+  {
+    larch3::workspace workspace{memory,larch3_test::options(backend,workers)};
+    larch3::command_frontend commands{memory}, listing{memory}, failed_listing{memory};
+    larch3::dispatch_result dispatched{}; larch3::run_handle run{}; bool has_run{};
+    const auto execute=[&](const char* source,uint64_t committed) {
+      CHECK(commands.begin(text(source),err)); CHECK(commands.refine(workers,err)==larch3::parse_status::ready);
+      CHECK(commands.dispatch(workspace,nullptr,dispatched,err) && dispatched.committed_commands==committed);
+    };
+    const auto observe=[&](larch3::command_frontend& frontend,const char* source,FILE* output,bool success=true) {
+      CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+      const auto current=memory.current(), allocations=memory.allocation_count(), copies=memory.tracked_copy_bytes();
+      const auto owned=workspace.owned_bytes(), reserved=workspace.reserved_bytes(), inspections=workspace.inspection_count();
+      const auto objects=workspace.object_count(), loads=workspace.load_count();
+      const auto* session=has_run?workspace.search_view(run,err):nullptr;
+      anchored_retained_session_metrics science{}; const graph* views[8]{};
+      if (session) { science=session->metrics(); for (unsigned i=0;i<4;++i) { views[i]=session->projection(i); views[4+i]=session->output(i); } }
+      const auto actual=frontend.dispatch(workspace,output,dispatched,err);
+      CHECK(actual==success && dispatched.committed_commands==1);
+      CHECK(memory.current()==current && memory.allocation_count()==allocations && memory.tracked_copy_bytes()==copies);
+      CHECK(workspace.owned_bytes()==owned && workspace.reserved_bytes()==reserved && workspace.inspection_count()==inspections);
+      CHECK(workspace.object_count()==objects && workspace.load_count()==loads);
+      if (session) {
+        const auto after=session->metrics();
+        CHECK(workspace.search_view(run,err)==session && after.completed_waves==science.completed_waves &&
+          after.completed_trials==science.completed_trials && after.query_count==science.query_count && after.committed==science.committed &&
+          after.allocation_count==science.allocation_count && after.tracked_copy_bytes==science.tracked_copy_bytes);
+        for (unsigned i=0;i<4;++i) CHECK(session->projection(i)==views[i] && session->output(i)==views[4+i]);
+      }
+    };
+    auto* empty_output=tmpfile(); CHECK(empty_output); observe(listing,"objects;\n",empty_output);
+    CHECK(captured_contains(empty_output,"objects graphs=0 has_run=0"));
+    CHECK(captured_occurrences(empty_output,"main_owned_bytes=")==1);
+    const auto empty_size=ftell(empty_output);
+    char source[8192]{}; snprintf(source,sizeof(source),"load(source,\"%s\"); sample(tree,source,1979,12); begin(search,tree,1,2,3,1,2,2,2718);\n",path);
+    execute(source,3); CHECK(workspace.lookup_run("search",run,err)); has_run=true;
+    CHECK(listing.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(listing.dispatch(workspace,empty_output,dispatched,err) && dispatched.committed_commands==1);
+    CHECK(ftell(empty_output)==empty_size); fclose(empty_output); // Neither old nor freshly changed state is emitted on replay.
+
+    auto* output=tmpfile(); CHECK(output); observe(listing,"objects();\n",output);
+    CHECK(captured_contains(output,"objects graphs=2 has_run=1"));
+    CHECK(captured_contains(output,"object source handle=0:1 kind=loaded_dag"));
+    CHECK(captured_contains(output,"object tree handle=1:1 kind=sampled_tree"));
+    CHECK(captured_contains(output,"run search generation=1 phase=ready source=1:1"));
+    CHECK(captured_occurrences(output,"main_owned_bytes=")==1 && captured_occurrences(output,"budget=main")==2);
+    const auto ready_size=ftell(output); execute("advance(search);\n",1);
+    CHECK(listing.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(listing.dispatch(workspace,output,dispatched,err) && dispatched.committed_commands==1);
+    CHECK(ftell(output)==ready_size); fclose(output);
+
+    auto* full=fopen("/dev/full","wb"); CHECK(full); char buffer[512]{};
+    if (full) CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    observe(failed_listing,"objects; drop(source);\n",full,false); CHECK(err.code==errc::io);
+    larch3::object_handle original{}; CHECK(workspace.lookup("source",original,err));
+    CHECK(workspace.graph_view(original,err)); if (full) fclose(full);
+    execute("drop(source); sample(source,tree,1979,13);\n",2);
+    larch3::object_handle replacement{}; CHECK(workspace.lookup("source",replacement,err));
+    CHECK(replacement.slot==original.slot && replacement.generation!=original.generation);
+    auto* replay_output=tmpfile(); CHECK(replay_output);
+    CHECK(failed_listing.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(!failed_listing.dispatch(workspace,replay_output,dispatched,err) && dispatched.committed_commands==1 && err.code==errc::io);
+    CHECK(ftell(replay_output)==0 && workspace.graph_view(replacement,err)); fclose(replay_output);
+
+    output=tmpfile(); CHECK(output); observe(listing,"objects;\n",output);
+    char expected[128]{}; snprintf(expected,sizeof(expected),"object source handle=%u:%llu kind=sampled_tree",replacement.slot,(unsigned long long)replacement.generation);
+    CHECK(captured_contains(output,expected) && captured_contains(output,"phase=active")); fclose(output);
+    execute("finish(saved,search);\n",1);
+    output=tmpfile(); CHECK(output); observe(listing,"objects();\n",output);
+    CHECK(captured_contains(output,"kind=merged_result") && captured_contains(output,"phase=finalized"));
+    CHECK(captured_occurrences(output,"main_owned_bytes=")==1 && captured_occurrences(output,"private_owned_bytes=")==2);
+    CHECK(captured_occurrences(output,"budget=private")==1); fclose(output);
+
+    CHECK(commands.begin(text("objects; drop(\n"),err)); CHECK(commands.refine(workers,err)==larch3::parse_status::need_input);
+    CHECK(workspace.graph_view(replacement,err));
+    const auto before_append=commands.metrics(); const auto before_dispatch=workspace.inspection_count();
+    CHECK(!commands.dispatch(workspace,nullptr,dispatched,err) && dispatched.committed_commands==0);
+    CHECK(commands.append(text("source);\n"),err)); CHECK(commands.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(commands.metrics().reused_regions>before_append.reused_regions);
+    output=tmpfile(); CHECK(output);
+    CHECK(commands.dispatch(workspace,output,dispatched,err) && dispatched.committed_commands==2);
+    CHECK(captured_contains(output,expected) && captured_contains(output,"dropped source")); fclose(output);
+    CHECK(!workspace.graph_view(replacement,err) && workspace.inspection_count()==before_dispatch);
+
+    auto* input=input_script("objects();\nstats(missing);\ndrop(saved);\n"); auto* diagnostics=tmpfile(); CHECK(input&&diagnostics);
+    CHECK(!larch3::run_stream(input,nullptr,diagnostics,false,workspace,commands,workers,err));
+    CHECK(captured_contains(diagnostics,"committed_commands=1")); fclose(input); fclose(diagnostics);
+    larch3::object_handle saved{}; CHECK(workspace.lookup("saved",saved,err) && workspace.graph_view(saved,err));
+    execute("retire(search);\n",1); has_run=false;
+    output=tmpfile(); CHECK(output); observe(listing,"objects;\n",output);
+    CHECK(captured_contains(output,"objects graphs=2 has_run=0") && !captured_contains(output,"run search")); fclose(output);
+  }
+  CHECK(memory.current()==0 && memory.scratch_current()==0);
+}
 }
 int main() {
   char directory[]="/tmp/ogi-larch3-XXXXXX"; CHECK(mkdtemp(directory));
@@ -647,6 +751,7 @@ int main() {
     roundtrip(path,backend,workers); scientific_commands(science_path,backend,workers); scientific_streams(science_path,backend,workers);
     exploration_commands(science_path,backend,workers);
     graph_drop_commands(science_path,backend,workers);
+    object_commands(science_path,backend,workers);
   }
   for (uint32_t workers:worker_counts) grammar_validation(workers);
   streams(path); limits_and_failure(path,directory);

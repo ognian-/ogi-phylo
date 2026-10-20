@@ -105,6 +105,44 @@ uint64_t workspace::owned_bytes() const noexcept {
   }
   return result;
 }
+bool workspace::list_objects(workspace_snapshot& result, error& err) const noexcept {
+  workspace_snapshot snapshot{};
+  snapshot.main_owned_bytes = memory_->current(); snapshot.main_reserved_bytes = memory_->limit();
+  snapshot.aggregate_limit_bytes = options_.aggregate_bytes;
+  snapshot.load_count = loads_; snapshot.inspection_count = inspections_;
+  for (uint32_t i = 0; i < 16; ++i) {
+    const auto& object = objects_[i]; if (!object.value) continue;
+    auto& row = snapshot.graphs[snapshot.graph_count++];
+    memcpy(row.name, object.name, strlen(object.name) + 1);
+    row.handle = {i, object.generation, this}; row.kind = object.kind;
+    row.nodes = object.value->nodes.size(); row.edges = object.value->edges.size();
+    row.mutations = object.value->mutations.size(); row.load_number = object.load_number;
+    row.private_budget = object.private_budget != nullptr;
+    if (object.private_budget) {
+      row.private_owned_bytes = object.private_budget->current(); row.private_reserved_bytes = object.private_budget->limit();
+      if (!add(snapshot.private_owned_bytes, row.private_owned_bytes) || !add(snapshot.private_reserved_bytes, row.private_reserved_bytes))
+        return fail(err, errc::overflow, 0, "workspace private inventory accounting overflow");
+    }
+  }
+  if (run_) {
+    const auto* source = run_->session.source();
+    if (!source || !source->memory || run_->source.owner != this || run_->source.slot >= 16 ||
+        objects_[run_->source.slot].value != source || objects_[run_->source.slot].generation != run_->source.generation)
+      return fail(err, errc::invalid_graph, 0, "retained search inventory has an invalid source owner");
+    const auto metrics = run_->session.metrics(); const auto source_bytes = source->memory->current();
+    if (metrics.owned_live_bytes < source_bytes)
+      return fail(err, errc::invalid_graph, 0, "retained search inventory cannot exclude borrowed source budget");
+    snapshot.has_run = true;
+    memcpy(snapshot.run.name, run_->name, strlen(run_->name) + 1);
+    snapshot.run.handle = {run_generation_, this}; snapshot.run.phase = run_->phase; snapshot.run.source = run_->source;
+    snapshot.run_owned_bytes = metrics.owned_live_bytes - source_bytes; snapshot.run_reserved_bytes = run_->reservation;
+  }
+  snapshot.owned_bytes = snapshot.main_owned_bytes; snapshot.reserved_bytes = snapshot.main_reserved_bytes;
+  if (!add(snapshot.owned_bytes, snapshot.private_owned_bytes) || !add(snapshot.owned_bytes, snapshot.run_owned_bytes) ||
+      !add(snapshot.reserved_bytes, snapshot.private_reserved_bytes) || !add(snapshot.reserved_bytes, snapshot.run_reserved_bytes))
+    return fail(err, errc::overflow, 0, "workspace total inventory accounting overflow");
+  result = snapshot; return true;
+}
 bool workspace::load(const char* name, const char* path, object_handle& result, error& err) noexcept {
   uint32_t slot{}; if (!graph_slot(name, slot, err) || !admission(0, false, err)) return false;
   if (!path || !*path || !strcmp(path, "-")) return fail(err, errc::malformed, 0, "load requires a nonempty file path (stdin belongs to the REPL)");
