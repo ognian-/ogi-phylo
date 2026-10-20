@@ -5,8 +5,100 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [checked numeric command expressions](#forty-seventh-campaign-checked-numeric-command-expressions).
-Latest completed: [checked numeric command expressions](#forty-seventh-campaign-checked-numeric-command-expressions).
+Latest implementation: [source-local numeric constant recipes](#forty-eighth-campaign-source-local-numeric-constant-recipes).
+Latest completed: [source-local numeric constant recipes](#forty-eighth-campaign-source-local-numeric-constant-recipes).
+
+## Forty-eighth campaign: source-local numeric constant recipes
+
+Implementation `3b218bd`, shared `25027f8`, C `0cac495`, libogi `f0d0d5d`.
+Independent shipped-source, native/CLI test, paired-trio and profile/cost/
+restoration reviews pass. Initial checks, all application profiles and the first
+finite acquisition and independent actual-packet/summary/final-documentation
+audits pass. Campaign48 is complete; scoped clean closure and counting are
+recorded in the shared ledger. The ten-campaign umbrella stays ACTIVE.
+
+`const NAME = EXPR;` adds earlier-only immutable u64 values inside ONE owned
+submission. All declarations, including unused ones, validate. Duplicate,
+self/forward/missing names reject; names are case-sensitive, at most 63 bytes
+and separate from graph/run names. Constants produce no response or committed
+scientific command. Checked arithmetic, expression limits, eighteen scientific
+verbs and their ownership/response contracts stay unchanged. The same two rules
+and two sixteen-word facts per owner carry source-anchored names/values and full
+slot/generation predecessor links. Absent semantic producers BLOCK rather than
+certifying missing names. The existing 24-read budget permits 22 declarations;
+there is no binding table, extra fact/rule, persistent REPL state or MIR.
+Public separator-only input has no raw owners; defensive empty-record forwarding
+does not manufacture owners from ignored separators. Semantic prefix closure is
+source-ordered: extra blocked/retry/storage work is observed, not predicted.
+
+Explicit CLI `--script-mode submission --script PATH` reads the whole file
+through a bounded 4096-byte reader and existing frontend begin/append before ONE
+refine/dispatch. Default lines/REPL and public `run_stream` remain unchanged.
+Whole-file source/owner/token/parser caps apply; a missing final newline is
+counted inside the source cap. Read/cap/incomplete/syntax/constant failures
+anywhere, including after `quit`, prevent all effects. After valid refinement,
+runtime/output failure preserves the exact committed prefix, not rollback.
+Independent manual/literal/direct controls cover dependency cascades, limits,
+source replacement/reuse, two-round full science/RNG and genuine multiline CLI
+behavior. A test-only `NeedInput` fixture was corrected BEFORE native testing
+to use an open parenthesis; it did not change the grammar. No production failure
+or production-source correction occurred in these checks.
+
+The first [eight checks](results/campaign48-native-attempt1.log) pass in 4.40s.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 105/105, 142.70s | [Tests](results/campaign48-release-attempt1.log) |
+| Focused strict Debug | 15/15, 14.87s | [Tests](results/campaign48-debug-attempt1.log) |
+| Focused Debug ASan | 15/15, 28.24s | [Tests](results/campaign48-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 15/15, 19.80s | [Tests](results/campaign48-ubsan-attempt1.log) |
+| Focused Debug TSan | 15/15, 73.08s | [Tests](results/campaign48-tsan-attempt1.log) |
+
+Isolated private rebuilds used ONE job, drained native work, warm build trees
+and excluded configuration time. Command scope is one `src/larch3.cpp` TU plus
+archive ONLY: 2.343244278s / 84,188KiB max-child RSS. CLI scope is one
+`tools/larch3.cpp` TU plus ONE executable link: 0.587884134s / 76,344KiB.
+Neither is a clean/cold build or aggregate-RSS observation. The command source
+was exactly restored AND rebuilt before the CLI probe. Both probes were removed;
+[source hashes](results/campaign48-restored-source-hashes.log), command
+[actions](results/campaign48-private-command-build.log)/[metrics](results/campaign48-private-command-build.metrics.tsv)
+and CLI [actions](results/campaign48-private-cli-build.log)/[metrics](results/campaign48-private-cli-build.metrics.tsv)
+record the scopes. The [restored eight checks](results/campaign48-restored-release.log)
+pass in 4.61s.
+
+### Constants-driven owned sampling evaluation
+
+The SAME sampling trio adds `--numeric-arguments constants`; literal/expression
+schemas, job/lifecycle columns and native scientific workload remain controls.
+The new source declares seed/start/count before the existing sample command,
+which resolves to 1979/12/4 and IDs 12..15. The first four bounded real10k children
+retain the old limits, imports, four owned outputs, direct full-record proofs,
+source-drop/replay/cleanup and no-choice-TREE limitations; no exports, history,
+warmups or 20B are added. All full scientific/source/direct/drop/cleanup checks
+pass in the [first acquisition](results/campaign48-acquisition-attempt1.log).
+
+| Backing / workers | Four-job batch | Whole process wall | Max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Chain / 1 | 0.145491411s | 0.424190128s | 62,688 |
+| Chain / 4 | 0.041270822s | 0.323501972s | 65,396 |
+| CDRA / 1 | 0.144674407s | 0.432002853s | 64,640 |
+| CDRA / 4 | 0.039844663s | 0.332666824s | 66,948 |
+
+All four children observe 96 source bytes, four regions, eleven rule callbacks,
+8,041,540B ckit parser-graph live/peak storage and zero reused/invalidated
+regions. Each of those seven fields is unchanged after consumed replay:
+fourteen recorded observations, not fourteen distinct counters. These are NOT
+incremental constant-prefix cost, process RSS or the separate frontend
+implementation-budget peak of 384B. No literal-paired parse measurement,
+predicted callback count, performance win or CPU/job-overlap claim follows.
+Whole-process wall includes imports/direct proof/output/cleanup, not just the
+four-job batch. Native full-source API coverage is not whole-file CLI coverage,
+which remains separately tested. Independent actual-packet review passes;
+final summary/documentation reviews pass. Scoped clean closure/counting are
+recorded in the shared ledger; [compact summary](results/campaign48-summary.json).
+
+Recommended next, NOT started: quoted-path constants and an explicit pure
+script-check mode, without a core/environment or general scripting framework.
 
 ## Forty-seventh campaign: checked numeric command expressions
 

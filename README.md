@@ -123,18 +123,28 @@ parameters, source/direct-output comparisons, replay/drop and cleanup checks.
 Independent final packet/documentation reviews pass; Campaign47 is complete
 and the shared ledger records clean-drained closure. The umbrella is ACTIVE. See
 [the compact summary](results/campaign47-summary.json),
-[the current plan](PLAN.md#campaign47-checked-numeric-command-expressions)
+[the completed plan](PLAN.md#campaign47-checked-numeric-command-expressions)
 and [the expression contract](#checked-numeric-command-expressions).
 Fitch defaults are unchanged. Companion C15's uniform multiple builtin-i32
 parameters remain separate C/MIR work, not a larch3 dependency.
 
-Next recommended Campaign48 explores source-derived immutable numeric constants
-within a bounded submission and an explicit whole-file script-submission mode,
-preserving existing linewise scripts and the REPL. This does not promise
-persistent interactive constants, MIR or a language framework. Source/API
-feasibility passes; concrete reviewed plans follow C47 closure. Companion C16
-would address checked signed `/` and `%`, runtime guards and lazy evaluation separately in
-C/MIR. Release/production qualification remains deferred.
+Campaign48 implements source-local immutable numeric constants and explicit
+whole-file script submission, preserving default linewise scripts and the REPL.
+All105 Release tests and fifteen focused checks in each Debug/ASan/UBSan/TSan
+profile pass, along with restored8/8 checks and independent isolated-build/source
+restoration audits. The first four-child constants packet passes independent
+actual-packet audit. Summary/final-documentation reviews pass and Campaign48
+is complete; scoped clean closure/counting are recorded in the active shared ledger.
+See [the current plan](PLAN.md#campaign48-source-local-numeric-constant-recipes)
+and [constant recipes](#source-local-constants-and-file-submissions).
+There are no persistent interactive bindings or new compiler/MIR dependency.
+Companion C16's checked signed `/` and `%`, runtime guards and lazy evaluation
+remain separate C/MIR work. Release/production qualification remains deferred.
+
+Recommended next, NOT started: source-local quoted-path constants/aliases beside
+numeric constants, plus explicit side-effect-free whole-script checking. Retain
+the22-binding bound and source-derived facts, not a persistent environment, REPL
+state or core binding table. Concrete reviewed scope follows C48 closure.
 
 ## Larch3 resident workspace
 
@@ -159,6 +169,7 @@ The grammar retains `load(NAME, "PATH")`, `stats(NAME)`, `help` and `quit`, and
 includes these workspace/scientific commands:
 
 ```text
+const NAME = EXPR;
 save(NAME, "PATH");
 sample(TREE, DAG, SEED, ID);
 sample_batch(PREFIX, DAG, SEED, START, COUNT);
@@ -183,9 +194,10 @@ Names are identifiers of at most 63 bytes. Paths use double quotes and support
 plain/gzip file loading uses the existing importer; `load(..., "-")` and
 `save(..., "-")` are rejected because stdin/stdout belong to the interpreter.
 Numeric command arguments accept unsigned decimal literals in
-`0..18446744073709551615`, binary `+`, `-`, `*` and grouping parentheses;
+`0..18446744073709551615`, earlier numeric constants, binary `+`, `-`, `*`
+and grouping parentheses;
 leading zeros remain decimal. Every intermediate is checked, with no unary
-signs, names, division, hex, exponents or fractions. Existing literal commands
+signs, assignment, division, hex, exponents or fractions. Existing literal commands
 remain valid. Numeric CLI options keep their existing literal-decimal syntax;
 expression support is for command arguments, not executable options. EOF exits
 cleanly unless a command is unfinished. The workspace holds at most 16 named
@@ -231,8 +243,9 @@ checked; command facts never retain borrowed graph/projection pointers.
 ### Checked numeric command expressions
 
 Arithmetic is available in ALL existing numeric argument positions: seeds/IDs,
-counts, roots, waves/trials and clade-page bounds. Names and quoted paths are not
-expressions. For example, after loading `main`:
+counts, roots, waves/trials and clade-page bounds. Object-name and quoted-path
+arguments remain literal; numeric expressions can use earlier constants.
+For example, after loading `main`:
 
 ```text
 sample_batch(trees, main, (2000-20)-1, 3*4, 2+2);
@@ -242,8 +255,8 @@ This is the same request as literal seed1979, start12 and count4. Multiplication
 binds tighter than addition/subtraction; binary operators are left-associative.
 Every literal and EVERY evaluated intermediate must fit u64. There is no wrap,
 algebraic rescue or short-circuit: `1-2+1` fails at the first subtraction, and
-`0*(18446744073709551615+1)` fails inside the group. Unary `+`/`-`, variables,
-identifiers, division, function calls and implicit multiplication are unsupported.
+`0*(18446744073709551615+1)` fails inside the group. Unary `+`/`-`, mutable variables,
+division, function calls and implicit multiplication are unsupported.
 Existing command-specific domains apply AFTER evaluation, including COUNT,
 WAVES/TRIALS, MIN/MAX bounds and checked START+job-count ranges. Literal range
 errors point to the literal, arithmetic errors to the operator and domain errors
@@ -251,7 +264,7 @@ to the whole argument. Syntax/arithmetic/expression-limit/domain failures retain
 the existing malformed-command classification and perform no graph work.
 
 Each numeric expression admits at most32 meaningful tokens and grouping depth8,
-excluding the surrounding command parentheses. Literals, operators and grouping
+excluding the surrounding command parentheses. Literals, constant identifiers, operators and grouping
 parentheses count; newlines do not. Valid expressions have odd token counts:
 31 fits this nominal cap, while the next valid size33 exceeds it. Existing
 submission/command/parse-memory limits still apply. There is no extra global
@@ -296,6 +309,97 @@ Pool1/4 describes requested/prepared workers, not observed overlap or simultaneo
 CPU execution. Frontend setup/refinement is not isolated arithmetic/parse cost;
 these single observations are not a literal-versus-expression timing comparison,
 speedup claim or allocator ranking. See the linked compact packet summary.
+
+### Source-local constants and file submissions
+
+`const NAME = EXPR;` defines an immutable u64 value visible only to later numeric
+expressions in the SAME submission. Names are case-sensitive identifiers of at
+most63 bytes, in a separate namespace from named graphs/runs. Every declaration,
+including unused ones, is validated. Duplicate definitions, self/forward/missing
+references, assignment and nonnumeric values reject; there is no shadowing or
+implicit workspace lookup. Existing checked arithmetic/domain rules still apply.
+Declarations produce no output and do not increment `committed_commands`;
+declaration-only and empty submissions succeed with0 scientific effects.
+
+Use `--script-mode submission --script recipe.l3` for a file whose lines share
+constants. For example:
+
+```text
+const seed = 2000-(20+1);
+const start = 3*4;
+const count = 2+2;
+load(main, "/data/native.pb");
+sample_batch(trees, main, seed, start, count);
+objects;
+quit;
+```
+
+The default `--script-mode lines` and existing REPL/piped input are unchanged:
+constants do NOT survive separately executed lines/submissions, though multiple
+declarations/commands can share one line. An open grouped expression continues
+the same submission; an ungrouped newline terminates a declaration. Starting a
+new frontend submission retires its source bindings, not independently owned
+workspace graphs. There are no includes, persistent variables or procedure engine.
+
+Submission mode requires an explicit nonempty file path, not stdin `-`. Missing,
+duplicate or invalid mode options and misuse reject before opening that file,
+independently of option order. A private4096-byte reader feeds existing
+`begin`/`append`, then performs ONE whole-file refine/dispatch; it introduces no
+second syntax parser or unbounded file buffer. The WHOLE file shares existing
+defaults:1MiB source,256 owners,32768 tokens and16MiB parser memory. For a nonempty
+file missing its last newline, ONE counted newline is appended inside the source
+cap, even after a final semicolon; empty/already-newline-terminated files add none.
+
+All bytes are read and refined, including text after `quit`. Read/cap/incomplete/
+syntax/constant failure anywhere prevents ALL application effects, including an
+earlier valid `load`. Once whole-file refinement succeeds, runtime or output
+failure retains the exact earlier committed command prefix; this is not a
+transactional rollback. A valid `quit` still stops dispatch. The public
+`run_stream` API retains its line-oriented behavior.
+
+The same two rules and two sixteen-word facts per owner carry the bindings.
+Each semantic record observes its immediate predecessor's SEMANTIC fact as a
+completed-prefix certificate, then follows full-generation constant-owner links
+in word14. An absent producer record BLOCKS; it is not a completed negative
+lookup. Source-anchored full name bytes establish equality, not hashes alone.
+The bound22 declarations is the existing24-read budget minus own syntax and
+immediate predecessor; repeated reads deduplicate across all expressions.
+Normal records forward the nearest constant, so binding lookup skips intervening
+commands; finding the immediate predecessor still scans bounded source order.
+One-name load/save path spans move to words3/4; no public binding API, binding
+table, injected context facts or extra rules/facts are added. Prefix closure is
+source-ordered and may add real blocked/retry/storage work, not predicted counts.
+The coarse carver skips separators/newlines when no owner has started, so public
+empty/separator-only input has zero raw owners. Defensive empty-record forwarding
+does not manufacture such owners.
+
+#### Campaign48 verification status
+
+All105 Release and fifteen focused checks in each Debug/sanitizer profile pass;
+restored targeted checks pass8/8 in4.61s. The isolated command-TU rebuild takes
+2.343244278s/84,188KiB maximum-child RSS (one TU+archive only); the CLI probe takes
+0.587884134s/76,344KiB (one TU+one link). Each uses one admitted job, drained/warm
+conditions and excludes configuration—not a clean-project or runtime parse cost.
+Independent exact-source restoration audit passes.
+
+All four native constants configurations observe96 source bytes, four regions,
+eleven rule callbacks and8,041,540 parser live=peak bytes, with reused=invalidated0.
+ALL seven fields remain identical after consumed replay. The byte observation is
+the graph-owned arena footprint, not incremental constant/lookup cost, process
+RSS or the driver's separate384-byte wrapper-budget peak. The96-byte source is
+the native full-source API recipe, not the file reader's counted EOF newline.
+
+Native four-output batch times are145.491/41.271ms for chain P1/P4 and
+144.674/39.845ms for CDRA P1/P4. These are single observations without a paired
+literal acquisition, isolated parsing/lookup cost or timing-win claim. Prepared
+worker geometry is not observed CPU/job overlap. Full science/source/direct,
+drop/replay and cleanup checks pass; the real TREE still has0choices/RNG draws,
+while tiny choice-rich DAG tests establish the independent scientific/RNG scope.
+
+Tiny actual CLI checks exercise whole-file submission separately from the native
+full-source workload. Independent actual-packet/summary/final-documentation
+reviews pass. Scoped clean closure is recorded in the shared ledger; none of
+this creates persistent REPL bindings. See [the compact summary](results/campaign48-summary.json).
 
 ### Copied workspace inventory
 

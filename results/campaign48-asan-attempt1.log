@@ -1,0 +1,35 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+      Start 24: test_larch3
+ 1/15 Test #24: test_larch3 ......................   Passed    2.64 sec
+      Start 25: test_larch3_constants
+ 2/15 Test #25: test_larch3_constants ............   Passed    0.64 sec
+      Start 26: test_larch3_drop
+ 3/15 Test #26: test_larch3_drop .................   Passed    1.34 sec
+      Start 27: test_larch3_feedback
+ 4/15 Test #27: test_larch3_feedback .............   Passed    7.88 sec
+      Start 28: test_larch3_fitch
+ 5/15 Test #28: test_larch3_fitch ................   Passed    2.44 sec
+      Start 29: test_larch3_lifecycle
+ 6/15 Test #29: test_larch3_lifecycle ............   Passed    1.48 sec
+      Start 30: test_larch3_merge
+ 7/15 Test #30: test_larch3_merge ................   Passed    1.21 sec
+      Start 31: test_larch3_numeric
+ 8/15 Test #31: test_larch3_numeric ..............   Passed    0.69 sec
+      Start 32: test_larch3_objects
+ 9/15 Test #32: test_larch3_objects ..............   Passed    0.96 sec
+      Start 33: test_larch3_sample_batch
+10/15 Test #33: test_larch3_sample_batch .........   Passed    1.22 sec
+      Start 34: test_larch3_save
+11/15 Test #34: test_larch3_save .................   Passed    1.51 sec
+      Start 35: test_larch3_science
+12/15 Test #35: test_larch3_science ..............   Passed    0.61 sec
+      Start 36: test_larch3_spr_batch
+13/15 Test #36: test_larch3_spr_batch ............   Passed    1.91 sec
+      Start 81: test_larch3_genome_access_cli
+14/15 Test #81: test_larch3_genome_access_cli ....   Passed    2.26 sec
+      Start 82: test_larch3_submission_cli
+15/15 Test #82: test_larch3_submission_cli .......   Passed    1.44 sec
+
+100% tests passed, 0 tests failed out of 15
+
+Total Test time (real) =  28.24 sec

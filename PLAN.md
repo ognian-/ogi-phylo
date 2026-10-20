@@ -15,18 +15,32 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign48 planned
+## Current campaign: coordinated Campaign48 complete
 
-Run6/10 planned; completed5. Clean app `5bd5505`, shared `ab8283e`, C
+Run6/10 implementation/evidence and final independent summary/documentation
+reviews pass. Source app `3b218bd`, MIR `25027f8`, C `0cac495`.
+Independent implementation/test/trio, profile/cost/restoration and first actual
+packet audits pass:105 Release and15 focused checks in all four profiles;
+restored8/8 pass. Four real10k children preserve full scientific/ownership
+controls. Actual96-byte source has4regions/11rule calls/8,041,540B parser graph
+live=peak, unchanged on consumed replay, for all configurations; no inferred
+incremental parse cost or speed claim. Native whole-source API and tiny actual
+whole-file CLI proofs are distinct. Two-round choice-rich independent controls
+remain. Bare separators are skipped by carving, not fabricated empty owners;
+public no-effect separator submissions and defensive forwarding are distinct.
+Recommend source-local quoted-path constants and explicit side-effect-free
+script checking, preserving22/dependency/storage bounds and old line mode;
+pair bounded C bitmask computation. Concrete next plans follow clean closure.
+Planning baseline: app `5bd5505`, shared `ab8283e`, C
 `9c7ccba`, libogi `f0d0d5d`. C47 exact expression recipes work with stable
 science/ownership. Source-local constants make recipe parameters reusable;
 explicit whole-file submission avoids physical-line scope surprises without
 inventing persistent interactive variables. C16 checked /% advances the other
-consumer. Source/API feasibility passes; independent review/commit before edits.
+consumer. Source/API feasibility passed; plans were independently reviewed/committed before edits.
 
 ### Campaign48: source-local numeric constant recipes
 
-- [ ] `const NAME = EXPR;` defines earlier-only immutable u64 values for existing
+- [x] `const NAME = EXPR;` defines earlier-only immutable u64 values for existing
       numeric expressions. Add identifier primaries to syntax, resolve/fold in
       separate semantics. All declarations, even unused, validate; duplicate/
       self/forward/missing names reject at actual name/use, no shadow/assignment/
@@ -34,7 +48,7 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       <=63 bytes; numeric and workspace-object namespaces separate. Preserve
       all checked +/-/* intermediate/operator/literal/domain diagnostics,
       nominal32 expression tokens/depth8 and old18 scientific verbs/defaults.
-- [ ] Reuse two rules/two16-word facts per owner and existing source/arena caps.
+- [x] Reuse two rules/two16-word facts per owner and existing source/arena caps.
       Reserve semantic word14 for a FULL slot32/generation32 nearest-constant
       link; move load/save path spans from13/14 to unused3/4 (one-name paths).
       Each normal semantic record forwards its preceding environment; constant
@@ -46,7 +60,7 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       readiness. Max declarations22=max_reads24−2, deduplicated reads across all
       expressions; no binding table/new facts/rule/cap/AST/context injections or
       token prepass. Observe extra callbacks/storage, no predicted count gate.
-- [ ] Empty/separator-only owners also publish explicit no-effect forwarding
+- [x] Defensive empty owners also publish explicit no-effect forwarding
       records. Constant/empty owners are consumed by dispatch without output or
       committed_commands increment; declaration-only source succeeds with0.
       Existing scientific response shapes and side effects remain unchanged.
@@ -57,7 +71,9 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       unconsumed append retains closed prefix and rebuilds affected tail. No
       arbitrary middle-edit locality promise: future insertion would require
       explicit predecessor-topology invalidation, not a source-revision shortcut.
-- [ ] CLI `--script-mode lines|submission`, default lines. Submission requires
+      Current coarse carving skips bare separators before starting an owner;
+      empty/separator-only public submissions therefore have zero raw owners.
+- [x] CLI `--script-mode lines|submission`, default lines. Submission requires
       explicit non-'-' --script PATH; reject missing/duplicate/bad mode/misuse
       before fopen, independent of flag order. Keep existing lines/REPL behavior
       and public run_stream API untouched. Private bounded4096B reader uses
@@ -69,11 +85,11 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       constant failure anywhere gives0effects, so quit cannot hide later syntax.
       After valid refinement, runtime/output failure retains exact committed
       prefix. No persistent REPL constants/state, includes or scripting framework.
-- [ ] Independent C++ constant cascades/manual literal values/all numeric
+- [x] Independent C++ constant cascades/manual literal values/all numeric
       positions/full-name/case/namespace distinctions/duplicate/self/forward/
       missing/pending-producer-vs-completed-negative/unused arithmetic errors.
       Exact22declarations and23rejection, use after nonconstant predecessor to
-      exercise full24read budget, many nonconstant/empty owners without lookup
+      exercise full24read budget, many nonconstant owners/ignored separators without lookup
       read growth, no-op/P1P4/owned-source/append-tail/prefix-reuse/replacement/
       source-name-slot ABA/consumed sticky/output-prefix controls. Public tests
       establish P1/P4 dependency resolution, not hidden scheduler-state pauses
@@ -81,7 +97,7 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       protocol, with no new test hook. Preserve C47
       literal/arithmetic controls; add genuine TWO-round constant/literal/direct
       full-record/genome/provenance/RNG/source-drop/cleanup proof.
-- [ ] Independent actual CLI tests for default/explicit lines unchanged,
+- [x] Independent actual CLI tests for default/explicit lines unchanged,
       multiline constant submission success with genuine tiny scientific recipe
       and projected export comparison, later syntax/constant errors prevent
       earlier load, runtime failure retains earlier load, quit+later syntax,
@@ -89,7 +105,7 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       only and misuse-before-open. Existing real16 scientific configurations
       remain controls; newfile test may use host Python and existing tiny PB
       encoder, not a shipped dependency or second language evaluator.
-- [ ] SAME sampling native/host/checker adds third --numeric-arguments constants,
+- [x] SAME sampling native/host/checker adds third --numeric-arguments constants,
       old literals/expressions schema/stdout/recipes intact. New explicit schema/
       mode/ACTUAL whole one-line source:
       `const seed=2000-21; const start=3*4; const count=2+2; sample_batch(out,source,seed,start,count);`
@@ -100,7 +116,7 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       regions,rule_runs,live,peak,reused,invalidated), native+host equality and
       byte-length checks; observe counts, no prefix-cost/timing-win expectation.
       Existing response/job/lifecycle columns, no program/framework/evaluator.
-- [ ] First finite4canonicalreal10k chain/CDRA×P1P4/8TSVs16job20lifecycle rows,
+- [x] First finite4canonicalreal10k chain/CDRA×P1P4/8TSVs16job20lifecycle rows,
       same1resident+1direct-reference import/four owned outputs/one-at-a-time
       direct proofs/old512main+32controller+4×128outputMiB/2GiB resident and
       separate16frontend/128reference/32directprepare/128directoutputMiB bounds,
@@ -108,7 +124,7 @@ consumer. Source/API feasibility passes; independent review/commit before edits.
       Native workload exercises full-source API, NOT whole-file CLI; tiny real
       CLI test covers that path separately. TREE0choices/RNG/four owned copies
       versus tiny independent DAG diversity stays explicit; no timing gate.
-- [ ] Root max4 global jobs/no same-build overlap; useful isolated private
+- [x] Root max4 global jobs/no same-build overlap; useful isolated private
       command and CLI TU/archive-or-link cost scopes/exact restoration, full
       Release/relevant focused Debug/ASan/UBSan/TSan and actual CLI. Companion
       C16 all5profiles/CLI/costs. Independent source/tests/trio/packet/docs
