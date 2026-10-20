@@ -43,6 +43,10 @@ resident_spr_budget spr_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
 }
+resident_validation_budget validation_budget(const memory_budget& memory) noexcept {
+  return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
+          memory.allocation_count(), memory.tracked_copy_bytes()};
+}
 struct resident_sample_timer {
   uint64_t& total;
   uint64_t started{clock_ns()};
@@ -189,6 +193,78 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
       !add(snapshot.reserved_bytes, snapshot.private_reserved_bytes) || !add(snapshot.reserved_bytes, snapshot.run_reserved_bytes))
     return fail(err, errc::overflow, 0, "workspace total inventory accounting overflow");
   result = snapshot; return true;
+}
+bool workspace::validate_graphs(const object_handle* requested, size_t count,
+                                resident_validation_report& report, error& err) const noexcept {
+  object_handle handles[4]{};
+  // A caller may reuse a source handle stored in the previous report. Capture
+  // valid request storage before resetting that report, without dereferencing
+  // null or out-of-range input spans on invalid calls.
+  if (requested && count && count <= validation_batch_max_jobs)
+    for (size_t i = 0; i < count; ++i) handles[i] = requested[i];
+  report = {};
+  resident_sample_timer elapsed{report.total_ns};
+  report.count = count;
+  if (!requested || !count || count > validation_batch_max_jobs)
+    return fail(err, errc::resource_limit, 0, "resident validation needs 1..4 graph handles");
+
+  const graph* sources[4]{};
+  // Resolve the complete borrowed request before any allocation or validator
+  // entry. Duplicate sources are independent read-only requests, not deduped.
+  for (size_t i = 0; i < count; ++i) {
+    report.jobs[i].source = handles[i];
+  }
+  for (size_t i = 0; i < count; ++i) {
+    sources[i] = graph_view(handles[i], err);
+    if (!sources[i]) { err.offset = i; return false; }
+    if (!sources[i]->finalized || !sources[i]->memory || sources[i]->root >= sources[i]->nodes.size())
+      return fail(err, errc::invalid_graph, i, "validation requires a finalized workspace graph with a valid root");
+    if (sources[i]->nodes.size() > options_.max_nodes || sources[i]->edges.size() > options_.max_edges)
+      return fail(err, errc::resource_limit, i, "validation source exceeds workspace graph bounds");
+  }
+  if (!options_.workers || options_.workers > 4 || !options_.controller_bytes || !options_.score_bytes)
+    return fail(err, errc::resource_limit, 0, "invalid resident validation worker/controller/scratch plan");
+
+  workspace_snapshot snapshot{};
+  if (!list_objects(snapshot, err)) return false;
+  uint64_t private_limits{}, reservation{};
+  if (!checked_mul(count, options_.score_bytes, private_limits) ||
+      !checked_add(snapshot.reserved_bytes, options_.controller_bytes, reservation) ||
+      !checked_add(reservation, private_limits, reservation))
+    return fail(err, errc::overflow, 0, "resident validation aggregate reservation overflow");
+  report.reserved_bytes = reservation;
+  if (reservation > options_.aggregate_bytes)
+    return fail(err, errc::resource_limit, 0, "resident validation controller/scratch limits exceed aggregate capacity");
+
+  // Stack descriptors acquire no main/private/run allocations. These fresh
+  // budgets are mutually distinct, including for repeated source handles.
+  memory_budget controller{options_.controller_bytes};
+  memory_budget scratch[4]{memory_budget{options_.score_bytes}, memory_budget{options_.score_bytes},
+                           memory_budget{options_.score_bytes}, memory_budget{options_.score_bytes}};
+  validation_job jobs[4]{};
+  report.controller.limit_bytes = options_.controller_bytes;
+  for (size_t i = 0; i < count; ++i) {
+    jobs[i].source = sources[i];
+    jobs[i].options = {.memory=&scratch[i], .storage=options_.storage, .workers=1,
+      .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
+      .root_boundary={&sources[i]->genome_storage, sources[i]->nodes[sources[i]->root].genome}};
+    report.jobs[i].scratch.limit_bytes = options_.score_bytes;
+  }
+  const validation_batch_options batch_options{.memory=&controller, .workers=options_.workers,
+    .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+  const bool succeeded = ogi_phylo::validation_batch(jobs, count, batch_options, report.batch, err);
+  // Native scope, frames and pool have all joined/drained before these copied
+  // observations. Never overwrite a completed result merely due to later stop.
+  for (size_t i = 0; i < count; ++i) {
+    auto& observed = report.jobs[i];
+    const auto& job = jobs[i];
+    observed.status = job.status;
+    observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
+    observed.validation = job.validation; observed.validation_ns = job.validation_ns;
+    observed.scratch = validation_budget(scratch[i]);
+  }
+  report.controller = validation_budget(controller);
+  return succeeded;
 }
 bool workspace::save_graph(object_handle handle, const char* path, memory_budget& writer,
                            error& err, native_save_metrics& metrics) const noexcept {

@@ -17,7 +17,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, constant };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, constant };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -38,7 +38,7 @@ constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // Name-list commands reuse the ordinary numeric words for up-to-five span
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
-bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge; }
+bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
 bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr; }
 size_t first_number_word(command_kind kind) noexcept { return kind == command_kind::spr ? 11 : numeric_word; }
 struct command_shape { const char* signature; uint8_t arguments, names, numbers; bool path; };
@@ -60,6 +60,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::save: return {"expected save(NAME, \"PATH\")", 2, 1, 0, true};
     case command_kind::fitch: return {"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])", 2, 2, 0, false};
     case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
+    case command_kind::validate: return {"expected validate(NAME0[, NAME1[, NAME2[, NAME3]]])", 1, 1, 0, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
@@ -404,6 +405,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "save")) kind = command_kind::save;
   else if (text_is(verb, "fitch")) kind = command_kind::fitch;
   else if (text_is(verb, "merge")) kind = command_kind::merge;
+  else if (text_is(verb, "validate")) kind = command_kind::validate;
   else { delta.fail("unknown command (try help)", verb_token.source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   auto expected = shape(kind);
@@ -415,7 +417,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     if (!split_arguments(context, {after_verb + 1, end - 1}, arguments, count, delta, expected.signature)) return;
   }
-  if (name_list(kind) && count >= 2 && count <= 5) expected.arguments = expected.names = uint8_t(count);
+  if (kind == command_kind::validate) {
+    if (count >= 1 && count <= 4) expected.arguments = expected.names = uint8_t(count);
+  } else if (name_list(kind) && count >= 2 && count <= 5) expected.arguments = expected.names = uint8_t(count);
   if (kind == command_kind::spr && count >= 5 && count <= 8) {
     expected.arguments = uint8_t(count); expected.names = uint8_t(count - 3);
   }
@@ -575,7 +579,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 262143;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 524287;
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -725,6 +729,47 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         handle.slot, (unsigned long long)handle.generation, (unsigned long long)stats.nodes, (unsigned long long)stats.edges,
         (unsigned long long)stats.mutations, (unsigned long long)stats.owned_bytes, (unsigned long long)stats.load_number,
         unsigned(stats.kind), (unsigned long long)workspace.reserved_bytes());
+    } else if (kind == command_kind::validate) {
+      object_handle sources[4]{};
+      // Resolve the complete list before starting any scientific work. Object
+      // identifiers never substitute source-local numeric/path constants.
+      for (size_t i = 0; i < expected.names; ++i)
+        if (!workspace.lookup(names[i], sources[i], err)) return failed();
+      resident_validation_report report{};
+      if (!workspace.validate_graphs(sources, expected.names, report, err)) return failed();
+      ++impl_->committed; // One joined observation precedes ALL response writes.
+      if (output) {
+        const auto& batch = report.batch; const auto& control = report.controller;
+        written = fprintf(output,
+          "validated count=%llu workers_requested=%u workers_used=%u submitted=%llu succeeded=%llu failed=%llu cancelled=%llu peak_active_job_lifetimes=%llu reserved_bytes=%llu native_aggregate_reserved_bytes=%llu control_bytes=%llu total_ns=%llu prepare_ns=%llu batch_ns=%llu controller_limit_bytes=%llu controller_current_bytes=%llu controller_peak_bytes=%llu controller_scratch_peak_bytes=%llu controller_allocations=%llu controller_tracked_copy_bytes=%llu\n",
+          (unsigned long long)report.count, batch.workers_requested, batch.workers_used,
+          (unsigned long long)batch.submitted, (unsigned long long)batch.succeeded,
+          (unsigned long long)batch.failed, (unsigned long long)batch.cancelled,
+          (unsigned long long)batch.peak_active_job_lifetimes, (unsigned long long)report.reserved_bytes,
+          (unsigned long long)batch.aggregate_reserved_bytes, (unsigned long long)batch.control_bytes,
+          (unsigned long long)report.total_ns, (unsigned long long)batch.prepare_ns, (unsigned long long)batch.batch_ns,
+          (unsigned long long)control.limit_bytes, (unsigned long long)control.current_bytes,
+          (unsigned long long)control.peak_bytes, (unsigned long long)control.scratch_peak_bytes,
+          (unsigned long long)control.allocations, (unsigned long long)control.tracked_copy_bytes);
+        for (size_t i = 0; i < report.count && written >= 0; ++i) {
+          const auto& job = report.jobs[i]; const auto& scratch = job.scratch; const auto& validation = job.validation;
+          written = fprintf(output,
+            "validation_job %s input=%llu source_slot=%u source_generation=%llu status=%u problem=%u problem_offset=%llu validation_ns=%llu scratch_limit_bytes=%llu scratch_current_bytes=%llu scratch_peak_bytes=%llu scratch_tagged_peak_bytes=%llu scratch_allocations=%llu scratch_tracked_copy_bytes=%llu tree_fast_path=%u nodes_checked=%llu edges_checked=%llu leaf_set_nodes=%llu leaf_set_index_bytes=%llu leaf_union_visits=%llu leaf_multiway_calls=%llu leaf_multiway_operands=%llu leaf_multiway_node_visits=%llu leaf_multiway_new_branches=%llu leaf_multiway_workspace_bytes=%llu genome_branch_visits=%llu genome_leaf_visits=%llu genome_shared_subtrees_skipped=%llu genome_shared_entries_skipped=%llu\n",
+            names[i], (unsigned long long)i, job.source.slot, (unsigned long long)job.source.generation,
+            unsigned(job.status), unsigned(job.problem), (unsigned long long)job.problem_offset,
+            (unsigned long long)job.validation_ns, (unsigned long long)scratch.limit_bytes,
+            (unsigned long long)scratch.current_bytes, (unsigned long long)scratch.peak_bytes,
+            (unsigned long long)scratch.scratch_peak_bytes, (unsigned long long)scratch.allocations,
+            (unsigned long long)scratch.tracked_copy_bytes, unsigned(validation.tree_fast_path),
+            (unsigned long long)validation.nodes_checked, (unsigned long long)validation.edges_checked,
+            (unsigned long long)validation.leaf_set_nodes, (unsigned long long)validation.leaf_set_index_bytes,
+            (unsigned long long)validation.leaf_union_visits, (unsigned long long)validation.leaf_multiway_calls,
+            (unsigned long long)validation.leaf_multiway_operands, (unsigned long long)validation.leaf_multiway_node_visits,
+            (unsigned long long)validation.leaf_multiway_new_branches, (unsigned long long)validation.leaf_multiway_workspace_bytes,
+            (unsigned long long)validation.genome_branch_visits, (unsigned long long)validation.genome_leaf_visits,
+            (unsigned long long)validation.genome_shared_subtrees_skipped, (unsigned long long)validation.genome_shared_entries_skipped);
+        }
+      }
     } else if (kind == command_kind::sample) {
       if (!workspace.lookup(names[1], source_handle, err) || !workspace.sample(names[0], source_handle, numbers[0], numbers[1], handle, err)) return failed();
       ++impl_->committed;
@@ -1118,6 +1163,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
+        "validate(NAME0[, NAME1[, NAME2[, NAME3]]]); checks 1..4 immutable graphs with independent jobs.\n"
         "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
         "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
         "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
@@ -1136,6 +1182,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n"
         "Drop releases one graph/name without cascading; a retained run's source is protected until retire.\n"
         "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"
+        "Validation uses one transient controller and one score-budget scratch per input; no result objects or validation cache.\n"
+        "Each exact graph validator stays serial; worker/job lifetime counts do not prove CPU overlap.\n"
         "Save exclusively creates a new projected native PB with a dedicated 128 KiB writer limit; failures may leave a new partial file.\n");
     } else { ++impl_->committed; impl_->quit = true; }
     // Flush at the effect boundary: a buffered write error must report the

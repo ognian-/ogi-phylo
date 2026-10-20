@@ -7,6 +7,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/retained_spr.hpp>
+#include <ogi_phylo/validation_batch.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
@@ -102,6 +103,32 @@ struct resident_sample_report {
   // One transient LIMIT reused for source validation then joined batch runtime.
   resident_sample_budget controller{};
   resident_sample_job_report jobs[4]{};
+};
+struct resident_validation_budget {
+  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_validation_job_report {
+  object_handle source{};
+  validation_job_status status{validation_job_status::pending};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  // Exact native counters as returned, including a failed attempt's prefix.
+  validation_metrics validation{};
+  uint64_t validation_ns{};
+  // Transient private budget: current is zero after the joined call. Peak is
+  // total budget high-water; scratch_peak counts only scratch-tagged storage.
+  resident_validation_budget scratch{};
+};
+struct resident_validation_report {
+  uint64_t count{}, reserved_bytes{}, total_ns{};
+  // Native admission uses unique source CURRENT charges and planned runtime;
+  // reserved_bytes above instead includes ALL workspace LIMIT reservations.
+  // Overlapping job-body lifetimes do not prove CPU overlap or within-graph
+  // parallelism: each exact semantic validator remains serial.
+  validation_batch_metrics batch{};
+  resident_validation_budget controller{};
+  resident_validation_job_report jobs[4]{};
 };
 struct resident_fitch_request {
   object_handle source{};
@@ -263,6 +290,21 @@ class workspace {
   // Stage all fields first; checked arithmetic/invariant failure leaves output
   // unchanged. Exact UINT64_MAX is a valid sum, not an overflow sentinel.
   bool list_objects(workspace_snapshot&, error&) const noexcept;
+  // Read-only exact validation of 1..4 current graph handles, all kinds and
+  // repeated sources allowed. Copy/resolve EVERY handle and check graph caps
+  // before allocation. Each source uses its actual frozen UA genome boundary;
+  // validation does not impose a reference-UA policy on assigned trees.
+  // Add ONE controller LIMIT and count distinct score LIMITS to ALL workspace
+  // reservations, including active-run/future-output quotas. Runtime and each
+  // job's initially empty scratch budget are independent of all source/main/
+  // private/run budgets. No source owner, counter, history, cache or view changes.
+  // Report resets on entry and owns copied values only. Every accepted job is
+  // joined/drained before return; scratch/controller current is then zero.
+  // Completed sibling success/failure and partial native metrics survive any
+  // failure. Error selects first failed request slot, else first cancelled slot.
+  // Cancellation is before synchronous validator entry, never mid-validator.
+  bool validate_graphs(const object_handle*, size_t count,
+                       resident_validation_report&, error&) const noexcept;
   // Save a checked graph's existing native wire PROJECTION, not an archival
   // representation. Path is nonempty, at most 4095 bytes and not "-"; existing
   // files/stream aliases are never overwritten by the exclusive writer.
