@@ -1288,6 +1288,16 @@ from a separate128MiB budget, with export wall explicitly excluded. Initial
 proof graphs are immutable source extractions, not evolved/assigned seeds.
 Nested/repeated roots are independent variants, not cumulative source edits.
 
+Campaign32's same512-trial workload takes median30.58→22.56s chain and
+31.18→22.82s CDRA at P1→P4; joined waves improve2.25–2.30×. It covers9,765
+unique full-source leaves (1.6584%) with at most four live working owners.
+All search histories and actual outputs agree across workers/backings. See
+[the grouped results](RESULTS.md#thirty-second-campaign-bounded-multi-clade-retained-trajectories)
+for phase/resource costs and scientific limits. Next recommend explicit
+late-publication checkpoints; all-waves remains the default, since publishing
+only final choices deliberately omits intermediate variants and changes merger
+occurrence counts. The next campaign is documented in PLAN.md, not started.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

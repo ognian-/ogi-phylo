@@ -7543,3 +7543,244 @@ owners, four waves per trajectory, explicit retirement and new identities when
 physical slots are reused. This broadens heterogeneous coverage before rolling
 credits or publication microtuning. It remains recommended, not started; release/
 production work, cumulative source evolution and full20B dense Fitch stay deferred.
+
+## Thirty-second campaign: bounded multi-clade retained trajectories
+
+Campaign32 implements an opt-in grouped retained schedule, planned at `934ca83`
+and implemented/frozen at `f9d2674`. Libogi remains unchanged at
+`d7f1a37d1a75d35fb0c1003d0abc072f3c315ff2`. Existing one-group APIs/defaults and
+the Campaign31 CLI/control are preserved. This campaign broadens the workload
+before introducing a rolling scheduler or cumulative source evolution.
+
+### Delivered ownership and continuation contract
+
+One source, atlas, merger and prepared libogi executor serve16 trajectories in
+four groups of four physical slots. Each trajectory retains its incumbent across
+four eight-trial waves. Each trajectory's first wave is keyed from seed2718 and its
+stable ID12–27, then continues the exact RNG value and re-scores its incumbent.
+The API also preserves explicit continued starts, including zero. Group, local
+trajectory-wave, global wave/event and physical-slot identities are distinct.
+All16 source attachments/caps and64 job/512 trial records are planned before
+dispatch; each active owner reserves32 stable trial slots.
+
+Only the next VALID boundary call retires consumed views. At group replacement,
+projection/assigned graphs and ALL old working/seed owners retire before any new
+working owner initializes. Physical budgets remain, preserving cumulative
+allocations/copies/high-water marks; retired owner geometry is acquired history,
+not live storage or extra simultaneous peaks. Any leftover private diagnostic
+charge prevents reuse. Invalid admission preserves outputs, incumbent pointers
+and journals for retry. Replacement/cancellation failure is terminal and reports
+zero newly created jobs when initialization never reached dispatch. Joined batch
+failure publishes none of that wave; serial-add failure retains exact committed
+prefix flags. Permanent pointer-free history survives every replacement.
+
+The grouped CLI executes16 waves/64 trajectory-waves,512 valid trials,576 direct
+initial/candidate queries and64 serial all-chosen publications. Source-once plus
+64 variant occurrences gives65 final merger inputs, followed by one independently
+owned snapshot/validation/consumer and explicit teardown. Ties are not accepted
+as topology changes, but chosen incumbents are published under the same explicit
+experimental policy. Frozen nested/repeated anchors are independent variants,
+not cumulative or cross-boundary edits. At most four working owners are live.
+
+### Workload and retained evidence
+
+Only the immediate complete Campaign31 manifest binds the unchanged tiny,
+real10k TREE and full20B native inputs; no historical matrix walk or reacquisition
+runs. The original four roots remain group0. The real inputs add12 distinct roots
+spanning local N9–1,468/L5–1,093 (real10k) and N9–2,641/L5–2,029 (full20B).
+Full direct active sites range25–2,463 and parent boundary entries9–62. The
+PLAN/manifest freeze exact group-major roots, including explicit nested anchors.
+Tiny repeats roots1/2 as independent trajectories with distinct IDs/RNG.
+
+Selected-source leaf unions are5/5 tiny,5,329/9,984 real10k (53.3754%) and
+9,765/588,825 full20B (1.6584%). Full unique coverage is6.80× Campaign31's1,435
+leaves; repeated waves/nested clades do not multiply it. This is still bounded
+local fixed-parent scoring, not a global full20B Fitch optimum or unrestricted SPR.
+
+Quotas remain source2GiB/controller256MiB, seed/working/score128MiB EACH per
+four physical slots, merger/output2GiB EACH:7.75GiB under aggregate10GiB. Source
+caps1m nodes/600k leaves and local caps4,096/2,048 remain distinct. Site/work caps
+are1m/1B with tile16. Proof-only exports use a separate128MiB quota, inactive in
+timing (7.875GiB including proofs); child VA cap256GiB/deadline3,600s are unchanged.
+
+The frozen recipe has12 proof children (tiny/real10k/full20B × chain/CDRA ×
+P1/P4), four full-source warmups and two opposite-order measured rounds/eight
+rows. Each proof exports179 actual files:16 initial source extractions/maps/
+boundaries,64 working/assigned pairs, both journals and final merged protobuf.
+All2,148 files remain under `build/workloads/campaign32/proof-20b`. Initial
+graphs are immutable source extractions, never assigned-output seeds. Each
+working/assigned pair is exported at its actual boundary before retirement.
+All768 chosen assignments and192 source embeddings are independently checked;
+tiny's2,304 direct queries receive exhaustive/Sankoff checks. Complete raw
+histories cover12,288 trials/13,824 queries across the24 official children.
+
+Results are retained in
+[eight measured rows](results/campaign32-anchored-retained-groups-20b.tsv),
+[the manifest](results/campaign32-anchored-retained-groups-20b.tsv.manifest.json)
+and [every original packet](results/campaign32-anchored-retained-groups-20b.tsv.runs.jsonl.gz).
+Raw JSONL is losslessly gzip-compressed; measurement appends a second member
+after the preparation member is closed and hashed. No observation is redacted,
+discarded or redrawn. Internal whole time excludes proof export and scalar
+reporting, includes explicit teardown; external wait4 wall includes reporting.
+Worker work, joined batch wall and disjoint whole phases are separate quantities.
+
+### Verification and retained development findings
+
+Full Release/reference passes78 tests. Each of Debug, no-zlib, ASan, fail-fast
+UBSan and TSan passes seven affected checks:113 unique final profile entries.
+Six final CLI Python reruns also pass. The strict runner links libc+zlib only,
+without a C++ standard library; no-zlib links libc only. Native tests cover32
+pool/genome/init/leaf-access/worker crossings plus explicit zero RNG; exact
+single-group topology/RNG/trial/assigned-byte equivalence; ordinary-merger tiny
+occurrence multiplicities after every wave; exact acquired-versus-retained
+geometry; permanent history; all future-root caps/overflow; retry preservation;
+boundary cancellation/init failure/leftover charges and later serial-prefix errors.
+
+Non-author review found and corrected leftover-private-charge and uncreated-job
+failure diagnostics before evaluation; root review moved allocation baselines
+before group preparation so per-wave deltas include initialization. The first
+Debug native test then failed because it measured deltas AFTER its own scratch-
+allocating diagnostic validation. Only test ordering changed; the fixed test
+passed. Its original failure remains in `logs/debug-focused.log`, relative to
+`build/workloads/campaign32`. There are120 pre-acquisition CTest executions,
+119 passes and that one retained failed attempt; all113 unique checks are covered.
+An earlier pure-Python mock expectation was also fixed before native acquisition.
+
+The initial Ninja configure failed in GCC's C++26 module scanner while probing
+the in-tree reflection header under `-nostdinc++`. Its generated tree remains at
+`build-campaign32-configure-failed-ninja` and the configure log is retained.
+Using the established Unix Makefiles generator passes the unchanged compiler
+probe; no library/compiler requirement or instrumentation was weakened. All
+six profiles use new Campaign32 build directories; older binaries/evidence stay
+untouched. Logs, the initial successful tiny smoke and selected-input preflight
+remain under `build/workloads/campaign32/logs`.
+
+### Measurements, scaling and resource tradeoff
+
+Full20B operation seconds, median [minimum–maximum] of BOTH repetitions:
+
+| Backing | P1 | P4 | P1 / P4 |
+| --- | ---: | ---: | ---: |
+| Chain | 30.5764 [30.2087–30.9441] | 22.5566 [22.5380–22.5752] | 1.3555× |
+| CDRA | 31.1797 [31.1321–31.2273] | 22.8172 [22.6509–22.9835] | 1.3665× |
+
+These are identical512-trial/576-query workloads at P1/P4, not the replay-heavy
+Campaign31 control and not an allocator replacement verdict. External process
+wall medians are30.5987→22.5758s chain and31.1989→22.8362s CDRA. All original
+observations are retained; two rounds on a shared development host do not resolve
+a fine-grained allocator ranking.
+
+Phase medians in seconds, P1→P4:
+
+| Phase | Chain | CDRA |
+| --- | ---: | ---: |
+| Source load | 2.4706→2.4446 | 2.5260→2.4931 |
+| Session initialization | 6.8247→6.8296 | 7.4149→7.2719 |
+| All16 waves | 14.4973→6.4356 | 14.4380→6.2818 |
+| ↳ Search dispatch | 5.1311→2.0612 | 5.0415→2.0181 |
+| ↳ Chosen publication dispatch | 8.3816→3.3928 | 8.4286→3.3086 |
+| ↳ Serial adds | 0.9678→0.9648 | 0.9455→0.9321 |
+| Final snapshot | 5.0239→5.0661 | 5.0409→5.0389 |
+| Final validation | 0.7180→0.7239 | 0.7108→0.7205 |
+| Consumer | 0.8941→0.9104 | 0.9139→0.8755 |
+| Epoch retirement | 0.1478→0.1463 | 0.1351→0.1353 |
+
+Indented entries are wave subsets, not extra whole phases. Initial atlas
+preparation2.3270/2.3007s and merger binding4.4811/4.9495s are initialization
+subsets. P4 group replacement preparation is only7.45/9.76ms and group retirement
+0.215/0.775ms; disposable-output retirement totals8.84/12.22ms. Joined waves
+scale2.25–2.30×, search2.49–2.50× and publication2.47–2.55×. Global load/setup/
+snapshot/validation/consumer remains70.82%/71.88% of P4 whole time; merger binding
+plus snapshot alone is42.33%/43.78%.
+
+This workload exposes heterogeneity, not a large dispatch-overhead problem.
+P4 summed search work5.5851/5.4571s has per-wave maximum sum2.0599/2.0170s,
+versus actual dispatch2.0612/2.0181s. Publication work9.4909/9.3055s has maxima
+3.3918/3.3075s versus dispatch3.3928/3.3086s. Scheduler/batch gaps are about ONE
+millisecond per complete phase, while effective concurrency is~2.70–2.71 for
+search and~2.80–2.81 for publication.
+Group3 contributes~85% of search work/~87% of publication work. Perfect balance
+of this RECORDED work would give only~1.685/1.636s combined phase headroom
+(~7.5%/~7.2% whole), not a forecast for rolling execution, which changes overlap,
+contention and publication backpressure.
+
+All eight rows have796,819,447 direct node-site cells/796,322,791 edge-site
+cells/609,777,432 logical leaf lookups, plus176,999,344 publication node-site
+cells. Streaming logical leaf work is not the same as point-probe count. Copies
+are140,216,268B on every configuration; these are tracked copies, not every
+memory transfer or serialization store.
+
+| Backing | P1 current B | P4 current B | Conservative owner-peak sum B | Allocations |
+| --- | ---: | ---: | ---: | ---: |
+| Chain | 1,702,196,835 | 1,702,983,267 | 1,824,919,425 | 32,783 |
+| CDRA | 2,242,007,275 | 2,242,793,707 | 2,353,713,449 | 32,930 |
+
+Current is observed BEFORE teardown; P4's additional786,432B is runtime stack
+storage. Physical owner peaks are conservative independent high-water sums,
+not observed simultaneous RSS. Scratch-peak sum143,831,835B, retained index
+479,980,224B and acquired index489,192,208B are identical across configurations.
+Working-index acquisition212,832B includes all16 retired/current incumbents.
+Median peak RSS is1,814,794→1,814,628KiB chain /1,771,026→1,770,860KiB CDRA:
+no meaningful memory improvement from more workers.
+
+CDRA retained/peak explicit arena VA is64,424,525,824B (~60GiB), while acquired
+history631,360,208,896B (~588GiB) includes retired graphs, NOT simultaneous
+process mappings. Chain's16,384B explicit runtime/pool VA excludes malloc-backed
+address space. These figures do not rank total process VmSize. Four live working
+owners,16 initialized and12 retired are independently checked; acquisition and
+allocation counters never reset when physical slots change trajectory.
+
+### Scientific scope and independent closeout
+
+The following scores/UA are SUMS of local trajectory objectives, including
+nested/repeated clades. They are NOT whole-source parsimony values:
+
+| Dataset,512 trials | Strict / tie / worse | Stored → initial minimum → final | Initial/final UA |
+| --- | ---: | ---: | ---: |
+| Tiny | 15 /204 /293 | 176→56→41 | 16 /16 |
+| Real10k | 0 /39 /473 | 12,567→12,567→12,567 | 17 /17 |
+| Full20B | 0 /52 /460 | 17,014→17,014→17,014 | 19 /19 |
+
+Tiny's176/UA24→56/UA16 is ancestral assignment normalization; only56→41 is
+topology-search improvement. Invalid proposal draws are1,094/60/62. No strict
+real/full winner appears in these512 random valid trials; no biological quality
+improvement is claimed. Full clade leaf-count sum9,770 includes five nested
+leaves, giving unique9,765, not9,770. Final consumers are tiny N24/E45/L5/M=A33,
+real N13,311/E13,310/L9,984/M=A17,211 and full N772,581/E772,580/L588,825/
+M=A1,010,591. Native protobuf omits per-object `source_count`:65 ingestion
+occurrences and tiny native ordinary-merger multiplicities are verified, not
+an independent Python full-source per-node multiplicity/canonical-union proof.
+
+Different non-author audit passes on its first run: all24 terminal packets,
+eight reconstructed TSV rows,2,148 actual files,192 source embeddings, exact
+ordered RNG/topology/inventory/tombstone/frozen-state replay and every current/
+acquired budget/geometry/phase ledger. All768 chosen-assignment obligations use
+40 independent DP executions plus728 exact-content reuses (full working/assigned
+bytes, boundary, score/UA and tiny flag); every actual wave remains replayed.
+Older independent source/Sankoff/replay helpers are reused, not Campaign32 author
+validators. Separate direct raw arithmetic compared17,408 science scalars per
+execution with zero differences across prepared configurations/repetitions.
+No native reacquisition or historical benchmark audit ran.
+
+Final non-author README/PLAN/RESULTS prose review also passes against original
+rows and the audit, including local-objective sums, current/acquired storage and
+the next campaign's deliberately different publication semantics.
+
+Report `build/workloads/campaign32/final-audit/audit.json`, SHA256
+`16a579707fe7f86a91a31026d0e0ae5c63935838498c4b09a4d6b0e171005b86`.
+Two post-timing native checks also pass (5.78s), bringing CTest execution totals
+to122:121 passes plus the retained development expectation failure. Their log
+SHA256 is `96bca50c774010fa79684f81c2ee8b4cea72028104a9c4f66b690470b1781d01`.
+All official acquisition children returned zero without timeout; no failed
+official epoch or timing redraw occurred.
+
+Next recommend explicit late-publication checkpoints, keeping all-waves as the
+default. Same512-trial/576-query histories can publish only each trajectory's
+final chosen result:16 publications/17 occurrences instead of64/65. This changes
+the accumulated DAG/multiplicities and may omit useful intermediate variants;
+it is NOT a same-output speedup. Three quarters of current publication+serial
+wall is an optimistic~3.27/3.18s upper-bound motivation, not a promised saving.
+Keep higher search budgets as a separate follow-up and defer generic rolling
+credits until their added complexity has a stronger workload case. PLAN.md records
+the next campaign; it is recommended, not started. Global costs, direct chosen
+assignment from working owners and production tasks remain future work.

@@ -285,7 +285,63 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
-### Campaign32: bounded multi-clade retained trajectories
+### Next recommended frontier: explicit late-publication checkpoints
+
+Recommended, not started. Add an opt-in publication cadence to grouped retained
+search; keep the current all-chosen-every-wave policy as the default/control.
+Search every wave exactly as today, but permit materialization/assignment/serial
+publication only at explicit checkpoints, always including each trajectory's
+last wave before its working owner retires.
+
+1. Plan checkpoint positions/counts with checked arithmetic before dispatch.
+   Preserve all64 search events/512 trial records, exact RNG/initial re-scores,
+   frozen ancestry and stable slots. Non-checkpoint outcomes must truthfully
+   distinguish successful search from publication not requested; no fictitious
+   output, failed publication or committed flag.
+2. Keep joined failure/cancellation, invalid-admission preservation, consume-
+   before-retire and terminal serial-prefix behavior. Define prefix finalization
+   explicitly: a snapshot contains only published checkpoints, not silently
+   unpublished incumbents. Every trajectory's final publication precedes reuse.
+3. Compare stride1/all-waves with stride4/final-only on the same16 roots and
+   search recipe. Both execute512 valid trials/576 queries and identical final
+   trajectory choices; publications are64 versus16 and merger occurrences65
+   versus17. These are DIFFERENT publication recipes, not equivalent DAG bytes
+   or per-object occurrence multiplicities. Prove each against its own ordinary
+   tiny merge and independently check every actual chosen assignment.
+4. Keep this policy comparison at eight trials/wave. Higher search budgets via
+   the existing64-trial option (256 stable slots/owner,4,096 trials/4,160 queries)
+   are a separately declared follow-up, not mixed into this comparison. Retain
+   four live owners and do not require biological or timing wins.
+5. Measure search, avoided projection/assignment/publication, serial merge,
+   global setup/finalization and honest cumulative/current/peak/VA resources.
+   Preserve defaults and compact publication as the reference. Finish scoped
+   code/tests/evidence/docs and independent review, not another host tiebreaker.
+
+Campaign32 P4 publication+serial merge costs4.36s chain/4.24s CDRA. Removing
+three of four checkpoints has an optimistic proportional ceiling~3.27/3.18s,
+not a promised speedup; outputs and occurrence accounting deliberately differ.
+Final-only publication can discard useful intermediate variants, so it stays an
+explicit caller choice rather than replacing the enrichment-oriented default.
+Campaign32's current all-waves schedule has a measured fixed-work scheduling-
+balance ceiling of only~1.7s (~7% whole),
+while global work remains~71%. This supports explicit late publication and a
+larger search budget before generic rolling credits. Direct assigned-output
+construction from the working owner remains a useful later capability; global
+snapshot/setup costs also remain. No source evolution, cross-boundary SPR,
+shared mutable merger, dense full20B Fitch or production qualification is added.
+
+### Completed campaign32: bounded multi-clade retained trajectories
+
+Implemented/frozen at `f9d2674` after plan `934ca83`, with libogi unchanged.
+All113 unique final profile entries and six final CLI reruns pass; retained
+development failure is documented. All24 official children/2,148 proof files/
+eight rows are retained, with exact same science at P1/P4 and both pools. Whole
+P1→P4 medians are30.58→22.56s chain and31.18→22.82s CDRA; joined waves improve
+about2.25–2.30×, not4× end-to-end. Unique full-source coverage is9,765 leaves
+(1.6584%) with at most four live working owners. See RESULTS.md for the audit,
+resource tradeoffs and limitations.
+
+The following bounded plan was committed before implementation:
 
 Active goal, starting from clean `5f6eeab` with libogi `d7f1a37` unchanged.
 Implement the recommendation below as an opt-in grouped schedule in the existing
