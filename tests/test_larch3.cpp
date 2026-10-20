@@ -50,6 +50,13 @@ bool make_merge_native(const char* path,bool alternate,bool reference_c=false) {
       source.alleles[at++]=states[children[e]];}}
   return finalize_graph(source,options,err)&&save_native(source,path,memory,err);
 }
+bool make_merge_choice_native(const char* path,const char* first,const char* second) {
+  memory_budget memory{uint64_t{64}<<20},writer{uint64_t{128}<<10};error err{};
+  larch3::workspace workspace{memory,larch3_test::options(storage_backend::chain,1)};
+  larch3::object_handle sources[2]{},output{};larch3::resident_merge_report report{};native_save_metrics saved{};
+  return workspace.load("first",first,sources[0],err)&&workspace.load("second",second,sources[1],err)&&
+    workspace.merge_graphs("choice",sources,2,output,report,err)&&workspace.save_graph(output,path,writer,err,saved);
+}
 bool captured_contains(FILE* stream, const char* expected) {
   char content[8192]{};
   if (fflush(stream) || fseek(stream,0,SEEK_SET)) return false;
@@ -290,7 +297,10 @@ void grammar_validation(uint32_t workers) {
       "save(tree,\"/new/output.pb\");\n",
       "fitch(one,tree);\n", "fitch(pair,first,second);\n",
       "help; fitch(all,first,second,third,fourth);\n",
-      "merge(one,first); merge(four,first,second,third,fourth);\n"
+      "merge(one,first); merge(four,first,second,third,fourth);\n",
+      "sample_batch(out,dag,1979,12,4);\n", "sample_batch(out,dag,0001979,00012,0004);\n",
+      "sample_batch(out,dag,18446744073709551615,18446744073709551615,1);\n",
+      "sample_batch(out,dag,0,18446744073709551612,4);\n"
     };
     for (auto source:valid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -321,7 +331,14 @@ void grammar_validation(uint32_t workers) {
       "fitch(out,tree;);\n", "fitch(out,first;,second);\n", "fitch(out,first,,second);\n",
       "merge;\n", "merge();\n", "merge(out);\n", "merge(out,a,b,c,d,e);\n",
       "merge(1,first);\n", "merge(out,1);\n", "merge(\"out\",first);\n", "merge(out,\"first\");\n",
-      "merge(out,first;);\n", "merge(out,first;,second);\n", "merge(out,first,,second);\n"
+      "merge(out,first;);\n", "merge(out,first;,second);\n", "merge(out,first,,second);\n",
+      "sample_batch();\n", "sample_batch(out,dag,1,2);\n", "sample_batch(out,dag,1,2,3,4);\n",
+      "sample_batch(1,dag,1,2,3);\n", "sample_batch(out,\"dag\",1,2,3);\n", "sample_batch(out,dag,seed,2,3);\n",
+      "sample_batch(out,dag,1,-2,3);\n", "sample_batch(out,dag,1,2,+3);\n", "sample_batch(out,dag,1,0x10,3);\n",
+      "sample_batch(out,dag,1,2,0);\n", "sample_batch(out,dag,1,2,5);\n", "sample_batch(out,dag,1,2,18446744073709551615);\n",
+      "sample_batch(out,dag,18446744073709551616,2,3);\n", "sample_batch(out,dag,1,18446744073709551616,3);\n",
+      "sample_batch(out,dag,1,18446744073709551615,2);\n", "sample_batch(out,dag,1,18446744073709551613,4);\n",
+      "sample_batch(out,dag,1;,2,3);\n", "sample_batch(out,dag,1,2,3;);\n"
     };
     for (auto source:invalid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
@@ -335,6 +352,9 @@ void grammar_validation(uint32_t workers) {
     constexpr const char* bad_limit="help; clades(tree,0,2,8,1,65);\n";
     CHECK(frontend.begin(text(bad_limit),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
     CHECK(err.offset==uint64_t(strstr(bad_limit,"65")-bad_limit) && strstr(err.message,"LIMIT"));
+    constexpr const char* bad_range="help; sample_batch(out,dag,0,18446744073709551615,2);\n";
+    CHECK(frontend.begin(text(bad_range),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
+    CHECK(err.offset==uint64_t(strstr(bad_range,",2)")-bad_range+1)&&strstr(err.message,"START"));
     char name[65]{}; for (unsigned i=0;i<63;++i) name[i]='a';
     char command[256]{}; snprintf(command,sizeof(command),"sample(%s,dag,1,2);\n",name);
     CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -359,6 +379,12 @@ void grammar_validation(uint32_t workers) {
     CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
     name[63]='a';snprintf(command,sizeof(command),"help; merge(%s,a,b,c,d);\n",name);
     CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid&&strstr(err.message,"63"));
+    name[61]=0;snprintf(command,sizeof(command),"help; sample_batch(%s,dag,1,2,3);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    name[61]='a';name[62]=0;snprintf(command,sizeof(command),"help; sample_batch(%s,dag,1,2,3);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid&&strstr(err.message,"61"));
+    name[62]='a';name[63]=0;snprintf(command,sizeof(command),"help; sample_batch(out,%s,1,2,3);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
     CHECK(frontend.begin(text("begin(run,tree,1,\n"),err));
     CHECK(frontend.refine(workers,err)==larch3::parse_status::need_input);
     CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err));
@@ -1132,6 +1158,112 @@ void merge_commands(const char* first_path,const char* second_path,const char* i
   }
   CHECK(memory.current()==0&&memory.scratch_current()==0);
 }
+void sample_batch_commands(const char* path,storage_backend backend,uint32_t workers) {
+  memory_budget memory{uint64_t{64}<<20};error err{};
+  {
+    larch3::workspace workspace{memory,larch3_test::options(backend,workers)};
+    larch3::command_frontend commands{memory},success{memory},preflight_failure{memory},output_failure{memory};
+    larch3::dispatch_result dispatched{};
+    auto prepare=[&](larch3::command_frontend& frontend,const char* source){
+      CHECK(frontend.begin(text(source),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    };
+    auto execute=[&](const char* source,uint64_t count){
+      prepare(commands,source);CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==count);
+    };
+    char source[8192]{};snprintf(source,sizeof(source),"load(dag,\"%s\");\n",path);execute(source,1);
+    larch3::object_handle dag{},handle{},outputs[4]{};CHECK(workspace.lookup("dag",dag,err));
+    const auto* dag_view=workspace.graph_view(dag,err);CHECK(dag_view&&dag_view->nodes.size()==8&&dag_view->edges.size()==10);
+    const auto source_copies=dag_view->metrics.copied_bytes;
+    CHECK(success.begin(text("help; sample_batch(out,dag,\n"),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::need_input);
+    CHECK(!success.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&workspace.object_count()==1);
+    const auto before_append=success.metrics();CHECK(success.append(text("001979,00012,04);\n"),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready&&success.metrics().reused_regions>before_append.reused_regions);
+    CHECK(workspace.object_count()==1&&workspace.load_count()==1&&workspace.inspection_count()==0);
+    auto* output=tmpfile();CHECK(output);CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2);
+    CHECK(workspace.object_count()==5&&workspace.load_count()==1&&workspace.inspection_count()==0);
+    CHECK(captured_contains(output,"seed=1979 start=12 count=4 published=4")&&captured_occurrences(output,"sample_job out_")==4);
+    CHECK(captured_contains(output,"choice_groups=1 rng_draws=1")&&captured_contains(output,"controller_current_bytes=0"));fclose(output);
+    CHECK(!workspace.lookup("out",handle,err)); // Prefix is not a graph owner or reserved name.
+    larch3::workspace_snapshot snapshot{};CHECK(workspace.list_objects(snapshot,err));
+    constexpr unsigned choices[4]{1,1,0,1};
+    for(unsigned i=0;i<4;++i){
+      char name[64]{};snprintf(name,sizeof(name),"out_%u",i);CHECK(workspace.lookup(name,outputs[i],err));
+      const auto* sampled=workspace.graph_view(outputs[i],err);
+      CHECK(sampled&&sampled->nodes.size()==6&&sampled->edges.size()==5&&larch3_test::independent_sample(*dag_view,*sampled,1979,12+i));
+      const auto chosen_edge=dag_view->outgoing[dag_view->nodes[dag_view->root].outgoing_begin+choices[i]];
+      CHECK(sampled->nodes[1].source_id==int64_t(dag_view->edges[chosen_edge].child)); // Ordinal, not assumed raw root ID.
+      CHECK(snapshot.graphs[outputs[i].slot].kind==larch3::object_kind::sampled_tree&&snapshot.graphs[outputs[i].slot].private_budget);
+      CHECK(snapshot.graphs[outputs[i].slot].private_reserved_bytes==(uint64_t{32}<<20));
+      snprintf(source,sizeof(source),"sample(serial,dag,1979,%u);\n",12+i);execute(source,1);
+      CHECK(workspace.lookup("serial",handle,err)&&larch3_test::same_graph(*sampled,*workspace.graph_view(handle,err)));
+      execute("drop(serial);\n",1);
+    }
+    CHECK(!larch3_test::same_graph(*workspace.graph_view(outputs[0],err),*workspace.graph_view(outputs[2],err)));
+    CHECK(dag_view->metrics.copied_bytes==source_copies&&workspace.inspection_count()==0);
+    execute("sample_batch(single,out_0,0,18446744073709551615,1); sample(serial,out_0,0,18446744073709551615);\n",2);
+    larch3::object_handle single{},serial{};CHECK(workspace.lookup("single_0",single,err)&&workspace.lookup("serial",serial,err));
+    CHECK(larch3_test::same_graph(*workspace.graph_view(single,err),*workspace.graph_view(serial,err)));execute("drop(serial);\n",1);
+    char prefix[62]{};for(unsigned i=0;i<61;++i)prefix[i]='s';snprintf(source,sizeof(source),"sample_batch(%s,dag,0,0,1);\n",prefix);execute(source,1);
+    char long_name[64]{};memcpy(long_name,prefix,61);long_name[61]='_';long_name[62]='0';CHECK(workspace.lookup(long_name,handle,err));
+    execute("fitch(optimized,out_0,out_2); merge(enriched,optimized_0,optimized_1);\n",2);
+    CHECK(workspace.lookup("enriched",handle,err)&&workspace.graph_view(handle,err));
+
+    // A collision at the LAST generated name rejects the whole command.
+    execute("sample(occupied_1,out_0,0,0);\n",1);prepare(preflight_failure,"sample_batch(occupied,dag,1979,12,2); drop(dag);\n");
+    const auto before_preflight=workspace.owned_bytes(),reserved_preflight=workspace.reserved_bytes();
+    CHECK(!preflight_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0);
+    CHECK(workspace.owned_bytes()==before_preflight&&workspace.reserved_bytes()==reserved_preflight&&!workspace.lookup("occupied_0",handle,err));
+    execute("drop(occupied_1); sample(occupied_0,out_2,0,0);\n",2);output=tmpfile();CHECK(output);
+    CHECK(!preflight_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==0&&ftell(output)==0);fclose(output);
+    CHECK(!workspace.lookup("occupied_1",handle,err)&&workspace.graph_view(dag,err));
+
+    // Batch success commits one operation before any response; flush failure
+    // retains BOTH outputs and cannot reach the pending source drop.
+    prepare(output_failure,"sample_batch(bad,dag,1979,12,2); drop(dag);\n");
+    auto* full=fopen("/dev/full","wb");CHECK(full);char buffer[8192]{};if(full)CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    CHECK(!output_failure.dispatch(workspace,full,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io);if(full)fclose(full);
+    CHECK(workspace.lookup("bad_0",handle,err)&&workspace.lookup("bad_1",handle,err)&&workspace.graph_view(dag,err));
+    execute("drop(bad_0); drop(bad_1); sample(bad_0,out_2,0,0);\n",3);output=tmpfile();CHECK(output);
+    CHECK(!output_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io&&ftell(output)==0);fclose(output);
+    CHECK(!workspace.lookup("bad_1",handle,err)&&workspace.graph_view(dag,err));
+    auto* input=input_script("sample_batch(stream,dag,1979,12,2);\nstats(missing);\ndrop(dag);\n");auto* diagnostics=tmpfile();CHECK(input&&diagnostics);
+    CHECK(!larch3::run_stream(input,nullptr,diagnostics,false,workspace,commands,workers,err));
+    CHECK(captured_contains(diagnostics,"committed_commands=1"));fclose(input);fclose(diagnostics);
+    CHECK(workspace.lookup("stream_0",handle,err)&&workspace.lookup("stream_1",handle,err)&&workspace.graph_view(dag,err));
+
+    // Another frontend may replace source/output names; consumed success and
+    // failed submissions never resolve those names or print fresh observations.
+    execute("drop(out_0); sample(out_0,out_2,0,0); drop(dag); sample(dag,out_2,0,0);\n",4);
+    CHECK(workspace.lookup("out_0",handle,err)&&handle.generation!=outputs[0].generation);const auto replacement=handle;
+    larch3::object_handle replacement_source{};CHECK(workspace.lookup("dag",replacement_source,err)&&replacement_source.generation!=dag.generation);
+    CHECK(larch3_test::independent_sample(*workspace.graph_view(outputs[2],err),*workspace.graph_view(replacement,err),0,0));
+    const auto before_replay=workspace.owned_bytes(),reserved_replay=workspace.reserved_bytes();output=tmpfile();CHECK(output);
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2&&ftell(output)==0);
+    CHECK(!preflight_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==0&&ftell(output)==0);
+    CHECK(!output_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&ftell(output)==0);fclose(output);
+    CHECK(workspace.owned_bytes()==before_replay&&workspace.reserved_bytes()==reserved_replay&&workspace.graph_view(replacement,err)&&workspace.graph_view(replacement_source,err));
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+  {
+    auto options=larch3_test::options(backend,workers);options.output_bytes=1; // Genuine native output acquisition failure.
+    larch3::workspace workspace{memory,options};larch3::command_frontend commands{memory},failure{memory};larch3::dispatch_result dispatched{};
+    char source[8192]{};snprintf(source,sizeof(source),"load(dag,\"%s\");\n",path);
+    CHECK(commands.begin(text(source),err)&&commands.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1);
+    CHECK(failure.begin(text("help; sample_batch(failed,dag,1979,12,2); drop(dag);\n"),err)&&failure.refine(workers,err)==larch3::parse_status::ready);
+    const auto before=workspace.owned_bytes(),reserved=workspace.reserved_bytes();
+    CHECK(!failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1);
+    larch3::object_handle handle{};CHECK(workspace.object_count()==1&&workspace.owned_bytes()==before&&workspace.reserved_bytes()==reserved);
+    CHECK(!workspace.lookup("failed_0",handle,err)&&!workspace.lookup("failed_1",handle,err));
+    CHECK(commands.begin(text("sample(failed_0,dag,1979,14);\n"),err)&&commands.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1); // Existing serial sample still uses main budget.
+    auto* output=tmpfile();CHECK(output);CHECK(!failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&ftell(output)==0);fclose(output);
+    CHECK(workspace.object_count()==2&&!workspace.lookup("failed_1",handle,err)&&workspace.lookup("dag",handle,err));
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+}
 }
 int main() {
   char directory[]="/tmp/ogi-larch3-XXXXXX"; CHECK(mkdtemp(directory));
@@ -1140,6 +1272,8 @@ int main() {
   char merge_a[4096]{},merge_b[4096]{},merge_c[4096]{};
   snprintf(merge_a,sizeof(merge_a),"%s/merge-a.pb",directory);snprintf(merge_b,sizeof(merge_b),"%s/merge-b.pb",directory);snprintf(merge_c,sizeof(merge_c),"%s/merge-c.pb",directory);
   CHECK(make_merge_native(merge_a,false)&&make_merge_native(merge_b,true)&&make_merge_native(merge_c,false,true));
+  char merge_choice[4096]{};snprintf(merge_choice,sizeof(merge_choice),"%s/merge-choice.pb",directory);
+  CHECK(make_merge_choice_native(merge_choice,merge_a,merge_b));
   constexpr storage_backend backends[]{storage_backend::chain,storage_backend::cdra};
   constexpr uint32_t worker_counts[]{1,4};
   for (auto backend:backends) for (uint32_t workers:worker_counts) {
@@ -1150,11 +1284,13 @@ int main() {
     save_commands(science_path,directory,backend,workers);
     fitch_commands(science_path,backend,workers);
     merge_commands(merge_a,merge_b,merge_c,backend,workers);
+    sample_batch_commands(merge_choice,backend,workers);
   }
   for (uint32_t workers:worker_counts) grammar_validation(workers);
   streams(path); limits_and_failure(path,directory);
   CHECK(unlink(science_path)==0);
   CHECK(unlink(merge_a)==0&&unlink(merge_b)==0&&unlink(merge_c)==0);
+  CHECK(unlink(merge_choice)==0);
   CHECK(unlink(path)==0); CHECK(rmdir(directory)==0);
   return failures ? 1 : 0;
 }

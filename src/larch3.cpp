@@ -17,7 +17,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge };
+enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // numeric token indices; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 13, path_end_word = 14;
@@ -31,6 +31,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::load: return {"expected load(NAME, \"PATH\")", 2, 1, 0, true};
     case command_kind::stats: return {"expected stats(NAME)", 1, 1, 0, false};
     case command_kind::sample: return {"expected sample(TREE, DAG, SEED, ID)", 4, 2, 2, false};
+    case command_kind::sample_batch: return {"expected sample_batch(PREFIX, DAG, SEED, START, COUNT)", 5, 2, 3, false};
     case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
     case command_kind::inspect: return {"expected inspect(RUN)", 1, 1, 0, false};
@@ -106,6 +107,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "help")) kind = command_kind::help;
   else if (text_is(verb, "quit")) kind = command_kind::quit;
   else if (text_is(verb, "sample")) kind = command_kind::sample;
+  else if (text_is(verb, "sample_batch")) kind = command_kind::sample_batch;
   else if (text_is(verb, "begin")) kind = command_kind::begin;
   else if (text_is(verb, "advance")) kind = command_kind::advance;
   else if (text_is(verb, "inspect")) kind = command_kind::inspect;
@@ -163,8 +165,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     if (begin > end || end > source.size || end - begin > 63) { delta.fail("object name exceeds 63 bytes"); return; }
     char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
     if (!valid_name(name)) { delta.fail("invalid object identifier", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return; }
-    if (kind == command_kind::fitch && !i && end - begin > 61) {
-      delta.fail("Fitch PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
+    if ((kind == command_kind::fitch || kind == command_kind::sample_batch) && !i && end - begin > 61) {
+      delta.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
     }
   }
   if (expected.path) {
@@ -191,11 +193,17 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
       else if (i == 4 && (!number || number > 64)) problem = "LIMIT must be 1..64";
       if (problem) { delta.fail(problem, token.source); return; }
     }
+    if (kind == command_kind::sample_batch && i == 2) {
+      if (number < 1 || number > 4) { delta.fail("COUNT must be 1..4", token.source); return; }
+      if (value.words[numeric_word + 1] > __UINT64_MAX__ - (number - 1)) {
+        delta.fail("START + COUNT - 1 exceeds uint64 range", token.source); return;
+      }
+    }
   }
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 65535;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 131071;
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -340,6 +348,58 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output) written = fprintf(output, "sampled %s source=%s handle=%u:%llu seed=%llu id=%llu loads=%llu\n", names[0], names[1],
         handle.slot, (unsigned long long)handle.generation, (unsigned long long)numbers[0], (unsigned long long)numbers[1],
         (unsigned long long)workspace.load_count());
+    } else if (kind == command_kind::sample_batch) {
+      object_handle outputs[4]{}; resident_sample_report report{};
+      if (!workspace.lookup(names[1], source_handle, err) ||
+          !workspace.sample_trees(names[0], source_handle, numbers[0], numbers[1], size_t(numbers[2]), outputs, report, err)) return failed();
+      ++impl_->committed; // All independently owned trees precede the one response boundary.
+      if (output) {
+        const auto& batch = report.batch; const auto& control = report.controller;
+        written = fprintf(output,
+          "sample_batch %s source=%u:%llu seed=%llu start=%llu count=%llu published=%llu reserved_bytes=%llu source_prepared=%u cancelled=%u workers_requested=%u workers_used=%u submitted=%llu succeeded=%llu failed=%llu cancelled_jobs=%llu native_aggregate_reserved_bytes=%llu native_owned_live_bytes=%llu native_owned_peak_upper_bound_bytes=%llu native_scratch_peak_upper_bound_bytes=%llu native_allocations=%llu native_tracked_copy_bytes=%llu native_planned_bytes=%llu native_reserved_bytes=%llu native_metadata_bytes=%llu native_index_bytes=%llu native_virtual_bytes=%llu source_prepare_ns=%llu batch_prepare_ns=%llu batch_ns=%llu total_ns=%llu controller_limit_bytes=%llu controller_current_bytes=%llu controller_peak_bytes=%llu controller_scratch_peak_bytes=%llu controller_allocations=%llu controller_tracked_copy_bytes=%llu\n",
+          names[0], report.source.slot, (unsigned long long)report.source.generation,
+          (unsigned long long)report.seed, (unsigned long long)report.start, (unsigned long long)report.count,
+          (unsigned long long)report.published, (unsigned long long)report.reserved_bytes,
+          unsigned(report.source_prepared), unsigned(report.cancelled), batch.workers_requested, batch.workers_used,
+          (unsigned long long)batch.submitted, (unsigned long long)batch.succeeded, (unsigned long long)batch.failed,
+          (unsigned long long)batch.cancelled, (unsigned long long)batch.aggregate_reserved_bytes,
+          (unsigned long long)batch.owned_live_bytes, (unsigned long long)batch.owned_peak_upper_bound_bytes,
+          (unsigned long long)batch.scratch_peak_upper_bound_bytes, (unsigned long long)batch.allocation_count,
+          (unsigned long long)batch.tracked_copy_bytes, (unsigned long long)batch.planned_bytes,
+          (unsigned long long)batch.reserved_bytes, (unsigned long long)batch.metadata_bytes,
+          (unsigned long long)batch.index_bytes, (unsigned long long)batch.virtual_bytes,
+          (unsigned long long)report.source_prepare_ns, (unsigned long long)batch.prepare_ns,
+          (unsigned long long)batch.batch_ns, (unsigned long long)report.total_ns,
+          (unsigned long long)control.limit_bytes, (unsigned long long)control.current_bytes,
+          (unsigned long long)control.peak_bytes, (unsigned long long)control.scratch_peak_bytes,
+          (unsigned long long)control.allocations, (unsigned long long)control.tracked_copy_bytes);
+        const auto prefix_size = strlen(names[0]); // Semantic fact guarantees 1..61 bytes.
+        for (size_t i = 0; written >= 0 && i < report.count; ++i) {
+          char destination[64]{}; memcpy(destination, names[0], prefix_size);
+          destination[prefix_size] = '_'; destination[prefix_size + 1] = char('0' + i); destination[prefix_size + 2] = 0;
+          const auto& job = report.jobs[i]; const auto& sample = job.sampling;
+          const auto& validation = job.validation; const auto& budget = job.output;
+          written = fprintf(output,
+            "sample_job %s id=%llu handle=%u:%llu status=%u problem=%u problem_offset=%llu selected_nodes=%llu selected_edges=%llu selected_mutations=%llu selected_alleles=%llu clades=%llu choice_groups=%llu rng_draws=%llu source_edges_examined=%llu selection_signature=%llu workspace_bytes=%llu payload_copied_bytes=%llu plan_ns=%llu emit_ns=%llu genome_ns=%llu finalize_ns=%llu sampling_ns=%llu validation_nodes=%llu validation_edges=%llu validation_clades=%llu validation_leaves=%llu semantics_ns=%llu embedding_ns=%llu validation_ns=%llu output_limit_bytes=%llu output_current_bytes=%llu output_peak_bytes=%llu output_scratch_peak_bytes=%llu output_allocations=%llu output_tracked_copy_bytes=%llu\n",
+            destination, (unsigned long long)job.id, outputs[i].slot, (unsigned long long)outputs[i].generation,
+            unsigned(job.status), unsigned(job.problem), (unsigned long long)job.problem_offset,
+            (unsigned long long)sample.selected_nodes, (unsigned long long)sample.selected_edges,
+            (unsigned long long)sample.selected_mutations, (unsigned long long)sample.selected_alleles,
+            (unsigned long long)sample.clades, (unsigned long long)sample.choice_groups,
+            (unsigned long long)sample.rng_draws, (unsigned long long)sample.source_edges_examined,
+            (unsigned long long)sample.selection_signature, (unsigned long long)sample.workspace_bytes,
+            (unsigned long long)sample.payload_copied_bytes, (unsigned long long)sample.plan_ns,
+            (unsigned long long)sample.emit_ns, (unsigned long long)sample.genome_ns,
+            (unsigned long long)sample.finalize_ns, (unsigned long long)sample.total_ns,
+            (unsigned long long)validation.nodes, (unsigned long long)validation.edges,
+            (unsigned long long)validation.clades, (unsigned long long)validation.leaves,
+            (unsigned long long)validation.semantics_ns, (unsigned long long)validation.embedding_ns,
+            (unsigned long long)validation.total_ns, (unsigned long long)budget.limit_bytes,
+            (unsigned long long)budget.current_bytes, (unsigned long long)budget.peak_bytes,
+            (unsigned long long)budget.scratch_peak_bytes, (unsigned long long)budget.allocations,
+            (unsigned long long)budget.tracked_copy_bytes);
+        }
+      }
     } else if (kind == command_kind::fitch) {
       resident_fitch_request requests[4]{}; object_handle outputs[4]{}; resident_fitch_report report{};
       char destinations[4][64]{}; const auto count = size_t(expected.names - 1);
@@ -549,6 +609,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
+        "sample_batch(PREFIX, DAG, SEED, START, COUNT);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
@@ -556,6 +617,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Names are identifiers; integers are unsigned decimal. WAVES=1..4, TRIALS=1..8.\n"
         "Clades use sampled-runtime cursors, MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES, SCAN>0, LIMIT=1..64.\n"
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
+        "Sample batches publish PREFIX_0.._3 together from one prepared source; COUNT=1..4, PREFIX<=61.\n"
+        "Logical IDs START..START+COUNT-1 are checked; each verified tree owns a private output budget.\n"
         "Fitch publishes PREFIX_0.._3 together from 1..4 sampled/Fitch trees; PREFIX is at most 61 bytes.\n"
         "Each verified output owns a private output budget; independent jobs use workers, not one tree's DP.\n"
         "Merge ingests 1..4 ordered compatible reference-UA graphs serially into one new owned merged_result.\n"

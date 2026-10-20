@@ -28,6 +28,15 @@ resident_fitch_budget fitch_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
 }
+resident_sample_budget sample_budget(const memory_budget& memory) noexcept {
+  return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
+          memory.allocation_count(), memory.tracked_copy_bytes()};
+}
+struct resident_sample_timer {
+  uint64_t& total;
+  uint64_t started{clock_ns()};
+  ~resident_sample_timer() { total = clock_ns() - started; }
+};
 resident_merge_budget merge_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
@@ -249,6 +258,132 @@ bool workspace::sample(const char* name, object_handle source_handle, uint64_t s
   auto& object = objects_[slot]; memcpy(object.name, name, strlen(name) + 1);
   object.value = value; object.kind = object_kind::sampled_tree; object.load_number = 0;
   result = {slot, object.generation, this}; return true;
+}
+bool workspace::sample_trees(const char* prefix, object_handle source_handle, uint64_t seed,
+                             uint64_t start, size_t count, object_handle (&outputs)[4],
+                             resident_sample_report& report, error& err) noexcept {
+  report = {};
+  resident_sample_timer elapsed{report.total_ns};
+  report.source = source_handle; report.seed = seed; report.start = start; report.count = count;
+  if (!count || count > 4)
+    return fail(err, errc::resource_limit, 0, "resident sampling batch needs 1..4 outputs");
+  if (!valid_name(prefix) || strlen(prefix) > 61)
+    return fail(err, errc::malformed, 0, "invalid sampling prefix (identifier, at most 61 bytes)");
+  char copied_prefix[62]{}; const auto prefix_size = strlen(prefix);
+  memcpy(copied_prefix, prefix, prefix_size + 1);
+  uint64_t last_id{};
+  if (!checked_add(start, uint64_t(count - 1), last_id))
+    return fail(err, errc::overflow, 0, "sampling logical ID range overflows");
+
+  char names[4][64]{}; uint32_t slots[4]{}; bool reserved_slots[16]{};
+  // The prefix itself is not a workspace owner. Copy all generated names and
+  // preflight distinct reusable slots before acquiring any owner or scratch.
+  for (size_t i = 0; i < count; ++i) {
+    memcpy(names[i], copied_prefix, prefix_size);
+    names[i][prefix_size] = '_'; names[i][prefix_size + 1] = char('0' + i);
+    names[i][prefix_size + 2] = 0; report.jobs[i].id = start + i;
+    uint32_t available{};
+    if (!graph_slot(names[i], available, err)) { err.offset = i; return false; }
+    slots[i] = 16;
+    for (uint32_t j = 0; j < 16; ++j)
+      if (!objects_[j].value && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
+        slots[i] = j; reserved_slots[j] = true; break;
+      }
+    if (slots[i] == 16)
+      return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for sampling batch");
+  }
+  const auto* source = graph_view(source_handle, err); if (!source) return false;
+  if (!source->finalized || source->root >= source->nodes.size() ||
+      source->nodes.size() > options_.max_nodes || source->edges.size() > options_.max_edges)
+    return fail(err, errc::resource_limit, 0, "sampling source exceeds workspace graph bounds");
+  if (!options_.workers || options_.workers > 64 || !options_.controller_bytes || !options_.output_bytes)
+    return fail(err, errc::resource_limit, 0, "invalid resident sampling worker/controller/output plan");
+  workspace_snapshot snapshot{}; if (!list_objects(snapshot, err)) return false;
+  uint64_t private_limits{}, reservation{};
+  if (!checked_mul(count, options_.output_bytes, private_limits) ||
+      !checked_add(snapshot.reserved_bytes, options_.controller_bytes, reservation) ||
+      !checked_add(reservation, private_limits, reservation))
+    return fail(err, errc::overflow, 0, "resident sampling aggregate reservation overflow");
+  report.reserved_bytes = reservation;
+  if (reservation > options_.aggregate_bytes)
+    return fail(err, errc::resource_limit, 0, "resident sampling controller/output limits exceed aggregate capacity");
+  report.controller.limit_bytes = options_.controller_bytes;
+  for (size_t i = 0; i < count; ++i) report.jobs[i].output.limit_bytes = options_.output_bytes;
+  auto cancelled = [&]() noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err, errc::unsupported, 0, "resident sampling cancelled at a synchronous boundary; no outputs published");
+    return true;
+  };
+  if (cancelled()) return false;
+
+  memory_budget controller{options_.controller_bytes};
+  memory_budget* private_memory[4]{}; graph* values[4]{}; sampling_job jobs[4]{};
+  tree_sampler sampler{};
+  const bool succeeded = [&]() noexcept {
+    // The sampler retains only its frozen source, not initialization options.
+    // The ACTUAL boundary must therefore be explicit here AND in each job.
+    load_options prepare_options{.memory=&controller, .storage=options_.storage, .workers=1,
+      .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
+      .root_boundary={&source->genome_storage, source->nodes[source->root].genome}};
+    const auto prepare_start = clock_ns();
+    report.source_prepared = sampler.initialize(*source, prepare_options, err);
+    report.source_prepare_ns = clock_ns() - prepare_start;
+    if (!report.source_prepared || cancelled()) return false;
+    // Initialization scratch is gone. One reused controller now acquires the
+    // runtime, while each output receives a distinct persistent private LIMIT.
+    for (size_t i = 0; i < count; ++i) {
+      auto* budget_allocation = memory_->allocate(sizeof(memory_budget), err);
+      if (!budget_allocation) return false;
+      private_memory[i] = ::new (budget_allocation) memory_budget{options_.output_bytes};
+      auto* graph_allocation = memory_->allocate(sizeof(graph), err);
+      if (!graph_allocation) return false;
+      values[i] = ::new (graph_allocation) graph{};
+      jobs[i].id = start + i; jobs[i].output = values[i];
+      jobs[i].options = {.memory=private_memory[i], .storage=options_.storage, .workers=1,
+        .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
+        .root_boundary={&source->genome_storage, source->nodes[source->root].genome}};
+    }
+    if (cancelled()) return false;
+    sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
+      .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+    const bool completed = ogi_phylo::sample_batch(sampler, seed, jobs, count, batch_options, report.batch, err);
+    for (size_t i = 0; i < count; ++i) {
+      auto& observed = report.jobs[i]; const auto& job = jobs[i];
+      observed.status = job.status; observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
+      observed.sampling = job.sampling; observed.validation = job.validation;
+    }
+    report.cancelled = report.batch.cancelled != 0;
+    if (!completed || cancelled()) return false;
+
+    // The native batch and every deferred frame have drained. Publish all
+    // verified owners in one bounded noninterruptible commit, with slot ABA
+    // generations untouched. No request/input pointer is stored in an owner.
+    object_handle committed[4]{};
+    for (size_t i = 0; i < count; ++i) {
+      auto& object = objects_[slots[i]];
+      memcpy(object.name, names[i], strlen(names[i]) + 1);
+      object.value = values[i]; object.private_budget = private_memory[i];
+      object.kind = object_kind::sampled_tree; object.load_number = 0;
+      report.jobs[i].output = sample_budget(*private_memory[i]);
+      values[i] = nullptr; private_memory[i] = nullptr;
+      committed[i] = {slots[i], object.generation, this};
+    }
+    report.published = count;
+    for (size_t i = 0; i < count; ++i) outputs[i] = committed[i];
+    return true;
+  }();
+  // Even native successful siblings are unpublished on failure. Destroy each
+  // graph while its own budget is still alive, then observe actual current0.
+  for (size_t i = 0; i < count; ++i) {
+    if (values[i]) { values[i]->~graph(); memory_->deallocate(values[i]); }
+    if (private_memory[i]) {
+      report.jobs[i].output = sample_budget(*private_memory[i]);
+      private_memory[i]->~memory_budget(); memory_->deallocate(private_memory[i]);
+    }
+  }
+  report.controller = sample_budget(controller);
+  return succeeded;
 }
 bool workspace::fitch_trees(const resident_fitch_request* requested, size_t count,
                            object_handle (&outputs)[4], resident_fitch_report& report, error& err) noexcept {

@@ -5,6 +5,7 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/merge.hpp>
+#include <ogi_phylo/sampling.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
@@ -75,6 +76,32 @@ struct workspace_snapshot {
   uint64_t run_owned_bytes{}, run_reserved_bytes{}, owned_bytes{}, reserved_bytes{}, aggregate_limit_bytes{};
   uint64_t load_count{}, inspection_count{};
 };
+struct resident_sample_budget {
+  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_sample_job_report {
+  uint64_t id{};
+  sampling_job_status status{sampling_job_status::pending};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  sampling_metrics sampling{};
+  sampling_validation_metrics validation{};
+  // After publication/discard: current is zero for discarded outputs, even
+  // native successful siblings. Peaks/cumulative work retain the attempt.
+  resident_sample_budget output{};
+};
+struct resident_sample_report {
+  object_handle source{};
+  uint64_t seed{}, start{}, count{}, published{}, reserved_bytes{}, source_prepare_ns{}, total_ns{};
+  bool source_prepared{}, cancelled{};
+  // Native observations precede wrapper discard and include borrowed input
+  // budget history. Requested/prepared workers do NOT prove CPU overlap.
+  sampling_batch_metrics batch{};
+  // One transient LIMIT reused for source validation then joined batch runtime.
+  resident_sample_budget controller{};
+  resident_sample_job_report jobs[4]{};
+};
 struct resident_fitch_request {
   object_handle source{};
   const char* destination{};
@@ -136,7 +163,7 @@ struct workspace_options {
   input_limits input{};
   uint64_t max_nodes{100000000}, max_edges{400000000};
   // Aggregate is a conservative reservation, NOT an allocation/RSS charge.
-  // The main budget LIMIT is counted once, including load/sample owners;
+  // The main budget LIMIT is counted once, including load/serial-sample owners;
   // controller/private/merge/future-output limits are additional reservations.
   // Ckit's separately reported parse arena is not a workspace graph budget.
   uint64_t aggregate_bytes{uint64_t{12} << 30};
@@ -147,14 +174,15 @@ struct workspace_options {
   uint64_t max_search_nodes{4096}, max_search_leaves{2048}, attempts{1000};
   uint64_t tile_sites{16}, max_active_sites{1000000}, max_node_site_work{1000000000};
   // Token owner outlives workspace operations. Cancellation remains cooperative
-  // at existing synchronous search/publication boundaries, never mid-kernel.
+  // at existing synchronous scientific/publication boundaries, never mid-kernel.
   ogi::stop_token cancellation{};
 };
 class workspace {
   struct entry {
     char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
     object_kind kind{};
-    // Null means main budget. Finished/Fitch results retain private budgets.
+    // Null means main budget; batch samples and finished/Fitch results retain
+    // independently owned private budgets.
     memory_budget* private_budget{};
   };
   struct run_owner;
@@ -212,6 +240,29 @@ class workspace {
   // SPR eligibility (e.g. no unary internals/duplicate names) is checked by begin.
   bool sample(const char* destination, object_handle source, uint64_t seed,
               uint64_t logical_id, object_handle&, error&) noexcept;
+  // One-shot owned sampling: PREFIX_0.._3 for count1..4, prefix identifier1..61.
+  // All graph kinds may enter subject to exact sampler semantic checks. IDs
+  // are start+i with checked final ID; no prefix owner/retired session slots.
+  // Prepare ONE sampler under a transient controller LIMIT, then reuse it for
+  // native sample_batch runtime. Frozen actual-UA boundary is explicit during
+  // preparation AND every job. Query options use one worker, batch uses the
+  // requested workspace workers; seed/ID choices are scheduling-independent.
+  // Each private output LIMIT covers sample/verification scratch and its owner.
+  // Full snapshot reservations + controller + count*output LIMIT are admitted
+  // before allocation. Native jobs join/drain before ALL outputs publish, or
+  // ALL are destroyed, including successful siblings after any failure/stop.
+  // Entire caller array is unchanged on ANY failure; success writes only count
+  // entries. Report resets before preflight, retains actual native work/status,
+  // and distinguishes discarded current0 from historical peaks/counters.
+  // Source/run science/views/load/inspection remain unchanged; main descriptor
+  // allocation/peak history may rise on admitted failures, not be rolled back.
+  // Prestop is checked before allocation; later stop checks are synchronous
+  // phase/publication boundaries, never a mid-kernel cancellation promise.
+  // Outputs independently survive source drop, but anchored eligibility is
+  // still separately validated by begin/clades. Existing serial sample is unchanged.
+  bool sample_trees(const char* prefix, object_handle source, uint64_t seed,
+                    uint64_t start, size_t count, object_handle (&outputs)[4],
+                    resident_sample_report&, error&) noexcept;
   // Joined 1..4 independently owned Fitch outputs from sampled/Fitch trees.
   // Names are copied before effects; sources may repeat. Serial initialization
   // validates the actual tree with its frozen UA boundary using one transient
