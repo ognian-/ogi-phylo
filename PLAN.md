@@ -1,6 +1,90 @@
 # ogi-phylo / larch3 development plan
 
-## Current campaign: coordinated Campaign35
+## Current campaign: coordinated Campaign36
+
+Status (2026-10-20): planning explicit graph drop/name reuse with ckit4/C4.
+Start clean at `b128396`; preserve scientific kernels/defaults/evidence.
+The [shared plan](../ckit/PLAN.md#fourth-coordinated-campaign-scoped-names-and-explicit-graph-lifetimes)
+owns coordinated completion. Review/commit scope before implementation.
+
+### Campaign36: checked graph drop and name reuse
+
+```text
+drop(NAME);
+```
+
+- [ ] Add checked `drop_graph(object_handle,error&)` and typed command. All
+      loaded/sample/merged graph kinds may drop; run names are not graphs.
+      Reject foreign/stale/unknown handles before effects. No implicit cascade,
+      retire, rollback or source evolution.
+- [ ] Protect the source of ANY retained run phase until retirement, including
+      failed/finalized runs whose atlas/observations still borrow it. Reject
+      without changing views, graph/science/counters or allocation/ownership.
+- [ ] Destroy graph before its private budget; release its graph/name slot and
+      saturating-advance generation, quarantining exhausted slots. Reuse name/
+      slot without ABA; invalidate old handles/borrowed views only for this graph.
+      Use tiny production-shared private generation helpers for boundary tests,
+      not a public mutation/debug setter or framework.
+- [ ] Main-budget drops reclaim actual owned bytes but not the main LIMIT
+      reservation. Result drops reclaim actual private storage AND output quota.
+      Preserve unrelated graphs/runs/load counter and independently owned samples/
+      saved results after dropping their loaded/merged parent.
+- [ ] Preserve effect-free ckit refinement, NeedInput, exactly-once submissions
+      and sticky committed output-error prefixes. Old successful or output-failed
+      drop replay after a separate submission reuses the name must not delete
+      its replacement. Explicit new submission targets the current name normally.
+- [ ] Independent tiny API/script tests across chain/CDRA × P1/P4 check all five
+      retained phases, exact payload/genomes/references and transient views,
+      protected preflight, parent/sample independence, actual quota recovery,
+      name/slot reuse/stale/foreign/wrong-kind cases, saturation policy and zero
+      owned cleanup. Main LIMIT remains reserved even with no graph owners.
+
+### Campaign36 finite workload and completion
+
+Freeze TWO full20B P4 paired children, chain/CDRA once each. No repeated real10k,
+warmups or preparation children. Bind immediate compact C35 summary's actual
+full20B PB and existing read-only canonical state only; do not walk history or
+copy/rewrite baselines. Sample1979/ID12 and runtime roots13,19,26,40 are fixed,
+rediscovered via inventory and independent topology before search. Root40 nests
+inside13; unique coverage remains374/588,825 leaves, not global search.
+
+Load/sample once. A/B use one wave/two trials/four roots, seeds2718/31415;
+finish/retire each. C(seed161803,same work) first rejects at13.625GiB reservation
+against12GiB aggregate, before allocations/science/RNG. Drop A:8→6GiB. Admit C
+at11.625GiB; finish C into A's SAME name/slot with a new generation; retire to8GiB
+holding B+C. Preserve B exactly through C, release independent direct A after
+its comparison/drop, and reject stale old A without affecting C.
+
+Each child has24 valid trials/36 retained-search queries/12 publications,
+THREE separate five-occurrence results, A intentionally deleted. Require zero
+exhaustion for those completed counts; rejected preflight performs no trials.
+No biological improvement, speed or allocator-winner requirement.
+
+- [ ] Compare actual direct sample/search/publication/final records, genomes,
+      RNG/decisions and result B survival before borrowed views retire. Source
+      actual field/genome stream matches the read-only state before/after.
+      Tiny controls independently exercise diversity/algorithm behavior; large
+      direct controls share scientific kernels and prove adapter/lifetime work.
+- [ ] Export ONLY C final PB plus four compact trial/job/inventory/lifecycle TSVs
+      per child, no A/B/source/sample/direct/publication duplicates. All bulk goes
+      `../ogi-phylo-results`; keep original failed packets/fresh epochs and a
+      small tracked recipe/results/identity summary.
+- [ ] Report failed-admission preservation, drop actual charges/output quota,
+      generations/name reuse, retained B, unique live/peak-upper-bound/copy counts,
+      VA and paired RSS distinctly. Mixed command/API attribution inside paired
+      controls is not isolated product latency/RSS; source input is a tree.
+- [ ] Root alone admits native builds, never concurrently in one build tree;
+      use at most four compiler jobs globally and drain builds/tests before
+      exclusive full20B acquisition. Run Release/proportional Debug/sanitizers
+      and isolated clean/private-edit compiler costs, without timing/host gates.
+- [ ] Finish independent non-author implementation/evidence/docs reviews,
+      living usage/results/status, scoped local commits, clean worktrees and
+      drained workers. Recommend but do not start a next campaign. Production
+      and other deferred work stay deferred.
+
+<a id="current-campaign-coordinated-campaign35"></a>
+
+## Completed coordinated Campaign35
 
 Status (2026-10-20): resident discovery/retirement is implemented and locally
 verified with ckit Campaign3 and ckit-c Campaign3. Finite evaluation and its
