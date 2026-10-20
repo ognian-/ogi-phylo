@@ -1,0 +1,28 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign36/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign36/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign36
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 60
+    Start 60: test_larch3_graph_drop_campaign
+
+60: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_graph_drop_campaign.py"
+60: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign36
+60: Test timeout computed to be: 1500
+60: ...........
+60: ----------------------------------------------------------------------
+60: Ran 11 tests in 0.007s
+60: 
+60: OK
+1/1 Test #60: test_larch3_graph_drop_campaign ...   Passed    0.14 sec
+
+The following tests passed:
+	test_larch3_graph_drop_campaign
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.14 sec

@@ -55,6 +55,7 @@ inspect(RUN);
 finish(RESULT, RUN);
 clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT);
 retire(RUN);
+drop(NAME);
 ```
 
 Newlines or semicolons terminate commands outside quotes and delimiters;
@@ -92,9 +93,9 @@ error and accept another submission. A script failure reports the number of
 committed commands: earlier effects are not rolled back, and later commands do
 not execute. A failed new load preserves existing objects. Output is flushed at
 each committed command boundary: an output failure after sampling, advancing,
-finishing or retirement still reports that command as committed and retains its
-effects. A successfully prepared inventory page is one committed command even
-if printing its summary or rows fails; later commands do not execute.
+finishing, retirement or graph drop still reports that command as committed and
+retains its effects. A successfully prepared inventory page is one committed
+command even if printing its summary or rows fails; later commands do not execute.
 
 Ckit grammarlet refiners produce effect-free syntax and typed-command facts.
 Only complete, validated submissions reach application dispatch. Re-refinement
@@ -125,6 +126,7 @@ could be used as follows; roots `1,2,3,1` are specific to that fixture/sample:
 ```text
 load(main, "/data/choice-rich.pb");
 sample(tree, main, 1979, 12);
+drop(main);
 clades(tree, 0, 2, 8, 16, 64);
 begin(search, tree, 1, 2, 3, 1, 2, 4, 2718);
 advance(search);
@@ -132,6 +134,7 @@ inspect(search);
 advance(search);
 finish(result, search);
 retire(search);
+drop(tree);
 stats(result);
 quit;
 ```
@@ -210,7 +213,35 @@ wanted. A failed search cannot finish, but can be inspected and retired from a
 new REPL/typed-API submission; scripts still stop at their first failure. Cleanup
 works with a stopped caller-owned cancellation token but does not reset it, and
 cannot make unchanged insufficient resource limits feasible. No background
-cancellation/graph-unload/try-catch language is implied.
+cancellation or try-catch language is implied.
+
+### Explicit graph drop and name reuse
+
+`drop(NAME)` removes one loaded, sampled or merged graph from memory, freeing
+its name for a later explicit `load`, `sample` or `finish`. It does not delete
+an input protobuf file, cascade to independently owned descendants, retire a run
+or roll back prior commands. Run names are not graph names. The exact source of
+any retained run is protected until `retire`, including ready, exhausted, failed
+and finalized runs, not just an actively advancing run. A rejected protected
+drop preserves the graph, run, borrowed views and counters.
+
+Dropping a loaded or merged parent is allowed when only independent sampled
+copies remain. Unrelated graph/run handles and the cumulative load counter do
+not change. Only the dropped graph's handles and borrowed views expire; never
+dereference an old view afterward. Reusing its name/slot issues a new checked
+generation, so old handles cannot revive. Occupied names still cannot be
+overwritten directly.
+
+A main-budget graph drop reclaims its actual owned storage, but the main
+`--memory-bytes` LIMIT remains reserved. A finished-result drop also destroys
+its private budget and releases that result's `--output-bytes` admission quota.
+This can admit another run without clearing unrelated graphs/results; it is not
+a promise that process RSS falls by the released quota.
+
+Deletion commits before its output is written. If output then fails, the graph
+is already gone and later commands do not run. Replaying that old successful or
+failed submission cannot drop a replacement subsequently given the same name;
+a genuinely new `drop(NAME)` submission intentionally targets the current name.
 
 All operations remain bounded and foreground-only. There are no background
 jobs, arbitrary-DAG SPR, standalone resident Fitch command, nonfinalizing save,
@@ -243,6 +274,7 @@ and a future finish-output limit, plus every previous finished-result limit.
 Finish transfers its reserved future-output quota to the new result; source
 ownership is not counted twice. Retirement releases only the remaining run
 quotas; held named-result limits still count when admitting the next run.
+Use `drop(RESULT)` to release an unneeded result's private quota independently.
 Reservations are not allocations. Stats report unique current
 `workspace_owned_bytes` and `reserved_bytes`, not per-object
 memory or RSS; inspect's independent owner-peak sum is a conservative historical
