@@ -16,6 +16,20 @@ bool increase(uint64_t& value, uint64_t amount, error& err) noexcept {
     return fail(err, errc::overflow, 0, "Fitch observation or score overflow");
   return true;
 }
+void add_genome_work(genome_work& total, const genome_work& part) noexcept {
+  elapsed_add(total.branch_visits, part.branch_visits); elapsed_add(total.leaf_visits, part.leaf_visits);
+  elapsed_add(total.shared_subtrees_skipped, part.shared_subtrees_skipped);
+  elapsed_add(total.shared_entries_skipped, part.shared_entries_skipped);
+}
+struct aggregate_projection_work {
+  genome_work& total;
+  const fitch_projection_metrics& leaves;
+  const fitch_projection_metrics* candidate{};
+  ~aggregate_projection_work() {
+    add_genome_work(total, leaves.genome);
+    if (candidate) add_genome_work(total, candidate->genome);
+  }
+};
 int32_t reference_base(const graph& g, int32_t position) noexcept {
   switch (g.strings[g.reference_sequence.offset + uint64_t(position - 1)]) {
     case 'A': case 'a': return 0;
@@ -46,10 +60,43 @@ bool options_valid(const load_options& options, const fitch_options& algorithm,
                    const graph& source, error& err) noexcept {
   if (!options.memory || !options.workers || options.workers > 256 || !algorithm.tile_sites)
     return fail(err, errc::resource_limit, 0, "Fitch needs a private budget, workers and positive tile width");
+  if (algorithm.genome_access != fitch_genome_access::point && algorithm.genome_access != fitch_genome_access::stream)
+    return fail(err, errc::invalid_graph, 0, "Fitch genome projection policy is invalid");
   if (options.memory == source.memory)
     return fail(err, errc::invalid_graph, 0, "Fitch query budget must be distinct from the frozen source budget");
   if (source.nodes.size() > options.max_nodes || source.edges.size() > options.max_edges)
     return fail(err, errc::resource_limit, 0, "Fitch source exceeds graph limits");
+  return true;
+}
+
+struct projection_cursor {
+  genome_cursor cursor{};
+  genome_entry lookahead{};
+  uint64_t node{};
+  bool ready{};
+};
+bool advance(projection_cursor& cursor, const genome_store& storage,
+             fitch_projection_metrics& observed, error& err) noexcept {
+  if (!increase(observed.cursor_advances, 1, err)) return false;
+  cursor.ready = storage.next(cursor.cursor, cursor.lookahead, &observed.genome);
+  return !cursor.ready || increase(observed.cursor_entries, 1, err);
+}
+bool start_cursor(projection_cursor& cursor, const graph& source, uint64_t node,
+                  fitch_projection_metrics& observed, error& err) noexcept {
+  cursor.node = node; cursor.cursor = source.genome_storage.begin(source.nodes[node].genome);
+  return increase(observed.cursor_initializations, 1, err) && advance(cursor, source.genome_storage, observed, err);
+}
+bool project_cursor(projection_cursor& cursor, const genome_store& storage, int32_t position,
+                    int32_t reference, int32_t& base, fitch_projection_metrics& observed,
+                    error& err) noexcept {
+  if (!increase(observed.cells, 1, err)) return false;
+  while (cursor.ready && cursor.lookahead.position < position)
+    if (!advance(cursor, storage, observed, err)) return false;
+  base = reference;
+  if (cursor.ready && cursor.lookahead.position == position) {
+    base = cursor.lookahead.base;
+    if (!advance(cursor, storage, observed, err)) return false;
+  }
   return true;
 }
 
@@ -61,12 +108,15 @@ struct workspace {
   buffer<uint64_t> support;
   buffer<uint8_t> references;
   buffer<uint64_t> edge_counts;
+  buffer<projection_cursor> leaf_cursors, candidate_cursors;
+  fitch_genome_access access{fitch_genome_access::point};
   uint64_t width{};
   uint64_t& peak;
 
   workspace(memory_budget& budget, uint64_t& observed) noexcept
       : memory{budget}, bitmap{budget, true}, sites{budget, true}, cells{budget, true},
-        support{budget, true}, references{budget, true}, edge_counts{budget, true}, peak{observed} {}
+        support{budget, true}, references{budget, true}, edge_counts{budget, true},
+        leaf_cursors{budget, true}, candidate_cursors{budget, true}, peak{observed} {}
 
   bool observe(error& err) noexcept {
     uint64_t bytes{}, amount{};
@@ -77,6 +127,10 @@ struct workspace {
         !checked_mul(uint64_t(support.capacity()), sizeof(uint64_t), amount) ||
         !checked_add(bytes, amount, bytes) ||
         !checked_mul(uint64_t(edge_counts.capacity()), sizeof(uint64_t), amount) ||
+        !checked_add(bytes, amount, bytes) ||
+        !checked_mul(uint64_t(leaf_cursors.capacity()), sizeof(projection_cursor), amount) ||
+        !checked_add(bytes, amount, bytes) ||
+        !checked_mul(uint64_t(candidate_cursors.capacity()), sizeof(projection_cursor), amount) ||
         !checked_add(bytes, amount, bytes))
       return fail(err, errc::overflow, 0, "Fitch workspace accounting overflow");
     if (bytes > peak) peak = bytes;
@@ -135,7 +189,10 @@ struct workspace {
     return true;
   }
 
-  bool prepare(const graph& source, const fitch_options& algorithm, error& err) noexcept {
+  bool prepare(const graph& source, const fitch_options& algorithm, uint64_t leaves,
+               fitch_projection_metrics& leaf_projection, fitch_projection_metrics* candidate_projection,
+               error& err) noexcept {
+    access = algorithm.genome_access;
     width = algorithm.tile_sites < uint64_t(sites.size()) ? algorithm.tile_sites : uint64_t(sites.size());
     uint64_t cell_count{}, support_count{};
     if (!checked_mul(source.nodes.size(), width, cell_count) || cell_count > __SIZE_MAX__ ||
@@ -144,7 +201,57 @@ struct workspace {
       return fail(err, errc::overflow, 0, "Fitch tile or edge workspace size overflow");
     const auto prepared = cells.resize(size_t(cell_count), err) && support.resize(size_t(support_count), err) &&
       references.resize(size_t(width), err) && edge_counts.resize(size_t(source.edges.size()), err);
-    return observe(err) && prepared;
+    if (!observe(err) || !prepared) return false;
+    if (access != fitch_genome_access::stream || sites.empty()) return true;
+    if (leaves > __SIZE_MAX__ || source.nodes.size() > __SIZE_MAX__)
+      return fail(err, errc::overflow, 0, "Fitch projection cursor count overflow");
+    leaf_projection.cursor_record_bytes = sizeof(projection_cursor);
+    auto allocated = leaf_cursors.resize(size_t(leaves), err);
+    leaf_projection.cursor_capacity = leaf_cursors.capacity();
+    if (!checked_mul(leaf_projection.cursor_capacity, sizeof(projection_cursor), leaf_projection.cursor_workspace_bytes))
+      return fail(err, errc::overflow, 0, "Fitch leaf cursor payload overflow");
+    if (!observe(err) || !allocated) return false;
+    if (!candidate_projection) return true;
+    candidate_projection->cursor_record_bytes = sizeof(projection_cursor);
+    allocated = candidate_cursors.resize(size_t(source.nodes.size()), err);
+    candidate_projection->cursor_capacity = candidate_cursors.capacity();
+    if (!checked_mul(candidate_projection->cursor_capacity, sizeof(projection_cursor), candidate_projection->cursor_workspace_bytes))
+      return fail(err, errc::overflow, 0, "Fitch candidate cursor payload overflow");
+    return observe(err) && allocated;
+  }
+
+  bool start_leaves(const graph& source, fitch_projection_metrics& observed, error& err) noexcept {
+    if (access != fitch_genome_access::stream || sites.empty()) return true;
+    size_t leaf{};
+    for (uint64_t id = 0; id < source.nodes.size(); ++id)
+      if (id != source.root && source.nodes[id].kind == node_kind::leaf) {
+        if (leaf == leaf_cursors.size()) return fail(err, errc::invalid_graph, id, "Fitch source leaf count changed");
+        if (!start_cursor(leaf_cursors[leaf++], source, id, observed, err)) return false;
+      }
+    return leaf == leaf_cursors.size() || fail(err, errc::invalid_graph, 0, "Fitch source leaf count changed");
+  }
+
+  bool project_leaves(const graph& source, uint64_t begin, uint64_t tile,
+                      fitch_projection_metrics& observed, error& err) noexcept {
+    for (size_t leaf = 0; leaf < leaf_cursors.size(); ++leaf) {
+      auto& cursor = leaf_cursors[leaf]; auto* masks = cells.data() + size_t(cursor.node * width);
+      for (uint64_t site = 0; site < tile; ++site) {
+        int32_t base{};
+        if (!project_cursor(cursor, source.genome_storage, sites[size_t(begin + site)], references[size_t(site)],
+                            base, observed, err)) return false;
+        if (base < 0 || base > 3)
+          return fail(err, errc::invalid_graph, cursor.node, "Fitch streamed leaf base is not concrete");
+        masks[size_t(site)] = uint8_t(1U << uint32_t(base));
+      }
+    }
+    return true;
+  }
+
+  bool start_candidates(const graph& candidate, fitch_projection_metrics& observed, error& err) noexcept {
+    if (access != fitch_genome_access::stream || sites.empty()) return true;
+    for (uint64_t id = 0; id < candidate.nodes.size(); ++id)
+      if (!start_cursor(candidate_cursors[size_t(id)], candidate, id, observed, err)) return false;
+    return true;
   }
 
   bool contains(int32_t position) const noexcept {
@@ -160,6 +267,7 @@ struct workspace {
     bitmap = buffer<uint8_t>{memory, true}; sites = buffer<int32_t>{memory, true};
     cells = buffer<uint8_t>{memory, true}; support = buffer<uint64_t>{memory, true};
     references = buffer<uint8_t>{memory, true}; edge_counts = buffer<uint64_t>{memory, true};
+    leaf_cursors = buffer<projection_cursor>{memory, true}; candidate_cursors = buffer<projection_cursor>{memory, true};
   }
 };
 
@@ -169,6 +277,7 @@ struct kernel_observations {
   uint64_t& edge_site_cells;
   uint64_t* leaf_lookups;
   genome_work& genome;
+  fitch_projection_metrics& leaf_projection;
 };
 
 // A complete DP pass includes bottom-up optimum masks and top-down concrete
@@ -179,22 +288,31 @@ bool run_pass(const graph& source, bool fixed_boundary, workspace& scratch, kern
               uint64_t& score, uint64_t& ua_score, VisitNode visit_node,
               VisitChange visit_change, error& err) noexcept {
   uint64_t optimum{}, ua_optimum{};
+  if (!scratch.start_leaves(source, observed.leaf_projection, err)) return false;
   for (uint64_t begin = 0; begin < uint64_t(scratch.sites.size());) {
     const auto remaining = uint64_t(scratch.sites.size()) - begin;
     const auto width = scratch.width < remaining ? scratch.width : remaining;
     if (!increase(observed.tiles, 1, err)) return false;
     for (uint64_t site = 0; site < width; ++site)
       scratch.references[size_t(site)] = uint8_t(reference_base(source, scratch.sites[size_t(begin + site)]));
+    if (scratch.access == fitch_genome_access::stream &&
+        !scratch.project_leaves(source, begin, width, observed.leaf_projection, err)) return false;
     for (uint64_t ti = source.nodes.size(); ti-- > 0;) {
       const auto id = source.topological[ti]; const auto& n = source.nodes[id];
       auto* masks = scratch.cells.data() + size_t(id * scratch.width);
       if (!increase(observed.node_site_cells, width, err)) return false;
       if (id != source.root && n.kind == node_kind::leaf) {
+        if (scratch.access == fitch_genome_access::stream) {
+          if (observed.leaf_lookups && !increase(*observed.leaf_lookups, width, err)) return false;
+          continue;
+        }
         for (uint64_t site = 0; site < width; ++site) {
           bool present{}; int32_t base{};
           if (observed.leaf_lookups && !increase(*observed.leaf_lookups, 1, err)) return false;
+          if (!increase(observed.leaf_projection.cells, 1, err) ||
+              !increase(observed.leaf_projection.point_lookups, 1, err)) return false;
           if (!source.genome_storage.lookup(n.genome, scratch.sites[size_t(begin + site)],
-                                            present, base, err, &observed.genome)) return false;
+                                            present, base, err, &observed.leaf_projection.genome)) return false;
           if (!present) base = scratch.references[size_t(site)];
           masks[size_t(site)] = uint8_t(1U << uint32_t(base));
         }
@@ -315,6 +433,7 @@ bool tree_fitch::initialize(const graph& source, const load_options& options, er
 bool tree_fitch::reassign(graph& output, const load_options& requested, const fitch_options& algorithm,
                           fitch_metrics& metrics, error& err) const noexcept {
   metrics = {}; timer total{metrics.total_ns};
+  aggregate_projection_work projection_work{metrics.genome, metrics.leaf_projection};
   if (!source_ || !source_->finalized || output.memory || output.finalized || output.nodes.size() || output.edges.size())
     return fail(err, errc::invalid_graph, 0, "Fitch reassignment needs a usable source and fresh output");
   const auto& source = *source_;
@@ -329,7 +448,7 @@ bool tree_fitch::reassign(graph& output, const load_options& requested, const fi
   {
     timer discovery{metrics.discovery_ns};
     if (!scratch.discover(source, fixed_boundary_, algorithm, metrics.active_sites, err) ||
-        !scratch.prepare(source, algorithm, err) ||
+        !scratch.prepare(source, algorithm, metrics.leaves, metrics.leaf_projection, nullptr, err) ||
         !source_scores(source, metrics.source_score, metrics.source_ua_score, metrics.genome, err)) return false;
   }
   const auto ignore_node = [](uint64_t, int32_t, int32_t) { return true; };
@@ -339,7 +458,7 @@ bool tree_fitch::reassign(graph& output, const load_options& requested, const fi
   {
     timer count{metrics.count_ns}; ++metrics.dp_passes;
     kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells,
-                                 &metrics.leaf_lookups, metrics.genome};
+                                 &metrics.leaf_lookups, metrics.genome, metrics.leaf_projection};
     if (!run_pass(source, fixed_boundary_, scratch, observed, metrics.score, metrics.ua_score, ignore_node, count_change, err)) return false;
     if (metrics.score > metrics.source_score)
       return fail(err, errc::invalid_graph, 0, "Fitch minimum exceeds source endpoint score");
@@ -388,7 +507,7 @@ bool tree_fitch::reassign(graph& output, const load_options& requested, const fi
     };
     uint64_t emitted{}, emitted_ua{}; ++metrics.dp_passes;
     kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells,
-                                 &metrics.leaf_lookups, metrics.genome};
+                                 &metrics.leaf_lookups, metrics.genome, metrics.leaf_projection};
     if (!run_pass(source, fixed_boundary_, scratch, observed, emitted, emitted_ua, ignore_node, emit_change, err)) return false;
     if (emitted != metrics.score || emitted_ua != metrics.ua_score)
       return fail(err, errc::invalid_graph, 0, "Fitch count and emission scores disagree");
@@ -406,6 +525,7 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
                         error& err, fitch_validation_metrics* statistics) const noexcept {
   fitch_validation_metrics local{}; if (statistics) *statistics = {};
   auto& metrics = statistics ? *statistics : local; timer total{metrics.total_ns};
+  aggregate_projection_work projection_work{metrics.genome, metrics.leaf_projection, &metrics.candidate_projection};
   if (!source_ || !source_->finalized)
     return fail(err, errc::invalid_graph, 0, "Fitch verification needs a usable frozen source");
   const auto& source = *source_;
@@ -453,7 +573,7 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
   }
   workspace scratch{*options.memory, metrics.workspace_bytes};
   if (!scratch.discover(source, fixed_boundary_, algorithm, metrics.active_sites, err) ||
-      !scratch.prepare(source, algorithm, err)) return false;
+      !scratch.prepare(source, algorithm, metrics.leaves, metrics.leaf_projection, &metrics.candidate_projection, err)) return false;
   uint64_t mutation_offset{};
   for (uint64_t i = 0; i < source.edges.size(); ++i) {
     const auto& expected = source.edges[i]; const auto& e = candidate.edges[i];
@@ -482,9 +602,16 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
   }
   auto check_node = [&](uint64_t id, int32_t position, int32_t expected) {
     bool present{}; int32_t actual{};
-    if (!candidate.genome_storage.lookup(candidate.nodes[id].genome, position,
-                                         present, actual, err, &metrics.genome)) return false;
-    if (!present) actual = reference_base(source, position);
+    if (algorithm.genome_access == fitch_genome_access::stream) {
+      if (!project_cursor(scratch.candidate_cursors[size_t(id)], candidate.genome_storage, position,
+                          reference_base(source, position), actual, metrics.candidate_projection, err)) return false;
+    } else {
+      if (!increase(metrics.candidate_projection.cells, 1, err) ||
+          !increase(metrics.candidate_projection.point_lookups, 1, err)) return false;
+      if (!candidate.genome_storage.lookup(candidate.nodes[id].genome, position,
+                                           present, actual, err, &metrics.candidate_projection.genome)) return false;
+      if (!present) actual = reference_base(source, position);
+    }
     if (actual != expected)
       return fail(err, errc::invalid_graph, id, "Fitch output violates deterministic optimum assignment");
     return true;
@@ -498,7 +625,9 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
       return fail(err, errc::invalid_graph, id, "Fitch canonical mutation differs from endpoint genomes");
     return true;
   };
-  kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells, nullptr, metrics.genome};
+  if (!scratch.start_candidates(candidate, metrics.candidate_projection, err)) return false;
+  kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells,
+                               nullptr, metrics.genome, metrics.leaf_projection};
   if (!run_pass(source, fixed_boundary_, scratch, observed, metrics.score, metrics.ua_score, check_node, check_change, err)) return false;
   for (uint64_t i = 0; i < candidate.edges.size(); ++i)
     if (scratch.edge_counts[size_t(i)] != candidate.edges[i].mutation_count)

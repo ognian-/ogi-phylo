@@ -27,13 +27,14 @@ void usage(FILE* out) {
     "  --working-bytes N    per-anchor/SPR working limit, including compact projection\n"
     "  --score-bytes N      per-anchor scoring/assignment limit\n"
     "  --merge-bytes N      retained search or explicit merge scratch/state limit\n"
-    "  --output-bytes N     each finished/Fitch/merge/batch-sample output limit (with scratch)\n"
-    "  --max-search-nodes N local anchored node bound (default 4096)\n"
-    "  --max-search-leaves N local anchored leaf bound (default 2048)\n"
+    "  --output-bytes N     each private result/batch output limit (with scratch)\n"
+    "  --max-search-nodes N anchor/SPR-input node bound (default 4096)\n"
+    "  --max-search-leaves N anchor/SPR-input leaf bound (default 2048)\n"
     "  --attempts N         candidate attempts per valid trial (default 1000)\n"
     "  --tile-sites N       Fitch site tile (default 16)\n"
     "  --max-active-sites N Fitch active-site bound\n"
     "  --max-node-site-work N Fitch work bound\n"
+    "  --fitch-genome-access point|stream  assigned-tree projection/verification (default point)\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"
     "  spr(PREFIX,SEED,START,TRIALS,TREE0[,TREE1[,TREE2[,TREE3]]]);\n"
@@ -80,6 +81,10 @@ int main(int argc, char** argv) {
     else if (!strcmp(key, "--storage")) {
       if (!strcmp(value, "chain")) options.storage = storage_backend::chain;
       else if (!strcmp(value, "cdra")) options.storage = storage_backend::cdra;
+      else { usage(stderr); return 2; }
+    } else if (!strcmp(key, "--fitch-genome-access")) {
+      if (!strcmp(value, "point")) options.genome_access = fitch_genome_access::point;
+      else if (!strcmp(value, "stream")) options.genome_access = fitch_genome_access::stream;
       else { usage(stderr); return 2; }
     } else {
       if (!number(value, numeric) || !numeric) { usage(stderr); return 2; }

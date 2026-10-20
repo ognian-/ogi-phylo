@@ -5,6 +5,8 @@
 
 namespace ogi_phylo {
 
+enum class fitch_genome_access { point, stream };
+
 // Concrete unit-cost A/C/G/T, with the existing reference projection. UA is
 // fixed to reference by default, or the explicit initialization boundary;
 // its outgoing changes are INCLUDED in score. Parent wins
@@ -16,6 +18,19 @@ struct fitch_options {
   uint64_t max_active_sites{1000000};
   // One-pass N * active_sites admission bound, NOT actual two-pass work.
   uint64_t max_node_site_work{1000000000};
+  // Concrete source-leaf and verified-candidate projection, not reduced
+  // validation. Default point preserves existing callers and allocations.
+  // Stream uses caller-private monotone sparse cursors, reset for each pass.
+  fitch_genome_access genome_access{fitch_genome_access::point};
+};
+struct fitch_projection_metrics {
+  // Logical projected cells in either policy; actual point calls exclude UA
+  // source-boundary reads. Candidate verification includes every node/UA.
+  uint64_t cells{}, point_lookups{}, cursor_initializations{}, cursor_advances{}, cursor_entries{};
+  // Maximum allocated record capacity/payload, not historical pass sums.
+  // Zero in point policy and zero-site streams; headers are in budget peaks.
+  uint64_t cursor_record_bytes{}, cursor_capacity{}, cursor_workspace_bytes{};
+  genome_work genome{};
 };
 struct fitch_metrics {
   uint64_t nodes{}, edges{}, leaves{}, active_sites{};
@@ -27,12 +42,16 @@ struct fitch_metrics {
   uint64_t workspace_bytes{}, payload_copied_bytes{};
   genome_work genome{};
   uint64_t discovery_ns{}, count_ns{}, emit_ns{}, finalize_ns{}, total_ns{};
+  // Both count and emit passes; logical leaf_lookups above stays unchanged.
+  // Private projection work is also included ONCE in genome, even on failure.
+  fitch_projection_metrics leaf_projection{};
 };
 struct fitch_validation_metrics {
   uint64_t nodes{}, edges{}, leaves{}, active_sites{}, score{}, ua_score{};
   uint64_t tiles{}, node_site_cells{}, edge_site_cells{}, workspace_bytes{};
   genome_work genome{};
   uint64_t semantics_ns{}, policy_ns{}, total_ns{};
+  fitch_projection_metrics leaf_projection{}, candidate_projection{};
 };
 
 // Borrows an exactly validated frozen TREE; source and owner outlive calls.
@@ -51,10 +70,16 @@ class tree_fitch {
   // Fresh independently owned output; keep its budget alive. Preserve runtime
   // order/provenance/geometry/payload/leaf genomes/weight bits; rebuild only
   // ancestors and canonical endpoint mutations. Destroy partial failed output.
+  // Both projection policies preserve exact science/payload. Stream cursor
+  // payload is O(leaves), charged to the same private query budget, with no
+  // full leaf/site matrix or persistent/source-owned index. Reset each pass.
   bool reassign(graph&, const load_options&, const fitch_options&,
                 fitch_metrics&, error&) const noexcept;
   // Exact post-Fitch policy/leaf/payload/endpoint checks plus full semantics.
   // NOT the sampler's unchanged-source-ancestral-genome embedding predicate.
+  // Stream additionally charges O(nodes) candidate cursors, including UA;
+  // semantic, leaf equality and extra sparse-site rejection remain complete.
+  // All scratch is released on every return; inputs/counters remain immutable.
   bool verify(const graph&, const load_options&, const fitch_options&, error&,
               fitch_validation_metrics* = nullptr) const noexcept;
 };

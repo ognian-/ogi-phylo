@@ -17,6 +17,9 @@ bool valid_name(const char* name) noexcept {
 bool add(uint64_t& value, uint64_t increment) noexcept {
   return checked_add(value, increment, value);
 }
+bool valid_genome_access(fitch_genome_access access) noexcept {
+  return access == fitch_genome_access::point || access == fitch_genome_access::stream;
+}
 bool run_reservation(const workspace_options& o, uint64_t& result) noexcept {
   uint64_t slot{};
   if (!checked_add(o.seed_bytes, o.working_bytes, slot) || !add(slot, o.score_bytes) ||
@@ -395,6 +398,8 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
   report = {};
   resident_sample_timer elapsed{report.total_ns};
   report.seed = seed; report.start = start; report.trials = trials; report.count = count;
+  if (!valid_genome_access(options_.genome_access))
+    return fail(err, errc::invalid_graph, 0, "invalid Fitch genome access policy");
   if (!requested || !count || count > 4 || !trials || trials > 8)
     return fail(err, errc::resource_limit, 0, "resident SPR needs 1..4 sources and 1..8 valid trials each");
   if (!valid_name(prefix) || strlen(prefix) > 61)
@@ -501,6 +506,7 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
             search_jobs[i].memory = output_memory[i];
             search_jobs[i].options = options; search_jobs[i].options.memory = output_memory[i];
             search_jobs[i].algorithm = {options_.tile_sites, options_.max_active_sites, options_.max_node_site_work};
+            search_jobs[i].algorithm.genome_access = options_.genome_access;
             search_jobs[i].operation = {.trials=trials, .seed=seed, .attempts=options_.attempts};
             search_jobs[i].mode = retained_spr_mode::direct;
             search_jobs[i].leaf_access = working_fitch_leaf_access::stream;
@@ -627,6 +633,8 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
                            object_handle (&outputs)[4], resident_fitch_report& report, error& err) noexcept {
   report = {};
   report.count = count;
+  if (!valid_genome_access(options_.genome_access))
+    return fail(err, errc::invalid_graph, 0, "invalid Fitch genome access policy");
   if (!requested || !count || count > 4)
     return fail(err, errc::resource_limit, 0, "resident Fitch needs 1..4 source/destination requests");
 
@@ -714,6 +722,7 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
       jobs[i].options = {.memory=staged[i].memory, .storage=options_.storage, .workers=options_.workers,
                          .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
       jobs[i].algorithm = {options_.tile_sites, options_.max_active_sites, options_.max_node_site_work};
+      jobs[i].algorithm.genome_access = options_.genome_access;
     }
     fitch_batch_options batch_options{.memory=&controller, .workers=options_.workers,
       .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
@@ -868,6 +877,8 @@ const anchored_retained_session* workspace::search_view(run_handle handle, error
 }
 bool workspace::begin_run(const char* name, object_handle source_handle, const uint64_t* roots, size_t root_count,
                           uint64_t waves, uint64_t trials, uint64_t seed, run_handle& result, error& err) noexcept {
+  if (!valid_genome_access(options_.genome_access))
+    return fail(err, errc::invalid_graph, 0, "invalid Fitch genome access policy");
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid search name (identifier, at most 63 bytes)");
   if (run_ && run_->phase != run_phase::finalized) return fail(err, errc::invalid_graph, 0, "active or failed search cannot be replaced; cleanup required");
   for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
@@ -904,6 +915,7 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
   options.algorithm.tile_sites = options_.tile_sites;
   options.algorithm.max_active_sites = options_.max_active_sites;
   options.algorithm.max_node_site_work = options_.max_node_site_work;
+  options.algorithm.genome_access = options_.genome_access;
   options.batch = {.memory=&candidate->controller, .workers=options_.workers, .aggregate_owned_bytes=options_.aggregate_bytes,
                    .cancellation=options_.cancellation};
   options.roots = root_values; options.root_count = root_count; options.waves = waves; options.width = 4; options.groups = 1;
