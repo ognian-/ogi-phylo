@@ -283,6 +283,80 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
+### Campaign31: persistent repeated-anchor retained sessions
+
+Start from clean `f252ffd`, leaving libogi `d7f1a37`, older evidence/binaries
+and production deferrals unchanged. Commit this bounded plan before implementation.
+
+1. Add explicit value-based `retained_spr_rng_start::{keyed,continued}` and
+   initial RNG state to retained options. Preserve the keyed seed/trajectory-ID
+   default exactly; continued zero is a real input, not an absent sentinel.
+   Validate policy before journal/tree mutation and preserve it through resets.
+   Test uninterrupted32 trials versus four8-trial calls, including all records,
+   frozen genomes, inventory/tombstones, initial re-scores and next draws.
+2. Add a separate bounded anchored retained session. Own one atlas/merger and
+   prepared executor, fixed repeated anchors, three private budgets per slot,
+   seed/working owners and reusable compact projection/assignment owners. Borrow
+   the original frozen graph/budget. Owned initialization retains its seed graph;
+   borrowed initialization keeps that seed empty. Compose existing retained and
+   compact Fitch jobs; preserve C30's fresh-pipeline contract. Reserve stable
+   slots and permanent disjoint logs for waves*trials with checked arithmetic.
+3. Run four waves, four stable trajectories12..15, eight valid trials/wave,
+   seed2718/1000 attempts, direct streaming/tile16. Only first wave rekeys;
+   later waves resume actual final RNG and re-score the retained incumbent,
+   checking score/UA against prior final values. Original stored assignment,
+   baseline/prior/chosen minima, stable trajectory IDs and monotonic wave/event
+   IDs are distinct. Pointer-free journals/trials remain valid through output
+   retirement. Next valid wave retires previous outputs only after caller proof/
+   serial consumers; invalid phase preflight preserves them. All accepted work
+   joins/drains before reuse. Batch failure publishes none of that wave; serial
+   add failure records exact committed prefix and makes the session terminal.
+4. Explicit experimental all-chosen publication remains serial `add_anchored`
+   after every successful wave, including ties: source-once plus16 chosen inputs,
+   followed by one final independent whole-DAG snapshot/validation/consumer.
+   Source generation/attachments remain frozen, not cumulative source evolution.
+   No changing roots, shared concurrent merger, rolling controller, score cache,
+   incremental DP, cross-boundary SPR or full20B dense Fitch in this campaign.
+5. Compare `persistent` with an honest `fresh-prefix` CLI control. Fresh control
+   reconstructs source/session and runs prefixes1/2/3/4 from the SAME original
+   input/anchors/IDs/RNG, including every earlier publication, then consumes each
+   prefix's whole snapshot. This uses existing scored kernels rather than a new
+   production replay API. It executes10 wave-prefixes/360 queries/320 valid trials
+   versus persistent4/144/128:216 queries and192 trials are explicit replay work,
+   not hidden or called a pure retention/kernel speedup. Each useful wave's exact
+   topology/ancestry/IDs/RNG/decisions/assigned bytes must match; final cumulative
+   merger bytes/multiplicities must match. Never reseed from assigned output.
+6. Freeze28 acquisition children: tiny eight execution×pool×P1/P4 proofs,
+   real10k four P4 proofs, full20B four P4 proofs; then four full P4 warmups and
+   two measured rounds (second reversed), eight rows. Acquisition uses borrowed
+   initialization; owned/copied/shared/point/compact crossings are native tests.
+   Bind only actual immediate C30 TREE input identities and same roots. Proofs
+   export47 files/child (752 total):12 initial/map/boundary files,32 useful-wave
+   working/assigned files, trials/waves TSV and final merged native. Export while
+   consumed wave outputs still live, from a separate capped proof budget; exclude
+   export wall explicitly from measured phase totals and preserve measured owner
+   ledgers. Timing exports nothing. No redraw, speed/host gate, P1 timing claim,
+   allocator-win requirement or historical benchmark reacquisition.
+7. Keep C30 source/local caps and quotas:1m source nodes/600k leaves; local4096
+   nodes/2048 leaves,1m sites/1B node-sites. Source2GiB, controller256MiB,
+   seed/working/score128MiB EACH per slot, merge/output2GiB EACH, aggregate10GiB
+   (7.75GiB complete quotas), VA256GiB/deadline3600s. Proof-only budget128MiB
+   is separate, disclosed and excluded from no-export timing. Fresh epoch time/
+   copies/allocations/acquired geometry SUM; retained charges/peak/RSS/VA combine
+   as honest epoch envelopes/MAX, not fictitious simultaneous retained owners.
+8. Delegate RNG/native, session/native and evidence/oracle work; root owns CLI/
+   CMake/integration/docs/all builds/native acquisition, plus different non-author
+   review. Cover source immutability, both pools/genome modes, nonreference/empty
+   boundaries, repeated/nested/disjoint anchors, strict improvements, continuation,
+   lifetimes/stable records, caps/overflow/quota/retry, aliases/cancellation/drain
+   and serial partial publication. Independently replay all32 trial histories per
+   trajectory with per-wave tiny Sankoff and actual chosen-state/source-embedding
+   proofs. Run Release/reference, Debug, no-zlib, ASan, fail-fast UBSan and TSan,
+   isolating legacy ASan sampling. Retain failures/outliers; finish reviewed
+   README/PLAN/RESULTS, raw evidence and clean scoped commits with terminal workers.
+   Success means implemented, verified and evaluated, not necessarily faster.
+   Recommend but do not start another campaign.
+
 ### Completed campaign30: borrowed anchored retained-SPR and compact late publication
 
 Planned at `865ac31`, implemented/frozen at `68b0246`. Private anchored working
