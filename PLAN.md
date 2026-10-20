@@ -285,9 +285,49 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
-### Next recommended frontier: bounded multi-clade retained trajectories
+### Campaign32: bounded multi-clade retained trajectories
 
-Recommended, not started. Keep one frozen source/atlas/merger/executor while
+Active goal, starting from clean `5f6eeab` with libogi `d7f1a37` unchanged.
+Implement the recommendation below as an opt-in grouped schedule in the existing
+retained session; preserve its one-group defaults and Campaign31 control.
+Commit this plan before implementation.
+
+Keep the work direct: one source/atlas/merger/executor, four live slots, four
+groups of four trajectories and four eight-trial waves per group. Prepare all
+anchors and permanent journals before dispatch. New groups get new trajectory
+IDs and keyed RNG; only waves within a trajectory continue RNG. Group replacement
+must retire consumed views/working/seed owners before initialization, retaining
+all prior pointer-free records. A failed replacement is terminal; an invalid
+admission remains non-mutating. Keep cumulative budget/acquired geometry distinct
+from currently retained owners and conservative high-water envelopes.
+
+Delegate core/native tests, a separate grouped CLI, and standalone evidence/tests;
+root integrates CMake, documentation, builds and native acquisition. Review core
+and evidence with a different non-author. Compare each grouped trajectory with
+the existing single-group kernels and prove exact RNG/topology/assignment bytes,
+source immutability, ordinary tiny merger occurrences, cancellation/drain,
+retry/alias/cap boundaries and partial-publication failure behavior.
+
+Freeze12 proof children (tiny/real10k/full20B, each chain/CDRA × P1/P4), four full
+warmups and two opposite-order measurement rounds (eight rows). Select and record
+16 eligible roots per source before acquisition, preserving the original four
+as a subset where eligible; repeated tiny roots are explicit independent variants.
+Bind only the immediate Campaign31 source identities. Reuse bounded Campaign31
+quotas and separate capped proof exports, exporting while actual outputs live.
+Record512 valid trials/576 queries/64 publications and65 final graph occurrences;
+report unique clade coverage separately from repeated/nested coverage. No speed
+gate, redraw, strict-host requirement or allocator replacement claim.
+
+Run the full Release suite and affected tests in Debug/no-zlib/ASan/fail-fast
+UBSan/TSan; expand coverage if findings warrant it. Preserve all failed attempts.
+Finish reviewed README/PLAN/RESULTS, raw evidence, clean scoped commits and
+terminal workers. Complete only after implementation, verification and evaluation;
+recommend but do not start another campaign. Rolling credits, source evolution,
+cross-boundary SPR, dense full20B Fitch and release/production tasks stay deferred.
+
+The recommendation that defined this campaign follows:
+
+Keep one frozen source/atlas/merger/executor while
 processing16 generation-bound trajectories in four groups of four live working
 owners. Each trajectory keeps one root and stable identity through four8-trial
 waves; only its first wave keys RNG. Retire consumed working/seed/output owners
