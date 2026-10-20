@@ -1,0 +1,420 @@
+{
+  "campaign": 40,
+  "date": "2026-10-20",
+  "status": "COMPLETE: implementation, source verification, first two-child acquisition, independent actual-packet/final documentation reviews and coordinated handoff PASS",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "epoch": "campaign40-resident-named-merge-attempt1.tsv",
+  "scope": "One independently owned named merged_result from three ordered identical tree occurrences; not DAG enrichment, parallel merge ingestion or archival persistence",
+  "recipe": {
+    "address_space_bytes": 274877906944,
+    "aggregate_bytes": 2147483648,
+    "artifacts_per_child": 2,
+    "children": 2,
+    "consumed_replays": 1,
+    "direct_merge_bytes": 268435456,
+    "direct_output_bytes": 134217728,
+    "direct_sample_bytes": 134217728,
+    "distinct_input_handles": 2,
+    "distinct_input_topologies": 1,
+    "dropped_input_graphs": 2,
+    "frontend_bytes": 16777216,
+    "input_occurrences": 3,
+    "input_rows": 3,
+    "lifecycle_rows": 5,
+    "main_bytes": 536870912,
+    "merge_bytes": 268435456,
+    "native_merge_workers": 1,
+    "new_pb_exports": 0,
+    "new_state_exports": 0,
+    "ordered_input_names": [
+      "source",
+      "tree",
+      "tree"
+    ],
+    "ordered_input_slots": [
+      0,
+      1,
+      1
+    ],
+    "output_bytes": 134217728,
+    "preparation_children": 0,
+    "published_outputs": 1,
+    "reference_bytes": 134217728,
+    "resident_loads": 1,
+    "resident_samples": 1,
+    "retained_reservation_bytes": 671088640,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "timeout_seconds": 300,
+    "transient_admission_bytes": 939524096,
+    "typed_command": "merge(joined,source,tree,tree);",
+    "warmups": 0,
+    "workspace_workers": 4,
+    "configurations": [
+      {
+        "dataset": "real10k",
+        "storage": "chain",
+        "workers": 4
+      },
+      {
+        "dataset": "real10k",
+        "storage": "cdra",
+        "workers": 4
+      }
+    ],
+    "lifecycle": [
+      "before-merge",
+      "after-merge",
+      "replay",
+      "dropped-inputs",
+      "cleared"
+    ],
+    "lifecycle_counters": 17
+  },
+  "input": {
+    "choice_groups": 0,
+    "distinct_source_handles": 2,
+    "distinct_source_topologies": 1,
+    "edges": 13298,
+    "leaves": 9984,
+    "mutations": 17054,
+    "nodes": 13299,
+    "ordered_source_occurrences": 3,
+    "reference_bytes": 29903,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "source": {
+      "path": "build/workloads/campaign4/real-10k.native.pb",
+      "bytes": 956827,
+      "sha256": "6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8"
+    },
+    "source_is_tree": true
+  },
+  "source_commits": {
+    "ckit": "a244e7b82729700e916e386b69395f873c192782",
+    "libogi": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",
+    "ogi_phylo": "57640d21af326cfeb1ce3f0f8b8687c545d99c95"
+  },
+  "source_freeze_scope": "Code commits/maps frozen, NOT clean acquisition worktrees: application/ckit documentation edits and untracked test logs are truthfully retained in the external manifest; libogi was clean.",
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); complete maps retained only externally",
+  "source_maps": {
+    "ckit": {
+      "files": 7,
+      "sha256": "eeb6865c1bf925fb185d5d1ef3a5de3ad8665d0be16a05d4d3f4e65cdbf3bab6"
+    },
+    "libogi": {
+      "files": 416,
+      "sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"
+    },
+    "ogi_phylo": {
+      "files": 246,
+      "sha256": "67d1b791b2689b0700e9a109c52197c35ac407a6d3c508e62fc527f3e213b7e3"
+    }
+  },
+  "build": {
+    "directory": "build-campaign40",
+    "configuration": "Release, Ninja, strict GCC-trunk C++26; no hosted C++ standard library",
+    "compiler_version": "g++-trunk (GCC) 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "2e6675c743085e6d7db09ea08abe309a166af001bd76cb01346250db4d32d4b3",
+    "compile_commands_sha256": "cba062763e685d30fadd4e9a99ec438167882205b9242287d4a827892b5a7d64",
+    "workload": {
+      "path": "build-campaign40/ogi_phylo_larch3_named_merge",
+      "bytes": 1421104,
+      "sha256": "b65e234bc38143027b6a9fe97654fe453c6f09d36cdc344cc304214a10d6f004"
+    },
+    "runner": {
+      "path": "build-campaign40/ogi_phylo_measure",
+      "bytes": 15768,
+      "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"
+    }
+  },
+  "verification": {
+    "application_release": {
+      "passed": 90,
+      "total": 90,
+      "seconds": 124.65,
+      "log": "results/campaign40-release.log"
+    },
+    "focused_native_profiles": {
+      "tests_per_profile": 9,
+      "scope": "Ordinary test_merge plus eight resident tests; Release covered by full suite",
+      "profiles": [
+        {
+          "profile": "Strict Debug",
+          "seconds": 6.05,
+          "log": "results/campaign40-debug.log"
+        },
+        {
+          "profile": "Debug ASan",
+          "seconds": 11.1,
+          "log": "results/campaign40-asan.log"
+        },
+        {
+          "profile": "Debug UBSan",
+          "seconds": 8,
+          "log": "results/campaign40-ubsan.log"
+        },
+        {
+          "profile": "Debug TSan",
+          "seconds": 28.96,
+          "log": "results/campaign40-tsan.log"
+        }
+      ],
+      "result": "9/9 each"
+    },
+    "host_checker": {
+      "synthetic_groups": 12,
+      "result": "PASS",
+      "scope": "Synthetic transcript/provenance/owner/arithmetic/timing/failure-preservation regressions, not independent native scientific oracles"
+    },
+    "independent_source_review": "PASS",
+    "independent_actual_packet_review": "PASS",
+    "final_documentation_review": "PASS",
+    "preserved_original_configure_failures": [
+      {
+        "log": "results/campaign40-configure.log",
+        "cause": "Fresh reflection probe failed with automatic module scanning/-fmodules-ts; corrected CMAKE_CXX_SCAN_FOR_MODULES=OFF before the passing probe/build",
+        "retry_log": "results/campaign40-configure-attempt2.log"
+      },
+      {
+        "log": "results/campaign40-asan-configure.log",
+        "cause": "Ninja requested for an existing Unix Makefiles sanitizer profile; selected its existing generator without deleting cache",
+        "retry_log": "results/campaign40-asan-configure-attempt2.log"
+      }
+    ],
+    "source_compile_failures": 0,
+    "native_test_failures": 0,
+    "native_acquisition_failures": 0
+  },
+  "delivered": {
+    "api": "workspace::merge_graphs accepts one new destination and1..4 ordered current graph handles of all four kinds subject to actual native compatibility; repeat each projection once per argument, not original merged-result ancestry",
+    "compatibility": "Complete ordinary reference-UA; byte-identical reference sequence, same canonical sample universe/identities and one genome per sample; no implicit Fitch/normalization",
+    "ownership": "Private temporary merger LIMIT plus persistent output LIMIT; snapshot/final validation and publication finish while merger is alive; merger is released before API return. Any failure discards all staged graph/merger storage and preserves caller handle/current/quota, not historical descriptor allocation/peak counters.",
+    "command": "Typed merge(joined,source,tree,tree); produces one actual48-field summary and three input lines, no postoperation inspection, last-operation ledger or duplicate scientific invocation",
+    "effects": "Success commits before output; response failure retains result; sticky consumed replay never retries after drop/name reuse. Cancellation is checked at synchronous boundaries, not within add/snapshot/validation.",
+    "projection": "Scientific topology/canonical endpoint mutations/leaf identities/weights, not original reference ID/labels/aliases/annotations/Newick/genome handles or occurrence provenance; equal-weight float ties preserve first stored bits, so no blanket commutativity."
+  },
+  "graph_identities": {
+    "source": {
+      "slot": 0,
+      "generation": 1,
+      "kind": "loaded_dag",
+      "load_number": 1
+    },
+    "tree": {
+      "slot": 1,
+      "generation": 1,
+      "kind": "sampled_tree"
+    },
+    "joined": {
+      "slot": 2,
+      "generation": 1,
+      "kind": "merged_result",
+      "private_limit_bytes": 134217728
+    },
+    "after_publication_objects": 3,
+    "after_input_drop_objects": 1,
+    "final_load_count": 1,
+    "inspection_count": 0,
+    "run_present": false,
+    "after_drop": "Source/tree handles are stale; joined identity/private charges/data unchanged. Clear leaves zero objects/actual ownership with main LIMIT still512MiB."
+  },
+  "scientific_counts": {
+    "add_calls": 3,
+    "add_failures": 0,
+    "add_successes": 3,
+    "added": 3,
+    "alternative_checks": 0,
+    "alternative_scanned_edges": 39894,
+    "cancelled": 0,
+    "count": 3,
+    "duplicate_edges": 26596,
+    "duplicate_nodes": 26596,
+    "graphs_added": 3,
+    "output_alleles": 17054,
+    "output_edges": 13298,
+    "output_mutations": 17054,
+    "output_nodes": 13299,
+    "projection_alleles": 51162,
+    "projection_edges": 39894,
+    "projection_mutations": 51162,
+    "projection_shared_updates": 51162,
+    "published": 1,
+    "reserved_bytes": 939524096,
+    "snapshot_attempted": 1,
+    "snapshot_clade_assignments": 13298,
+    "snapshot_complete": 1,
+    "source_edges": 39894,
+    "source_nodes": 39897,
+    "validated": 1,
+    "validated_edges": 13298,
+    "validated_nodes": 13299,
+    "workers_requested": 4,
+    "workers_used": 1
+  },
+  "scientific_interpretation": "Three identical tree occurrences contribute39897source nodes/39894source edges; duplicate counts26596/26596 exclude UA from node duplicates. Final13299nodes/13298edges/9984leaves/17054mutations and alleles has ZERO choice groups. Aggregate attempt multiplicity is diagnostic, not three archived ancestries or new DAG choices.",
+  "tiny_oracle_scope": "Independent literal union of distinct AB|c and AC|b topologies checks actual8nodes/10edges/10mutations, two UA alternatives, leaf genomes/partitions/endpoint records, projection losses and first signed-zero bits. Other small cases cover repeated-input counts, minimum weights, all kinds/five retained phases/views, bad references/UA/sample universes/genomes, limits/MAX/overflow/later failures/cancellation, drop/sample/save composition and response/replay prefixes.",
+  "live_control_scope": "Separate import/sample plus same-order direct initialize/add(source)/add(tree)/add(tree)/snapshot/final semantic validation; exact meaningful output records/payload/genome entries and selected native work plus both actual merger/output budgets, not only counts/hashes. Compare all source/sample fields/genomes before input destruction; retire helpers/null old pointers, drop both actual inputs, compare output again to retained direct snapshot. These controls share merge kernels and are not independent large biological or retained serialization oracles.",
+  "observations": [
+    {
+      "storage": "chain",
+      "workspace_workers": 4,
+      "native_workers": 1,
+      "initialize_seconds": 0.000027937,
+      "add_attempt_seconds": 0.062161467,
+      "snapshot_seconds": 0.040460175,
+      "validation_seconds": 0.005673348,
+      "merge_attempt_seconds": 0.109726876,
+      "typed_merge_dispatch_seconds": 0.109754952,
+      "resident_command_plus_drop_api_seconds": 0.178088225,
+      "resident_drop_inputs_seconds": 0.001699868,
+      "paired_process_seconds": 0.421188071,
+      "paired_peak_rss_kib": 75764,
+      "direct_controls_seconds": 0.171158643,
+      "proof_tsv_seconds": 0.065849507,
+      "cleanup_seconds": 0.005373938,
+      "workspace_owned_before_input_drop_bytes": 24483137,
+      "workspace_owned_after_input_drop_bytes": 7967995,
+      "workspace_reserved_bytes": 671088640,
+      "transient_admission_bytes": 939524096,
+      "main_remaining_descriptor_bytes": 4320,
+      "owner_peak_upper_bound_bytes": 39843041,
+      "temporary_merger": {
+        "current_bytes": 0,
+        "peak_bytes": 13514064,
+        "scratch_peak_bytes": 626745,
+        "allocations": 378,
+        "tracked_copy_bytes": 731827
+      },
+      "retained_output": {
+        "current_bytes": 7963675,
+        "peak_bytes": 8888971,
+        "scratch_peak_bytes": 925296,
+        "allocations": 112,
+        "tracked_copy_bytes": 534803
+      },
+      "cumulative_graph_allocations": 348,
+      "cumulative_graph_tracked_copy_bytes": 5207190,
+      "result_graph_planned_bytes": 6908331,
+      "result_graph_reserved_bytes": 6908331,
+      "result_graph_metadata_bytes": 1008,
+      "result_graph_genome_index_bytes": 1048576,
+      "result_graph_retained_virtual_bytes": 0,
+      "all_charged_owners_zero_after_cleanup": true
+    },
+    {
+      "storage": "cdra",
+      "workspace_workers": 4,
+      "native_workers": 1,
+      "initialize_seconds": 0.000222305,
+      "add_attempt_seconds": 0.061887621,
+      "snapshot_seconds": 0.03997799,
+      "validation_seconds": 0.005457677,
+      "merge_attempt_seconds": 0.108641124,
+      "typed_merge_dispatch_seconds": 0.108671644,
+      "resident_command_plus_drop_api_seconds": 0.178012656,
+      "resident_drop_inputs_seconds": 0.001352825,
+      "paired_process_seconds": 0.42432988,
+      "paired_peak_rss_kib": 77632,
+      "direct_controls_seconds": 0.17602239,
+      "proof_tsv_seconds": 0.06603759,
+      "cleanup_seconds": 0.003493461,
+      "workspace_owned_before_input_drop_bytes": 35556000,
+      "workspace_owned_after_input_drop_bytes": 11544336,
+      "workspace_reserved_bytes": 671088640,
+      "transient_admission_bytes": 939524096,
+      "main_remaining_descriptor_bytes": 4320,
+      "owner_peak_upper_bound_bytes": 54639712,
+      "temporary_merger": {
+        "current_bytes": 0,
+        "peak_bytes": 17237872,
+        "scratch_peak_bytes": 626745,
+        "allocations": 379,
+        "tracked_copy_bytes": 731827
+      },
+      "retained_output": {
+        "current_bytes": 11540016,
+        "peak_bytes": 12465312,
+        "scratch_peak_bytes": 925296,
+        "allocations": 113,
+        "tracked_copy_bytes": 534803
+      },
+      "cumulative_graph_allocations": 351,
+      "cumulative_graph_tracked_copy_bytes": 5207190,
+      "result_graph_planned_bytes": 6908331,
+      "result_graph_reserved_bytes": 9961472,
+      "result_graph_metadata_bytes": 525296,
+      "result_graph_genome_index_bytes": 1048576,
+      "result_graph_retained_virtual_bytes": 4294967296,
+      "all_charged_owners_zero_after_cleanup": true
+    }
+  ],
+  "resource_scope": {
+    "quotas": "512MiB main+256MiB transient merger+128MiB output=896MiB admission,640MiB retained,2GiB aggregate. Dropping main-backed inputs releases actual storage but not main LIMIT; cleared actual0 still reserves512MiB empty main.",
+    "peak": "Conservative main historical peak+output peak+temporary merger peak, including resident source/sample charges in main; not a simultaneous observed allocation peak or RSS. Separate reference/direct-control/proof/parser owners are excluded from this product envelope.",
+    "copying": "Cumulative graph5,207,190B counts shared main4,672,387B once plus result534,803B; temporary merger731,827B and reference/control copies are separate, not included. Tracked copying is explicit ledger work, not complete physical memory traffic or zero-copy proof.",
+    "virtual": "After input drop only the retained product result pool is reported:0 chain/4GiB CDRA VA, not complete runtime/proof/process VA, committed bytes or RSS.",
+    "attribution": "resident_command_attribution sums typed load/sample/merge/replay PLUS direct workspace.drop_graph API for two inputs; interleaved with direct/proof work, not isolated dispatcher or product pipeline latency. Native initialize/add/snapshot/validation serial workers1 despite requested workspace4.",
+    "proof": "Paired wall/RSS include extra reference import/sample/direct ordered merge/result, live exact graph walks, parse, TSVs and cleanup. Frontend384B explicit budget peak is not the complete ckit parse arena; resource ownership scopes are not an RSS decomposition.",
+    "observations": "Two single observations, no allocator ranking, speedup/host/timing or biological-success gate.256GiB AS cap/300s timeout are finite experiment settings, not product host requirements."
+  },
+  "evidence": {
+    "artifacts": 4,
+    "artifact_bytes": 4200,
+    "new_pb_exports": 0,
+    "new_state_exports": 0,
+    "input_rows_total": 6,
+    "lifecycle_rows_total": 10,
+    "files": [
+      {
+        "path": "campaign40-resident-named-merge-attempt1/real10k-chain-workers-4.lifecycle.tsv",
+        "bytes": 1885,
+        "sha256": "0bdcf8f5656dacd86809671bfeed47a50e36f7b5251eb651a08169317e101f18"
+      },
+      {
+        "path": "campaign40-resident-named-merge-attempt1/real10k-chain-workers-4.merge.tsv",
+        "bytes": 210,
+        "sha256": "e66e8e90072a3639c227ab34973f94b212df5173e345b35bdfd67ed427bbde64"
+      },
+      {
+        "path": "campaign40-resident-named-merge-attempt1/real10k-cdra-workers-4.lifecycle.tsv",
+        "bytes": 1895,
+        "sha256": "3a65d4b69b64e76bc57a8d38a8c3e89d599783ec0340a939b325656e17cc072b"
+      },
+      {
+        "path": "campaign40-resident-named-merge-attempt1/real10k-cdra-workers-4.merge.tsv",
+        "bytes": 210,
+        "sha256": "93258403827da81ca523479d5b5de35d0badbc1b125e663ffc89bef72c76af2b"
+      }
+    ],
+    "metrics": {
+      "path": "campaign40-resident-named-merge-attempt1.tsv",
+      "bytes": 1687,
+      "sha256": "5f5053ca909b36e50d1caeb380d30f9e5c9cee5576bc3e33003c4f619167f3f3"
+    },
+    "raw": {
+      "path": "campaign40-resident-named-merge-attempt1.tsv.runs.jsonl.gz",
+      "bytes": 2806,
+      "sha256": "2dc210820b2267d35b5b278153a354e6f41c9e410b1fb209986926cd87d90419"
+    },
+    "manifest": {
+      "path": "campaign40-resident-named-merge-attempt1.tsv.manifest.json",
+      "bytes": 90538,
+      "sha256": "a247cc1af3c009f3e7d93f7ab5e59f065449164f9df9ce046ba2b0070d6bfdc0"
+    },
+    "retention": "Two original first-epoch children retained before validation; four compact TSVs, zero PB/state exports, no warmups/preparation/retries/history traversal. No independently retained output serialization was decoded; live exact equality is reviewed native proof."
+  },
+  "reproduction": [
+    "python3 tools/benchmark_larch3_named_merge.py --workload build-campaign40/ogi_phylo_larch3_named_merge --runner build-campaign40/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/FRESH.tsv --evidence-directory /home/ogi-agent/github/ogi-phylo-results/FRESH",
+    "python3 tests/test_larch3_named_merge_campaign.py"
+  ],
+  "limits": [
+    "Official inputs are three identical canonical tree occurrences, not new topology alternatives; real choices are independent tiny-test scope.",
+    "All official inputs succeed; failure-prefix/cancellation/retained-run/name-reuse/output-error behaviors are tiny-test coverage, not injected large workflow measurements.",
+    "Serial add/snapshot/validation is intentional; requested workspaceP4 does not mean parallel merge.",
+    "Scientific projection preserves neither archival metadata nor original merge ancestry; aggregate multiplicity diagnostics are not snapshot provenance.",
+    "No PB/state export or independent retained output decode; native live equality shares scientific kernels.",
+    "Production/release qualification, full-C and unrelated algorithm frontiers remain deferred; this report starts no next campaign."
+  ]
+}

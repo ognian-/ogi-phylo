@@ -1,0 +1,39 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign40/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign40/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign40
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 20
+    Start 20: test_larch3
+
+20: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign40/test_larch3
+20: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign40
+20: Test timeout computed to be: 60
+20: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+1/2 Test #20: test_larch3 ......................   Passed    0.60 sec
+test 24
+    Start 24: test_larch3_merge
+
+24: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign40/test_larch3_merge
+24: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign40
+24: Test timeout computed to be: 180
+24: resident_merge backing=chain requested_workers=1 actual_workers=1 independent_union=8N10E choices=2
+24: resident_merge backing=chain requested_workers=4 actual_workers=1 independent_union=8N10E choices=2
+24: resident_merge backing=cdra requested_workers=1 actual_workers=1 independent_union=8N10E choices=2
+24: resident_merge backing=cdra requested_workers=4 actual_workers=1 independent_union=8N10E choices=2
+2/2 Test #24: test_larch3_merge ................   Passed    0.27 sec
+
+The following tests passed:
+	test_larch3
+	test_larch3_merge
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.87 sec

@@ -1,0 +1,69 @@
+-- Performing Test OGI_COMPILER_SUPPORTS_IN_TREE_CXX26_REFLECTION
+-- Performing Test OGI_COMPILER_SUPPORTS_IN_TREE_CXX26_REFLECTION - Success
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- Performing Test OGI_HAVE_GLIBC
+-- Performing Test OGI_HAVE_GLIBC - Failed
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETSTACKSIZE
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETSTACKSIZE - Success
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETGUARDSIZE
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETGUARDSIZE - Success
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETSTACK
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETSTACK - Success
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETSTACKADDR
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETSTACKADDR - Failed
+-- Performing Test OGI_HAVE_CPU_SET
+-- Performing Test OGI_HAVE_CPU_SET - Success
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETAFFINITY_NP
+-- Performing Test OGI_HAVE_PTHREAD_ATTR_SETAFFINITY_NP - Failed
+-- Performing Test OGI_HAVE_PTHREAD_SETAFFINITY_NP
+-- Performing Test OGI_HAVE_PTHREAD_SETAFFINITY_NP - Success
+-- Performing Test OGI_HAVE_PTHREAD_GETAFFINITY_NP
+-- Performing Test OGI_HAVE_PTHREAD_GETAFFINITY_NP - Success
+-- Performing Test OGI_HAVE_PTHREAD_SETNAME_NP_2
+-- Performing Test OGI_HAVE_PTHREAD_SETNAME_NP_2 - Success
+-- Performing Test OGI_HAVE_PTHREAD_SET_NAME_NP_2
+-- Performing Test OGI_HAVE_PTHREAD_SET_NAME_NP_2 - Failed
+-- Performing Test OGI_HAVE_VM_BASELINE
+-- Performing Test OGI_HAVE_VM_BASELINE - Success
+-- Performing Test OGI_HAVE_MAP_STACK
+-- Performing Test OGI_HAVE_MAP_STACK - Success
+-- Performing Test OGI_HAVE_MAP_NORESERVE
+-- Performing Test OGI_HAVE_MAP_NORESERVE - Success
+-- Performing Test OGI_HAVE_MAP_HUGETLB
+-- Performing Test OGI_HAVE_MAP_HUGETLB - Success
+-- Performing Test OGI_HAVE_MAP_NOSYNC
+-- Performing Test OGI_HAVE_MAP_NOSYNC - Failed
+-- Performing Test OGI_HAVE_MAP_GUARD
+-- Performing Test OGI_HAVE_MAP_GUARD - Failed
+-- Performing Test OGI_HAVE_MAP_EXCL
+-- Performing Test OGI_HAVE_MAP_EXCL - Failed
+-- Performing Test OGI_HAVE_MAP_NOCORE
+-- Performing Test OGI_HAVE_MAP_NOCORE - Failed
+-- Performing Test OGI_HAVE_MAP_PREFAULT_READ
+-- Performing Test OGI_HAVE_MAP_PREFAULT_READ - Failed
+-- Performing Test OGI_HAVE_MAP_ALIGNED_SUPER
+-- Performing Test OGI_HAVE_MAP_ALIGNED_SUPER - Failed
+-- Performing Test OGI_HAVE_MADV_FREE
+-- Performing Test OGI_HAVE_MADV_FREE - Success
+-- Performing Test OGI_HAVE_MADV_NOSYNC
+-- Performing Test OGI_HAVE_MADV_NOSYNC - Failed
+-- Performing Test OGI_HAVE_MADV_AUTOSYNC
+-- Performing Test OGI_HAVE_MADV_AUTOSYNC - Failed
+-- Performing Test OGI_HAVE_MADV_NOCORE
+-- Performing Test OGI_HAVE_MADV_NOCORE - Failed
+-- Performing Test OGI_HAVE_MADV_CORE
+-- Performing Test OGI_HAVE_MADV_CORE - Failed
+-- Performing Test OGI_HAVE_MADV_PROTECT
+-- Performing Test OGI_HAVE_MADV_PROTECT - Failed
+-- Performing Test OGI_HAVE_LINUX_FUTEX
+-- Performing Test OGI_HAVE_LINUX_FUTEX - Success
+-- Performing Test OGI_HAVE_LINUX_EPOLL_EVENTFD
+-- Performing Test OGI_HAVE_LINUX_EPOLL_EVENTFD - Success
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Found ZLIB: /usr/lib/libz.so (found version "1.3.2")
+-- Found Python3: /usr/bin/python3.14 (found version "3.14.7") found components: Interpreter
+-- Configuring done (1.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign40

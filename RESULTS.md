@@ -5,7 +5,128 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [owned bounded parallel Fitch outputs](#thirty-ninth-campaign-owned-bounded-parallel-fitch-outputs).
+Latest: [explicit owned named graph merge](#fortieth-campaign-explicit-owned-named-graph-merge).
+
+## Fortieth campaign: explicit owned named graph merge
+
+Implementation, source reviews, verification and the first two-child acquisition
+pass on 2026-10-20, as do independent actual-packet/final documentation reviews
+and coordinated handoff. Code checkpoints are application
+57640d2, ckit a244e7b and libogi f0d0d5d, NOT clean acquisition worktrees: actual
+documentation edits/untracked test logs remain in the manifest. See the
+[compact recipe, identities and observations](results/campaign40-summary.json).
+
+### Delivered and verified
+
+`merge(joined,source,tree,tree);` uses typed ckit dispatch to produce ONE new
+independently owned `merged_result` from 1–4 ordered named graph arguments.
+All four graph kinds may enter subject to native compatibility: complete ordinary
+reference-UA inputs, matching reference bytes/sample universe and compatible
+sample genomes. There is no implicit normalization. A prior merged result adds
+its current projection once per argument, not its original ancestry.
+
+One temporary private merger and one persistent output budget pay ordered adds,
+snapshot and final semantic validation. Any failure discards staged owners;
+only full success publishes. Historical descriptor allocation/peak counters can
+rise on admitted failure—current/quota cleanup is not counter rollback. Stop
+checks are synchronous boundaries, not mid-kernel responsiveness. Successful
+publication commits before response output, and output failure retains it;
+sticky consumed replay never recomputes, even after drop/name reuse.
+
+The scientific projection is not archival metadata/genome-handle preservation or
+stored occurrence ancestry. Equal-float ties retain first stored bits in explicit
+input order; no blanket commutativity or parallel ingestion/snapshot claim.
+Tiny chain/CDRA × P1/P4 tests independently specify two genuine three-leaf
+topologies yielding **8 nodes/10 edges/two UA alternatives**, exact genomes/
+partitions/endpoint mutations, multiplicity and signed-zero/minimum-weight order.
+They also cover all kinds/five retained phases/views, incompatible inputs,
+quotas/MAX/overflow/later failures, cancellation, independent drops, sample/save
+composition and output/replay prefixes.
+
+Application Release passes **90/90** (124.65s):
+[Release](results/campaign40-release.log). Ordinary `test_merge` plus eight
+resident tests pass **9/9** each under strict Debug (6.05s), ASan (11.10s),
+UBSan (8.00s) and TSan (28.96s): [Debug](results/campaign40-debug.log),
+[ASan](results/campaign40-asan.log), [UBSan](results/campaign40-ubsan.log),
+[TSan](results/campaign40-tsan.log). Twelve host groups are synthetic checker
+regressions, not native biological oracles.
+
+Two ORIGINAL configuration-command failures are retained, not source/native-test
+or acquisition failures. The fresh reflection probe initially failed with
+automatic module scanning/`-fmodules-ts`; setting `CMAKE_CXX_SCAN_FOR_MODULES=OFF`
+made the actual probe pass. A sanitizer configure requested Ninja for an existing
+Unix Makefiles profile; selecting its existing generator fixed that mismatch.
+See [original fresh configure](results/campaign40-configure.log),
+[passing retry](results/campaign40-configure-attempt2.log),
+[original profile configure](results/campaign40-asan-configure.log) and
+[passing retry](results/campaign40-asan-configure-attempt2.log). No source fix,
+failed native acquisition child or discarded runtime epoch was needed.
+
+### Frozen observations and proof scope
+
+Exactly TWO workspace-P4 children, chain/CDRA once, bind the direct canonical
+real10k PB path/hash: 956,827 bytes, 13,299 nodes/13,298 edges/9,984 leaves,
+17,054 mutations and a 29,903-byte reference. Each loads once, samples seed
+1979/ID 12 once and merges ordered handles source 0:1, tree 1:1, tree 1:1.
+These are **three identical tree occurrences, not DAG enrichment**.
+
+Both report three successful adds, 39,897 source-node/39,894 source-edge
+occurrences and 26,596 duplicate nodes/edges (node duplicates exclude UA).
+The result remains 13,299 nodes/13,298 edges/17,054 mutations and alleles,
+with **zero choice groups**. Projection examines 39,894 edges and 51,162
+mutation/allele/update records. These attempt counts do not archive multiplicity
+in the graph. Requested workers are 4, but actual add/snapshot/validation workers
+are **1** throughout; this campaign adds no parallel merge execution.
+
+A separately imported/sampled direct owner performs the same three ordered adds,
+snapshot and validator. Reviewed live checks compare actual full output records,
+payloads, genomes, selected native work and both actual budget observations—not
+only hashes/counts. Source/sample stay exact before dropping them; all source
+helpers/pointers retire first. Joined 2:1 remains exact against the retained
+direct snapshot AGAIN after both actual inputs are dropped and their handles
+are stale. These controls share merge kernels; independent tiny literal DAG
+expectations are separate. No retained output serialization is independently
+decoded because no graph export is made.
+
+Only **four compact TSVs totaling 4,200 bytes** are retained: three ordered input
+rows and five lifecycle rows per child (before-merge, after-merge, replay,
+dropped-inputs, cleared), with 17 counters/three graph rows. Actual replay rows
+and result private charges are unchanged. No PB/state, preparation child,
+warmup, historical manifest walk or full20B replay. Original packets precede
+validation and remain external. Independent actual-packet/final documentation
+reviews and coordinated closure pass.
+
+### Timings and distinct ownership scopes
+
+| Backing / requested→used workers | Add attempts, ms | Snapshot, ms | Final validation, ms | Typed merge, ms | Paired wall, s | Paired peak RSS, KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chain / 4→1 | 62.161 | 40.460 | 5.673 | 109.755 | 0.421188 | 75,764 |
+| CDRA / 4→1 | 61.888 | 39.978 | 5.458 | 108.672 | 0.424330 | 77,632 |
+
+The 0.178088/0.178013s command attribution includes typed load/sample/merge/replay
+PLUS the direct `workspace.drop_graph` API for both inputs; it is not entirely
+dispatcher latency. Direct/proof work interleaves it; paired wall/RSS includes
+separate reference/sample/merger/result owners, parsing, exact walks and cleanup.
+These single observations establish neither allocator ranking nor scaling.
+
+Admission is **896 MiB** (512 main +256 temporary merger +128 output), retained
+reservation **640 MiB**, aggregate 2 GiB; no extra controller reserve. Unique
+ownership falls 24,483,137→7,967,995 bytes chain and 35,556,000→11,544,336 CDRA
+after input drop; 4,320 bytes are the remaining main descriptors. Temporary
+merger current is zero; output current remains 7,963,675/11,540,016 bytes.
+Conservative sums of owner peaks are 39,843,041/54,639,712 bytes, not simultaneous
+peaks or RSS. Graph tracked copying is 5,207,190 bytes on each, main counted
+once; temporary merger copying adds a separately reported 731,827 bytes.
+After input drop, result-pool VA is 0/4 GiB chain/CDRA, not complete process VA,
+committed storage or RSS. Cleanup returns actual ownership to zero; empty main
+still reserves 512 MiB. The 256 GiB AS cap/300s timeout are experiment settings,
+not production host requirements. No timing/allocator/biology gate applies.
+
+Reproduce into fresh external paths with
+`python3 tools/benchmark_larch3_named_merge.py --workload build-campaign40/ogi_phylo_larch3_named_merge --runner build-campaign40/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/FRESH.tsv --evidence-directory /home/ogi-agent/github/ogi-phylo-results/FRESH`.
+The compact summary binds actual input/executable/compiler/source-map/raw/TSV
+digests. Production qualification and unrelated frontiers remain deferred;
+this report does not start another campaign.
 
 ## Thirty-ninth campaign: owned bounded parallel Fitch outputs
 

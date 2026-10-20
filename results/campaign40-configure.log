@@ -1,0 +1,21 @@
+-- The CXX compiler identification is GNU 17.0.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /home/ogi-agent/install/gcc-trunk/bin/g++-trunk - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Performing Test OGI_COMPILER_SUPPORTS_IN_TREE_CXX26_REFLECTION
+-- Performing Test OGI_COMPILER_SUPPORTS_IN_TREE_CXX26_REFLECTION - Failed
+CMake Error at /home/ogi-agent/github/libogi/cmake/OgiCompilerChecks.cmake:40 (message):
+  libogi requires GCC trunk with support for '-std=c++26 -freflection'.
+  Compiler '/home/ogi-agent/install/gcc-trunk/bin/g++-trunk' did not compile
+  an actual ^^int / std::meta query through the in-tree <meta> surface under
+  -nostdinc++.
+Call Stack (most recent call first):
+  /home/ogi-agent/github/libogi/CMakeLists.txt:57 (include)
+
+
+-- Configuring incomplete, errors occurred!

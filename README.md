@@ -26,24 +26,26 @@ available. Its resident commands now sample owned trees and drive the existing
 bounded retained anchored-SPR/Fitch kernels. This is not arbitrary-DAG SPR,
 whole-tree optimization or a general scientific scripting language.
 
-Campaign39 adds bounded resident Fitch batches into independent named outputs.
-All88 Release tests and four focused Debug/sanitizer profiles pass, as do the
-four-child real10k evaluation, independent reviews and coordinated handoff.
-Four repeated-tree jobs take 32.63/9.35s with chain P1/P4 and 34.03/9.32s with
-CDRA P1/P4, with observed job-lifetime overlap1/4. These are single observations,
-not within-tree scaling, an allocator ranking or a biological improvement.
-See [current results](RESULTS.md#thirty-ninth-campaign-owned-bounded-parallel-fitch-outputs),
-the [compact evidence summary](results/campaign39-summary.json) and
-[the current plan](PLAN.md#campaign39-owned-bounded-fitch-batches).
-Campaign38's native save/projected reload and Campaign37's copied inventory/
-name-reuse controls remain historical evidence in [RESULTS.md](RESULTS.md).
+Campaign40 adds explicit ordered named-graph merging into one independent
+result. All90 Release tests and nine focused tests in each Debug/sanitizer
+profile pass. Two real10k controls merge three identical input topologies in
+about0.11s each, with exact live direct comparisons, replay and post-input-drop
+ownership checks; this is SERIAL execution, not enrichment or an allocator
+ranking. Tiny independent tests establish actual8-node/10-edge DAG choices.
+Independent packet/final documentation reviews and coordinated handoff pass.
+See [current results](RESULTS.md#fortieth-campaign-explicit-owned-named-graph-merge),
+the [compact evidence summary](results/campaign40-summary.json) and
+[the current plan](PLAN.md#campaign40-explicit-owned-named-graph-merge).
+Campaign39's parallel Fitch outputs, Campaign38's native save/projected reload
+and Campaign37's copied inventory/name reuse remain historical evidence in
+[RESULTS.md](RESULTS.md).
 
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOGI_PHYLO_BUILD_REFERENCE=OFF
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DOGI_PHYLO_BUILD_REFERENCE=OFF
 cmake --build build --target larch3 -j2
 build/larch3
 ```
@@ -64,6 +66,7 @@ includes these workspace/scientific commands:
 save(NAME, "PATH");
 sample(TREE, DAG, SEED, ID);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
+merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
 inspect(RUN);
@@ -112,7 +115,7 @@ error and accept another submission. A script failure reports the number of
 committed commands: earlier effects are not rolled back, and later commands do
 not execute. A failed new load preserves existing objects. Output is flushed at
 each committed command boundary: an output failure after sampling, advancing,
-finishing, Fitch publication, successful saving, retirement or graph drop still reports that command
+finishing, Fitch/merge publication, successful saving, retirement or graph drop still reports that command
 as committed and retains its effects. A successfully prepared inventory page is one committed
 command even if printing its summary or rows fails; later commands do not execute.
 The same committed-observation rule applies to `objects` output failures.
@@ -275,7 +278,7 @@ cancellation or try-catch language is implied.
 ### Explicit graph drop and name reuse
 
 `drop(NAME)` removes one loaded, sampled, merged or Fitch graph from memory, freeing
-its name for a later explicit `load`, `sample`, `finish` or `fitch`. It does not delete
+its name for a later explicit `load`, `sample`, `finish`, `fitch` or `merge`. It does not delete
 an input protobuf file, cascade to independently owned descendants, retire a run
 or roll back prior commands. Run names are not graph names. The exact source of
 any retained run is protected until `retire`, including ready, exhausted, failed
@@ -348,6 +351,51 @@ failure retains ALL outputs. Failed batches publish none. Consumed successful
 or failed replay never recomputes, prints fresh state or targets replacement
 names after drop/reuse; submit explicitly again for a new attempt.
 
+### Explicit owned named-graph merge
+
+`merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])` ingests one to four named
+graphs in the explicit argument order, then publishes ONE new independently
+owned `merged_result`. `OUT` is a free identifier of at most 63 bytes. Loaded,
+sampled, Fitch and merged graphs may enter, but must satisfy native merge's
+complete reference-UA, reference-sequence bytes, sample-universe/identity and
+leaf-genome compatibility rules. Unary canonical collapse and other native
+unsupported cases still reject; a graph kind alone does not establish eligibility.
+Sample the result before Fitch/anchored-SPR operations.
+
+Each argument contributes its CURRENT scientific projection once. Repetition
+counts occurrences in the attempt report, not topology diversity; remerging a
+prior result does not replay its original input ancestry. The snapshot has no
+original occurrence provenance or resumable merge owner. It retains native
+dense topology, primary sample identities, genomes, endpoint mutations and
+minimum edge weights; equal-weight ties retain the first stored float bits,
+including signed zero. Aliases/labels/annotations/Newick/reference IDs are not
+an archival preservation contract, and arbitrary input order is not commutative.
+
+`workspace::merge_graphs(destination, handles, count, output, report, error)`
+leaves the caller handle unchanged on any failure. It stages a private merger
+and output, discards poisoned/failed owners, and publishes only after snapshot,
+full semantic validation and the final stop check. Sources, run science/views,
+handles, RNG and load/inspection counters remain unchanged. Admitted descriptor
+allocation can raise historical main allocation/peak counters even on failure;
+cleanup releases current charges/quota, not historical work.
+
+Admission adds `--merge-bytes` plus `--output-bytes` LIMITs to the COMPLETE
+current workspace reservation, counting shared main once. There is no additional
+controller reserve. The transient merger outlives snapshot/validation and is
+destroyed before return; only the output's private budget remains on success.
+The reset report retains actual ordered add prefixes, native work and both
+budget peaks; merger current is zero after return, output current is zero on
+failure. Quota is not allocation; owner-peak sums are historical envelopes,
+not simultaneous memory observations. Neither is process RSS.
+
+The entire merge path is currently SERIAL: requested workspace workers are
+reported separately from `workers_used=1` after entry (0 on early rejection).
+Stop checks occur between synchronous operations, not within add/snapshot/
+validation. No P4 merge scaling or responsive background job is implied.
+Success commits before response output; a stream failure retains the result.
+Consumed successful/failed replay never merges or prints fresh state again,
+including after input/output names are dropped and reused.
+
 ### Explicit native save
 
 `save(NAME, "PATH")` exclusively creates a new plain native protobuf from any
@@ -405,11 +453,12 @@ The flat scientific caps are independent stable budgets, not one resizable pool:
 | `--seed-bytes` | 128 MiB | Each of four seed owners |
 | `--working-bytes` | 128 MiB | Each retained working/projection owner |
 | `--score-bytes` | 128 MiB | Each scoring/assignment owner |
-| `--merge-bytes` | 2 GiB | Retained merger |
-| `--output-bytes` | 2 GiB | Each independently owned finished/Fitch result, including Fitch scratch |
+| `--merge-bytes` | 2 GiB | Retained search merger, or transient named-graph merger |
+| `--output-bytes` | 2 GiB | Each finished/Fitch/named-merge result, including operation scratch |
 
 Aggregate admission counts the main budget LIMIT once, the full live run quotas
-and a future finish-output limit, plus every held finished/Fitch-result limit.
+and a future finish-output limit, plus every held finished/Fitch/named-merge
+result limit.
 Finish transfers its reserved future-output quota to the new result; source
 ownership is not counted twice. Retirement releases only the remaining run
 quotas; held named-result limits still count when admitting the next run.
