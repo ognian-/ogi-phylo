@@ -1196,9 +1196,8 @@ are15.68→15.95s chain /16.63→16.51s CDRA, owned→borrowed: no uniform speed
 Joined local work is0.099→0.097s /0.106→0.094s, under1% of whole time.
 Borrowing removes801,526B of seed copies; final snapshots/global source and
 merger setup still dominate. See [the anchored retained results](RESULTS.md#thirtieth-campaign-borrowed-anchored-retained-spr-and-compact-late-publication)
-for ranges, bounded coverage and memory tradeoffs. The next recommendation is
-a persistent repeated-anchor retained session with explicit RNG continuation,
-not another required microtuning or strict-host measurement campaign.
+for ranges, bounded coverage and memory tradeoffs. The recommended persistent
+repeated-anchor retained session is delivered below.
 
 ## Persistent repeated-anchor retained sessions
 
@@ -1225,7 +1224,8 @@ admission preflight preserves views. Joined search/publication failure adds no
 inputs for that wave and terminates the session. Serial merge failure preserves
 its exact committed prefix and also terminates the owner; there is no rollback
 or retry promise. Each successfully completed wave is a safe boundary for an
-independently owned merged snapshot.
+independently owned merged snapshot. `snapshot_merged` is one-shot finalization:
+it closes the session even when finalizing a shorter successful prefix.
 
 ```sh
 build/ogi_phylo_anchored_retained_session --roots 2770,4163,6936,8212 \
@@ -1244,6 +1244,15 @@ Both executions reserve the same 32 trial slots per trajectory. Proof exports us
 a separate capped budget and excluded wall time; no-export timing does neither.
 Source generations stay frozen. Cumulative source editing, cross-boundary moves,
 incremental scoring, full20B dense Fitch and an unbounded scheduler are deferred.
+
+Campaign31's full20B four-wave pipeline takes median16.66 /17.39s on chain/CDRA,
+versus65.38 /68.26s for fully rescored fresh prefixes: about3.93× for this complete
+workflow, not an isolated scoring-kernel or allocator win. All useful histories
+and actual chosen/merged bytes match. The same four clades cover1,435 of588,825
+leaves; no real strict winner appears in128 trials, while tiny proofs exercise
+four strict improvements. See [the retained-session results](RESULTS.md#thirty-first-campaign-persistent-repeated-anchor-retained-sessions)
+for resource tradeoffs, retained failures and verification scope. Next recommend
+a bounded16-clade trajectory schedule with only four live working owners.
 
 ## Fixed-topology tree Fitch reassignment
 

@@ -259,9 +259,10 @@ produce independently owned final snapshots periodically, not per rejection.
 Already implemented: source-backed sampled views, private stable working trees,
 bounded planned coroutine jobs, persistent frozen-source anchored sessions,
 owned anchored extraction and serial canonical merging, plus direct complete
-working-tree ingestion. Anchored jobs currently own several graph phases;
-complete working-tree direct add is reference-UA only. These are ingredients,
-not an already implemented view-backed anchored scorer or rolling pipeline.
+working-tree ingestion. Campaign30 adds borrowed anchored working initialization,
+direct scoring and compact late publication; Campaign31 retains those incumbents
+and exact RNG state across waves. Complete working-tree direct add remains
+reference-UA only. A rolling pipeline and source evolution are not implemented.
 
 Later compose bounded channels/slot credits and structured task lifetimes so
 independent preparations can progress without unnecessary whole-wave barriers.
@@ -271,9 +272,10 @@ source lifetimes. Keep barriers needed for global-best selection or reproducible
 publication. Coroutines orchestrate dependencies and backpressure, not automatic
 parallelism inside synchronous kernels or permission for shared mutable adds.
 
-Score-only working-tree Fitch is delivered by Campaign27 below. Afterwards consider
-reusable candidate evaluation, explicit borrowed anchored working views/direct
-anchored publication, and then a bounded rolling controller. A compact prepared
+Score-only working-tree Fitch, reusable candidate evaluation, streaming projection,
+borrowed anchored working views and persistent retained search are delivered by
+Campaigns27–31. Next broaden the bounded trajectory schedule below; consider
+rolling credits after heterogeneous workloads demonstrate barrier pressure. A compact prepared
 change recipe may move read-only discovery onto workers; serial genome interning,
 canonicalization and occurrence accounting remain real work. Existing anchored
 add still scans the outside source per publication. Local fixed-parent scoring
@@ -283,7 +285,53 @@ cumulative/overlapping edits require a separate version/conflict design. None of
 this implies concurrent source evolution, lock-free shared merging, universal
 allocator replacement, full20B dense Fitch or production qualification.
 
-### Campaign31: persistent repeated-anchor retained sessions
+### Next recommended frontier: bounded multi-clade retained trajectories
+
+Recommended, not started. Keep one frozen source/atlas/merger/executor while
+processing16 generation-bound trajectories in four groups of four live working
+owners. Each trajectory keeps one root and stable identity through four8-trial
+waves; only its first wave keys RNG. Retire consumed working/seed/output owners
+before reusing a physical slot for a NEW trajectory, not a renamed continuation.
+
+The next campaign should:
+
+1. Freeze16 actual source roots and trajectory IDs before dispatch; preflight
+   every source attachment/cap and reserve64 event records/512 trial records.
+   Retain the32-trial stable-slot reservation per active owner.
+2. Preserve Campaign31's existing API/defaults. Add an explicit bounded schedule
+   with distinct group, trajectory-wave and monotonic event identities. Expose
+   one joined wave for consumption; only the next valid step retires its views.
+3. Execute512 valid trials/576 direct queries/64 serial all-chosen publications,
+   with source-once plus64 graph occurrences. Source generations stay frozen;
+   nested/overlapping clades remain independent variants, not cumulative edits.
+4. Prove each trajectory against the existing single-group kernels: exact frozen
+   genomes, RNG, topology/inventory/tombstones, scores, decisions and assigned
+   bytes. Check permanent history across slot replacement, at most four live
+   incumbents, ordinary tiny merge multiplicities, caps/aliases/cancellation,
+   consume-before-retire and exact partial-publication failures.
+5. Measure identical16-clade jobs at P1/P4 on both pools, using honest global/
+   local phases and cumulative-budget versus retained-owner ledgers. Freeze
+   the finite recipe and standalone oracle setup before acquisition; retain
+   failures. Require implemented, verified and evaluated results, not a speed win.
+
+This expands heterogeneous workloads before rolling channels/credits or prepared
+publication recipes. No changing source generation, cross-boundary SPR, global
+dense Fitch, shared concurrent merger, allocator-replacement claim or production
+qualification is required. General utilities move to libogi when mature; this
+domain controller need not force an unrelated upstream abstraction.
+
+### Completed campaign31: persistent repeated-anchor retained sessions
+
+Planned at `8ccc883`, native implementation `532a9f1`, TSan-only legacy timeout
+refinement `6fdb746`, standalone-oracle fix/final evidence freeze `f48cf28`.
+All431 unique profile checks, six oracle-regression reruns and three post-timing
+checks pass; retained failed attempts remain documented. All28 successful-epoch
+children/752 artifacts/eight rows are retained, alongside the earlier failed
+preparation. Whole P4 medians are16.66 /17.39s persistent versus65.38 /68.26s
+fresh-prefix on chain/CDRA, about3.93× with explicitly different executed work.
+Useful science and chosen/merged bytes match. See RESULTS.md for scope and audit.
+
+The following bounded plan was committed before implementation:
 
 Start from clean `f252ffd`, leaving libogi `d7f1a37`, older evidence/binaries
 and production deferrals unchanged. Commit this bounded plan before implementation.

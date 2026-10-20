@@ -7320,3 +7320,226 @@ Report `build/workloads/campaign30/final-audit-attempt1/report.json`, SHA256
 `c3fe0121de8e260ff22a82ff00a18b62b3a787939782c3ed82f4f7a9aa609c30`.
 The four fresh post-timing checks' log SHA256 is
 `5ebe939f88d0cf23beba90d53ed5466b5f3c34871454db8af7aae38367dc9d95`.
+
+## Thirty-first campaign: persistent repeated-anchor retained sessions
+
+Campaign31 implements the recommended persistent session: one frozen source,
+atlas, merger and prepared libogi executor, with four private incumbents retained
+through four joined eight-trial waves. Whole full20B P4 time is about **25.5% of
+the time for fully rescoring fresh prefixes** (a 3.93× workflow speedup). This
+establishes amortization and
+correct continuation, not a fourfold Fitch-kernel improvement or an allocator
+replacement verdict. There is no meaningful peak-memory reduction.
+
+Plan committed at `8ccc883`; implementation `532a9f1`; TSan-only legacy timeout
+metadata `6fdb746`; standalone oracle bootstrap fix and final executable/evidence
+freeze `f48cf28`. Libogi remains unchanged at
+`d7f1a37d1a75d35fb0c1003d0abc072f3c315ff2`. Documentation/evidence closeout does
+not change the measured executable sources.
+
+### Delivered contract and comparison
+
+`anchored_retained_session` composes borrowed working-tree initialization, direct
+score-only rejection and compact chosen publication. Stable trajectory IDs are
+distinct from monotonic event IDs. Each owner reserves all32 trial slots and
+disjoint permanent logs before searching. The campaign's first wave uses keyed
+RNG; later waves carry its exact value, including zero. Existing keyed defaults and the
+fresh Campaign30 pipeline remain unchanged. Every wave re-scores its initial
+state and checks the preceding chosen score/UA; there is no score cache or
+reseed from normalized assigned-output genomes. Frozen parent ancestry remains
+the boundary for every independent variant.
+
+Admission checks caps, spans, source generation and budget aliases before
+retiring prior views or changing journals. Source/controller budgets must differ.
+Compact outputs survive until the next valid wave. Workers join/drain before
+reuse; failed search/publication siblings publish nothing for that wave. A serial
+merge failure reports its exact committed prefix and terminates the session,
+not a fictitious transaction rollback. `snapshot_merged` independently owns its
+result but is one-shot finalization, including for a shorter successful prefix.
+The experimental policy publishes every chosen result, including ties; it is
+not a biological acceptance or cumulative source-evolution policy.
+
+The new CLI's `persistent` execution performs four waves:128 valid trials,
+144 initial/candidate queries and16 publications, loading and finalizing once.
+`fresh-prefix` executes prefixes1/2/3/4 from the same frozen seed, with the same
+full32-slot reservation and stable inventory in every epoch. Its ten executed
+waves cost320 trials,360 queries and40 publications, plus four complete source/
+setup/finalization cycles. Thus it explicitly repeats192 trials,216 queries and
+24 publications; it is not an equal-work pure-kernel timing control. Every
+useful continuation, replay and final result is checked against persistence.
+Its epoch graph-occurrence sum is44 versus17, while both FINAL mergers contain
+source-once plus16 chosen occurrences.
+
+### Frozen workload, evidence and science
+
+Inputs bind only the immediate Campaign30 manifest, with no historical matrix
+walk or reacquisition. Tiny uses its retained five-leaf source; real10k uses
+the retained9,984-leaf TREE and roots8/10/13/17. Full20B uses the retained
+56,181,107-byte native source, N772,581/E772,580/L588,825, and roots2770/4163/
+6936/8212. Their local N648/344/507/426 and L465/256/380/334 cover the SAME
+1,435 leaves, **0.2437% of the source**, in every wave. Repetition does not
+multiply unique coverage. Seed2718, trajectory IDs12–15, eight valid trials per
+wave and1,000 proposal attempts are fixed before acquisition.
+
+Source caps are1,000,000 nodes/600,000 leaves; local caps4,096/2,048 are checked
+independently, not imposed on the whole source. Queries cap1,000,000 sites and
+1,000,000,000 node-sites with tile16. Private quotas are source2GiB,
+controller256MiB, seed/work/score128MiB EACH per four owners, merger/output2GiB
+EACH:7.75GiB total beneath the10GiB aggregate. Export-only proofs have a separate
+128MiB quota (7.875GiB including it), VA cap256GiB and deadline3,600s. No-export
+timing leaves proof allocation inactive.
+
+Successful evidence is
+[the eight measured rows](results/campaign31-anchored-retained-session-20b-attempt2.tsv),
+[frozen manifest](results/campaign31-anchored-retained-session-20b-attempt2.tsv.manifest.json)
+and [all28 raw children](results/campaign31-anchored-retained-session-20b-attempt2.tsv.runs.jsonl).
+There are16 proof children (tiny eight pool/execution/P1/P4 configurations,
+real10k and full20B four P4 configurations each), four full-source warmups and
+eight measured children in two opposite-order rounds. Each proof child exports
+47 files at its actual wave boundaries:752 retained files under
+`build/workloads/campaign31/proof-20b-attempt2`. Persistent exports each of its
+four waves; fresh-prefix exports only each prefix's endpoint wave (epoch0/wave0
+through epoch3/wave3), yielding the same sixteen useful chosen fragments. Its
+six earlier replay waves are checked through complete raw scalar/RNG/inventory
+histories and native publication verification, not additional working/assigned
+protobuf exports. Export and scalar-reporting wall
+are excluded from the internal operation timer; teardown is explicitly included.
+External process wall includes reporting and process overhead. Timings do not
+export proofs. No measured observation was discarded or redrawn.
+
+Across all28 children,196 executed waves/784 trajectory-waves produce6,272 trials
+and7,056 direct queries, including2,016 tiny exhaustive/Sankoff checks. All
+useful RNG draws, invalid pairs, topology/inventory/tombstones, strict decisions,
+scores, UA and actual chosen/merged bytes agree across the prepared controls.
+All256 chosen-output obligations and64 actual source embeddings are checked.
+Direct scoring uses the frozen leaf+UA site union; late publication Fitch may
+also visit internal-only compact-source mutation sites. These are different
+honest work counters, not interchangeable site-set assumptions.
+
+| Dataset,128 useful trials | Strict / tie / worse | Useful chosen minima | Final N / E / leaves / mutations |
+| --- | ---: | --- | --- |
+| Tiny | 4 /56 /68 | 14→12→11→10→10 | 22 /39 /5 /28 |
+| Real10k | 0 /1 /127 | 4,230 throughout; UA4 | 13,311 /13,310 /9,984 /17,211 |
+| Full20B | 0 /3 /125 | 2,942 throughout; UA4 | 772,581 /772,580 /588,825 /1,010,591 |
+
+Tiny's original stored assignment is44/UA6; its first DP minimum is14/UA4.
+Only14→10 is topology improvement, with two strict accepts after the first
+wave. Invalid proposal pairs are309/2/4 for tiny/real10k/full20B. There is no
+real/full strict winner in these128 trials and no claim of biological enrichment
+or a full-source dense Fitch optimum. The final whole DAG receives native
+validation and paired actual-byte comparison. Protobuf does not serialize
+per-object merger `source_count`: occurrence multiplicities are covered by
+native tiny ordinary-merger comparisons, not an independent Python full20B
+per-node multiplicity or canonical-union proof.
+
+### Measurements and resource tradeoff
+
+Full20B P4 operation seconds, median [minimum–maximum] of BOTH repetitions:
+
+| Backing | Persistent | Fresh-prefix | Fresh / persistent |
+| --- | ---: | ---: | ---: |
+| Chain | 16.6551 [16.5944–16.7159] | 65.3783 [64.6455–66.1112] | 3.9254× |
+| CDRA | 17.3872 [16.9134–17.8611] | 68.2592 [67.6049–68.9135] | 3.9258× |
+
+External process-wall medians are16.6604→65.3908s chain and17.3925→68.2728s
+CDRA. The slower second CDRA observation is retained. Two repetitions on this
+shared development host do not establish a fine-grained allocator ranking.
+
+Persistent phase medians in seconds (disjoint top-level phases):
+
+| Phase | Chain | CDRA |
+| --- | ---: | ---: |
+| Source load | 2.4459 | 2.4995 |
+| Session initialization | 6.8298 | 7.4215 |
+| Four waves | 0.6114 | 0.6143 |
+| Final snapshot | 4.9729 | 5.0806 |
+| Final validation | 0.7338 | 0.7431 |
+| Consumer | 0.9090 | 0.8854 |
+| Epoch retirement | 0.1524 | 0.1428 |
+
+Initialization includes atlas2.3575/2.3678s and merger binding4.4511/5.0318s;
+these are subsets, not extra phases. All four waves together include joined
+search dispatch0.1614/0.1618s, chosen-publication batches0.2305/0.2336s and
+serial merging0.2178/0.2160s, plus small retirement/coordination costs. Global
+load/setup/snapshot/validation/consumer remains95.4%/95.6% of persistent whole
+time; waves are3.67%/3.53%. The improvement primarily avoids repeated global
+work, not just repeated small-clade search. Fresh-prefix phase counters and
+all original observations remain in the rows.
+
+Tracked copies are121,179,468→479,031,816B when read persistent→fresh-prefix:
+persistence saves357,852,348B (74.70%). These are tracked allocator/container
+copies, not every memory transfer or serialization store. Allocation counts
+are23,063→87,566 chain and23,102→87,674 CDRA.
+
+| Backing | MAX epoch current B | Conservative owner-peak sum B | Persistent / fresh RSS median KiB |
+| --- | ---: | ---: | ---: |
+| Chain | 1,691,702,019 | 1,813,187,361 | 1,803,300 /1,803,024 |
+| CDRA | 2,226,573,603 | 2,337,133,617 | 1,759,896 /1,759,766 |
+
+Within a backing, both executions have identical current/peak/scratch envelopes;
+scratch is141,792,131B. RSS differences are negligible. Independent-owner peak
+sums are conservative envelopes, not observed simultaneous RSS or post-process
+retention. Time, work, copies, allocations and acquired geometry SUM over fresh
+epochs; current/peak/retained VA/RSS use MAX across nonoverlapping epochs.
+
+CDRA retained/peak explicit arena VA is64,424,525,824B (~60GiB) for either policy.
+Acquired VA history is167,503,740,928→463,856,533,504B (~156→432GiB), including
+released epochs, NOT simultaneous mappings. Chain's explicit runtime/pool VA
+is16,384B retained and16,384→65,536B acquired; that excludes malloc-backed
+process address space. No comparison of these figures alone ranks total VmSize.
+
+### Verification, retained failures and independent closeout
+
+All431 unique final checks pass across Release/reference76, Debug71,
+no-zlib71, ASan71 (legacy sampling isolated), fail-fast UBSan71 and TSan71.
+Strict linked runtime remains musl libc+zlib without a C++ standard library;
+no-zlib links libc only. Native coverage includes32 pool/genome/init/leaf-access/
+worker crossings, exact zero/default RNG continuation, strict tiny improvements,
+quota/alias/cap boundaries, consume-before-retire retries, cancellation/drain,
+failed siblings, partial serial add, source immutability and occurrence counts.
+
+The first full TSan legacy sampler and its isolated retry BOTH timed out at60s.
+Only then was that one expanded test's TSan timeout raised to180s; it passed
+in74.72s. No work, instrumentation or executable changed: all12 CLI/sampler
+binary hashes match before/after/current. Keep both timeout logs. Six subsequent
+standalone-oracle regression checks and three post-timing checks also pass.
+Including development,452 CTest executions comprise447 passes and five retained
+failed attempts (three early test/harness expectations plus those two timeouts).
+The earlier missing test include compile failure is separate, not a CTest run.
+Logs remain under `build/workloads/campaign31/logs`; the post-timing log SHA256 is
+`0e00e4d097acb26832c3ef35c28d8b71b7740cfb0e41ac23f3108bb58df46916`.
+
+The first standalone preparation failed AFTER one successful native child and
+47 complete exports because its Python helper lacked the older oracle import
+path. It is retained separately in
+[the original manifest](results/campaign31-anchored-retained-session-20b.tsv.manifest.json),
+[raw child](results/campaign31-anchored-retained-session-20b.tsv.runs.jsonl) and
+[failure record](results/campaign31-anchored-retained-session-20b.tsv.failure.json),
+with actual files under `build/workloads/campaign31/proof-20b`. The fix preflights
+same-checkout oracle identity before creating outputs and tests fresh `python -I`
+outside the checkout. This was not a native/scientific failure or a timing redraw.
+Including it gives29 native children, zero native failures and799 actual exports.
+Its files/science exactly match successful preparation; the longer attempt2
+proof path adds9B only to proof-path allocation/copy counters, not measured work.
+
+Different non-author Python-only audit passes all28 successful children,752
+actual files, eight reconstructed rows, exact ordered continuation and every
+resource/time/identity/profile ledger. It checks256 actual chosen-output
+obligations using14 independent DP executions plus242 exact-content reuses
+(full working/assigned bytes, boundary and score key), while still replaying
+every actual wave. Older source/Sankoff/edit primitives are reused, not Campaign31
+author validators. No native reacquisition or historical benchmark audit ran.
+Auditor development attempts1–3 remain preserved: Path plumbing, the distinct
+publication-site union, and proof-path-dependent counters; none changed native
+code, scientific results or evidence. Final audit attempt4 passes:
+`build/workloads/campaign31/final-audit-attempt4/audit.json`, SHA256
+`17409c3f3861fc23ae2f074ab30f4fa932727c315bda97f743e71b1792ca7619`.
+Final non-author README/PLAN/RESULTS prose review also passes against original
+rows and that audit, including the distinction between diagonal endpoint exports
+and scalar-checked replay waves.
+
+Next recommend the bounded16-clade trajectory schedule in PLAN.md: four live
+owners, four waves per trajectory, explicit retirement and new identities when
+physical slots are reused. This broadens heterogeneous coverage before rolling
+credits or publication microtuning. It remains recommended, not started; release/
+production work, cumulative source evolution and full20B dense Fitch stay deferred.
