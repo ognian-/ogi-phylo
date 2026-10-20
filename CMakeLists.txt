@@ -71,6 +71,9 @@ target_compile_options(ogi_phylo_anchored_retained PRIVATE -Wformat=2 -Werror=fo
 add_executable(ogi_phylo_anchored_retained_session tools/anchored_retained_session.cpp)
 target_link_libraries(ogi_phylo_anchored_retained_session PRIVATE ogi_phylo)
 target_compile_options(ogi_phylo_anchored_retained_session PRIVATE -Wformat=2 -Werror=format)
+add_executable(ogi_phylo_anchored_retained_groups tools/anchored_retained_groups.cpp)
+target_link_libraries(ogi_phylo_anchored_retained_groups PRIVATE ogi_phylo)
+target_compile_options(ogi_phylo_anchored_retained_groups PRIVATE -Wformat=2 -Werror=format)
 add_executable(ogi_phylo_verify_sampling tools/verify_sampling.cpp)
 target_link_libraries(ogi_phylo_verify_sampling PRIVATE ogi_phylo)
 add_executable(ogi_phylo_verify_fitch tools/verify_fitch.cpp)
@@ -110,7 +113,7 @@ if(BUILD_TESTING)
   endforeach()
   # The expanded ownership/policy crossings are intentionally bounded, but
   # instrumented builds need more than the ordinary native test's 60 seconds.
-  set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr test_spr_anchored test_compact_snapshot test_anchored_retained test_retained_spr_resume test_anchored_retained_session PROPERTIES TIMEOUT 180)
+  set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr test_spr_anchored test_compact_snapshot test_anchored_retained test_retained_spr_resume test_anchored_retained_session test_anchored_retained_groups PROPERTIES TIMEOUT 180)
   if(OGI_PHYLO_SANITIZER STREQUAL "thread")
     # The legacy exhaustive sampler matrix exceeds 60s even in isolation under
     # unoptimized TSan. Keep its workload and instrumentation; bound it like the
@@ -159,6 +162,9 @@ if(BUILD_TESTING)
   add_test(NAME test_anchored_retained_session_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_anchored_retained_session_campaign.py"
     --anchored-retained-session "$<TARGET_FILE:ogi_phylo_anchored_retained_session>")
   set_tests_properties(test_anchored_retained_session_campaign PROPERTIES TIMEOUT 180)
+  add_test(NAME test_anchored_retained_groups_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_anchored_retained_groups_campaign.py"
+    --anchored-retained-groups "$<TARGET_FILE:ogi_phylo_anchored_retained_groups>")
+  set_tests_properties(test_anchored_retained_groups_campaign PROPERTIES TIMEOUT 180)
   add_test(NAME test_fitch_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>")
   set_tests_properties(test_fitch_campaign PROPERTIES TIMEOUT 180)

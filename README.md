@@ -1252,7 +1252,41 @@ and actual chosen/merged bytes match. The same four clades cover1,435 of588,825
 leaves; no real strict winner appears in128 trials, while tiny proofs exercise
 four strict improvements. See [the retained-session results](RESULTS.md#thirty-first-campaign-persistent-repeated-anchor-retained-sessions)
 for resource tradeoffs, retained failures and verification scope. Next recommend
-a bounded16-clade trajectory schedule with only four live working owners.
+a bounded16-clade trajectory schedule with only four live working owners,
+implemented by the grouped schedule below.
+
+## Bounded multi-clade retained trajectories
+
+`anchored_retained_session_options::groups` explicitly opts into a group-major
+root schedule; its default is still one group. `width` bounds live private
+working owners, while `waves` is per trajectory. All roots/attachments and the
+complete event/trial journal are checked before dispatch. `current_group()`,
+`slot_trajectory()` and `active_anchor()` distinguish reusable physical slots
+from permanent trajectory identity. Job/wave records carry global wave, group
+and local trajectory-wave IDs.
+
+The next valid group-boundary call retires consumed outputs and ALL old working/
+seed owners before initializing replacements. New trajectories use their own
+configured RNG start; later waves continue their exact state. Invalid admission
+preserves prior views/history. Failed replacement is terminal, with no invented
+jobs or rollback. One source/atlas/merger/prepared libogi executor persists; the
+merger remains serial and source generations stay frozen. Pointer-free histories
+survive slot reuse. Physical-slot budgets preserve cumulative counters/high-water
+marks, while acquired arena history counts retired owners separately from live
+storage. One-shot finalization produces an independently owned merged graph.
+
+```sh
+build/ogi_phylo_anchored_retained_groups \
+  --roots 2770,4163,6936,8212,2141,318,177,10326,109794,146334,33690,268521,76202,560825,164037,469489 \
+  --workers 4 --storage cdra build/workloads/campaign4/20b.native.pb
+```
+
+The campaign CLI fixes16 trajectories, four live slots, four eight-trial waves
+each:512 valid trials,576 direct queries and64 all-chosen publications, followed
+by one snapshot/validation/consumer. `--save-prefix` exports179 proof artifacts
+from a separate128MiB budget, with export wall explicitly excluded. Initial
+proof graphs are immutable source extractions, not evolved/assigned seeds.
+Nested/repeated roots are independent variants, not cumulative source edits.
 
 ## Fixed-topology tree Fitch reassignment
 

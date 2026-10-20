@@ -318,6 +318,19 @@ Record512 valid trials/576 queries/64 publications and65 final graph occurrences
 report unique clade coverage separately from repeated/nested coverage. No speed
 gate, redraw, strict-host requirement or allocator replacement claim.
 
+The fixed group-major roots selected from packed source topology are:
+
+- Tiny: `[1,2]` repeated eight times (explicit repeated independent trajectories).
+- Real10k: `8,10,13,17,175,188,193,491,2675,7781,308,5478,5463,4767,5932,5464`.
+- Full20B: `2770,4163,6936,8212,2141,318,177,10326,109794,146334,33690,268521,76202,560825,164037,469489`.
+
+The original four roots remain the first group; new real roots are distinct,
+with explicit nested anchors (175 inside8 and2141 inside2770). Local sizes
+stay within4,096 nodes/2,048 leaves. Exact union coverage belongs in the manifest;
+the sum of clade leaf counts is not unique coverage.
+The preflight union is5,329/9,984 leaves for real10k and9,765/588,825 for full20B
+(1.6584% full-source coverage); four waves do not multiply those counts.
+
 Run the full Release suite and affected tests in Debug/no-zlib/ASan/fail-fast
 UBSan/TSan; expand coverage if findings warrant it. Preserve all failed attempts.
 Finish reviewed README/PLAN/RESULTS, raw evidence, clean scoped commits and
