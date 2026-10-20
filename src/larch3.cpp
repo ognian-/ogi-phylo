@@ -17,13 +17,14 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch };
+enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // numeric token indices; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 13, path_end_word = 14;
-// Fitch has only names, so its up-to-five span pairs reuse the ordinary numeric
-// words. Its separate count fits the last word; all other fact layouts stay put.
-constexpr size_t fitch_name_count_word = 15;
+// Name-list commands reuse the ordinary numeric words for up-to-five span
+// pairs. Their count fits the last word; all other fact layouts stay put.
+constexpr size_t list_name_count_word = 15;
+bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge; }
 struct command_shape { const char* signature; uint8_t arguments, names, numbers; bool path; };
 command_shape shape(command_kind kind) noexcept {
   switch (kind) {
@@ -40,6 +41,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::objects: return {"objects takes no arguments", 0, 0, 0, false};
     case command_kind::save: return {"expected save(NAME, \"PATH\")", 2, 1, 0, true};
     case command_kind::fitch: return {"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])", 2, 2, 0, false};
+    case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
 }
@@ -114,11 +116,12 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "objects")) kind = command_kind::objects;
   else if (text_is(verb, "save")) kind = command_kind::save;
   else if (text_is(verb, "fitch")) kind = command_kind::fitch;
+  else if (text_is(verb, "merge")) kind = command_kind::merge;
   else { delta.fail("unknown command (try help)", tokens[0].source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   const auto at = [&](size_t i, const char* expected) { return i < count && text_is(context.text(tokens[i]), expected); };
   auto expected = shape(kind);
-  if (kind == command_kind::fitch && count >= 6 && count <= 12 && !(count % 2))
+  if (name_list(kind) && count >= 6 && count <= 12 && !(count % 2))
     expected.arguments = expected.names = uint8_t((count - 2) / 2);
   if (expected.arguments) {
     bool valid = count == size_t(expected.arguments) * 2 + 2 && at(1, "(") && at(count - 1, ")");
@@ -138,7 +141,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     syntax.words[1 + i * 2] = tokens[2 + i * 2].source.begin - origin;
     syntax.words[2 + i * 2] = tokens[2 + i * 2].source.end - origin;
   }
-  if (kind == command_kind::fitch) syntax.words[fitch_name_count_word] = expected.names;
+  if (name_list(kind)) syntax.words[list_name_count_word] = expected.names;
   else syntax.words[numeric_count_word] = expected.numbers;
   for (size_t i = 0; i < expected.numbers; ++i)
     syntax.words[numeric_word + i] = token_indices[2 + (expected.names + i) * 2];
@@ -154,7 +157,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
   auto expected = shape(kind);
-  if (kind == command_kind::fitch) expected.arguments = expected.names = uint8_t(value.words[fitch_name_count_word]);
+  if (name_list(kind)) expected.arguments = expected.names = uint8_t(value.words[list_name_count_word]);
   for (size_t i = 0; i < expected.names; ++i) {
     const auto begin = value.words[1 + i * 2], end = value.words[2 + i * 2];
     if (begin > end || end > source.size || end - begin > 63) { delta.fail("object name exceeds 63 bytes"); return; }
@@ -192,7 +195,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 32767;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 65535;
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -314,7 +317,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const auto& value = fact.value; const auto kind = command_kind(value.words[0]);
     char names[5][64]{}; char path[4096]{};
     auto expected = shape(kind);
-    if (kind == command_kind::fitch) expected.arguments = expected.names = uint8_t(value.words[fitch_name_count_word]);
+    if (name_list(kind)) expected.arguments = expected.names = uint8_t(value.words[list_name_count_word]);
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
     const auto* numbers = value.words + numeric_word;
@@ -386,6 +389,47 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             (unsigned long long)budget.limit_bytes, (unsigned long long)budget.current_bytes,
             (unsigned long long)budget.peak_bytes, (unsigned long long)budget.scratch_peak_bytes,
             (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes);
+        }
+      }
+    } else if (kind == command_kind::merge) {
+      object_handle sources[4]{}; resident_merge_report report{};
+      const auto count = size_t(expected.names - 1);
+      for (size_t i = 0; i < count; ++i)
+        if (!workspace.lookup(names[i + 1], sources[i], err)) return failed();
+      if (!workspace.merge_graphs(names[0], sources, count, handle, report, err)) return failed();
+      ++impl_->committed; // One fully owned result is published before response output.
+      if (output) {
+        const auto& merge = report.merge; const auto& merger = report.merger; const auto& budget = report.output;
+        written = fprintf(output,
+          "merged %s handle=%u:%llu count=%llu added=%llu published=%llu output_nodes=%llu output_edges=%llu output_mutations=%llu output_alleles=%llu reserved_bytes=%llu workers_requested=%u workers_used=%u snapshot_attempted=%u snapshot_complete=%u validated=%u cancelled=%u graphs_added=%llu source_nodes=%llu source_edges=%llu duplicate_nodes=%llu duplicate_edges=%llu add_calls=%llu add_successes=%llu add_failures=%llu projection_edges=%llu projection_mutations=%llu projection_alleles=%llu projection_shared_updates=%llu alternative_scanned_edges=%llu alternative_checks=%llu snapshot_clade_assignments=%llu validated_nodes=%llu validated_edges=%llu initialize_ns=%llu add_attempt_ns=%llu snapshot_ns=%llu validation_ns=%llu total_ns=%llu merger_limit_bytes=%llu merger_current_bytes=%llu merger_peak_bytes=%llu merger_scratch_peak_bytes=%llu merger_allocations=%llu merger_tracked_copy_bytes=%llu output_limit_bytes=%llu output_current_bytes=%llu output_peak_bytes=%llu output_scratch_peak_bytes=%llu output_allocations=%llu output_tracked_copy_bytes=%llu\n",
+          names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)report.count,
+          (unsigned long long)report.added, (unsigned long long)report.published,
+          (unsigned long long)report.output_nodes, (unsigned long long)report.output_edges,
+          (unsigned long long)report.output_mutations, (unsigned long long)report.output_alleles, (unsigned long long)report.reserved_bytes,
+          report.workers_requested, report.workers_used, unsigned(report.snapshot_attempted), unsigned(report.snapshot_complete),
+          unsigned(report.validated), unsigned(report.cancelled), (unsigned long long)merge.graphs_added,
+          (unsigned long long)merge.source_nodes, (unsigned long long)merge.source_edges,
+          (unsigned long long)merge.duplicate_nodes, (unsigned long long)merge.duplicate_edges,
+          (unsigned long long)merge.add_calls, (unsigned long long)merge.add_successes, (unsigned long long)merge.add_failures,
+          (unsigned long long)merge.add_projection_work.edges, (unsigned long long)merge.add_projection_work.mutation_records,
+          (unsigned long long)merge.add_projection_work.allele_values, (unsigned long long)merge.add_projection_work.shared_updates,
+          (unsigned long long)merge.add_alternative_scanned_edges, (unsigned long long)merge.add_alternative_checks,
+          (unsigned long long)merge.snapshot_clade_assignments, (unsigned long long)report.validation.nodes_checked,
+          (unsigned long long)report.validation.edges_checked, (unsigned long long)report.initialize_ns,
+          (unsigned long long)merge.add_attempt_ns, (unsigned long long)merge.snapshot_ns, (unsigned long long)report.validation_ns,
+          (unsigned long long)report.total_ns, (unsigned long long)merger.limit_bytes, (unsigned long long)merger.current_bytes,
+          (unsigned long long)merger.peak_bytes, (unsigned long long)merger.scratch_peak_bytes,
+          (unsigned long long)merger.allocations, (unsigned long long)merger.tracked_copy_bytes,
+          (unsigned long long)budget.limit_bytes, (unsigned long long)budget.current_bytes,
+          (unsigned long long)budget.peak_bytes, (unsigned long long)budget.scratch_peak_bytes,
+          (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes);
+        for (size_t i = 0; written >= 0 && i < count; ++i) {
+          const auto& input = report.inputs[i];
+          written = fprintf(output,
+            "merge_input %s index=%u source=%u:%llu attempted=%u added=%u problem=%u problem_offset=%llu add_ns=%llu\n",
+            names[0], unsigned(i), input.source.slot, (unsigned long long)input.source.generation,
+            unsigned(input.attempted), unsigned(input.added), unsigned(input.problem),
+            (unsigned long long)input.problem_offset, (unsigned long long)input.add_ns);
         }
       }
     } else if (kind == command_kind::begin) {
@@ -506,6 +550,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
+        "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "Names are identifiers; integers are unsigned decimal. WAVES=1..4, TRIALS=1..8.\n"
@@ -513,6 +558,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
         "Fitch publishes PREFIX_0.._3 together from 1..4 sampled/Fitch trees; PREFIX is at most 61 bytes.\n"
         "Each verified output owns a private output budget; independent jobs use workers, not one tree's DP.\n"
+        "Merge ingests 1..4 ordered compatible reference-UA graphs serially into one new owned merged_result.\n"
+        "Repeated inputs add current-projection multiplicity, not archival ancestry. Failed merge publishes nothing.\n"
         "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n"
         "Drop releases one graph/name without cascading; a retained run's source is protected until retire.\n"
         "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"

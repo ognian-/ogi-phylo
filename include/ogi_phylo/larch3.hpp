@@ -4,6 +4,7 @@
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/fitch.hpp>
+#include <ogi_phylo/merge.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
@@ -102,6 +103,33 @@ struct resident_fitch_report {
   resident_fitch_budget controller{};
   resident_fitch_job_report jobs[4]{};
 };
+struct resident_merge_input_report {
+  object_handle source{};
+  bool attempted{}, added{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, add_ns{};
+};
+struct resident_merge_budget {
+  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_merge_report {
+  uint64_t count{}, added{}, published{}, reserved_bytes{};
+  // A completed staged snapshot's actual sizes, even if later validation or
+  // cancellation prevents publication. Zero before a successful snapshot.
+  uint64_t output_nodes{}, output_edges{}, output_mutations{}, output_alleles{};
+  uint64_t initialize_ns{}, validation_ns{}, total_ns{};
+  uint32_t workers_requested{}, workers_used{};
+  bool snapshot_attempted{}, snapshot_complete{}, validated{}, cancelled{};
+  // Native work/prefix observations survive destruction of the temporary owner.
+  // They do not make occurrence counts part of the published snapshot graph.
+  merge_metrics merge{};
+  validation_metrics validation{};
+  // After cleanup: merger current is zero; output current is retained only on
+  // success. Peaks/cumulative work are not rolled back when output is discarded.
+  resident_merge_budget merger{}, output{};
+  resident_merge_input_report inputs[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -199,6 +227,23 @@ class workspace {
   // charges/quota are released, not those historical observations rolled back.
   bool fitch_trees(const resident_fitch_request*, size_t count,
                    object_handle (&outputs)[4], resident_fitch_report&, error&) noexcept;
+  // Merge 1..4 ordered current graph projections into ONE new merged_result.
+  // All graph kinds may enter; native add still enforces complete ordinary
+  // reference-UA inputs, identical reference bytes and compatible sample
+  // identities/universe/genomes. Repeated arguments contribute once each, not
+  // a prior merged result's original occurrence ancestry. Snapshot is the
+  // canonical scientific projection, not an archival or commutative merge.
+  // Native add/snapshot and final validate_semantics are entirely SERIAL under
+  // private merge/output LIMITs, admitted in addition to full workspace quotas.
+  // The temporary merger outlives snapshot/validation, then is always retired.
+  // Any failed add poisons it; ANY failure discards all private staged state,
+  // preserves the caller handle and sources/run science/views, and publishes
+  // nothing. Report resets before preflight and retains the real attempted
+  // prefix/metrics; main descriptor allocation/peak history can still increase.
+  // Cancellation is checked after cheap admission/before initialization and at
+  // add/snapshot/validation/publication boundaries, never inside these kernels.
+  bool merge_graphs(const char* destination, const object_handle* sources,
+                    size_t count, object_handle&, resident_merge_report&, error&) noexcept;
   // Cheap invalid preflight preserves finalized state. Accepted replacement
   // retires it BEFORE acquiring a new run: even failed new initialization makes
   // old run handles/views stale, but never retires previous graph/result owners.

@@ -30,6 +30,26 @@ bool make_science_native(const char* path) {
   graph source; load_options options{.memory=&memory};
   return larch3_test::fixture(source,options,err) && save_native(source,path,memory,err);
 }
+bool make_merge_native(const char* path,bool alternate,bool reference_c=false) {
+  memory_budget memory{uint64_t{16}<<20};error err{};graph source;load_options options{.memory=&memory};
+  const uint64_t parents[5]{0,1,1,2,2};
+  const uint64_t children[5]{1,2,alternate?4u:5u,3,alternate?5u:4u};
+  const int32_t states[6]{reference_c?1:0,1,2,0,0,0};
+  uint64_t changes{};for(unsigned e=0;e<5;++e)changes+=states[parents[e]]!=states[children[e]];
+  if(!source.initialize({.nodes=6,.edges=5,.mutations=changes,.alleles=changes,.strings=4,.samples=3},options,err))return false;
+  source.strings[0]=reference_c?'C':'A';source.reference_sequence={0,1};
+  for(unsigned i=0;i<3;++i){source.strings[i+1]=uint8_t('a'+i);source.samples[i]={i+1,1};
+    source.nodes[i+3].samples_begin=i;source.nodes[i+3].sample_count=1;
+    source.nodes[i+3].compat_sample_present=true;source.nodes[i+3].compat_sample={i+1,1};}
+  for(unsigned n=0;n<6;++n)source.nodes[n].source_id=n;
+  uint64_t at{};
+  for(unsigned e=0;e<5;++e){auto& edge=source.edges[e];edge={.source_id=int64_t(e),.parent=parents[e],.child=children[e],
+      .clade=e==2||e==4?uint64_t{1}:uint64_t{0},.mutation_begin=at,.weight=e?float(e):-0.0f};
+    if(states[parents[e]]!=states[children[e]]){edge.mutation_count=1;
+      source.mutations[at]={.position=1,.parent=states[parents[e]],.reference=states[0],.has_reference=true,.alleles_begin=at,.allele_count=1};
+      source.alleles[at++]=states[children[e]];}}
+  return finalize_graph(source,options,err)&&save_native(source,path,memory,err);
+}
 bool captured_contains(FILE* stream, const char* expected) {
   char content[8192]{};
   if (fflush(stream) || fseek(stream,0,SEEK_SET)) return false;
@@ -269,7 +289,8 @@ void grammar_validation(uint32_t workers) {
       "clades(tree,18446744073709551615,2,18446744073709551615,18446744073709551615,1);\n",
       "save(tree,\"/new/output.pb\");\n",
       "fitch(one,tree);\n", "fitch(pair,first,second);\n",
-      "help; fitch(all,first,second,third,fourth);\n"
+      "help; fitch(all,first,second,third,fourth);\n",
+      "merge(one,first); merge(four,first,second,third,fourth);\n"
     };
     for (auto source:valid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -297,7 +318,10 @@ void grammar_validation(uint32_t workers) {
       "save(tree,\"x\",1);\n", "save(tree;,\"x\");\n", "save(tree,\"\");\n", "save(tree,\"-\");\n", "save(tree,\"bad\\q\");\n",
       "fitch;\n", "fitch();\n", "fitch(out);\n", "fitch(out,a,b,c,d,e);\n",
       "fitch(1,tree);\n", "fitch(out,1);\n", "fitch(\"out\",tree);\n", "fitch(out,\"tree\");\n",
-      "fitch(out,tree;);\n", "fitch(out,first;,second);\n", "fitch(out,first,,second);\n"
+      "fitch(out,tree;);\n", "fitch(out,first;,second);\n", "fitch(out,first,,second);\n",
+      "merge;\n", "merge();\n", "merge(out);\n", "merge(out,a,b,c,d,e);\n",
+      "merge(1,first);\n", "merge(out,1);\n", "merge(\"out\",first);\n", "merge(out,\"first\");\n",
+      "merge(out,first;);\n", "merge(out,first;,second);\n", "merge(out,first,,second);\n"
     };
     for (auto source:invalid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
@@ -331,6 +355,10 @@ void grammar_validation(uint32_t workers) {
     name[61]='a'; name[62]=0; snprintf(command,sizeof(command),"help; fitch(%s,tree);\n",name);
     CHECK(frontend.begin(text(command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
     CHECK(strstr(err.message,"61") && err.offset==12);
+    name[62]='a';name[63]=0;snprintf(command,sizeof(command),"help; merge(%s,a,b,c,d);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    name[63]='a';snprintf(command,sizeof(command),"help; merge(%s,a,b,c,d);\n",name);
+    CHECK(frontend.begin(text(command),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid&&strstr(err.message,"63"));
     CHECK(frontend.begin(text("begin(run,tree,1,\n"),err));
     CHECK(frontend.refine(workers,err)==larch3::parse_status::need_input);
     CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err));
@@ -1007,11 +1035,111 @@ void fitch_commands(const char* path,storage_backend backend,uint32_t workers) {
   }
   CHECK(memory.current()==0&&memory.scratch_current()==0);
 }
+void merge_commands(const char* first_path,const char* second_path,const char* incompatible_path,
+                    storage_backend backend,uint32_t workers) {
+  memory_budget memory{uint64_t{64}<<20};error err{};
+  {
+    larch3::workspace workspace{memory,larch3_test::options(backend,workers)};
+    larch3::command_frontend commands{memory},success{memory},preflight_failure{memory},native_failure{memory},output_failure{memory};
+    larch3::dispatch_result dispatched{};
+    auto prepare=[&](larch3::command_frontend& frontend,const char* source){
+      CHECK(frontend.begin(text(source),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    };
+    auto execute=[&](const char* source,uint64_t count){
+      prepare(commands,source);CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==count);
+    };
+    char source[16384]{};snprintf(source,sizeof(source),"load(first,\"%s\"); load(second,\"%s\"); load(incompatible,\"%s\"); sample(tree_a,first,1979,12); sample(tree_b,second,1979,14);\n",
+      first_path,second_path,incompatible_path);execute(source,5);
+    larch3::object_handle first{},second{},handle{};CHECK(workspace.lookup("first",first,err)&&workspace.lookup("second",second,err));
+    const auto* first_view=workspace.graph_view(first,err);const auto* second_view=workspace.graph_view(second,err);
+    CHECK(first_view&&second_view&&!larch3_test::same_graph(*first_view,*second_view));
+    const auto first_copies=first_view->metrics.copied_bytes,second_copies=second_view->metrics.copied_bytes;
+    CHECK(success.begin(text("help; merge(joined,first,\n"),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::need_input);
+    CHECK(!success.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&workspace.object_count()==5);
+    const auto before_append=success.metrics();CHECK(success.append(text("second);\n"),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready&&success.metrics().reused_regions>before_append.reused_regions);
+    CHECK(workspace.object_count()==5&&workspace.load_count()==3&&workspace.inspection_count()==0);
+    auto* output=tmpfile();CHECK(output);CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2);
+    CHECK(workspace.object_count()==6&&workspace.load_count()==3&&workspace.inspection_count()==0);
+    CHECK(captured_occurrences(output,"merge_input joined ")==2&&captured_contains(output,"count=2 added=2 published=1"));
+    CHECK(captured_contains(output,"workers_used=1")&&captured_contains(output,"merger_current_bytes=0"));fclose(output);
+    CHECK(workspace.lookup("joined",handle,err));const auto joined=handle;const auto* joined_view=workspace.graph_view(joined,err);
+    CHECK(joined_view&&joined_view->nodes.size()==8&&joined_view->edges.size()==10); // Literal two-choice fixture, not duplicates.
+    larch3::workspace_snapshot snapshot{};CHECK(workspace.list_objects(snapshot,err));
+    CHECK(snapshot.graphs[joined.slot].kind==larch3::object_kind::merged_result&&snapshot.graphs[joined.slot].private_budget);
+    CHECK(first_view->metrics.copied_bytes==first_copies&&second_view->metrics.copied_bytes==second_copies);
+
+    // A merged DAG is not silently relabelled as an eligible Fitch tree.
+    prepare(commands,"fitch(denied,joined); drop(first);\n");
+    CHECK(!commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0);
+    CHECK(!workspace.lookup("denied_0",handle,err)&&workspace.graph_view(first,err));
+    execute("merge(one,first); fitch(optimized,tree_a); merge(four,first,tree_a,optimized_0,one);\n",3);
+    CHECK(workspace.lookup("four",handle,err)&&workspace.graph_view(handle,err));
+    char long_name[64]{};for(unsigned i=0;i<63;++i)long_name[i]='m';
+    snprintf(source,sizeof(source),"merge(%s,first);\n",long_name);execute(source,1);CHECK(workspace.lookup(long_name,handle,err));
+
+    // Failed preflight never changes the existing destination. Consumed
+    // replay cannot retry after another frontend frees/replaces that name.
+    execute("sample(occupied,tree_a,1979,1);\n",1);CHECK(workspace.lookup("occupied",handle,err));const auto occupied=handle;
+    prepare(preflight_failure,"merge(occupied,first,second); drop(first);\n");
+    const auto before_preflight=workspace.owned_bytes(),reserved_preflight=workspace.reserved_bytes();
+    CHECK(!preflight_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0);
+    CHECK(workspace.owned_bytes()==before_preflight&&workspace.reserved_bytes()==reserved_preflight&&workspace.graph_view(occupied,err));
+    execute("drop(occupied); merge(occupied,second);\n",2);CHECK(workspace.lookup("occupied",handle,err)&&handle.generation!=occupied.generation);
+    output=tmpfile();CHECK(output);CHECK(!preflight_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==0&&ftell(output)==0);fclose(output);
+    CHECK(workspace.graph_view(handle,err)&&workspace.graph_view(first,err));
+
+    // Successful replay neither republishes the old DAG nor prints a fresh
+    // result after its name/slot has been reused by another command frontend.
+    execute("drop(joined); merge(joined,second);\n",2);CHECK(workspace.lookup("joined",handle,err)&&handle.generation!=joined.generation);
+    const auto replacement=handle;const auto* replacement_view=workspace.graph_view(replacement,err);
+    CHECK(replacement_view&&replacement_view->nodes.size()==6&&replacement_view->edges.size()==5);
+    output=tmpfile();CHECK(output);const auto before_replay=workspace.owned_bytes(),reserved_replay=workspace.reserved_bytes();
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2&&ftell(output)==0);fclose(output);
+    CHECK(workspace.owned_bytes()==before_replay&&workspace.reserved_bytes()==reserved_replay&&workspace.graph_view(replacement,err));
+
+    // A successful first native add followed by incompatible reference bytes
+    // fails the whole command: no workspace owner or retained quota survives.
+    prepare(native_failure,"help; merge(failed,first,incompatible); drop(first);\n");
+    const auto before_native=workspace.owned_bytes(),reserved_native=workspace.reserved_bytes(),count_native=workspace.object_count();
+    CHECK(!native_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1);
+    CHECK(workspace.object_count()==count_native&&workspace.owned_bytes()==before_native&&workspace.reserved_bytes()==reserved_native);
+    CHECK(!workspace.lookup("failed",handle,err)&&workspace.graph_view(first,err));
+    execute("sample(failed,tree_b,1979,2);\n",1);output=tmpfile();CHECK(output);
+    CHECK(native_failure.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(!native_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&ftell(output)==0);fclose(output);
+    CHECK(workspace.lookup("failed",handle,err)&&workspace.graph_view(handle,err));
+
+    // Response failure follows publication and reports ONE committed merge;
+    // the later drop is forbidden even after sticky replay/name reuse.
+    prepare(output_failure,"merge(bad,first,second); drop(first);\n");
+    auto* full=fopen("/dev/full","wb");CHECK(full);char buffer[8192]{};if(full)CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    CHECK(!output_failure.dispatch(workspace,full,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io);if(full)fclose(full);
+    CHECK(workspace.lookup("bad",handle,err)&&workspace.graph_view(handle,err)&&workspace.graph_view(first,err));
+    execute("drop(bad); sample(bad,tree_b,1979,3);\n",2);output=tmpfile();CHECK(output);
+    CHECK(!output_failure.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io&&ftell(output)==0);fclose(output);
+    CHECK(workspace.lookup("bad",handle,err)&&workspace.graph_view(first,err));
+    auto* input=input_script("merge(stream,first,second);\nstats(missing);\ndrop(first);\n");auto* diagnostics=tmpfile();CHECK(input&&diagnostics);
+    CHECK(!larch3::run_stream(input,nullptr,diagnostics,false,workspace,commands,workers,err));
+    CHECK(captured_contains(diagnostics,"committed_commands=1"));fclose(input);fclose(diagnostics);
+    CHECK(workspace.lookup("stream",handle,err)&&workspace.graph_view(first,err));
+    // No borrowed old input is dereferenced after explicit destruction.
+    execute("drop(first); sample(first,tree_b,1979,4);\n",2);CHECK(workspace.lookup("first",handle,err)&&handle.generation!=first.generation);
+    output=tmpfile();CHECK(output);CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2&&ftell(output)==0);fclose(output);
+    CHECK(workspace.graph_view(replacement,err)&&workspace.graph_view(handle,err));
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+}
 }
 int main() {
   char directory[]="/tmp/ogi-larch3-XXXXXX"; CHECK(mkdtemp(directory));
   char path[4096]{}; snprintf(path,sizeof(path),"%s/tiny graph.pb",directory); CHECK(make_native(path));
   char science_path[4096]{}; snprintf(science_path,sizeof(science_path),"%s/choice rich.pb",directory); CHECK(make_science_native(science_path));
+  char merge_a[4096]{},merge_b[4096]{},merge_c[4096]{};
+  snprintf(merge_a,sizeof(merge_a),"%s/merge-a.pb",directory);snprintf(merge_b,sizeof(merge_b),"%s/merge-b.pb",directory);snprintf(merge_c,sizeof(merge_c),"%s/merge-c.pb",directory);
+  CHECK(make_merge_native(merge_a,false)&&make_merge_native(merge_b,true)&&make_merge_native(merge_c,false,true));
   constexpr storage_backend backends[]{storage_backend::chain,storage_backend::cdra};
   constexpr uint32_t worker_counts[]{1,4};
   for (auto backend:backends) for (uint32_t workers:worker_counts) {
@@ -1021,10 +1149,12 @@ int main() {
     object_commands(science_path,backend,workers);
     save_commands(science_path,directory,backend,workers);
     fitch_commands(science_path,backend,workers);
+    merge_commands(merge_a,merge_b,merge_c,backend,workers);
   }
   for (uint32_t workers:worker_counts) grammar_validation(workers);
   streams(path); limits_and_failure(path,directory);
   CHECK(unlink(science_path)==0);
+  CHECK(unlink(merge_a)==0&&unlink(merge_b)==0&&unlink(merge_c)==0);
   CHECK(unlink(path)==0); CHECK(rmdir(directory)==0);
   return failures ? 1 : 0;
 }

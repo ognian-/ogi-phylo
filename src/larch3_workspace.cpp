@@ -28,6 +28,15 @@ resident_fitch_budget fitch_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
 }
+resident_merge_budget merge_budget(const memory_budget& memory) noexcept {
+  return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
+          memory.allocation_count(), memory.tracked_copy_bytes()};
+}
+struct resident_merge_timer {
+  uint64_t& total;
+  uint64_t started{clock_ns()};
+  ~resident_merge_timer() { total = clock_ns() - started; }
+};
 struct staged_fitch_output {
   memory_budget* main{};
   memory_budget* memory{};
@@ -364,6 +373,112 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
   // Successful native siblings on a failed attempt are destroyed here too.
   for (size_t i = 0; i < count; ++i) staged[i].discard(&report.jobs[i].output);
   report.controller = fitch_budget(controller);
+  return succeeded;
+}
+bool workspace::merge_graphs(const char* destination, const object_handle* requested, size_t count,
+                            object_handle& result, resident_merge_report& report, error& err) noexcept {
+  report = {};
+  resident_merge_timer elapsed{report.total_ns};
+  report.count = count; report.workers_requested = options_.workers;
+  if (!requested || !count || count > 4)
+    return fail(err, errc::resource_limit, 0, "resident merge needs 1..4 ordered source handles");
+  if (!valid_name(destination))
+    return fail(err, errc::malformed, 0, "invalid merge destination (identifier, at most 63 bytes)");
+  char name[64]{}; memcpy(name, destination, strlen(destination) + 1);
+  object_handle handles[4]{}; const graph* sources[4]{};
+  for (size_t i = 0; i < count; ++i) { handles[i] = requested[i]; report.inputs[i].source = handles[i]; }
+  uint32_t slot{}; if (!graph_slot(name, slot, err)) return false;
+  for (size_t i = 0; i < count; ++i) {
+    sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
+    if (!sources[i]->finalized || sources[i]->root >= sources[i]->nodes.size() ||
+        sources[i]->nodes.size() > options_.max_nodes || sources[i]->edges.size() > options_.max_edges)
+      return fail(err, errc::resource_limit, i, "merge source exceeds workspace graph bounds");
+  }
+  if (!options_.workers || options_.workers > 64 || !options_.max_nodes || !options_.merge_bytes || !options_.output_bytes)
+    return fail(err, errc::resource_limit, 0, "invalid resident merge worker/graph/private-budget plan");
+  workspace_snapshot snapshot{}; if (!list_objects(snapshot, err)) return false;
+  uint64_t reservation{};
+  if (!checked_add(snapshot.reserved_bytes, options_.merge_bytes, reservation) ||
+      !checked_add(reservation, options_.output_bytes, reservation))
+    return fail(err, errc::overflow, 0, "resident merge aggregate reservation overflow");
+  report.reserved_bytes = reservation;
+  if (reservation > options_.aggregate_bytes)
+    return fail(err, errc::resource_limit, 0, "resident merge/output limits exceed aggregate capacity");
+  report.merger.limit_bytes = options_.merge_bytes; report.output.limit_bytes = options_.output_bytes;
+  auto cancelled = [&](uint64_t offset) noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err, errc::unsupported, offset, "resident merge cancelled at a synchronous boundary; no result published");
+    return true;
+  };
+  // A prestopped, otherwise admitted call does not acquire any private or main
+  // storage. No cancellation callback can destroy a synchronous native kernel.
+  if (cancelled(0)) return false;
+
+  memory_budget merge_memory{options_.merge_bytes};
+  memory_budget* output_memory{}; graph* value{};
+  bool succeeded{};
+  {
+    merge_dag merger{};
+    succeeded = [&]() noexcept {
+      load_options merge_options{.memory=&merge_memory, .storage=options_.storage, .workers=1,
+                                 .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+      report.workers_used = 1;
+      const auto initialize_start = clock_ns();
+      const bool initialized = merger.initialize(merge_options, err);
+      report.initialize_ns = clock_ns() - initialize_start;
+      if (!initialized) return false;
+      for (size_t i = 0; i < count; ++i) {
+        if (cancelled(i)) return false;
+        auto& input = report.inputs[i]; input.attempted = true;
+        const auto add_start = clock_ns();
+        const bool added = merger.add(*sources[i], err);
+        input.add_ns = clock_ns() - add_start;
+        if (!added) { input.problem = err.code; input.problem_offset = err.offset; return false; }
+        input.added = true; ++report.added;
+      }
+      if (cancelled(count)) return false;
+      auto* budget_allocation = memory_->allocate(sizeof(memory_budget), err);
+      if (!budget_allocation) return false;
+      output_memory = ::new (budget_allocation) memory_budget{options_.output_bytes};
+      auto* graph_allocation = memory_->allocate(sizeof(graph), err);
+      if (!graph_allocation) return false;
+      value = ::new (graph_allocation) graph{};
+      load_options output_options{.memory=output_memory, .storage=options_.storage, .workers=1,
+                                  .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+      if (cancelled(count)) return false;
+      report.snapshot_attempted = true;
+      if (!merger.snapshot(*value, output_options, err)) return false;
+      report.snapshot_complete = true;
+      report.output_nodes = value->nodes.size(); report.output_edges = value->edges.size();
+      report.output_mutations = value->mutations.size(); report.output_alleles = value->alleles.size();
+      if (cancelled(count)) return false;
+      const auto validation_start = clock_ns();
+      const bool valid = validate_semantics(*value, output_options, err, &report.validation);
+      report.validation_ns = clock_ns() - validation_start;
+      if (!valid) return false;
+      report.validated = true;
+      if (cancelled(count)) return false;
+
+      // One noninterruptible publication. Preserve this slot's existing
+      // generation, including after a previous owner was explicitly dropped.
+      auto& object = objects_[slot];
+      memcpy(object.name, name, strlen(name) + 1);
+      object.value = value; object.private_budget = output_memory;
+      object.kind = object_kind::merged_result; object.load_number = 0;
+      report.published = 1; result = {slot, object.generation, this};
+      return true;
+    }();
+    // Native successful prefix/work survives, not the temporary source-count
+    // owner. Snapshot failure alone is not poison, but is still discarded here.
+    report.merge = merger.metrics;
+  }
+  report.merger = merge_budget(merge_memory);
+  if (!succeeded && value) { value->~graph(); memory_->deallocate(value); value = nullptr; }
+  if (output_memory) {
+    report.output = merge_budget(*output_memory);
+    if (!succeeded) { output_memory->~memory_budget(); memory_->deallocate(output_memory); }
+  }
   return succeeded;
 }
 bool workspace::valid_run(run_handle handle, error& err) const noexcept {
