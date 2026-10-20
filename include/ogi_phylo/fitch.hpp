@@ -5,7 +5,7 @@
 
 namespace ogi_phylo {
 
-enum class fitch_genome_access { point, stream };
+enum class fitch_genome_access { point, stream, stream_events };
 enum class fitch_emission { two_pass, transition_journal };
 
 // Concrete unit-cost A/C/G/T, with the existing reference projection. UA is
@@ -21,7 +21,9 @@ struct fitch_options {
   uint64_t max_node_site_work{1000000000};
   // Concrete source-leaf and verified-candidate projection, not reduced
   // validation. Default point preserves existing callers and allocations.
-  // Stream uses caller-private monotone sparse cursors, reset for each pass.
+  // Both stream modes use caller-private monotone sparse cursors, reset per
+  // pass. Events changes only candidate verification: exact nonreference
+  // sequence comparison plus EOF for every node, never reduced semantics.
   fitch_genome_access genome_access{fitch_genome_access::point};
   // Two-pass is the allocation/work-compatible control. Journal reserves ONCE
   // min(actual source endpoint score INCLUDING UA, max_journal_entries), uses
@@ -31,13 +33,17 @@ struct fitch_options {
   uint64_t max_journal_entries{1000000};
 };
 struct fitch_projection_metrics {
-  // Logical projected cells in either policy; actual point calls exclude UA
+  // Logical projected cells in every policy; actual point calls exclude UA
   // source-boundary reads. Candidate verification includes every node/UA.
   uint64_t cells{}, point_lookups{}, cursor_initializations{}, cursor_advances{}, cursor_entries{};
   // Maximum allocated record capacity/payload, not historical pass sums.
   // Zero in point policy and zero-site streams; headers are in budget peaks.
   uint64_t cursor_record_bytes{}, cursor_capacity{}, cursor_workspace_bytes{};
   genome_work genome{};
+  // Actual expected nonreference event comparisons in candidate/events only,
+  // including failed/missing expected entries; final EOF guards are excluded.
+  // Zero in point/stream/source-leaf roles means UNUSED, not no verification.
+  uint64_t event_comparisons{};
 };
 struct fitch_journal_metrics {
   // Configured limit and ACTUAL allocated record capacity/payload; headers are
@@ -84,7 +90,7 @@ class tree_fitch {
   // Fresh independently owned output; keep its budget alive. Preserve runtime
   // order/provenance/geometry/payload/leaf genomes/weight bits; rebuild only
   // ancestors and canonical endpoint mutations. Destroy partial failed output.
-  // Both projection policies preserve exact science/payload. Stream cursor
+  // All projection policies preserve exact science/payload. Stream cursor
   // payload is O(leaves), charged to the same private query budget, with no
   // full leaf/site matrix or persistent/source-owned index. Reset each pass.
   bool reassign(graph&, const load_options&, const fitch_options&,
@@ -93,6 +99,10 @@ class tree_fitch {
   // NOT the sampler's unchanged-source-ancestral-genome embedding predicate.
   // Stream additionally charges O(nodes) candidate cursors, including UA;
   // semantic, leaf equality and extra sparse-site rejection remain complete.
+  // Events relies on that mandatory full-semantic check's canonical sparse
+  // genomes, checks every expected nonreference state and requires per-node
+  // EOF even for nodes with no expected events. Logical cells remain N*sites
+  // on success and the actual processed prefix on failure, not bulk precharge.
   // All scratch is released on every return; inputs/counters remain immutable.
   bool verify(const graph&, const load_options&, const fitch_options&, error&,
               fitch_validation_metrics* = nullptr) const noexcept;

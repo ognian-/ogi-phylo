@@ -1,4 +1,5 @@
-"""Synthetic C44 checker regressions; native scientific oracle is tiny-test scope."""
+"""Synthetic C44/C45 checker regressions; native scientific oracle is tiny-test scope."""
+import csv
 import gzip
 import json
 from pathlib import Path
@@ -13,20 +14,20 @@ BINDING=dict(nodes=13299,edges=13298,leaves=9984,mutations=17054,alleles=17054,r
 CONFIG=dict(dataset="real10k",storage="chain",workers=4)
 
 
-def jobs(binding=BINDING):
+def jobs(binding=BINDING,comparison="emission"):
     result=[];n,e,l,s=(binding[k] for k in ("nodes","edges","leaves","active_sites"));entries=binding["leaf_genome_entries"]
-    for mode,strategy in enumerate(campaign.STRATEGIES):
-        passes=2-mode
+    for mode,strategy in enumerate(campaign.strategies(comparison)):
+        passes=2-mode if comparison=="emission" else 1;journal=comparison=="candidate-events" or mode==1
         for i in range(4):
-            j={k:0 for k in campaign.COLUMNS};j.update(strategy=strategy,id=i,status=2,nodes=n,edges=e,leaves=l,active_sites=s,
+            j={k:0 for k in campaign.columns(comparison)};j.update(strategy=strategy,id=i,status=2,nodes=n,edges=e,leaves=l,active_sites=s,
                 source_score=binding["endpoint_score"],source_ua_score=binding["endpoint_ua_score"],score=17051,ua_score=32,mutations=17051,alleles=17051,
                 dp_passes=passes,tiles=passes*((s+15)//16),node_site_cells=passes*n*s,edge_site_cells=passes*e*s,leaf_lookups=passes*l*s,
                 workspace_bytes=4000000+mode*500000,payload_copied_bytes=200,leaf_cells=passes*l*s,leaf_cursor_initializations=passes*l,
                 leaf_cursor_advances=passes*(entries+l),leaf_cursor_entries=passes*entries,leaf_cursor_record_bytes=304,
                 leaf_cursor_capacity=l,leaf_cursor_workspace_bytes=l*304,
-                journal_limit=1000000 if mode else 0,journal_capacity=min(binding["endpoint_score"],1000000) if mode else 0,
-                journal_record_bytes=16 if mode else 0,journal_workspace_bytes=16*min(binding["endpoint_score"],1000000) if mode else 0,
-                journal_entries=17051 if mode else 0,journal_scattered_records=17051 if mode else 0,
+                journal_limit=1000000 if journal else 0,journal_capacity=min(binding["endpoint_score"],1000000) if journal else 0,
+                journal_record_bytes=16 if journal else 0,journal_workspace_bytes=16*min(binding["endpoint_score"],1000000) if journal else 0,
+                journal_entries=17051 if journal else 0,journal_scattered_records=17051 if journal else 0,
                 validation_score=17051,validation_ua_score=32,validation_tiles=(s+15)//16,validation_node_site_cells=n*s,
                 validation_edge_site_cells=e*s,validation_workspace_bytes=8000000,validation_leaf_cells=l*s,
                 validation_leaf_cursor_initializations=l,validation_leaf_cursor_entries=entries,candidate_cells=n*s,
@@ -35,13 +36,15 @@ def jobs(binding=BINDING):
                 owned_peak_bytes=10000000+mode*1000000,scratch_peak_bytes=9000000,allocations=4+mode,tracked_copy_bytes=200+40*mode,
                 discovery_ns=100,count_ns=100,emit_ns=100,finalize_ns=100,reassignment_ns=1000,
                 validation_semantics_ns=100,validation_policy_ns=100,validation_ns=1000)
+            if comparison=="candidate-events":j["candidate_event_comparisons"]=j["output_genome_entries"] if mode else 0
             result.append({k:str(v) for k,v in j.items()})
     return result
 
 
-def packet(binding=BINDING):
-    rows=[{k:int(v) for k,v in r.items() if k!="strategy"} for r in jobs(binding)]
-    values={"schema":"ogi-phylo-fitch-journal-v1","storage":"chain"};values.update({k:"pass" for k in campaign.EXACT})
+def packet(binding=BINDING,comparison="emission"):
+    rows=[{k:int(v) for k,v in r.items() if k!="strategy"} for r in jobs(binding,comparison)]
+    values={"schema":campaign.native_schema(comparison),"storage":"chain"};values.update({k:"pass" for k in campaign.EXACT})
+    if comparison=="candidate-events":values["comparison"]=comparison
     ints=dict(workers=4,source_nodes=binding["nodes"],source_edges=binding["edges"],source_leaves=binding["leaves"],source_mutations=binding["mutations"],
         source_alleles=binding["alleles"],reference_bytes=binding["reference_bytes"],source_genome_entries=500000,
         source_leaf_genome_entries=binding["leaf_genome_entries"],aggregate_limit_bytes=2048*campaign.MIB,experiment_limit_sum_bytes=1344*campaign.MIB,
@@ -51,7 +54,7 @@ def packet(binding=BINDING):
         outputs_allocations=sum(j["allocations"] for j in rows),outputs_tracked_copy_bytes=sum(j["tracked_copy_bytes"] for j in rows),
         experiment_owned_live_bytes=2000+sum(j["owned_live_bytes"] for j in rows),
         experiment_owner_peak_upper_bound_bytes=16000+sum(j["owned_peak_bytes"] for j in rows),retained_output_virtual_bytes=0)
-    for mode,strategy in enumerate(campaign.STRATEGIES):
+    for mode,strategy in enumerate(campaign.strategies(comparison)):
         part=rows[mode*4:mode*4+4]
         ints.update({strategy+"_"+key:value for key,value in dict(workers_requested=4,workers_used=4,submitted=4,succeeded=4,failed=0,cancelled=0,
             peak_active_job_lifetimes=2,prepare_ns=100,batch_ns=5000,dispatch_ns=6000,control_bytes=4000,controller_current_bytes=0,
@@ -64,10 +67,10 @@ def packet(binding=BINDING):
         native_measurements=dict(process_wall_seconds="0.005",peak_rss_kib="100",user_seconds="0.003",system_seconds="0.001"))
 
 
-def audit(record=None,rows=None,binding=BINDING):
-    record=packet(binding) if record is None else record
-    campaign.check_packet(record,CONFIG,binding)
-    return campaign.audit_jobs(jobs(binding) if rows is None else rows,record["metrics"],binding)
+def audit(record=None,rows=None,binding=BINDING,comparison="emission"):
+    record=packet(binding,comparison) if record is None else record
+    campaign.check_packet(record,CONFIG,binding,comparison)
+    return campaign.audit_jobs(jobs(binding,comparison) if rows is None else rows,record["metrics"],binding,comparison)
 
 
 class SyntheticJournalCheckerTests(unittest.TestCase):
@@ -158,19 +161,88 @@ class SyntheticJournalCheckerTests(unittest.TestCase):
         for path in (campaign.ARCHIVE,campaign.ARCHIVE.parent,campaign.INPUT.parent):
             with self.assertRaises(ValueError):campaign.archived(path)
 
-    def test_original_first_failed_child_retained_before_validation_no_retry(self):
+    def test_candidate_events_explicit_small_recipe_and_old_schema_unchanged(self):
+        old=campaign.fixed_recipe();new=campaign.fixed_recipe("candidate-events")
+        self.assertNotIn("comparison",old);self.assertEqual(old["strategy_order"],["two_pass","journal"])
+        self.assertEqual(new["comparison"],"candidate-events");self.assertEqual(new["strategy_order"],["stream","stream_events"])
+        self.assertEqual((new["access"],new["emission"]),(["stream","stream_events"],"transition_journal"))
+        self.assertEqual((new["children"],new["jobs_per_child"],new["job_rows"],new["artifacts_per_child"]),(4,8,8,1))
+        self.assertEqual((len(campaign.columns()),len(campaign.columns("candidate-events"))),(61,62))
+        self.assertEqual(campaign.columns("candidate-events"),campaign.COLUMNS+("candidate_event_comparisons",))
+        self.assertEqual(campaign.native_schema(),"ogi-phylo-fitch-journal-v1")
+        self.assertNotEqual(campaign.native_schema("candidate-events"),campaign.native_schema())
+        for helper in (campaign.strategies,campaign.columns,campaign.native_schema,campaign.fixed_recipe):
+            with self.assertRaises(ValueError):helper("unknown")
+
+    def test_candidate_events_sparse_comparisons_not_dp_or_cursor_elimination(self):
+        comparison="candidate-events";self.assertEqual(len(audit(comparison=comparison)),4);rows=jobs(comparison=comparison)
+        for key in ("dp_passes","tiles","node_site_cells","edge_site_cells","leaf_lookups","leaf_cells","leaf_cursor_initializations",
+                "leaf_cursor_advances","leaf_cursor_entries","journal_capacity","journal_entries","candidate_cells",
+                "candidate_cursor_initializations","candidate_cursor_entries","candidate_cursor_workspace_bytes"):
+            self.assertEqual(rows[0][key],rows[4][key])
+        self.assertEqual((rows[0]["candidate_event_comparisons"],rows[4]["candidate_event_comparisons"]),("0",rows[4]["output_genome_entries"]))
+        self.assertGreater(int(rows[4]["candidate_cells"]),int(rows[4]["candidate_event_comparisons"]))
+        self.assertNotEqual(rows[0]["owned_peak_bytes"],rows[4]["owned_peak_bytes"]) # No resource equality or win gate.
+
+    def test_candidate_events_actual_counter_excludes_eof_and_old_zero_unused(self):
+        comparison="candidate-events"
+        for index,value in ((0,"1"),(4,"0"),(4,"-1"),(4,"NaN"),(4,str(1<<64))):
+            rows=jobs(comparison=comparison);rows[index]["candidate_event_comparisons"]=value
+            with self.subTest(index=index,value=value),self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+        rows=jobs(comparison=comparison);rows[4]["candidate_event_comparisons"]=str(int(rows[4]["output_genome_entries"])+BINDING["nodes"])
+        with self.assertRaises(ValueError):audit(rows=rows,comparison=comparison) # EOF guards are not event comparisons.
+        for key in ("dp_passes","node_site_cells","candidate_cells","candidate_cursor_entries","journal_entries","validation_score"):
+            rows=jobs(comparison=comparison);rows[0][key]=str(int(rows[0][key])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+
+    def test_candidate_events_wrong_mode_schema_rows_and_missing_metadata_rejected(self):
+        comparison="candidate-events"
+        with self.assertRaises(ValueError):audit(packet(comparison=comparison))
+        with self.assertRaises(ValueError):audit(packet(),comparison=comparison)
+        for key,value in (("schema",campaign.native_schema()),("comparison","emission"),("comparison","stream-events")):
+            record=packet(comparison=comparison);record["metrics"][key]=value
+            with self.subTest(key=key,value=value),self.assertRaises(ValueError):audit(record,comparison=comparison)
+        record=packet(comparison=comparison);del record["metrics"]["comparison"]
+        with self.assertRaises(ValueError):audit(record,comparison=comparison)
+        for rows in (jobs(),jobs(comparison=comparison)[::-1]):
+            with self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+        rows=jobs(comparison=comparison);del rows[4]["candidate_event_comparisons"]
+        with self.assertRaises(ValueError):audit(rows=rows,comparison=comparison)
+
+    def test_candidate_events_exact_column_order_and_native_resource_sums(self):
+        comparison="candidate-events"
         with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"jobs.tsv"
+            for mode in campaign.COMPARISONS:
+                with path.open("w",newline="") as stream:
+                    writer=csv.DictWriter(stream,fieldnames=campaign.columns(mode),delimiter="\t");writer.writeheader();writer.writerows(jobs(comparison=mode))
+                self.assertEqual(campaign.read_jobs(path,mode),jobs(comparison=mode))
+                with self.assertRaises(ValueError):campaign.read_jobs(path,"candidate-events" if mode=="emission" else "emission")
+        for key in ("stream_native_owned_live_bytes","stream_events_native_owned_peak_upper_bound_bytes","stream_native_allocations",
+                "stream_events_native_tracked_copy_bytes","stream_events_native_reserved_bytes","experiment_owner_peak_upper_bound_bytes"):
+            record=packet(comparison=comparison);record["metrics"][key]=str(int(record["metrics"][key])+1)
+            with self.subTest(key=key),self.assertRaises(ValueError):audit(record,comparison=comparison)
+
+    def test_original_first_failed_child_retained_before_validation_no_retry(self):
+      for comparison in campaign.COMPARISONS:
+        with self.subTest(comparison=comparison),tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);output=root/"epoch.tsv";directory=root/"evidence";workload,runner,source=root/"workload",root/"runner",root/"source.pb"
             for path in (workload,runner,source):path.write_bytes(b"synthetic")
-            failed=packet();failed["returncode"]=7;failed["stderr"]="original synthetic failure"
+            failed=packet(comparison=comparison);failed["returncode"]=7;failed["stderr"]="original synthetic failure"
             argv=["checker","--workload",str(workload),"--runner",str(runner),"--input",str(source),"--output",str(output),"--evidence-directory",str(directory)]
+            if comparison!="emission":argv += ["--comparison",comparison]
             with patch.object(sys,"argv",argv),patch.object(campaign,"archived",side_effect=lambda p:Path(p).resolve()),\
                     patch.object(campaign,"build_identity",return_value={}),patch.object(campaign,"source_identity",return_value=dict(commit="synthetic",source_sha256={})),\
                     patch.object(campaign,"input_binding",return_value=BINDING|{"source":campaign.identity(source)}),patch.object(campaign,"run_command",return_value=failed) as run:
                 self.assertEqual(campaign.main(),1);self.assertEqual(run.call_count,1)
+                command=run.call_args.args[0]
+                self.assertEqual("--comparison" in command,comparison!="emission")
+                if comparison!="emission":self.assertEqual(command[-2:],["--comparison",comparison])
             with gzip.open(str(output)+".runs.jsonl.gz","rt") as stream:raw=[json.loads(line) for line in stream]
             self.assertEqual((len(raw),raw[0]["returncode"],raw[0]["stderr"]),(1,7,"original synthetic failure"))
             manifest=json.loads(Path(str(output)+".manifest.json").read_text());self.assertEqual((manifest["status"],manifest["raw_records"]),("failed",1))
+            self.assertEqual(manifest.get("comparison","emission"),comparison)
+            self.assertEqual(manifest["schema"],campaign.SCHEMA if comparison=="emission" else "ogi-phylo-fitch-candidate-events-measurement-v1")
             self.assertTrue(Path(str(output)+".failure.json").exists());self.assertFalse(output.exists())
 
 

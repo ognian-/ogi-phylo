@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Campaign44: four paired native stream-Fitch observations, one compact TSV each."""
+"""Four paired native Fitch observations: emission (default) or candidate events."""
 import argparse
 import csv
 from datetime import datetime, timezone
@@ -24,15 +24,33 @@ CONFIGURATIONS=[dict(dataset="real10k",storage=s,workers=w) for s in ("chain","c
 STRATEGIES=("two_pass","journal")
 COLUMNS=("strategy","id","status","nodes","edges","leaves","active_sites","source_score","source_ua_score","score","ua_score","mutations","alleles","dp_passes","tiles","node_site_cells","edge_site_cells","leaf_lookups","workspace_bytes","payload_copied_bytes","leaf_cells","leaf_cursor_initializations","leaf_cursor_advances","leaf_cursor_entries","leaf_cursor_record_bytes","leaf_cursor_capacity","leaf_cursor_workspace_bytes","journal_limit","journal_capacity","journal_record_bytes","journal_workspace_bytes","journal_entries","journal_scattered_records","validation_score","validation_ua_score","validation_tiles","validation_node_site_cells","validation_edge_site_cells","validation_workspace_bytes","validation_leaf_cells","validation_leaf_cursor_initializations","validation_leaf_cursor_entries","candidate_cells","candidate_cursor_initializations","candidate_cursor_entries","candidate_cursor_workspace_bytes","projection_point_lookups","output_genome_entries","owned_live_bytes","owned_peak_bytes","scratch_peak_bytes","allocations","tracked_copy_bytes","discovery_ns","count_ns","emit_ns","finalize_ns","reassignment_ns","validation_semantics_ns","validation_policy_ns","validation_ns")
 EXACT=("exact_pair_records_genomes","source_immutable","native_exact_verification","eight_independent_outputs","zero_owned_after_cleanup")
+COMPARISONS=("emission","candidate-events")
 
 
-def fixed_recipe():
-    return dict(children=4,source_imports=1,proof_imports=1,tree_fitch_owners=1,strategy_order=list(STRATEGIES),
+def strategies(comparison="emission"):
+    if comparison not in COMPARISONS:raise ValueError("unknown explicit comparison mode")
+    return STRATEGIES if comparison=="emission" else ("stream","stream_events")
+
+
+def columns(comparison="emission"):
+    strategies(comparison)
+    return COLUMNS if comparison=="emission" else COLUMNS+("candidate_event_comparisons",)
+
+
+def native_schema(comparison="emission"):
+    strategies(comparison)
+    return "ogi-phylo-fitch-journal-v1" if comparison=="emission" else "ogi-phylo-fitch-candidate-events-v1"
+
+
+def fixed_recipe(comparison="emission"):
+    result=dict(children=4,source_imports=1,proof_imports=1,tree_fitch_owners=1,strategy_order=list(strategies(comparison)),
         access="stream",jobs_per_strategy=4,jobs_per_child=8,fresh_batch_controllers=2,artifacts_per_child=1,job_rows=8,
         max_journal_entries=1000000,tile_sites=16,max_active_sites=1000000,max_node_site_work=1000000000,
         source_bytes=128*MIB,proof_bytes=128*MIB,each_output_bytes=128*MIB,each_controller_bytes=32*MIB,
         experiment_limit_sum_bytes=1344*MIB,aggregate_limit_bytes=2048*MIB,timeout_seconds=300,address_space_bytes=256<<30,
         new_pb_exports=0,new_state_exports=0,warmups=0,preparation_children=0,SPR=0,sampling=0,serial_point_controls=0)
+    if comparison=="candidate-events":result.update(comparison=comparison,access=["stream","stream_events"],emission="transition_journal")
+    return result
 
 
 def input_binding(path):
@@ -63,10 +81,10 @@ def archived(path):
     return path
 
 
-def read_jobs(path):
+def read_jobs(path,comparison="emission"):
     with Path(path).open(newline="") as stream:
         reader=csv.DictReader(stream,delimiter="\t")
-        if reader.fieldnames!=list(COLUMNS):raise ValueError("job transcript columns/order differ")
+        if reader.fieldnames!=list(columns(comparison)):raise ValueError("job transcript columns/order differ")
         return list(reader)
 
 
@@ -76,16 +94,17 @@ def science(j):
         "validation_node_site_cells","validation_edge_site_cells","output_genome_entries")}
 
 
-def audit_jobs(rows,values,binding):
-    if len(rows)!=8 or [(r.get("strategy"),r.get("id")) for r in rows]!=[(s,str(i)) for s in STRATEGIES for i in range(4)]:
+def audit_jobs(rows,values,binding,comparison="emission"):
+    labels=strategies(comparison);fields=columns(comparison)
+    if len(rows)!=8 or [(r.get("strategy"),r.get("id")) for r in rows]!=[(s,str(i)) for s in labels for i in range(4)]:
         raise ValueError("fixed strategy/job order, count or identity differs")
     jobs=[]
     for row in rows:
-        if set(row)!=set(COLUMNS):raise ValueError("actual job columns differ")
+        if set(row)!=set(fields):raise ValueError("actual job columns differ")
         j={"strategy":row["strategy"]}
-        j.update({k:required(row,k) for k in COLUMNS[1:]});jobs.append(j)
+        j.update({k:required(row,k) for k in fields[1:]});jobs.append(j)
     for index,j in enumerate(jobs):
-        passes=2 if index<4 else 1
+        passes=2 if comparison=="emission" and index<4 else 1
         n,e,l,s=(binding[k] for k in ("nodes","edges","leaves","active_sites"));tiles=(s+15)//16;entries=binding["leaf_genome_entries"]
         expected=dict(status=2,nodes=n,edges=e,leaves=l,active_sites=s,source_score=binding["endpoint_score"],
             source_ua_score=binding["endpoint_ua_score"],dp_passes=passes,tiles=passes*tiles,node_site_cells=passes*n*s,
@@ -97,9 +116,11 @@ def audit_jobs(rows,values,binding):
             candidate_cells=n*s,candidate_cursor_initializations=n,candidate_cursor_entries=j["output_genome_entries"])
         if any(j[k]!=v for k,v in expected.items()):
             raise ValueError("actual one/two-pass/verification/cursor work or score differs")
+        if comparison=="candidate-events" and j["candidate_event_comparisons"]!=(j["output_genome_entries"] if index>=4 else 0):
+            raise ValueError("expected nonreference event comparisons differ; zero in old mode means unused, EOF guards excluded")
         if not 0<=j["ua_score"]<=j["score"]<=j["source_score"] or j["mutations"]!=j["score"] or j["alleles"]!=j["score"] or j["output_genome_entries"]<entries:
             raise ValueError("verified optimum/UA/canonical mutation/genome record differs")
-        if index<4:
+        if comparison=="emission" and index<4:
             if any(j[k] for k in ("journal_limit","journal_capacity","journal_record_bytes","journal_workspace_bytes","journal_entries","journal_scattered_records")):
                 raise ValueError("default two-pass allocates/uses a journal")
         elif j["journal_limit"]!=1000000 or j["journal_capacity"]!=min(j["source_score"],j["journal_limit"]) or j["journal_record_bytes"]<1 or j["journal_workspace_bytes"]!=j["journal_capacity"]*j["journal_record_bytes"] or j["journal_entries"]!=j["score"] or j["journal_scattered_records"]!=j["mutations"]:
@@ -121,7 +142,7 @@ def audit_jobs(rows,values,binding):
     for key,column in (("outputs_current_bytes","owned_live_bytes"),("outputs_peak_sum_bytes","owned_peak_bytes"),
             ("outputs_allocations","allocations"),("outputs_tracked_copy_bytes","tracked_copy_bytes")):
         required(values,key,sum(j[column] for j in jobs))
-    for mode,strategy in enumerate(STRATEGIES):
+    for mode,strategy in enumerate(labels):
         part=jobs[mode*4:mode*4+4]
         required(values,strategy+"_native_owned_live_bytes",required(values,"source_current_bytes")+sum(j["owned_live_bytes"] for j in part))
         required(values,strategy+"_native_owned_peak_upper_bound_bytes",required(values,"source_peak_bytes")+required(values,strategy+"_controller_peak_bytes")+sum(j["owned_peak_bytes"] for j in part))
@@ -129,14 +150,15 @@ def audit_jobs(rows,values,binding):
         required(values,strategy+"_native_tracked_copy_bytes",required(values,"source_tracked_copy_bytes")+required(values,strategy+"_controller_tracked_copy_bytes")+sum(j["tracked_copy_bytes"] for j in part))
         required(values,strategy+"_native_reserved_bytes",required(values,"source_current_bytes")+512*MIB+required(values,strategy+"_control_bytes"))
     required(values,"experiment_owned_live_bytes",required(values,"source_current_bytes")+required(values,"proof_current_bytes")+sum(j["owned_live_bytes"] for j in jobs))
-    required(values,"experiment_owner_peak_upper_bound_bytes",required(values,"source_peak_bytes")+required(values,"proof_peak_bytes")+sum(j["owned_peak_bytes"] for j in jobs)+sum(required(values,s+"_controller_peak_bytes") for s in STRATEGIES))
+    required(values,"experiment_owner_peak_upper_bound_bytes",required(values,"source_peak_bytes")+required(values,"proof_peak_bytes")+sum(j["owned_peak_bytes"] for j in jobs)+sum(required(values,s+"_controller_peak_bytes") for s in labels))
     return [{k:v for k,v in science(j).items() if k!="id"} for j in jobs[:4]]
 
 
-def check_packet(packet,config,binding):
+def check_packet(packet,config,binding,comparison="emission"):
     if packet["returncode"] or packet["timed_out"]:raise RuntimeError("original paired child failed: "+packet["stderr"])
     values=packet["metrics"]
-    if values.get("schema")!="ogi-phylo-fitch-journal-v1" or values.get("storage")!=config["storage"] or any(values.get(k)!="pass" for k in EXACT):
+    labels=strategies(comparison)
+    if values.get("schema")!=native_schema(comparison) or values.get("comparison","emission")!=comparison or values.get("storage")!=config["storage"] or any(values.get(k)!="pass" for k in EXACT):
         raise ValueError("native paired schema/storage/exact live proofs incomplete")
     for k in ("process_wall_seconds","peak_rss_kib","user_seconds","system_seconds"):
         v=float(packet["native_measurements"].get(k,"nan"))
@@ -149,7 +171,7 @@ def check_packet(packet,config,binding):
         current,peak=required(values,name+"_current_bytes"),required(values,name+"_peak_bytes")
         if not 0<current<=peak<=128*MIB or required(values,name+"_allocations")<1:raise ValueError("actual source/proof charges differ")
         required(values,name+"_tracked_copy_bytes")
-    for strategy in STRATEGIES:
+    for strategy in labels:
         for key,n in dict(workers_requested=config["workers"],workers_used=config["workers"],submitted=4,succeeded=4,failed=0,cancelled=0,controller_current_bytes=0).items():required(values,strategy+"_"+key,n)
         if not 1<=required(values,strategy+"_peak_active_job_lifetimes")<=config["workers"]:raise ValueError("actual native job-lifetime overlap differs")
         if not 0<required(values,strategy+"_controller_peak_bytes")<=32*MIB or required(values,strategy+"_controller_allocations")<1:raise ValueError("fresh controller charge/cleanup differs")
@@ -158,7 +180,7 @@ def check_packet(packet,config,binding):
         if not 0<required(values,strategy+"_native_reserved_bytes")<=2048*MIB or required(values,strategy+"_control_bytes")<1:raise ValueError("native phase source-current/private-LIMIT/runtime admission differs")
     if required(values,"experiment_owner_peak_upper_bound_bytes")>1344*MIB:raise ValueError("whole experiment explicit owner limits exceeded")
     required(values,"retained_output_virtual_bytes")
-    elapsed=phase(values,"input")+phase(values,"proof_transcript")+phase(values,"cleanup")+sum(required(values,s+"_dispatch_ns")/1e9 for s in STRATEGIES)
+    elapsed=phase(values,"input")+phase(values,"proof_transcript")+phase(values,"cleanup")+sum(required(values,s+"_dispatch_ns")/1e9 for s in labels)
     if elapsed>phase(values,"paired_total")+1e-6 or phase(values,"paired_total")>float(packet["native_measurements"]["process_wall_seconds"])+1e-6:
         raise ValueError("disjoint source/dispatch/proof/cleanup attribution exceeds paired wall")
 
@@ -168,6 +190,7 @@ def main():
     for key in ("workload","runner","output","evidence-directory"):
         parser.add_argument("--"+key,type=Path,required=True)
     parser.add_argument("--input",type=Path,default=INPUT)
+    parser.add_argument("--comparison",choices=COMPARISONS,default="emission")
     parser.add_argument("--source",type=Path,default=Path(__file__).resolve().parents[1])
     parser.add_argument("--libogi-source",type=Path,default=Path("/home/ogi-agent/github/libogi"))
     parser.add_argument("--ckit-source",type=Path,default=Path("/home/ogi-agent/github/ckit"))
@@ -179,7 +202,7 @@ def main():
             raise ValueError("epoch exists; retain original attempts and choose fresh paths")
         if directory == output or output.is_relative_to(directory) or directory.is_relative_to(output):
             raise ValueError("distinct output and evidence-directory paths required")
-        recipe = fixed_recipe(); source = args.source.resolve()
+        comparison=args.comparison;labels=strategies(comparison);recipe = fixed_recipe(comparison); source = args.source.resolve()
         programs = {"workload":args.workload.resolve(),"runner":args.runner.resolve()}
         repositories = {"ogi_phylo":source,"libogi":args.libogi_source.resolve(),"ckit":args.ckit_source.resolve()}
         executables = {key:identity(path)|{"build":build_identity(path)} for key,path in programs.items()}
@@ -193,6 +216,10 @@ def main():
             "measurement_policy":"assignment/verification per-job, native preparation/joined batch/dispatch and paired wall/RSS separate. Native phase budgets count source once plus only its four outputs/controller, excluding proof and held other-phase outputs; experiment owner-peak sum includes all budgets but is not simultaneous RSS. Job-lifetime overlap is observed, not CPU/intratree concurrency. Sequential two-pass then journal order is one observation, no statistics/timing/allocator gate",
             "scope_limits":"one no-choice canonical source repeated4, not topology enrichment; exact science versus existing two-pass control, no independently retained output decode. Actual endpoint source_score INCLUDING UA witnesses journal capacity, not mutation/allele record count. Journal generation cap does not weaken exact verification. No SPR/sampling/point controls/history/PB/state/warmups",
             "failure_policy":"original raw child retained/flushed before validation, stop and preserve original failure/partial TSVs, never overwrite/retry/redraw; explicitly fresh paths for authorized later attempts"}
+        if comparison=="candidate-events":manifest.update(schema="ogi-phylo-fitch-candidate-events-measurement-v1",comparison=comparison,
+            proof_policy="one direct canonical source plus separate full-source reference; one actual-UA tree_fitch owner; four journal/stream then four journal/stream_events jobs with fresh controllers; every output exact-native-verified and full live graph/payload/weight/ordered-genome compared by pair and to control0; source science/budget/genome history preserved; all charged owners cleaned. Large controls share kernels; independent dense/canonical oracle is tiny-test scope",
+            measurement_policy="assignment/verification per-job, native preparation/joined batch/dispatch and paired wall/RSS separate. Both policies retain identical one-pass generation, logical DP cells and cursor work; candidate event comparisons count expected nonreference checks, exclude EOF guards; old stream zero is UNUSED, not no verification. Native phase budgets omit proof/held other-phase outputs; experiment owner-peak sum is not simultaneous RSS. Overlap is job lifetime, not CPU/intratree concurrency. Sequential policy order is one observation, no statistics/timing/allocator gate",
+            scope_limits="one no-choice canonical source repeated4, not topology enrichment; science versus stream exact verifier and full live outputs, no independently retained output decode. Both modes use witness-bounded transition journal and full DP. Only candidate checks become sparse, not DP/genome-trie work or overall speed. No SPR/sampling/point controls/history/PB/state/warmups")
         with manifest_path.open("x") as stream:
             stream.write(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
         owned = True; raw = gzip.open(raw_path,"xt",encoding="utf-8")
@@ -216,21 +243,22 @@ def main():
             prefix = directory/f"real10k-{config['storage']}-workers-{config['workers']}"
             command = [str(programs["workload"]),"--input",binding["source"]["path"],"--storage",config["storage"],
                 "--workers",str(config["workers"]),"--export-prefix",str(prefix)]
+            if comparison!="emission":command += ["--comparison",comparison]
             packet = run_command(command,programs["runner"],recipe["timeout_seconds"],recipe["address_space_bytes"])
             manifest["raw_records"] += 1
             raw.write(json.dumps({"raw_sequence":manifest["raw_records"],"configuration":config,**packet},sort_keys=True)+"\n"); raw.flush(); save()
-            check_packet(packet,config,binding)
-            artifact=identity(Path(str(prefix)+".jobs.tsv"));science_rows=audit_jobs(read_jobs(artifact["path"]),packet["metrics"],binding)
+            check_packet(packet,config,binding,comparison)
+            artifact=identity(Path(str(prefix)+".jobs.tsv"));science_rows=audit_jobs(read_jobs(artifact["path"],comparison),packet["metrics"],binding,comparison)
             if reference is not None and science_rows != reference:
                 raise ValueError("actual reported scientific records/work differ across backings/worker counts")
             reference = science_rows
             manifest["observations"].append({"configuration":config,"raw_sequence":manifest["raw_records"],"science":science_rows,"artifact":artifact})
             rows.append(config|packet["metrics"]|packet["native_measurements"]); save()
-            print(f"verified {config['storage']}-P{config['workers']}: two_pass={int(packet['metrics']['two_pass_batch_ns'])/1e9:.6f}s journal={int(packet['metrics']['journal_batch_ns'])/1e9:.6f}s",flush=True)
+            times=" ".join(f"{s}={int(packet['metrics'][s+'_batch_ns'])/1e9:.6f}s" for s in labels)
+            print(f"verified {config['storage']}-P{config['workers']}: {times}",flush=True)
             recheck()
         raw.close(); raw = None
-        fields=("dataset","storage","workers","two_pass_batch_ns","journal_batch_ns","two_pass_dispatch_ns","journal_dispatch_ns",
-            "two_pass_peak_active_job_lifetimes","journal_peak_active_job_lifetimes","two_pass_controller_peak_bytes","journal_controller_peak_bytes",
+        fields=("dataset","storage","workers")+tuple(s+"_"+suffix for suffix in ("batch_ns","dispatch_ns","peak_active_job_lifetimes","controller_peak_bytes") for s in labels)+(
             "input_seconds","proof_transcript_seconds","cleanup_seconds","paired_total_seconds","process_wall_seconds","peak_rss_kib",
             "experiment_limit_sum_bytes","aggregate_limit_bytes","experiment_owned_live_bytes","experiment_owner_peak_upper_bound_bytes",
             "outputs_current_bytes","outputs_peak_sum_bytes","outputs_allocations","outputs_tracked_copy_bytes","retained_output_virtual_bytes")
@@ -247,7 +275,7 @@ def main():
             manifest.update(status="failed",failure=str(failure),failed_utc=datetime.now(timezone.utc).isoformat())
             manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
             failure_path.write_text(json.dumps({"error":str(failure),"traceback":traceback.format_exc()},indent=2)+"\n")
-        print(f"Campaign44 failed: {failure}",file=sys.stderr); return 1
+        print(f"{'Campaign45' if args.comparison=='candidate-events' else 'Campaign44'} failed: {failure}",file=sys.stderr); return 1
 
 
 if __name__ == "__main__":

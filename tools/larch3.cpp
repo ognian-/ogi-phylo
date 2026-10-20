@@ -34,7 +34,7 @@ void usage(FILE* out) {
     "  --tile-sites N       Fitch site tile (default 16)\n"
     "  --max-active-sites N Fitch active-site bound\n"
     "  --max-node-site-work N Fitch work bound\n"
-    "  --fitch-genome-access point|stream  assigned-tree projection/verification (default point)\n"
+    "  --fitch-genome-access point|stream|stream-events  assigned-tree projection/verification (default point)\n"
     "  --fitch-emission two-pass|journal  assigned-tree emission (default two-pass)\n"
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
@@ -87,6 +87,7 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key, "--fitch-genome-access")) {
       if (!strcmp(value, "point")) options.genome_access = fitch_genome_access::point;
       else if (!strcmp(value, "stream")) options.genome_access = fitch_genome_access::stream;
+      else if (!strcmp(value, "stream-events")) options.genome_access = fitch_genome_access::stream_events;
       else { usage(stderr); return 2; }
     } else if (!strcmp(key, "--fitch-emission")) {
       if (!strcmp(value, "two-pass")) options.emission = fitch_emission::two_pass;

@@ -18,7 +18,8 @@ bool add(uint64_t& value, uint64_t increment) noexcept {
   return checked_add(value, increment, value);
 }
 bool valid_genome_access(fitch_genome_access access) noexcept {
-  return access == fitch_genome_access::point || access == fitch_genome_access::stream;
+  return access == fitch_genome_access::point || access == fitch_genome_access::stream ||
+         access == fitch_genome_access::stream_events;
 }
 bool valid_emission(fitch_emission emission) noexcept {
   return emission == fitch_emission::two_pass || emission == fitch_emission::transition_journal;

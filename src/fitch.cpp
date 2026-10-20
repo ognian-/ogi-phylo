@@ -60,7 +60,8 @@ bool options_valid(const load_options& options, const fitch_options& algorithm,
                    const graph& source, error& err) noexcept {
   if (!options.memory || !options.workers || options.workers > 256 || !algorithm.tile_sites)
     return fail(err, errc::resource_limit, 0, "Fitch needs a private budget, workers and positive tile width");
-  if (algorithm.genome_access != fitch_genome_access::point && algorithm.genome_access != fitch_genome_access::stream)
+  if (algorithm.genome_access != fitch_genome_access::point && algorithm.genome_access != fitch_genome_access::stream &&
+      algorithm.genome_access != fitch_genome_access::stream_events)
     return fail(err, errc::invalid_graph, 0, "Fitch genome projection policy is invalid");
   if (algorithm.emission != fitch_emission::two_pass && algorithm.emission != fitch_emission::transition_journal)
     return fail(err, errc::invalid_graph, 0, "Fitch emission policy is invalid");
@@ -212,7 +213,7 @@ struct workspace {
     const auto prepared = cells.resize(size_t(cell_count), err) && support.resize(size_t(support_count), err) &&
       references.resize(size_t(width), err) && edge_counts.resize(size_t(source.edges.size()), err);
     if (!observe(err) || !prepared) return false;
-    if (access != fitch_genome_access::stream || sites.empty()) return true;
+    if (access == fitch_genome_access::point || sites.empty()) return true;
     if (leaves > __SIZE_MAX__ || source.nodes.size() > __SIZE_MAX__)
       return fail(err, errc::overflow, 0, "Fitch projection cursor count overflow");
     leaf_projection.cursor_record_bytes = sizeof(projection_cursor);
@@ -231,7 +232,7 @@ struct workspace {
   }
 
   bool start_leaves(const graph& source, fitch_projection_metrics& observed, error& err) noexcept {
-    if (access != fitch_genome_access::stream || sites.empty()) return true;
+    if (access == fitch_genome_access::point || sites.empty()) return true;
     size_t leaf{};
     for (uint64_t id = 0; id < source.nodes.size(); ++id)
       if (id != source.root && source.nodes[id].kind == node_kind::leaf) {
@@ -258,7 +259,7 @@ struct workspace {
   }
 
   bool start_candidates(const graph& candidate, fitch_projection_metrics& observed, error& err) noexcept {
-    if (access != fitch_genome_access::stream || sites.empty()) return true;
+    if (access == fitch_genome_access::point || sites.empty()) return true;
     for (uint64_t id = 0; id < candidate.nodes.size(); ++id)
       if (!start_cursor(candidate_cursors[size_t(id)], candidate, id, observed, err)) return false;
     return true;
@@ -305,6 +306,9 @@ struct kernel_observations {
   uint64_t* leaf_lookups;
   genome_work& genome;
   fitch_projection_metrics& leaf_projection;
+  // Only events verification requests this hook. Account actual selected
+  // cells individually, but call visit_node only for nonreference states.
+  uint64_t* sparse_candidate_cells{};
 };
 
 // A complete DP pass includes bottom-up optimum masks and top-down concrete
@@ -322,14 +326,14 @@ bool run_pass(const graph& source, bool fixed_boundary, workspace& scratch, kern
     if (!increase(observed.tiles, 1, err)) return false;
     for (uint64_t site = 0; site < width; ++site)
       scratch.references[size_t(site)] = uint8_t(reference_base(source, scratch.sites[size_t(begin + site)]));
-    if (scratch.access == fitch_genome_access::stream &&
+    if (scratch.access != fitch_genome_access::point &&
         !scratch.project_leaves(source, begin, width, observed.leaf_projection, err)) return false;
     for (uint64_t ti = source.nodes.size(); ti-- > 0;) {
       const auto id = source.topological[ti]; const auto& n = source.nodes[id];
       auto* masks = scratch.cells.data() + size_t(id * scratch.width);
       if (!increase(observed.node_site_cells, width, err)) return false;
       if (id != source.root && n.kind == node_kind::leaf) {
-        if (scratch.access == fitch_genome_access::stream) {
+        if (scratch.access != fitch_genome_access::point) {
           if (observed.leaf_lookups && !increase(*observed.leaf_lookups, width, err)) return false;
           continue;
         }
@@ -395,7 +399,9 @@ bool run_pass(const graph& source, bool fixed_boundary, workspace& scratch, kern
         if (base > 3) return fail(err, errc::invalid_graph, id, "empty Fitch optimum mask");
         masks[size_t(site)] = base;
         const auto position = scratch.sites[size_t(begin + site)];
-        if (!visit_node(id, position, int32_t(base))) return false;
+        if (observed.sparse_candidate_cells && !increase(*observed.sparse_candidate_cells, 1, err)) return false;
+        if ((!observed.sparse_candidate_cells || base != scratch.references[size_t(site)]) &&
+            !visit_node(id, position, int32_t(base))) return false;
         if (id != source.root && base != parent_base) {
           if (!increase(score, 1, err) ||
               (parent == source.root && !increase(ua_score, 1, err)) ||
@@ -666,7 +672,16 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
   }
   auto check_node = [&](uint64_t id, int32_t position, int32_t expected) {
     bool present{}; int32_t actual{};
-    if (algorithm.genome_access == fitch_genome_access::stream) {
+    if (algorithm.genome_access == fitch_genome_access::stream_events) {
+      auto& cursor = scratch.candidate_cursors[size_t(id)];
+      if (!increase(metrics.candidate_projection.event_comparisons, 1, err)) return false;
+      // Full semantics above proves canonical sparse genomes, so reference
+      // values cannot be hidden entries. Never skip unmatched earlier entries:
+      // this is equality of complete ordered NONREFERENCE event sequences.
+      if (!cursor.ready || cursor.lookahead.position != position || cursor.lookahead.base != expected)
+        return fail(err, errc::invalid_graph, id, "Fitch output nonreference event differs from optimum assignment");
+      return advance(cursor, candidate.genome_storage, metrics.candidate_projection, err);
+    } else if (algorithm.genome_access == fitch_genome_access::stream) {
       if (!project_cursor(scratch.candidate_cursors[size_t(id)], candidate.genome_storage, position,
                           reference_base(source, position), actual, metrics.candidate_projection, err)) return false;
     } else {
@@ -692,7 +707,16 @@ bool tree_fitch::verify(const graph& candidate, const load_options& requested, c
   if (!scratch.start_candidates(candidate, metrics.candidate_projection, err)) return false;
   kernel_observations observed{metrics.tiles, metrics.node_site_cells, metrics.edge_site_cells,
                                nullptr, metrics.genome, metrics.leaf_projection};
+  if (algorithm.genome_access == fitch_genome_access::stream_events)
+    observed.sparse_candidate_cells = &metrics.candidate_projection.cells;
   if (!run_pass(source, fixed_boundary_, scratch, observed, metrics.score, metrics.ua_score, check_node, check_change, err)) return false;
+  if (algorithm.genome_access == fitch_genome_access::stream_events) {
+    // Includes UA and nodes with ZERO expected events. Zero-site queries have
+    // no cursors; full semantics/canonical/extra-site checks still ran above.
+    for (const auto& cursor : scratch.candidate_cursors)
+      if (cursor.ready)
+        return fail(err, errc::invalid_graph, cursor.node, "Fitch output has unmatched nonreference assignment events");
+  }
   for (uint64_t i = 0; i < candidate.edges.size(); ++i)
     if (scratch.edge_counts[size_t(i)] != candidate.edges[i].mutation_count)
       return fail(err, errc::invalid_graph, i, "Fitch output has extra endpoint mutations");
