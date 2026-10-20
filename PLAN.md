@@ -1,6 +1,119 @@
 # ogi-phylo / larch3 development plan
 
-## Current campaign: coordinated Campaign41
+## Current campaign: coordinated Campaign42
+
+Status (2026-10-20): planned; concrete design review passes, implementation
+awaits reviewed plan commits. Start clean at `086b60e`, ckit `63ed4fb`,
+ckit-c `1485716`, libogi `f0d0d5d`. Shared
+[Campaign10](../ckit/PLAN.md#tenth-coordinated-campaign-owned-multi-input-spr-and-one-argument-macros)
+owns completion. Review/commit scope BEFORE source edits.
+
+### Campaign42: owned multi-input retained-SPR
+
+```text
+spr(out,2718,12,1,tree0,tree1,tree2,tree3);
+```
+
+- [ ] Checked spr_trees(prefix,sources,count,seed,start,trials,outputs[4],report,
+      error):1..4 checked sampled_tree/fitch_tree handles (repeats allowed),
+     1..8 valid trials/trajectory, IDsSTART+i checked throughMAX, prefix1..61
+      generates freshPREFIX_0..3 with no prefix owner. Copy requests/names first,
+      validate every slot/generation/kind/options/cap before effects. Loaded or
+      merged graphs must sample first. Local max_search_nodes/leaves bound
+      ORIGINAL whole input; global graph/result/work caps still apply.
+- [ ] Native working_tree.initialize under independent private budgets proves
+      actual single-UA tree/unique nonempty explicit names/no unary internals/
+      finite weights/semantic eligibility with frozen ACTUAL source-UA. No
+      hidden atlas or borrowed sampled-view adapter. Plan appended slots for ALL
+      trials, including rejected rollback tombstones; nonbinary nonsuppression
+      can increase live node/edge counts. Sources outlive all private owners.
+- [ ] Full checked aggregate reservation = complete workspace + ONE transient
+      controller LIMIT + count*(working LIMIT+output LIMIT), main once/exactMAX
+      accepted/overflow rejected. Working owns topology/validation/compact
+      projection; output LIMIT reuses direct-query scratch then owns final
+      assignment/verification. No extra score/merge reserve. Charge bounded
+      native trial storage under controller, prepare graph owners serially,
+      initialize ONE sampling_executor and reuse for direct/stream retained-SPR
+      then compact-snapshot/point working-Fitch. Both phases join/drain.
+- [ ] Require final assignment.score/UA equals retained final optimum, final
+      stop gate, then publish ALL independently owned fitch_tree outputs once or
+      discard ALL, including native successful siblings. Entire caller array
+      unchanged failure. Private earlier search commits are discarded on failed
+      wrapper, not rolled back in original sources. Temporary/discarded graphs
+      and all borrowed working/projections die before their budgets/source;
+      published independent outputs survive source drop. Output current>0 only success, working/controller
+      current0 after teardown. Shared main historical descriptor counters can
+      rise on admitted failures; current cleanup is not counter rollback.
+- [ ] Reset bounded report has seed/start/trials/count/published/reservation,
+      initialization/runtime/search/publication phase observations and4 copied
+      job records: source/ID/init/phase statuses/problem, initial query, exact
+      fixed8 trial journal/RNG/strict decision prefix, final score/UA/counts,
+      working/compact/reassignment/validation metrics and budget/timings. Never
+      copy retained_spr_job's temporary owner/memory/trial pointers. Native
+      phase metrics precede wrapper discard; prepared geometry vs per-phase
+      min(count,workers) is not CPU overlap. Initial/final Fitch OPTIMA differ
+      from original endpoint score; final source_score is unassigned working
+      projection, not original input. accepted0 may still normalize ancestors.
+- [ ] Append18th verb/mask262143, same two pure rules/16-word facts/24-token cap.
+      Five name spans1..10, numbersSEED/START/TRIALS11..13, namecount15;14unused.
+      Pure prefix/trials/unsigned/IDrange/NeedInput have no science. Source
+      eligibility resolves at dispatch. Commit ONE after all publication before
+      summary/job/trial rows; first output/flush failure retains all. Sticky
+      consumed successful/failed replay never resolves reused names, reruns,
+      prints fresh state or continues a later drop. Prior script effects stay.
+- [ ] Independent tests chain/CDRA×P1/P4 with genuine different tiny topologies
+      and nonzero scored_spr_fixture; independent parent/RNG/strict decision/
+      dense fixed-UA oracle plus labelled serial shared-kernel controls. Compare
+      every move/trial/state/count/final topology/weights/leaf payload/genomes/
+      assigned optimum. Cover all kinds/five retained phases/views, handles/
+      names/slots/source/result caps/MAX/overflow/lifetime/source-drop/Fitch/
+      merge/save/stop/output/replay. Tiny attempts1/seed2718/IDs12..15 yields
+      genuine1success/3exhaustion, zero wrapper outputs/unchanged handles/cleanup.
+      Other phase/resource failures tested honestly; no forced fault injection,
+      acceptance/improvement or background/mid-kernel cancellation promise.
+
+### Campaign42 finite evaluation and completion
+
+Exactly FOUR whole-real10k children, chain/CDRA×P1/P4 once. Direct canonical
+`build/workloads/campaign4/real-10k.native.pb`,956827bytes,SHA256
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`.
+N13299/E13298/L9984/reference29903; read-only inventory shows unique explicit
+leaf names/no unary internals/finite weights/one UA edge. Starting input is a
+tree, not diverse inputs; actual retained decisions/topologies may or may not
+differ.7,150 active sites and16384nodes bound117,145,600 node-site cells PER
+pass, below existing1B/query cap (not a campaign-total work claim).
+
+- [ ] One resident load(source)/sample(tree,source,1979,12), then
+      spr(out,2718,12,1,tree,tree,tree,tree), attempts1000. Explicit whole-input
+      local caps16384nodes/10000leaves; no changed defaults. Main512/controller32/
+      working128/output128MiB per job/aggregate2GiB:1568MiB transient,1GiB
+      retained result+main reserve,512MiB empty-main after clear/owned0.
+      Three TSVs/child: jobs4/trials4/lifecycle5 (before-spr,after-spr,replay,
+      inputs-dropped,cleared),12 compact TSVs total. No PB/state export,
+      warmup/preparation/history walk/20B replay or implicit merge.
+- [ ] Separate reference/import/sample controls, then ONE serial private
+      working/projection/assigned control at a time for each ID. Compare exact
+      journals/RNG/strict decisions/work/final assignments and retained outputs
+      after actual source/sample drops; retire borrowed helpers before drops.
+      Large controls share science kernels; tiny dense/replay oracle independent.
+      Report preparation/search/publication/command/paired proof/cleanup scopes,
+      quotas/current/peaks/copies/VA/max-child RSS separately. Prior exact-tree
+      Fitch costs suggest ~100–130s pairedP1/~60–90sP4, estimates NOT gates;
+     300s/256GiB finite child caps, preserve original failures/fresh epochs.
+- [ ] Driver tools/larch3_spr_batch.cpp target ogi_phylo_larch3_spr_batch linked
+      ogi_larch3/private tests include; host benchmark_larch3_spr_batch.py and
+      test_larch3_spr_batch_campaign.py. Root-only native admission/max4 global
+      compiler jobs/no same-build overlap; drain before costs/acquisition.
+      Full relevant Release/focused Debug/ASan/UBSan/TSan and fresh changed-C
+      costs; unchanged core/MIR controls. Bulk/raw/manifest/TSVs outside Git in
+      ../ogi-phylo-results; compact summaries/small logs tracked.
+- [ ] Independent non-author source/evidence/docs PASS, living usage/results/
+      plans, scoped local commits and clean/drained coordinated handoff. Libogi
+      not hosted C++ stdlib; libc/POSIX/zlib/host tools allowed, tric read-only.
+      Production/full-C/host/allocator/timing/biology gates remain deferred.
+      Complete all tracks; recommend, do not start another campaign.
+
+## Completed coordinated Campaign41
 
 Status (2026-10-20): complete. Implementation, full Release/focused profiles,
 first four-child evaluation and independent source/evidence/documentation
@@ -101,7 +214,7 @@ NOT enrichment or four distinct topologies. Tiny tests establish diversity.
       tracks; recommend, do not start next frontier. Production/release and
       unrelated algorithms/storage/frontends remain deferred.
 
-### Recommended next frontier, not started
+### Frontier selected for Campaign42 above
 
 Owned bounded multi-input retained-SPR search into1..4 new assigned trees for
 existing merge/save. Existing sampling_executor::run_retained_spr can consume
