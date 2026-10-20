@@ -44,8 +44,12 @@ Review/commit before edits; C15 multiple inputs advances the other real consumer
       consumer limit errors. Skip newlines but preserve exact raw indices/spans.
 - [ ] Preserve NeedInput for incomplete nested source, append only before
       consumption, begin as NEW submission (not editing executed effects).
-      Test changed expression invalidation with unrelated region reuse, source
-      ownership/noop/P1P4, zero workspace side effects, consumed success/failure,
+      Test append-completion of an unfinished expression with unaffected closed
+      prefix owner/fact reuse; do not claim a completed semantic expression had
+      already refined. Identical begin can reuse facts but starts NEW effects;
+      changed full begin conservatively retires all regions (no public middle-
+      edit API), and must match fresh P1. Preserve source ownership/noop/P1P4,
+      zero workspace side effects, consumed success/failure,
       output-error committed prefixes and name/source ABA/replay guarantees.
       Independent literal/manual values pin precedence/grouping/MAX/zero,
       intermediate overflow/underflow, exact nominal token/depth caps and next
