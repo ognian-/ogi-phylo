@@ -1,6 +1,7 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/anchored_retained_session.hpp>
+#include "larch3_workspace_detail.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -48,8 +49,8 @@ void workspace::clear() noexcept {
     if (object.private_budget) {
       object.private_budget->~memory_budget(); memory_->deallocate(object.private_budget); object.private_budget = nullptr;
     }
-    object.name[0] = 0;
-    if (object.generation != __UINT64_MAX__) ++object.generation;
+    object.name[0] = 0; object.load_number = 0; object.kind = object_kind::loaded_dag;
+    object.generation = detail::next_graph_generation(object.generation);
   }
 }
 uint64_t workspace::object_count() const noexcept {
@@ -62,7 +63,7 @@ bool workspace::graph_slot(const char* name, uint32_t& slot, error& err) const n
   for (uint32_t i = 0; i < 16; ++i) {
     if (objects_[i].value && !strcmp(objects_[i].name, name))
       return fail(err, errc::invalid_graph, 0, "object name is occupied; replacement is not supported");
-    if (!objects_[i].value && objects_[i].generation != __UINT64_MAX__ && slot == 16) slot = i;
+    if (!objects_[i].value && detail::graph_generation_reusable(objects_[i].generation) && slot == 16) slot = i;
   }
   return slot != 16 || fail(err, errc::resource_limit, 0, "workspace object limit (16) reached");
 }
@@ -129,6 +130,20 @@ bool workspace::inspect(object_handle handle, object_stats& result, error& err) 
   const auto& object = objects_[handle.slot];
   result = {handle, value->nodes.size(), value->edges.size(), value->mutations.size(), owned_bytes(), object.load_number, object.kind};
   ++inspections_; return true;
+}
+bool workspace::drop_graph(object_handle handle, error& err) noexcept {
+  if (!graph_view(handle, err)) return false;
+  if (run_ && run_->source.owner == this && run_->source.slot == handle.slot && run_->source.generation == handle.generation)
+    return fail(err, errc::invalid_graph, 0, "graph is a retained search source; retire that run before drop");
+  auto& object = objects_[handle.slot];
+  // Graph/table/genome destruction must run while its budget still exists.
+  object.value->~graph(); memory_->deallocate(object.value); object.value = nullptr;
+  if (object.private_budget) {
+    object.private_budget->~memory_budget(); memory_->deallocate(object.private_budget); object.private_budget = nullptr;
+  }
+  object.name[0] = 0; object.load_number = 0; object.kind = object_kind::loaded_dag;
+  object.generation = detail::next_graph_generation(object.generation);
+  return true;
 }
 bool workspace::sample(const char* name, object_handle source_handle, uint64_t seed, uint64_t logical_id,
                        object_handle& result, error& err) noexcept {

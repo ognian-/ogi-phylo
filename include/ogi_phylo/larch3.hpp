@@ -94,6 +94,12 @@ class workspace {
   bool load(const char* name, const char* path, object_handle&, error&) noexcept;
   bool lookup(const char* name, object_handle&, error&) const noexcept;
   bool inspect(object_handle, object_stats&, error&) noexcept;
+  // Destroy one checked graph/name owner and invalidate its handles/views.
+  // The source of ANY retained run phase is protected until that run retires.
+  // Independent sampled/result copies and unrelated graphs/runs survive; this
+  // never cascades, snapshots or rolls back. Private result quotas are released,
+  // while dropping a main-budget graph does not release the main LIMIT reserve.
+  bool drop_graph(object_handle, error&) noexcept;
   // Publishes an exactly verified independently owned TREE. Additional anchored
   // SPR eligibility (e.g. no unary internals/duplicate names) is checked by begin.
   bool sample(const char* destination, object_handle source, uint64_t seed,
@@ -126,12 +132,12 @@ class workspace {
   // tokens remain stopped; retirement itself is always allowed for cleanup.
   bool retire_run(run_handle, error&) noexcept;
   // Borrowed read-only observations, not script values. Graph views survive
-  // until clear/destruction. Search views expire on retirement, finalized-run
-  // replacement or clear; projection/output subviews expire at NEXT VALID wave.
+  // until that graph drops or clear/destruction. Search views expire on run
+  // retirement/replacement or clear; projection/output subviews expire at NEXT VALID wave.
   const graph* graph_view(object_handle, error&) const noexcept;
   const anchored_retained_session* search_view(run_handle, error&) const noexcept;
-  // Retires every owner and invalidates all issued handles. No script unload
-  // command or replacement semantics are implied by this cleanup operation.
+  // Retires every owner and invalidates all issued handles. Bulk cleanup retires
+  // the run before graphs; individual drop_graph never implicitly retires it.
   void clear() noexcept;
   uint64_t load_count() const noexcept { return loads_; }
   uint64_t inspection_count() const noexcept { return inspections_; }
