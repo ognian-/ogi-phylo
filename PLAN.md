@@ -1,6 +1,93 @@
 # ogi-phylo / larch3 development plan
 
-## Current campaign: coordinated Campaign39
+## Current campaign: coordinated Campaign40
+
+Status (2026-10-20): planned, not implemented or measured. Start clean at
+`9117b7a`, ckit `d992079`, ckit-c `05d4d42`, libogi `f0d0d5d`. The
+[shared Campaign8](../ckit/PLAN.md#eighth-coordinated-campaign-named-graph-merge-and-source-point-macro-rescan)
+owns coordinated completion. Review/commit scope before source edits.
+
+### Campaign40: explicit owned named graph merge
+
+```text
+merge(joined,source,tree,tree);
+merge(copy,source);
+```
+
+- [ ] Checked merge_graphs(destination,handles,count1..4,out,report,error)
+      copies names/handles before effects; preflight current/foreign/stale
+      handles, free63-byte destination/reusable slot and caps. All four graph
+      kinds may enter subject to native merge compatibility; repeats preserve
+      current projections once per argument, not a previous merged result's
+      original ancestry. Occurrence counts stay in attempt metrics, not snapshot
+      provenance. Result is ONE existing merged_result, not a Fitch tree.
+      Loaded/result DAGs still require sample before Fitch/anchored SPR.
+- [ ] Reuse native initialize/ordered add/snapshot plus validate_semantics on
+      the final output. Native add enforces complete reference-UA inputs,
+      matching reference BYTES, sample universe/identities and leaf genomes.
+      A failed add poisons; discard the temporary merger/partial output on ANY
+      failure. No implicit normalization, commutativity or archive guarantee;
+      preserve first equal-float bits according to explicit input order.
+- [ ] Stage private merge LIMIT and persistent output LIMIT; checked admission
+      is complete workspace reservations + merge + output, main counted once,
+      exactMAX accepted, overflow rejected. No extra controller budget. Output
+      owns snapshot/final-validation storage; temporary merger outlives those
+      operations and is released before return. Graph destroyed before budget.
+      Reset-per-attempt report retains attempted prefix/native metrics/budget
+      peaks; discarded current charges0, caller output unchanged on failure.
+      Historical main descriptor allocation/peak counters may rise, not rollback.
+- [ ] Check stop at synchronous boundaries including publication; no mid-add/
+      snapshot/validation responsiveness or background/P4-ingestion claim.
+      Publish once after complete success; preserve source payload/genomes,
+      load/inspection/RNG/run states, generations and all retained borrowed views.
+- [ ] Report requested workspace workers separately from workers_used1 after
+      entering the entirely serial merge path (0 for early/prestop rejection).
+      No within-add, snapshot or validation scaling is introduced here.
+- [ ]16th command/mask65535 fits existing16-word list facts/two pure rules.
+      NeedInput/refinement has no effects. Success commits before response;
+      output failure retains result. Sticky consumed replay never remerges or
+      prints fresh state after drop/name reuse; fresh submission alone retries.
+- [ ] Independent tiny tests span chain/CDRA×P1/P4, genuinely distinct
+      compatible trees with expected real choices, multiplicity/first-float
+      ties and direct ordered controls. Cover all kinds/five retained phases,
+      names/handles/caps/source-drop independence, sample/save composition,
+      incompatible reference/UA/sample/genomes, exact quota/MAX/overflow,
+      later-add/snapshot/validation failure cleanup and stop/output/replay.
+
+### Campaign40 finite evaluation and completion
+
+Exactly TWO P4 children, chain/CDRA once, direct C39 canonical real10k PB:
+`build/workloads/campaign4/real-10k.native.pb`,956827bytes,SHA256
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`.
+Load1/sample1(seed1979/id12), then merge(joined,source,tree,tree).
+These are THREE identical topologies, not DAG enrichment. Tiny tests provide
+actual independent diversity; large direct controls share merge kernels.
+
+- [ ] Main512MiB/merge256MiB/output128MiB/aggregate2GiB: transient896MiB,
+      retained640MiB. Separate direct ordered merge/result checks exact live
+      projection, source/sample immutability, counts/work and ownership. Report
+      add/snapshot/validation/command/paired scopes honestly, no serial-ingest
+      scaling claim. Exercise replay, source-drop independence and cleared0.
+      Two TSVs per child: three ordered input rows and five lifecycle rows
+      (before-merge, after-merge, replay, dropped-inputs, cleared). Compare the
+      output again after dropping both inputs; do not use stale source views.
+- [ ] Retain only compact merge/lifecycle TSVs plus raw/manifest/metrics outside
+      Git in `../ogi-phylo-results`, small tracked summary/logs. No PB/state,
+      preparations/warmups or historical manifest walk/20B replay. Preserve
+      failures/fresh epochs.256GiB VA/300s are finite experiment settings, not
+      host/product requirements; report quotas/owned peaks/copies/VA/RSS apart.
+- [ ] Root owns native admission/max4compiler jobs/no same-tree overlaps;
+      drain before exclusive measurements. Full relevant Release and focused
+      strict Debug/ASan/UBSan/TSan; changed-C isolated compile costs. No hosted
+      C++ standard library; libc/POSIX/C-zlib/host tools allowed, tric read-only.
+- [ ] Independent non-author source/evidence/docs reviews, living usage/results/
+      plans/summary, scoped local commits, clean worktrees/drained workers.
+      Complete every coordinated track; recommend but do not start another
+      campaign. Production/release/full-C and unrelated frontiers stay deferred.
+
+<a id="current-campaign-coordinated-campaign39"></a>
+
+## Completed coordinated Campaign39
 
 Status (2026-10-20): complete. All88 Release tests/four focused profiles,
 four-child real10k evaluation and independent source/evidence/documentation
@@ -96,7 +183,7 @@ share scientific kernels. No historical manifest walk or repeated full20B SPR.
       Complete all coordinated tracks, recommend but do not start another
       campaign. Existing science/defaults/history and deferred work stay intact.
 
-### Recommended next frontier, not started
+### Frontier selected for Campaign40 above
 
 Expose bounded explicit merging of named graphs into ONE new independently
 owned named result. Reuse ordered merge_dag add/snapshot/exact verification,
@@ -106,7 +193,7 @@ no implicit normalization, P4 ingestion or archival/commutativity claim.
 Tiny truly different topologies should yield a DAG with real choices; identical
 Fitch outputs only test multiplicity. Pair with bounded C object-macro alias/
 source-point rescan work. Review a proportional finite recipe first; no next
-campaign is started by this recommendation.
+campaign is started by this recommendation; Campaign40 above owns this scope.
 
 <a id="current-campaign-coordinated-campaign38"></a>
 
