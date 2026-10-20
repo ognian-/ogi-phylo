@@ -3,8 +3,9 @@
 ## Current campaign: coordinated Campaign35
 
 Status (2026-10-20): resident discovery/retirement is implemented and locally
-verified with ckit Campaign3 and ckit-c Campaign3. Finite evaluation/final handoff
-remain unfinished. Started clean at `6c900fc`; preserve Campaign34's scientific
+verified with ckit Campaign3 and ckit-c Campaign3. Finite evaluation and its
+independent audit pass; final documentation review/handoff are complete.
+Started clean at `6c900fc`; preserve Campaign34's scientific
 kernels/defaults/evidence. The [shared plan](../ckit/PLAN.md#third-coordinated-campaign-alias-dependencies-and-resident-exploration)
 owns coordinated completion. Review and commit this scope before implementation.
 
@@ -81,11 +82,11 @@ With a4GiB main limit and existing12GiB aggregate, reservation after begin A is
 retire B retains8GiB including both results. Report actual unique live charges,
 conservative owner peaks, quotas, copy counts, VA and paired RSS distinctly.
 
-- [ ] Compare actual direct-control sample/search/publication/final records,
+- [x] Compare actual direct-control sample/search/publication/final records,
       payload and scores/RNG before views retire, including result A through B.
       Tiny tests supply independent choice/assignment controls; large controls
       share kernels and establish adapter/lifetime equivalence, not biology.
-- [ ] Bind/reuse the immediate Campaign34 chain/P4 `source-before.state` for
+- [x] Bind/reuse the immediate Campaign34 chain/P4 `source-before.state` for
       each input as a read-only canonical field/genome comparison input. Bind
       its actual identity and compare the complete actual source before/after,
       without a historical manifest walk or rewriting it.
@@ -93,15 +94,36 @@ conservative owner peaks, quotas, copy counts, VA and paired RSS distinctly.
       lifecycle transcripts per configuration; avoid duplicate full-source,
       sample/direct/local-publication exports. All bulk stays outside Git in
       `../ogi-phylo-results`; retain original failed packets and fresh epochs.
-- [ ] Root controls Release regressions, relevant Debug/ASan/UBSan/TSan and one
+- [x] Root controls Release regressions, relevant Debug/ASan/UBSan/TSan and one
       shared compile budget; drain all compiler jobs before exclusive20B runs.
       Record isolated clean/private-edit compiler costs/fanout and runtime work.
       Phase attribution within paired controls is not isolated product latency/
       RSS. Source trees/overlap/limited coverage stay explicit.
-- [ ] Finish independent non-author implementation/evidence/docs reviews,
+- [x] Finish independent non-author implementation/evidence/docs reviews,
       updated usage/results/status, scoped local commits, clean worktrees and
       drained workers. Recommend but do not start another campaign. Production
       and unrelated deferred work remain deferred.
+
+Final clean Release80/80 and focused resident ASan/UBSan/TSan3/3 pass; both
+compiler consumers pass all five focused profiles and isolated build-cost
+reviews. Four frozen P4 children at `7370452` pass without failure/redraw.
+Independent packet audit verifies24 artifacts,64 trials/32 jobs/132 RNG draws,
+all inventory metadata, actual quota/ownership release and exact controls.
+All proposals were worse; both large inputs are trees with the declared limited
+coverage. No speed, biology, product-RSS or allocator winner is inferred.
+The preparatory duplicate-build admission error and clean remediation are
+retained honestly in [results](RESULTS.md#thirty-fifth-campaign-resident-discovery-retirement-and-restart).
+All bulk stays outside Git; final independent documentation review/handoff pass,
+with scoped local commits, clean worktrees and drained workers.
+
+### Next recommended coordinated frontier — not started
+
+Explicit graph drop/name reuse will reclaim held-result quotas. Reject dropping
+the source of ANY retained run, not merely active ones, until it retires; retain
+independent sampled copies and generation safety. Coordinate with a tiny C
+nested-compound/local-typedef scope slice, not a broad language or optimizer
+framework. Prepared-index reuse across runs can be considered separately after
+this lifetime capability; no further campaign has started.
 
 <a id="current-campaign-coordinated-campaign34"></a>
 

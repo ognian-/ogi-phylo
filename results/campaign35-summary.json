@@ -1,0 +1,81 @@
+{
+  "campaign": 35,
+  "date": "2026-10-20",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "epoch": "campaign35-resident-lifecycle.tsv",
+  "scope": "Load-once resident discovery, joined retirement and restart; paired adapter/lifetime controls, not global optimization",
+  "recipe": {
+    "children": 4,
+    "configurations": [["real10k", "chain", 4], ["real10k", "cdra", 4], ["full20b", "chain", 4], ["full20b", "cdra", 4]],
+    "warmups": 0,
+    "preparation_children": 0,
+    "sample_seed": 1979,
+    "sample_id": 12,
+    "query": {"cursor": 0, "min_leaves": 32, "max_leaves": 2048, "scan_nodes": 4096, "limit": 4},
+    "search_seeds": [2718, 31415],
+    "runs": 2,
+    "waves_per_run": 1,
+    "trials_per_wave": 2,
+    "width": 4,
+    "publication_stride": 1,
+    "valid_trials": 16,
+    "search_queries": 24,
+    "publications": 8,
+    "occurrences_per_result": 5,
+    "main_bytes": 4294967296,
+    "aggregate_bytes": 12884901888,
+    "output_bytes": 2147483648,
+    "timeout_seconds": 1200,
+    "address_space_bytes": 274877906944
+  },
+  "immediate_c34_summary": {"path": "results/campaign34-summary.json", "bytes": 4548, "sha256": "4854d08dae3ff84da4badd7d52568bf87e523fac353ada477ac37be662efa53b"},
+  "inputs": {
+    "real10k": {
+      "path": "build/workloads/campaign20/proof-20b/real10k-strict.merged.pb",
+      "bytes": 1036559,
+      "sha256": "5761ed9ff953e4a0e0da62962a5128f8e4ddbf75c60d35efbe543e7c51eba479",
+      "roots": [8, 9, 10, 11],
+      "leaves": 9984,
+      "unique_covered_leaves": 2060,
+      "read_only_state": {"path": "campaign34-resident-science-attempt2/real10k-chain-workers-4.source-before.state", "bytes": 12382675, "sha256": "c042511f2ccc01d76205c6a604ae622d62cef71839be2df645c3c0fdca300c26"}
+    },
+    "full20b": {
+      "path": "build/workloads/campaign4/20b.native.pb",
+      "bytes": 56181107,
+      "sha256": "fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925",
+      "roots": [13, 19, 26, 40],
+      "leaves": 588825,
+      "unique_covered_leaves": 374,
+      "nested_root": "40 inside 13",
+      "read_only_state": {"path": "campaign34-resident-science-attempt2/full20b-chain-workers-4.source-before.state", "bytes": 793713046, "sha256": "72a1bcd30ce4ecba98a8a5d36aec61e79ab88d633cb11fe4c85baf8bc0a9362c"}
+    }
+  },
+  "reservation_gib": {"sampled": 4, "begin_a": 9.625, "finish_a": 9.625, "retire_a": 6, "begin_b": 11.625, "finish_b": 11.625, "retire_b": 8},
+  "source_commits": {"ogi_phylo": "73704521019b3ac9598e52a96d46580bdbed9b6f", "ckit": "80b221c321877708a5d0afa37faafa8353f1e054", "libogi": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e", "ckit_c_separately_verified": "1c713d0"},
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); complete maps in external manifest",
+  "source_maps": {
+    "ogi_phylo": {"files": 225, "sha256": "6e8cce7525a91211f1d589c0f08d17e18dc33c85813d54b0a8e1cf07d0cc6673"},
+    "ckit": {"files": 7, "sha256": "404a2ea6dfc2d508a544b5b04c703b4bd9d42cd76363ba7a65e32a533be42542"},
+    "libogi": {"files": 416, "sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"}
+  },
+  "build": {
+    "directory": "build-campaign35",
+    "configuration": "Release, Ninja, C++26, strict no hosted C++ standard library",
+    "compiler_version": "GCC 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "6a481496885d02bee80d66b9069914e93653da57a67ad8d36efd5ced29b3d5b8",
+    "compile_commands_sha256": "4747952d67246ab3b55ba527d1d52766e6798c632a3b733cf800cc70986051c1",
+    "workload": {"name": "ogi_phylo_larch3_lifecycle", "bytes": 1365272, "sha256": "de28d979069465570d5f5e1e4a7c1b6e97ee683b1687b0e8caa8baa4fca6b3d4"},
+    "runner": {"name": "ogi_phylo_measure", "bytes": 15768, "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"}
+  },
+  "evidence": {"native_children": 4, "failed_children": 0, "artifacts": 24, "artifact_bytes": 246721000, "tsv_bytes": 1191, "tsv_sha256": "14c8e7881f4351e9f5bf7ac8bb96d4ba8eba774d09fd5c9f2d4740c032b0f686", "raw_bytes": 3397, "raw_sha256": "bdc42086f739aee19045e769916b7060542568eee06009e6b8d83c68df9108e7"},
+  "limits": [
+    "Both acquired inputs are canonical trees; tiny native tests supply choice-rich and independent algorithm controls",
+    "Every acquired trial was worse: zero accepted moves or biological improvement",
+    "Cold and reused inventory timings use the direct workspace API; other resident phases include typed dispatch/replay",
+    "Mixed command/API attribution is interleaved with controls/proofs, not isolated product latency",
+    "Paired wall/RSS includes direct controls, held results and proof/export work",
+    "SCAN bounds page iteration, not full-source validation/index preparation",
+    "Address-space cap and conservative ownership reservations are not RSS or production host requirements"
+  ]
+}

@@ -5,7 +5,200 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [resident owned-tree sampling and retained search](#thirty-fourth-campaign-resident-owned-tree-sampling-and-retained-search).
+Latest: [resident discovery, retirement and restart](#thirty-fifth-campaign-resident-discovery-retirement-and-restart).
+
+## Thirty-fifth campaign: resident discovery, retirement and restart
+
+Implementation, local verification and the frozen acquisition completed
+2026-10-20; independent packet/documentation reviews and handoff pass.
+Acquisition binds application `7370452` (implementation `eff67ca`), ckit `80b221c`
+(regression `55a331c`) and libogi `f0d0d5d`. The separately verified C frontend
+is `1c713d0`. Core/MIR/foundation implementations and scientific kernels are
+unchanged. Plans were reviewed/committed before implementation; source was
+frozen clean before the four children. See the
+[compact recipe and identities](results/campaign35-summary.json).
+
+### Delivered and checked
+
+`clades(TREE,CURSOR,MIN_LEAVES,MAX_LEAVES,SCAN,LIMIT)` returns copied internal
+non-UA clade metadata in ascending sampled-runtime IDs. SCAN bounds examined
+IDs, including filtered nodes; LIMIT1..64 bounds output. It stops immediately
+at either bound, supports empty advancing pages and returns the next unexamined
+ID. Rows include original source ID, attachment parent/edge, preorder interval,
+subtree nodes/leaves and fragment nodes including synthetic UA. Local bounds
+describe structural eligibility, not guaranteed legal proposals.
+
+Standalone inventory prepares one temporary full-source atlas under the existing
+budget and releases it before returning. Same-source retained runs can supply
+their existing atlas without allocation or retiring wave views. Full validation/
+semantic/name checks and index preparation are separate from bounded scanning;
+SCAN does not bound global preparation, and reported index payload is not all
+temporary memory. No hidden persistent cache or new resource flag was added.
+
+`retire(RUN)` discards an already joined run in any of its five phases, invalidates
+run handles/views and releases private owners and reservation. Loaded/sample/
+saved-result graphs, graph generations, result quotas and load count survive.
+It does not finish, snapshot, roll back or reset an external stopped token.
+Save a successful prefix with `finish` first. Both commands use the existing
+effect-free ckit refinement/typed dispatcher and exactly-once script/REPL path.
+[Usage](README.md#larch3-resident-workspace) documents all bounds and lifetimes.
+
+Ckit-c independently adds real ordered integer typedef chains `T → U → V`,
+with checked target-producer facts, declaration-point shadowing and actual MIR.
+Invalid aliases publish a known-negative result but withhold valid prefix closure;
+downstream readers remain pending rather than inventing absence. Source edits
+recover transitively while three unrelated results retain exact owner/storage/
+work; function coarse-syntax delta is zero. Fresh P1/edited P4 actual MIR and
+values agree. A new eighteenth generic ckit regression checks two-hop retirement,
+restored choices and stale work without changing the core or MIR. See
+[C results](../ckit-c/RESULTS.md) and [kernel results](../ckit/RESULTS.md).
+
+### Verification and build feedback
+
+Final clean application Release passes **80/80** tests (74.57s). Focused
+`test_larch3`, `test_larch3_science` and `test_larch3_lifecycle` pass Debug ASan,
+UBSan and TSan (**3/3 each**): [Release](results/campaign35-release.log),
+[ASan](results/campaign35-asan.log), [UBSan](results/campaign35-ubsan.log),
+[TSan](results/campaign35-tsan.log). The new host checker has ten synthetic
+groups, not ten independent biological controls. Ckit2/2 and ckit-c1/1 pass all
+five Release/Debug/sanitizer profiles. Independent source/test/profile/cost
+reviews pass; this is not production qualification or universal race-freedom.
+
+The new native lifecycle suite independently derives topology metadata without
+the atlas and crosses scan/output bounds, empty pages, stale/foreign handles,
+limits, allocation failure/retry, view-preserving atlas reuse and held quotas.
+It exercises retirement from ready/active/exhausted/failed/finalized states.
+A work-bound failure recovers on smaller feasible roots; sticky cancellation
+tests cleanup without inventing token reset. Existing tiny choice-rich sampler,
+direct-search and independent Sankoff controls remain intact.
+
+Retained preparation issues: [initial sanitizer build](results/campaign35-asan-build-attempt1.log)
+had a stale Makefile target list after regeneration; explicit configuration fixed
+it without source/test changes. Two preliminary Release builds briefly overlapped,
+and Ninja recovered truncated build metadata. Their logs are retained; a single
+[clean rebuild](results/campaign35-clean-release-build.log) recompiled final
+artifacts before the authoritative80/80 pass. No compiler-cost observation or
+scientific acquisition overlapped that error; all native jobs drained before
+timed children. It is not presented as perfect build-admission discipline.
+
+Isolated GCC-trunk17.0.0 C++26 strict Release Ninja observations used one job,
+ordinary warm filesystem/cache and native `wait4` maximum child RSS:
+
+| Operation | Translation units | Wall seconds | Maximum child RSS, KiB |
+| --- | ---: | ---: | ---: |
+| Clean ckit | 4 | 4.639 | 71,080 |
+| Actual private core comment edit | 1 | 2.550 | 70,940 |
+| Clean ckit-c plus shared libraries/CLI/tests | 6 | 6.612 | 71,088 |
+| Actual private C syntax comment edit | 1 | 0.921 | 58,164 |
+
+Probes were removed, original source hashes restored and baselines retested.
+Private C edits leave core/MIR untouched. Exact actions/metrics/commands are
+linked from the compiler result documents. These single observations are not
+aggregate compiler RSS, cold-cache results, statistical comparisons or gates.
+Release dynamic dependencies are libc only for the C CLI and libc/C-zlib for
+larch3 and the driver; no hosted C++ standard-library dependency was added.
+
+### Frozen workload and proof scope
+
+Four P4 children cover real10k/full20B × chain/CDRA once, without warmups,
+separate preparation children, failures or redraws. Each loads/samples once
+(sample1979/ID12), discovers/independently verifies the frozen roots, runs A
+(seed2718), saves and retires it, then runs B(seed31415), saves and retires it,
+preserving result A. Each run is one wave × two trials × four roots. Thus each
+child completes16 valid trials,24 **retained-search score queries** and eight
+publications with zero exhaustion, producing TWO five-occurrence results—not
+one nine-occurrence DAG. Publication assignments are additional work.
+
+The source/runtime roots and coverage remain real8,9,10,11 covering2,060/9,984
+leaves (20.6330%); full13,19,26,40 covering374/588,825 (0.06352%). Root40 nests
+inside13. Both acquired large inputs are canonical trees; DAG-choice diversity
+comes from tiny tests. All16 proposals per child were worse, with zero accepted
+moves/ties. This is adapter/lifetime equivalence, not global SPR or biological
+improvement. Large direct controls share scientific kernels.
+
+Native controls compare actual sample, working state, score/RNG/trial records,
+each publication and final graph/payload before views retire, including held A/B
+after retirement. Complete source fields/genomes are compared before/after
+against exactly bound read-only immediate Campaign34 state files; those existing
+806,095,721 bytes are not duplicated or rewritten. Only two resident final PBs
+and four compact TSV transcripts per child are newly exported: **24 artifacts,
+246,721,000 bytes**, all outside Git. Native explicit-field checks are reviewed
+runtime controls, not an independently retained after-state or large biological
+kernel proof. PB equality alone does not prove omitted metadata/genome fields.
+
+An independent non-author audit, without importing the author validators,
+verified four original packets/four TSV rows,24 artifacts,687 identity checks
+and14 actual streaming byte comparisons. It checked all64 ordered trials/32
+jobs, independently calculated132 RNG draws and fresh keyed seeds, strict
+acceptance, score/UA continuity and retained topology counts. Independent PB
+decoding/BFS/DFS reconstructs all32 cold/reused inventory rows, root coverage
+and nesting. All28 lifecycle rows match actual generations, counts, quotas and
+owned-charge release: each full20B retirement releases819,364,247 bytes chain
+or1,016,938,963 CDRA while already-saved outputs survive. All audit processes
+are drained; no additional native scientific runs were made.
+
+### Observations and resource accounting
+
+| Input / backing, P4 | Mixed resident command/API seconds | Paired process seconds | Paired peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| real10k /chain | 0.605 | 1.454 | 101,724 |
+| real10k /CDRA | 0.609 | 1.445 | 116,752 |
+| full20B /chain | 33.499 | 78.732 | 4,583,168 |
+| full20B /CDRA | 35.077 | 83.718 | 4,478,244 |
+
+Inventory phases are two direct workspace API calls; other resident phases
+include frontend/typed dispatch/replay with null output. Controls/proofs are
+interleaved. This sum is **not isolated script end-to-end latency**; paired wall/
+RSS includes direct controls, held results and proof/export. These are single
+development observations, not speedups, worker scaling or an allocator winner.
+There was no competing project native work during acquisition.
+
+Full20B cold inventory takes2.484/2.422s chain/CDRA; its full-source preparation
+is2.483/2.421s. Only41 runtime IDs are scanned to return four rows; bounded scan
+is about3–5 microseconds. Index payload is24,722,592 bytes. Same-run atlas-reuse
+API calls take about10 microseconds, without claiming total setup constant-time
+or retaining a cross-run cache. Both search advances combined take0.131/0.132s;
+two begins total13.596/14.750s and two finishes11.240/11.640s. Global preparation
+and materialization dominate this bounded-clade recipe.
+
+Reservation transitions are4→9.625→9.625→6→11.625→11.625→8GiB for sampled,
+beginA, finishA, retireA, beginB, finishB, retireB. Independent result quotas
+remain after run retirement. Actual resident live ownership after both retires
+is1,674,558,504 bytes chain /2,327,921,776 CDRA, not the8GiB reservation.
+Conservative resident peak upper bounds are2,676,313,477 /3,527,255,337 bytes,
+not an observed simultaneous peak or paired RSS. Tracked resident copying is
+449,389,322 bytes on both. CDRA session-reported retained VA peak is56GiB+16KiB,
+not RSS; chain's16KiB explicit arena metric excludes other heap mappings.
+The paired driver's256GiB VA cap is not a production host requirement. Cleanup
+reports zero outstanding owned-budget charges. Chain remains default.
+
+### Evidence and reproduction
+
+See [compact recipe/source/build/checksums](results/campaign35-summary.json),
+[external TSV](../ogi-phylo-results/campaign35-resident-lifecycle.tsv),
+[manifest](../ogi-phylo-results/campaign35-resident-lifecycle.tsv.manifest.json)
+and [original raw packets](../ogi-phylo-results/campaign35-resident-lifecycle.tsv.runs.jsonl.gz).
+From the repository, use fresh output/evidence paths (no phase option):
+
+```sh
+python3 tools/benchmark_larch3_lifecycle.py \
+  --workload build-campaign35/ogi_phylo_larch3_lifecycle \
+  --runner build-campaign35/ogi_phylo_measure \
+  --baseline-directory /home/ogi-agent/github/ogi-phylo-results/campaign34-resident-science-attempt2 \
+  --output /home/ogi-agent/github/ogi-phylo-results/NEW.tsv \
+  --evidence-directory /home/ogi-agent/github/ogi-phylo-results/NEW
+```
+
+### Next recommendation — not started
+
+Add explicit named-graph drop/name reuse to reclaim saved-result quotas. Reject
+dropping the source of ANY retained run, even failed/finalized, until it retires;
+preserve independent sampled copies and reject stale generations after reuse.
+Pair it with a tiny C nested-compound/local-typedef scope slice, preserving
+linear i32 MIR and actual scope dependencies rather than adding broad control
+flow. Prepared-index reuse across runs remains possible later, but no cache
+framework or optimizer hierarchy is required. Background jobs, advanced external
+algorithms, broader C/out-of-core work and production remain deferred.
 
 ## Thirty-fourth campaign: resident owned-tree sampling and retained search
 
