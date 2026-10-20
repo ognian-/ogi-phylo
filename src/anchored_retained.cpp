@@ -56,6 +56,7 @@ bool anchored_retained_detail::check_jobs(const anchored_retained_job* jobs,size
         (j.initialization!=anchored_working_initialization::owned&&j.initialization!=anchored_working_initialization::borrowed)||
         (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
         !j.algorithm.tile_sites||!j.operation.trials||j.operation.trials>64||!j.operation.attempts||
+        (j.operation.rng_start!=retained_spr_rng_start::keyed&&j.operation.rng_start!=retained_spr_rng_start::continued)||
         !j.trials||reinterpret_cast<uintptr_t>(j.trials)%alignof(retained_spr_trial)||j.trial_capacity<j.operation.trials||
         j.status!=sampling_job_status::pending)
       return fail(err,errc::invalid_graph,i,"anchored retained needs fresh bounded private jobs");

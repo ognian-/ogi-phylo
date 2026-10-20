@@ -344,7 +344,7 @@ and production deferrals unchanged. Commit this bounded plan before implementati
    is separate, disclosed and excluded from no-export timing. Fresh epoch time/
    copies/allocations/acquired geometry SUM; retained charges/peak/RSS/VA combine
    as honest epoch envelopes/MAX, not fictitious simultaneous retained owners.
-8. Delegate RNG/native, session/native and evidence/oracle work; root owns CLI/
+8. Delegate RNG/native/CLI, session/native and evidence/oracle work; root owns
    CMake/integration/docs/all builds/native acquisition, plus different non-author
    review. Cover source immutability, both pools/genome modes, nonreference/empty
    boundaries, repeated/nested/disjoint anchors, strict improvements, continuation,

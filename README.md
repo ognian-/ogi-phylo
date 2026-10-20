@@ -1200,6 +1200,51 @@ for ranges, bounded coverage and memory tradeoffs. The next recommendation is
 a persistent repeated-anchor retained session with explicit RNG continuation,
 not another required microtuning or strict-host measurement campaign.
 
+## Persistent repeated-anchor retained sessions
+
+[anchored_retained_session.hpp](include/ogi_phylo/anchored_retained_session.hpp)
+adds a bounded frozen-source controller: one atlas, merger and prepared libogi
+executor serve fixed private working incumbents across joined search waves.
+Stable trajectory IDs select the initial keyed RNG stream. Later waves continue
+the actual final state, re-score the incumbent and check the preceding minimum;
+they never initialize from the reassigned publication. The standalone retained
+kernel still rekeys by default; explicit `continued` accepts even raw zero.
+
+Each slot retains its own seed/working/scoring budgets. Borrowed initialization
+needs no seed graph; owned initialization keeps its seed alive because working
+genomes borrow it. The original source and its budget outlive the session;
+source and controller budgets must differ, preserving executor owner isolation.
+Checked `waves × trials` reservations include rolled-back stable-ID tombstones.
+Permanent pointer-free journals distinguish wave/event IDs from trajectory IDs.
+Global `graphs` limits cover source/merger work; separate `max_nodes` and
+`max_leaves` bound each local active topology, not its inactive stable slots.
+
+Consume projection/assigned views before the next valid `run_wave`: that call
+retires them, while working incumbents and journals survive. Invalid phase or
+admission preflight preserves views. Joined search/publication failure adds no
+inputs for that wave and terminates the session. Serial merge failure preserves
+its exact committed prefix and also terminates the owner; there is no rollback
+or retry promise. Each successfully completed wave is a safe boundary for an
+independently owned merged snapshot.
+
+```sh
+build/ogi_phylo_anchored_retained_session --roots 2770,4163,6936,8212 \
+  --execution persistent --storage chain --workers 4 tree.pb
+# --execution fresh-prefix reconstructs and fully scores prefixes 1/2/3/4.
+# --save-prefix PATH exports 47 exclusive useful-wave proof artifacts.
+```
+
+The experimental driver runs four waves of four trajectories and eight trials.
+Every chosen fragment publishes serially, including ties: one frozen source plus
+sixteen chosen graph occurrences. This does not change strict-improvement search
+or the older optimizer defaults. Fresh-prefix controls perform 360 score queries
+versus 144 useful queries in persistent execution; their 216 repeated queries,
+source reloads and prefix snapshots are explicit work, not a kernel comparison.
+Both executions reserve the same 32 trial slots per trajectory. Proof exports use
+a separate capped budget and excluded wall time; no-export timing does neither.
+Source generations stay frozen. Cumulative source editing, cross-boundary moves,
+incremental scoring, full20B dense Fitch and an unbounded scheduler are deferred.
+
 ## Fixed-topology tree Fitch reassignment
 
 ```sh

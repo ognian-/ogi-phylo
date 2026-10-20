@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Actual continued sparse-clade bytes and finite measurement bookkeeping."""
+import argparse
+import copy
+from contextlib import redirect_stderr
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import benchmark_anchored_retained_session as campaign
+from anchored_retained_session_evidence import epochs, read_journal, sample_prefix, useful_epoch
+from benchmark_spr import identity
+from test_anchored_campaign import write_fixture
+from test_sampling_export_campaign import record
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--anchored-retained-session", type=Path)
+OPTIONS, REMAINING = parser.parse_known_args()
+
+
+def recipe(genomes="shared", tile=16):
+    result = campaign.fixed_recipe()
+    result.update(genomes=genomes, tile_sites=tile, source_bytes=32 << 20, controller_bytes=32 << 20,
+        seed_bytes=16 << 20, working_bytes=32 << 20, score_bytes=64 << 20, merge_bytes=64 << 20,
+        output_bytes=64 << 20, aggregate_bytes=768 << 20)
+    return result
+
+
+def rescalar(packet):
+    packet["stdout"] = "".join(f"{key}\t{value}\n" for key, value in packet["metrics"].items())
+    return packet
+
+
+class AnchoredRetainedSessionCampaign(unittest.TestCase):
+    def invoke(self, command, okay=True):
+        child = subprocess.run(list(map(str, command)), capture_output=True, text=True, timeout=90)
+        self.assertEqual(child.returncode == 0, okay, child.stderr)
+        return child
+
+    @unittest.skipUnless(OPTIONS.anchored_retained_session, "native executable not supplied")
+    def test_actual_continued_bytes_backings_workers_nonreference_and_control(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-session-") as temporary:
+            directory = Path(temporary); source = directory / "source.pb"; write_fixture(source)
+            original = source.read_bytes(); roots = [1, 2, 1, 2]
+            binding = {"source": identity(source), "nodes": 10, "edges": 9, "leaves": 5, "roots": roots}
+            clades = campaign.source_clades(source, roots); canonical = common_canonical = None
+            configs = [(config, "shared", 16) for config in campaign.TINY_CONFIGURATIONS]
+            configs += [({**config, "leaf_access": "point"}, "copied", 2) for config in campaign.CONFIGURATIONS]
+            for config, genomes, tile in configs:
+                run = recipe(genomes, tile)
+                prefix = directory / f"{genomes}-{config['storage']}-{config['workers']}-{config['execution']}-{config['leaf_access']}"
+                command = campaign.command_for(OPTIONS.anchored_retained_session, source, config, run, roots, prefix)
+                packet = record(self.invoke(command), command)
+                common, stable = campaign.check_observation(packet, config, run, binding)
+                self.assertTrue(stable)
+                if common_canonical is None:
+                    common_canonical = common
+                self.assertEqual(common, common_canonical)
+                artifacts, checks = campaign.audit_artifacts(prefix, config, run, packet["metrics"], binding, clades, tiny=True)
+                self.assertEqual((len(artifacts), len(checks)), (47, 16))
+                self.assertEqual(sum(item["trials"] for item in checks), 128)
+                self.assertEqual([item["boundary_entries"] for item in checks], [0] * 4 + [3] * 4 + [0] * 4 + [3] * 4)
+                self.assertTrue(all(item["assignment"]["status"].startswith("independent_") for item in checks))
+                # Later waves must really consume the continued RNG/inventory,
+                # not just produce an equal final score on these small trees.
+                for logical in campaign.retained.logical_ids(run):
+                    first = sample_prefix(useful_epoch(config["execution"], 0), 0, logical)
+                    last = sample_prefix(useful_epoch(config["execution"], 3), 3, logical)
+                    self.assertEqual(int(packet["metrics"][last + "node_slots"]) - int(packet["metrics"][first + "initial_node_slots"]), 32)
+                    self.assertNotEqual(packet["metrics"][first + "initial_rng_state"], packet["metrics"][last + "initial_rng_state"])
+                actual = {(item["kind"], item.get("logical_id"), item.get("wave")): Path(item["path"]).read_bytes() for item in artifacts}
+                if canonical is None:
+                    canonical = actual
+                self.assertEqual(actual, canonical)
+                self.assertEqual(source.read_bytes(), original)
+
+    @unittest.skipUnless(OPTIONS.anchored_retained_session, "native executable not supplied")
+    def test_counterfactual_continuation_replay_work_maps_boundaries_and_journals(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-session-corrupt-") as temporary:
+            directory = Path(temporary); source = directory / "source.pb"; write_fixture(source)
+            roots = [1, 2, 1, 2]; run = recipe(tile=2); config = campaign.CONFIGURATIONS[1]
+            binding = {"source": identity(source), "nodes": 10, "edges": 9, "leaves": 5, "roots": roots}
+            clades = campaign.source_clades(source, roots); prefix = directory / "proof"
+            command = campaign.command_for(OPTIONS.anchored_retained_session, source, config, run, roots, prefix)
+            packet = record(self.invoke(command), command); values = packet["metrics"]
+            campaign.check_observation(packet, config, run, binding)
+            campaign.audit_artifacts(prefix, config, run, values, binding, clades, tiny=True)
+            current = sample_prefix(1, 1, 13)
+            for key, value in ((campaign.P + "execution", "persistent"),
+                    (campaign.P + "publication_policy", "strict"), (campaign.P + "replayed_query_count", "0"),
+                    (campaign.P + "executed_valid_trials", "128"), ("epoch_3_merge_anchored_calls", "4"),
+                    (campaign.P + "tracked_copy_bytes", "0"), ("epoch_3_allocation_count", "0"),
+                    (current + "working_budget_allocation_delta", "999999999"),
+                    ("epoch_3_phase_accounted_seconds", "0"),
+                    (current + "initial_rng_state", "0"), (current + "initial_node_slots", "8"),
+                    (current + "trial_1_query_leaf_point_lookups", "1"),
+                    (current + "trial_1_query_node_site_cells", "0"), (campaign.P + "total_seconds", "nan")):
+                damaged = copy.deepcopy(packet); damaged["metrics"][key] = value
+                with self.assertRaises((ValueError, KeyError), msg=key):
+                    campaign.check_observation(rescalar(damaged), config, run, binding)
+            invented = copy.deepcopy(packet)
+            for epoch, waves in epochs(config["execution"], run["waves"]):
+                for wave in waves:
+                    for logical in campaign.retained.logical_ids(run):
+                        for query in campaign._query_prefixes(sample_prefix(epoch, wave, logical), run):
+                            for suffix in ("leaf_cursor_entries", "leaf_cursor_advances", "leaf_projection_genome_leaf_visits", "leaf_projection_genome_branch_visits"):
+                                key = query + suffix; invented["metrics"][key] = str(int(values[key]) + 1)
+                            for suffix in ("genome_leaf_visits", "genome_branch_visits"):
+                                key = query + suffix; invented["metrics"][key] = str(int(values[key]) + 1)
+            # The scalar self-consistency is not enough: actual sparse leaves
+            # must independently prove all useful AND replayed query work.
+            campaign.check_observation(rescalar(invented), config, run, binding)
+            with self.assertRaises(ValueError):
+                campaign.audit_artifacts(prefix, config, run, invented["metrics"], binding, clades, tiny=True)
+            boundary = Path(f"{prefix}.13.boundary.tsv"); saved = boundary.read_bytes(); boundary.write_text("position\tbase\n")
+            with self.assertRaises(ValueError):
+                campaign.audit_artifacts(prefix, config, run, values, binding, clades, tiny=True)
+            boundary.write_bytes(saved)
+            mapping = Path(f"{prefix}.13.anchor.map"); saved = mapping.read_bytes(); changed = bytearray(saved); changed[48] ^= 1; mapping.write_bytes(changed)
+            with self.assertRaises(ValueError):
+                campaign.audit_artifacts(prefix, config, run, values, binding, clades, tiny=True)
+            mapping.write_bytes(saved)
+            trials = Path(str(prefix) + ".trials.tsv"); saved = trials.read_bytes(); trials.write_bytes(saved + b"corruption\n")
+            with self.assertRaises(ValueError):
+                campaign.audit_artifacts(prefix, config, run, values, binding, clades, tiny=True)
+            trials.write_bytes(saved)
+            self.invoke(command, okay=False); self.assertEqual(trials.read_bytes(), saved)
+
+    @unittest.skipUnless(OPTIONS.anchored_retained_session, "native executable not supplied")
+    def test_invalid_selector_bounds_reject_before_input_open(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-session-cli-") as temporary:
+            absent = Path(temporary) / "must-not-open.pb"
+            for flags in (("--execution", "bad"), ("--initialization", "bad"), ("--leaf-access", "bad"),
+                    ("--roots", "1,2,3"), ("--waves", "0"), ("--waves", "18446744073709551615")):
+                child = self.invoke([OPTIONS.anchored_retained_session, *flags, absent], okay=False)
+                self.assertNotIn("cannot open input", child.stderr)
+
+    def test_actual_immediate_c30_binding_without_history_or_generated_input(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-session-bind-") as temporary:
+            directory = Path(temporary); source = directory / "tree.pb"; write_fixture(source)
+            prior = directory / "prior.json"
+            binding = {"proof_manifest": {"path": "/must/not/read/history.json"}, "datasets": {
+                label: {"source": identity(source), "roots": roots, "nodes": 10, "edges": 9, "leaves": 5}
+                for label, roots in campaign.ROOTS.items()}}
+            prior.write_text(json.dumps({"schema": campaign.prior_campaign.SCHEMA, "status": "complete", "input_binding": binding}))
+            actual = campaign.immediate_binding(prior)
+            self.assertEqual(list(actual["datasets"]), ["tiny", "real10k", "full20b"])
+            self.assertEqual(actual["datasets"]["tiny"]["source"], identity(source))
+            source.write_bytes(source.read_bytes() + b"changed")
+            with self.assertRaises(ValueError):
+                campaign.immediate_binding(prior)
+
+    def test_epoch_grammar_and_ragged_journal_rejection(self):
+        self.assertEqual(epochs("persistent", 4), [(0, (0, 1, 2, 3))])
+        self.assertEqual(epochs("fresh-prefix", 4), [(0, (0,)), (1, (0, 1)), (2, (0, 1, 2)), (3, (0, 1, 2, 3))])
+        with self.assertRaises(ValueError):
+            epochs("fresh", 4)
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-journal-") as temporary:
+            path = Path(temporary) / "waves.tsv"
+            path.write_text("wrong\theader\n")
+            with self.assertRaises(ValueError):
+                read_journal(path, campaign.WAVE_FIELDS)
+            path.write_text("\t".join(campaign.WAVE_FIELDS) + "\n1\t2\n")
+            with self.assertRaises(ValueError):
+                read_journal(path, campaign.WAVE_FIELDS)
+
+    def fake_context(self, directory, commands):
+        program = directory / "native"; program.write_bytes(b"executable")
+        source = directory / "source"; source.write_bytes(b"source")
+        prior = directory / "prior.json"; prior.write_text("{}")
+        binding = {"proof_manifest": identity(prior), "datasets": {label: {"source": identity(source), "roots": roots,
+            "nodes": 10, "edges": 9, "leaves": 5} for label, roots in campaign.ROOTS.items()}}
+
+        def fake_run(command, runner, timeout, address_space):
+            commands.append(command)
+            if "--save-prefix" in command:
+                prefix = Path(command[command.index("--save-prefix") + 1])
+                for suffix in ("trials.tsv", "waves.tsv", "merged.pb"):
+                    Path(str(prefix) + "." + suffix).write_bytes(suffix.encode())
+                for logical in campaign.retained.logical_ids(campaign.fixed_recipe()):
+                    for suffix in ("initial.pb", "anchor.map", "boundary.tsv"):
+                        Path(f"{prefix}.{logical}.{suffix}").write_bytes(suffix.encode() + bytes([logical]))
+                    for wave in range(4):
+                        for suffix in ("working.pb", "fitch.pb"):
+                            Path(f"{prefix}.wave-{wave}.{logical}.{suffix}").write_bytes(suffix.encode() + bytes([wave, logical]))
+            values = {campaign.P + "total_seconds": "0.01", "frozen_execution": command[command.index("--execution") + 1]}
+            return {"command": command, "returncode": 0, "timed_out": False,
+                "stdout": "".join(f"{key}\t{value}\n" for key, value in values.items()), "stderr": "", "metrics": values,
+                "native_measurements": {"process_wall_seconds": "0.02", "user_seconds": "0.01", "system_seconds": "0", "peak_rss_kib": "1"}}
+
+        def fake_audit(prefix, *_):
+            return [{"kind": path.name[len(prefix.name):], **identity(path)} for path in sorted(prefix.parent.glob(prefix.name + ".*"))], []
+
+        return program, prior, binding, fake_run, fake_audit
+
+    def test_finite_separate_epochs_reversed_timing_no_exports_and_exclusive_destinations(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-session-epoch-") as temporary:
+            directory = Path(temporary); commands = []
+            program, prior, binding, fake_run, fake_audit = self.fake_context(directory, commands)
+            output, evidence = directory / "rows.tsv", directory / "proof"
+            flags = ["campaign", "--workload", str(program), "--runner", str(program), "--input-proof-manifest", str(prior),
+                "--output", str(output), "--evidence-directory", str(evidence)]
+            with patch.object(campaign, "run_command", side_effect=fake_run), \
+                    patch.object(campaign, "immediate_binding", return_value=binding), \
+                    patch.object(campaign, "build_identity", return_value={}), \
+                    patch.object(campaign, "source_identity", return_value={"commit": "fixture", "source_sha256": {}}), \
+                    patch.object(campaign, "source_clades", return_value={}), \
+                    patch.object(campaign, "check_observation", side_effect=lambda packet, *_: ({}, packet["metrics"])), \
+                    patch.object(campaign, "audit_artifacts", side_effect=fake_audit), redirect_stderr(io.StringIO()):
+                with patch.object(sys, "argv", [*flags, "--phase", "measure"]):
+                    self.assertEqual(campaign.main(), 1)
+                self.assertFalse(commands)
+                with patch.object(sys, "argv", [*flags, "--phase", "prepare"]):
+                    self.assertEqual(campaign.main(), 0)
+                manifest_path = Path(str(output) + ".manifest.json"); prepared = json.loads(manifest_path.read_text())
+                self.assertEqual((prepared["status"], prepared["raw_records"], prepared["proof_artifacts"], prepared["generated_input_artifacts"]), ("prepared", 16, 752, 0))
+                self.assertEqual(sum(command[command.index("--workers") + 1] == "1" for command in commands), 4)
+                self.assertFalse(output.exists()); self.assertTrue(all("--save-prefix" in command for command in commands))
+                with patch.object(sys, "argv", [*flags, "--phase", "prepare"]):
+                    self.assertEqual(campaign.main(), 1)
+                self.assertEqual(json.loads(manifest_path.read_text()), prepared)
+                with patch.object(sys, "argv", [*flags, "--phase", "measure"]):
+                    self.assertEqual(campaign.main(), 0)
+                self.assertEqual(len(commands), 28); self.assertTrue(all("--save-prefix" not in command for command in commands[16:]))
+                self.assertEqual(len(list(evidence.iterdir())), 752)
+                manifest = json.loads(manifest_path.read_text())
+                self.assertEqual((manifest["status"], manifest["raw_records"], manifest["measured_rows"]), ("complete", 28, 8))
+                raw = [json.loads(line) for line in Path(str(output) + ".runs.jsonl").read_text().splitlines()]
+                self.assertEqual([row["raw_sequence"] for row in raw], list(range(1, 29)))
+                self.assertEqual([row["configuration"] for row in raw[24:]], list(reversed(campaign.CONFIGURATIONS)))
+                self.assertTrue(all(row["dataset"] == "full20b" for row in raw[16:]))
+                with patch.object(sys, "argv", [*flags, "--phase", "measure"]):
+                    self.assertEqual(campaign.main(), 1)
+                self.assertEqual(len(commands), 28)
+
+    def test_failure_and_timeout_terminal_packets_preserved_before_validation(self):
+        with tempfile.TemporaryDirectory(prefix="ogi-retained-session-fail-") as temporary:
+            directory = Path(temporary); commands = []
+            program, prior, binding, _, _ = self.fake_context(directory, commands)
+            for timed_out in (False, True):
+                output, evidence = directory / f"{timed_out}.tsv", directory / f"proof-{timed_out}"
+                packet = {"command": ["failed"], "returncode": -15 if timed_out else 127, "timed_out": timed_out,
+                    "stdout": "", "stderr": "retained failure", "metrics": {}, "native_measurements": {}}
+                flags = ["campaign", "--workload", str(program), "--runner", str(program), "--input-proof-manifest", str(prior),
+                    "--output", str(output), "--evidence-directory", str(evidence), "--phase", "prepare"]
+                with patch.object(campaign, "run_command", return_value=packet), \
+                        patch.object(campaign, "immediate_binding", return_value=binding), \
+                        patch.object(campaign, "build_identity", return_value={}), \
+                        patch.object(campaign, "source_identity", return_value={"commit": "fixture", "source_sha256": {}}), \
+                        patch.object(campaign, "source_clades", return_value={}), \
+                        patch.object(sys, "argv", flags), redirect_stderr(io.StringIO()):
+                    self.assertEqual(campaign.main(), 1)
+                raw = [json.loads(line) for line in Path(str(output) + ".runs.jsonl").read_text().splitlines()]
+                self.assertEqual(len(raw), 1); self.assertEqual(raw[0]["timed_out"], timed_out)
+                failure = json.loads(Path(str(output) + ".failure.json").read_text())
+                self.assertEqual((failure["status"], failure["raw_records"]), ("failed", 1))
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0], *REMAINING])

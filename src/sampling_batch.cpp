@@ -600,6 +600,7 @@ bool check_retained_spr_jobs(const retained_spr_job* jobs,size_t count,
         reinterpret_cast<uintptr_t>(j.memory)%alignof(memory_budget)||j.options.memory!=j.memory||
         j.memory==options.memory||j.status!=sampling_job_status::pending||!j.algorithm.tile_sites||
         !j.options.workers||j.options.workers>256||!j.operation.trials||j.operation.trials>64||!j.operation.attempts||
+        (j.operation.rng_start!=retained_spr_rng_start::keyed&&j.operation.rng_start!=retained_spr_rng_start::continued)||
         !j.trials||reinterpret_cast<uintptr_t>(j.trials)%alignof(retained_spr_trial)||
         j.trial_capacity<j.operation.trials||
         (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot&&j.mode!=retained_spr_mode::compact_snapshot)||

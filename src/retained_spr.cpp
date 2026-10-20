@@ -14,6 +14,7 @@ bool preflight(const retained_spr_job& j,error& err) noexcept {
       !j.algorithm.tile_sites||!j.operation.trials||j.operation.trials>64||!j.operation.attempts||
       !j.trials||reinterpret_cast<uintptr_t>(j.trials)%alignof(retained_spr_trial)||
       j.trial_capacity<j.operation.trials||
+      (j.operation.rng_start!=retained_spr_rng_start::keyed&&j.operation.rng_start!=retained_spr_rng_start::continued)||
       (j.mode!=retained_spr_mode::direct&&j.mode!=retained_spr_mode::snapshot&&j.mode!=retained_spr_mode::compact_snapshot)||
       (j.leaf_access!=working_fitch_leaf_access::point&&j.leaf_access!=working_fitch_leaf_access::stream)||
       (j.mode!=retained_spr_mode::direct&&j.leaf_access!=working_fitch_leaf_access::point))
@@ -81,7 +82,8 @@ bool run_retained_spr(retained_spr_job& j,ogi::stop_token token) noexcept {
   j={.id=id,.working=working,.memory=memory,.options=options,.algorithm=algorithm,.operation=operation,
     .mode=mode,.leaf_access=leaf_access,.trials=trials,.trial_capacity=capacity,.status=sampling_job_status::running};
   for(uint64_t k=0;k<operation.trials;++k)trials[k]={};
-  j.initial_rng_state=j.final_rng_state=scored_spr_seed(operation.seed,id);
+  j.initial_rng_state=j.final_rng_state=operation.rng_start==retained_spr_rng_start::keyed?
+    scored_spr_seed(operation.seed,id):operation.rng_state;
   j.initial_node_slots=working->node_slots();j.initial_edge_slots=working->edge_slots();
   auto& work_memory=*working->memory();
   const auto allocations=work_memory.allocation_count()+memory->allocation_count();

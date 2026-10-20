@@ -5,8 +5,14 @@
 namespace ogi_phylo {
 
 enum class retained_spr_mode { direct, snapshot, compact_snapshot };
+enum class retained_spr_rng_start { keyed, continued };
 struct retained_spr_options {
   uint64_t trials{8}, seed{2718}, attempts{1000};
+  // Keyed preserves the original seed/trajectory-ID stream. Continued accepts
+  // the exact already-keyed state, including zero; its first random draw alone
+  // performs the working-tree generator's existing zero-state normalization.
+  retained_spr_rng_start rng_start{retained_spr_rng_start::keyed};
+  uint64_t rng_state{};
 };
 // All per-query graph owners in either snapshot mode are fresh and destroyed before
 // the next query. Geometry is acquired history, NOT retained output storage.
@@ -34,6 +40,8 @@ struct retained_spr_trial {
 // kernel never initializes or reconstructs the working tree. The campaign
 // starts from a sampled view with NO warm-up moves; later callers may continue
 // a previously retained incumbent. Only the private working owner is mutated.
+// Topology retention alone does not continue RNG: keyed remains the default on
+// EVERY call. Use continued plus the preceding final_rng_state to resume draws.
 // This kernel never emits the chosen publication.
 struct retained_spr_job {
   uint64_t id{};
