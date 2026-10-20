@@ -5,8 +5,162 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [bulk reference-gap leaf projection](#forty-sixth-campaign-bulk-reference-gap-leaf-projection).
-Latest completed: [bulk reference-gap leaf projection](#forty-sixth-campaign-bulk-reference-gap-leaf-projection).
+Latest implementation: [checked numeric command expressions](#forty-seventh-campaign-checked-numeric-command-expressions).
+Latest completed: [checked numeric command expressions](#forty-seventh-campaign-checked-numeric-command-expressions).
+
+## Forty-seventh campaign: checked numeric command expressions
+
+Status: implementation, all profiles, first finite evaluation and final reviews
+pass; this handoff records closure. Frozen application source/tests/tools
+`a15c7f1`, companion C `09e46c2` and optional MIR `236342d`. Independent
+non-author source, test and sampling-trio reviews pass. The umbrella remains
+ACTIVE; the shared ledger records this run5 clean-commit count checkpoint. Fitch kernels,
+policies, defaults and scientific command ownership are unchanged.
+
+Every existing numeric command argument now accepts unsigned decimal literals,
+binary `+`, `-`, `*` and parentheses. Multiplication has precedence; binary
+operators are left-associative. EVERY literal and evaluated u64 intermediate
+is checked: there is no wrap, algebraic rescue or short-circuit. Literal range
+errors point to the literal, arithmetic overflow/underflow to its operator and
+existing command-domain failures to the whole argument. Unary signs, names,
+variables, division, calls and implicit multiplication are unsupported. Failed
+syntax, arithmetic, limits or domains retain the malformed-command category
+and perform no workspace effects.
+
+Syntax and semantics remain separate pure live refiners for eighteen verbs and
+sixteen-word pointer-free facts. Syntax checks expression structure WITHOUT
+conversion or folding, packing checked-u32 raw-token begin/end ranges into
+existing numeric words. Semantic refinement reads those dependencies, evaluates
+them and replaces each range with its u64 result before typed dispatch. Exact
+raw indices/newlines, mixed-name SPR layout and all seven numeric `begin`
+arguments remain supported. There is no AST owner, copied command-token array,
+persistent token pointer, new global token cap, MIR or arithmetic framework.
+Each expression allows at most 32 meaningful tokens and grouping depth 8;
+newlines do not count. A valid 31-token expression fits, while the next valid
+size, 33, exceeds the nominal limit. Existing source, command and parse-memory
+budgets still apply.
+
+Open nested commands retain `NeedInput`. Appending to an UNCONSUMED submission
+can reuse unaffected closed-prefix regions while completing an unfinished tail;
+this does not claim the unfinished expression had already semantically refined.
+Frontend `begin` starts a NEW submission, not an edit of executed effects:
+identical source can reuse facts but starts fresh effects; changed whole-source
+replacement conservatively retires ALL old regions. There is no public
+middle-edit API. No-op refinement and consumed success/failure/output-error
+replay remain effect-free, including after source or destination name/slot
+reuse. Source retirement preserves independently owned scientific results.
+
+Independent numeric tests pin manual/literal values, precedence/grouping, zero,
+MAX, intermediate failure spans, old domain checks, token/depth boundaries,
+malformed operators/separators/names and every numeric position. One actually
+executed `begin` gives EACH of its seven numeric arguments 31 meaningful tokens,
+exceeding 230 command tokens without a hidden fixed command-token buffer. It
+matches direct retained science and RNG. Append completion, fresh-P1 comparison,
+identical/changed new submissions, copied source lifetime, no-effect rejection,
+sticky failures and committed output-error prefixes remain checked. Four
+additional arithmetic TWO-round choice-rich workflows preserve the old literal
+matrix and compare full output records, provenance, independent choices/RNG,
+dense scientific controls and direct serial APIs through sampling, SPR and
+merge, actual input destruction, replay and final quota cleanup.
+
+The first [six actual checks](results/campaign47-native-attempt1.log) pass in
+3.93s: four native tests (base frontend, numeric, resident feedback and sample
+batch), the real instrumented CLI workflow and the 17-group host checker.
+The earlier [CLI-only check](results/campaign47-cli-attempt1.log) passes seven
+host tests in 0.425s, including sixteen scientific configurations and six
+arithmetic/operator failures with zero committed effects.
+
+| Verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 103/103, 130.63s | [Tests](results/campaign47-release-attempt1.log) |
+| Focused strict Debug | 13/13, 12.82s | [Tests](results/campaign47-debug-attempt1.log) |
+| Focused Debug ASan | 13/13, 23.42s | [Tests](results/campaign47-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 13/13, 16.96s | [Tests](results/campaign47-ubsan-attempt1.log) |
+| Focused Debug TSan | 13/13, 62.45s | [Tests](results/campaign47-tsan-attempt1.log) |
+
+The focused application scope is TWELVE resident native tests, including the
+new numeric test, plus ONE real CLI workflow: thirteen checks, not the previous
+nineteen-test Fitch-focused scope. No unchanged Fitch source is being rebuilt
+as a new private-cost observation. Companion shared/C five-profile checks,
+isolated costs and exact restoration pass; C profile totals are 10.11 / 13.10 /
+16.72 / 14.97 / 63.60s (Release / Debug / ASan / UBSan / TSan), with restored
+Release 10.01s. Independent final compiler and application verification/cost
+audits pass. All first epochs pass without a C15/C47 source/test correction.
+
+The isolated one-job, warm, configuration-excluded private COMMAND rebuild is
+2.242813487s / 83,352KiB max-child RSS: ONE `src/larch3.cpp` translation unit
+plus the `ogi_larch3` archive ONLY. It is not a link, clean build, aggregate RSS
+or cold-cache observation. The probe was removed after exit; exact restored
+source SHA256 is
+`d3ec3f777c9d23d14084c3809db18b61301bd625b223d1589f8f9834e45517f1`.
+See [actions](results/campaign47-private-command-build.log) and
+[metrics](results/campaign47-private-command-build.metrics.tsv).
+
+### Expression-driven owned sampling evaluation
+
+The SAME sampling native/host/checker trio adds explicit `--numeric-arguments
+expressions`, retaining the default literal contracts and old job/lifecycle
+columns. The expression-specific mode/schema binds the ACTUAL command
+`sample_batch(out,source,2000-21,3*4,2+2);` to seed 1979, start 12, count 4 and
+IDs 12..15. Synthetic negatives check wrong mode/schema/command/parameters/IDs,
+source identity, lifecycle and work while retaining old literal controls.
+
+The reviewed finite recipe has four canonical real10k children, chain/CDRA ×
+P1/P4, eight TSVs containing sixteen job and twenty lifecycle rows. Each child
+loads one resident source and a separate direct-reference import, samples four
+independently owned outputs, and compares full live records/genomes and native
+work against direct controls, including source history, consumed replay, actual
+source drop, stale handles and zero cleanup. The real input is a no-choice TREE:
+four owned copies do not demonstrate topology diversity and consume zero RNG
+draws. Genuine arithmetic/literal/direct DAG choices are tiny-test scope.
+
+Existing limits remain: 512MiB main, 16MiB frontend, 32MiB controller, four
+128MiB private outputs and a 2GiB resident aggregate, plus the old separate
+direct-proof budgets. LIMITs, actual current/peaks, owner-peak sums, virtual
+reservation and max-child RSS remain distinct. The 300s/256GiB child bounds
+add no host or timing gate. No initial serial sample, SPR, Fitch, MIR, 20B,
+historical replay, warmups or PB/state exports are added. The first expression
+packet passes without a retry; all native jobs are drained. Independent final
+actual-packet/documentation reviews pass; this handoff records clean-drained closure.
+
+| Backing / pool | Joined four-tree batch | Resident command attribution | Paired process wall |
+| --- | ---: | ---: | ---: |
+| Chain / 1 | 0.140284324s | 0.174468071s | 0.414232088s |
+| Chain / 4 | 0.040760562s | 0.073635203s | 0.315558853s |
+| CDRA / 1 | 0.138465796s | 0.172263323s | 0.419209327s |
+| CDRA / 4 | 0.039151070s | 0.072421014s | 0.314425747s |
+
+One observation per configuration, not a literal-versus-expression timing
+comparison or speed/allocator gate. Prepared worker capacity is NOT observed
+overlap, CPU utilization or intratree parallelism. Resident command attribution
+includes typed load/batch/replay PLUS direct source-drop API; paired wall/RSS
+also include separate reference/import/direct controls/proof/cleanup. Frontend
+prepare includes source setup/refinement, not isolated arithmetic latency.
+Every job selects13,299 nodes/13,298 edges/17,054 mutations+alleles and zero RNG
+draws. The exact selection signature is decimal u64 `18292765387683707212`,
+stored as a STRING in the [compact summary](results/campaign47-summary.json)
+to avoid floating-point rounding. Full native live/direct source, graph/genome,
+work and lifetime checks pass, with independent science/RNG limited to tiny DAGs.
+
+Workspace current before/after source drop is40,419,199/31,871,980B chain or
+58,644,744/46,177,344B CDRA. Retained1GiB LIMIT reservation is not current;
+1056MiB transient admission includes the32MiB controller under2GiB RESIDENT
+aggregate, not the separate frontend/reference/direct-control budgets.
+Owner-peak sums are conservative upper bounds, not simultaneous RSS. Four CDRA
+outputs reserve16GiB virtual address space, not resident allocation. All owners
+clean to zero; cumulative copies/allocations do not reset. The
+[first acquisition log](results/campaign47-acquisition-attempt1.log) binds the
+external raw/manifest/eight TSVs (16,814B), with no output serialization.
+
+Next recommended C16: checked signed division/remainder together at existing
+multiplicative precedence, executed-only zero/MIN-over-minus-one guards before
+host operations, preserving lazy branches/SSA/arity/source refinement/budgets;
+no calls or generic CFG. Recommend larch48 source-derived immutable numeric
+constants within one bounded submission, paired with an explicit whole-file
+script submission mode preserving existing line mode/REPL. This is NOT a
+persistent interactive-variable promise or a binding framework/MIR dependency.
+Source/API feasibility passes; concrete reviewed plans follow current closure;
+the recommendations are not implemented features.
 
 ## Forty-sixth campaign: bulk reference-gap leaf projection
 

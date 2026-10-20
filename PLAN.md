@@ -15,9 +15,25 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign47 planned
+## Current campaign: coordinated Campaign47 complete
 
-Run5/10 planned; completed4 in the shared ledger. Clean app `66fd163`, shared
+Run5/10 complete at `a15c7f1`; the shared ledger owns counting. All source/
+test/adapter/paired-trio reviews and first six checks pass3.93s, plus real
+CLI7 and host17 checks. Private command-TU cost/exact restoration pass. All
+companion compiler profiles/costs/CLI/restoration/final evidence review pass.
+Full application Release103/focused13 in all four Debug/sanitizer profiles,
+first finite four-child sampling-expression packet and independent compiler/
+application verification/cost and actual-packet/summary audits pass. Native
+jobs are drained; final documentation reviews pass and this handoff records scoped clean closure.
+No source/test correction. Actual command resolves seed1979/IDs12..15/count4,
+with full live/direct/source-drop/replay/cleanup proofs; no-choice real TREE
+versus tiny DAG independent diversity remains explicit. Recommend larch48
+source-derived immutable numeric constants inside an explicit bounded source
+submission, plus whole-file CLI submission mode preserving old lines/REPL (no
+persistent interactive-variable promise/MIR/framework). Pair C16 checked signed
+division/remainder with runtime guards/lazy source-driven semantics. Source/API
+feasibility passes; concrete reviewed next plans follow current closure.
+Clean app `66fd163`, shared
 `40e4644`, C `12bfa26`, libogi `f0d0d5d`. C46's meaningful bulk gain and small
 residual source helper support returning to useful workflow language work,
 not another automatic fine-grained optimizer variant/default change.
@@ -25,12 +41,12 @@ Review/commit before edits; C15 multiple inputs advances the other real consumer
 
 ### Campaign47: checked numeric command expressions
 
-- [ ] Unsigned decimal literals, binary `+ - *`, parentheses; multiplication
+- [x] Unsigned decimal literals, binary `+ - *`, parentheses; multiplication
       precedence, left-associative +/-, check EVERY u64 intermediate. Literal
       range errors point at literal, operation overflow/underflow at operator,
       existing COUNT/TRIALS/START-range/domain errors at the whole argument.
       No wrap/algebraic rescue/unary/names/variables/division/calls/new verbs/MIR.
-- [ ] Per existing live command grammarlet, syntax finds top-level arguments
+- [x] Per existing live command grammarlet, syntax finds top-level arguments
       (max existing9), validates names/path/expression structure and emits source-
       derived syntax facts. Separate semantic rule reads those dependencies,
       folds numbers and applies old domain checks, no workspace effects during
@@ -42,7 +58,7 @@ Review/commit before edits; C15 multiple inputs advances the other real consumer
       expression limit32 meaningful tokens/parenthesis depth8; preserve source/
       command/memory limits and current malformed diagnostic classification for
       consumer limit errors. Skip newlines but preserve exact raw indices/spans.
-- [ ] Preserve NeedInput for incomplete nested source, append only before
+- [x] Preserve NeedInput for incomplete nested source, append only before
       consumption, begin as NEW submission (not editing executed effects).
       Test append-completion of an unfinished expression with unaffected closed
       prefix owner/fact reuse; do not claim a completed semantic expression had
@@ -57,7 +73,7 @@ Review/commit before edits; C15 multiple inputs advances the other real consumer
       positions incl seven-argument numeric begin and mixed-name SPR. Extend
       genuine TWO-round tiny choice-rich arithmetic/literal/direct feedback,
       comparing full outputs and RNG, source-drop and quota cleanup.
-- [ ] Extend SAME `larch3_sample_batch` native/host/checker with explicit
+- [x] Extend SAME `larch3_sample_batch` native/host/checker with explicit
       `--numeric-arguments literals|expressions`, default literal contracts intact.
       Expression-only schema/mode/actual-command observations bind
       `sample_batch(out,source,2000-21,3*4,2+2);` to seed1979/start12/count4 and
@@ -67,7 +83,7 @@ Review/commit before edits; C15 multiple inputs advances the other real consumer
       program or generic evidence framework. Independent synthetic host
       negatives must reject wrong mode/schema/actual command/parameters/IDs/
       source/lifecycle/work and retain old literal cases.
-- [ ] First finite four canonical real10k children chain/CDRA×P1/P4, one resident
+- [x] First finite four canonical real10k children chain/CDRA×P1/P4, one resident
       load plus separate direct-reference import, existing128MiB private outputs/
       32MiB controller/512MiB main/16MiB frontend/2GiB resident aggregate and old
       direct-proof budgets,300s/256GiB, fresh external paths. Real input TREE
@@ -75,7 +91,7 @@ Review/commit before edits; C15 multiple inputs advances the other real consumer
       initial serial sample/history/SPR/Fitch/20B/warmup/PB/state export or speed
       gate. Track source/build/input/actual expression/memory/copy/lifetime facts;
       max-child RSS, limits, owner-peak sums and VA remain distinct.
-- [ ] Root max4 global jobs/no same-build overlap, isolated private command-TU
+- [x] Root max4 global jobs/no same-build overlap, isolated private command-TU
       cost/restoration (not unchanged Fitch/core replay), full Release/relevant
       focused Debug/ASan/UBSan/TSan and actual CLI, independent non-author source/
       tests/driver/checker/packet/docs reviews. Companion C15 five profiles/costs.

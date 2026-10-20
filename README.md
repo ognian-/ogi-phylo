@@ -106,20 +106,35 @@ observations show~16–20% lower batch walls here, not a statistical guarantee o
 allocator ranking. Full science, DP/cursor/event work, user-copy counts and
 retained output-current charges remain unchanged. See
 [the compact summary](results/campaign46-summary.json),
-[the current plan](PLAN.md#campaign46-bulk-reference-gap-leaf-projection) and
+[the completed plan](PLAN.md#campaign46-bulk-reference-gap-leaf-projection) and
 [the bulk policy](#bulk-reference-gap-leaf-projection).
 Independent actual-packet/final documentation reviews pass; Campaign46 is
 complete and the shared ledger records clean-drained closure. The umbrella is ACTIVE.
 Companion C14's one explicit i32 input belongs to ckit-c/MIR, not larch3's
 language or dependencies.
 
-Next recommended Campaign47 adds checked u64 constant `+`, `-`, `*` and grouping
-in numeric command arguments through the existing typed interpreter: the same
-two refinement rules, eighteen verbs and sixteen-word facts, with no MIR.
-Finite literal/direct workflow controls should establish correctness. This is
-not another automatic Fitch microvariant campaign or a default-policy change.
-Companion C15 would add uniform multiple builtin-i32 parameters under unchanged
-budgets, separately from larch3's language.
+Campaign47 implements checked u64 constant `+`, `-`, `*` and grouping in every
+numeric command argument through the existing typed interpreter, at source
+`a15c7f1`. The first six checks, full103-test Release and thirteen focused checks
+in each Debug/ASan/UBSan/TSan profile pass, including numeric/full-feedback and
+real-CLI integration. The isolated command-TU build/restoration checks also pass.
+The first four-child expression-sampling packet passes with exact canonical
+parameters, source/direct-output comparisons, replay/drop and cleanup checks.
+Independent final packet/documentation reviews pass; Campaign47 is complete
+and the shared ledger records clean-drained closure. The umbrella is ACTIVE. See
+[the compact summary](results/campaign47-summary.json),
+[the current plan](PLAN.md#campaign47-checked-numeric-command-expressions)
+and [the expression contract](#checked-numeric-command-expressions).
+Fitch defaults are unchanged. Companion C15's uniform multiple builtin-i32
+parameters remain separate C/MIR work, not a larch3 dependency.
+
+Next recommended Campaign48 explores source-derived immutable numeric constants
+within a bounded submission and an explicit whole-file script-submission mode,
+preserving existing linewise scripts and the REPL. This does not promise
+persistent interactive constants, MIR or a language framework. Source/API
+feasibility passes; concrete reviewed plans follow C47 closure. Companion C16
+would address checked signed `/` and `%`, runtime guards and lazy evaluation separately in
+C/MIR. Release/production qualification remains deferred.
 
 ## Larch3 resident workspace
 
@@ -167,9 +182,12 @@ Names are identifiers of at most 63 bytes. Paths use double quotes and support
 `\\`, `\"`, `\n` and `\t` escapes, with at most 4,095 decoded bytes. Native
 plain/gzip file loading uses the existing importer; `load(..., "-")` and
 `save(..., "-")` are rejected because stdin/stdout belong to the interpreter.
-Command integers are unsigned
-decimal in `0..18446744073709551615`; leading zeros remain decimal. Signs, hex,
-exponents, fractions and overflow are rejected before graph work. EOF exits
+Numeric command arguments accept unsigned decimal literals in
+`0..18446744073709551615`, binary `+`, `-`, `*` and grouping parentheses;
+leading zeros remain decimal. Every intermediate is checked, with no unary
+signs, names, division, hex, exponents or fractions. Existing literal commands
+remain valid. Numeric CLI options keep their existing literal-decimal syntax;
+expression support is for command arguments, not executable options. EOF exits
 cleanly unless a command is unfinished. The workspace holds at most 16 named
 graphs plus one retained search; graph/run names share an occupied-name check.
 
@@ -209,6 +227,75 @@ or replay cannot execute an accepted submission twice; deliberately entering the
 same command again is a new request. Loaded graphs outlive retired command
 source/parse storage. Graph/run handles are workspace-local and generation-
 checked; command facts never retain borrowed graph/projection pointers.
+
+### Checked numeric command expressions
+
+Arithmetic is available in ALL existing numeric argument positions: seeds/IDs,
+counts, roots, waves/trials and clade-page bounds. Names and quoted paths are not
+expressions. For example, after loading `main`:
+
+```text
+sample_batch(trees, main, (2000-20)-1, 3*4, 2+2);
+```
+
+This is the same request as literal seed1979, start12 and count4. Multiplication
+binds tighter than addition/subtraction; binary operators are left-associative.
+Every literal and EVERY evaluated intermediate must fit u64. There is no wrap,
+algebraic rescue or short-circuit: `1-2+1` fails at the first subtraction, and
+`0*(18446744073709551615+1)` fails inside the group. Unary `+`/`-`, variables,
+identifiers, division, function calls and implicit multiplication are unsupported.
+Existing command-specific domains apply AFTER evaluation, including COUNT,
+WAVES/TRIALS, MIN/MAX bounds and checked START+job-count ranges. Literal range
+errors point to the literal, arithmetic errors to the operator and domain errors
+to the whole argument. Syntax/arithmetic/expression-limit/domain failures retain
+the existing malformed-command classification and perform no graph work.
+
+Each numeric expression admits at most32 meaningful tokens and grouping depth8,
+excluding the surrounding command parentheses. Literals, operators and grouping
+parentheses count; newlines do not. Valid expressions have odd token counts:
+31 fits this nominal cap, while the next valid size33 exceeds it. Existing
+submission/command/parse-memory limits still apply. There is no extra global
+command-token cap, copied command-token array, AST owner or arithmetic API.
+
+The same two pure live refiners still produce sixteen-word, pointer-free facts
+for the same eighteen verbs. Syntax splits at most the existing nine top-level
+arguments and checks expression structure WITHOUT conversion or folding. Each
+existing numeric syntax word packs a checked-u32 begin/end raw-token range;
+semantic refinement reads that source-dependent fact, evaluates it and replaces
+the same word with its u64 value. Raw newlines and exact source indices survive;
+seven numeric `begin` arguments and mixed-name `spr` keep their old layouts.
+Workspace dispatch, canonical numeric responses, publication boundaries and
+source/graph ownership remain unchanged. No MIR or generic language framework
+is introduced.
+
+An open nested expression remains `NeedInput` until its command closes; appending
+to an UNCONSUMED submission can reuse unaffected closed-prefix regions while
+completing the unfinished tail. It does not edit previously executed effects.
+`command_frontend::begin` starts a NEW submission: identical source may reuse
+facts but starts fresh effects; changed whole-source replacement conservatively
+retires all old parse regions, not only the changed expression. There is no
+public middle-edit API. No-op refinement and replay are different from explicit
+resubmission. Consumed successful/failed/output-error submissions never re-fold,
+reprint or re-execute against replacement names; source retirement does not
+destroy independently owned graphs. The language's retained-search
+`begin(RUN,TREE,...)` remains a separate scientific command, not that frontend reset API.
+
+The first finite C47 workload executes the actual typed command
+`sample_batch(out,source,2000-21,3*4,2+2);`, resolving seed1979/start12/count4 and
+IDs12..15. Its real10k input is a TREE with ZERO choices/RNG draws, so four owned
+outputs are not topology diversity; independent tiny choice-rich DAG tests own
+the scientific/RNG proof. Full live source/direct comparisons, consumed replay,
+stale source handles after drop, surviving private outputs and final zero-current
+cleanup all pass. Large direct controls share sampler kernels, not an independent
+large biological oracle.
+
+Native four-tree batch times are140.284/40.761ms for chain P1/P4 and
+138.466/39.151ms for CDRA P1/P4. Whole-child process walls are~0.414/0.316s and
+~0.419/0.314s respectively, INCLUDING separate direct controls, proof and cleanup.
+Pool1/4 describes requested/prepared workers, not observed overlap or simultaneous
+CPU execution. Frontend setup/refinement is not isolated arithmetic/parse cost;
+these single observations are not a literal-versus-expression timing comparison,
+speedup claim or allocator ranking. See the linked compact packet summary.
 
 ### Copied workspace inventory
 
