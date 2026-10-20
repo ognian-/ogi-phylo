@@ -26,6 +26,12 @@ available. Its resident commands now sample owned trees and drive the existing
 bounded retained anchored-SPR/Fitch kernels. This is not arbitrary-DAG SPR,
 whole-tree optimization or a general scientific scripting language.
 
+Campaign36's two full20B controls now exercise explicit drop, reclaimed result
+quota and checked name/slot reuse without reloading. Implementation/tests,
+acquisition, independent packet/documentation reviews and coordinated handoff pass.
+See [current results](RESULTS.md#thirty-sixth-campaign-graph-drop-quota-recovery-and-checked-name-reuse)
+and the [compact evidence summary](results/campaign36-summary.json).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:

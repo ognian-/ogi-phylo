@@ -5,7 +5,151 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [resident discovery, retirement and restart](#thirty-fifth-campaign-resident-discovery-retirement-and-restart).
+Latest: [graph drop, quota recovery and checked name reuse](#thirty-sixth-campaign-graph-drop-quota-recovery-and-checked-name-reuse).
+
+## Thirty-sixth campaign: graph drop, quota recovery and checked name reuse
+
+Implementation, local verification, the two-child frozen acquisition and its
+independent actual-packet/documentation reviews pass on 2026-10-20. The coordinated
+campaign and handoff are complete. Application acquisition
+binds `8a06aa4` (implementation `b35db43`), ckit `76c0986` (core regression
+`38d2219`) and libogi `f0d0d5d`; the separately verified C implementation is
+`88febc6`. Plans were reviewed/committed before implementation and source was
+frozen before acquisition. Core/MIR/foundation implementations and scientific
+kernels remain unchanged. See the [compact recipe, identities and observations](results/campaign36-summary.json).
+
+### Delivered and verified
+
+`drop(NAME)` explicitly destroys one loaded, sampled or merged graph, releasing
+its name/slot and invalidating its handles/views. It refuses the exact source of
+any retained run until retirement, including failed/finalized states whose atlas
+still borrows it. Other independently owned graphs, saved results, handles and
+the cumulative load count survive. A main-budget drop frees actual storage but
+retains the main LIMIT reservation; a saved-result drop also releases its private
+output quota. It does not delete input files, cascade, retire, roll back or evolve
+a source. [Usage and lifetime rules](README.md#explicit-graph-drop-and-name-reuse)
+describe the existing ckit typed-command path and exactly-once/error prefixes.
+
+Graph-slot generations advance without wrap; exhausted slots are quarantined.
+Private production-shared boundary helpers test saturation without adding a
+public mutation/debug setter. Tiny API/script controls cover both backings/P1/P4,
+all five retained phases, independent parent/sample lifetimes, protected and
+stale/foreign/wrong-kind rejection, actual charge/quota release, name reuse,
+output failure after committed drop and old-submission replay after replacement.
+
+Application Release passes **82/82** (128.00s), followed by the final hardened
+host checker's **eleven synthetic groups** in a separate focused recheck:
+[Release](results/campaign36-release.log), [checker](results/campaign36-checker.log).
+The four focused resident tests pass Debug ASan/UBSan/TSan **4/4 each**:
+[ASan](results/campaign36-asan.log), [UBSan](results/campaign36-ubsan.log),
+[TSan](results/campaign36-tsan.log). Checker groups are transcript/provenance
+regressions, not eleven independent biological controls or production qualification.
+
+The C consumer independently implements one bounded child compound with local
+integer typedefs, ordered shadowing and restoration, actual cast/value choices
+and real linear MIR; nineteen generic ckit acceptance groups separately exercise
+source-closed nested refinement. Ckit and ckit-c pass all five focused
+profiles without changing core/MIR read budgets or adding an opcode/framework.
+See [C results](../ckit-c/RESULTS.md) and [kernel results](../ckit/RESULTS.md).
+Isolated one-job strict GCC-trunk/Ninja clean/private-edit observations are
+4.950/2.645 s for ckit (maximum child RSS 71,328/71,072 KiB), and 7.787/1.072 s for
+ckit-c (71,392/57,880 KiB). Private edits compile one translation unit and leave
+unrelated shared components untouched; probes were removed and source restored.
+These are single warm-filesystem observations, not aggregate compiler RSS or gates.
+
+### Frozen load-once workload and proof scope
+
+Exactly TWO full20B P4 children, chain/CDRA once each, completed the first epoch
+without native failure or redraw. No real10k repeats, warmups or preparation
+children were acquired. The immediate compact C35 summary selects only the actual
+full20B PB and one existing read-only canonical state; no historical manifest walk
+or new full-source export is required. Sample seed 1979/ID 12 and runtime roots
+13,19,26,40 are rediscovered through inventory and independently derived topology.
+Root 40 nests inside 13: unique coverage is 374/588,825 leaves (0.06352%), not
+multiplied by roots or runs. The acquired source is a canonical tree; tiny tests
+supply actual DAG-choice and independent algorithm coverage.
+
+Each child loads/samples once, runs A (seed 2718) and B (seed 31415), finishing and
+retiring each. C (seed 161803) initially rejects; dropping A then admits C, which
+finishes into A's SAME graph name/slot with a fresh generation. Each run has one
+wave × two trials × four roots: **24 valid trials, 36 retained-search score queries,
+12 publications and zero exhaustion** per child. These are THREE separate
+five-occurrence results, A deliberately deleted—not one cumulative union.
+Publication assignments are additional work. Actual decisions are **zero accepted,
+one tie and 23 worse** per child; the tie is C/root 40/logical trajectory 15.
+There is no biological improvement requirement or claim.
+
+The successful recovery follows the actual reservation plan:
+
+| Stage | Reservation, GiB | Outcome |
+| --- | ---: | --- |
+| A/B saved and retired | 8 | Both independent output quotas retained |
+| First C admission | 13.625 requested against 12 | Reject; existing 8 GiB and counters unchanged |
+| Drop A | 6 | Release its 2 GiB quota, retain B/source/sample |
+| New C admission/finish | 11.625 | Admit and save replacement result |
+| Retire C | 8 | B+C remain independently owned |
+
+Native live controls compare actual sample/working topology, records, payload,
+genomes, moves, scores/UA/RNG and every publication/final result against separate
+direct owners before borrowed views retire. A is compared before intentional
+release; independent direct A is also destroyed. B is checked through C and
+retirement. Complete source fields/genomes match the bound 793,713,046-byte
+read-only state before/after; that file is neither copied nor rewritten. Large
+direct controls share kernels: this is adapter/lifetime evidence, not independent
+large biological-kernel verification. PB bytes alone do not cover omitted metadata.
+
+Only C's native PB plus trial/job/inventory/lifecycle TSVs are newly retained per
+child: **ten artifacts, 121,292,491 bytes**, all outside Git. Each C PB is 60,639,073
+bytes with identical actual bytes across backings; actual trial/job/inventory
+transcripts also match. A/B/sample/direct/local-publication PBs are not duplicated.
+The author checker corroborates scalar decisions with actual 12-job records,
+final ownership with the last lifecycle row, exact 16-phase counter/handle/quota
+snapshots and disjoint attribution. Original raw packets are retained before
+validation.
+
+Independent non-author actual-packet audit passes. It recomputed source/build,
+executable/compiler, immediate PB/state, raw/output and all ten artifact
+identities; decoded actual PB topology to verify inventory/coverage; and checked
+all 48 trials/24 jobs, fresh keyed streams, strict decisions/score/UA, 32 lifecycle
+rows, quota recovery, generations and B survival. Complete source/sample/genome
+preservation relies on the reviewed native explicit live comparisons, NOT an
+independent decode of the canonical state or retained after-state. Final
+independent documentation review passes.
+
+### Observations and actual ownership
+
+| Full20B backing, P4 | Mixed command/API seconds | Paired process seconds | Paired peak RSS, KiB |
+| --- | ---: | ---: | ---: |
+| Chain | 45.753 | 113.522 | 4,588,804 |
+| CDRA | 48.525 | 122.516 | 4,484,204 |
+
+Inventory uses the direct workspace API; other resident phases include frontend/
+typed dispatch and replay, with null command output. Controls/proofs interleave.
+Mixed attribution is **not isolated script end-to-end latency**, and paired wall/
+RSS includes direct controls, held results and proof/export. No scaling, timing
+win or allocator ranking follows from these single observations. Three begins
+total 20.351/22.356s chain/CDRA and three finishes 16.763/17.399s; the three bounded
+search advances total 0.195/0.196s. Global setup/materialization dominates this recipe.
+
+Rejected C dispatch/replay leaves actual owner/current/allocation/copy counters,
+names, generations, load count and graphs unchanged; no run/scientific work is
+published. Dropping A then releases **402,025,074 bytes chain / 560,435,472 CDRA**:
+private graph storage 402,020,754/560,431,152 plus 4,320 bytes of main-budget graph/
+budget metadata. No graph allocation/copy occurs during drop. Quota release is
+2 GiB, not the actual released bytes and not a promised RSS decrease. A's slot 2
+generation 1 becomes C's slot 2 generation 2; B's slot 3 generation 1 survives.
+Both stale old A and replay of its OLD successful drop leave B/C untouched.
+
+After C retirement, unique resident live ownership is 1,674,558,696/2,327,921,968
+bytes chain/CDRA, versus the 8 GiB reservation. Conservative owner-peak upper bounds
+are 2,676,313,477/3,527,255,337 bytes, not simultaneous measured peaks or paired RSS.
+Cumulative tracked resident copying is 533,413,370 bytes on both, counting the
+common main budget once and including deliberately dropped A. CDRA's active-
+session retained VA peak is 56 GiB + 16 KiB; chain reports 16 KiB explicit runtime/pool
+VA, not its complete malloc-backed address space. The 256 GiB address-space cap
+and 12 GiB reservation are evaluation settings, not production host requirements.
+Every child reports zero charged ownership after final cleanup; production/
+release qualification and unrelated algorithm work remain deferred.
 
 ## Thirty-fifth campaign: resident discovery, retirement and restart
 

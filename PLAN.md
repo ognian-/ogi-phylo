@@ -2,8 +2,11 @@
 
 ## Current campaign: coordinated Campaign36
 
-Status (2026-10-20): planning explicit graph drop/name reuse with ckit4/C4.
-Start clean at `b128396`; preserve scientific kernels/defaults/evidence.
+Status (2026-10-20): graph drop/name reuse is implemented and verified with
+ckit4/C4. All82 Release tests and four focused resident profiles pass; exactly
+two full20B P4 children and independent actual packet audit pass. Final
+independent documentation review and coordinated handoff pass. Started clean
+at `b128396`; scientific kernels/defaults/historical evidence remain controls.
 The [shared plan](../ckit/PLAN.md#fourth-coordinated-campaign-scoped-names-and-explicit-graph-lifetimes)
 owns coordinated completion. Review/commit scope before implementation.
 
@@ -13,27 +16,27 @@ owns coordinated completion. Review/commit scope before implementation.
 drop(NAME);
 ```
 
-- [ ] Add checked `drop_graph(object_handle,error&)` and typed command. All
+- [x] Add checked `drop_graph(object_handle,error&)` and typed command. All
       loaded/sample/merged graph kinds may drop; run names are not graphs.
       Reject foreign/stale/unknown handles before effects. No implicit cascade,
       retire, rollback or source evolution.
-- [ ] Protect the source of ANY retained run phase until retirement, including
+- [x] Protect the source of ANY retained run phase until retirement, including
       failed/finalized runs whose atlas/observations still borrow it. Reject
       without changing views, graph/science/counters or allocation/ownership.
-- [ ] Destroy graph before its private budget; release its graph/name slot and
+- [x] Destroy graph before its private budget; release its graph/name slot and
       saturating-advance generation, quarantining exhausted slots. Reuse name/
       slot without ABA; invalidate old handles/borrowed views only for this graph.
       Use tiny production-shared private generation helpers for boundary tests,
       not a public mutation/debug setter or framework.
-- [ ] Main-budget drops reclaim actual owned bytes but not the main LIMIT
+- [x] Main-budget drops reclaim actual owned bytes but not the main LIMIT
       reservation. Result drops reclaim actual private storage AND output quota.
       Preserve unrelated graphs/runs/load counter and independently owned samples/
       saved results after dropping their loaded/merged parent.
-- [ ] Preserve effect-free ckit refinement, NeedInput, exactly-once submissions
+- [x] Preserve effect-free ckit refinement, NeedInput, exactly-once submissions
       and sticky committed output-error prefixes. Old successful or output-failed
       drop replay after a separate submission reuses the name must not delete
       its replacement. Explicit new submission targets the current name normally.
-- [ ] Independent tiny API/script tests across chain/CDRA × P1/P4 check all five
+- [x] Independent tiny API/script tests across chain/CDRA × P1/P4 check all five
       retained phases, exact payload/genomes/references and transient views,
       protected preflight, parent/sample independence, actual quota recovery,
       name/slot reuse/stale/foreign/wrong-kind cases, saturation policy and zero
@@ -60,27 +63,38 @@ THREE separate five-occurrence results, A intentionally deleted. Require zero
 exhaustion for those completed counts; rejected preflight performs no trials.
 No biological improvement, speed or allocator-winner requirement.
 
-- [ ] Compare actual direct sample/search/publication/final records, genomes,
+- [x] Compare actual direct sample/search/publication/final records, genomes,
       RNG/decisions and result B survival before borrowed views retire. Source
       actual field/genome stream matches the read-only state before/after.
       Tiny controls independently exercise diversity/algorithm behavior; large
       direct controls share scientific kernels and prove adapter/lifetime work.
-- [ ] Export ONLY C final PB plus four compact trial/job/inventory/lifecycle TSVs
+- [x] Export ONLY C final PB plus four compact trial/job/inventory/lifecycle TSVs
       per child, no A/B/source/sample/direct/publication duplicates. All bulk goes
       `../ogi-phylo-results`; keep original failed packets/fresh epochs and a
       small tracked recipe/results/identity summary.
-- [ ] Report failed-admission preservation, drop actual charges/output quota,
+- [x] Report failed-admission preservation, drop actual charges/output quota,
       generations/name reuse, retained B, unique live/peak-upper-bound/copy counts,
       VA and paired RSS distinctly. Mixed command/API attribution inside paired
       controls is not isolated product latency/RSS; source input is a tree.
-- [ ] Root alone admits native builds, never concurrently in one build tree;
+- [x] Root alone admits native builds, never concurrently in one build tree;
       use at most four compiler jobs globally and drain builds/tests before
       exclusive full20B acquisition. Run Release/proportional Debug/sanitizers
       and isolated clean/private-edit compiler costs, without timing/host gates.
-- [ ] Finish independent non-author implementation/evidence/docs reviews,
+- [x] Finish independent non-author implementation/evidence/docs reviews,
       living usage/results/status, scoped local commits, clean worktrees and
       drained workers. Recommend but do not start a next campaign. Production
       and other deferred work stay deferred.
+
+### Recommended next frontier, not started
+
+Expose a small copied, read-only workspace inventory through the same typed
+command path: names, checked handles/kinds and run phase/source. There are at
+most16 graph entries/one run; no pagination, cache or background work is needed.
+Report shared main ownership/reservation once, not as each object's private
+bytes, and do not increment inspection counters or retire borrowed views.
+Coordinate with the C consumer's straight-line assignment slice and existing
+ckit dependencies, retaining kernels/defaults and bounded tests/evaluation.
+Write/review a future scope before starting; no next campaign is active.
 
 <a id="current-campaign-coordinated-campaign35"></a>
 

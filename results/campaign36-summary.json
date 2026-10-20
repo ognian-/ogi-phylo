@@ -1,0 +1,258 @@
+{
+  "campaign": 36,
+  "date": "2026-10-20",
+  "status": "complete: implementation/tests/acquisition/independent packet/documentation reviews and coordinated handoff pass",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "epoch": "campaign36-resident-graph-drop-attempt1.tsv",
+  "scope": "Load-once graph drop, quota recovery and checked name/slot reuse; paired adapter/lifetime controls, not global optimization",
+  "recipe": {
+    "address_space_bytes": 274877906944,
+    "aggregate_bytes": 12884901888,
+    "artifacts_per_child": 5,
+    "children": 2,
+    "drop_quota_bytes": 2147483648,
+    "main_bytes": 4294967296,
+    "occurrences_per_result": 5,
+    "output_bytes": 2147483648,
+    "preparation_children": 0,
+    "publication_stride": 1,
+    "publications": 12,
+    "query": {
+      "cursor": 0,
+      "limit": 4,
+      "max_leaves": 2048,
+      "min_leaves": 32,
+      "scan_nodes": 4096
+    },
+    "rejected_c_requested_bytes": 14629732352,
+    "roots": [
+      13,
+      19,
+      26,
+      40
+    ],
+    "runs": 3,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "search_queries": 36,
+    "search_seeds": [
+      2718,
+      31415,
+      161803
+    ],
+    "timeout_seconds": 1200,
+    "trials_per_wave": 2,
+    "valid_trials": 24,
+    "warmups": 0,
+    "waves_per_run": 1,
+    "width": 4,
+    "configurations": [
+      [
+        "full20b",
+        "chain",
+        4
+      ],
+      [
+        "full20b",
+        "cdra",
+        4
+      ]
+    ],
+    "three_separate_result_occurrences": [
+      5,
+      5,
+      5
+    ],
+    "result_a_intentionally_dropped": true
+  },
+  "immediate_c35_summary": {
+    "path": "results/campaign35-summary.json",
+    "bytes": 4960,
+    "sha256": "5f9c7dfa0ddd848f778d974c18ad60a5f5352de9a7b663021221568131a60f83"
+  },
+  "input": {
+    "path": "build/workloads/campaign4/20b.native.pb",
+    "bytes": 56181107,
+    "sha256": "fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925",
+    "nodes": 772581,
+    "edges": 772580,
+    "leaves": 588825,
+    "roots": [
+      13,
+      19,
+      26,
+      40
+    ],
+    "root_leaf_counts": [
+      211,
+      68,
+      95,
+      204
+    ],
+    "unique_covered_leaves": 374,
+    "nested_root": "40 inside 13",
+    "read_only_state": {
+      "path": "campaign34-resident-science-attempt2/full20b-chain-workers-4.source-before.state",
+      "bytes": 793713046,
+      "sha256": "72a1bcd30ce4ecba98a8a5d36aec61e79ab88d633cb11fe4c85baf8bc0a9362c"
+    }
+  },
+  "source_commits": {
+    "ckit": "76c0986413046d113266177fcbf1332e20b86f06",
+    "libogi": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",
+    "ogi_phylo": "8a06aa4418c2dd86a7de57255b3ae3b9d76e3076",
+    "ogi_phylo_implementation": "b35db43",
+    "ckit_core_regression": "38d2219",
+    "ckit_c_separately_verified": "88febc6"
+  },
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); complete maps retained only in external manifest",
+  "source_maps": {
+    "ckit": {
+      "files": 7,
+      "sha256": "957409c70665fde6fcbf329e11726a0b3e58b97f27aae5a103800567c79c898c"
+    },
+    "libogi": {
+      "files": 416,
+      "sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"
+    },
+    "ogi_phylo": {
+      "files": 230,
+      "sha256": "9cca5c113a283d0d688e26c77524574ca244a92e95ce123fcbf7dd7c5b97faf5"
+    }
+  },
+  "build": {
+    "directory": "build-campaign36",
+    "configuration": "Release, Ninja, C++26, strict no hosted C++ standard library",
+    "compiler_version": "g++-trunk (GCC) 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "68ddf29e4839e1a00d94106806fe4848f4b7ff6ef6720ac396c0a4cf56d4bc1f",
+    "compile_commands_sha256": "60c7d8715629301957b5571b89d58922bff0649f6a5a8ee1944ce18f6016379d",
+    "workload": {
+      "name": "ogi_phylo_larch3_graph_drop",
+      "bytes": 1361224,
+      "sha256": "28e7f5928688f256b04ccaef49a5f637b64213bea91474555c8a99aa21197129"
+    },
+    "runner": {
+      "name": "ogi_phylo_measure",
+      "bytes": 15768,
+      "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"
+    }
+  },
+  "reservation_gib": {
+    "sampled": 4,
+    "begin_a": 9.625,
+    "finish_a": 9.625,
+    "retire_a": 6,
+    "begin_b": 11.625,
+    "finish_b": 11.625,
+    "retire_b": 8,
+    "rejected_c_requested": 13.625,
+    "rejected_c_held": 8,
+    "drop_a": 6,
+    "begin_c": 11.625,
+    "finish_c": 11.625,
+    "retire_c_holding_b_c": 8
+  },
+  "graph_identities": {
+    "old_a": {
+      "slot": 2,
+      "generation": 1
+    },
+    "held_b": {
+      "slot": 3,
+      "generation": 1
+    },
+    "replacement_c_same_name": {
+      "slot": 2,
+      "generation": 2
+    },
+    "run_generations": [
+      1,
+      2,
+      3
+    ]
+  },
+  "per_child_science": {
+    "loads": 1,
+    "valid_trials": 24,
+    "retained_search_score_queries": 36,
+    "publications": 12,
+    "accepted": 0,
+    "ties": 1,
+    "worse": 23,
+    "exhausted": 0,
+    "tie": "run C seed161803, root40/logical trajectory15",
+    "result_c_nodes": 772581,
+    "result_c_edges": 772580,
+    "result_c_native_bytes": 60639073,
+    "result_c_native_sha256": "70ceab6656c445afa608146324e63132fb5038ece4d2e7bc0e6980c677717c28"
+  },
+  "observations": [
+    {
+      "storage": "chain",
+      "workers": 4,
+      "mixed_resident_command_api_seconds": 45.753386563,
+      "paired_process_seconds": 113.521594878,
+      "paired_peak_rss_kib": 4588804,
+      "three_begin_seconds": 20.350807303,
+      "three_advance_seconds": 0.194639142,
+      "three_finish_seconds": 16.763224094999998,
+      "drop_dispatch_seconds": 0.027734044,
+      "drop_private_released_bytes": 402020754,
+      "drop_main_released_bytes": 4320,
+      "drop_owned_released_bytes": 402025074,
+      "workspace_owned_live_bytes": 1674558696,
+      "workspace_peak_upper_bound_bytes": 2676313477,
+      "owned_tracked_copy_bytes": 533413370,
+      "owned_allocations": 57124,
+      "active_session_retained_virtual_peak_bytes": 16384
+    },
+    {
+      "storage": "cdra",
+      "workers": 4,
+      "mixed_resident_command_api_seconds": 48.525217616,
+      "paired_process_seconds": 122.516379192,
+      "paired_peak_rss_kib": 4484204,
+      "three_begin_seconds": 22.355673623,
+      "three_advance_seconds": 0.196279225,
+      "three_finish_seconds": 17.39864577,
+      "drop_dispatch_seconds": 0.029088616,
+      "drop_private_released_bytes": 560431152,
+      "drop_main_released_bytes": 4320,
+      "drop_owned_released_bytes": 560435472,
+      "workspace_owned_live_bytes": 2327921968,
+      "workspace_peak_upper_bound_bytes": 3527255337,
+      "owned_tracked_copy_bytes": 533413370,
+      "owned_allocations": 57168,
+      "active_session_retained_virtual_peak_bytes": 60129558528
+    }
+  ],
+  "evidence": {
+    "native_children": 2,
+    "failed_children": 0,
+    "artifacts": 10,
+    "artifact_bytes": 121292491,
+    "output": {
+      "name": "campaign36-resident-graph-drop-attempt1.tsv",
+      "bytes": 1134,
+      "sha256": "74a8abe3a79ae89ccb5f00d270cd3463382ea987a6ba5a7b410800fac9be322e"
+    },
+    "raw": {
+      "name": "campaign36-resident-graph-drop-attempt1.tsv.runs.jsonl.gz",
+      "bytes": 2942,
+      "sha256": "b110294a2f8d7632a13a56ef3d663c71a97b00f245a73356007c3e8138b4438d"
+    },
+    "packet_review": "pass",
+    "documentation_review": "pass"
+  },
+  "limits": [
+    "Full20B input is a canonical tree; tiny native controls supply DAG-choice/independent algorithm coverage",
+    "Zero accepted moves, one tie and23 worse proposals per child; not biological improvement or global SPR",
+    "Three independent five-occurrence results; A deliberately deleted, B and C retained, not one cumulative union",
+    "Large live direct controls share scientific kernels; only C is newly exported and cross-backing compared as native bytes",
+    "Mixed command/API attribution is interleaved with controls/proofs, not isolated product latency; paired RSS includes controls and proof work",
+    "Owned copying/allocations are cumulative work including dropped A, with common main budget counted once; ownership peak sums are conservative, not RSS",
+    "Active-session retained VA is not complete process VA or RSS;256GiB address-space cap/12GiB reservation is not a production host requirement",
+    "Independent packet/documentation reviews pass; no allocator winner, speed or production qualification claim"
+  ]
+}
