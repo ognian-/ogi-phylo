@@ -5,7 +5,171 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [copied read-only workspace inventory](#thirty-seventh-campaign-copied-read-only-workspace-inventory).
+Latest: [explicit native save and projected reload](#thirty-eighth-campaign-explicit-native-save-and-projected-reload).
+
+## Thirty-eighth campaign: explicit native save and projected reload
+
+Implementation, verification and the first two-child acquisition pass on
+2026-10-20, as do independent actual-packet/final documentation reviews and
+coordinated handoff. The source-frozen application
+is f5a5c8e, ckit is 2d21edb and libogi is f0d0d5d; the separately verified C
+consumer is 2f3ff7b. These are code checkpoints, NOT a claim of clean acquisition
+worktrees: manifests retain the actual documentation edits/untracked test logs.
+See the [compact recipe, identities and observations](results/campaign38-summary.json).
+
+### Delivered and verified
+
+The new save command uses pure typed ckit refinement and the existing exclusive
+native writer. Callers of the const API supply a dedicated empty external writer
+budget; the dispatcher uses a transient 128 KiB budget admitted against complete
+workspace reservations. Save does not inspect, mutate graph/scientific state,
+advance RNG, expire views, change graph ownership or increment the load count.
+
+A successful write commits before printing its response. Consumed replay does
+not write again; only a new submission is a retry. Existing files, symlinks,
+FIFOs/devices and stdout/REPL stream targets are never overwritten. A failed
+write can leave a NEW partial file despite a zero committed-command prefix.
+There is no rollback, transactional rename, fsync, atomic publication or
+durability promise. This is the existing native wire projection, not archival
+preservation of aliases, annotations/provenance, MAT-only metadata or original
+genome handles. [Usage](README.md#explicit-native-save) explains those limits.
+
+Tiny API/script controls cover chain/CDRA × P1/P4, all three graph kinds/five
+retained phases, unchanged actual payload/genomes/accounting/views, stopped
+tokens, stale/foreign/wrong-kind rejection, budget/aggregate boundaries, stream/
+existing-file preservation, independently specified PB bytes and a real partial
+write under scoped RLIMIT_FSIZE. Tests restore process settings before assertions.
+Output failures retain successful effects and consumed replay never retries.
+
+Application Release passes **86/86** (127.91s):
+[Release](results/campaign38-release-attempt2.log). Six focused resident tests
+pass strict Debug **6/6** (4.20s), ASan **6/6** (6.79s), UBSan **6/6** (5.53s)
+and TSan **6/6** (20.21s):
+[Debug](results/campaign38-debug-attempt2.log),
+[ASan](results/campaign38-asan-attempt2.log),
+[UBSan](results/campaign38-ubsan-attempt2.log),
+[TSan](results/campaign38-tsan-attempt2.log).
+The ten host-checker groups are synthetic provenance/transcript regressions,
+not ten independent native biological or wire-format oracles.
+
+Initial [Release](results/campaign38-save-build-attempt1.log) and
+[ASan](results/campaign38-asan-build-attempt1.log) build failures are preserved:
+a local handle shadowed an unqualified graph type in the tiny golden test.
+Qualifying that type fixed compilation before the passing profiles/source freeze.
+There was no failed native acquisition child or discarded runtime epoch.
+
+Optional MIR now has checked i32 subtraction with widened arithmetic, validation/
+scratch/prefix controls and independent boundary oracles; larch3 still links
+core only, not MIR. The C consumer uses actual unary 0-x and left-associative
+additive +/- syntax, source-derived cast/value choices, bounds and exact
+reference MIR, preserving unrelated edit results and existing limits. Ckit
+and ckit-c pass all five focused profiles (2/2 and 1/1 respectively).
+Fresh isolated one-job clean/private-edit observations are 0.927/0.224 s for the
+MIR test target (63,096/52,156 KiB maximum child RSS, 2/1 TUs) and 8.891/1.266 s
+for the C-consumer target build (71,128/58,800 KiB, 6/1 TUs). Configuration is
+excluded, probes are removed and restored-source Release controls pass.
+These are target observations, not whole-core build costs or timing gates.
+See [MIR results](../ckit/RESULTS.md) and [C6 results](../ckit-c/RESULTS.md).
+
+### Frozen workload and exact proof scope
+
+Exactly TWO full20B P4 children, chain/CDRA once, completed the first epoch.
+Only the immediate compact C37 summary selects actual input PB bytes and one
+existing read-only canonical state. No historical manifest walk, preparation
+child, warmup, old quota replay, duplicate direct PB or new source-state export.
+
+Sample 1979/ID 12, runtime roots 13/19/26/40 and search seed 161803 are fixed.
+Each child runs one wave × one trial × four roots: **4 valid trials, 8 retained
+search queries, 4 publications, zero exhaustion and one five-occurrence result**.
+Publication assignment is additional work. Actual decisions are **zero accepted,
+one tie and three worse**; the tie is root 40/logical trajectory 15. Four proposals
+consume eight RNG state draws per child. This is not an improvement gate.
+
+The source is a canonical tree; root 40 nests within 13, covering 374/588,825
+unique leaves (0.06352%), not global search. The finished/reloaded graph remains
+**772,581 nodes/772,580 edges—a tree**, not new DAG enrichment. Five merger
+occurrences are not five distinct topologies. Tiny tests supply actual choices
+and independent algorithm behavior; large direct controls share scientific kernels.
+
+Each child loads, samples and searches once, finishes a result, then saves it
+through typed dispatch while finalized run/views remain live. A single captured
+response supplies metrics from that ONE actual writer invocation. Save and its
+consumed replay leave all recorded workspace/science/allocation/copy/handle
+values and borrowed views unchanged. Both sessions retire before the one explicit
+resident reload, reducing peak ownership. Final load_count is 2, with four graphs:
+source 0:1, tree 1:1, result 2:1 and reloaded 3:1.
+
+Six lifecycle rows are save-before, save-after, save-replay, retired, reloaded
+and cleared. They record 20 actual counters plus graph/run identities and unique
+accounting. Original source fields/genomes match the bound 793,713,046-byte
+read-only state before/after the FULL workflow. Native live controls compare
+actual sample/working/result payloads/genomes, moves, score/UA/RNG and publications
+against separate direct owners before borrowed views retire.
+
+The reload is normally validated with separate proof scratch. Its exact
+projected fields are compared to a separately written expectation from the
+retained live direct result: dense IDs/topology/root/kinds, primary sample bytes,
+ordered per-edge mutations/alleles/chromosomes, clades/float bits and reference.
+No full metadata/genome archival equality or raw mutation-pool layout is required.
+
+Only **one resident PB plus trial/job/lifecycle TSVs per child** is newly retained:
+eight artifacts totaling 121,286,003 bytes, including only 7,857 bytes of TSVs.
+Each PB is 60,639,073 bytes; actual PB/trial/job bytes match across backings.
+There is no second direct serialization. Original raw packets are retained
+before validation. Independent actual-packet/summary review passes, including
+actual source/build/input/state/raw/artifact identities, transcript arithmetic
+and separate decoding of the NEW PB's projected records/tree. The audit binds
+the old source state by hash; its live semantic comparison is the reviewed
+native control, not an independently decoded biological oracle.
+
+### Writer, ownership and timings
+
+| Full20B, P4 | Save dispatch seconds | Reload seconds | Command/API seconds | Paired seconds | Paired peak RSS, KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chain | 0.140198 | 2.496 | 20.857 | 49.652 | 3,783,484 |
+| CDRA | 0.159141 | 2.538 | 21.803 | 52.757 | 3,692,596 |
+
+Save preparation adds 2.509/2.386 ms chain/CDRA; consumed replay takes 1.885/1.956 µs.
+The actual writer reports 60,639,073 encoded/written bytes, 926 write calls,
+one 65,536-byte staging buffer, 65,552-byte scratch charge, one allocation and
+zero explicitly tracked-copy bytes on both backings. Zero tracked-copy does NOT
+mean zero serialization stores: encoding and writes still move bytes.
+These non-fsync observations are not durable-write or disk-throughput benchmarks.
+
+Command/API attribution interleaves direct controls and proofs; it is not an
+isolated product pipeline. Paired wall/RSS includes live source/sample/result/
+reload, direct sample/final owners, parsing, baseline reads and proof/writer work.
+No scaling, timing-win or allocator ranking follows from these single observations.
+
+After reload, unique resident live ownership is 1,741,016,400/2,414,101,352 bytes
+chain/CDRA against 6 GiB reservation. Conservative whole-workflow owner-peak
+envelopes are 2,226,874,819/2,919,406,281 bytes: max(finalized-run envelope,
+post-reload main peak+result peak), not simultaneous measured peaks or RSS.
+Cumulative graph-budget tracked copying is 391,218,666 bytes on both, counting
+main once. Writer work is separate. Extra semantic-validation proof scratch
+peaks at 6,953,260 bytes under a 256 MiB cap outside the workspace aggregate.
+
+Active-session retained VA is 16 KiB chain / 56 GiB + 16 KiB CDRA, not whole-process
+VA or RSS. The 12 GiB aggregate, 6 GiB retained reservation and 256 GiB address-space
+cap are planning/evaluation settings, not production host requirements.
+Clear releases all charged owners while retaining only the 4 GiB main LIMIT
+reservation. Production/release qualification remains deferred.
+
+### Reproduce deliberately
+
+Drain competing native jobs, use the source/executable identities in the compact
+summary, and choose fresh external paths; the archived epoch must not be reused.
+The acquired native wait4 helper is reused unchanged from build-campaign34,
+not a reacquired historical scientific workload.
+
+```sh
+python3 tools/benchmark_larch3_save_reload.py \
+  --workload build-campaign38/ogi_phylo_larch3_save_reload \
+  --runner build-campaign34/ogi_phylo_measure \
+  --summary results/campaign37-summary.json \
+  --output ../ogi-phylo-results/NEW-EPOCH.tsv \
+  --evidence-directory ../ogi-phylo-results/NEW-EPOCH
+```
 
 ## Thirty-seventh campaign: copied read-only workspace inventory
 

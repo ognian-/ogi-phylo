@@ -1,0 +1,888 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign38/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign38/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign38
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+      Start  1: test_genome
+
+1: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_genome
+1: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+1: Test timeout computed to be: 60
+1: persistent genome tests passed
+ 1/86 Test  #1: test_genome ...................................   Passed    0.04 sec
+test 2
+      Start  2: test_graph
+
+2: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_graph
+2: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+2: Test timeout computed to be: 60
+2: graph validation tests passed
+ 2/86 Test  #2: test_graph ....................................   Passed    0.00 sec
+test 3
+      Start  3: test_input
+
+3: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_input
+3: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+3: Test timeout computed to be: 60
+ 3/86 Test  #3: test_input ....................................   Passed    0.00 sec
+test 4
+      Start  4: test_merge
+
+4: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_merge
+4: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+4: Test timeout computed to be: 60
+4: merge tests passed
+ 4/86 Test  #4: test_merge ....................................   Passed    0.06 sec
+test 5
+      Start  5: test_native
+
+5: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_native
+5: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+5: Test timeout computed to be: 60
+5: native checks passed
+ 5/86 Test  #5: test_native ...................................   Passed    0.01 sec
+test 6
+      Start  6: test_usher
+
+6: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_usher
+6: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+6: Test timeout computed to be: 60
+6: UShER importer tests passed
+ 6/86 Test  #6: test_usher ....................................   Passed    0.00 sec
+test 7
+      Start  7: test_wire
+
+7: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_wire
+7: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+7: Test timeout computed to be: 60
+7: wire checks passed
+ 7/86 Test  #7: test_wire .....................................   Passed    0.00 sec
+test 8
+      Start  8: test_anchored
+
+8: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_anchored
+8: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+8: Test timeout computed to be: 60
+8: Anchored atlas/extraction/planned jobs independent science passed
+ 8/86 Test  #8: test_anchored .................................   Passed    0.04 sec
+test 9
+      Start  9: test_anchored_merge
+
+9: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_anchored_merge
+9: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+9: Test timeout computed to be: 60
+9: Anchored merge full-equivalent science, eager multiplicity and rejection contracts passed
+ 9/86 Test  #9: test_anchored_merge ...........................   Passed    0.13 sec
+test 10
+      Start 10: test_anchored_retained
+
+10: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_anchored_retained
+10: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+10: Test timeout computed to be: 180
+10/86 Test #10: test_anchored_retained ........................   Passed    0.15 sec
+test 11
+      Start 11: test_anchored_retained_checkpoints
+
+11: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_anchored_retained_checkpoints
+11: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+11: Test timeout computed to be: 60
+11/86 Test #11: test_anchored_retained_checkpoints ............   Passed    1.36 sec
+test 12
+      Start 12: test_anchored_retained_groups
+
+12: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_anchored_retained_groups
+12: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+12: Test timeout computed to be: 180
+12/86 Test #12: test_anchored_retained_groups .................   Passed    4.76 sec
+test 13
+      Start 13: test_anchored_retained_session
+
+13: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_anchored_retained_session
+13: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+13: Test timeout computed to be: 180
+13/86 Test #13: test_anchored_retained_session ................   Passed    0.86 sec
+test 14
+      Start 14: test_anchored_session
+
+14: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_anchored_session
+14: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+14: Test timeout computed to be: 60
+14: Anchored frozen-source sessions: scheduled strict/collection waves, full variants, provenance and quotas passed
+14/86 Test #14: test_anchored_session .........................   Passed    0.78 sec
+test 15
+      Start 15: test_compact_snapshot
+
+15: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_compact_snapshot
+15: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+15: Test timeout computed to be: 180
+15: Compact fragment publication and fixed-boundary point/stream/control scoring passed
+15/86 Test #15: test_compact_snapshot .........................   Passed    0.13 sec
+test 16
+      Start 16: test_fitch
+
+16: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_fitch
+16: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+16: Test timeout computed to be: 60
+16: Fitch independent Sankoff/exhaustive/payload tests passed
+16/86 Test #16: test_fitch ....................................   Passed    0.35 sec
+test 17
+      Start 17: test_fitch_batch
+
+17: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_fitch_batch
+17: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+17: Test timeout computed to be: 60
+17: Fitch planned batches admission/cancellation/lifetime passed
+17/86 Test #17: test_fitch_batch ..............................   Passed    0.11 sec
+test 18
+      Start 18: test_fixed_root
+
+18: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_fixed_root
+18: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+18: Test timeout computed to be: 60
+18: Fixed-root independent boundary/Fitch/SPR/native tests passed
+18/86 Test #18: test_fixed_root ...............................   Passed    0.06 sec
+test 19
+      Start 19: test_genome_transfer
+
+19: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_genome_transfer
+19: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+19: Test timeout computed to be: 60
+19: genome-transfer tests passed
+19/86 Test #19: test_genome_transfer ..........................   Passed    0.01 sec
+test 20
+      Start 20: test_larch3
+
+20: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_larch3
+20: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+20: Test timeout computed to be: 60
+20: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=4 reused_regions=1 parser_live_bytes=7984196 parser_peak_bytes=7984196
+20/86 Test #20: test_larch3 ...................................   Passed    0.40 sec
+test 21
+      Start 21: test_larch3_drop
+
+21: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_larch3_drop
+21: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+21: Test timeout computed to be: 180
+21: resident_drop backing=chain workers=1 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=1 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=chain workers=4 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=1 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21: resident_drop backing=cdra workers=4 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+21/86 Test #21: test_larch3_drop ..............................   Passed    0.29 sec
+test 22
+      Start 22: test_larch3_lifecycle
+
+22: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_larch3_lifecycle
+22: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+22: Test timeout computed to be: 180
+22: resident_inventory backing=chain workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=chain workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_inventory backing=chain workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=chain workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=chain workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_inventory backing=cdra workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=cdra workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_inventory backing=cdra workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+22: resident_retirement backing=cdra workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22: resident_retirement backing=cdra workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+22/86 Test #22: test_larch3_lifecycle .........................   Passed    0.33 sec
+test 23
+      Start 23: test_larch3_objects
+
+23: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_larch3_objects
+23: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+23: Test timeout computed to be: 180
+23: resident_objects backing=chain workers=1 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=1 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=chain workers=4 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=1 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23: resident_objects backing=cdra workers=4 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+23/86 Test #23: test_larch3_objects ...........................   Passed    0.20 sec
+test 24
+      Start 24: test_larch3_save
+
+24: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_larch3_save
+24: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+24: Test timeout computed to be: 180
+24: resident_save backing=chain workers=1 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=1 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=1 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=1 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=1 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=4 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=4 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=4 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=4 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=chain workers=4 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=1 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=1 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=1 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=1 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=1 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=4 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=4 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=4 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=4 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24: resident_save backing=cdra workers=4 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+24/86 Test #24: test_larch3_save ..............................   Passed    0.33 sec
+test 25
+      Start 25: test_larch3_science
+
+25: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_larch3_science
+25: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+25: Test timeout computed to be: 180
+25: resident_science backing=chain workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+25: resident_science backing=chain workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+25: resident_science backing=cdra workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+25: resident_science backing=cdra workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+25/86 Test #25: test_larch3_science ...........................   Passed    0.16 sec
+test 26
+      Start 26: test_leaf_set
+
+26: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_leaf_set
+26: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+26: Test timeout computed to be: 60
+26: leaf-set caterpillar backend=chain nodes=5120/11264/24576/53248
+26: leaf-set caterpillar backend=cdra nodes=5120/11264/24576/53248
+26: leaf-set tests passed
+26/86 Test #26: test_leaf_set .................................   Passed    0.16 sec
+test 27
+      Start 27: test_merge_ingestion
+
+27: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_merge_ingestion
+27: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+27: Test timeout computed to be: 60
+27: independent merge ingestion accounting regressions passed
+27/86 Test #27: test_merge_ingestion ..........................   Passed    0.29 sec
+test 28
+      Start 28: test_merge_leaf_reuse
+
+28: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_merge_leaf_reuse
+28: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+28: Test timeout computed to be: 60
+28: independent merge-owned leaf recipe regressions passed
+28/86 Test #28: test_merge_leaf_reuse .........................   Passed    0.25 sec
+test 29
+      Start 29: test_merge_rank_order
+
+29: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_merge_rank_order
+29: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+29: Test timeout computed to be: 60
+29: independent lexical rank-order integration regressions passed
+29/86 Test #29: test_merge_rank_order .........................   Passed    0.37 sec
+test 30
+      Start 30: test_merge_spr
+
+30: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_merge_spr
+30: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+30: Test timeout computed to be: 60
+30/86 Test #30: test_merge_spr ................................   Passed    0.20 sec
+test 31
+      Start 31: test_multiway_integration
+
+31: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_multiway_integration
+31: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+31: Test timeout computed to be: 60
+31: multiway consumer integration tests passed
+31/86 Test #31: test_multiway_integration .....................   Passed    0.17 sec
+test 32
+      Start 32: test_retained_spr
+
+32: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_retained_spr
+32: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+32: Test timeout computed to be: 180
+32/86 Test #32: test_retained_spr .............................   Passed    0.38 sec
+test 33
+      Start 33: test_retained_spr_resume
+
+33: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_retained_spr_resume
+33: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+33: Test timeout computed to be: 180
+33/86 Test #33: test_retained_spr_resume ......................   Passed    0.17 sec
+test 34
+      Start 34: test_sampling
+
+34: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_sampling
+34: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+34: Test timeout computed to be: 60
+34: sampling exact local-choice/state/payload tests passed
+34/86 Test #34: test_sampling .................................   Passed    1.52 sec
+test 35
+      Start 35: test_sampling_batch
+
+35: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_sampling_batch
+35: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+35: Test timeout computed to be: 60
+35: sampling planned-batch identity/admission/cancellation tests passed
+35/86 Test #35: test_sampling_batch ...........................   Passed    0.14 sec
+test 36
+      Start 36: test_sampling_export
+
+36: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_sampling_export
+36: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+36: Test timeout computed to be: 60
+36/86 Test #36: test_sampling_export ..........................   Passed    0.13 sec
+test 37
+      Start 37: test_sampling_session
+
+37: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_sampling_session
+37: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+37: Test timeout computed to be: 180
+37: sampling persistent-session identity/lifetime/admission tests passed
+37/86 Test #37: test_sampling_session .........................   Passed    1.52 sec
+test 38
+      Start 38: test_sampling_spr
+
+38: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_sampling_spr
+38: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+38: Test timeout computed to be: 60
+38/86 Test #38: test_sampling_spr .............................   Passed    0.13 sec
+test 39
+      Start 39: test_sampling_spr_boundary
+
+39: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_sampling_spr_boundary
+39: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+39: Test timeout computed to be: 60
+39/86 Test #39: test_sampling_spr_boundary ....................   Passed    0.01 sec
+test 40
+      Start 40: test_sampling_view
+
+40: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_sampling_view
+40: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+40: Test timeout computed to be: 180
+40: sampling view exact projection/borrow/consumer/materialization tests passed
+40/86 Test #40: test_sampling_view ............................   Passed    2.97 sec
+test 41
+      Start 41: test_save_native
+
+41: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_save_native
+41: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+41: Test timeout computed to be: 60
+41/86 Test #41: test_save_native ..............................   Passed    0.00 sec
+test 42
+      Start 42: test_save_native_view
+
+42: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_save_native_view
+42: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+42: Test timeout computed to be: 60
+42: native sampled-view byte identity, borrowed payload, quotas and IO tests passed
+42/86 Test #42: test_save_native_view .........................   Passed    0.33 sec
+test 43
+      Start 43: test_scored_spr
+
+43: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_scored_spr
+43: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+43: Test timeout computed to be: 60
+43: Scored SPR independent replay/Sankoff/selection tests passed
+43/86 Test #43: test_scored_spr ...............................   Passed    0.04 sec
+test 44
+      Start 44: test_scored_spr_batch
+
+44: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_scored_spr_batch
+44: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+44: Test timeout computed to be: 60
+44: Scored SPR planned batches admission/cancellation/lifetime passed
+44/86 Test #44: test_scored_spr_batch .........................   Passed    0.04 sec
+test 45
+      Start 45: test_scored_spr_session
+
+45: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_scored_spr_session
+45: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+45: Test timeout computed to be: 60
+45: Session failure calibration pool=0 mode=0 private=164296/164320 merge=320076/320108
+45: Session failure calibration pool=0 mode=1 private=154552/154576 merge=310444/310476
+45: Session failure calibration pool=1 mode=0 private=1276984/1277008 merge=917932/917964
+45: Session failure calibration pool=1 mode=1 private=1267256/1267280 merge=908316/908348
+45: Session later failures: candidate=4 merge=4
+45: Scored SPR sessions: two actual promotions, replay/Sankoff, retirement and budgets passed
+45/86 Test #45: test_scored_spr_session .......................   Passed    0.35 sec
+test 46
+      Start 46: test_snapshot_keys
+
+46: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_snapshot_keys
+46: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+46: Test timeout computed to be: 60
+46: snapshot-local key rank tests passed
+46/86 Test #46: test_snapshot_keys ............................   Passed    0.00 sec
+test 47
+      Start 47: test_snapshot_keys_integration
+
+47: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_snapshot_keys_integration
+47: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+47: Test timeout computed to be: 60
+47: snapshot key integration tests passed
+47/86 Test #47: test_snapshot_keys_integration ................   Passed    0.07 sec
+test 48
+      Start 48: test_snapshot_order
+
+48: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_snapshot_order
+48: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+48: Test timeout computed to be: 60
+48: snapshot-order tests passed
+48/86 Test #48: test_snapshot_order ...........................   Passed    0.01 sec
+test 49
+      Start 49: test_snapshot_transfer
+
+49: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_snapshot_transfer
+49: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+49: Test timeout computed to be: 60
+49: bounded finalizer peaks chain reconstructed=85688 seeded=85808
+49: bounded finalizer peaks cdra reconstructed=674104 seeded=674224
+49: snapshot transfer tests passed
+49/86 Test #49: test_snapshot_transfer ........................   Passed    0.11 sec
+test 50
+      Start 50: test_spr
+
+50: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_spr
+50: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+50: Test timeout computed to be: 60
+50: multifurcating SPR tests passed
+50/86 Test #50: test_spr ......................................   Passed    0.09 sec
+test 51
+      Start 51: test_spr_anchored
+
+51: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_spr_anchored
+51: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+51: Test timeout computed to be: 180
+51: Borrowed anchored SPR local ownership/boundary/trials passed
+51/86 Test #51: test_spr_anchored .............................   Passed    0.12 sec
+test 52
+      Start 52: test_spr_merge
+
+52: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_spr_merge
+52: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+52: Test timeout computed to be: 60
+52/86 Test #52: test_spr_merge ................................   Passed    0.09 sec
+test 53
+      Start 53: test_spr_snapshot_transfer
+
+53: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_spr_snapshot_transfer
+53: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+53: Test timeout computed to be: 60
+53: independent SPR snapshot transfer regressions passed
+53/86 Test #53: test_spr_snapshot_transfer ....................   Passed    0.48 sec
+test 54
+      Start 54: test_spr_trial
+
+54: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_spr_trial
+54: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+54: Test timeout computed to be: 180
+54/86 Test #54: test_spr_trial ................................   Passed    0.11 sec
+test 55
+      Start 55: test_spr_view
+
+55: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_spr_view
+55: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+55: Test timeout computed to be: 180
+55/86 Test #55: test_spr_view .................................   Passed    0.98 sec
+test 56
+      Start 56: test_validation
+
+56: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_validation
+56: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+56: Test timeout computed to be: 60
+56: scalable validation tests passed
+56/86 Test #56: test_validation ...............................   Passed    0.03 sec
+test 57
+      Start 57: test_working_fitch
+
+57: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_working_fitch
+57: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+57: Test timeout computed to be: 180
+57: working Fitch score-only independent Sankoff/exhaustive/immutability tests passed
+57/86 Test #57: test_working_fitch ............................   Passed    0.14 sec
+test 58
+      Start 58: test_working_fitch_batch
+
+58: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_working_fitch_batch
+58: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+58: Test timeout computed to be: 180
+58/86 Test #58: test_working_fitch_batch ......................   Passed    0.08 sec
+test 59
+      Start 59: test_working_fitch_stream
+
+59: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign38/test_working_fitch_stream
+59: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+59: Test timeout computed to be: 180
+59: working Fitch streamed leaf projection exact cursor/Sankoff/immutability/budget tests passed
+59/86 Test #59: test_working_fitch_stream .....................   Passed    0.13 sec
+test 60
+      Start 60: test_larch3_science_campaign
+
+60: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_science_campaign.py"
+60: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+60: Test timeout computed to be: 1500
+60: ......
+60: ----------------------------------------------------------------------
+60: Ran 6 tests in 0.002s
+60: 
+60: OK
+60/86 Test #60: test_larch3_science_campaign ..................   Passed    0.08 sec
+test 61
+      Start 61: test_larch3_lifecycle_campaign
+
+61: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_lifecycle_campaign.py"
+61: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+61: Test timeout computed to be: 1500
+61: ..........
+61: ----------------------------------------------------------------------
+61: Ran 10 tests in 0.003s
+61: 
+61: OK
+61/86 Test #61: test_larch3_lifecycle_campaign ................   Passed    0.08 sec
+test 62
+      Start 62: test_larch3_graph_drop_campaign
+
+62: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_graph_drop_campaign.py"
+62: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+62: Test timeout computed to be: 1500
+62: ...........
+62: ----------------------------------------------------------------------
+62: Ran 11 tests in 0.006s
+62: 
+62: OK
+62/86 Test #62: test_larch3_graph_drop_campaign ...............   Passed    0.12 sec
+test 63
+      Start 63: test_larch3_workspace_inventory_campaign
+
+63: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_workspace_inventory_campaign.py"
+63: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+63: Test timeout computed to be: 1500
+63: ...........
+63: ----------------------------------------------------------------------
+63: Ran 11 tests in 0.020s
+63: 
+63: OK
+63/86 Test #63: test_larch3_workspace_inventory_campaign ......   Passed    0.14 sec
+test 64
+      Start 64: test_larch3_save_reload_campaign
+
+64: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save_reload_campaign.py"
+64: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+64: Test timeout computed to be: 1500
+64: ..........
+64: ----------------------------------------------------------------------
+64: Ran 10 tests in 0.013s
+64: 
+64: OK
+64/86 Test #64: test_larch3_save_reload_campaign ..............   Passed    0.13 sec
+test 65
+      Start 65: test_exact_comparison
+
+65: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_compare_loaders.py"
+65: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+65: Test timeout computed to be: 1500
+65: .....
+65: ----------------------------------------------------------------------
+65: Ran 5 tests in 0.011s
+65: 
+65: OK
+65/86 Test #65: test_exact_comparison .........................   Passed    0.08 sec
+test 66
+      Start 66: test_sampling_campaign
+
+66: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_sampling_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_sampling"
+66: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+66: Test timeout computed to be: 180
+66: ...
+66: ----------------------------------------------------------------------
+66: Ran 3 tests in 0.373s
+66: 
+66: OK
+66/86 Test #66: test_sampling_campaign ........................   Passed    0.46 sec
+test 67
+      Start 67: test_sampling_session_campaign
+
+67: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_sampling_session_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_sampling"
+67: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+67: Test timeout computed to be: 180
+67: ...
+67: ----------------------------------------------------------------------
+67: Ran 3 tests in 0.799s
+67: 
+67: OK
+67/86 Test #67: test_sampling_session_campaign ................   Passed    0.89 sec
+test 68
+      Start 68: test_sampling_view_campaign
+
+68: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_sampling_view_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_sampling"
+68: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+68: Test timeout computed to be: 180
+68: ...
+68: ----------------------------------------------------------------------
+68: Ran 3 tests in 1.576s
+68: 
+68: OK
+68/86 Test #68: test_sampling_view_campaign ...................   Passed    1.67 sec
+test 69
+      Start 69: test_sampling_export_campaign
+
+69: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_sampling_export_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_sampling"
+69: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+69: Test timeout computed to be: 180
+69: ...
+69: ----------------------------------------------------------------------
+69: Ran 3 tests in 2.004s
+69: 
+69: OK
+69/86 Test #69: test_sampling_export_campaign .................   Passed    2.10 sec
+test 70
+      Start 70: test_sampling_parallel_export_campaign
+
+70: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_sampling_parallel_export_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_sampling"
+70: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+70: Test timeout computed to be: 180
+70: ...
+70: ----------------------------------------------------------------------
+70: Ran 3 tests in 2.734s
+70: 
+70: OK
+70/86 Test #70: test_sampling_parallel_export_campaign ........   Passed    2.83 sec
+test 71
+      Start 71: test_sampling_spr_campaign
+
+71: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_sampling_spr_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo"
+71: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+71: Test timeout computed to be: 180
+71: ...
+71: ----------------------------------------------------------------------
+71: Ran 3 tests in 0.688s
+71: 
+71: OK
+71/86 Test #71: test_sampling_spr_campaign ....................   Passed    0.78 sec
+test 72
+      Start 72: test_spr_merge_campaign
+
+72: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_spr_merge_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--spr-merge" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_spr_merge"
+72: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+72: Test timeout computed to be: 180
+72: .....
+72: ----------------------------------------------------------------------
+72: Ran 5 tests in 0.580s
+72: 
+72: OK
+72/86 Test #72: test_spr_merge_campaign .......................   Passed    0.67 sec
+test 73
+      Start 73: test_working_fitch_campaign
+
+73: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_working_fitch_campaign.py" "--working-fitch" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_working_fitch"
+73: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+73: Test timeout computed to be: 180
+73: ....
+73: ----------------------------------------------------------------------
+73: Ran 4 tests in 0.587s
+73: 
+73: OK
+73/86 Test #73: test_working_fitch_campaign ...................   Passed    0.71 sec
+test 74
+      Start 74: test_retained_spr_campaign
+
+74: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_retained_spr_campaign.py" "--retained-spr" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_retained_spr"
+74: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+74: Test timeout computed to be: 180
+74: .....
+74: ----------------------------------------------------------------------
+74: Ran 5 tests in 2.191s
+74: 
+74: OK
+74/86 Test #74: test_retained_spr_campaign ....................   Passed    2.32 sec
+test 75
+      Start 75: test_streaming_fitch_campaign
+
+75: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_streaming_fitch_campaign.py" "--retained-spr" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_retained_spr"
+75: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+75: Test timeout computed to be: 180
+75: .......
+75: ----------------------------------------------------------------------
+75: Ran 7 tests in 2.260s
+75: 
+75: OK
+75/86 Test #75: test_streaming_fitch_campaign .................   Passed    2.39 sec
+test 76
+      Start 76: test_anchored_retained_campaign
+
+76: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_retained_spr_campaign.py" "--anchored-retained" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_anchored_retained"
+76: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+76: Test timeout computed to be: 180
+76: ........
+76: ----------------------------------------------------------------------
+76: Ran 8 tests in 3.210s
+76: 
+76: OK
+76/86 Test #76: test_anchored_retained_campaign ...............   Passed    3.35 sec
+test 77
+      Start 77: test_anchored_retained_session_campaign
+
+77: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_retained_session_campaign.py" "--anchored-retained-session" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_anchored_retained_session"
+77: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+77: Test timeout computed to be: 180
+77: ........
+77: ----------------------------------------------------------------------
+77: Ran 8 tests in 14.425s
+77: 
+77: OK
+77/86 Test #77: test_anchored_retained_session_campaign .......   Passed   14.56 sec
+test 78
+      Start 78: test_anchored_retained_groups_campaign
+
+78: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_retained_groups_campaign.py" "--anchored-retained-groups" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_anchored_retained_groups"
+78: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+78: Test timeout computed to be: 180
+78: ........
+78: ----------------------------------------------------------------------
+78: Ran 8 tests in 28.026s
+78: 
+78: OK
+78/86 Test #78: test_anchored_retained_groups_campaign ........   Passed   28.16 sec
+test 79
+      Start 79: test_anchored_retained_checkpoints_campaign
+
+79: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_retained_checkpoints_campaign.py" "--anchored-retained-groups" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_anchored_retained_groups" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo"
+79: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+79: Test timeout computed to be: 180
+79: .....
+79: ----------------------------------------------------------------------
+79: Ran 5 tests in 37.671s
+79: 
+79: OK
+79/86 Test #79: test_anchored_retained_checkpoints_campaign ...   Passed   37.81 sec
+test 80
+      Start 80: test_fitch_campaign
+
+80: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_fitch_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_fitch"
+80: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+80: Test timeout computed to be: 180
+80: ..
+80: ----------------------------------------------------------------------
+80: Ran 2 tests in 0.239s
+80: 
+80: OK
+80/86 Test #80: test_fitch_campaign ...........................   Passed    0.33 sec
+test 81
+      Start 81: test_scored_spr_campaign
+
+81: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_scored_spr_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--fitch-verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_fitch"
+81: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+81: Test timeout computed to be: 180
+81: ...
+81: ----------------------------------------------------------------------
+81: Ran 3 tests in 0.396s
+81: 
+81: OK
+81/86 Test #81: test_scored_spr_campaign ......................   Passed    0.49 sec
+test 82
+      Start 82: test_scored_spr_session_campaign
+
+82: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_scored_spr_session_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--fitch-verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_fitch"
+82: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+82: Test timeout computed to be: 180
+82: .....
+82: ----------------------------------------------------------------------
+82: Ran 5 tests in 0.975s
+82: 
+82: OK
+82/86 Test #82: test_scored_spr_session_campaign ..............   Passed    1.07 sec
+test 83
+      Start 83: test_anchored_campaign
+
+83: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_anchor"
+83: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+83: Test timeout computed to be: 180
+83: ....
+83: ----------------------------------------------------------------------
+83: Ran 4 tests in 0.245s
+83: 
+83: OK
+83/86 Test #83: test_anchored_campaign ........................   Passed    0.34 sec
+test 84
+      Start 84: test_anchored_session_campaign
+
+84: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_session_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_anchor"
+84: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+84: Test timeout computed to be: 180
+84: ...
+84: ----------------------------------------------------------------------
+84: Ran 3 tests in 1.189s
+84: 
+84: OK
+84/86 Test #84: test_anchored_session_campaign ................   Passed    1.28 sec
+test 85
+      Start 85: test_anchored_collection_campaign
+
+85: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_collection_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_anchor"
+85: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+85: Test timeout computed to be: 180
+85: ...
+85: ----------------------------------------------------------------------
+85: Ran 3 tests in 1.312s
+85: 
+85: OK
+85/86 Test #85: test_anchored_collection_campaign .............   Passed    1.41 sec
+test 86
+      Start 86: test_anchored_schedule_campaign
+
+86: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_schedule_campaign.py" "--ogi" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi-phylo" "--verifier" "/home/ogi-agent/github/ogi-phylo/build-campaign38/ogi_phylo_verify_anchor"
+86: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign38
+86: Test timeout computed to be: 180
+86: ...
+86: ----------------------------------------------------------------------
+86: Ran 3 tests in 1.365s
+86: 
+86: OK
+86/86 Test #86: test_anchored_schedule_campaign ...............   Passed    1.46 sec
+
+100% tests passed, 0 tests failed out of 86
+
+Total Test time (real) = 127.91 sec

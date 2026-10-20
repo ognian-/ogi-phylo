@@ -26,15 +26,17 @@ available. Its resident commands now sample owned trees and drive the existing
 bounded retained anchored-SPR/Fitch kernels. This is not arbitrary-DAG SPR,
 whole-tree optimization or a general scientific scripting language.
 
-Campaign37's two full20B controls exercise copied read-only workspace inventories
-around one load/sample/search/parent-drop/name-reuse workflow. Implementation,
-tests, first-epoch acquisition, independent packet audit and the final C syntax
-guard verification pass, as do independent final documentation review and
-coordinated handoff.
-Each P4 child completes 4 trials, 8 search queries and 4 publications, retaining only
-four compact TSVs and no new PB/state exports.
-See [current results](RESULTS.md#thirty-seventh-campaign-copied-read-only-workspace-inventory)
-and the [compact evidence summary](results/campaign37-summary.json).
+Campaign38 adds explicit bounded native `save`, without overwriting, replayed
+effects or graph/science mutation. All86 Release tests and four focused Debug/
+sanitizer profiles pass. Two full20B P4 controls save and explicitly reload one
+result each; the 60,639,073-byte PBs are identical across backings and projected
+reload fields match live direct controls. These results remain trees, not new
+DAG enrichment or archival checkpoints. Independent final packet/documentation
+reviews and coordinated handoff pass.
+See [current results](RESULTS.md#thirty-eighth-campaign-explicit-native-save-and-projected-reload)
+and the [compact evidence summary](results/campaign38-summary.json).
+Campaign37's copied inventory/name-reuse controls remain
+[historical evidence](RESULTS.md#thirty-seventh-campaign-copied-read-only-workspace-inventory).
 
 ## Larch3 resident workspace
 
@@ -59,6 +61,7 @@ The grammar retains `load(NAME, "PATH")`, `stats(NAME)`, `help` and `quit`, and
 includes these workspace/scientific commands:
 
 ```text
+save(NAME, "PATH");
 sample(TREE, DAG, SEED, ID);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
@@ -75,8 +78,9 @@ Newlines or semicolons terminate commands outside quotes and delimiters;
 an open quote or argument list requests continuation with `... ` on a terminal.
 Names are identifiers of at most 63 bytes. Paths use double quotes and support
 `\\`, `\"`, `\n` and `\t` escapes, with at most 4,095 decoded bytes. Native
-plain/gzip file loading uses the existing importer; `load(..., "-")` is rejected
-because stdin belongs to the command stream. Command integers are unsigned
+plain/gzip file loading uses the existing importer; `load(..., "-")` and
+`save(..., "-")` are rejected because stdin/stdout belong to the interpreter.
+Command integers are unsigned
 decimal in `0..18446744073709551615`; leading zeros remain decimal. Signs, hex,
 exponents, fractions and overflow are rejected before graph work. EOF exits
 cleanly unless a command is unfinished. The workspace holds at most 16 named
@@ -107,8 +111,8 @@ error and accept another submission. A script failure reports the number of
 committed commands: earlier effects are not rolled back, and later commands do
 not execute. A failed new load preserves existing objects. Output is flushed at
 each committed command boundary: an output failure after sampling, advancing,
-finishing, retirement or graph drop still reports that command as committed and
-retains its effects. A successfully prepared inventory page is one committed
+finishing, successful saving, retirement or graph drop still reports that command
+as committed and retains its effects. A successfully prepared inventory page is one committed
 command even if printing its summary or rows fails; later commands do not execute.
 The same committed-observation rule applies to `objects` output failures.
 
@@ -185,6 +189,7 @@ finish(result, search);
 retire(search);
 drop(tree);
 stats(result);
+save(result, "/new/path/result.pb");
 quit;
 ```
 
@@ -293,8 +298,46 @@ failed submission cannot drop a replacement subsequently given the same name;
 a genuinely new `drop(NAME)` submission intentionally targets the current name.
 
 All operations remain bounded and foreground-only. There are no background
-jobs, arbitrary-DAG SPR, standalone resident Fitch command, nonfinalizing save,
-source evolution or new optimizer algorithm in this slice.
+jobs, arbitrary-DAG SPR, standalone resident Fitch command, nonfinalizing run
+snapshot, source evolution or new optimizer algorithm in this slice.
+
+### Explicit native save
+
+`save(NAME, "PATH")` exclusively creates a new plain native protobuf from any
+loaded, sampled or merged graph. The path must not already exist; existing files,
+symlinks, FIFOs, devices and stream aliases are not overwritten. Saving leaves
+graph ownership, handles, load/inspection counters, scientific state and run
+views unchanged, including when a run is failed or finalized. It is synchronous,
+ignores the search stop token and does not finish a run or snapshot its evolving
+private working trees.
+
+This is the existing native wire projection, not an archival checkpoint:
+dense IDs/topology, primary sample identities, mutations/weights and reference
+are written. Full aliases, annotations, labels, original provenance/MAT metadata
+and genome handles are not preserved. Reload with `load(NEW_NAME, "PATH")`;
+do not expect archival equality with the original graph or a resumable session.
+
+The const typed API is
+`workspace::save_graph(handle, path, writer_budget, error, native_save_metrics)`.
+Its writer budget must be dedicated, empty and external to all workspace/run
+owners; it may be reused after the call returns with zero live scratch. The
+dispatcher supplies a local 128 KiB limit, transiently admitted in addition to
+complete workspace reservations. The writer acquires one 64 KiB staging buffer
+plus its allocation header before exclusive file creation, then releases it
+on every return. This limit is not allocated graph storage or an RSS cap.
+
+Metrics reset before preflight. Writer allocations/scratch, encoded staging
+stores, actual bytes written and write syscalls are reported separately from
+unchanged graph-owned counters. `tracked_copy_bytes` is the writer's explicit
+copy-counter delta, not a claim that serialization performs no staging stores.
+
+A writer failure can leave a NEW partial file—or a complete file if closing
+fails—even though that command is not in the committed prefix. No automatic
+unlink, retry or filesystem rollback occurs. A successful save commits before
+response output; a later output failure retains the saved file and that command.
+Replaying either consumed submission cannot write again, even after its path or
+workspace changes; a new explicit submission is a new attempt. There is no
+atomic rename, fsync, durability or archival guarantee.
 
 ### Explicit resource limits
 

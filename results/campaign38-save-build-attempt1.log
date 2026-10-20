@@ -1,0 +1,23 @@
+[0/2] Re-checking globbed directories...
+[1/5] Building CXX object CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o
+FAILED: [code=1] CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o 
+/home/ogi-agent/install/gcc-trunk/bin/g++-trunk -DOGI_CONTAINER_OBSERVABILITY=0 -DOGI_PHYLO_ZLIB=1 -DOGI_STRICT_RUNTIME=1 -D_GNU_SOURCE -I/home/ogi-agent/github/ogi-phylo/include -I/home/ogi-agent/github/libogi/common/include -I/home/ogi-agent/github/ogi-phylo/build-campaign38/libogi/generated/include -I/home/ogi-agent/github/libogi/cppmagic/include -I/home/ogi-agent/github/libogi/common/experimental/include -I/home/ogi-agent/github/ckit/include -O3 -DNDEBUG -std=c++26 -freflection -nostdinc++ -fno-exceptions -fno-rtti -MD -MT CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o -MF CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o.d -o CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o -c /home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp: In function ‘void {anonymous}::golden(paths&, ogi_phylo::storage_backend, uint32_t)’:
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:236:56: error: expected ‘;’ before ‘reloaded’
+  236 |     {memory_budget reload_memory{uint64_t{8}<<20};graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
+      |                                                        ^~~~~~~~~
+      |                                                        ;
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:236:95: error: ‘reloaded’ was not declared in this scope
+  236 |     {memory_budget reload_memory{uint64_t{8}<<20};graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
+      |                                                                                               ^~~~~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:15:28: note: in definition of macro ‘REQUIRE’
+   15 | #define REQUIRE(x) do{if(!(x)){check(false,__LINE__);return;}}while(false)
+      |                            ^
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:236:182: error: ‘reloaded’ was not declared in this scope
+  236 |     {memory_budget reload_memory{uint64_t{8}<<20};graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
+      |                                                                                                                                                                                      ^~~~~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:14:29: note: in definition of macro ‘CHECK’
+   14 | #define CHECK(x) check(bool(x),__LINE__)
+      |                             ^
+[2/5] Building CXX object CMakeFiles/ogi_phylo_larch3_save_reload.dir/tools/larch3_save_reload.cpp.o
+ninja: build stopped: subcommand failed.

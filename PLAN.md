@@ -2,7 +2,9 @@
 
 ## Current campaign: coordinated Campaign38
 
-Status (2026-10-20): planned, not implemented or measured. Start clean at
+Status (2026-10-20): complete. All86 Release tests/four focused profiles,
+two-child save/reload evaluation and independent source/evidence/documentation
+reviews pass; coordinated handoff is complete. Started clean at
 `3713799`, ckit `82a87eb`, ckit-c `42ef9cd`, libogi `f0d0d5d`. The
 [shared Campaign6](../ckit/PLAN.md#sixth-coordinated-campaign-explicit-native-saves-and-signed-arithmetic)
 owns completion. Independently review/commit scope before implementation.
@@ -13,32 +15,32 @@ owns completion. Independently review/commit scope before implementation.
 save(result,"/new/path/result.pb");
 ```
 
-- [ ] Add const checked `save_graph(handle,path,writer_budget,error,metrics)`
+- [x] Add const checked `save_graph(handle,path,writer_budget,error,metrics)`
       for all three graph kinds and any retained phase. Reset metrics before
       preflight; validate current owner/slot/generation and nonempty path of
       at most4095 bytes, reject `-`. No graph inspection increment or science/
       RNG/view/handle/ownership mutation. Synchronous save ignores the search
       stop token; do not promise cancellation inside the writer.
-- [ ] Caller supplies a dedicated EMPTY external budget, distinct from all
+- [x] Caller supplies a dedicated EMPTY external budget, distinct from all
       workspace/borrowed run owners; reject known main/private/controller aliases.
       Stage current reservations and checked-add writer LIMIT for transient
       aggregate admission, accepting valid exact UINT64_MAX sums. Dispatcher
       uses a local128KiB budget. Existing writer acquires fixed64KiB+header
       scratch BEFORE O_EXCL creation, releases every return, never overwrites
       existing files/symlinks/FIFOs/devices or stdout/REPL stream targets.
-- [ ] Reuse existing native projection unchanged: dense IDs/topology, primary
+- [x] Reuse existing native projection unchanged: dense IDs/topology, primary
       sample identity, mutations/weights/reference. Not archival aliases,
       annotations/provenance/MAT metadata or original genome handles. No stat/
       unlink/retry/rename/transaction framework, atomicity, fsync or durability.
       Writer allocations/encoded staging stores/actual writes/syscalls are
       separate from unchanged graph-owned copy/allocation counters.
-- [ ] Add14th command/mask16383 through existing fixed typed facts, shared
+- [x] Add14th command/mask16383 through existing fixed typed facts, shared
       path decoder and pure refinement; NeedInput has no effects. Successful
       write commits BEFORE response output. Failed writing may leave a NEW
       partial file despite zero committed prefix. Sticky successful/failed
       consumed replay never retries after path/workspace changes; new explicit
       submission is the only retry. Output failure retains successful save.
-- [ ] Independent tiny tests cover chain/CDRA × P1/P4, all kinds/five phases,
+- [x] Independent tiny tests cover chain/CDRA × P1/P4, all kinds/five phases,
       unchanged payload/genomes/accounting/views, stopped tokens, stale/foreign/
       wrong-kind targets, exact scratch boundary before create, aggregate caps,
       existing-file/symlink/FIFO/device/stdio preservation, independently known
@@ -53,32 +55,45 @@ new large baselines. Sample1979/id12, roots13/19/26/40, seed161803, one wave/one
 trial:4 valid trials/8queries/4publications/one5occurrence result per child.
 Original input is a tree; unique selected leaves remain374/588825, not global.
 
-- [ ] Load/sample/search once, compare actual direct science/RNG/records and
+- [x] Load/sample/search once, compare actual direct science/RNG/records and
       original source/sample/result payloads/genomes. Keep source alive and
       check its canonical field stream before/after workflow. Save finished
       result via typed dispatch while finalized run/views live; unchanged
       workspace counters/graph charges/views across save and consumed replay.
-- [ ] Retire both sessions before explicit resident reload to reduce peak;
+- [x] Retire both sessions before explicit resident reload to reduce peak;
       retain live direct final graph for a separately written wire-projection
       oracle: dense topology/root/kinds, primary samples, ordered mutations/
       alleles/chromosomes, clades/float bits and reference bytes. Validate actual
       reload normally; final load_count2, four graphs. Do not assert archival
       metadata or genome-handle equivalence. Compare actual saved PB bytes
       across backings; no direct duplicate serialization.
-- [ ] Retain just one NEW resident PB plus trials/jobs/lifecycle TSVs per child,
+- [x] Retain just one NEW resident PB plus trials/jobs/lifecycle TSVs per child,
       six lifecycle rows: save-before, save-after, save-replay, retired, reloaded,
       cleared. Eight artifacts total, only two large. Bulk/raw/manifest outside
       Git in `../ogi-phylo-results`, small tracked summary/results/logs only.
       Preserve failed epochs; no warmups, repeated quotas or timing/allocator/
       biology/host/production gates. Live direct controls share science kernels.
-- [ ] Root owns builds/tests/max4compiler jobs, never concurrent in same tree;
+- [x] Root owns builds/tests/max4compiler jobs, never concurrent in same tree;
       drain all before exclusive large acquisition. Run full relevant Release
       and focused Debug/ASan/UBSan/TSan plus changed-MIR/C isolated compiler
       costs. Distinguish graph/writer/accounting/VA/RSS and mixed-adapter timing.
-- [ ] Independent non-author source/evidence/docs review, living usage/results/
+- [x] Independent non-author source/evidence/docs review, living usage/results/
       compact summary, scoped local commits, clean worktrees/drained workers.
       Complete all coordinated tracks, recommend but do not start another
       campaign. Existing kernels/defaults/history and deferred work stay intact.
+
+### Recommended next frontier, not started
+
+Make existing Fitch reassignment available explicitly from resident eligible
+trees into NEW independently owned named trees, with exact verification and
+source preservation. Review a small bounded batch API/command and staged
+private-budget/quota/publication semantics first; use existing `fitch_batch`
+for genuinely parallel independent jobs. One tree's DP is not made parallel
+merely by requesting P4. Avoid a new arbitrary-graph score-only adapter when
+the verified reassignment/output path already exists. Retain explicit limits,
+joined failure/cancellation and output/replay semantics; choose a proportional
+finite workload, not automatic repetition of all old large acquisitions.
+Coordinate with the C multiplicative-precedence slice. No campaign started.
 
 <a id="current-campaign-coordinated-campaign37"></a>
 

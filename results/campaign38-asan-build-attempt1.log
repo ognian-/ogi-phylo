@@ -1,0 +1,58 @@
+[  0%] Built target ckit_core
+[ 88%] Built target ogi_phylo
+[ 94%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[ 94%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[ 94%] Linking CXX static library libogi_larch3.a
+[ 94%] Built target ogi_larch3
+[ 94%] Building CXX object CMakeFiles/test_larch3.dir/tests/test_larch3.cpp.o
+[100%] Linking CXX executable test_larch3
+[100%] Built target test_larch3
+[  0%] Built target ckit_core
+[ 88%] Built target ogi_phylo
+[ 94%] Built target ogi_larch3
+[ 94%] Building CXX object CMakeFiles/test_larch3_science.dir/tests/test_larch3_science.cpp.o
+[100%] Linking CXX executable test_larch3_science
+[100%] Built target test_larch3_science
+[  0%] Built target ckit_core
+[ 88%] Built target ogi_phylo
+[ 94%] Built target ogi_larch3
+[ 94%] Building CXX object CMakeFiles/test_larch3_lifecycle.dir/tests/test_larch3_lifecycle.cpp.o
+[100%] Linking CXX executable test_larch3_lifecycle
+[100%] Built target test_larch3_lifecycle
+[  0%] Built target ckit_core
+[ 88%] Built target ogi_phylo
+[ 94%] Built target ogi_larch3
+[ 94%] Building CXX object CMakeFiles/test_larch3_drop.dir/tests/test_larch3_drop.cpp.o
+[100%] Linking CXX executable test_larch3_drop
+[100%] Built target test_larch3_drop
+[  0%] Built target ckit_core
+[ 88%] Built target ogi_phylo
+[ 94%] Built target ogi_larch3
+[ 94%] Building CXX object CMakeFiles/test_larch3_objects.dir/tests/test_larch3_objects.cpp.o
+[100%] Linking CXX executable test_larch3_objects
+[100%] Built target test_larch3_objects
+[  0%] Built target ckit_core
+[ 88%] Built target ogi_phylo
+[ 94%] Built target ogi_larch3
+[ 94%] Building CXX object CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp: In function ‘void {anonymous}::golden(paths&, ogi_phylo::storage_backend, uint32_t)’:
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:236:56: error: expected ‘;’ before ‘reloaded’
+  236 |     {memory_budget reload_memory{uint64_t{8}<<20};graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
+      |                                                        ^~~~~~~~~
+      |                                                        ;
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:236:95: error: ‘reloaded’ was not declared in this scope
+  236 |     {memory_budget reload_memory{uint64_t{8}<<20};graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
+      |                                                                                               ^~~~~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:15:28: note: in definition of macro ‘REQUIRE’
+   15 | #define REQUIRE(x) do{if(!(x)){check(false,__LINE__);return;}}while(false)
+      |                            ^
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:236:182: error: ‘reloaded’ was not declared in this scope
+  236 |     {memory_budget reload_memory{uint64_t{8}<<20};graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
+      |                                                                                                                                                                                      ^~~~~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_save.cpp:14:29: note: in definition of macro ‘CHECK’
+   14 | #define CHECK(x) check(bool(x),__LINE__)
+      |                             ^
+gmake[3]: *** [CMakeFiles/test_larch3_save.dir/build.make:79: CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o] Error 1
+gmake[2]: *** [CMakeFiles/Makefile2:2698: CMakeFiles/test_larch3_save.dir/all] Error 2
+gmake[1]: *** [CMakeFiles/Makefile2:2705: CMakeFiles/test_larch3_save.dir/rule] Error 2
+gmake: *** [Makefile:1097: test_larch3_save] Error 2

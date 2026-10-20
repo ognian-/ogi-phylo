@@ -1,0 +1,367 @@
+{
+  "campaign": 38,
+  "date": "2026-10-20",
+  "status": "complete: implementation/verification/first-epoch acquisition and independent actual-packet/summary/documentation reviews and coordinated handoff pass",
+  "archive": "/home/ogi-agent/github/ogi-phylo-results",
+  "epoch": "campaign38-resident-save-reload-attempt1.tsv",
+  "scope": "One typed native save, consumed replay and explicit resident reload per backing; projected wire fidelity and live adapter/lifetime controls, not archival persistence or optimization",
+  "recipe": {
+    "address_space_bytes": 274877906944,
+    "aggregate_bytes": 12884901888,
+    "artifacts_per_child": 4,
+    "children": 2,
+    "consumed_save_replays": 1,
+    "final_load_count": 2,
+    "frontend_bytes": 16777216,
+    "lifecycle_rows": 6,
+    "main_bytes": 4294967296,
+    "new_pb_exports": 1,
+    "new_state_exports": 0,
+    "occurrences_per_result": 5,
+    "output_bytes": 2147483648,
+    "preparation_children": 0,
+    "proof_scratch_cap_bytes": 268435456,
+    "publication_stride": 1,
+    "publications": 4,
+    "resident_reloads": 1,
+    "roots": [
+      13,
+      19,
+      26,
+      40
+    ],
+    "runs": 1,
+    "sample_id": 12,
+    "sample_seed": 1979,
+    "search_queries": 8,
+    "search_seed": 161803,
+    "source_loads": 1,
+    "timeout_seconds": 1200,
+    "trials_per_wave": 1,
+    "typed_saves": 1,
+    "typed_writer_limit_bytes": 131072,
+    "valid_trials": 4,
+    "warmups": 0,
+    "waves_per_run": 1,
+    "width": 4,
+    "configurations": [
+      [
+        "full20b",
+        "chain",
+        4
+      ],
+      [
+        "full20b",
+        "cdra",
+        4
+      ]
+    ],
+    "lifecycle": [
+      "save-before",
+      "save-after",
+      "save-replay",
+      "retired",
+      "reloaded",
+      "cleared"
+    ],
+    "lifecycle_counters": 20
+  },
+  "immediate_c37_summary": {
+    "path": "results/campaign37-summary.json",
+    "bytes": 12092,
+    "sha256": "2ea1df5f1895f1b104967036ffb7d22685e081c47898845d722a23f532c278ff"
+  },
+  "input": {
+    "path": "build/workloads/campaign4/20b.native.pb",
+    "bytes": 56181107,
+    "sha256": "fafa1a337a5265cbef6e0d3d62821ba41aa2bcf4087e5af9d86932e9973a6925",
+    "nodes": 772581,
+    "edges": 772580,
+    "leaves": 588825,
+    "roots": [
+      13,
+      19,
+      26,
+      40
+    ],
+    "root_leaf_counts": [
+      211,
+      68,
+      95,
+      204
+    ],
+    "unique_covered_leaves": 374,
+    "nested_root": "40 inside 13",
+    "read_only_state": {
+      "path": "campaign34-resident-science-attempt2/full20b-chain-workers-4.source-before.state",
+      "bytes": 793713046,
+      "sha256": "72a1bcd30ce4ecba98a8a5d36aec61e79ab88d633cb11fe4c85baf8bc0a9362c"
+    }
+  },
+  "source_commits": {
+    "ogi_phylo": "f5a5c8e933057ba45f695dbb5a52877732fcf09d",
+    "ckit": "2d21edb3004780fabe99aca4b4a792df4663fa04",
+    "libogi": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",
+    "ckit_c_separately_verified": "2f3ff7ba65e028f4cd58a5a8f15f71edfc71b23d"
+  },
+  "source_map_digest_encoding": "SHA256 of UTF-8 json.dumps(source_sha256,sort_keys=True,separators=(',',':')); complete maps retained only in external manifest",
+  "source_maps": {
+    "ckit": {
+      "files": 7,
+      "sha256": "7d4fae44e4a56f42d6890a584438249b0dbc02981532907faebec178689e2c71"
+    },
+    "libogi": {
+      "files": 416,
+      "sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"
+    },
+    "ogi_phylo": {
+      "files": 238,
+      "sha256": "963c56a046f14b1dcb0fd63e30cc8e7f0d779860321878a4241d28ae1a8c0f88"
+    }
+  },
+  "build": {
+    "directory": "build-campaign38",
+    "configuration": "Release, Ninja, strict GCC-trunk C++26; no hosted C++ standard library",
+    "compiler_version": "g++-trunk (GCC) 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "cb53587bfcaf02deac4700100b9931782246f013d2c711ec29fe0fda8401974e",
+    "compile_commands_sha256": "fe7a8208e0daae72b29a628edaf21e43a6c3b13b9da2e646d89b2032ac62dae0",
+    "workload": {
+      "path": "build-campaign38/ogi_phylo_larch3_save_reload",
+      "bytes": 1378208,
+      "sha256": "90a33537afc9f363bfe7fc47376cad9329a92019cf7995341d0368e6c259cab8"
+    },
+    "runner": {
+      "path": "build-campaign34/ogi_phylo_measure",
+      "bytes": 15768,
+      "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13",
+      "build_directory": "build-campaign34",
+      "scope": "Reused unchanged native wait4 helper; not a fresh C34 workload/history acquisition"
+    }
+  },
+  "verification": {
+    "application_release": {
+      "passed": 86,
+      "total": 86,
+      "seconds": 127.91,
+      "log": "results/campaign38-release-attempt2.log"
+    },
+    "resident_profiles": {
+      "tests_per_profile": 6,
+      "profiles": [
+        {
+          "profile": "Strict Debug",
+          "seconds": 4.2
+        },
+        {
+          "profile": "Debug ASan",
+          "seconds": 6.79
+        },
+        {
+          "profile": "Debug UBSan",
+          "seconds": 5.53
+        },
+        {
+          "profile": "Debug TSan",
+          "seconds": 20.21
+        }
+      ],
+      "result": "6/6 each; Release also covered by full suite"
+    },
+    "host_checker": {
+      "synthetic_groups": 10,
+      "scope": "Host transcript/provenance regressions, not independent native biology/wire oracles"
+    },
+    "preserved_initial_compile_failures": {
+      "logs": [
+        "results/campaign38-save-build-attempt1.log",
+        "results/campaign38-asan-build-attempt1.log"
+      ],
+      "cause": "Native test line236 unqualified graph type shadowed by local handle; qualification corrected before final profiles",
+      "native_acquisition_failures": 0
+    },
+    "ckit": {
+      "profiles": 5,
+      "tests_per_profile": 2,
+      "result": "19 unchanged core acceptance groups plus checked optional-MIR subtraction pass; larch3 does not link MIR"
+    },
+    "ckit_c": {
+      "profiles": 5,
+      "tests_per_profile": 1,
+      "result": "Signed unary/additive source facts, exact flat-reference MIR, bounds/edits/reuse pass"
+    },
+    "compiler_costs": {
+      "mir_target": {
+        "clean_seconds": 0.927257397,
+        "clean_maximum_child_rss_kib": 63096,
+        "clean_translation_units": 2,
+        "private_edit_seconds": 0.223896425,
+        "private_edit_maximum_child_rss_kib": 52156,
+        "private_edit_translation_units": 1
+      },
+      "c_consumer": {
+        "clean_seconds": 8.890736582,
+        "clean_maximum_child_rss_kib": 71128,
+        "clean_translation_units": 6,
+        "private_edit_seconds": 1.266082268,
+        "private_edit_maximum_child_rss_kib": 58800,
+        "private_edit_translation_units": 1
+      },
+      "scope": "Fresh isolated one-job warm-filesystem target observations; configuration excluded, probes removed, exact source restoration and focused Release controls pass; not whole-core costs or timing gates"
+    }
+  },
+  "graph_identities": {
+    "source": {
+      "slot": 0,
+      "generation": 1,
+      "kind": "loaded_dag",
+      "load_number": 1
+    },
+    "tree": {
+      "slot": 1,
+      "generation": 1,
+      "kind": "sampled_tree"
+    },
+    "result": {
+      "slot": 2,
+      "generation": 1,
+      "kind": "merged_result"
+    },
+    "reloaded": {
+      "slot": 3,
+      "generation": 1,
+      "kind": "loaded_dag",
+      "load_number": 2
+    },
+    "run_source": {
+      "slot": 1,
+      "generation": 1
+    }
+  },
+  "reservation_gib": {
+    "save_and_consumed_replay": 9.625,
+    "after_retirement_and_reload": 6,
+    "after_clear_main_limit_only": 4
+  },
+  "per_child_science": {
+    "valid_trials": 4,
+    "retained_search_score_queries": 8,
+    "publications": 4,
+    "occurrences": 5,
+    "accepted": 0,
+    "ties": 1,
+    "worse": 3,
+    "exhausted": 0,
+    "tie": "root40/logical trajectory15",
+    "rng_state_draws": 8,
+    "final_load_count": 2
+  },
+  "saved_projection": {
+    "nodes": 772581,
+    "edges": 772580,
+    "mutations": 1010591,
+    "alleles": 1010591,
+    "pb_bytes": 60639073,
+    "pb_sha256": "70ceab6656c445afa608146324e63132fb5038ece4d2e7bc0e6980c677717c28",
+    "write_calls": 926,
+    "buffer_bytes": 65536,
+    "scratch_charge_bytes": 65552,
+    "writer_allocations": 1,
+    "writer_tracked_copy_bytes": 0,
+    "contract": "Dense IDs/topology/root/kinds, primary leaf names, ordered per-edge mutations/alleles/chromosomes, clades/float bits and reference bytes; not archival aliases/annotations/provenance/MAT reference metadata or original genome handles",
+    "topology": "Tree with 772581 nodes/772580 edges; five merger occurrences are not five distinct topologies or DAG enrichment"
+  },
+  "observations": [
+    {
+      "storage": "chain",
+      "workers": 4,
+      "command_api_attribution_seconds": 20.856775707,
+      "save_prepare_seconds": 0.002508559,
+      "save_dispatch_seconds": 0.140198209,
+      "native_writer_seconds": 0.140171949,
+      "consumed_save_replay_seconds": 0.000001885,
+      "resident_reload_seconds": 2.496242719,
+      "paired_process_seconds": 49.651563887,
+      "paired_peak_rss_kib": 3783484,
+      "direct_controls_seconds": 15.858523756,
+      "proof_and_tsv_seconds": 12.727562735,
+      "workspace_owned_after_reload_bytes": 1741016400,
+      "workspace_reserved_bytes": 6442450944,
+      "workspace_peak_upper_bound_bytes": 2226874819,
+      "main_budget_peak_bytes": 1372901590,
+      "proof_budget_peak_bytes": 6953260,
+      "frontend_memory_budget_peak_bytes": 384,
+      "cumulative_graph_tracked_copy_bytes": 391218666,
+      "cumulative_graph_allocations": 26869,
+      "active_session_retained_virtual_bytes": 16384
+    },
+    {
+      "storage": "cdra",
+      "workers": 4,
+      "command_api_attribution_seconds": 21.803011639,
+      "save_prepare_seconds": 0.002385638,
+      "save_dispatch_seconds": 0.159141471,
+      "native_writer_seconds": 0.159117306,
+      "consumed_save_replay_seconds": 0.000001956,
+      "resident_reload_seconds": 2.537820702,
+      "paired_process_seconds": 52.757247252,
+      "paired_peak_rss_kib": 3692596,
+      "direct_controls_seconds": 16.797959519,
+      "proof_and_tsv_seconds": 13.953301885,
+      "workspace_owned_after_reload_bytes": 2414101352,
+      "workspace_reserved_bytes": 6442450944,
+      "workspace_peak_upper_bound_bytes": 2919406281,
+      "main_budget_peak_bytes": 1876646944,
+      "proof_budget_peak_bytes": 6953260,
+      "frontend_memory_budget_peak_bytes": 384,
+      "cumulative_graph_tracked_copy_bytes": 391218666,
+      "cumulative_graph_allocations": 26886,
+      "active_session_retained_virtual_bytes": 60129558528
+    }
+  ],
+  "evidence": {
+    "native_children": 2,
+    "failed_children": 0,
+    "artifacts": 8,
+    "artifact_bytes": 121286003,
+    "new_pb_files": 2,
+    "new_state_files": 0,
+    "small_tsv_bytes": 7857,
+    "per_child_rows": {
+      "lifecycle": 6,
+      "trials": 4,
+      "jobs": 4
+    },
+    "scientific_transcripts_sha256": {
+      "trials": "f665f7a1d82d0b82f10b4500cb4b854991d9d4f71ed27a2030b6fabc803c9438",
+      "jobs": "bb199334e540bfc61e9322e0e4eb085f657773a7ccb21d3be6442d839f509297"
+    },
+    "output": {
+      "path": "campaign38-resident-save-reload-attempt1.tsv",
+      "bytes": 1322,
+      "sha256": "76fe4c496082d7f39f1398b8f9ac704026fea030e6655afceddf728f2dd95f07"
+    },
+    "raw": {
+      "path": "campaign38-resident-save-reload-attempt1.tsv.runs.jsonl.gz",
+      "bytes": 2507,
+      "sha256": "3e51f99e04a35597ba6c276392005d5b7c0d04e1c7269ec6113cd0ebbd4f8bd5"
+    },
+    "packet_review": "pending",
+    "documentation_review": "pending"
+  },
+  "limits": [
+    "Original full20B input is a canonical tree; roots cover 374/588825 unique leaves, not global search; tiny tests supply DAG-choice and independent algorithm controls",
+    "Large saves exercise one finalized merged result only; other graph kinds/all five phases/error behavior are tiny native/script test coverage",
+    "Each child has zero accepted moves, one tie and three worse proposals; no biological improvement or allocator/timing winner gate",
+    "Original source/sample/result payloads and genomes are compared live before/after save/replay/reload; direct scientific controls share existing kernels",
+    "The reload oracle compares a separately spelled wire projection to the retained direct result, not full metadata/genome archival identity; no second direct PB is serialized",
+    "Failed writing may leave a NEW partial file despite zero committed command prefix; O_EXCL prevents overwrite but supplies no rollback, atomic rename, fsync or durability",
+    "Writer tracked-copy 0 excludes ordinary encoded staging stores and actual write syscalls; one 65,552-byte scratch charge is distinct from graph copying/ownership",
+    "Mixed command/API times interleave direct/proof work and are not isolated product latency; paired RSS includes direct owners, baseline reads, parser and proof scratch",
+    "Conservative whole-workflow owner-peak envelope is max(finalized-run envelope, post-reload main peak+result peak), not simultaneous measured peak or RSS",
+    "256 MiB-cap proof scratch is outside workspace 12 GiB aggregate; frontend budget peak is not the complete ckit parse arena; active-session VA is not process VA/RSS",
+    "256 GiB AS cap, graph LIMIT reservations and transient 128 KiB writer LIMIT are evaluation/planning settings, not production host requirements",
+    "Independent actual-packet/documentation reviews and coordinated handoff pending; production/release qualification remains deferred"
+  ],
+  "source_freeze_policy": "Code/source-map identities frozen before acquisition; actual worktrees included documentation edits and untracked test logs, not claimed clean at acquisition"
+}
