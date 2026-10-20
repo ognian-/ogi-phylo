@@ -4,15 +4,86 @@
 
 Ten NEW coordinated campaigns, larch43–52 / shared-C11–20, are authorized under
 ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
-owns counting/continuation: currently1/10 complete. Campaign43's selected
-frontier is streamed assigned-tree Fitch AND exact verification with point-mode
-controls, plus tiny explicit two-round feedback integration, paired with bounded
-two-parameter C macros. Source/tests, all profiles/costs and first finite
-evaluation and independent final reviews pass; coordinated handoff complete.
+owns counting/continuation: currently1/10 complete. Campaign43's streamed
+assigned-tree Fitch/verification and tiny feedback campaign is complete.
+Campaign44's selected next frontier is optional one-pass sparse-journal Fitch
+emission, paired with C12 signed comparisons/equality. Plans are under review;
+no Campaign44 implementation yet.
 Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
+
+## Current campaign: coordinated Campaign44
+
+Run2/10 planned;1 complete. Start app `bb61733`, shared `3402c39`, C `eb57687`,
+libogi `f0d0d5d`. Review/commit plans before implementation. Actual C43 compact
+construction~31–43ms/job is small beside streamed assignment~1.37–1.66s and
+verification~1.19–1.48s. Choose one-pass emission next; retain direct-working
+publication as a later ownership/memory frontier. Pair signed C comparisons.
+
+### Campaign44: one-pass sparse Fitch emission
+
+- [ ] Append fitch_emission{two_pass,transition_journal}, defaulttwo_pass, and
+      max_journal_entries=1000000 to native options; orthogonal to genome_access.
+      Actual validated source endpoint score INCLUDING UA is a witnessed upper
+      bound (not mutation/allele record count). Reserve ONCE min(bound,cap),
+      checked bytes in private output budget. No grow/fallback/N×site matrix;
+      cap0 succeeds if no transitions even when source bound is positive.
+- [ ] Same run_pass once records sparse edge/site/concrete parent+child changes
+      plus edge counts. Checked prefix and stable per-edge scatter emit exact
+      canonical arrays; ascending site visitation avoids sorting. Keep same
+      active sites, full payload/geometry/order/weights/ties/frozen actual UA,
+      source score and finalizer; full exact verifier remains unchanged.
+      Verify checks emission enum but neither allocates a journal nor applies
+      its generation-only cap to an already constructed candidate.
+      Source stays immutable; partial failed output remains destroy-only.
+- [ ] Add trailing compact journal observations: limit/capacity/record bytes/
+      payload/entries/scattered records. Real DP/cell/leaf/cursor counts1vs2,
+      count timer includes generation and emit timer includes scatter, no
+      per-record timers or physical-traffic claim. Include allocated journal
+      in workspace/real budget peaks, release all scratch before finalizer.
+      Success entries=score, but partial failure counters need not roll back.
+      Default two-pass no journal allocation, existing behavior stays control.
+- [ ] Trailing workspace emission/cap and CLI --fitch-emission two-pass|journal,
+      --max-fitch-journal-entries N (zero allowed). Reject invalid enum before
+      effects/finalized-run retirement in fitch_trees/spr_trees/begin_run, forward
+      both fields. Keep18verbs/two pure refiners/response schemas unchanged;
+      retained direct score uses no journal. No new scheduler/science command.
+- [ ] Independent dense actual-UA/canonical/full-output/cross-verify tests:
+      point/stream×backings, copied/shared/collision/rich/sparse/zero/reordered/
+      nonbinary/unary/MAXtile, sourcebound>optimum, UA-only changes, nonrefUA
+      inherited by all leaves, exactcap/-1/zero/MAX and privatequota/-1 cleanup.
+      Pin actual record sizes, one-pass work, canonical scatter, immutable input
+      histories/default compatibility/invalid policy/partial failure work.
+      Tiny typed feedback/CLI checks cover all three propagation seams, batch
+      all-or-none cleanup/replay and cap admission without new language rules.
+
+### Campaign44 finite evaluation and closure
+
+FOUR paired native Fitch-only children chain/CDRA×P1/P4 once. Direct canonical
+real10k PB956827bytes, SHA256
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`.
+Each imports one source plus one separate full-source control, initializes one
+tree_fitch with actual-UA semantics, runs four stream/two-pass then four stream/
+journal jobs, fresh batch controllers. Keep eight outputs briefly for full
+record/genome pair comparisons and native exact verification; no independent
+large biology claim (tiny oracle independent). No SPR, sampling, serial point
+replay, historical manifest traversal, PB/state exports or warmups.
+
+- [ ] Small NEW paired native tool/host checker; reuse generic identity/raw/
+      failure helpers, not another huge response/trial/lifecycle schema. ONE
+      jobs TSV/child with8rows/strategy+actual relevant metrics, four TSVs/32rows
+      total. Record assignment/verify/batch/paired wall separately, actual
+      journal/projection/DP work, private charges/peaks/copies/cleanup.
+      Source128/proof128/8output128/two controller32MiB LIMITs=1344MiB under
+      explicit2GiB;300s/256GiB child caps. No mandatory speed or allocator win.
+- [ ] Root-only max4 compiler jobs/no same-build overlap; drain costs/acquisition.
+      Full relevant Release/focused Debug/ASan/UBSan/TSan, informative changed-
+      component costs, preserved failures and external bulk. Independent
+      source/evidence/docs reviews, usage/results/limits/next frontier, scoped
+      commits/clean-drained handoff, count2/10 ONCE and immediately continue
+      ordinal3 under ACTIVE umbrella. No production/full-C/20B/host gate.
 
 ## Completed coordinated Campaign43
 
