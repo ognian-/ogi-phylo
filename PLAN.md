@@ -15,7 +15,108 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: coordinated Campaign47 complete
+## Current campaign: coordinated Campaign48 planned
+
+Run6/10 planned; completed5. Clean app `5bd5505`, shared `ab8283e`, C
+`9c7ccba`, libogi `f0d0d5d`. C47 exact expression recipes work with stable
+science/ownership. Source-local constants make recipe parameters reusable;
+explicit whole-file submission avoids physical-line scope surprises without
+inventing persistent interactive variables. C16 checked /% advances the other
+consumer. Source/API feasibility passes; independent review/commit before edits.
+
+### Campaign48: source-local numeric constant recipes
+
+- [ ] `const NAME = EXPR;` defines earlier-only immutable u64 values for existing
+      numeric expressions. Add identifier primaries to syntax, resolve/fold in
+      separate semantics. All declarations, even unused, validate; duplicate/
+      self/forward/missing names reject at actual name/use, no shadow/assignment/
+      strings/procedures/implicit workspace bindings. Names case-sensitive and
+      <=63 bytes; numeric and workspace-object namespaces separate. Preserve
+      all checked +/-/* intermediate/operator/literal/domain diagnostics,
+      nominal32 expression tokens/depth8 and old18 scientific verbs/defaults.
+- [ ] Reuse two rules/two16-word facts per owner and existing source/arena caps.
+      Reserve semantic word14 for a FULL slot32/generation32 nearest-constant
+      link; move load/save path spans from13/14 to unused3/4 (one-name paths).
+      Each normal semantic record forwards its preceding environment; constant
+      record holds source-relative name anchor, value and prior-constant link.
+      Read own syntax plus immediate predecessor SEMANTIC record as completed
+      valid-prefix certificate, then constant records via context.read. Missing
+      producer/value means BLOCK, not completed negative. Compare full anchored
+      bytes; no hashes-only lookup, raw fact bypass or aggregate region.state
+      readiness. Max declarations22=max_reads24−2, deduplicated reads across all
+      expressions; no binding table/new facts/rule/cap/AST/context injections or
+      token prepass. Observe extra callbacks/storage, no predicted count gate.
+- [ ] Empty/separator-only owners also publish explicit no-effect forwarding
+      records. Constant/empty owners are consumed by dispatch without output or
+      committed_commands increment; declaration-only source succeeds with0.
+      Existing scientific response shapes and side effects remain unchanged.
+      Syntax ready work may parallelize; semantic-prefix closure is intentionally
+      source-ordered and may add blocked/stale retries. No source/owner pointers
+      survive their versioned facts; keep full generations. Changed whole begin
+      retires all owners; identical begin can reuse facts but starts NEW effects;
+      unconsumed append retains closed prefix and rebuilds affected tail. No
+      arbitrary middle-edit locality promise: future insertion would require
+      explicit predecessor-topology invalidation, not a source-revision shortcut.
+- [ ] CLI `--script-mode lines|submission`, default lines. Submission requires
+      explicit non-'-' --script PATH; reject missing/duplicate/bad mode/misuse
+      before fopen, independent of flag order. Keep existing lines/REPL behavior
+      and public run_stream API untouched. Private bounded4096B reader uses
+      existing begin/append, reads all bytes (including after quit), appends a
+      COUNTED newline only for nonempty input missing its final newline (none
+      for empty/already-terminated files), then one refine and dispatch. Shared whole-file
+      default1MiB/256owners/32768tokens/16MiB parser cap replaces per-line resets;
+      no second syntax parser/unbounded file buffer. Read/cap/incomplete/syntax/
+      constant failure anywhere gives0effects, so quit cannot hide later syntax.
+      After valid refinement, runtime/output failure retains exact committed
+      prefix. No persistent REPL constants/state, includes or scripting framework.
+- [ ] Independent C++ constant cascades/manual literal values/all numeric
+      positions/full-name/case/namespace distinctions/duplicate/self/forward/
+      missing/pending-producer-vs-completed-negative/unused arithmetic errors.
+      Exact22declarations and23rejection, use after nonconstant predecessor to
+      exercise full24read budget, many nonconstant/empty owners without lookup
+      read growth, no-op/P1P4/owned-source/append-tail/prefix-reuse/replacement/
+      source-name-slot ABA/consumed sticky/output-prefix controls. Public tests
+      establish P1/P4 dependency resolution, not hidden scheduler-state pauses
+      or generation rollover; source review/existing generic controls cover the
+      protocol, with no new test hook. Preserve C47
+      literal/arithmetic controls; add genuine TWO-round constant/literal/direct
+      full-record/genome/provenance/RNG/source-drop/cleanup proof.
+- [ ] Independent actual CLI tests for default/explicit lines unchanged,
+      multiline constant submission success with genuine tiny scientific recipe
+      and projected export comparison, later syntax/constant errors prevent
+      earlier load, runtime failure retains earlier load, quit+later syntax,
+      unreadable/read-error/cap/incomplete EOF/counting-newline/empty/declaration-
+      only and misuse-before-open. Existing real16 scientific configurations
+      remain controls; newfile test may use host Python and existing tiny PB
+      encoder, not a shipped dependency or second language evaluator.
+- [ ] SAME sampling native/host/checker adds third --numeric-arguments constants,
+      old literals/expressions schema/stdout/recipes intact. New explicit schema/
+      mode/ACTUAL whole one-line source:
+      `const seed=2000-21; const start=3*4; const count=2+2; sample_batch(out,source,seed,start,count);`
+      One begin/refine/dispatch, source declarations0commands/noresponse,
+      sample committed1 and actual response1979/start12/count4/IDs12..15.
+      Existing full native/direct/source/drop/replay/cleanup proofs unchanged.
+      Constants-only before/after-replay7 actual frontend metrics (sourcebytes,
+      regions,rule_runs,live,peak,reused,invalidated), native+host equality and
+      byte-length checks; observe counts, no prefix-cost/timing-win expectation.
+      Existing response/job/lifecycle columns, no program/framework/evaluator.
+- [ ] First finite4canonicalreal10k chain/CDRA×P1P4/8TSVs16job20lifecycle rows,
+      same1resident+1direct-reference import/four owned outputs/one-at-a-time
+      direct proofs/old512main+32controller+4×128outputMiB/2GiB resident and
+      separate16frontend/128reference/32directprepare/128directoutputMiB bounds,
+      300s/256GiB/fresh external epoch/no exports/warmups/history/20B/Fitch/SPR.
+      Native workload exercises full-source API, NOT whole-file CLI; tiny real
+      CLI test covers that path separately. TREE0choices/RNG/four owned copies
+      versus tiny independent DAG diversity stays explicit; no timing gate.
+- [ ] Root max4 global jobs/no same-build overlap; useful isolated private
+      command and CLI TU/archive-or-link cost scopes/exact restoration, full
+      Release/relevant focused Debug/ASan/UBSan/TSan and actual CLI. Companion
+      C16 all5profiles/CLI/costs. Independent source/tests/trio/packet/docs
+      reviews, findings/next recommendation/scoped clean-drained count6 ONCE,
+      then ordinal7 under SAME ACTIVE umbrella. No production/host/full-C/
+      biology/allocator-win or generic language/proof infrastructure requirement.
+
+## Previous completed campaign: coordinated Campaign47 complete
 
 Run5/10 complete at `a15c7f1`; the shared ledger owns counting. All source/
 test/adapter/paired-trio reviews and first six checks pass3.93s, plus real
