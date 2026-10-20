@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/save_native.hpp>
 #include <ckit/core.hpp>
 
 namespace ogi_phylo::larch3 {
@@ -16,7 +17,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects };
+enum class command_kind : uint64_t { load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // numeric token indices; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 13, path_end_word = 14;
@@ -34,6 +35,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::retire: return {"expected retire(RUN)", 1, 1, 0, false};
     case command_kind::drop: return {"expected drop(NAME)", 1, 1, 0, false};
     case command_kind::objects: return {"objects takes no arguments", 0, 0, 0, false};
+    case command_kind::save: return {"expected save(NAME, \"PATH\")", 2, 1, 0, true};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
 }
@@ -48,10 +50,10 @@ bool unsigned_decimal(ckit::text_view text, uint64_t& value) noexcept {
   }
   return true;
 }
-bool decode_path(ckit::text_view text, char* destination, error& err) noexcept {
+bool decode_path(ckit::text_view text, char* destination, error& err, bool allow_dash=true) noexcept {
   if (text.size < 2 || text.data[0] != '"' || text.data[text.size - 1] != '"')
     return fail(err, errc::malformed, 0, "path must be a quoted string");
-  size_t count{};
+  size_t count{}; unsigned char first{};
   for (size_t i = 1; i + 1 < text.size; ++i) {
     unsigned char c = static_cast<unsigned char>(text.data[i]);
     if (c == '\\') {
@@ -63,10 +65,12 @@ bool decode_path(ckit::text_view text, char* destination, error& err) noexcept {
     }
     if (!c) return fail(err, errc::malformed, i, "NUL is not allowed in paths");
     if (count == 4095) return fail(err, errc::resource_limit, i, "path exceeds 4095 bytes");
+    if (!count) first=c;
     if (destination) destination[count] = char(c);
     ++count;
   }
   if (!count) return fail(err, errc::malformed, 0, "path must not be empty");
+  if (!allow_dash && count==1 && first=='-') return fail(err, errc::malformed, 0, "save requires a file path, not '-'");
   if (destination) destination[count] = 0;
   return true;
 }
@@ -104,6 +108,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "retire")) kind = command_kind::retire;
   else if (text_is(verb, "drop")) kind = command_kind::drop;
   else if (text_is(verb, "objects")) kind = command_kind::objects;
+  else if (text_is(verb, "save")) kind = command_kind::save;
   else { delta.fail("unknown command (try help)", tokens[0].source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   const auto at = [&](size_t i, const char* expected) { return i < count && text_is(context.text(tokens[i]), expected); };
@@ -147,9 +152,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
     if (!valid_name(name)) { delta.fail("invalid object identifier", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return; }
   }
-  if (kind == command_kind::load) {
+  if (expected.path) {
     const auto begin = value.words[path_begin_word], end = value.words[path_end_word]; error err{};
-    if (begin > end || end > source.size || !decode_path({source.data + begin, size_t(end - begin)}, nullptr, err)) {
+    if (begin > end || end > source.size || !decode_path({source.data + begin, size_t(end - begin)}, nullptr, err, kind!=command_kind::save)) {
       delta.fail(err.message[0] ? err.message : "invalid path span", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
     }
   }
@@ -175,7 +180,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 8191;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 16383;
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -384,6 +389,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output) written = fprintf(output, "dropped %s handle=%u:%llu retained_graphs=%llu loads=%llu workspace_owned_bytes=%llu reserved_bytes=%llu\n",
         names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.object_count(),
         (unsigned long long)workspace.load_count(), (unsigned long long)workspace.owned_bytes(), (unsigned long long)workspace.reserved_bytes());
+    } else if (kind == command_kind::save) {
+      memory_budget writer{uint64_t{128} << 10}; native_save_metrics metrics{};
+      if (!decode_path({source.data + value.words[path_begin_word], size_t(value.words[path_end_word] - value.words[path_begin_word])}, path, err, false) ||
+          !workspace.lookup(names[0], handle, err) || !workspace.save_graph(handle, path, writer, err, metrics)) {
+        char cause[80]{}; snprintf(cause,sizeof(cause),"%s",err.message);
+        snprintf(impl_->diagnostic,sizeof(impl_->diagnostic),"save failed: %.54s; any newly created output may be partial",cause);
+        err.message=impl_->diagnostic; return failed();
+      }
+      ++impl_->committed;
+      if (output) written = fprintf(output,
+        "saved %s handle=%u:%llu nodes=%llu edges=%llu mutations=%llu alleles=%llu encoded_bytes=%llu bytes_written=%llu write_calls=%llu buffer_bytes=%llu scratch_charge_bytes=%llu allocations=%llu tracked_copy_bytes=%llu total_ns=%llu\n",
+        names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)metrics.nodes,
+        (unsigned long long)metrics.edges, (unsigned long long)metrics.mutations, (unsigned long long)metrics.alleles,
+        (unsigned long long)metrics.encoded_bytes, (unsigned long long)metrics.bytes_written, (unsigned long long)metrics.write_calls,
+        (unsigned long long)metrics.buffer_bytes, (unsigned long long)metrics.scratch_charge_bytes, (unsigned long long)metrics.allocations,
+        (unsigned long long)metrics.tracked_copy_bytes, (unsigned long long)metrics.total_ns);
     } else if (kind == command_kind::objects) {
       workspace_snapshot snapshot{};
       if (!workspace.list_objects(snapshot, err)) return failed();
@@ -418,7 +439,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind == command_kind::help) {
       ++impl_->committed;
       if (output) written = fprintf(output,
-        "load(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
+        "load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "Names are identifiers; integers are unsigned decimal. WAVES=1..4, TRIALS=1..8.\n"
@@ -426,7 +447,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
         "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n"
         "Drop releases one graph/name without cascading; a retained run's source is protected until retire.\n"
-        "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n");
+        "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"
+        "Save exclusively creates a new projected native PB with a dedicated 128 KiB writer limit; failures may leave a new partial file.\n");
     } else { ++impl_->committed; impl_->quit = true; }
     // Flush at the effect boundary: a buffered write error must report the
     // already committed command, not silently surface after later effects.

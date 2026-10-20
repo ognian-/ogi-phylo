@@ -34,7 +34,7 @@ void usage(FILE* out) {
     "  --tile-sites N       Fitch site tile (default 16)\n"
     "  --max-active-sites N Fitch active-site bound\n"
     "  --max-node-site-work N Fitch work bound\n"
-    "commands: load(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
+    "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
     "  begin(RUN,TREE,R0,R1,R2,R3,WAVES,TRIALS,SEED); advance(RUN); inspect(RUN);\n"
     "  finish(RESULT,RUN); clades(TREE,CURSOR,MIN_LEAVES,MAX_LEAVES,SCAN,LIMIT);\n"
     "  retire(RUN); drop(NAME); objects; objects(); help; quit;\n"
@@ -45,6 +45,8 @@ void usage(FILE* out) {
     "Retire discards joined run work/history without finishing; named graphs/results remain.\n"
     "Drop releases one graph/name, with no cascade; retire any run borrowing that graph first.\n"
     "Objects lists copied graph/run metadata; workspace totals appear once, without graph work.\n"
+    "Save exclusively creates a new projected native PB (dedicated 128 KiB writer limit).\n"
+    "  No overwrite/stdout/atomic/durable promise; a failed write may leave a new partial file.\n"
     "Without --script, stdin is a resident REPL (prompts only on a terminal).\n"
     "Scripts stop on failure, retaining the explicitly reported committed prefix.\n");
 }

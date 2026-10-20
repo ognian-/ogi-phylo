@@ -2,6 +2,7 @@
 
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/input.hpp>
+#include <ogi_phylo/save_native.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
@@ -129,6 +130,21 @@ class workspace {
   // Stage all fields first; checked arithmetic/invariant failure leaves output
   // unchanged. Exact UINT64_MAX is a valid sum, not an overflow sentinel.
   bool list_objects(workspace_snapshot&, error&) const noexcept;
+  // Save a checked graph's existing native wire PROJECTION, not an archival
+  // representation. Path is nonempty, at most 4095 bytes and not "-"; existing
+  // files/stream aliases are never overwritten by the exclusive writer.
+  // Caller supplies a dedicated EMPTY external budget, not main/private/run
+  // storage. Known main/private/controller aliases reject; the caller must not
+  // pass ANY borrowed run budget, including otherwise unexposed empty budgets.
+  // Its LIMIT is admitted transiently against complete workspace reservations;
+  // only that writer budget's allocation/scratch observations may change.
+  // Metrics reset before all preflight. Save is synchronous and ignores the
+  // search stop token. No inspection/science/view/owner changes, stat/unlink,
+  // implicit retry, overwrite, atomic publication, fsync or durability promise.
+  // A failed writer can leave a NEW partial (or complete) file: a failed command
+  // is not filesystem rollback. Successful response/output is a separate step.
+  bool save_graph(object_handle, const char* path, memory_budget& writer,
+                  error&, native_save_metrics&) const noexcept;
   // Destroy one checked graph/name owner and invalidate its handles/views.
   // The source of ANY retained run phase is protected until that run retires.
   // Independent sampled/result copies and unrelated graphs/runs survive; this

@@ -2,6 +2,9 @@
 #include <ogi_phylo/save_native.hpp>
 #include "larch3_science_fixture.hpp"
 #include <stdio.h>
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 using namespace ogi_phylo;
@@ -46,6 +49,34 @@ FILE* input_script(const char* source) {
   if (fwrite(source,1,strlen(source),stream)!=strlen(source) || fseek(stream,0,SEEK_SET)) { fclose(stream); return nullptr; }
   return stream;
 }
+bool quote_path(const char* path,char* destination,size_t capacity) {
+  size_t used{}; if(capacity<3)return false; destination[used++]='"';
+  for(;*path;++path){if(used+3>=capacity)return false;if(*path=='"'||*path=='\\')destination[used++]='\\';destination[used++]=*path;}
+  destination[used++]='"';destination[used]=0;return true;
+}
+bool file_bytes(const char* path,uint8_t* output,size_t capacity,size_t& count) {
+  auto* file=fopen(path,"rb");if(!file)return false;
+  count=fread(output,1,capacity,file);const auto extra=fgetc(file);
+  const auto okay=extra==EOF&&!ferror(file);return fclose(file)==0&&okay;
+}
+struct limited_file_write {
+  struct rlimit prior{}; struct sigaction prior_signal{}; bool limited{},ignored{};
+  bool enter() {
+    if(getrlimit(RLIMIT_FSIZE,&prior)||sigaction(SIGXFSZ,nullptr,&prior_signal))return false;
+    struct sigaction ignore{};ignore.sa_handler=SIG_IGN;sigemptyset(&ignore.sa_mask);
+    if(sigaction(SIGXFSZ,&ignore,nullptr))return false;
+    ignored=true;auto one=prior;one.rlim_cur=1;
+    if(setrlimit(RLIMIT_FSIZE,&one))return false;
+    limited=true;return true;
+  }
+  bool restore() {
+    bool okay=true;
+    if(limited){const auto restored=setrlimit(RLIMIT_FSIZE,&prior)==0;limited=!restored;okay=restored;}
+    if(ignored){const auto restored=sigaction(SIGXFSZ,&prior_signal,nullptr)==0;ignored=!restored;okay=restored&&okay;}
+    return okay;
+  }
+  ~limited_file_write(){(void)restore();}
+};
 void roundtrip(const char* path, storage_backend backend, uint32_t workers) {
   memory_budget memory{uint64_t{64} << 20}; error err{};
   {
@@ -235,7 +266,8 @@ void grammar_validation(uint32_t workers) {
       "begin(run,tree,18446744073709551615,0,1,2,4,8,18446744073709551615);\n",
       "begin(run,tree,\n1,\n2,3,1,2,4,0); advance(run); inspect(run); finish(result,run);\n",
       "clades(tree,0,2,8,1,64); retire(run); drop(tree); objects; objects();\n",
-      "clades(tree,18446744073709551615,2,18446744073709551615,18446744073709551615,1);\n"
+      "clades(tree,18446744073709551615,2,18446744073709551615,18446744073709551615,1);\n",
+      "save(tree,\"/new/output.pb\");\n"
     };
     for (auto source:valid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
@@ -258,7 +290,9 @@ void grammar_validation(uint32_t workers) {
       "clades(tree,0,2,8,1,18446744073709551616);\n", "clades(tree,0,2,8,1;,1);\n",
       "retire();\n", "retire(run,other);\n", "retire(\"run\");\n", "retire(run;);\n",
       "drop();\n", "drop(first,second);\n", "drop(1);\n", "drop(\"name\");\n", "drop(name;);\n",
-      "objects(name);\n", "objects(1);\n", "objects(\"name\");\n", "objects(;);\n", "objects(name,other);\n"
+      "objects(name);\n", "objects(1);\n", "objects(\"name\");\n", "objects(;);\n", "objects(name,other);\n",
+      "save();\n", "save(tree);\n", "save(1,\"x\");\n", "save(\"tree\",\"x\");\n", "save(tree,path);\n",
+      "save(tree,\"x\",1);\n", "save(tree;,\"x\");\n", "save(tree,\"\");\n", "save(tree,\"-\");\n", "save(tree,\"bad\\q\");\n"
     };
     for (auto source:invalid) {
       CHECK(frontend.begin(text(source),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
@@ -288,6 +322,15 @@ void grammar_validation(uint32_t workers) {
     CHECK(!frontend.dispatch(workspace,nullptr,dispatched,err));
     CHECK(frontend.append(text("2,3,1,2,4,2718);\n"),err));
     CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    char path_command[4160]{}; memcpy(path_command,"save(tree,\"",11);
+    for(unsigned i=0;i<4095;++i)path_command[11+i]='a'; memcpy(path_command+4106,"\");\n",5);
+    CHECK(frontend.begin(text(path_command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    path_command[4106]='a';memcpy(path_command+4107,"\");\n",5);
+    CHECK(frontend.begin(text(path_command),err)); CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid);
+    CHECK(strstr(err.message,"4095"));
+    constexpr char nul_path[]="save(tree,\"a\0b\");\n";
+    CHECK(frontend.begin({reinterpret_cast<const uint8_t*>(nul_path),sizeof(nul_path)-1,0},err));
+    CHECK(frontend.refine(workers,err)==larch3::parse_status::invalid && strstr(err.message,"NUL"));
   }
   CHECK(memory.current()==0);
 }
@@ -740,6 +783,106 @@ void object_commands(const char* path, storage_backend backend, uint32_t workers
   }
   CHECK(memory.current()==0 && memory.scratch_current()==0);
 }
+void save_commands(const char* input_path,const char* directory,storage_backend backend,uint32_t workers) {
+  memory_budget memory{uint64_t{64} << 20}; error err{};
+  {
+    larch3::workspace workspace{memory,larch3_test::options(backend,workers)};
+    larch3::command_frontend commands{memory}, success{memory}, existing_failure{memory}, partial_failure{memory}, output_failure{memory};
+    larch3::dispatch_result dispatched{}; char source[16384]{},quoted[8194]{};
+    const auto execute=[&](const char* text_source,uint64_t committed) {
+      CHECK(commands.begin(text(text_source),err));CHECK(commands.refine(workers,err)==larch3::parse_status::ready);
+      CHECK(commands.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==committed);
+    };
+    snprintf(source,sizeof(source),"load(source,\"%s\"); sample(tree,source,1979,12); begin(search,tree,1,2,3,1,1,1,2718); advance(search); finish(result,search);\n",input_path);
+    execute(source,5);larch3::run_handle run{};CHECK(workspace.lookup_run("search",run,err));
+    const auto* session=workspace.search_view(run,err);CHECK(session);
+    struct observation {
+      uint64_t current{},peak{},allocations{},copies{},owned{},reserved{},loads{},inspections{},objects{};
+      anchored_retained_session_metrics science{};const graph* views[8]{};
+    };
+    const auto capture=[&]() {
+      observation value{memory.current(),memory.peak(),memory.allocation_count(),memory.tracked_copy_bytes(),workspace.owned_bytes(),
+        workspace.reserved_bytes(),workspace.load_count(),workspace.inspection_count(),workspace.object_count()};
+      if(session){value.science=session->metrics();for(unsigned i=0;i<4;++i){value.views[i]=session->projection(i);value.views[4+i]=session->output(i);}}
+      return value;
+    };
+    const auto unchanged=[&](const observation& before) {
+      const auto after=capture();
+      CHECK(after.current==before.current&&after.peak==before.peak&&after.allocations==before.allocations&&after.copies==before.copies);
+      CHECK(after.owned==before.owned&&after.reserved==before.reserved&&after.loads==before.loads&&after.inspections==before.inspections&&after.objects==before.objects);
+      CHECK(workspace.search_view(run,err)==session&&after.science.completed_waves==before.science.completed_waves&&
+        after.science.completed_trials==before.science.completed_trials&&after.science.query_count==before.science.query_count&&
+        after.science.committed==before.science.committed&&after.science.allocation_count==before.science.allocation_count&&
+        after.science.tracked_copy_bytes==before.science.tracked_copy_bytes);
+      for(unsigned i=0;i<8;++i)CHECK(after.views[i]==before.views[i]);
+    };
+    const auto prepare=[&](larch3::command_frontend& frontend,const char* text_source) {
+      CHECK(frontend.begin(text(text_source),err));CHECK(frontend.refine(workers,err)==larch3::parse_status::ready);
+    };
+    char saved_path[4096]{},partial_path[4096]{},output_path[4096]{},stream_path[4096]{};
+    const auto* backing=backend==storage_backend::chain?"chain":"cdra";
+    snprintf(saved_path,sizeof(saved_path),"%s/save \"quoted\"-%s-%u.pb",directory,backing,workers);
+    snprintf(partial_path,sizeof(partial_path),"%s/partial-%s-%u.pb",directory,backing,workers);
+    snprintf(output_path,sizeof(output_path),"%s/output-failed-%s-%u.pb",directory,backing,workers);
+    snprintf(stream_path,sizeof(stream_path),"%s/stream-save-%s-%u.pb",directory,backing,workers);
+    CHECK(quote_path(saved_path,quoted,sizeof(quoted)));
+    CHECK(success.begin(text("help; save(result,\n"),err));CHECK(success.refine(workers,err)==larch3::parse_status::need_input);
+    CHECK(access(saved_path,F_OK)!=0);const auto before_append=success.metrics();
+    snprintf(source,sizeof(source),"%s);\n",quoted);CHECK(success.append(text(source),err));
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready&&success.metrics().reused_regions>before_append.reused_regions);
+    CHECK(access(saved_path,F_OK)!=0);const auto before_save=capture();
+    auto* output=tmpfile();CHECK(output);
+    CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2);unchanged(before_save);
+    CHECK(captured_occurrences(output,"saved result handle=")==1&&captured_contains(output,"buffer_bytes=65536"));fclose(output);
+    uint8_t original[65536]{},actual[65536]{};size_t original_size{},actual_size{};
+    CHECK(file_bytes(saved_path,original,sizeof(original),original_size)&&original_size>1);
+    snprintf(source,sizeof(source),"save(result,%s); drop(result);\n",quoted);prepare(existing_failure,source);
+    const auto before_existing=capture();
+    CHECK(!existing_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&err.code==errc::io);
+    CHECK(strstr(err.message,"partial"));unchanged(before_existing);
+    CHECK(file_bytes(saved_path,actual,sizeof(actual),actual_size)&&actual_size==original_size&&!memcmp(original,actual,original_size));
+    CHECK(unlink(saved_path)==0);execute("drop(result); sample(result,tree,1979,13);\n",2);
+    larch3::object_handle current{};CHECK(workspace.lookup("result",current,err));
+    output=tmpfile();CHECK(output);
+    CHECK(success.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(success.dispatch(workspace,output,dispatched,err)&&dispatched.committed_commands==2&&ftell(output)==0);fclose(output);
+    CHECK(!existing_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&access(saved_path,F_OK)!=0);
+    CHECK(workspace.graph_view(current,err));
+
+    CHECK(quote_path(partial_path,quoted,sizeof(quoted)));snprintf(source,sizeof(source),"save(result,%s); drop(result);\n",quoted);
+    prepare(partial_failure,source);const auto before_partial=capture();
+    limited_file_write limit{};const auto entered=limit.enter();bool okay{};struct stat partial_stat{};int stat_status=-1;
+    if(entered){okay=partial_failure.dispatch(workspace,nullptr,dispatched,err);stat_status=stat(partial_path,&partial_stat);}
+    const auto restored=limit.restore(); // Restore process settings BEFORE checks or any stdio output.
+    if(!restored)_exit(2); // Never emit diagnostics under an unrecovered process limit.
+    CHECK(entered&&restored&&!okay&&dispatched.committed_commands==0&&err.code==errc::io);
+    CHECK(stat_status==0&&partial_stat.st_size==1&&strstr(err.message,"partial"));unchanged(before_partial);
+    struct rlimit current_limit{};struct sigaction current_signal{};
+    CHECK(getrlimit(RLIMIT_FSIZE,&current_limit)==0&&sigaction(SIGXFSZ,nullptr,&current_signal)==0);
+    CHECK(current_limit.rlim_cur==limit.prior.rlim_cur&&current_limit.rlim_max==limit.prior.rlim_max&&current_signal.sa_handler==limit.prior_signal.sa_handler);
+    CHECK(unlink(partial_path)==0);execute("drop(result); sample(result,tree,1979,14);\n",2);
+    CHECK(partial_failure.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(!partial_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==0&&access(partial_path,F_OK)!=0);
+    CHECK(workspace.lookup("result",current,err)&&workspace.graph_view(current,err));
+
+    CHECK(quote_path(output_path,quoted,sizeof(quoted)));snprintf(source,sizeof(source),"save(result,%s); drop(result);\n",quoted);
+    prepare(output_failure,source);const auto before_output=capture();auto* full=fopen("/dev/full","wb");CHECK(full);char buffer[512]{};
+    if(full)CHECK(setvbuf(full,buffer,_IOFBF,sizeof(buffer))==0);
+    CHECK(!output_failure.dispatch(workspace,full,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io);
+    unchanged(before_output);if(full)fclose(full);
+    struct stat saved_stat{};CHECK(stat(output_path,&saved_stat)==0&&saved_stat.st_size>1&&workspace.graph_view(current,err));
+    CHECK(unlink(output_path)==0);execute("drop(result); sample(result,tree,1979,15);\n",2);
+    CHECK(output_failure.refine(workers,err)==larch3::parse_status::ready);
+    CHECK(!output_failure.dispatch(workspace,nullptr,dispatched,err)&&dispatched.committed_commands==1&&err.code==errc::io&&access(output_path,F_OK)!=0);
+    CHECK(workspace.lookup("result",current,err)&&workspace.graph_view(current,err));
+    CHECK(quote_path(stream_path,quoted,sizeof(quoted)));snprintf(source,sizeof(source),"save(result,%s);\nstats(missing);\ndrop(result);\n",quoted);
+    auto* input=input_script(source);auto* diagnostics=tmpfile();CHECK(input&&diagnostics);
+    CHECK(!larch3::run_stream(input,nullptr,diagnostics,false,workspace,commands,workers,err));
+    CHECK(captured_contains(diagnostics,"committed_commands=1"));fclose(input);fclose(diagnostics);
+    CHECK(stat(stream_path,&saved_stat)==0&&saved_stat.st_size>1&&workspace.graph_view(current,err));CHECK(unlink(stream_path)==0);
+  }
+  CHECK(memory.current()==0&&memory.scratch_current()==0);
+}
 }
 int main() {
   char directory[]="/tmp/ogi-larch3-XXXXXX"; CHECK(mkdtemp(directory));
@@ -752,6 +895,7 @@ int main() {
     exploration_commands(science_path,backend,workers);
     graph_drop_commands(science_path,backend,workers);
     object_commands(science_path,backend,workers);
+    save_commands(science_path,directory,backend,workers);
   }
   for (uint32_t workers:worker_counts) grammar_validation(workers);
   streams(path); limits_and_failure(path,directory);
