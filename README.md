@@ -33,12 +33,22 @@ about0.11s each, with exact live direct comparisons, replay and post-input-drop
 ownership checks; this is SERIAL execution, not enrichment or an allocator
 ranking. Tiny independent tests establish actual8-node/10-edge DAG choices.
 Independent packet/final documentation reviews and coordinated handoff pass.
-See [current results](RESULTS.md#fortieth-campaign-explicit-owned-named-graph-merge),
+See [Campaign40 results](RESULTS.md#fortieth-campaign-explicit-owned-named-graph-merge),
 the [compact evidence summary](results/campaign40-summary.json) and
-[the current plan](PLAN.md#campaign40-explicit-owned-named-graph-merge).
+[its completed plan](PLAN.md#campaign40-explicit-owned-named-graph-merge).
 Campaign39's parallel Fitch outputs, Campaign38's native save/projected reload
 and Campaign37's copied inventory/name reuse remain historical evidence in
 [RESULTS.md](RESULTS.md).
+
+Campaign41 adds one-shot owned sampling batches from a named DAG. All92 Release
+tests, ten focused tests in four Debug/sanitizer profiles and four real10k runs
+pass independent source/evidence/final documentation review; coordinated handoff
+is complete. Four-tree batch
+time is~142–146ms atP1/~42ms atP4 in these single observations, not a statistical
+or allocator ranking. See [current results](RESULTS.md#forty-first-campaign-owned-one-shot-sampling-batches)
+and [current plan](PLAN.md#campaign41-owned-one-shot-sampling-batches).
+The coordinated C9 consumer adds real generated effective-token
+grammarlets without changing larch3's two-rule command architecture.
 
 ## Larch3 resident workspace
 
@@ -65,6 +75,7 @@ includes these workspace/scientific commands:
 ```text
 save(NAME, "PATH");
 sample(TREE, DAG, SEED, ID);
+sample_batch(PREFIX, DAG, SEED, START, COUNT);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
@@ -278,7 +289,8 @@ cancellation or try-catch language is implied.
 ### Explicit graph drop and name reuse
 
 `drop(NAME)` removes one loaded, sampled, merged or Fitch graph from memory, freeing
-its name for a later explicit `load`, `sample`, `finish`, `fitch` or `merge`. It does not delete
+its name for a later explicit `load`, `sample`, `sample_batch`, `finish`, `fitch`
+or `merge`. It does not delete
 an input protobuf file, cascade to independently owned descendants, retire a run
 or roll back prior commands. Run names are not graph names. The exact source of
 any retained run is protected until `retire`, including ready, exhausted, failed
@@ -293,8 +305,9 @@ generation, so old handles cannot revive. Occupied names still cannot be
 overwritten directly.
 
 A main-budget graph drop reclaims its actual owned storage, but the main
-`--memory-bytes` LIMIT remains reserved. A finished-result or Fitch-output drop also destroys
-its private budget and releases that result's `--output-bytes` admission quota.
+`--memory-bytes` LIMIT remains reserved. Dropping any private output (batch sample,
+finished, Fitch or named-merge result) also destroys its budget and releases that
+result's `--output-bytes` admission quota.
 This can admit another run without clearing unrelated graphs/results; it is not
 a promise that process RSS falls by the released quota.
 
@@ -306,6 +319,45 @@ a genuinely new `drop(NAME)` submission intentionally targets the current name.
 All operations remain bounded and foreground-only. There are no background
 jobs, arbitrary-DAG SPR, nonfinalizing run
 snapshot, source evolution or new optimizer algorithm in this slice.
+
+### Owned resident sampling batches
+
+`sample_batch(PREFIX, DAG, SEED, START, COUNT)` prepares one named source once
+and runs1..4 independent sampling/verification jobs on the existing bounded
+worker pool. IDs are checked contiguous `START+i`; seed/ID/source order determine
+choices independently of scheduling. Prefix1..61 bytes generates fresh names
+`PREFIX_0` through `_3`, with no prefix-owned collection. All graph kinds may
+enter subject to native sampler validation; an accepted kind alone is not
+anchored-SPR eligibility. Existing serial `sample` remains unchanged.
+
+Every result is an independently owned `sampled_tree`, survives source drop and
+can compose with Fitch, merge and save. The actual source-UA boundary is frozen
+for preparation AND each job; this is not implicit reference-only sampling.
+Native jobs join/drain before ALL outputs publish together, or ALL are discarded,
+including successful siblings after a failure. Preflight/stop failure preserves
+the entire caller handle array; admitted attempts may increase historical main
+descriptor counters even after current charges are cleaned up.
+
+`workspace::sample_trees` accepts a fixed four-handle output array and returns
+a reset-per-attempt `resident_sample_report`: source preparation, native batch,
+per-ID outcomes/science work and actual controller/output budget observations.
+`workers_used` is prepared pool geometry, not observed overlapping bodies or
+simultaneous CPU use. There is no within-tree parallelism or minimum-overlap
+promise. Cancellation remains cooperative at existing synchronous boundaries.
+
+Admission adds ONE transient `--controller-bytes` LIMIT and COUNT private
+`--output-bytes` LIMITs to COMPLETE workspace reservations, counting main once.
+Initialization scratch and joined runtime reuse that controller; each output
+quota also covers sample/verification scratch. Quotas, current charges, historical
+peak envelopes, virtual backing and process RSS are distinct observations.
+Native batch ownership metrics precede wrapper discard and include borrowed
+source-budget history; final discarded-output current is0.
+
+Success commits ONE command before printing the summary/job rows. Output/flush
+failure retains ALL results; failed sampling publishes none. Consumed successful
+or failed replay never recomputes or prints fresh state after drop/name reuse.
+Explicitly submitting again is a new request. This one-shot API does not transfer
+the fixed-slot budgets of `sampling_session` or create a background job.
 
 ### Owned resident Fitch batches
 
@@ -449,15 +501,15 @@ The flat scientific caps are independent stable budgets, not one resizable pool:
 | Flag | Default | Budget scope |
 | --- | --- | --- |
 | `--aggregate-bytes` | 12 GiB | Conservative aggregate admission reservation |
-| `--controller-bytes` | 128 MiB | Retained controller/executor/atlas, or transient Fitch setup/runtime |
+| `--controller-bytes` | 128 MiB | Retained controller/executor/atlas, or transient sampling/Fitch setup/runtime |
 | `--seed-bytes` | 128 MiB | Each of four seed owners |
 | `--working-bytes` | 128 MiB | Each retained working/projection owner |
 | `--score-bytes` | 128 MiB | Each scoring/assignment owner |
 | `--merge-bytes` | 2 GiB | Retained search merger, or transient named-graph merger |
-| `--output-bytes` | 2 GiB | Each finished/Fitch/named-merge result, including operation scratch |
+| `--output-bytes` | 2 GiB | Each batch-sample/finished/Fitch/named-merge result, including operation scratch |
 
 Aggregate admission counts the main budget LIMIT once, the full live run quotas
-and a future finish-output limit, plus every held finished/Fitch/named-merge
+and a future finish-output limit, plus every held batch-sample/finished/Fitch/named-merge
 result limit.
 Finish transfers its reserved future-output quota to the new result; source
 ownership is not counted twice. Retirement releases only the remaining run

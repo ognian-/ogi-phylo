@@ -2,7 +2,10 @@
 
 ## Current campaign: coordinated Campaign41
 
-Status (2026-10-20): planned; implementation awaits reviewed plan commits.
+Status (2026-10-20): complete. Implementation, full Release/focused profiles,
+first four-child evaluation and independent source/evidence/documentation
+reviews pass; coordinated handoff is complete. The next recommended frontier
+is not started.
 Start clean at `63bc982`, ckit `2b6539d`, ckit-c `3d0ad90`, libogi `f0d0d5d`.
 The [shared Campaign9](../ckit/PLAN.md#ninth-coordinated-campaign-effective-grammarlets-and-owned-sampling-batches)
 owns coordinated completion; review/commit scope BEFORE source edits.
@@ -13,19 +16,19 @@ owns coordinated completion; review/commit scope BEFORE source edits.
 sample_batch(out,source,1979,12,4);
 ```
 
-- [ ] Checked workspace::sample_trees(prefix,source,seed,start,count,
+- [x] Checked workspace::sample_trees(prefix,source,seed,start,count,
       outputs[4],report,error) creates PREFIX_0.._3, count1..4, prefix1..61.
       Copy prefix/handles; preflight all generated names/free slots/generations,
       source/caps and checked start+count-1 (MAX,count1 valid; MAX,count2 fails).
       All four graph kinds may enter subject to actual native sampler checks;
       no stronger anchored eligibility promise or prefix owner. Existing serial
       sample remains unchanged. New outputs are existing sampled_tree kind.
-- [ ] Prepare existing tree_sampler ONCE using source/controller scratch;
+- [x] Prepare existing tree_sampler ONCE using source/controller scratch;
       pass frozen actual source-UA root_boundary both to initialize and EACH
       native sample_batch job. Per-source/per-job options.workers1; batch uses
       requested1..64 workers (CLI1|4), deterministic seed/logicalIDs. Do not
       adapt sampling_session: next wave retires its fixed output slots/budgets.
-- [ ] Outer checked admission = complete workspace snapshot reservations +
+- [x] Outer checked admission = complete workspace snapshot reservations +
       ONE transient controller LIMIT + count*private output LIMIT; main counted
       once, exactMAX accepted and overflow rejected. Output owns sample/verify
       scratch; stage all owner descriptors and graphs under existing explicit
@@ -34,7 +37,7 @@ sample_batch(out,source,1979,12,4);
       unchanged on failure. Source/sampler alive through join, graphs destroyed
       before budgets. Prestop/preflight reject before allocation; admitted main
       historical counters/peaks may rise, not roll back.
-- [ ] Reset report retains source/seed/start/count/published/reserved bytes,
+- [x] Reset report retains source/seed/start/count/published/reserved bytes,
       source_prepare_ns/total_ns/source_prepared/cancelled, native batch metrics,
       controller budget and four actual per-ID status/problem/offset/sampling/
       validation/output budget rows (limit/current/peak/scratch/allocations/
@@ -42,14 +45,14 @@ sample_batch(out,source,1979,12,4);
       no new overlap metric or requirement to reach4. Sources/runs/science/
       controller histories/borrowed views/load/inspection/RNG stay unchanged
       apart from honest shared-main descriptor history. Outputs survive drop.
-- [ ] Append17th verb/mask131071 using existing16-word facts/two pure rules:
+- [x] Append17th verb/mask131071 using existing16-word facts/two pure rules:
       5args/2names/3unsigned numbers. NeedInput/append/owner-relative spans and
       pure count/range checks have no source lookup/science effects. Success
       publishes all, commits ONE command BEFORE summary/job rows; output/flush
       failure retains all. Failure publishes0prefix; prior commands remain.
       Sticky consumed replay after drop/name/source reuse never resolves,
       recomputes, prints fresh state or follows a later drop.
-- [ ] Independent API/CLI tests span chain/CDRA×P1/P4 and literal C40 merged
+- [x] Independent API/CLI tests span chain/CDRA×P1/P4 and literal C40 merged
       8N10E DAG from genuine AB|c versus AC|b trees. Each sample6N5E; seed1979/
       IDs12..15 choose source adjacency ordinals1,1,0,1, NOT assumed runtime
       root IDs. Check independent topology/provenance/payload/genomes/weights/
@@ -70,7 +73,7 @@ Exactly FOUR official children, chain/CDRA×P1/P4 once. Bind direct canonical
 N13299/E13298/L9984/M=A17054/ref29903: tree-only, zero choices/RNG draws,
 NOT enrichment or four distinct topologies. Tiny tests establish diversity.
 
-- [ ] One resident load, then sample_batch(out,source,1979,12,4). No initial
+- [x] One resident load, then sample_batch(out,source,1979,12,4). No initial
       serial sample, warmup/preparation/history/20B replay or PB/state export.
       Main512MiB/controller32MiB/output128MiB×4/aggregate2GiB:1056MiB admitted,
       1GiB retained,512MiB empty-main reservation after clear. Native driver
@@ -78,7 +81,7 @@ NOT enrichment or four distinct topologies. Tiny tests establish diversity.
       test_larch3_sample_batch_campaign.py; target ogi_phylo_larch3_sample_batch.
       Eight TSVs: four job rows + five lifecycle rows per child (before-batch,
       after-batch,replay,dropped-source,cleared).
-- [ ] Import separate direct reference once; compare full source before/after
+- [x] Import separate direct reference once; compare full source before/after
       batch/replay, retire borrowed helpers before dropping actual source.
       Afterwards prepare ONE direct sampler with32MiB scratch and sample/verify
       each ID once with ONE128MiB output at a time. Compare each resident output
@@ -87,16 +90,31 @@ NOT enrichment or four distinct topologies. Tiny tests establish diversity.
       separately labelled.256GiB VA/300s timeout are finite experiment settings,
       not host/product requirements. Report real quotas/owned peaks/copies/VA/
       max-child RSS and work without speed/allocator/biology/overlap gates.
-- [ ] Root owns native admission/max4 compiler jobs/no same-tree overlap,
+- [x] Root owns native admission/max4 compiler jobs/no same-tree overlap,
       drain before exclusive observations. Full relevant Release/focused strict
       Debug/ASan/UBSan/TSan and fresh changed-core/C compile costs. No hosted C++
       standard library; libc/POSIX/C-zlib/host tools allowed, tric read-only.
       Preserve failures/fresh epochs; raw/manifest/TSVs outside Git in
       ../ogi-phylo-results, only compact summaries/small logs tracked.
-- [ ] Independent non-author source/evidence/docs PASS, living usage/results/
+- [x] Independent non-author source/evidence/docs PASS, living usage/results/
       plans, scoped commits, clean worktrees/drained workers. Complete all three
       tracks; recommend, do not start next frontier. Production/release and
       unrelated algorithms/storage/frontends remain deferred.
+
+### Recommended next frontier, not started
+
+Owned bounded multi-input retained-SPR search into1..4 new assigned trees for
+existing merge/save. Existing sampling_executor::run_retained_spr can consume
+different frozen working owners; follow it with run_working_fitch(compact_snapshot)
+for assigned exact-verified output, not scored_spr_batch's common-incumbent model.
+Review exact trials/IDs/command and working/output/controller quotas next; reuse
+one joined runtime with all-or-none ownership, no new optimizer/session/scheduler
+or implicit merge. Source kinds still require genuine SPR eligibility, not tags
+alone. Compare exact trial moves/RNG/strict decisions and initial/final Fitch
+optima, separately from the original endpoint mutation score; no mandatory
+improvement, speedup or20B replay. Tiny diverse samples and existing retained
+controls suffice initially. Pair with bounded one-argument C expression macros;
+neither recommendation starts work in this campaign.
 
 ## Completed coordinated Campaign40
 

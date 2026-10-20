@@ -5,7 +5,105 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest: [explicit owned named graph merge](#fortieth-campaign-explicit-owned-named-graph-merge).
+Latest: [owned one-shot sampling batches](#forty-first-campaign-owned-one-shot-sampling-batches).
+
+## Forty-first campaign: owned one-shot sampling batches
+
+Date: 2026-10-20. Source `3afd413`, ckit `5189602`, libogi `f0d0d5d`.
+Source/test/profile reviews, first four-child acquisition and independent actual-
+packet/final documentation review and coordinated handoff pass.
+The coordinated C9 consumer
+adds shared effective grammarlets and bounded expression macros, not new MIR.
+
+`sample_batch(out,source,1979,12,4)` prepares the frozen source once, then runs
+four independently budgeted existing sample/verify jobs with deterministic
+logical IDs12..15. Actual source-UA boundary is explicit in preparation AND
+each job. All jobs join/drain before all outputs publish together; any failure
+discards all, including native successful siblings. Caller handles, source/run
+science and existing views remain unchanged. Each sampled_tree output survives
+source drop and composes with Fitch/merge/save. Existing serial sample is intact.
+
+Typed17th verb uses the same two pure refiners/16-word facts. Count/prefix/ID
+range/NeedInput checks have no scientific effects. Success commits one command
+before summary/job rows; output/flush failure retains all outputs. Consumed
+successful/failed replay never recomputes or targets reused names.
+
+Independent tiny tests span chain/CDRA×P1/P4, literal8N10E/two-choice merged DAG
+and independent topology/provenance/payload/leaf-genome/weight/reference checks.
+Seed1979/IDs12..15 choose adjacency alternatives1,1,0,1: genuine diversity,
+not assumed runtime root IDs. A real54N54E short/long DAG calibrates one uniform
+private quota: one native success and three resource failures, zero published
+workspace outputs, discarded current0. Actual observed short/long peaks are
+43,704/43,792 chain and607,560/607,648 CDRA bytes at P1/P4. All kinds/five retained
+phases, names/slots/handles, exact quota/MAX/overflow, prestop, output/replay and
+source-drop composition pass. Source review checks actual-UA forwarding; these
+wrapper tests are not claimed as a separate nonreference-UA fixture.
+
+| Verification | Result | Retained report |
+| --- | --- | --- |
+| Full strict Release | 92/92,136.79s | [Tests](results/campaign41-release-attempt1.log) |
+| Focused strict Debug | 10/10,6.74s | [Tests](results/campaign41-debug-attempt1.log) |
+| Focused Debug ASan | 10/10,12.86s | [Tests](results/campaign41-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 10/10,9.02s | [Tests](results/campaign41-ubsan-attempt1.log) |
+| Focused Debug TSan | 10/10,33.08s | [Tests](results/campaign41-tsan-attempt1.log) |
+
+Focused set is ordinary test_merge plus NINE resident tests, not the native
+test_sampling_batch matrix (which passes full Release). Instrumentation flags
+and compiled source checkpoints were independently checked. Twelve new host
+checker groups pass in full Release; synthetic packets are not biological proof.
+
+### Frozen real10k observation
+
+Exactly four children, one per chain/CDRA×P1/P4, no warmup/preparation/history/
+20B replay or PB/state export. One resident load, no initial serial sample,
+one batch of four, replay, actual source drop, then post-drop direct comparisons.
+Canonical PB is956827bytes,SHA256
+`6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`;
+N13299/E13298/L9984/M=A17054/reference29903. It is a TREE: zero choices/RNG
+draws and identical topology for all IDs, NOT DAG enrichment. Tiny tests above
+prove diversity. Separate reference/direct controls share scientific kernels.
+
+| Backing / pool | Joined four-job batch, s | Typed dispatch, s | Paired process, s | Max-child RSS, KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Chain /1 | 0.142474616 | 0.148515678 | 0.417865161 | 62,732 |
+| Chain /4 | 0.042222759 | 0.048773802 | 0.331059847 | 65,460 |
+| CDRA /1 | 0.146393411 | 0.152234238 | 0.425004128 | 64,640 |
+| CDRA /4 | 0.041924257 | 0.048140690 | 0.336430153 | 67,124 |
+
+Joined batch excludes source preparation (~5.6–6.2ms) and runtime preparation;
+typed dispatch includes the wrapper. Paired wall/RSS include separate reference
+import, exact source comparisons, ONE direct sampler and ONE fresh direct output
+at a time AFTER actual source drop, parsing/proof/cleanup. Resident command
+attribution is mixed typed calls plus the direct drop API, not a CLI-only pipeline.
+Single observations, no allocator ranking, statistical speedup or timing gate.
+Prepared pool workers are not an observed CPU-overlap or within-tree metric.
+
+Main512MiB/controller32MiB/output128MiB×4/aggregate2GiB admit1056MiB, then retain
+1GiB LIMIT reservation; empty-main reservation after clear is512MiB, actual owned0.
+Actual workspace owned before→after source drop is40,419,199→31,871,980 chain
+and58,644,744→46,177,344 CDRA bytes. Owner-peak envelopes are44,794,900/45,581,332
+chain P1/P4 and63,020,445/63,806,877 CDRA bytes, NOT simultaneous peak or RSS.
+Retained CDRA output graph VA is16GiB total versus0 graph-reserved VA chain,
+not total process VA or physical memory. Actual quotas, copies, acquired/released
+runtime roots, private peaks and current charges are retained separately.
+
+The first epoch completed with four raw children and eight compact TSVs (four
+job/five lifecycle rows per child), zero retries or discarded observations.
+Bulk is outside Git in `../ogi-phylo-results/campaign41-resident-sample-batch-attempt1*`;
+small [acquisition log](results/campaign41-acquisition-attempt1.log) and
+[compact summary](results/campaign41-summary.json) bind identities and scopes.
+Code commits/maps are frozen, NOT clean acquisition worktrees: documentation
+edits and small untracked verification logs are honestly recorded in manifests.
+256GiB VA/300s child caps are finite experiment settings, not host requirements.
+
+Fresh isolated changed-core/C costs and restored-source checks are recorded in
+[ckit](../ckit/RESULTS.md#campaign9-optional-effective-token-grammarlets) and
+[C](../ckit-c/RESULTS.md#campaign9-bounded-expression-macros). No libogi science,
+allocator policy or hosted C++ standard-library dependency changed. Production/
+full-C/20B qualification remains deferred. Recommended next frontier: owned
+bounded multi-input retained-SPR outputs plus one-argument C expression macros;
+review the concrete scope before starting, not part of this campaign.
+
 
 ## Fortieth campaign: explicit owned named graph merge
 
