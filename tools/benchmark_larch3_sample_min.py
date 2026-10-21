@@ -40,7 +40,7 @@ MEASUREMENT_FIELDS=tuple("storage workers process_wall_seconds peak_rss_kib user
 
 
 def fixed_recipe():
-    return dict(children=2,storage="chain",workers=[1,4],minimum_workers_used=[1,3],resident_loads=1,parent_seed=1979,parent_id=12,parent_count=1,
+    return dict(children=2,storage="chain",workers=[1,4],minimum_workers_used=[1,4],minimum_workers_used_scope="prepared pool threads, NOT observed task concurrency",resident_loads=1,parent_seed=1979,parent_id=12,parent_count=1,
         whole_fitch_count=1,parent_dropped_before_merge=True,ordinary_ingestions=2,merge_snapshots=1,minimum_seed=1979,minimum_start=12,minimum_count=3,
         workspace_effects=22,stdout_lines=48,validation_jobs=4,inventory_graph_counts=[3,2,3,1,4,3,0],joined_handle="1:2",minimum_handles=["0:2","2:2","3:1"],
         main_bytes=512*MIB,parser_bytes=16*MIB,controller_bytes=32*MIB,merge_bytes=256*MIB,output_bytes=128*MIB,aggregate_bytes=2048*MIB,
@@ -50,7 +50,7 @@ def fixed_recipe():
         validation_admission_bytes=[(512+128+32+128)*MIB,(512+3*128+32+3*128)*MIB],
         pb_exports=0,state_exports=0,script_exports=0,spr_calls=0,warmups=0,preparation_children=0,retries=0,history_walks=0,runs_20B=0,timeout_seconds=300,address_space_bytes=256<<30,
         proof_scope="Genuine ordinary BASE+whole-Fitch union must contain alternatives. Three independently owned stored-mutation-minimum projections survive ALL source drops; P1/P4 copied records/validator work agree. Tiny exhaustive DAG models own non-greedy/tie/objective science. Stored record sum is NOT globally reoptimized Fitch score or globally uniform optimal-tree sampling",
-        cost_scope="One prepared read-only DP and one three-job joined batch per child; P4 requests4 but uses3 jobs. Detailed preparation nests source_prepare_ns; Fitch has only initialization_ns/batch_ns, NOT an invented complete total. Source/controller CURRENT and private LIMITs differ from workspace quotas/validation PEAK. Runtime-owned residual is inferred from reported admission, NOT an independent runtime-byte oracle; native tests use public requirements. Whole CLI/RSS and payload/private owner/peaks remain distinct; no timing/biology/allocator-ranking gate")
+        cost_scope="One prepared read-only DP and one three-job joined batch per child; P4 prepares a FOUR-worker POOL for THREE jobs, NOT observed four-way task concurrency. Parent sampling/Fitch likewise report pool threads; standalone validators clamp workers to job count. Detailed preparation nests source_prepare_ns; Fitch has only initialization_ns/batch_ns, NOT an invented complete total. Source/controller CURRENT and private LIMITs differ from workspace quotas/validation PEAK. Runtime-owned residual is inferred from reported admission, NOT an independent runtime-byte oracle; native tests use public requirements. Whole CLI/RSS and payload/private owner/peaks remain distinct; no timing/biology/allocator-ranking gate")
 
 
 def input_binding(path):
@@ -72,7 +72,7 @@ def stdin_source(path):
 def audit_parent(summary,job,config,binding):
     schema(summary,("source",)+sampling.SUMMARY_FIELDS,("source",));schema(job,("id","handle")+sampling.JOB_FIELDS,("handle",))
     if summary["source"]!="0:1" or job["handle"]!="1:1":raise ValueError("parent sample source/output identity differs")
-    for key,value in dict(seed=1979,start=12,count=1,published=1,reserved_bytes=672*MIB,source_prepared=1,cancelled=0,workers_requested=config["workers"],workers_used=1,submitted=1,succeeded=1,failed=0,cancelled_jobs=0).items():required(summary,key,value)
+    for key,value in dict(seed=1979,start=12,count=1,published=1,reserved_bytes=672*MIB,source_prepared=1,cancelled=0,workers_requested=config["workers"],workers_used=config["workers"],submitted=1,succeeded=1,failed=0,cancelled_jobs=0).items():required(summary,key,value)
     for key,value in dict(id=12,status=2,problem=0,problem_offset=0,selected_nodes=binding["nodes"],selected_edges=binding["edges"],selected_mutations=binding["mutations"],selected_alleles=binding["source_alleles"],clades=binding["edges"],choice_groups=0,rng_draws=0,source_edges_examined=binding["edges"],validation_nodes=binding["nodes"],validation_edges=binding["edges"],validation_clades=binding["edges"],validation_leaves=binding["leaves"]).items():required(job,key,value)
     budget(summary,"controller",32*MIB,True);budget(job,"output",128*MIB,False)
     if not 128*MIB<required(summary,"native_aggregate_reserved_bytes")<=672*MIB or not 0<required(job,"workspace_bytes")<=required(job,"output_peak_bytes") or not 0<required(job,"payload_copied_bytes")<=required(job,"output_tracked_copy_bytes"):raise ValueError("parent native admission/charged work differs")
@@ -123,7 +123,7 @@ def audit_stdout(packet,config,binding):
     assigned_batch=take("fitch","assigned");assigned=take("fitch_job","assigned_0")
     schema(assigned_batch,FITCH_FIELDS);schema(assigned,FITCH_JOB_FIELDS,("source","handle"))
     if assigned["source"]!="1:1" or assigned["handle"]!="2:1":raise ValueError("whole Fitch checked source/output differs")
-    for key,value in dict(count=1,initialized_sources=1,published=1,reserved_bytes=800*MIB,submitted=1,succeeded=1,failed=0,cancelled=0,workers_requested=config["workers"],workers_used=1,peak_active_job_lifetimes=1).items():required(assigned_batch,key,value)
+    for key,value in dict(count=1,initialized_sources=1,published=1,reserved_bytes=800*MIB,submitted=1,succeeded=1,failed=0,cancelled=0,workers_requested=config["workers"],workers_used=config["workers"],peak_active_job_lifetimes=1).items():required(assigned_batch,key,value)
     budget(assigned_batch,"controller",32*MIB,True);budget(assigned,"output",128*MIB,False)
     n,e,l,s=(binding[key] for key in ("nodes","edges","leaves","active_sites"));score=required(assigned,"score")
     for key,value in dict(status=2,nodes=n,edges=e,leaves=l,active_sites=s,source_score=binding["mutations"],mutations=score,alleles=score,tiles=(s+15)//16,dp_passes=1,node_site_cells=n*s,edge_site_cells=e*s,leaf_lookups=l*s,validation_score=score,validation_ua_score=required(assigned,"ua_score"),validation_node_site_cells=n*s,validation_edge_site_cells=e*s).items():required(assigned,key,value)
@@ -177,7 +177,7 @@ def audit_stdout(packet,config,binding):
     validations=[validation(take,config,("joined",),graphs[-1],expected,640)];required(validations[0][1][0],"tree_fast_path",0);inventory(True)
     minimum=take("sample_min_many","best");schema(minimum,MINIMUM_FIELDS,("source",))
     if minimum["source"]!="1:2":raise ValueError("minimum source checked ABA differs")
-    for key,value in dict(seed=1979,start=12,count=3,published=3,reserved_bytes=1056*MIB,source_prepared=1,cancelled=0,workers_requested=config["workers"],workers_used=min(3,config["workers"]),submitted=3,succeeded=3,failed=0,cancelled_jobs=0,
+    for key,value in dict(seed=1979,start=12,count=3,published=3,reserved_bytes=1056*MIB,source_prepared=1,cancelled=0,workers_requested=config["workers"],workers_used=config["workers"],submitted=3,succeeded=3,failed=0,cancelled_jobs=0,
             minimum_attempted=1,minimum_prepared=1,minimum_cancelled=0,minimum_source_nodes=dn,minimum_source_edges=de,minimum_dp_nodes=dn,minimum_dp_edges=de,minimum_payload_bytes=8*dn,minimum_problem=0,minimum_problem_offset=0,native_source_current_bytes=int(merged["output_current_bytes"])).items():required(minimum,key,value)
     budget(minimum,"controller",32*MIB,True);optimum=required(minimum,"minimum_mutations")
     if optimum>min(binding["mutations"],score) or not 0<required(minimum,"minimum_dp_clades")<=de or not required(minimum,"minimum_payload_bytes")<=required(minimum,"minimum_budget_current_bytes")<=required(minimum,"minimum_budget_peak_bytes")<=required(minimum,"controller_peak_bytes"):raise ValueError("prepared objective/DP/payload/budget scope differs")

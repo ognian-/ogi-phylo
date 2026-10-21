@@ -41,9 +41,9 @@ def packet(config=None):
         for i,name in enumerate(names):
             job=first("validation_job");g=defs[name];slot,generation=campaign.handle(g["handle"]);job.update(input=i,source_slot=slot,source_generation=generation,nodes_checked=g["nodes"],edges_checked=g["edges"],scratch_limit_bytes=128*campaign.MIB,tree_fast_path=int(name!="joined"));emit("validation_job",name,**job)
     emit("loaded","source",handle="0:1",loads=1)
-    parent_batch,parent=sample_rows(config,"0:1","1:1",672);parent_batch.update(workers_used=1)
+    parent_batch,parent=sample_rows(config,"0:1","1:1",672)
     emit("sample_batch","parent",**parent_batch);emit("sample_job","parent_0",**parent)
-    fitch={key:0 for key in campaign.FITCH_FIELDS};fitch.update(count=1,initialized_sources=1,published=1,reserved_bytes=800*campaign.MIB,submitted=1,succeeded=1,workers_requested=workers,workers_used=1,peak_active_job_lifetimes=1,initialization_ns=100,batch_ns=500);fitch.update(charged("controller",32))
+    fitch={key:0 for key in campaign.FITCH_FIELDS};fitch.update(count=1,initialized_sources=1,published=1,reserved_bytes=800*campaign.MIB,submitted=1,succeeded=1,workers_requested=workers,workers_used=workers,peak_active_job_lifetimes=1,initialization_ns=100,batch_ns=500);fitch.update(charged("controller",32))
     assigned={key:0 for key in campaign.fitch.JOB_FIELDS};assigned.update(status=2,nodes=13299,edges=13298,leaves=9984,active_sites=7150,source_score=17054,source_ua_score=35,score=17051,ua_score=32,mutations=17051,alleles=17051,tiles=(7150+15)//16,dp_passes=1,node_site_cells=13299*7150,edge_site_cells=13298*7150,leaf_lookups=9984*7150,workspace_bytes=1000,payload_copied_bytes=2000,reassignment_ns=100,validation_score=17051,validation_ua_score=32,validation_node_site_cells=13299*7150,validation_edge_site_cells=13298*7150,validation_ns=100);assigned.update(charged("output",128,40000))
     emit("fitch","assigned",**fitch);emit("fitch_job","assigned_0",source="1:1",handle="2:1",**assigned);objects();drop("parent_0");objects()
     merged={key:0 for key in campaign.MERGE_FIELDS};merged.update(handle="1:2",count=2,added=2,published=1,reserved_bytes=1024*campaign.MIB,workers_requested=workers,workers_used=1,graphs_added=2,source_nodes=26598,source_edges=26596,add_calls=2,add_successes=2,projection_edges=26596,projection_mutations=34105,projection_alleles=34105,projection_shared_updates=34105,alternative_scanned_edges=26596,snapshot_attempted=1,snapshot_complete=1,validated=1,output_nodes=13300,output_edges=13301,output_mutations=17090,output_alleles=17090,snapshot_clade_assignments=13301,validated_nodes=13300,validated_edges=13301,initialize_ns=10,add_attempt_ns=190,snapshot_ns=100,validation_ns=100,total_ns=500);merged.update(charged("merger",256));merged.update(charged("output",128,60000))
@@ -51,7 +51,7 @@ def packet(config=None):
     for i,source in enumerate(("0:1","2:1")):emit("merge_input","joined",index=i,source=source,attempted=1,added=1,problem=0,problem_offset=0,add_ns=100)
     live.append("joined");objects();drop("source");drop("assigned_0");validate(("joined",));objects()
     minimum={key:0 for key in campaign.MINIMUM_FIELDS};source_current=60000;controller_current=8*13300+16;runtime=100000 if workers==1 else 300000
-    minimum.update(source="1:2",seed=1979,start=12,count=3,published=3,reserved_bytes=1056*campaign.MIB,source_prepared=1,workers_requested=workers,workers_used=min(3,workers),submitted=3,succeeded=3,native_aggregate_reserved_bytes=source_current+controller_current+3*128*campaign.MIB+runtime,native_owned_live_bytes=source_current+controller_current+60000,native_owned_peak_upper_bound_bytes=3000000,source_prepare_ns=100,batch_prepare_ns=10,batch_ns=1000,total_ns=1200,
+    minimum.update(source="1:2",seed=1979,start=12,count=3,published=3,reserved_bytes=1056*campaign.MIB,source_prepared=1,workers_requested=workers,workers_used=workers,submitted=3,succeeded=3,native_aggregate_reserved_bytes=source_current+controller_current+3*128*campaign.MIB+runtime,native_owned_live_bytes=source_current+controller_current+60000,native_owned_peak_upper_bound_bytes=3000000,source_prepare_ns=100,batch_prepare_ns=10,batch_ns=1000,total_ns=1200,
         minimum_attempted=1,minimum_prepared=1,minimum_source_nodes=13300,minimum_source_edges=13301,minimum_mutations=17051,minimum_dp_nodes=13300,minimum_dp_edges=13301,minimum_dp_clades=13300,minimum_payload_bytes=8*13300,minimum_validation_ns=60,minimum_dp_ns=20,minimum_total_ns=90,minimum_budget_current_bytes=controller_current,minimum_budget_peak_bytes=2000000,native_source_current_bytes=source_current,native_controller_current_bytes=controller_current)
     # Deliberately large validation PEAK: neither admission nor live ownership
     # may replace plan/current with this pre-runtime source-validation history.
@@ -91,7 +91,7 @@ class MinimumSamplingCheckerTests(unittest.TestCase):
         for config in campaign.CONFIGURATIONS:
             raw=packet(config);proof=campaign.audit_stdout(raw,config,BINDING);science=campaign.comparison(proof)
             if common is None:common=science
-            self.assertEqual(science,common);row=campaign.measurement_row(config,raw,proof);self.assertEqual(set(row),set(campaign.MEASUREMENT_FIELDS));self.assertEqual(int(row["workers_used"]),min(config["workers"],3))
+            self.assertEqual(science,common);row=campaign.measurement_row(config,raw,proof);self.assertEqual(set(row),set(campaign.MEASUREMENT_FIELDS));self.assertEqual(int(row["workers_used"]),config["workers"])
             self.assertEqual(row["selected_current_bytes"],60000);self.assertEqual([int(r["graphs"]) for r in proof["inventories"]],[3,2,3,1,4,3,0]);self.assertGreater(int(proof["minimum"]["minimum_budget_peak_bytes"]),int(proof["minimum"]["native_controller_current_bytes"])+proof["inferred_runtime_owned_bytes"])
 
     def test_exact_minimum54_and_job34_schemas_not_old_uniform_relabel(self):
@@ -141,7 +141,7 @@ class MinimumSamplingCheckerTests(unittest.TestCase):
 
     def test_sourcefree_ABA_inventory_and_role_validation_work_are_checked(self):
         config=dict(storage="chain",workers=4)
-        for tag,key,value,name in (("object","kind","fitch_tree","best_0"),("object","private_reserved_bytes",str(256*campaign.MIB),"best_0"),("dropped","handle","1:1","joined"),("sample_min_many","source","0:1",None),("objects","has_run","1",None),("validation_job","source_generation","1","best_0"),("validation_job","tree_fast_path","1","joined"),("sample_min_many","workers_used","4",None),("sample_batch","workers_used","4","parent")):
+        for tag,key,value,name in (("object","kind","fitch_tree","best_0"),("object","private_reserved_bytes",str(256*campaign.MIB),"best_0"),("dropped","handle","1:1","joined"),("sample_min_many","source","0:1",None),("objects","has_run","1",None),("validation_job","source_generation","1","best_0"),("validation_job","tree_fast_path","1","joined"),("sample_min_many","workers_used","3",None),("sample_batch","workers_used","1","parent")):
             with self.subTest(tag=tag,key=key),self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,tag,key,value,name),config,BINDING)
         baseline=campaign.comparison(campaign.audit_stdout(packet(config),config,BINDING))
         for key in campaign.VALIDATION_FIELDS:
@@ -149,6 +149,21 @@ class MinimumSamplingCheckerTests(unittest.TestCase):
                 try:changed=campaign.audit_stdout(corrupt(config,"validation_job",key,"9999999","best_0"),config,BINDING)
                 except ValueError:continue
                 self.assertNotEqual(campaign.comparison(changed),baseline)
+
+    def test_worker_role_scopes_FULL_sampling_Fitch_pool_vs_validator_job_clamp(self):
+        config=dict(storage="chain",workers=4);proof=campaign.audit_stdout(packet(config),config,BINDING)
+        self.assertEqual(campaign.fixed_recipe()["minimum_workers_used"],[1,4])
+        for key in ("parent_batch","assigned_batch","minimum"):self.assertEqual(int(proof[key]["workers_used"]),4)
+        self.assertEqual(int(proof["assigned_batch"]["peak_active_job_lifetimes"]),1)
+        self.assertEqual(int(proof["merged"]["workers_used"]),1)
+        self.assertEqual([int(group[0]["workers_used"]) for group in proof["validations"]],[1,3])
+        for tag,name in (("sample_batch","parent"),("fitch","assigned"),("sample_min_many","best")):
+            for wrong in (1,3):
+                with self.subTest(pool=tag,wrong=wrong),self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,tag,"workers_used",str(wrong),name),config,BINDING)
+        for index in (0,1):
+            with self.subTest(validator=index),self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,"validated","workers_used","4",occurrence=index),config,BINDING)
+        with self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,"merged","workers_used","4"),config,BINDING)
+        with self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,"fitch","peak_active_job_lifetimes","4"),config,BINDING)
 
     def run_main(self,root,failure=None):
         output=root/"epoch.tsv";workload=root/"larch3";runner=root/"measure";source=root/"source.pb"
