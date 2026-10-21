@@ -17,7 +17,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -62,6 +62,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
     case command_kind::validate: return {"expected validate(NAME0[, NAME1[, NAME2[, NAME3]]])", 1, 1, 0, false};
     case command_kind::extract: return {"expected extract(DEST, TREE, NODE)", 3, 2, 1, false};
+    case command_kind::extract_many: return {"expected extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]])", 3, 2, 1, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
@@ -408,6 +409,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "merge")) kind = command_kind::merge;
   else if (text_is(verb, "validate")) kind = command_kind::validate;
   else if (text_is(verb, "extract")) kind = command_kind::extract;
+  else if (text_is(verb, "extract_many")) kind = command_kind::extract_many;
   else { delta.fail("unknown command (try help)", verb_token.source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   auto expected = shape(kind);
@@ -422,6 +424,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   if (kind == command_kind::validate) {
     if (count >= 1 && count <= 4) expected.arguments = expected.names = uint8_t(count);
   } else if (name_list(kind) && count >= 2 && count <= 5) expected.arguments = expected.names = uint8_t(count);
+  if (kind == command_kind::extract_many && count >= 3 && count <= 6) {
+    expected.arguments = uint8_t(count); expected.numbers = uint8_t(count - 2);
+  }
   if (kind == command_kind::spr && count >= 5 && count <= 8) {
     expected.arguments = uint8_t(count); expected.names = uint8_t(count - 3);
   }
@@ -484,6 +489,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   }
   auto expected = shape(kind);
   if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
+  if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
   for (size_t i = 0; i < expected.names; ++i) {
     const auto begin = value.words[1 + i * 2], end = value.words[2 + i * 2];
     if (begin > end || end > source.size || end - begin > 63) {
@@ -494,7 +500,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     }
     char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
     if (!valid_name(name)) { delta.fail("invalid object identifier", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return; }
-    if ((kind == command_kind::fitch || kind == command_kind::sample_batch || kind == command_kind::spr) && !i && end - begin > 61) {
+    if ((kind == command_kind::fitch || kind == command_kind::sample_batch || kind == command_kind::spr || kind == command_kind::extract_many) && !i && end - begin > 61) {
       delta.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
     }
   }
@@ -581,7 +587,10 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 1048575;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands;
+  // The private constant kind21 is NOT a scientific candidate; the appended
+  // extract_many kind22 narrows bit21 without renumbering any existing kind.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -716,6 +725,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     char names[5][64]{}; char path[4096]{};
     auto expected = shape(kind);
     if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
+    if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
     const auto* numbers = value.words + first_number_word(kind);
@@ -732,6 +742,49 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         handle.slot, (unsigned long long)handle.generation, (unsigned long long)stats.nodes, (unsigned long long)stats.edges,
         (unsigned long long)stats.mutations, (unsigned long long)stats.owned_bytes, (unsigned long long)stats.load_number,
         unsigned(stats.kind), (unsigned long long)workspace.reserved_bytes());
+    } else if (kind == command_kind::extract_many) {
+      object_handle outputs[4]{}; resident_extraction_batch_report report{};
+      if (!workspace.lookup(names[1], source_handle, err) ||
+          !workspace.extract_clades(names[0], source_handle, numbers, expected.numbers, outputs, report, err)) return failed();
+      ++impl_->committed; // ALL verified independent fragments are published.
+      if (output) {
+        const auto& atlas = report.atlas; const auto& controller = report.controller;
+        const response_number summary[]{
+          {"source_slot",report.source.slot},{"source_generation",report.source.generation},
+          {"count",report.count},{"published",report.published},{"reserved_bytes",report.reserved_bytes},
+          {"atlas_prepared",report.atlas_prepared},{"cancelled",report.cancelled},
+          {"atlas_nodes",atlas.nodes},{"atlas_edges",atlas.edges},{"atlas_leaves",atlas.leaves},{"atlas_index_bytes",atlas.index_bytes},
+          {"atlas_validation_ns",atlas.validation_ns},{"atlas_plan_ns",atlas.plan_ns},{"atlas_total_ns",atlas.total_ns},
+          {"atlas_prepare_ns",report.atlas_prepare_ns},{"total_ns",report.total_ns},
+          {"controller_limit_bytes",controller.limit_bytes},{"controller_current_bytes",controller.current_bytes},
+          {"controller_peak_bytes",controller.peak_bytes},{"controller_scratch_peak_bytes",controller.scratch_peak_bytes},
+          {"controller_allocations",controller.allocations},{"controller_tracked_copy_bytes",controller.tracked_copy_bytes}
+        };
+        if (fprintf(output,"extract_many %s",names[0]) < 0 || !response_numbers(output,summary,sizeof(summary)/sizeof(*summary))) written=-1;
+        for (size_t i = 0; i < report.count && written >= 0; ++i) {
+          const auto& job = report.jobs[i]; const auto& extraction = job.extraction; const auto& owned = job.output;
+          const response_number row[]{
+            {"input",i},{"handle_slot",job.handle.slot},{"handle_generation",job.handle.generation},
+            {"source_node",job.source_node},{"source_parent",job.source_parent},{"source_edge",job.source_edge},
+            {"preorder_begin",job.preorder_begin},{"preorder_end",job.preorder_end},
+            {"subtree_nodes",job.subtree_nodes},{"subtree_leaves",job.subtree_leaves},{"boundary_entries",job.boundary_entries},
+            {"anchor_prepared",job.anchor_prepared},{"extracted",job.extracted},{"verified",job.verified},
+            {"published",job.published},{"cancelled",job.cancelled},
+            {"problem",uint64_t(job.problem)},{"problem_offset",job.problem_offset},
+            {"anchor_prepare_ns",job.anchor_prepare_ns},{"extract_ns",job.extract_ns},{"verification_ns",job.verification_ns},
+            {"extraction_nodes",extraction.nodes},{"extraction_edges",extraction.edges},{"extraction_leaves",extraction.leaves},
+            {"output_mutations",job.output_mutations},{"output_alleles",job.output_alleles},
+            {"extraction_workspace_bytes",extraction.workspace_bytes},{"extraction_payload_copied_bytes",extraction.payload_copied_bytes},
+            {"extraction_plan_ns",extraction.plan_ns},{"extraction_emit_ns",extraction.emit_ns},
+            {"extraction_finalize_ns",extraction.finalize_ns},{"extraction_total_ns",extraction.total_ns},
+            {"output_limit_bytes",owned.limit_bytes},{"output_current_bytes",owned.current_bytes},
+            {"output_peak_bytes",owned.peak_bytes},{"output_scratch_peak_bytes",owned.scratch_peak_bytes},
+            {"output_allocations",owned.allocations},{"output_tracked_copy_bytes",owned.tracked_copy_bytes}
+          };
+          if (fprintf(output,"extract_job %s_%llu",names[0],(unsigned long long)i) < 0 ||
+              !response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
+        }
+      }
     } else if (kind == command_kind::extract) {
       resident_extraction_report report{};
       if (!workspace.lookup(names[1], source_handle, err) ||
@@ -1203,6 +1256,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "validate(NAME0[, NAME1[, NAME2[, NAME3]]]); checks 1..4 immutable graphs with independent jobs.\n"
         "extract(DEST, TREE, NODE); owns one unchanged eligible sampled/Fitch clade at a current runtime index.\n"
+        "extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]]); owns 1..4 clades from ONE fresh atlas.\n"
         "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
         "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
         "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
@@ -1225,6 +1279,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Validation uses one transient controller and one score-budget scratch per input; no result objects or validation cache.\n"
         "Each exact graph validator stays serial; worker/job lifetime counts do not prove CPU overlap.\n"
         "Extract prepares a fresh full-source controller-budget atlas; fragment+verification use a private output budget.\n"
+        "Extract_many shares only that one atlas, checks every anchor first and publishes PREFIX_0.._3 together or none.\n"
+        "Repeated/overlapping nodes are allowed; PREFIX<=61, one output LIMIT per result, serial extraction/verification.\n"
         "Its anchored_fragment owns the source-parent UA boundary and supports only validate/stats/objects/fitch/drop.\n"
         "Save exclusively creates a new projected native PB with a dedicated 128 KiB writer limit; failures may leave a new partial file.\n");
     } else { ++impl_->committed; impl_->quit = true; }

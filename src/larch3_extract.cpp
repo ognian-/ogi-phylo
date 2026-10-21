@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3.hpp>
+#include "larch3_workspace_detail.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -146,6 +147,193 @@ bool workspace::extract_clade(const char* destination, object_handle source_hand
   if (output_memory) {
     report.output = observe(*output_memory);
     output_memory->~memory_budget(); memory_->deallocate(output_memory);
+  }
+  report.controller = observe(controller);
+  return succeeded;
+}
+
+bool workspace::extract_clades(const char* prefix, object_handle source_handle,
+                               const uint64_t* requested, size_t count,
+                               object_handle (&outputs)[4], resident_extraction_batch_report& report,
+                               error& err) noexcept {
+  const auto started = clock_ns();
+  // Both borrowed inputs may refer into the previous report. An invalid count
+  // never grants permission to read the node span, even if it is nonnull.
+  char copied_prefix[64]{};
+  const bool prefix_valid = copy_name(prefix, copied_prefix);
+  const auto prefix_size = prefix_valid ? strlen(copied_prefix) : size_t{};
+  uint64_t nodes[4]{};
+  const bool valid_span = requested && count && count <= 4;
+  if (valid_span) for (size_t i = 0; i < count; ++i) nodes[i] = requested[i];
+  report = {};
+  elapsed_timer elapsed{report.total_ns, started};
+  report.source = source_handle; report.count = count;
+  if (valid_span) for (size_t i = 0; i < count; ++i) report.jobs[i].source_node = nodes[i];
+  if (!valid_span)
+    return fail(err, errc::resource_limit, 0, "resident multi-extraction needs 1..4 node IDs");
+  if (!prefix_valid || prefix_size > 61)
+    return fail(err, errc::malformed, 0, "invalid extraction prefix (identifier, at most 61 bytes)");
+
+  auto remember = [&](size_t i) noexcept {
+    report.jobs[i].problem = err.code; report.jobs[i].problem_offset = err.offset;
+    return false;
+  };
+  char names[4][64]{};
+  uint32_t slots[4]{};
+  bool reserved_slots[16]{};
+  for (size_t i = 0; i < count; ++i) {
+    memcpy(names[i], copied_prefix, prefix_size);
+    names[i][prefix_size] = '_'; names[i][prefix_size + 1] = char('0' + i);
+    names[i][prefix_size + 2] = 0;
+    uint32_t available{};
+    if (!graph_slot(names[i], available, err)) { err.offset = i; return remember(i); }
+    slots[i] = 16;
+    for (uint32_t j = 0; j < 16; ++j)
+      if (!objects_[j].value && !reserved_slots[j] && detail::graph_generation_reusable(objects_[j].generation)) {
+        slots[i] = j; reserved_slots[j] = true; break;
+      }
+    if (slots[i] == 16) {
+      fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for multi-extraction");
+      return remember(i);
+    }
+  }
+  const auto* source = graph_view(source_handle, err);
+  if (!source) return false;
+  const auto kind = objects_[source_handle.slot].kind;
+  if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree)
+    return fail(err, errc::invalid_graph, 0, "multi-extraction requires an eligible sampled/Fitch tree, not a DAG or fragment");
+  if (!source->finalized || !source->memory || source->root >= source->nodes.size())
+    return fail(err, errc::invalid_graph, 0, "multi-extraction requires a finalized source with a valid root");
+  if (source->nodes.size() > options_.max_nodes || source->edges.size() > options_.max_edges)
+    return fail(err, errc::resource_limit, 0, "multi-extraction source exceeds workspace graph bounds");
+  for (size_t i = 0; i < count; ++i)
+    if (nodes[i] >= source->nodes.size() || nodes[i] == source->root) {
+      fail(err, errc::invalid_graph, nodes[i], "extraction node must be a non-UA sampled-runtime node ID");
+      return remember(i);
+    }
+  const auto root_genome = source->nodes[source->root].genome;
+  if (root_genome.id || root_genome.count)
+    return fail(err, errc::unsupported, source->root, "extraction atlas requires an ordinary reference-UA source");
+  if (!options_.workers || options_.workers > 64 || !options_.controller_bytes || !options_.output_bytes ||
+      !options_.max_search_nodes || !options_.max_search_leaves)
+    return fail(err, errc::resource_limit, 0, "invalid resident extraction worker/controller/output/local plan");
+  workspace_snapshot snapshot{};
+  if (!list_objects(snapshot, err)) return false;
+  uint64_t output_limits{}, reservation{};
+  if (!checked_mul(uint64_t(count), options_.output_bytes, output_limits) ||
+      !checked_add(snapshot.reserved_bytes, options_.controller_bytes, reservation) ||
+      !checked_add(reservation, output_limits, reservation))
+    return fail(err, errc::overflow, 0, "resident multi-extraction aggregate reservation overflow");
+  report.reserved_bytes = reservation;
+  if (reservation > options_.aggregate_bytes)
+    return fail(err, errc::resource_limit, 0, "resident multi-extraction controller/output limits exceed aggregate capacity");
+  report.controller.limit_bytes = options_.controller_bytes;
+  for (size_t i = 0; i < count; ++i) report.jobs[i].output.limit_bytes = options_.output_bytes;
+  auto cancelled = [&](size_t i) noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err, errc::unsupported, i < count ? nodes[i] : 0,
+         "resident multi-extraction cancelled at a synchronous boundary; no fragments published");
+    // A common stop does not pretend the already completed siblings failed.
+    if (i < count) { report.jobs[i].cancelled = true; remember(i); }
+    return true;
+  };
+  if (cancelled(count)) return false;
+
+  memory_budget controller{options_.controller_bytes};
+  memory_budget* output_memory[4]{};
+  graph* values[4]{};
+  bool succeeded{};
+  {
+    anchored_source atlas{};
+    anchor_handle anchors[4]{};
+    succeeded = [&]() noexcept {
+      const load_options atlas_options{.memory=&controller, .storage=options_.storage, .workers=1,
+        .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+      auto phase = clock_ns();
+      report.atlas_prepared = atlas.initialize(*source, source_handle.generation, atlas_options, err);
+      report.atlas_prepare_ns = clock_ns() - phase;
+      report.atlas = atlas.metrics();
+      if (!report.atlas_prepared || cancelled(count)) return false;
+
+      // Every local plan completes before ANY output owner is acquired. This
+      // also covers a later oversized/invalid anchor after earlier valid ones.
+      for (size_t i = 0; i < count; ++i) {
+        if (cancelled(i)) return false;
+        auto& job = report.jobs[i];
+        phase = clock_ns();
+        job.anchor_prepared = atlas.prepare_anchor(nodes[i], anchors[i], err);
+        job.anchor_prepare_ns = clock_ns() - phase;
+        if (!job.anchor_prepared) return remember(i);
+        const auto& anchor = anchors[i];
+        job.source_parent = anchor.source_parent(); job.source_edge = anchor.source_edge();
+        job.preorder_begin = anchor.preorder_begin(); job.preorder_end = anchor.preorder_end();
+        job.subtree_nodes = atlas.subtree_nodes(nodes[i]); job.subtree_leaves = atlas.subtree_leaves(nodes[i]);
+        job.boundary_entries = atlas.boundary(anchor).genome.count;
+        uint64_t fragment_nodes{};
+        if (!checked_add(job.subtree_nodes, 1, fragment_nodes)) {
+          fail(err, errc::overflow, nodes[i], "extraction fragment node count overflows"); return remember(i);
+        }
+        if (fragment_nodes > options_.max_search_nodes || job.subtree_leaves > options_.max_search_leaves) {
+          fail(err, errc::resource_limit, nodes[i], "extraction fragment exceeds local node/leaf bounds"); return remember(i);
+        }
+        if (cancelled(i)) return false;
+      }
+
+      // This first bounded batch deliberately has no runtime/jobs: one shared
+      // immutable atlas serves serial native bodies and distinct output LIMITs.
+      for (size_t i = 0; i < count; ++i) {
+        if (cancelled(i)) return false;
+        auto& job = report.jobs[i];
+        auto* allocation = memory_->allocate(sizeof(memory_budget), err);
+        if (!allocation) return remember(i);
+        output_memory[i] = ::new (allocation) memory_budget{options_.output_bytes};
+        allocation = memory_->allocate(sizeof(graph), err);
+        if (!allocation) return remember(i);
+        values[i] = ::new (allocation) graph{};
+        const load_options output_options{.memory=output_memory[i], .storage=options_.storage, .workers=1,
+          .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+        phase = clock_ns();
+        job.extracted = atlas.extract(anchors[i], *values[i], output_options, job.extraction, err);
+        job.extract_ns = clock_ns() - phase;
+        if (!job.extracted) return remember(i);
+        job.output_nodes = values[i]->nodes.size(); job.output_edges = values[i]->edges.size();
+        job.output_mutations = values[i]->mutations.size(); job.output_alleles = values[i]->alleles.size();
+        if (cancelled(i)) return false;
+        phase = clock_ns();
+        job.verified = atlas.verify(anchors[i], *values[i], output_options, err);
+        job.verification_ns = clock_ns() - phase;
+        if (!job.verified) return remember(i);
+        if (cancelled(i)) return false;
+      }
+      if (cancelled(count)) return false;
+
+      // No fallible operations remain. Preserve reused-slot generations and
+      // commit ALL owner/name records before writing the caller output array.
+      object_handle committed[4]{};
+      for (size_t i = 0; i < count; ++i) {
+        auto& object = objects_[slots[i]];
+        auto& job = report.jobs[i];
+        memcpy(object.name, names[i], prefix_size + 3);
+        object.value = values[i]; object.private_budget = output_memory[i];
+        object.kind = object_kind::anchored_fragment; object.load_number = 0;
+        job.output = observe(*output_memory[i]);
+        job.handle = committed[i] = {slots[i], object.generation, this}; job.published = true;
+        values[i] = nullptr; output_memory[i] = nullptr;
+      }
+      report.published = count;
+      for (size_t i = 0; i < count; ++i) outputs[i] = committed[i];
+      return true;
+    }();
+  }
+  // Atlas and synchronous native scratch are gone. Destroy each graph before
+  // its private budget, retaining zero CURRENT and truthful attempted history.
+  for (size_t i = 0; i < count; ++i) {
+    if (values[i]) { values[i]->~graph(); memory_->deallocate(values[i]); }
+    if (output_memory[i]) {
+      report.jobs[i].output = observe(*output_memory[i]);
+      output_memory[i]->~memory_budget(); memory_->deallocate(output_memory[i]);
+    }
   }
   report.controller = observe(controller);
   return succeeded;

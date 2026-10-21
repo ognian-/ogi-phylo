@@ -77,6 +77,30 @@ struct resident_extraction_report {
   // total peaks and scratch-tagged peaks describe different storage scopes.
   resident_extraction_budget controller{}, output{};
 };
+struct resident_extraction_job_report {
+  // Valid only after the entire batch publishes. A verified-but-discarded
+  // sibling retains its actual work/peaks, not a live workspace handle.
+  object_handle handle{};
+  uint64_t source_node{}, source_parent{}, source_edge{}, preorder_begin{}, preorder_end{};
+  uint64_t subtree_nodes{}, subtree_leaves{}, boundary_entries{};
+  uint64_t output_nodes{}, output_edges{}, output_mutations{}, output_alleles{};
+  anchored_extraction_metrics extraction{};
+  bool anchor_prepared{}, extracted{}, verified{}, published{}, cancelled{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  uint64_t anchor_prepare_ns{}, extract_ns{}, verification_ns{};
+  resident_extraction_budget output{};
+};
+struct resident_extraction_batch_report {
+  object_handle source{};
+  uint64_t count{}, published{}, reserved_bytes{};
+  // ONE shared preparation, never duplicated into the per-output records.
+  anchored_source_metrics atlas{};
+  bool atlas_prepared{}, cancelled{};
+  uint64_t atlas_prepare_ns{}, total_ns{};
+  resident_extraction_budget controller{};
+  resident_extraction_job_report jobs[4]{};
+};
 struct workspace_graph_row {
   char name[64]{};
   object_handle handle{};
@@ -345,6 +369,23 @@ class workspace {
   // Fragment operations are ONLY stats/objects/validate/Fitch/drop/clear.
   bool extract_clade(const char* destination, object_handle source, uint64_t node,
                      object_handle&, resident_extraction_report&, error&) noexcept;
+  // Extract 1..4 bounded clades using ONE fresh transient full-source atlas.
+  // Prefix identifier1..61 creates PREFIX_0..3. Repeated/overlapping nodes are
+  // allowed and each output has a distinct private output_bytes LIMIT/owner.
+  // Source eligibility and fragment permissions match extract_clade exactly.
+  // Copy prefix/node values before report reset; source is already by value.
+  // Valid input spans may alias a prior report; outputs/report are disjoint.
+  // Resolve all slots/IDs/full LIMIT admission before allocating, then prepare
+  // and cap ALL anchors before acquiring ANY output wrapper. Native bodies
+  // run serially; no task pool or within-batch parallelism is implied.
+  // All outputs publish after all exact verifications and the final stop gate,
+  // or all are destroyed. Entire caller array is unchanged on failure; success
+  // writes only count entries. Report owns copied observations and discarded
+  // currents are zero, while actual work/history/peaks remain. Atlas/controller
+  // cost appears once. Same source/run immutability and main-history exception
+  // as single extraction; independent outputs survive every source drop.
+  bool extract_clades(const char* prefix, object_handle source, const uint64_t* nodes, size_t count,
+                      object_handle (&outputs)[4], resident_extraction_batch_report&, error&) noexcept;
   // Save a checked graph's existing native wire PROJECTION, not an archival
   // representation. Path is nonempty, at most 4095 bytes and not "-"; existing
   // files/stream aliases are never overwritten by the exclusive writer.
