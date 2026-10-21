@@ -232,6 +232,13 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       and scoped clean/drained closure precede ordinal8 counted ONCE at8/10.
       Do not preselect ordinal9 or start source before root's explicit gate.
 
+The actual-language independent oracle also narrowly updates
+`tests/test_larch3_semantic_groups.cpp`: full action_count13→14, new kind39 /
+count2 / action13 dependency and real binding checks, plus a new short13
+negative. Preserve ALL old assertions and short10/11/12 controls. Apptest60 owns
+this existing affected test beside native tests; this is required command
+integration, not a broader grammar rewrite. Review/commit before app edits.
+
 ## Campaign69 — explicit minimum-mutation DAG sampling
 
 COMPLETE, ordinal7 counted ONCE at7/10 under the SAME C31–40/larch63–72 goal.
