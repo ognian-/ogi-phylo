@@ -178,10 +178,13 @@ def audit_merge(row,config,binding,fragment):
     for prefix,limit,empty in (("controller",32,True),("merger",256,True),("output",128,False)):previous.flow.extraction.budget(row,prefix,limit*MIB,empty)
     if required(row,"atlas_index_bytes")>required(row,"controller_peak_bytes") or not 0<required(row,"anchored_map_bytes")<=required(row,"merger_peak_bytes") or not 0<required(row,"merge_index_bytes")<=required(row,"merger_peak_bytes") or not 0<required(row,"add_rank_sort_workspace_bytes")<=required(row,"merger_peak_bytes") or not required(row,"add_rank_sort_comparisons"):raise ValueError("actual global atlas/rank/map/index charges omitted")
     for fields,enclosing in ((("atlas_validation_ns","atlas_plan_ns"),"atlas_total_ns"),(("atlas_total_ns",),"atlas_prepare_ns"),
-            (("merge_anchored_mapping_ns","merge_add_attempt_ns"),"merge_anchored_bind_ns"),(("merge_anchored_bind_ns",),"bind_ns"),(("merge_add_ranks_ns",),"merge_add_attempt_ns"),
+            # Mapping accumulates allocation BEFORE add AND map fill INSIDE
+            # add (merge.cpp). Each is within bind; their sum double-counts.
+            (("merge_anchored_mapping_ns",),"merge_anchored_bind_ns"),(("merge_add_attempt_ns",),"merge_anchored_bind_ns"),
+            (("merge_anchored_bind_ns",),"bind_ns"),(("merge_add_ranks_ns",),"merge_add_attempt_ns"),
             (("merge_anchored_local_ns","merge_anchored_count_ns"),"merge_anchored_attempt_ns"),(("merge_anchored_attempt_ns",),"add_ns"),
             (("atlas_prepare_ns","initialize_ns","bind_ns","anchor_prepare_ns","add_ns","merge_snapshot_ns","validation_ns"),"total_ns")):
-        if sum(required(row,key) for key in fields)>required(row,enclosing):raise ValueError("native/outer clade-merge timing scopes overlap or exceed owner interval")
+        if sum(required(row,key) for key in fields)>required(row,enclosing):raise ValueError(f"clade-merge timing {fields} exceeds {enclosing}")
     return {key:row[key] for key in MERGE_FIELDS if key!="workers_requested" and not key.endswith("_ns") and not any(term in key for term in ("bytes","allocations","workspace"))}
 
 
@@ -265,7 +268,7 @@ def main():
         binding=input_binding(args.input);recipe=fixed_recipe();source=stdin_source(binding["source"]["path"]);output.parent.mkdir(parents=True,exist_ok=True)
         manifest=dict(schema=SCHEMA,status="prepared",started_utc=datetime.now(timezone.utc).isoformat(),recipe=recipe,configurations=CONFIGURATIONS,executables=executables,sources=sources,input_binding=binding,observations=[],raw_records=0,platform=platform.platform(),cpu_affinity=sorted(os.sched_getaffinity(0)),
             proof_policy="ZERO exports: copied anchor/source score, actual strict RNG/move/work/UA, checked ordered original+substituted native ingestion and final semantic work, both input rows preserved and whole output independently survives drops. NOT full graph/genome, independent optimum/biology or archival multiplicity proof (tiny independent controls)",
-            measurement_policy="one whole CLI/config. Merge body SERIAL workers_used1; eager FULL-parent atlas/name sorting, source binding/maps/rank sort, outside scans, local replacement, snapshot and validation are separate nested costs, NOT fragment-total/parallel/novelty claims. SPR/job/native timers also nest; do not sum parallel job durations or owner peaks as wall/simultaneous RSS. All current/LIMIT/VA/RSS scopes differ; no timing/allocator/improvement/idempotence gate",
+            measurement_policy="one whole CLI/config. Merge body SERIAL workers_used1; eager FULL-parent atlas/name sorting, source binding/maps/rank sort, outside scans, local replacement, snapshot and validation are nested costs, NOT fragment-total/parallel/novelty claims. Mapping accumulates allocation BEFORE add plus map fill INSIDE add: mapping and ordinary-add attempt PARTLY OVERLAP, never sum them as disjoint. SPR/job/native timers also nest; do not sum parallel job durations or owner peaks as wall/simultaneous RSS. All current/LIMIT/VA/RSS scopes differ; no timing/allocator/improvement/idempotence gate",
             failure_policy="original argv/stdin/stdout/stderr/wait4 flushed BEFORE checking; stop first failure, no retry/redraw/overwrite/history/preparation/20B/PB/state/script exports")
         with manifest_path.open("x") as stream:stream.write(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
         owned=True;raw=gzip.open(raw_path,"xt",encoding="utf-8")

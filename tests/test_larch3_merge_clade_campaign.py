@@ -133,7 +133,7 @@ class MergeCladeCheckerTests(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):campaign.audit_stdout(corrupt("merge_clade",key,value,"joined"),CONFIG,BINDING)
 
     def test_native_and_outer_timer_nesting_no_fragment_total_or_parallel_sum(self):
-        for key,value in (("atlas_total_ns","1"),("atlas_prepare_ns","1"),("merge_anchored_mapping_ns","200"),("merge_add_attempt_ns","201"),("merge_add_ranks_ns","101"),
+        for key,value in (("atlas_total_ns","1"),("atlas_prepare_ns","1"),("merge_anchored_mapping_ns","201"),("merge_add_attempt_ns","201"),("merge_add_ranks_ns","101"),
                 ("merge_anchored_local_ns","500"),("merge_anchored_attempt_ns","501"),("merge_snapshot_ns","4001"),("total_ns","1")):
             with self.subTest(key=key),self.assertRaises(ValueError):campaign.audit_stdout(corrupt("merge_clade",key,value,"joined"),CONFIG,BINDING)
         p=packet();lines=[]
@@ -142,6 +142,24 @@ class MergeCladeCheckerTests(unittest.TestCase):
             if tag=="merge_clade":fields={k:(0 if k.endswith("_ns") else v) for k,v in fields.items()}
             lines.append(line(tag,name,**fields))
         p["stdout"]="\n".join(lines)+"\n";campaign.audit_stdout(p,CONFIG,BINDING)
+
+    def test_mapping_allocation_plus_in_add_fill_partly_overlap_ordinary_add_timer(self):
+        # Native scope model:100 allocation before add +200 map fill IN add.
+        # Other add work600 => add800, mapping300, bind920 (incl overhead20).
+        # Both intervals fit bind although their SUM1100 does not. This is the
+        # real merge.cpp1043/856 accumulator contract, not timing slack.
+        clocks=dict(merge_anchored_mapping_ns=300,merge_add_attempt_ns=800,merge_anchored_bind_ns=920,bind_ns=950,merge_add_ranks_ns=100)
+        def timed_packet(changes):
+            p=packet();lines=[]
+            for text in p["stdout"].splitlines():
+                tag,name,fields=campaign.parse_response(text)
+                if tag=="merge_clade":fields.update(clocks|changes)
+                lines.append(line(tag,name,**fields))
+            p["stdout"]="\n".join(lines)+"\n";return p
+        self.assertGreater(clocks["merge_anchored_mapping_ns"]+clocks["merge_add_attempt_ns"],clocks["merge_anchored_bind_ns"])
+        campaign.audit_stdout(timed_packet({}),CONFIG,BINDING)
+        for changes in (dict(merge_anchored_mapping_ns=921),dict(merge_add_attempt_ns=921),dict(bind_ns=919)):
+            with self.subTest(changes=changes),self.assertRaises(ValueError):campaign.audit_stdout(timed_packet(changes),CONFIG,BINDING)
 
     def test_joined_all15_semantics_not_assumed_tree_fast_path_and_survive_drops(self):
         for key in campaign.VALIDATION_FIELDS:
