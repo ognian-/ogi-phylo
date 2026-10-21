@@ -15,6 +15,8 @@ jobs and drained finite acquisitions; retain raw/first failures externally.
 
 Campaign63's reviewed explicit-edge proper-subset DAG merge-back is COMPLETE;
 verification/evaluation/reviews and scoped clean/drained closure count1/10 ONCE.
+Campaign64 below selects bounded request-final multi-DONOR DAG ingestion;
+its concrete plan awaits independent approval/commit before source/tests.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -104,6 +106,122 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign64 — request-final multi-DONOR DAG merge-back
+
+SELECTED/PLANNED as ordinal2 of the SAME active C31–40/larch63–72 run, still1/10
+complete. Campaign63's actual closure/costs support this scope, not an automatic
+ten-feature backlog. Review/commit this plan BEFORE source/tests. Root alone
+admits native jobs/max4 global compilers and drained finite acquisition.
+
+This adds genuine missing context semantics: Campaign63 singular ingestion
+fails immediately when A lacks a BASE context, even when later selected DAG B
+would create it. Existing request-final TREE ingestion cannot accept DAGs.
+Larch2 `spr_pipeline.hpp` submits all fragments before materializing a result;
+`merge.hpp` drains local results before final clade/root reconciliation. Implement
+the bounded within-request portion, not a persistent queue or exact wholesale
+copy of larch2's permissive UA-fallback policy.
+
+- [ ] Add native `subdag_context_request { const graph* donor; uint64_t
+      source_edge; }` and `merge_dag::add_subdags_final_contexts(const
+      subdag_context_request*, size_t count, subdag_context_final_report&,
+      error&) noexcept` for1..3 copied requests. Check ALL pointers/finalized
+      ordinary reference-UA kinds/runtime edges/real non-UA parents/global caps
+      and seed before ANY local stage; invalid spans report count0 without
+      indexing. ANY failure poisons a usable native owner. Preserve singular
+      `add_subdag_contexts`, old TREE APIs, legacy fragment counters and schemas.
+- [ ] Factor concrete donor validation/selection/stage helpers, not another
+      kernel copy. Stage requests in argument order, retaining only three owned
+      canonical-root/source-root/weight records. Retire each donor-sized selector,
+      local map and BASE-sample guard BEFORE staging the next request. Full
+      immutable DONOR semantic/reference/finite validation runs ONCE per identical
+      graph pointer WITHIN this call, at its first request's stage; it must still
+      precede cached boundary use, including outside nonfirst paths. No cross-
+      call cache or inference from BASE ingestion, provenance authority or skipped per-selection projection/
+      alternatives/identity/boundary eligibility. Repetition reuses validation,
+      NOT scientific history: local records/edges occur once per request.
+- [ ] After ALL stages, freeze ONE final canonical prefix and attach every root
+      in argument order to ALL exact matching contexts; later selected DAGs may
+      supply earlier missing contexts. Attachments create no nodes/partitions,
+      so no fixpoint/retained orphan queue is needed. Keep proper-subset/fixed-
+      BASE-universe/unchanged unique leaf identities/equal alternatives/disjoint
+      distinct clades/branching/strict-cardinality checks. No UA fallback, forests,
+      multi-UA, new taxa, alias expansion or optimizer policy. Min/first-equal
+      stored weights follow ALL-local-before-attach chronology; context-set
+      convergence is NOT bitwise order independence of ties/history/arrival IDs.
+- [ ] Factor the existing26 copied selection fields into a small
+      `subdag_selection_report`, retaining old singular field access/meanings.
+      New `subdag_context_final_report` owns ONE `.fragment`
+      `fragment_context_batch_report`, five totals `unique_donors`,
+      `donor_validation_attempts`, `donors_validated`, `donor_validation_reuses`,
+      `donor_validation_ns`, and three `.inputs` selection reports with
+      `validation_input`, `validation_attempted`, `validation_reused`,
+      `donor_validation_ns`. `unique_donors` counts ALL cheaply preflighted
+      distinct pointers; validation_input identifies each group's first zero-based
+      request even before staging. Attempts/completions/reuses count ACTUAL entered
+      work. First-row donor_validation_ns is the whole shared validation duration;
+      later reused rows have0 validation duration and source_validated=true.
+      Global donor_validation_ns is the SUM of actual first-row durations and is
+      NESTED in `.fragment.work.validation_ns`; row stage_ns includes only its
+      actual active validation/selection/local work, never another row's work or
+      waiting. Selection_ns stays nested in setup and alternative_ns in local.
+      Batch count/staged/attached/problem/total and per-input stage/attach rows
+      retain Campaign62 truth: late donor failure can leave earlier rows staged,
+      first attach failure can leave ALL staged/later rows unattached, and final
+      statistics failure can have attached=N/complete=false. All report bytes
+      are owned observations, not borrowed source/cached validation handles.
+- [ ] Add resident `resident_subdag_request { object_handle donor; uint64_t
+      source_edge; }`, `resident_subdag_final_report { resident_merge_report
+      common; subdag_context_final_report subdags; }`, and
+      `workspace::merge_subdags_final(DEST,BASE,requests,count,result,report,error)`.
+      Reuse ONE transaction worker: ALL copied handles/kinds/edges/name/free-slot/
+      global caps/private-plan/aggregate/stop checks before initialization; add
+      BASE once, one native batch, ONE snapshot/full validation/owned output.
+      Common count=1+N, added=BASE+fully attached roots, rows add_ns=active stage+
+      attach, never staged-only success. Admit MAIN once +EVERY retained graph/run
+      LIMIT +ONE merge/output LIMIT, no controller/atlas/intermediate quota.
+      BASE/DONOR aliases/repeats are legal, source views/run ledgers stay valid,
+      all-input-drop output survives, failure/result/name atomicity and destroy-
+      before-budget observation remain. Native execution is SERIAL1 with ordinary
+      synchronous pre/post-kernel cancellation, not forced mid-kernel hooks.
+- [ ] Add described command `merge_subdags_final(DEST,BASE,DONOR0,EDGE0
+      [,DONOR1,EDGE1[,DONOR2,EDGE2]])`, kind30/bit29, with THREE actual whole
+      productions10/14/18 atoms and separate semantic kind/count/action4 clauses.
+      At most5 names+3 decimal-literal edges fit8 captures and existing two16-word
+      facts: name capture roles0..4/edge roles5..7 permit unused capture holes;
+      words names1..10, edges11..13, environment14/name-count15. Preserve current
+      refiners/caps/spans/actual predecessor/NeedInput/check-only/replay/error
+      behavior; SOURCE_EDGE remains literal-only, no handwritten signature parser.
+      Freeze NEW schemas BEFORE acquisition: summary82 keys=ordinary49+batch28+
+      five shared-validation totals;1+N common input7-key rows; N selection32-key
+      rows (index/source+existing26+four validation fields); N fragment10-key rows.
+      Keep Campaign63's103/7/10 and ALL earlier schemas exactly unchanged.
+- [ ] Independent literal DAG proof: A has no BASE context; later B introduces
+      it, including alternatives/shared descendants. Singular A-first fails;
+      final BOTH orders succeed with exact same arc/partition/genome/mutation
+      sets. Test distinct/repeated donor pointers, different selected boundaries,
+      min/signed-zero chronology and occurrence increments PER request, unique
+      full-validation count versus repeated science, reordered IDs/hash collisions,
+      chain/CDRA and copied/shared genomes. Cover bad later cheap request before
+      any stage, corrupt later unique donor with truthful staged prefix, ALL-
+      staged/first-unmatched attachment, node/edge/byte limits and safely inducible
+      statistics failures (no manufactured overflow gate), poison,
+      stable maps/source-free ownership, held runs/quotas/overflow, cancellation,
+      atomic publication/replay/ABA and actual grammar/CLI old-schema regressions.
+- [ ] Root admits affected five-profile checks/useful build cost/RSS/fanout, then
+      ONE frozen TWO-child chain/P1 question: same immutable real10k DONOR and
+      edge13252 repeated THREE times in one final batch versus three chained
+      singular calls. Same per-request local scientific work, validation1 versus3,
+      snapshot1 versus3 and omitted intermediate materialization are EXPLICITLY
+      different, not disguised equivalent merge work. Preserve correct +0 source
+      edge metadata from Campaign63's reviewed descriptor repair and immutable
+      original packet epoch. Pin scripts/schemas/checker before drained FIRST
+      acquisition; tiny DAG oracle owns new context science, large TREE is a
+      consistency/cost/ownership control. No automatic matrix, timing/biology win,
+      statistics/allocator ranking, redraw/history replay/exports or20B gate.
+- [ ] Independent actual-packet/final-documentation review and scoped clean/
+      drained closure before counting ordinal2 ONCE at2/10. Then select ordinal3
+      from ACTUAL findings under the SAME goal; do not preselect later scopes.
 
 ## Campaign63 — direct proper-subset DAG merge-back
 
