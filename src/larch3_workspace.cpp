@@ -93,6 +93,7 @@ workspace::workspace(memory_budget& memory, workspace_options options) noexcept 
 workspace::~workspace() { clear(); }
 void workspace::clear() noexcept {
   // Stop/join execution and retire every borrower before its graph/budget.
+  clear_merger();
   if (run_) { run_->~run_owner(); memory_->deallocate(run_); run_ = nullptr; }
   if (run_generation_ != __UINT64_MAX__) ++run_generation_;
   for (auto& object : objects_) {
@@ -110,6 +111,7 @@ uint64_t workspace::object_count() const noexcept {
 bool workspace::graph_slot(const char* name, uint32_t& slot, error& err) const noexcept {
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
   if (run_ && !strcmp(run_->name, name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained search");
+  if (merger_name() && !strcmp(merger_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained merger");
   slot = 16;
   for (uint32_t i = 0; i < 16; ++i) {
     if (objects_[i].value && !strcmp(objects_[i].name, name))
@@ -135,6 +137,7 @@ uint64_t workspace::reserved_bytes() const noexcept {
   uint64_t result = memory_->limit();
   for (const auto& object : objects_) if (object.private_budget && !add(result, object.private_budget->limit())) return __UINT64_MAX__;
   if (run_ && !add(result, run_->reservation)) return __UINT64_MAX__;
+  if (!add(result, merger_reserved_bytes())) return __UINT64_MAX__;
   return result;
 }
 bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const noexcept {
@@ -154,7 +157,19 @@ uint64_t workspace::owned_bytes() const noexcept {
     const auto source_current = source && source->memory ? source->memory->current() : 0;
     if (m.owned_live_bytes < source_current || !add(result, m.owned_live_bytes - source_current)) return __UINT64_MAX__;
   }
+  if (!add(result, merger_owned_bytes())) return __UINT64_MAX__;
   return result;
+}
+uint64_t workspace::owned_peak_bytes() const noexcept {
+  uint64_t result = memory_->peak();
+  for (const auto& object : objects_) if (object.private_budget && !add(result, object.private_budget->peak())) return __UINT64_MAX__;
+  if (run_) {
+    const auto metrics = run_->session.metrics(); const auto* source = run_->session.source();
+    const auto source_peak = source && source->memory ? source->memory->peak() : 0;
+    if (metrics.owned_peak_upper_bound_bytes < source_peak ||
+        !add(result, metrics.owned_peak_upper_bound_bytes - source_peak)) return __UINT64_MAX__;
+  }
+  return add(result, merger_peak_bytes()) ? result : __UINT64_MAX__;
 }
 bool workspace::list_objects(workspace_snapshot& result, error& err) const noexcept {
   workspace_snapshot snapshot{};
@@ -188,9 +203,17 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
     snapshot.run.handle = {run_generation_, this}; snapshot.run.phase = run_->phase; snapshot.run.source = run_->source;
     snapshot.run_owned_bytes = metrics.owned_live_bytes - source_bytes; snapshot.run_reserved_bytes = run_->reservation;
   }
+  if (merger_) {
+    snapshot.has_merger = true;
+    const auto* name = merger_name();
+    memcpy(snapshot.merger.name, name, strlen(name) + 1);
+    if (!inspect_merger({merger_generation_, this}, snapshot.merger.status, err)) return false;
+  }
   snapshot.owned_bytes = snapshot.main_owned_bytes; snapshot.reserved_bytes = snapshot.main_reserved_bytes;
   if (!add(snapshot.owned_bytes, snapshot.private_owned_bytes) || !add(snapshot.owned_bytes, snapshot.run_owned_bytes) ||
-      !add(snapshot.reserved_bytes, snapshot.private_reserved_bytes) || !add(snapshot.reserved_bytes, snapshot.run_reserved_bytes))
+      !add(snapshot.owned_bytes, merger_owned_bytes()) ||
+      !add(snapshot.reserved_bytes, snapshot.private_reserved_bytes) || !add(snapshot.reserved_bytes, snapshot.run_reserved_bytes) ||
+      !add(snapshot.reserved_bytes, merger_reserved_bytes()))
     return fail(err, errc::overflow, 0, "workspace total inventory accounting overflow");
   result = snapshot; return true;
 }
@@ -986,6 +1009,8 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
   if (!valid_emission(options_.emission))
     return fail(err, errc::invalid_graph, 0, "invalid Fitch emission policy");
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid search name (identifier, at most 63 bytes)");
+  if (merger_name() && !strcmp(merger_name(), name))
+    return fail(err, errc::invalid_graph, 0, "search name is occupied by a retained merger");
   if (run_ && run_->phase != run_phase::finalized) return fail(err, errc::invalid_graph, 0, "active or failed search cannot be replaced; cleanup required");
   for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
     return fail(err, errc::invalid_graph, 0, "search name is occupied by a graph");
@@ -1070,11 +1095,7 @@ bool workspace::inspect(run_handle handle, run_stats& result, error& err) const 
   observed.owned_bytes = owned_bytes(); observed.reserved_bytes = reserved_bytes();
   observed.failed_jobs = m.failed; observed.cancelled_jobs = m.cancelled;
   observed.problem = owner.problem; observed.problem_offset = owner.problem_offset;
-  uint64_t peaks = memory_->peak();
-  for (const auto& object : objects_) if (object.private_budget && !add(peaks, object.private_budget->peak())) peaks = __UINT64_MAX__;
-  const auto* source = owner.session.source(); const auto source_peak = source && source->memory ? source->memory->peak() : 0;
-  if (m.owned_peak_upper_bound_bytes < source_peak || !add(peaks, m.owned_peak_upper_bound_bytes - source_peak)) peaks = __UINT64_MAX__;
-  observed.owned_peak_upper_bound_bytes = peaks;
+  observed.owned_peak_upper_bound_bytes = owned_peak_bytes();
   size_t count{}; const auto* journal = owner.session.wave_journal(count);
   if (count) observed.last_wave_committed = journal[count - 1].committed;
   result = observed; return true;

@@ -1,0 +1,283 @@
+#include <ogi_phylo/larch3.hpp>
+
+namespace ogi_phylo::larch3 {
+namespace {
+bool valid_merger_name(const char* name) noexcept {
+  if (!name || !*name) return false;
+  const auto letter = [](unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; };
+  if (!letter(static_cast<unsigned char>(*name))) return false;
+  for (size_t i = 0; name[i]; ++i)
+    if (i >= 63 || (!letter(static_cast<unsigned char>(name[i])) && !(name[i] >= '0' && name[i] <= '9'))) return false;
+  return true;
+}
+resident_merge_budget observe(const memory_budget& memory) noexcept {
+  return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
+          memory.allocation_count(), memory.tracked_copy_bytes()};
+}
+struct operation_timer {
+  uint64_t& elapsed;
+  uint64_t start{clock_ns()};
+  ~operation_timer() { elapsed = clock_ns() - start; }
+};
+// A failed publication destroys its graph before observing/destroying its
+// budget. The retained native merger is intentionally not part of this owner.
+struct staged_merger_output {
+  memory_budget* main{};
+  memory_budget* memory{};
+  graph* value{};
+  void discard(resident_merge_budget& observation) noexcept {
+    if (value) { value->~graph(); main->deallocate(value); value = nullptr; }
+    if (memory) {
+      observation = observe(*memory);
+      memory->~memory_budget(); main->deallocate(memory); memory = nullptr;
+    }
+  }
+};
+}
+
+struct workspace::merger_owner {
+  memory_budget* memory{};
+  merge_dag native{};
+  char name[64]{};
+  merger_phase phase{merger_phase::ready};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  explicit merger_owner(memory_budget& budget) noexcept : memory{&budget} {}
+};
+
+const char* workspace::merger_name() const noexcept { return merger_ ? merger_->name : nullptr; }
+uint64_t workspace::merger_owned_bytes() const noexcept { return merger_ ? merger_->memory->current() : 0; }
+uint64_t workspace::merger_reserved_bytes() const noexcept { return merger_ ? merger_->memory->limit() : 0; }
+uint64_t workspace::merger_peak_bytes() const noexcept { return merger_ ? merger_->memory->peak() : 0; }
+void workspace::clear_merger() noexcept {
+  if (merger_) {
+    auto* retired = merger_; auto* budget = retired->memory; merger_ = nullptr;
+    retired->~merger_owner(); memory_->deallocate(retired);
+    budget->~memory_budget(); memory_->deallocate(budget);
+  }
+  if (merger_generation_ != __UINT64_MAX__) ++merger_generation_;
+}
+bool workspace::valid_merger(merger_handle handle, error& err) const noexcept {
+  return (handle.owner == this && merger_ && handle.generation == merger_generation_) ||
+    fail(err, errc::invalid_graph, 0, "invalid, foreign or stale retained-merger handle");
+}
+bool workspace::lookup_merger(const char* name, merger_handle& result, error& err) const noexcept {
+  if (!valid_merger_name(name)) return fail(err, errc::malformed, 0, "invalid merger name (identifier, at most 63 bytes)");
+  if (!merger_ || strcmp(name, merger_->name)) return fail(err, errc::invalid_graph, 0, "unknown retained merger or wrong object kind");
+  result = {merger_generation_, this}; return true;
+}
+bool workspace::inspect_merger(merger_handle handle, merger_stats& result, error& err) const noexcept {
+  if (!valid_merger(handle, err)) return false;
+  merger_stats status{};
+  status.handle = handle; status.retained = merger_->native.retained_subdag_status();
+  status.phase = !merger_->native.usable() ? merger_phase::failed :
+    !status.retained.dirty ? merger_phase::ready :
+    merger_->phase == merger_phase::waiting ? merger_phase::waiting : merger_phase::staged;
+  status.nodes = merger_->native.node_count(); status.edges = merger_->native.edge_count();
+  status.merger = observe(*merger_->memory);
+  status.owned_bytes = owned_bytes(); status.reserved_bytes = reserved_bytes();
+  status.owned_peak_upper_bound_bytes = owned_peak_bytes();
+  status.problem = merger_->problem; status.problem_offset = merger_->problem_offset;
+  result = status; return true;
+}
+
+bool workspace::begin_merger(const char* name, object_handle base_handle, merger_handle& result,
+                             resident_merger_begin_report& report, error& err) noexcept {
+  const auto previous_result = result;
+  report = {}; result = previous_result; report.source = base_handle;
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger_name(name)) return fail(err, errc::malformed, 0, "invalid merger name (identifier, at most 63 bytes)");
+  if (merger_) return fail(err, errc::invalid_graph, 0, "one retained merger is already present; retire it before beginning another");
+  if (merger_generation_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "retained-merger generation exhausted");
+  for (const auto& object : objects_) if (object.value && !strcmp(object.name, name))
+    return fail(err, errc::invalid_graph, 0, "merger name is occupied by a graph");
+  run_handle existing{}; error ignored{};
+  if (lookup_run(name, existing, ignored)) return fail(err, errc::invalid_graph, 0, "merger name is occupied by a retained search");
+  const auto* base = graph_view(base_handle, err); if (!base) return false;
+  if (objects_[base_handle.slot].kind == object_kind::anchored_fragment || !base->finalized ||
+      !base->memory || base->root >= base->nodes.size())
+    return fail(err, errc::invalid_graph, 0, "merger begin requires an ordinary finalized BASE");
+  if (base->nodes[base->root].genome.id || base->nodes[base->root].genome.count)
+    return fail(err, errc::unsupported, base->root, "merger begin requires an ordinary reference-UA BASE");
+  if (!options_.workers || options_.workers > 64 || !options_.max_nodes || !options_.max_edges || !options_.merge_bytes ||
+      base->nodes.size() > options_.max_nodes || base->edges.size() > options_.max_edges)
+    return fail(err, errc::resource_limit, 0, "invalid retained-merger worker/global/private-budget plan or BASE bounds");
+  workspace_snapshot snapshot{};
+  if (!list_objects(snapshot, err)) return false;
+  uint64_t reservation{};
+  if (!checked_add(snapshot.reserved_bytes, options_.merge_bytes, reservation))
+    return fail(err, errc::overflow, 0, "retained-merger aggregate reservation overflow");
+  if (reservation > options_.aggregate_bytes)
+    return fail(err, errc::resource_limit, 0, "retained-merger private limit exceeds aggregate capacity");
+  auto cancelled = [&]() noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err, errc::unsupported, 0, "retained merger begin cancelled at a synchronous boundary; no builder published");
+    return true;
+  };
+  if (cancelled()) return false;
+  auto* allocation = memory_->allocate(sizeof(memory_budget), err); if (!allocation) return false;
+  auto* budget = ::new (allocation) memory_budget{options_.merge_bytes};
+  allocation = memory_->allocate(sizeof(merger_owner), err);
+  if (!allocation) { budget->~memory_budget(); memory_->deallocate(budget); return false; }
+  auto* candidate = ::new (allocation) merger_owner{*budget};
+  memcpy(candidate->name, name, strlen(name) + 1);
+  const load_options native_options{.memory=budget, .storage=options_.storage, .workers=1,
+    .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+  bool succeeded = [&]() noexcept {
+    auto started = clock_ns();
+    report.initialized = candidate->native.initialize(native_options, err);
+    report.initialize_ns = clock_ns() - started;
+    if (!report.initialized || cancelled()) return false;
+    report.base_attempted = true; started = clock_ns();
+    report.base_added = candidate->native.add(*base, err);
+    report.add_ns = clock_ns() - started;
+    return report.base_added && !cancelled();
+  }();
+  if (!succeeded) {
+    report.status.phase = candidate->native.usable() ? merger_phase::ready : merger_phase::failed;
+    report.status.retained = candidate->native.retained_subdag_status();
+    report.status.nodes = candidate->native.node_count(); report.status.edges = candidate->native.edge_count();
+    report.status.problem = err.code; report.status.problem_offset = err.offset;
+    candidate->~merger_owner(); memory_->deallocate(candidate);
+    report.status.merger = observe(*budget);
+    budget->~memory_budget(); memory_->deallocate(budget);
+    report.status.owned_bytes = owned_bytes(); report.status.reserved_bytes = reserved_bytes();
+    report.status.owned_peak_upper_bound_bytes = owned_peak_bytes();
+    return false;
+  }
+  merger_ = candidate; result = {merger_generation_, this};
+  return inspect_merger(result, report.status, err);
+}
+
+bool workspace::stage_merger(merger_handle handle, object_handle donor_handle, uint64_t source_edge,
+                             resident_merger_stage_report& report, error& err) noexcept {
+  report = {}; report.source = donor_handle;
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle, err)) return false;
+  auto& owner = *merger_;
+  const bool succeeded = [&]() noexcept {
+    if (!owner.native.usable()) return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before further work");
+    const auto* donor = graph_view(donor_handle, err); if (!donor) return false;
+    if (objects_[donor_handle.slot].kind == object_kind::anchored_fragment || !donor->finalized ||
+        !donor->memory || donor->root >= donor->nodes.size())
+      return fail(err, errc::invalid_graph, 0, "merger stage requires an ordinary finalized DONOR");
+    if (donor->nodes[donor->root].genome.id || donor->nodes[donor->root].genome.count)
+      return fail(err, errc::unsupported, donor->root, "merger stage requires an ordinary reference-UA DONOR");
+    if (donor->nodes.size() > options_.max_nodes || donor->edges.size() > options_.max_edges)
+      return fail(err, errc::resource_limit, 0, "retained-merger DONOR exceeds workspace graph bounds");
+    if (source_edge >= donor->edges.size()) return fail(err, errc::invalid_graph, source_edge, "subdag source edge is outside the donor");
+    const auto& edge = donor->edges[source_edge];
+    if (edge.parent >= donor->nodes.size() || edge.child >= donor->nodes.size() || edge.parent == donor->root || edge.child == donor->root)
+      return fail(err, errc::unsupported, source_edge, "subdag source edge requires a real non-UA parent and child");
+    // No new private LIMIT is acquired, but held graph/run/output limits still
+    // participate in admission. Exact checked inventory avoids sentinel sums.
+    workspace_snapshot snapshot{};
+    if (!list_objects(snapshot, err)) return false;
+    if (snapshot.reserved_bytes > options_.aggregate_bytes)
+      return fail(err, errc::resource_limit, 0, "retained-merger held limits exceed aggregate capacity");
+    auto cancelled = [&]() noexcept {
+      if (!options_.cancellation.stop_requested()) return false;
+      report.cancelled = true;
+      fail(err, errc::unsupported, 0, "retained merger stage cancelled at a synchronous boundary; accepted staged prefix is retained");
+      return true;
+    };
+    if (cancelled()) return false;
+    if (!owner.native.stage_subdag_contexts(*donor, source_edge, report.stage, err)) {
+      if (!owner.native.usable()) {
+        owner.phase = merger_phase::failed; owner.problem = err.code; owner.problem_offset = err.offset;
+      }
+      return false;
+    }
+    owner.phase = merger_phase::staged;
+    return !cancelled();
+  }();
+  error observation{}; inspect_merger(handle, report.status, observation);
+  return succeeded;
+}
+
+bool workspace::publish_merger(const char* name, merger_handle handle, object_handle& result,
+                               resident_merger_publish_report& report, error& err) noexcept {
+  // Preserve the caller's output even if it aliases a field in the old report.
+  // A report result is a new publication only when published is true.
+  const auto previous_result = result;
+  report = {}; result = previous_result;
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle, err)) return false;
+  auto& owner = *merger_;
+  staged_merger_output output{memory_};
+  const bool succeeded = [&]() noexcept {
+    if (!owner.native.usable()) return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before publication");
+    uint32_t slot{}; if (!graph_slot(name, slot, err)) return false;
+    if (!options_.output_bytes) return fail(err, errc::resource_limit, 0, "retained merger publication needs a positive output limit");
+    workspace_snapshot snapshot{};
+    if (!list_objects(snapshot, err)) return false;
+    uint64_t reservation{};
+    if (!checked_add(snapshot.reserved_bytes, options_.output_bytes, reservation))
+      return fail(err, errc::overflow, 0, "retained-merger output aggregate reservation overflow");
+    if (reservation > options_.aggregate_bytes)
+      return fail(err, errc::resource_limit, 0, "retained-merger output limit exceeds aggregate capacity");
+    report.output.limit_bytes = options_.output_bytes;
+    auto cancelled = [&]() noexcept {
+      if (!options_.cancellation.stop_requested()) return false;
+      report.cancelled = true;
+      fail(err, errc::unsupported, 0, "retained merger publication cancelled at a synchronous boundary; no result published");
+      return true;
+    };
+    if (cancelled()) return false;
+    if (!owner.native.try_reconcile_subdag_contexts(report.reconciliation, err)) {
+      if (!owner.native.usable()) {
+        owner.phase = merger_phase::failed; owner.problem = err.code; owner.problem_offset = err.offset;
+      }
+      return false;
+    }
+    owner.phase = report.reconciliation.waiting ? merger_phase::waiting : merger_phase::ready;
+    if (cancelled()) return false;
+    if (report.reconciliation.waiting) return true;
+    auto* allocation = memory_->allocate(sizeof(memory_budget), err); if (!allocation) return false;
+    output.memory = ::new (allocation) memory_budget{options_.output_bytes};
+    allocation = memory_->allocate(sizeof(graph), err); if (!allocation) return false;
+    output.value = ::new (allocation) graph{};
+    const load_options options{.memory=output.memory, .storage=options_.storage, .workers=1,
+      .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+    if (cancelled()) return false;
+    report.snapshot_attempted = true;
+    auto started = clock_ns();
+    report.snapshot_complete = owner.native.snapshot(*output.value, options, err);
+    report.snapshot_ns = clock_ns() - started;
+    if (!report.snapshot_complete) return false;
+    report.output_nodes = output.value->nodes.size(); report.output_edges = output.value->edges.size();
+    report.output_mutations = output.value->mutations.size(); report.output_alleles = output.value->alleles.size();
+    if (cancelled()) return false;
+    started = clock_ns();
+    report.validated = validate_semantics(*output.value, options, err, &report.validation);
+    report.validation_ns = clock_ns() - started;
+    if (!report.validated || cancelled()) return false;
+    auto& object = objects_[slot];
+    memcpy(object.name, name, strlen(name) + 1); object.value = output.value; object.private_budget = output.memory;
+    object.kind = object_kind::merged_result; object.load_number = 0;
+    result = {slot, object.generation, this}; report.result = result; report.published = true;
+    report.output = observe(*output.memory); output.value = nullptr; output.memory = nullptr;
+    return true;
+  }();
+  // READY reconciliation is retained even if later graph work fails. Only the
+  // unpublished output retires here; prior snapshots and builder stay owned.
+  output.discard(report.output);
+  report.merge = owner.native.metrics;
+  error observation{}; inspect_merger(handle, report.status, observation);
+  return succeeded;
+}
+
+bool workspace::retire_merger(merger_handle handle, resident_merger_retire_report& report, error& err) noexcept {
+  report = {};
+  operation_timer elapsed{report.total_ns};
+  if (!inspect_merger(handle, report.status, err)) return false;
+  auto* retired = merger_; auto* budget = retired->memory; merger_ = nullptr;
+  if (merger_generation_ != __UINT64_MAX__) ++merger_generation_;
+  retired->~merger_owner(); memory_->deallocate(retired);
+  report.released = observe(*budget);
+  budget->~memory_budget(); memory_->deallocate(budget);
+  return true;
+}
+
+} // namespace ogi_phylo::larch3

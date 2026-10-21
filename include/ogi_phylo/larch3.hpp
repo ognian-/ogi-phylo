@@ -29,6 +29,8 @@ struct object_stats {
   object_kind kind{};
 };
 struct run_handle { uint64_t generation{}; const workspace* owner{}; };
+struct merger_handle { uint64_t generation{}; const workspace* owner{}; };
+enum class merger_phase : uint8_t { ready, staged, waiting, failed };
 enum class run_phase : uint8_t { ready, active, exhausted, failed, finalized };
 struct run_stats {
   run_handle handle{};
@@ -115,11 +117,31 @@ struct workspace_run_row {
   run_phase phase{};
   object_handle source{};
 };
+struct resident_merge_budget {
+  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct merger_stats {
+  merger_handle handle{};
+  merger_phase phase{merger_phase::ready};
+  retained_subdag_state retained{};
+  uint64_t nodes{}, edges{};
+  resident_merge_budget merger{};
+  uint64_t owned_bytes{}, reserved_bytes{}, owned_peak_upper_bound_bytes{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+};
+struct workspace_merger_row {
+  char name[64]{};
+  merger_stats status{};
+};
 struct workspace_snapshot {
   workspace_graph_row graphs[16]{};
   uint64_t graph_count{};
   bool has_run{};
   workspace_run_row run{};
+  bool has_merger{};
+  workspace_merger_row merger{};
   uint64_t main_owned_bytes{}, main_reserved_bytes{}, private_owned_bytes{}, private_reserved_bytes{};
   uint64_t run_owned_bytes{}, run_reserved_bytes{}, owned_bytes{}, reserved_bytes{}, aggregate_limit_bytes{};
   uint64_t load_count{}, inspection_count{};
@@ -210,10 +232,6 @@ struct resident_merge_input_report {
   errc problem{errc::none};
   uint64_t problem_offset{}, add_ns{};
 };
-struct resident_merge_budget {
-  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
-  uint64_t allocations{}, tracked_copy_bytes{};
-};
 struct resident_merge_report {
   uint64_t count{}, added{}, published{}, reserved_bytes{};
   // A completed staged snapshot's actual sizes, even if later validation or
@@ -246,6 +264,37 @@ struct resident_subdag_request {
 struct resident_subdag_final_report {
   resident_merge_report common{};
   subdag_context_final_report subdags{};
+};
+struct resident_merger_begin_report {
+  object_handle source{};
+  merger_stats status{};
+  bool initialized{}, base_attempted{}, base_added{}, cancelled{};
+  uint64_t initialize_ns{}, add_ns{}, total_ns{};
+};
+struct resident_merger_stage_report {
+  object_handle source{};
+  merger_stats status{};
+  retained_subdag_stage_report stage{};
+  bool cancelled{};
+  uint64_t total_ns{};
+};
+struct resident_merger_publish_report {
+  object_handle result{};
+  merger_stats status{};
+  retained_subdag_reconcile_report reconciliation{};
+  bool snapshot_attempted{}, snapshot_complete{}, validated{}, published{}, cancelled{};
+  uint64_t output_nodes{}, output_edges{}, output_mutations{}, output_alleles{};
+  uint64_t snapshot_ns{}, validation_ns{}, total_ns{};
+  merge_metrics merge{};
+  validation_metrics validation{};
+  resident_merge_budget output{};
+};
+struct resident_merger_retire_report {
+  // Status is the final copied pre-retirement observation. Released budget is
+  // observed AFTER native destruction, retaining peaks/work with current zero.
+  merger_stats status{};
+  resident_merge_budget released{};
+  uint64_t total_ns{};
 };
 struct resident_clade_merge_report {
   object_handle parent{}, fragment{};
@@ -383,14 +432,24 @@ class workspace {
     memory_budget* private_budget{};
   };
   struct run_owner;
+  struct merger_owner;
   memory_budget* memory_{};
   workspace_options options_{};
   entry objects_[16]{};
   run_owner* run_{};
   uint64_t run_generation_{1};
+  merger_owner* merger_{};
+  uint64_t merger_generation_{1};
   uint64_t loads_{}, inspections_{};
   bool graph_slot(const char*, uint32_t&, error&) const noexcept;
   bool valid_run(run_handle, error&) const noexcept;
+  bool valid_merger(merger_handle, error&) const noexcept;
+  const char* merger_name() const noexcept;
+  uint64_t merger_owned_bytes() const noexcept;
+  uint64_t merger_reserved_bytes() const noexcept;
+  uint64_t merger_peak_bytes() const noexcept;
+  uint64_t owned_peak_bytes() const noexcept;
+  void clear_merger() noexcept;
   bool admission(uint64_t extra, bool replacing_run, error&) const noexcept;
   bool merge_fragments_impl(const char*, object_handle, const object_handle*, size_t,
                             object_handle&, resident_merge_report&,
@@ -641,6 +700,22 @@ class workspace {
                            const resident_subdag_request*, size_t count,
                            object_handle& result, resident_subdag_final_report&,
                            error&) noexcept;
+  // One independently named private merger; no BASE/DONOR graph is retained.
+  // All limits/current bytes participate in ordinary workspace admissions.
+  // Cheap preflight preserves the owner; accepted native failures poison it.
+  bool begin_merger(const char* name, object_handle base, merger_handle&,
+                    resident_merger_begin_report&, error&) noexcept;
+  bool lookup_merger(const char* name, merger_handle&, error&) const noexcept;
+  bool inspect_merger(merger_handle, merger_stats&, error&) const noexcept;
+  bool stage_merger(merger_handle, object_handle donor, uint64_t source_edge,
+                    resident_merger_stage_report&, error&) noexcept;
+  // Successful WAITING leaves result/name unchanged and allocates no output.
+  // READY reconciliation can persist even if later output work fails. Each
+  // publication owns an independent graph; the private merger remains alive.
+  bool publish_merger(const char* destination, merger_handle, object_handle&,
+                      resident_merger_publish_report&, error&) noexcept;
+  // Destruction-only cleanup is allowed despite stop or native poison.
+  bool retire_merger(merger_handle, resident_merger_retire_report&, error&) noexcept;
   // Publish ONE owned merged_result: the complete parent PLUS its variant with
   // one clade replaced, not destructive grafting or exactly two encoded trees.
   // Parent is an eligible ordinary reference-UA sampled/Fitch tree; fragment
