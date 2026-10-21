@@ -15,7 +15,120 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: Campaign51 complete — explicit parallel resident validation
+## Current campaign: Campaign52 planned — independently owned bounded clades
+
+Final run10/10 PLANNED; completed9. Clean planning baselines app `6a4babc`,
+shared `e6dfbe9`, C `f2feb0d`, unchanged libogi `f0d0d5d`. C51's explicit
+validation now makes independently owned fixed-boundary fragments observable
+without reconstructing an entire source. Prefer this new resident workflow over
+another score-only Fitch variant: native anchored extraction/verification already
+exists, while a graph-only score API does not. Pair bounded scalar C `+=`/`-=`;
+no shared core/MIR/runtime framework change. Review/commit plans before source.
+
+- [ ] Add `extract(DEST,TREE,NODE)` and a bounded workspace extraction API/report.
+      Append scientific kind20/private constant21 and candidate mask1048575;
+      keep two pure rules/two16-word facts, two name spans and one existing
+      checked-u64 numeric expression. NODE is a sampled-runtime node ID, NOT
+      source_id, rank, leaf number or persistent anchor. Resolve names/handle,
+      destination availability, node range/non-UA and plan/options before work;
+      --check checks syntax/numeric domains, not objects or clade eligibility.
+- [ ] Use unchanged anchored_source initialize/prepare_anchor/extract/verify.
+      Source must be sampled_tree/fitch_tree and an eligible ordinary reference-
+      UA tree: one UA child, no unary real internals, unique explicit primary
+      sample names, finite weights and exact semantics. SINGLETON leaves are
+      valid anchors. Always prepare a FRESH transient full-source atlas, even
+      when an active run has a matching atlas; no cache/reuse/lifetime branch.
+      Preserve the original reference/coordinates and copied source payload;
+      synthetic output UA0 owns the exact source-PARENT boundary genome.
+- [ ] Append object_kind::anchored_fragment; publish ONE independently owned
+      private graph only after exact extract+verify and final stop gate. No
+      borrowed atlas/anchor/source pointer or reinsertion/provenance authority
+      survives. Allowed fragment operations are validate/stats/objects/drop/
+      clear ONLY. Explicitly reject fragments before effects in sample single/
+      batch, merge, save, begin, clades, re-extract, Fitch and SPR, including
+      reference-UA fragments. Do not launder a subset/fixed boundary through
+      sampled_tree/fitch_tree tags or reinterpret it as a complete merge input.
+- [ ] Add generic owned-graph AND sampled-view save_native guards for nonempty
+      actual UA BEFORE private writer scratch or exclusive file creation. The
+      current native wire stores no UA genome; reject unsupported boundaries
+      instead of silently losing inherited states on reload. Preserve ordinary
+      reference-UA bytes, old exclusive/partial-file/error semantics and view
+      lifetimes. No wire-format redesign, rebasing, implicit boundary edge,
+      complete-fragment export, persistence or anchored reinsertion promise.
+- [ ] Dedicated controller_bytes LIMIT owns the transient atlas, separate
+      output_bytes LIMIT owns extraction/finalization/exact-verification scratch
+      and retained graph. Check COMPLETE list_objects LIMIT reservations plus
+      controller+output, including active-run/future-output quotas, overflow and
+      exactMAX. Source obeys global max_nodes/max_edges; checked subtree+UA must
+      fit max_search_nodes and subtree leaves max_search_leaves. No extra score/
+      seed/working/merge quota, main/source/private/run scratch borrowing or
+      native graph-owner allocation until admission. Whole-source atlas cost is
+      visible, not described as fragment-sized or parallel extraction.
+- [ ] Copy borrowed destination and source handle BEFORE resetting report or
+      caller aliases; reset report on every invalid exit. Caller output stays
+      unchanged on failure; no name/owner publication or old-run retirement.
+      Prestop precedes allocation, later stop only at synchronous phase/prepub
+      boundaries, not mid-kernel interruption. Clean partial owners on failure.
+      Report copied IDs/counts/index/atlas and extraction attempt timings,
+      verification outcome/time and controller/output budget histories after
+      cleanup, not borrowed handles. Source payload/private/run histories/views,
+      load/inspection counters remain unchanged; main allocation/peak/copy
+      history MAY reflect new owner wrappers on admitted failure or success.
+      This includes source-budget-inclusive run aggregate observations when
+      they borrow that shared main budget; actual private run budgets, search
+      counters and held views remain unchanged, not falsely frozen aggregates.
+      Successful dispatch commits ONE command before response I/O; output/flush
+      failure preserves published fragment and exact committed prefix. Sticky
+      success/failure replay cannot rerun against dropped/reused source names.
+- [ ] Independent tiny chain/CDRA/P1P4 tests: full literal DFS/topology/payload/
+      text/aliases/annotations/float bits/genomes/reference/attachment checks,
+      direct native extraction controls and bounded dense+C51 actual-UA checks.
+      Pin inherited nonreference UA and independent survival after atlas/source
+      destruction; leaf/full-real-root anchors, stale/foreign/UA/range IDs,
+      names/quota/caps/exactMAX/overflow/tiny-budget/retry/prestop/phase cleanup,
+      copied input/report aliases and all unsupported fragment paths. Native
+      owned/view save guards assert zero allocation/bytes/file creation; ordinary
+      output bytes stay exact. Hold active-run views/budgets across extraction,
+      preserve source/private histories and check only permitted main history.
+      Typed/actual CLI success/error/check-only/NeedInput/output-failure/replay/
+      source-drop/name-ABA controls retain all old scientific suites.
+- [ ] Finite FOUR actual CLI children, chain/CDRA x P1/P4: load(source,PB),
+      sample_batch(parent,source,1979,12,1), THREE extracts from parent_0 at
+      FIXED sampled-runtime nodes12/13/15, validate(parent_0,fragments0..2),
+      copied inventory, drop source AND parent_0, validate(fragments0..2),
+      inventory/drop all fragments/final inventory/quit. Same canonical real10k
+      input bound in [C51](results/campaign51-summary.json):
+      build/workloads/campaign4/real-10k.native.pb,956827B,
+      SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8,
+      N13299/E13298/L9984/reference29903. Ordinary host PB decoding plus the
+      tracked native sorted-outgoing/BFS singleton-selection contract freezes
+      these anchors BEFORE execution, without a native preparation child:
+      node12 subtree696N/516L/preorder[73,769), fragment697N/696E;
+      node13 subtree993N/756L/[769,1762), fragment994N/993E;
+      node15 subtree117N/86L/[1763,1880), fragment118N/117E. All have parent5,
+      inherited NONREFERENCE boundary31entries, incoming sampled edges11/12/14
+      and sibling clades2/3/5. No discovery/redraw child or dynamic root selection;
+      these are NOT historical strict-merged10k roots8/9/10. Freeze exact source/
+      script/budgets before acquisition. Main512/parser16/controller32/score32/
+      output128MiB, local4096N/2048L, aggregate2GiB,300s/256GiB operational caps.
+      Parent plus three fragments reserve1024MiB with main. Third extraction
+      reserves1056MiB; four-job validation1184MiB. After BOTH inputs drop, three
+      fragments/main reserve896MiB; three-job validation reserves1024MiB
+      (effective workers3 at requested4). No dedup or hidden main-backed parent.
+      Native tiny tests own full exact/independent science; this zero-export CLI
+      packet proves reported work/ownership/survivor consistency, NOT large full-
+      byte immutability, independent biology or performance/allocator ranking.
+- [ ] Root max4 global jobs/no same-build overlap; full app Release/relevant
+      focused Debug/ASan/UBSan/TSan and profile-local actual CLI. Meaningful
+      private changed extraction-workspace/command/save TU observations and exact
+      restoration, no unchanged clean/core/validator/CLI replay. Retain original
+      failures/fresh external raw/aggregate/manifest; independent non-author
+      source/tests/actual packet/summary/docs review. Update usage/limits/next
+      recommendation and scoped clean-drained closure, count10 ONCE in shared
+      ledger and complete SAME umbrella only after all repositories/agents/jobs
+      are clean/drained. Recommend later work but start NO eleventh campaign.
+
+## Previous campaign: Campaign51 complete — explicit parallel resident validation
 
 Run9/10 complete at `68a7d7f`; the shared ledger owns counting. Independent source/test/host
 reviews, corrected4-check smoke, actual CLI, full113 Release134.98s and
