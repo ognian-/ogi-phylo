@@ -35,12 +35,13 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
 The completed five-campaign goal remains closed. A separately authorized TEN-
-campaign continuation starts at Campaign63 below, currently9/10 complete; the
+campaign continuation starts at Campaign63 below, now10/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
 features are implemented. Campaign71 verification/final reviews/scoped closure
 PASS, counted ONCE at9/10. Campaign72 now implements bounded repeated complete
-radius-best descent; verification/evaluation is in progress, ordinal10 remains
-uncounted and the SAME goal ACTIVE.
+radius-best descent; runtime/technical/FIRST finite and author/nonauthor packet
+checks, final documentation review and scoped clean/drained closure PASS.
+Ordinal10 is counted ONCE and the SAME goal is COMPLETE at10/10.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -508,10 +509,15 @@ quotas, aliases, partial failures and once-only command effects have independent
 tests. FIRST focused execution retains a TEST-only protobuf-label oracle failure;
 reviewed `b2ea03d` corrects only expected absent labels, then focused3/3 PASS.
 FIRST actual CLI four methods/23 children, FIRST host8/8, FIRST broad Release
-46/46 and focused Debug/ASan/UBSan/TSan15/15 each PASS. Scoped strict generated
-flags/configuration audit PASS; actual object/ELF audit, the frozen finite pair /
-final reviews and closure
-remain pending. This is partial optimizer parity, not full larch2 policy coverage or
+46/46 and focused Debug/ASan/UBSan/TSan15/15 each PASS. Scoped strict flags and
+actual object/ELF audit PASS. FIRST frozen tiny chain P1/P4 pair PASS: each child
+finishes three trajectories/nine epochs/six commits, score sum12→6 and six assigned
+records versus15 compact records. Across the pair, six source-free validators and
+full cleanup PASS. Operation7.314338→3.724845ms is ONE functional observation, not scaling.
+Author/nonauthor packet audits PASS all102 cells/823 source identities with no
+repair/rerun. Final documentation review and scoped clean/drained closure PASS,
+so ordinal10 is counted ONCE and the SAME goal is COMPLETE at10/10.
+This is partial optimizer parity, not full larch2 policy coverage or
 a scaling result. See [Campaign72 results](RESULTS.md#seventy-second-campaign-bounded-repeated-complete-radius-best-descent).
 
 ## Larch3 resident workspace

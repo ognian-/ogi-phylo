@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **9/10 complete**; the
+after completed C30/larch62. Progress is **10/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -22,7 +22,8 @@ ordinal3 is counted ONCE at3/10 after reviewed scoped clean/drained closure.
 Campaign66's OPTIONAL owner-local snapshot PLAN reuse is COMPLETE below;
 ordinal4 is counted ONCE at4/10 after reviewed scoped clean/drained closure.
 Campaign67's retained whole-DAG ingestion is COMPLETE below; ordinal5 is counted
-ONCE at5/10 after reviewed scoped clean/drained closure. The SAME goal stays ACTIVE.
+ONCE at5/10 after reviewed scoped clean/drained closure; the goal was still ACTIVE
+at that historical handoff.
 Campaign68 below implements direct retained ingestion of existing compact anchored
 SPR/Fitch TREE outputs; final reviewed clean/drained closure counts ordinal6 ONCE at6/10.
 Campaign69 minimum-mutation sampling is COMPLETE below; original-packet audits,
@@ -30,9 +31,11 @@ final-documentation review and scoped clean/drained closure PASS, counted ONCE a
 Campaign70 below is COMPLETE as ordinal8 with original-packet/final-documentation
 reviews/scoped clean-drained closure PASS; counted ONCE at8/10.
 Campaign71 below is COMPLETE as ordinal9, counted ONCE at9/10 after final
-reviews/scoped clean-drained closure PASS. Campaign72 is implemented below as
-the FINAL ordinal10 with verification/evaluation in progress; progress remains
-9/10 until its actual reviewed clean/drained closure.
+reviews/scoped clean-drained closure PASS. Campaign72 is COMPLETE below as
+the FINAL ordinal10 with runtime/technical/FIRST finite and author/nonauthor
+original-packet checks, final documentation review and scoped clean/drained
+closure PASS. Ordinal10 is counted ONCE at10/10; the SAME goal is COMPLETE.
+No eleventh campaign is selected or started.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -125,9 +128,11 @@ replay is implied by the new authorization.
 
 ## Campaign72 — bounded repeated complete radius-best descent
 
-IMPLEMENTED; all five qualifying runtime profiles PASS, with artifact audit /
-finite evaluation and closure PENDING. Ordinal10 is UNCOUNTED under the SAME
-ten-campaign goal;9/10 complete. Campaign71 supplies one complete
+COMPLETE; all five qualifying runtime profiles, technical artifact audit,
+FIRST finite pair/author-nonauthor packet audits, final documentation review
+and scoped clean/drained closure PASS.
+Ordinal10 is counted ONCE under the SAME
+ten-campaign goal, now10/10 COMPLETE. Campaign71 supplies one complete
 deterministic neighborhood step; Campaign72 now reuses that concrete kernel for
 bounded repeated best-improvement descent on one private working owner, with
 minimum selection/initialization ONCE and final assignment ONCE.
@@ -151,13 +156,19 @@ incremental feedback, not cold time or aggregate compiler RSS. FIRST focused
 Debug/ASan/UBSan/TSan each PASS15/15; test elapsed respectively
 6.254535838/12.524659762/7.982033988/27.319527906s. All native/compiler jobs
 drained21:27:26UTC. Source-integration/test-coverage audits and scoped five-profile
-configuration/generated-strict-flags checks PASS (311 compile commands/86 link
-commands); actual object/ELF audit is pending, not inferred from flags.
-The frozen finite P1/P4 pair targets51 TSV columns /
-102 cells on a354-byte literal input; its recipe/checker is frozen but acquisition,
-original-packet/final-documentation/clean-drained reviews remain pending.
-Do not infer full verification or count ordinal10 from
-these implemented/authored checkboxes. See [current receipts](RESULTS.md#seventy-second-campaign-bounded-repeated-complete-radius-best-descent).
+configuration/generated-strict-flags AND actual artifact checks PASS:311 objects,
+228 actual DWARF producers and86 ELFs, including eight changed production TUs
+across all five profiles (40 object contexts). Release/Debug need only libc/zlib; expected
+development sanitizer driver runtimes are not misreported as product std usage.
+The FIRST frozen finite P1/P4 pair PASS51 columns/102 cells: two children issue24
+commands/56 responses/six source-free validators. Each completes three trajectories,
+nine epochs/six commits/three converged endpoints, total score12→6 and30N/27E/6M
+owned outputs versus compact15 mutation records. Tiny operation7.314338→3.724845ms
+is functional evidence, NOT a scaling rank. Author/nonauthor original-packet
+audits PASS ALL102 cells/823 identities (397 app/10 shared/416 libogi), without
+issue/repair/rerun. Final-documentation review and scoped clean/drained closure
+PASS, counting ordinal10 ONCE at10/10. These completed checks do not establish
+full non-ML larch2 parity. See [current receipts](RESULTS.md#seventy-second-campaign-bounded-repeated-complete-radius-best-descent).
 
 - [x] Add small compiled `radius_spr_descent.hpp`/`.cpp` with
       `radius_spr_descent_job`, copied `radius_spr_descent_report` and
@@ -254,7 +265,7 @@ these implemented/authored checkboxes. See [current receipts](RESULTS.md#seventy
       independent sequential literal model own trajectory proof, not production
       enumeration as its own oracle. Test checked resource-option overflow,
       never fabricate graph counters to force an unreachable score overflow.
-- [ ] Root freezes proportional named scopes BEFORE verification: broad affected
+- [x] Root freezes proportional named scopes BEFORE verification: broad affected
       Release (prior43+new native/resident/CLI) and focused relevant old random/
       minimum/best, new descent, runtime and grammar checks in explicit Debug,
       ASan, fail-fast UBSan and TSan configs, max4 GLOBAL compiler jobs. Record
@@ -268,9 +279,9 @@ these implemented/authored checkboxes. See [current receipts](RESULTS.md#seventy
       scaling/biology/timing win, truncated10k best claim, warmup or20B gate.
       Freeze actual argv/limits/schemas/identities before FIRST acquisition;
       source CURRENT/native admission differs from workspace LIMIT and RSS.
-- [ ] Independent source/technical/original-packet/final-documentation review,
+- [x] Independent source/technical/original-packet/final-documentation review,
       coherent scoped commits, all owners/jobs drained and clean handoffs. Count
-      ordinal10 ONCE only after actual success, then complete the SAME goal at
+      ordinal10 ONCE after actual success and complete the SAME goal at
       10/10; no eleventh plan or implementation. Recommend further parity work
       without treating this bounded descent as the full larch2 optimizer.
 
