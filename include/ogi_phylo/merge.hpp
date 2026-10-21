@@ -196,6 +196,29 @@ struct subdag_context_final_report {
   subdag_final_selection_report inputs[3]{};
 };
 
+struct retained_subdag_state {
+  uint64_t intent_count{}, matched_intents{}, reconciled_prefix_nodes{};
+  bool dirty{};
+};
+struct retained_subdag_stage_report {
+  subdag_selection_report selection{};
+  fragment_context_work work{};
+  bool attempted{}, local_staged{}, retained{};
+  uint64_t intent_index{merge_no_id}, intent_count{}, total_ns{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+};
+struct retained_subdag_reconcile_report {
+  bool attempted{}, waiting{}, ready{};
+  uint64_t intent_count{}, waiting_intents{}, first_waiting{merge_no_id}, prefix_nodes{};
+  uint64_t preflight_root_visits{}, preflight_node_scans{}, preflight_partition_probes{}, preflight_matches{};
+  uint64_t processed_intents{}, preflight_ns{}, total_ns{};
+  // Context work is COMMIT only; preflight is a separate disjoint phase.
+  fragment_context_work work{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+};
+
 struct merge_impl;
 class merge_dag {
   memory_budget* memory_{};
@@ -292,11 +315,27 @@ class merge_dag {
   // retain staged/attached/actual-prefix distinctions, not publication success.
   bool add_subdags_final_contexts(const subdag_context_request*, size_t count,
                                   subdag_context_final_report&, error&) noexcept;
+  // Stage one owned root intent without attaching it. Full DONOR validation is
+  // repeated EVERY call; no source pointer/boundary handle escapes. Local history
+  // occurs once per stage, even repeated selectors. A failed usable call poisons.
+  // Source-sized scratch retires before return; intent storage uses this budget.
+  bool stage_subdag_contexts(const graph& donor, uint64_t source_edge,
+                             retained_subdag_stage_report&, error&) noexcept;
+  // Preflight ALL roots before any attachment/cursor writes. Missing contexts
+  // return true/WAITING with no graph-history change and a still-usable owner.
+  // First successful match scans the whole prefix; later calls backfill only NEW
+  // canonical parent IDs. No new science means idempotent zero attachment work.
+  // Commit/malformed failures poison; no rollback is promised for failed commits.
+  bool try_reconcile_subdag_contexts(retained_subdag_reconcile_report&, error&) noexcept;
+  // Readiness follows CURRENT node/intent counts, including legacy ingestion's
+  // canonical growth. Only explicit stage calls create retained root intents.
+  retained_subdag_state retained_subdag_status() const noexcept;
   // Canonical structural ordering is independent of input IDs and add order.
   // Equal-weight ties retain the first stored float, including its zero sign,
   // matching larch2. Repeated snapshots of a fixed owner are deterministic.
   // The destination must be a fresh graph; snapshot failure does not poison
   // this owner. Destroy a partially initialized destination before retrying.
+  // Dirty/unresolved retained intents reject WITHOUT poisoning; reconcile first.
   bool snapshot(graph&, const load_options&, error&) const noexcept;
   bool usable() const noexcept;
   uint64_t node_count() const noexcept;

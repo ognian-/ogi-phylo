@@ -215,6 +215,11 @@ struct genome_record { genome_handle value{}; uint64_t hash{}; };
 struct sample_record { uint64_t sample{}, genome{}, canonical{none}; };
 struct local_node { uint64_t genome{}, sample{none}, leaves{}, canonical{none}; };
 struct snapshot_edge { uint64_t source{}, parent{}, child{}, clade{}; };
+struct retained_root {
+  uint64_t canonical_root{}, source_root{}, prefix_nodes{};
+  float weight{};
+  bool matched{};
+};
 
 int reference_base(uint8_t ch) noexcept {
   switch (ch) {
@@ -247,6 +252,8 @@ struct merge_impl {
   append_table<sequence_record> partitions{};
   append_table<genome_record> genomes{};
   append_table<sample_record> samples{};
+  append_table<retained_root, 64> retained_roots{};
+  uint64_t retained_matched{}, retained_reconciled_intents{}, retained_reconciled_prefix{};
   buffer<uint8_t> reference;
   // Fixed lexical ranks belong to this complete sample universe, not to the
   // source's or interner's arrival-order IDs. No descendant list is flattened.
@@ -275,7 +282,8 @@ struct merge_impl {
         !bytes.initialize(pool, memory, err) || !texts.initialize(pool, memory, err) ||
         !sequence_values.initialize(pool, memory, err) || !leaf_sets.initialize(pool, memory, err) ||
         !partitions.initialize(pool, memory, err) || !genomes.initialize(pool, memory, err) ||
-        !samples.initialize(pool, memory, err)) return false;
+        !samples.initialize(pool, memory, err) ||
+        !retained_roots.initialize(pool, memory, err)) return false;
     uint64_t id{};
     return nodes.push({.kind = node_kind::ua}, id, err);
   }
@@ -709,6 +717,13 @@ bool merge_dag::initialize(const load_options& options, error& err) noexcept {
   return true;
 }
 bool merge_dag::usable() const noexcept { return impl_ && impl_->okay; }
+retained_subdag_state merge_dag::retained_subdag_status() const noexcept {
+  if (!impl_) return {};
+  const auto& m = *impl_;
+  const auto count = m.retained_roots.size();
+  return {count, m.retained_matched, count ? m.retained_reconciled_prefix : m.nodes.size(),
+    count && (count != m.retained_reconciled_intents || m.nodes.size() != m.retained_reconciled_prefix)};
+}
 uint64_t merge_dag::node_count() const noexcept { return impl_ ? impl_->nodes.size() : 0; }
 uint64_t merge_dag::edge_count() const noexcept { return impl_ ? impl_->edges.size() : 0; }
 const merge_node& merge_dag::node_at(uint64_t id) const noexcept { return impl_->nodes[id]; }
@@ -1621,12 +1636,13 @@ bool stage_selected_subdag(merge_impl& m, const graph& donor, uint64_t edge,
 }
 
 bool attach_fragment(merge_impl& m, const staged_fragment& staged, uint64_t frozen_nodes,
-                     merge_metrics& metrics, fragment_work_view work, error& err) noexcept {
+                     merge_metrics& metrics, fragment_work_view work, error& err,
+                     uint64_t first_parent = 1, bool require_match = true) noexcept {
   {
     add_timer contexts{work.context_ns};
     uint64_t matches{};
     const auto canonical_root = staged.canonical_root;
-    for (uint64_t parent = 1; parent < frozen_nodes; ++parent) {
+    for (uint64_t parent = first_parent; parent < frozen_nodes; ++parent) {
       accumulate(work.context_node_scans);
       if (m.nodes[parent].kind != node_kind::inner) continue;
       const merge_edge attachment{parent, canonical_root, staged.weight, 1};
@@ -1639,7 +1655,8 @@ bool attach_fragment(merge_impl& m, const staged_fragment& staged, uint64_t froz
       if (duplicate) ++metrics.duplicate_edges;
       ++matches;
     }
-    if (!matches) return fail(err, errc::invalid_graph, staged.source_root, "fragment has no existing child-clade context");
+    if (require_match && !matches)
+      return fail(err, errc::invalid_graph, staged.source_root, "fragment has no existing child-clade context");
   }
   return true;
 }
@@ -1665,6 +1682,26 @@ struct final_fragment_account {
   ~final_fragment_account() {
     report.total_ns = clock_ns() - start;
     if (!report.complete) { report.problem = problem.code; report.problem_offset = problem.offset; }
+  }
+};
+struct retained_stage_account {
+  retained_subdag_stage_report& report;
+  error& problem;
+  uint64_t start{clock_ns()};
+  bool succeeded{};
+  ~retained_stage_account() {
+    report.total_ns = clock_ns() - start;
+    if (!succeeded) { report.problem = problem.code; report.problem_offset = problem.offset; }
+  }
+};
+struct retained_reconcile_account {
+  retained_subdag_reconcile_report& report;
+  error& problem;
+  uint64_t start{clock_ns()};
+  bool succeeded{};
+  ~retained_reconcile_account() {
+    report.total_ns = clock_ns() - start;
+    if (!succeeded) { report.problem = problem.code; report.problem_offset = problem.offset; }
   }
 };
 } // namespace
@@ -1885,6 +1922,104 @@ bool merge_dag::add_subdags_final_contexts(const subdag_context_request* request
   return true;
 }
 
+bool merge_dag::stage_subdag_contexts(const graph& donor, uint64_t source_edge,
+                                      retained_subdag_stage_report& report, error& err) noexcept {
+  report = {};
+  report.selection.source_edge = source_edge;
+  report.selection.source_nodes = donor.nodes.size(); report.selection.source_edges = donor.edges.size();
+  retained_stage_account account{report, err};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false;
+  report.intent_count = m.retained_roots.size();
+  {
+    add_timer setup{report.work.setup_ns};
+    if (!metrics.graphs_added || m.universe == none)
+      return fail(err, errc::invalid_graph, 0, "retained subdag staging requires a seeded complete merge owner");
+    if (!check_subdag_request(m, donor, source_edge, report.selection, err)) return false;
+  }
+  report.attempted = true;
+  {
+    add_timer validation{report.work.validation_ns};
+    if (!validate_subdag_donor(m, donor, err)) return false;
+    report.selection.source_validated = true;
+  }
+  const auto leaf_sets_before = m.leaf_sets.size();
+  fragment_work_view work{report.work};
+  staged_fragment staged{};
+  report.local_staged = stage_selected_subdag(m, donor, source_edge, report.selection, staged, metrics, work, err);
+  if (!report.local_staged) return false;
+  {
+    add_timer setup{report.work.setup_ns};
+    if (!m.retained_roots.push({staged.canonical_root, staged.source_root, 0, staged.weight, false},
+                                report.intent_index, err)) return false;
+    report.retained = true; report.intent_count = m.retained_roots.size();
+  }
+  if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
+  m.okay = true; account.succeeded = true;
+  return true;
+}
+
+bool merge_dag::try_reconcile_subdag_contexts(retained_subdag_reconcile_report& report, error& err) noexcept {
+  report = {};
+  retained_reconcile_account account{report, err};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false;
+  report.attempted = true;
+  report.intent_count = m.retained_roots.size(); report.prefix_nodes = m.nodes.size();
+  if (!metrics.graphs_added || m.universe == none)
+    return fail(err, errc::invalid_graph, 0, "retained reconciliation requires a seeded complete merge owner");
+  if (!retained_subdag_status().dirty) {
+    // No new intent or canonical context can add an attachment. This also
+    // handles a freshly seeded owner with no retained roots at all.
+    report.ready = true; m.okay = true; err = {}; account.succeeded = true;
+    return true;
+  }
+  {
+    add_timer preflight{report.preflight_ns};
+    // No source graph, scratch plan or target mutation is needed to discover
+    // contexts. A WAITING result cannot commit another root's ready prefix.
+    for (uint64_t i = 0; i < report.intent_count; ++i) {
+      const auto& root = m.retained_roots[i];
+      if (root.matched && root.prefix_nodes == report.prefix_nodes) continue;
+      accumulate(report.preflight_root_visits);
+      uint64_t matches{};
+      const auto begin = root.matched ? root.prefix_nodes : uint64_t{1};
+      for (uint64_t parent = begin; parent < report.prefix_nodes; ++parent) {
+        accumulate(report.preflight_node_scans);
+        if (m.nodes[parent].kind != node_kind::inner) continue;
+        const merge_edge edge{parent, root.canonical_root, root.weight, 1};
+        if (m.edge_clade(edge, report.preflight_partition_probes) == none) continue;
+        if (m.leaf_sets[m.nodes[parent].leaves].count <= m.leaf_sets[m.nodes[root.canonical_root].leaves].count)
+          return fail(err, errc::unsupported, parent, "retained matching context must strictly decrease the sample set");
+        accumulate(report.preflight_matches); ++matches;
+      }
+      if (!root.matched && !matches) {
+        if (!report.waiting_intents) report.first_waiting = i;
+        ++report.waiting_intents;
+      }
+    }
+  }
+  if (report.waiting_intents) {
+    report.waiting = true; m.okay = true; err = {}; account.succeeded = true;
+    return true;
+  }
+  fragment_work_view work{report.work};
+  for (uint64_t i = 0; i < report.intent_count; ++i) {
+    auto& root = m.retained_roots[i];
+    if (root.matched && root.prefix_nodes == report.prefix_nodes) continue;
+    const staged_fragment staged{root.canonical_root, root.source_root, root.weight};
+    if (!attach_fragment(m, staged, report.prefix_nodes, metrics, work, err,
+                          root.matched ? root.prefix_nodes : uint64_t{1}, !root.matched)) return false;
+    if (!root.matched) { root.matched = true; ++m.retained_matched; }
+    root.prefix_nodes = report.prefix_nodes; ++report.processed_intents;
+  }
+  if (!fragment_statistics(m, m.leaf_sets.size(), metrics, work, err)) return false;
+  m.retained_reconciled_intents = report.intent_count;
+  m.retained_reconciled_prefix = report.prefix_nodes;
+  report.ready = true; m.okay = true; err = {}; account.succeeded = true;
+  return true;
+}
+
 bool merge_dag::snapshot(graph& result, const load_options& options, error& err) const noexcept {
   accumulate(metrics.snapshot_calls);
   auto invalid = [&](const char* message) {
@@ -1892,6 +2027,8 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
   };
   if (!usable() || !metrics.graphs_added || !options.memory)
     return invalid("snapshot requires a nonempty usable merge owner");
+  if (retained_subdag_status().dirty)
+    return invalid("snapshot requires retained roots reconciled against the current canonical prefix");
   if (result.memory || result.finalized || result.nodes.size())
     return invalid("snapshot destination must be a fresh graph");
   if (options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count) {
