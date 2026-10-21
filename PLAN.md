@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **4/10 complete**; the
+after completed C30/larch62. Progress is **5/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -21,8 +21,8 @@ Campaign65's reviewed retained source-free merger lifecycle is COMPLETE below;
 ordinal3 is counted ONCE at3/10 after reviewed scoped clean/drained closure.
 Campaign66's OPTIONAL owner-local snapshot PLAN reuse is COMPLETE below;
 ordinal4 is counted ONCE at4/10 after reviewed scoped clean/drained closure.
-Campaign67 below selects retained whole-DAG ingestion after that actual closure;
-ordinal5 is not counted and progress stays4/10 until verified.
+Campaign67's retained whole-DAG ingestion is COMPLETE below; ordinal5 is counted
+ONCE at5/10 after reviewed scoped clean/drained closure. The SAME goal stays ACTIVE.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -115,18 +115,56 @@ replay is implied by the new authorization.
 
 ## Campaign67 — whole-DAG ingestion into a retained merger
 
-SELECTED/PLANNED, ordinal5 under the SAME C31–40/larch63–72 goal, still4/10
+COMPLETE, ordinal5 counted ONCE under the SAME C31–40/larch63–72 goal, now5/10
 complete. Close a concrete workflow gap: larch2 `include/larch/merge.hpp:692–708`
 retains whole `add_dag` inputs, `spr_pipeline.hpp:108–114` adds fragments AND the
 sampled whole tree to one merger, and `random_optimize.hpp:85–86` adds whole
 alternatives then the sampled tree. Native ordinary `merge_dag::add` already
 supports complete graphs, but our resident builder exposes only BASE seeding
 and selected-DAG staging. Expose the existing science, not another kernel/cache
-micro-optimization. Review/commit this plan BEFORE source/tests; root alone
+micro-optimization. Reviewed plan `4d22c7c` preceded resident `11fd8b5`, frontend
+`fadcdc9`, native/resident tests `5e1b298`/`8009e85`, actual CLI `ca6f3f0`, actual
+semantic helper tests `6f83770` and frozen host `084c124`; source reviews PASS.
+Native kernel/API unchanged. FIRST focused native0.06s/resident0.04s/semantic
+0.01s and CLI0.18s (four groups/15 children) PASS, host6/6 PASS0.800s separately.
+ALL five FIRST affected69/69 R17.75/D37.67/A78.69/U55.21/T187.43s PASS without app
+failure/repair; native profile jobs drained before FIRST finite admission.
+Independent technical/original-packet/final-documentation reviews and scoped
+clean-drained closure PASS; ordinal5 counted ONCE at5/10. First configured incremental production10.975038077s/103,720KiB max-child
+RSS atj2 is nonisolated10-TU/archive/CLI/CMake fanout12 steps, not cold/isolated
+or aggregate RSS. Before any acquisition, inherited selected_requests metadata
+was removed through host-only reviewed `7a8f9bd` common allowlist; canonical
+input verification/script/science unchanged. Original host6/6 PASS0.800s remains;
+fresh corrected7/7 PASS1.011s before native acquisition. FIRST attempt1 native
+fresh child succeeds22 commands44 responses/three validators, then CHECKER-only
+reservation confusion fails with no TSV/retained child. Original failed packet
+stays immutable. Reviewed checker-only `f97b180` uses exact native parent-current
++256MiB+controller charge separately from workspace928MiB; new host8/8 PASS0.831s
+and original fresh offline39-field reconstruction PASS, not relabelled success.
+Distinct attempt2 FIRST COMPLETE pair PASS50 commands98 responses/six validators/
+39 columns78 cells. SPR rejects move(score17051), full Fitch feedback17051M plus
+original merges REAL GENERAL DAG13300N/13301E/17090M/sample choice1. Fresh→retained
+workflow95.219305→96.814757ms/snapshot38.793691→37.965863ms, CLI2.454283332→
+2.468365500s; no speed win. Native peak13,514,280B/copies1,270,870B/allocations530/
+output charges agree; prepared1build0hits532,032B PAYLOAD not whole owner/RSS.
+Maximum LIMIT1024→896MiB follows source-free inputs BEFORE publication, not
+memory/allocator rank; that is MERGE-phase only. ENTIRE-workflow largest LIMIT
+is1024→928MiB because common SPR928MiB exceeds retained merge896MiB. Retained
+SPR/Fitch2.226s/~90% CLI versus merge96.8ms/~4% motivates concrete local-workflow
+composition rather than more micro-cache tiebreakers. Author-side original
+audit PASS78 cells/789 identities/50 commands98 responses/six validators/
+19 inventories/four builder rows; independent nonauthor audit also PASS, including
+exact RNG/durations/science/schemas/epochs and original failed-packet hashes.
+Actual source epochs `7a8f9bd`/`f97b180`, shared `da265d8`/
+libogi `cd0b04f`, living Markdown DIRTY at acquisition; final-documentation review
+and scoped clean/drained closure PASS, ordinal5 counted ONCE5/10. Root alone
 admits max4 global native jobs and drained FIRST acquisition. Later scopes stay
 unselected, with no automatic20B or required timing/biology improvement.
+Current larch2's `apply_spr_as_fragment` emits a FULL tree, already covered by
+whole add. Compact anchored handoff remains OUR local workflow gap, not a
+missing literal current-larch2 compact-fragment port or a selected next scope.
 
-- [ ] Add `workspace::add_merger(merger_handle,object_handle source,
+- [x] Add `workspace::add_merger(merger_handle,object_handle source,
       resident_merger_add_report&,error&) noexcept` in the existing resident
       owner TU, calling native ordinary `add` EXACTLY ONCE. No new native API,
       clone or speculative framework. The input must be an ordinary finalized
@@ -140,7 +178,7 @@ unselected, with no automatic20B or required timing/biology improvement.
       full validation remains mandatory. Explicit anchored_fragment owners reject, even empty-UA;
       this is NOT retained anchored-fragment handoff, alias/new-taxon expansion,
       arbitrary-DAG optimizer support or full non-ML parity.
-- [ ] Complete cheap builder/source owner-generation/kind/finalization/reference-
+- [x] Complete cheap builder/source owner-generation/kind/finalization/reference-
       UA/global-shape/held-aggregate/stop checks BEFORE native entry. No new name,
       graph slot, output/controller/atlas LIMIT or descriptor allocation is
       required: existing held MERGE/source/run/output budgets remain counted
@@ -152,7 +190,7 @@ unselected, with no automatic20B or required timing/biology improvement.
       and retains no borrowed graph/genome/allocator pointer. Source can drop
       immediately. Synchronous post-add cancellation can return false with added1
       and the accepted prefix; no rollback or mid-kernel interruption is claimed.
-- [ ] Preserve current readiness exactly: NEW canonical N/intent growth dirties
+- [x] Preserve current readiness exactly: NEW canonical N/intent growth dirties
       historical-root progress and publication backfills new contexts; edge-only
       growth creates no new context and needs no invented root-cursor work.
       BOTH N OR stored E growth cause the existing prepared layout to MISS on
@@ -160,7 +198,7 @@ unselected, with no automatic20B or required timing/biology improvement.
       can hit, reading live first-equal signed-zero weights. Whole ingestion adds
       no selected-root intent. Existing immediate/staged/uncached/prepared APIs,
       reports/schemas, old published owners, source maps and retirement stay exact.
-- [ ] Use one compact copied `resident_merger_add_report`: existing
+- [x] Use one compact copied `resident_merger_add_report`: existing
       `resident_merge_input_report input`, `merger_stats status`, source_nodes/
       source_edges/total_ns and cancelled. Shape is copied from a checked graph;
       input.attempted starts immediately before native add and input.added only
@@ -171,7 +209,7 @@ unselected, with no automatic20B or required timing/biology improvement.
       response has29 keys: unchanged19 status fields plus source/attempted/added/
       add_problem/add_problem_offset/add_ns/source_nodes/source_edges/cancelled/
       total_ns. Current-call add_ns nests total_ns; old schemas remain unchanged.
-- [ ] Describe `merger_add(BUILDER,SOURCE)` as kind36/bit35/action10, a whole
+- [x] Describe `merger_add(BUILDER,SOURCE)` as kind36/bit35/action10, a whole
       six-atom syntax production/two name captures (words1..4/env14/count15=2),
       no number/path arguments. Resolve the seventeenth semantic clause by TWO
       immutable, independently authored descriptions: context-merge11 and
@@ -187,7 +225,7 @@ unselected, with no automatic20B or required timing/biology improvement.
       with live facts to check both groups, predecessor/stale/error/once-only
       behavior. All old syntax/environment/NeedInput/check/replay/output-failure
       contracts remain.
-- [ ] Independently pin a DISTINCT complete-input oracle: retained AB then WHOLE
+- [x] Independently pin a DISTINCT complete-input oracle: retained AB then WHOLE
       C still ends17N/32E/38M, but differs from selected-C ABC in three weights:
       UA→P2 becomes11, P2→e becomes14, and P1→newX is−3.5 rather than−0.
       Whole add first yields17N/30E with intents STILL2; reconcile adds the two
@@ -201,7 +239,7 @@ unselected, with no automatic20B or required timing/biology improvement.
       nonfirst incoming/reference/universe/leaf-genome/real budget poison, cheap caps/
       stale/kind/full-slot/stop guards, no-output/admission, held runs/ABA/cleanup,
       actual CLI new29/old74/105 schemas and pending/check/replay/output failure.
-- [ ] Verify affected five-profile checks and useful compile/RSS/fanout under
+- [x] Verify affected five-profile checks and useful compile/RSS/fanout under
       root admission. Freeze ONE fresh TWO-child chain/P1 actual whole-tree
       feedback comparison before acquisition: load canonical real10k, sample
       parent(seed1979,id12), run ONE existing unanchored SPR trial plus final
@@ -217,9 +255,16 @@ unselected, with no automatic20B or required timing/biology improvement.
       science/history. Extra retained lifetime/prepared-plan overhead is explicit,
       not an assumed reuse-speed or memory win. No source-history-ancestry,
       statistical/allocator/within-merge parallel/general-DAG/biology claim.
-- [ ] Independent technical/original-packet/final-documentation review and
+- [x] Independent technical/original-packet/final-documentation review and
       scoped clean/drained closure before counting ordinal5 ONCE at5/10.
       Choose ordinal6 only from actual findings; no later scope preselection.
+
+Following recommendation ONLY, unselected until actual ordinal5 closure: compact
+proper-subset anchored SPR/Fitch-fragment handoff can reuse existing tree-local
+staging and owned intents. It is OUR missing local-workflow bridge; current
+larch2's named fragment producer returns a FULL tree and its category is covered
+by whole add. No new kernel framework/parallel preparation or next source work
+is selected by this recommendation.
 
 ## Campaign66 — optional owner-local prepared snapshot plans
 
@@ -357,12 +402,13 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       drained closure before counting ordinal4 ONCE at4/10. Choose ordinal5 only
       from actual findings under the SAME goal; no later scope preselection.
 
-Following recommendation ONLY, not selected/planned/started: retained WHOLE-DAG
+Following recommendation at Campaign66 closure, then unselected: retained WHOLE-DAG
 ingestion would expose existing native complete-graph add through the useful
 resident builder, matching larch2's same-owner whole sampled/alternative merge
 workflow before another micro-timing/cache-cap campaign. It would need distinct
 complete-input science/history/backfill/cache-invalidation controls, not only a
 repeated identical real TREE; full parity/optimizer support remain unclaimed.
+Campaign67 above now implements that bridge after the actual reviewed closure.
 
 ## Campaign65 — retained root intents and historical-context backfill
 

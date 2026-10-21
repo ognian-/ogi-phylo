@@ -35,9 +35,9 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
 The completed five-campaign goal remains closed. A separately authorized TEN-
-campaign continuation starts at Campaign63 below, currently4/10 complete; the
+campaign continuation starts at Campaign63 below, currently5/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
-features are implemented or preselect the remaining six scopes.
+features are implemented or preselect the remaining five scopes.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -396,6 +396,20 @@ ordinal4 counted ONCE, now4/10. See
 [prepared publication](#optional-prepared-merger-publication) and
 [current verification](RESULTS.md#sixty-sixth-campaign-optional-owner-local-prepared-snapshots).
 
+Campaign67 implements `merger_add(BUILDER,SOURCE)`: complete ordinary DAGs can
+join the SAME retained owner as selected fragments, without a transient output.
+Native ordinary mutation-projection/cache authority is unchanged; source-free
+ownership, historical-root backfill and prepared-plan invalidation compose with
+the existing builder. Independent source/tests/host reviews and FIRST affected
+ALL five FIRST69/69 profiles PASS R17.75/D37.67/A78.69/U55.21/T187.43s. First
+acquisition failed its checker after a successful native child; that packet is
+preserved. Checker-only correction permits distinct attempt2, the FIRST COMPLETE
+pair, to PASS. Real SPR/Fitch feedback merges into13300N/13301E/17090M with
+source-free retained publication. Merge95.219→96.815ms is NOT a speed win;
+independent original-packet/final-documentation reviews and scoped clean-drained
+closure PASS. COMPLETE, ordinal5 counted ONCE at5/10. See [whole-DAG ingestion](#whole-dag-ingestion-in-a-retained-builder)
+and [current verification](RESULTS.md#sixty-seventh-campaign-retained-whole-dag-ingestion).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -434,6 +448,7 @@ merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE);
 merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]);
 merger_begin(BUILDER, BASE);
 merger_stage(BUILDER, DONOR, EDGE);
+merger_add(BUILDER, SOURCE);
 merger_publish(DEST, BUILDER);
 merger_publish_prepared(DEST, BUILDER);
 merger_retire(BUILDER);
@@ -2474,8 +2489,76 @@ not statistical/allocator/parallel/general-DAG-scaling evidence. Independent
 original-packet audit PASS:783 source identities/124 TSV cells/66 commands126
 responses/six validators. Living Markdown was DIRTY at acquisition; clean closure
 is separate. Final-documentation review and scoped clean/drained closure PASS;
-COMPLETE, ordinal4 counted ONCE at4/10. Retained whole-DAG ingestion is the next UNSELECTED workflow-parity
-recommendation, not another fine timing tiebreaker or a fifth campaign plan.
+COMPLETE, ordinal4 counted ONCE at4/10. Retained whole-DAG ingestion was the
+UNSELECTED recommendation at that closure; Campaign67 below now implements it.
+
+### Whole-DAG ingestion in a retained builder
+
+`merger_add(BUILDER,SOURCE);` adds one complete loaded/sampled/Fitch/merged graph
+through checked `workspace::add_merger`, calling existing native `add` ONCE.
+This covers larch2's whole alternatives/sample merge-back category alongside
+our selected-fragment workflow. It does not add a new optimizer, arbitrary-DAG
+SPR, retained anchored-fragment handoff, new taxa/aliases or full merging parity.
+Reference bytes, fixed primary sample universe and unchanged leaf genomes remain.
+Ordinary add reconstructs from mutations and ignores stale/invalid source caches;
+only a VALID nonempty-UA handle proves an unsupported boundary. It is NOT the
+selected-DAG full-DONOR semantic-validation path. Fresh published OUTPUT still
+receives full validation.
+
+Cheap handle/kind/shape/aggregate/prestop rejection leaves the builder unchanged.
+No graph slot, output/controller/atlas LIMIT or descriptor is acquired; all16
+graph slots can be occupied. Accepted native compatibility/allocation failure
+poisons until retire and retains its honest partial prefix. Successful add owns
+the complete scientific projection once, not a snapshot's lost ancestry; SOURCE
+can drop immediately. Post-add stop can return failure with added1, not rollback.
+New canonical nodes dirty old-root context progress; edge-only growth creates
+no new contexts. BOTH N OR stored E growth force the next prepared-layout miss;
+occurrence/weight-only repeats can hit with live minimum/first-equal±0 weights.
+
+The copied29-key `merger_add` response combines the existing19 status fields
+with source/attempted/added/add_problem/add_problem_offset/add_ns/source_nodes/
+source_edges/cancelled/total_ns. Attempted starts just before native entry;
+added means the native call returned successfully, not output publication.
+Current add time nests total time; old74/105 publication and all other schemas
+stay exact. Actual whole syntax has six atoms; independently described semantic
+groups11+6 replace the old full16-clause table using EXISTING apply. Only
+no_match advances to another group; pending/error/selected action cannot fall
+through. Both groups capture the real predecessor and deduplicate versioned
+reads, without cap/fact/refiner growth or a handwritten signature branch.
+
+Independent literal AB→WHOLE C reaches17N/32E/38M but differs from selected C in
+THREE exact outer weights and complete UA/outside occurrence history. Repeated
+whole input, historical two-root backfill, source drops, old outputs, budget/
+poison/held-run/ABA behavior and actual compiled semantic-group helper are checked.
+Initial native0.06s/resident0.04s/semantic0.01s and actual CLI four groups/15
+children0.18s PASS; ALL five affected FIRST69/69 profiles PASS
+R17.75/D37.67/A78.69/U55.21/T187.43s. FIRST host6/6 PASS0.800s is retained; a pre-acquisition metadata-
+only allowlist correction removes inherited selected_requests, then fresh7/7
+PASS1.011s. Scripts/canonical input checks/science are unchanged. First native
+fresh feedback run succeeds but its checker confuses native versus workspace
+reservation; failed attempt1/no TSV/retained arm not run remain preserved.
+Reviewed checker-only `f97b180` uses the exact native formula; fresh host8/8
+PASS0.831s. Distinct attempt2 FIRST COMPLETE pair PASS: the SPR trial is rejected
+(score17051 unchanged), but full Fitch feedback17051M combines with the original
+into a genuine13300N/13301E/17090M DAG, with one sample choice. Retained inputs
+drop BEFORE publication; both arms do two ordinary ingestions/one snapshot.
+Fresh→retained merge95.219→96.815ms/process2.454→2.468s is not a speed win;
+copy1,270,870B/allocations530/native peak13,514,280B and output charges agree.
+Prepared build1/hits0 payload532,032B is not whole ownership/RSS; largest merge
+LIMIT1024→896MiB reflects source-free lifetime, not a memory/allocator ranking.
+ENTIRE-workflow largest admitted LIMIT is1024→928MiB: common SPR928MiB exceeds
+retained merge896MiB. SPR/Fitch takes~2.226s/~90% of retained CLI wall, merge
+~96.8ms/~4%; the compact anchored handoff recommendation is useful workflow
+leverage, not another micro-cache tiebreaker.
+Independent original-packet audit PASS all78 cells/789 sources/50 commands98
+responses/six validators/19 inventories/four builder rows, including failed
+attempt1 preservation. Final-documentation review/scoped clean-drained closure
+PASS; COMPLETE, ordinal5 counted ONCE5/10. Current larch2's SPR "fragment" producer returns a FULL tree,
+covered by whole add; compact anchored handoff remains OUR local workflow gap,
+not a missing literal compact-fragment reference port.
+The completed feedback evaluation requires no accepted-move, timing or biology
+win; its rejection is a valid search result. Compact handoff is the next
+UNSELECTED recommendation; no sixth campaign is selected or started.
 
 ### Explicit owned named-graph merge
 
