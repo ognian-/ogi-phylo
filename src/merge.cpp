@@ -1284,14 +1284,36 @@ bool merge_dag::add_anchored(const anchor_handle& anchor, const graph& g, error&
   return true;
 }
 
-bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
-  fragment_account account{metrics};
-  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_;
-  m.okay = false;
-  const auto frozen_nodes = m.nodes.size();
-  const auto leaf_sets_before = m.leaf_sets.size();
-  add_timer setup{metrics.fragment_setup_ns};
+namespace {
+struct staged_fragment {
+  uint64_t canonical_root{}, source_root{};
+  float weight{};
+};
+// The same helpers feed either the original cumulative counters or the new
+// per-call work report. New final-context calls never reinterpret legacy fields.
+struct fragment_work_view {
+  uint64_t &setup_ns, &validation_ns, &local_ns, &context_ns, &statistics_ns;
+  uint64_t &local_nodes, &internal_edges, &context_attachments;
+  uint64_t &context_node_scans, &context_partition_probes, &statistics_leaf_sets;
+  merge_add_projection_work& projection;
+  explicit fragment_work_view(merge_metrics& m) noexcept
+    : setup_ns{m.fragment_setup_ns}, validation_ns{m.fragment_validation_ns}, local_ns{m.fragment_local_ns},
+      context_ns{m.fragment_context_ns}, statistics_ns{m.fragment_statistics_ns},
+      local_nodes{m.fragment_local_nodes}, internal_edges{m.fragment_internal_edges},
+      context_attachments{m.fragment_context_attachments}, context_node_scans{m.fragment_context_node_scans},
+      context_partition_probes{m.fragment_context_partition_probes}, statistics_leaf_sets{m.fragment_statistics_leaf_sets},
+      projection{m.fragment_projection_work} {}
+  explicit fragment_work_view(fragment_context_work& w) noexcept
+    : setup_ns{w.setup_ns}, validation_ns{w.validation_ns}, local_ns{w.local_ns}, context_ns{w.context_ns},
+      statistics_ns{w.statistics_ns}, local_nodes{w.local_nodes}, internal_edges{w.internal_edges},
+      context_attachments{w.context_attachments}, context_node_scans{w.context_node_scans},
+      context_partition_probes{w.context_partition_probes}, statistics_leaf_sets{w.statistics_leaf_sets},
+      projection{w.projection} {}
+};
+
+bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
+                    merge_metrics& metrics, fragment_work_view work, error& err) noexcept {
+  add_timer setup{work.setup_ns};
   if (!metrics.graphs_added || m.universe == none)
     return fail(err, errc::invalid_graph, 0, "fragment contexts require a seeded complete merge owner");
   if (!g.finalized || g.root != 0 || g.nodes.size() < 2 || g.edges.size() != g.nodes.size() - 1 ||
@@ -1305,7 +1327,7 @@ bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
   if (!local.resize(size_t(g.nodes.size()), err)) return false;
   setup.finish();
   {
-    add_timer validation{metrics.fragment_validation_ns};
+    add_timer validation{work.validation_ns};
     auto options = m.options;
     options.root_boundary = {&g.genome_storage, g.nodes[0].genome};
     validation_metrics checked{};
@@ -1347,7 +1369,7 @@ bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
   const auto root_edge = g.outgoing[g.nodes[0].outgoing_begin];
   const auto root = g.edges[root_edge].child;
   {
-    add_timer ingestion{metrics.fragment_local_ns};
+    add_timer ingestion{work.local_ns};
     // A read-only cursor avoids charging source materialization/copy ledgers.
     // The explicit boundary is imported once; no foreign handle survives return.
     buffer<genome_entry> entries{m.memory, true};
@@ -1363,8 +1385,8 @@ bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
       const auto& e = g.edges[g.incoming[n.incoming_begin]];
       const auto seed = e.parent ? m.genomes[local[size_t(e.parent)].genome].value : boundary;
       genome_handle owned{};
-      accumulate(metrics.fragment_local_nodes);
-      if (!m.apply_source_edge(g, e, seed, owned, metrics.fragment_projection_work, err) ||
+      accumulate(work.local_nodes);
+      if (!m.apply_source_edge(g, e, seed, owned, work.projection, err) ||
           !m.intern_genome(owned, local[size_t(id)].genome, err)) return false;
       if (n.kind != node_kind::leaf) continue;
       const auto text = n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
@@ -1426,41 +1448,138 @@ bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
       if (m.leaf_sets[m.nodes[p].leaves].count <= m.leaf_sets[m.nodes[c].leaves].count)
         return fail(err, errc::unsupported, i, "fragment edges must strictly decrease the sample set");
       bool duplicate{};
-      accumulate(metrics.fragment_internal_edges);
+      accumulate(work.internal_edges);
       if (!m.intern_edge(p, c, e.weight, duplicate, err)) return false;
       if (duplicate) ++metrics.duplicate_edges;
     }
   }
+  staged = {local[size_t(root)].canonical, root, g.edges[root_edge].weight};
+  return true;
+}
+
+bool attach_fragment(merge_impl& m, const staged_fragment& staged, uint64_t frozen_nodes,
+                     merge_metrics& metrics, fragment_work_view work, error& err) noexcept {
   {
-    add_timer contexts{metrics.fragment_context_ns};
+    add_timer contexts{work.context_ns};
     uint64_t matches{};
-    const auto canonical_root = local[size_t(root)].canonical;
+    const auto canonical_root = staged.canonical_root;
     for (uint64_t parent = 1; parent < frozen_nodes; ++parent) {
-      accumulate(metrics.fragment_context_node_scans);
+      accumulate(work.context_node_scans);
       if (m.nodes[parent].kind != node_kind::inner) continue;
-      const merge_edge attachment{parent, canonical_root, g.edges[root_edge].weight, 1};
-      if (m.edge_clade(attachment, metrics.fragment_context_partition_probes) == none) continue;
+      const merge_edge attachment{parent, canonical_root, staged.weight, 1};
+      if (m.edge_clade(attachment, work.context_partition_probes) == none) continue;
       if (m.leaf_sets[m.nodes[parent].leaves].count <= m.leaf_sets[m.nodes[canonical_root].leaves].count)
         return fail(err, errc::unsupported, parent, "fragment matching context is unary or does not decrease the sample set");
       bool duplicate{};
-      accumulate(metrics.fragment_context_attachments);
+      accumulate(work.context_attachments);
       if (!m.intern_edge(parent, canonical_root, attachment.weight, duplicate, err)) return false;
       if (duplicate) ++metrics.duplicate_edges;
       ++matches;
     }
-    if (!matches) return fail(err, errc::invalid_graph, root, "fragment has no existing child-clade context");
+    if (!matches) return fail(err, errc::invalid_graph, staged.source_root, "fragment has no existing child-clade context");
   }
+  return true;
+}
+
+bool fragment_statistics(merge_impl& m, uint64_t leaf_sets_before, merge_metrics& metrics,
+                         fragment_work_view work, error& err) noexcept {
   {
-    add_timer statistics{metrics.fragment_statistics_ns};
+    add_timer statistics{work.statistics_ns};
     m.refresh_statistics(metrics);
     for (uint64_t i = leaf_sets_before; i < m.leaf_sets.size(); ++i) {
-      accumulate(metrics.fragment_statistics_leaf_sets);
+      accumulate(work.statistics_leaf_sets);
       if (!checked_add(metrics.logical_leaf_memberships, m.leaf_sets[i].count, metrics.logical_leaf_memberships))
         return fail(err, errc::overflow, i, "logical leaf membership count overflow");
     }
   }
+  return true;
+}
+
+struct final_fragment_account {
+  fragment_context_batch_report& report;
+  error& problem;
+  uint64_t start{clock_ns()};
+  ~final_fragment_account() {
+    report.total_ns = clock_ns() - start;
+    if (!report.complete) { report.problem = problem.code; report.problem_offset = problem.offset; }
+  }
+};
+} // namespace
+
+bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
+  fragment_account account{metrics};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_;
+  m.okay = false;
+  const auto frozen_nodes = m.nodes.size(), leaf_sets_before = m.leaf_sets.size();
+  fragment_work_view work{metrics};
+  staged_fragment staged{};
+  if (!stage_fragment(m, g, staged, metrics, work, err) ||
+      !attach_fragment(m, staged, frozen_nodes, metrics, work, err) ||
+      !fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
   m.okay = true;
   account.succeeded = true;
+  return true;
+}
+
+bool merge_dag::add_fragments_final_contexts(const graph* const* requested, size_t count,
+                                            fragment_context_batch_report& report,
+                                            error& err) noexcept {
+  report = {};
+  report.attempted = true;
+  final_fragment_account account{report, err};
+  const bool valid_span = requested && count && count <= 3;
+  if (valid_span) report.count = count;
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_;
+  m.okay = false;
+  const graph* sources[3]{};
+  {
+    add_timer setup{report.work.setup_ns};
+    if (!valid_span)
+      return fail(err, errc::resource_limit, 0, "final fragment contexts require 1..3 input graph pointers");
+    for (size_t i = 0; i < count; ++i) {
+      sources[i] = requested[i];
+      if (!sources[i]) {
+        fail(err, errc::invalid_graph, i, "final fragment contexts require nonnull graph pointers");
+        report.inputs[i].problem = err.code; report.inputs[i].problem_offset = err.offset;
+        return false;
+      }
+    }
+    if (!metrics.graphs_added || m.universe == none)
+      return fail(err, errc::invalid_graph, 0, "fragment contexts require a seeded complete merge owner");
+  }
+  const auto leaf_sets_before = m.leaf_sets.size();
+  fragment_work_view work{report.work};
+  staged_fragment staged[3]{};
+  for (size_t i = 0; i < count; ++i) {
+    auto& row = report.inputs[i]; row.stage_attempted = true; ++report.stage_attempted;
+    const auto started = clock_ns();
+    row.staged = stage_fragment(m, *sources[i], staged[i], metrics, work, err);
+    row.stage_ns = clock_ns() - started;
+    if (!row.staged) {
+      row.problem = err.code; row.problem_offset = err.offset;
+      return false;
+    }
+    ++report.staged;
+  }
+  // Edges never add canonical nodes/partitions. This prefix is final for EVERY
+  // root in the request; no reconciliation pass can create another context.
+  report.final_prefix_nodes = m.nodes.size();
+  for (size_t i = 0; i < count; ++i) {
+    auto& row = report.inputs[i]; row.attach_attempted = true; ++report.attach_attempted;
+    const auto started = clock_ns();
+    row.attached = attach_fragment(m, staged[i], report.final_prefix_nodes, metrics, work, err);
+    row.attach_ns = clock_ns() - started;
+    if (!row.attached) {
+      row.problem = err.code; row.problem_offset = err.offset;
+      return false;
+    }
+    ++report.attached;
+  }
+  if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
+  m.okay = true;
+  report.complete = true;
   return true;
 }
 

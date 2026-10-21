@@ -231,6 +231,10 @@ struct resident_merge_report {
   resident_merge_budget merger{}, output{};
   resident_merge_input_report inputs[4]{};
 };
+struct resident_fragment_final_report {
+  resident_merge_report common{};
+  fragment_context_batch_report fragments{};
+};
 struct resident_clade_merge_report {
   object_handle parent{}, fragment{};
   uint64_t source_node{}, source_parent{}, source_edge{}, preorder_begin{}, preorder_end{};
@@ -376,6 +380,9 @@ class workspace {
   bool graph_slot(const char*, uint32_t&, error&) const noexcept;
   bool valid_run(run_handle, error&) const noexcept;
   bool admission(uint64_t extra, bool replacing_run, error&) const noexcept;
+  bool merge_fragments_impl(const char*, object_handle, const object_handle*, size_t,
+                            object_handle&, resident_merge_report&,
+                            fragment_context_batch_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -589,6 +596,20 @@ class workspace {
   bool merge_fragment(const char* destination, object_handle base,
                       object_handle fragment, object_handle& result,
                       resident_merge_report&, error&) noexcept;
+  // Distinct request-final-context mode: stage ALL 1..3 fragments before
+  // attaching any root to one final prefix. Existing ordered APIs are unchanged.
+  // One BASE/merger/snapshot/validation/owned output, same global admission and
+  // synchronous stop gates, no controller/atlas/intermediate quota. All cheap
+  // inputs are checked before native initialization. Failures publish nothing.
+  // Common input attempted means stage-attempted; added means ROOT fully attached,
+  // not batch/publication success. add_ns sums active stage+attach work without
+  // waiting. Common added is BASE success plus attached roots. Native rows retain
+  // all-staged/partially-attached work, problems and separate batch completion.
+  // Output survives ALL inputs; source/run views and normal ABA rules hold.
+  bool merge_fragments_final(const char* destination, object_handle base,
+                             const object_handle* fragments, size_t count,
+                             object_handle& result, resident_fragment_final_report&,
+                             error&) noexcept;
   // Publish ONE owned merged_result: the complete parent PLUS its variant with
   // one clade replaced, not destructive grafting or exactly two encoded trees.
   // Parent is an eligible ordinary reference-UA sampled/Fitch tree; fragment

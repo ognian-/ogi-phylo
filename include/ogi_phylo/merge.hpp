@@ -137,6 +137,31 @@ struct merge_metrics {
   merge_add_projection_work fragment_projection_work{};
 };
 
+// Per-call final-context work, separate from every legacy fragment_* counter.
+// Phase durations are disjoint active work; the outer batch total also includes
+// cleanup. Attempted item counts include partial work on failure.
+struct fragment_context_work {
+  uint64_t setup_ns{}, validation_ns{}, local_ns{}, context_ns{}, statistics_ns{};
+  uint64_t local_nodes{}, internal_edges{}, context_attachments{};
+  uint64_t context_node_scans{}, context_partition_probes{}, statistics_leaf_sets{};
+  merge_add_projection_work projection{};
+};
+struct fragment_context_input_report {
+  bool stage_attempted{}, staged{}, attach_attempted{}, attached{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, stage_ns{}, attach_ns{};
+};
+struct fragment_context_batch_report {
+  bool attempted{}, complete{};
+  uint64_t count{}, stage_attempted{}, staged{}, attach_attempted{}, attached{};
+  // Zero until ALL inputs stage; otherwise the frozen prefix INCLUDING UA.
+  uint64_t final_prefix_nodes{}, total_ns{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  fragment_context_work work{};
+  fragment_context_input_report inputs[3]{};
+};
+
 struct merge_impl;
 class merge_dag {
   memory_budget* memory_{};
@@ -198,6 +223,20 @@ class merge_dag {
   // context. UA/outside and complete-input occurrence counts stay unchanged.
   // No borrowed source state survives return. Any failure poisons this owner.
   bool add_fragment_contexts(const graph&, error&) noexcept;
+  // Stage 1..3 borrowed fragments before matching ANY root, then reconcile each
+  // root against ONE final canonical prefix. Eligibility/weights/local history
+  // match add_fragment_contexts, but later inputs CAN provide earlier contexts.
+  // Attachments add no partitions, so one pass needs no fixpoint or orphan queue.
+  // The original ordered API and all legacy metrics.fragment_* stay unchanged.
+  // Reports own disjoint active stage/attach work, never intervening wait time.
+  // Staged is not attached; attached completes ONE root's scan, not the batch or
+  // a later snapshot. All-staged/first-unmatched leaves later rows stage-only.
+  // A global final-statistics failure can have attached==count but !complete.
+  // Invalid arity/pointers reject without indexing; count is zero for invalid
+  // spans. ANY failure poisons an initialized usable owner, even bad arity.
+  // No borrowed state survives return; only destruction is supported on failure.
+  bool add_fragments_final_contexts(const graph* const* fragments, size_t count,
+                                    fragment_context_batch_report&, error&) noexcept;
   // Canonical structural ordering is independent of input IDs and add order.
   // Equal-weight ties retain the first stored float, including its zero sign,
   // matching larch2. Repeated snapshots of a fixed owner are deterministic.
