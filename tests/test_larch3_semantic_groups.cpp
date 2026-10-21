@@ -1,0 +1,243 @@
+// Unit facts below are explicitly injected helper inputs, not a replacement
+// parser or CLI fixture. Every semantic application uses the ACTUAL compiled
+// consumer composition helper with real ckit contexts/deltas/dependencies.
+#include "../src/larch3_grammar.hpp"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+namespace {
+namespace grammar = ckit::grammar;
+namespace language = ogi_phylo::larch3::grammar_detail;
+constexpr uint64_t stable_key = 0x735461626c650001ULL;
+constexpr uint64_t read_key = 0x7352656164000000ULL;
+constexpr uint64_t output_key = 0x7350726566690000ULL;
+
+[[noreturn]] void failed(const char* expression, int line) noexcept {
+  fprintf(stderr, "resident semantic groups:%d: %s\n", line, expression);
+  abort();
+}
+#define CHECK(expression) do { if (!(expression)) failed(#expression, __LINE__); } while (false)
+
+ckit::fact_value number(uint64_t value) noexcept {
+  ckit::fact_value out{}; out.words[0] = value; return out;
+}
+ckit::fact_value syntax(uint64_t kind, uint64_t count) noexcept {
+  auto out = number(kind); out.words[15] = count; return out;
+}
+bool named(ckit::context& context, const char* name) noexcept {
+  return ckit::equal(context.text(context.token_at(0)), ckit::literal(name));
+}
+ckit::region_handle find(const ckit::graph& graph, const char* name) noexcept {
+  for (size_t i = 0; i < graph.region_count(); ++i) {
+    auto owner = graph.region(i).handle;
+    if (ckit::equal(graph.token_text(graph.region_token(owner, 0)), ckit::literal(name))) return owner;
+  }
+  return {};
+}
+ckit::region_handle predecessor(const ckit::context& context) noexcept {
+  ckit::region_handle previous{};
+  for (size_t i = 0; i < context.owner().region_count(); ++i) {
+    const auto owner = context.owner().region(i).handle;
+    if (owner == context.subject().handle) return previous;
+    previous = owner;
+  }
+  CHECK(false); return {};
+}
+struct fixture {
+  uint64_t calls[16]{}, native_calls[16]{}, selected_action[16]{};
+  grammar::status outcomes[16]{};
+  grammar::native_result native_mode{grammar::native_result::ready};
+  size_t extra_reads{}, prefill_outputs{}, action_count{11};
+  bool invalid_optional_owner{};
+};
+
+grammar::native_result leaf(ckit::context& context, void* opaque, uint16_t action,
+    const ckit::fact_value* inputs, size_t count, ckit::fact_value& output,
+    ckit::diagnostic& diagnostic) noexcept {
+  auto& state = *static_cast<fixture*>(opaque);
+  const auto slot = context.subject().handle.slot;
+  CHECK(slot < 16 && action < 11 && count == 2 && inputs);
+  ++state.native_calls[slot]; state.selected_action[slot] = action;
+  // A zero-valued present predecessor is accepted support, not unknown. These
+  // values only exercise the compiled leaf contract; no native publication.
+  output.words[12] = inputs[1].words[0];
+  output.words[13] = action;
+  output.words[14] = inputs[1].words[14] + 7;
+  if (state.native_mode == grammar::native_result::error)
+    memcpy(diagnostic.message, "selected group leaf error", 26);
+  return state.native_mode;
+}
+void semantic_rule(ckit::context& context, ckit::delta& output, void* opaque) noexcept {
+  auto& state = *static_cast<fixture*>(opaque);
+  const auto owner = context.subject().handle;
+  CHECK(owner.slot < 16); ++state.calls[owner.slot];
+  if (named(context, "predecessor")) return;
+  if (named(context, "stable")) { CHECK(output.emit(stable_key, number(91))); return; }
+  for (size_t i = 0; i < state.extra_reads; ++i) context.read({}, read_key + i);
+  for (size_t i = 0; i < state.prefill_outputs; ++i) CHECK(output.emit(output_key + i, number(i)));
+  const auto previous = predecessor(context);
+  grammar::input_binding inputs[]{ {owner, true}, {previous, bool(previous)} };
+  if (state.invalid_optional_owner) inputs[1] = {owner, false};
+  const grammar::semantic_bindings bindings{
+    inputs, 2, {}, leaf, &state, state.action_count
+  };
+  state.outcomes[owner.slot] = language::apply_resident_command_semantics(bindings, context, output);
+}
+ckit::options options() noexcept {
+  ckit::options out{};
+  out.budget.source_bytes = 4096; out.budget.regions = 16;
+  out.budget.tokens = 256; out.budget.facts = 256; out.budget.rules = 2;
+  return out;
+}
+uint32_t install(ckit::graph& graph, fixture& state, const char* source) noexcept {
+  uint32_t rule{};
+  CHECK(graph.valid() && graph.add_rule({0x73656d67726f7570ULL, semantic_rule, &state}, &rule) == ckit::result::ok);
+  CHECK(graph.set_source(ckit::literal(source)) == ckit::result::ok);
+  return rule;
+}
+void publish_syntax(ckit::graph& graph, ckit::region_handle owner, uint64_t kind, uint64_t count) noexcept {
+  CHECK(owner && graph.publish_fact(owner, language::syntax_key, syntax(kind, count), ckit::fact_domain::syntax) == ckit::result::ok);
+}
+void commit(ckit::graph& graph, uint32_t rule, ckit::region_handle owner) noexcept {
+  ckit::delta prepared;
+  CHECK(graph.prepare(rule, owner, prepared) == ckit::result::ok);
+  CHECK(graph.commit(prepared) == ckit::result::ok);
+}
+void absent(const ckit::graph& graph, ckit::region_handle owner) noexcept {
+  CHECK(!graph.fact(owner, language::command_key).present);
+  CHECK(graph.inspect(owner).candidates == __UINT64_MAX__);
+}
+
+void all_authored_clauses() noexcept {
+  struct example { uint64_t kind, count, action; };
+  constexpr example cases[]{
+    {26,3,0}, {27,3,1}, {27,4,1}, {27,5,1}, {28,3,2}, {28,4,2}, {28,5,2},
+    {29,3,3}, {30,3,4}, {30,4,4}, {30,5,4},
+    {31,2,5}, {32,2,6}, {33,2,7}, {34,1,8}, {35,2,9}, {36,2,10}
+  };
+  for (const auto& expected : cases) {
+    fixture state{}; ckit::graph graph{options()};
+    const auto rule = install(graph, state, "use;"); const auto owner = find(graph, "use");
+    publish_syntax(graph, owner, expected.kind, expected.count); commit(graph, rule, owner);
+    const auto result = graph.fact(owner, language::command_key);
+    CHECK(state.outcomes[owner.slot] == grammar::status::matched && state.native_calls[owner.slot] == 1);
+    CHECK(state.selected_action[owner.slot] == expected.action && result.present && result.domain == ckit::fact_domain::semantic);
+    CHECK(result.value.words[0] == expected.kind && result.value.words[15] == expected.count && result.value.words[13] == expected.action);
+    CHECK(graph.counters().live_facts == 2); // one syntax input, ONE command output
+  }
+}
+
+uint64_t parallel_chain(size_t workers) noexcept {
+  fixture state{}; ckit::graph graph{options()}; install(graph, state, "context; builder; stable;");
+  const auto context = find(graph, "context"), builder = find(graph, "builder"), stable = find(graph, "stable");
+  publish_syntax(graph, context, 26, 3); publish_syntax(graph, builder, 36, 2);
+  CHECK(graph.run(workers).status == ckit::result::ok);
+  CHECK(state.outcomes[context.slot] == grammar::status::matched && state.outcomes[builder.slot] == grammar::status::matched);
+  CHECK(state.native_calls[context.slot] == 1 && state.selected_action[context.slot] == 0);
+  CHECK(state.native_calls[builder.slot] == 1 && state.selected_action[builder.slot] == 10);
+  const auto a = graph.fact(context, language::command_key), b = graph.fact(builder, language::command_key);
+  CHECK(a.present && b.present && a.value.words[14] == 7 && b.value.words[14] == 14 && b.value.words[12] == 26);
+  const auto calls = graph.counters().rule_calls, version = b.version;
+  CHECK(graph.run(workers).status == ckit::result::ok && graph.counters().rule_calls == calls);
+  CHECK(graph.fact(builder, language::command_key).version == version && graph.fact(stable, stable_key).present);
+  return a.value.words[13] + b.value.words[13] + b.value.words[14];
+}
+
+void dependency_versions(size_t workers) noexcept {
+  fixture state{}; ckit::graph graph{options()};
+  const auto rule = install(graph, state, "predecessor; builder(one); stable;");
+  const auto prior = find(graph, "predecessor"), owner = find(graph, "builder"), stable = find(graph, "stable");
+  publish_syntax(graph, owner, 36, 2); commit(graph, rule, owner);
+  CHECK(state.outcomes[owner.slot] == grammar::status::blocked && !state.native_calls[owner.slot]); absent(graph, owner);
+  ckit::delta missing;
+  CHECK(graph.prepare(rule, owner, missing) == ckit::result::ok);
+  CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+  CHECK(graph.commit(missing) == ckit::result::stale); // absence was a real read
+  commit(graph, rule, owner);
+  CHECK(state.outcomes[owner.slot] == grammar::status::matched && state.native_calls[owner.slot] == 1);
+  CHECK(graph.fact(owner, language::command_key).value.words[14] == 7); // present ZERO
+  ckit::delta negative;
+  CHECK(graph.prepare(rule, owner, negative) == ckit::result::ok);
+  auto positive = number(21); positive.words[14] = 40;
+  CHECK(graph.publish_fact(prior, language::command_key, positive) == ckit::result::ok);
+  CHECK(graph.commit(negative) == ckit::result::stale); absent(graph, owner);
+  commit(graph, rule, owner);
+  CHECK(graph.fact(owner, language::command_key).value.words[14] == 47);
+  ckit::delta prepared_positive;
+  CHECK(graph.prepare(rule, owner, prepared_positive) == ckit::result::ok);
+  CHECK(graph.erase_fact(prior, language::command_key) == ckit::result::ok);
+  CHECK(graph.commit(prepared_positive) == ckit::result::stale); absent(graph, owner);
+  CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+  CHECK(graph.run(workers).status == ckit::result::ok);
+  const auto stable_version = graph.fact(stable, stable_key).version;
+  const auto stable_content = graph.inspect(stable).content_version, stable_calls = state.calls[stable.slot];
+  CHECK(stable_version && graph.fact(owner, language::command_key).present);
+  ckit::delta source_prepared;
+  CHECK(graph.prepare(rule, owner, source_prepared) == ckit::result::ok);
+  const auto spelling = graph.region_token(owner, 2).source;
+  CHECK(graph.replace(spelling.begin, spelling.end-spelling.begin, ckit::literal("two")) == ckit::result::ok);
+  CHECK(graph.commit(source_prepared) == ckit::result::stale);
+  const auto edited = find(graph, "builder"); publish_syntax(graph, edited, 36, 2);
+  CHECK(graph.run(workers).status == ckit::result::ok && graph.fact(edited, language::command_key).present);
+  CHECK(graph.contains(stable) && graph.inspect(stable).content_version == stable_content);
+  CHECK(graph.fact(stable, stable_key).version == stable_version && state.calls[stable.slot] == stable_calls);
+  const auto calls = graph.counters().rule_calls, command_version = graph.fact(edited, language::command_key).version;
+  CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+  CHECK(graph.run(workers).status == ckit::result::ok && graph.counters().rule_calls == calls);
+  CHECK(graph.fact(edited, language::command_key).version == command_version);
+}
+
+void no_fallthrough_and_atomicity() noexcept {
+  constexpr grammar::native_result modes[]{grammar::native_result::blocked, grammar::native_result::error};
+  constexpr uint64_t kinds[]{26,36};
+  for (auto mode : modes) {
+    for (uint64_t kind : kinds) {
+      fixture state{}; state.native_mode = mode; ckit::graph graph{options()};
+      const auto rule = install(graph, state, "use;"); const auto owner = find(graph, "use");
+      publish_syntax(graph, owner, kind, kind == 26 ? 3 : 2); commit(graph, rule, owner);
+      CHECK(state.native_calls[owner.slot] == 1 && state.selected_action[owner.slot] == (kind == 26 ? 0 : 10));
+      CHECK(state.outcomes[owner.slot] == (mode == grammar::native_result::blocked ? grammar::status::blocked : grammar::status::native_error));
+      CHECK(graph.inspect(owner).state == (mode == grammar::native_result::blocked ? ckit::availability::blocked : ckit::availability::error));
+      absent(graph, owner);
+    }
+  }
+  for (unsigned variant = 0; variant < 5; ++variant) {
+    fixture state{}; ckit::graph graph{options()}; const auto rule = install(graph, state, "use;");
+    const auto owner = find(graph, "use");
+    publish_syntax(graph, owner, variant == 0 ? 99 : 36, variant == 1 ? 3 : 2);
+    if (variant == 2) state.action_count = 10; // group2 preflight rejects absent action10
+    if (variant == 3) state.invalid_optional_owner = true;
+    if (variant == 4) state.prefill_outputs = ckit::delta::max_outputs;
+    commit(graph, rule, owner); absent(graph, owner);
+    const auto expected = variant < 2 ? grammar::status::no_match : variant < 4 ? grammar::status::invalid : grammar::status::exhausted;
+    CHECK(state.outcomes[owner.slot] == expected && state.native_calls[owner.slot] == (variant == 4 ? 1 : 0));
+    for (size_t i = 0; i < state.prefill_outputs; ++i) CHECK(graph.fact(owner, output_key + i).present);
+    CHECK(graph.counters().live_facts == 1 + state.prefill_outputs);
+  }
+}
+
+void exact_two_read_budget() noexcept {
+  constexpr size_t counts[]{22,23};
+  for (size_t extras : counts) {
+    fixture state{}; state.extra_reads = extras; ckit::graph graph{options()};
+    const auto rule = install(graph, state, "predecessor; builder;");
+    const auto prior = find(graph, "predecessor"), owner = find(graph, "builder");
+    publish_syntax(graph, owner, 36, 2); CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+    ckit::delta prepared;
+    CHECK(graph.prepare(rule, owner, prepared) == (extras == 22 ? ckit::result::ok : ckit::result::exhausted));
+    CHECK(state.outcomes[owner.slot] == grammar::status::matched && state.native_calls[owner.slot] == 1);
+    const auto result = graph.commit(prepared);
+    CHECK(result == (extras == 22 ? ckit::result::ok : ckit::result::exhausted));
+    CHECK(graph.fact(owner, language::command_key).present == (extras == 22));
+  }
+}
+} // namespace
+
+int main() {
+  all_authored_clauses();
+  CHECK(parallel_chain(1) == parallel_chain(4));
+  dependency_versions(1); dependency_versions(4);
+  no_fallthrough_and_atomicity(); exact_two_read_budget();
+  puts("resident semantic groups: actual helper selection/dependencies/atomicity/read-budget tests passed");
+}
