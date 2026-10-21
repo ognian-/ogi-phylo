@@ -27,6 +27,8 @@ Campaign68 below implements direct retained ingestion of existing compact anchor
 SPR/Fitch TREE outputs; final reviewed clean/drained closure counts ordinal6 ONCE at6/10.
 Campaign69 minimum-mutation sampling is COMPLETE below; original-packet audits,
 final-documentation review and scoped clean/drained closure PASS, counted ONCE at7/10.
+Campaign70 below is SELECTED/PLANNED as ordinal8; no source/tests are authorized
+until its independently reviewed concrete plan is committed by root. Still7/10.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -117,6 +119,119 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign70 — minimum source views into retained SPR
+
+SELECTED/PLANNED, ordinal8 under the SAME C31–40/larch63–72 goal, still7/10.
+Campaign69's DP is~0.31ms; its three owned samples copy12.4MB/retain23.9MB.
+Minimum views currently reject, so this is a real optimizer-input capability/
+ownership gap, not a wrapper around an already available script composition.
+Enable minimum source views and fuse selection→existing retained SPR→assigned
+publication, removing INITIAL owned sample graphs, not final Fitch/output work.
+The earlier~1.224s whole-tree Fitch batch is NOT eliminated by this change.
+Radius-best search remains the next strong UNSELECTED policy gap. Review/commit
+this plan BEFORE source/tests; no new named workspace plan/view or framework.
+
+- [ ] Extend the existing sampled_tree_view path with a bounded policy marker,
+      never a stored minimum-plan pointer/authority. Minimum sample_view uses
+      the SAME production selection kernel with prepared costs. verify_view
+      independently replays eligible min-cost choices/rejection RNG, checks
+      all selected IDs/remaps/BFS/clades/runtime leaves and exact record sum ==
+      root minimum, including UA. Cross-policy verification/materialization
+      rejects even when choices happen to coincide. Materialization emits
+      STORED choices/fresh genomes without redraw, then requires existing owned
+      verification before publication. Old uniform choices/metrics/view contracts
+      and owned-min APIs/schemas remain exact. No new source validation per job.
+- [ ] Replace ONLY required source-view/materialized-view sampling batch guards
+      with actual supported-mode/binding checks; unrelated export/random-SPR/
+      retained-prepare consumers may keep explicit unsupported guards unless
+      independently supported/tested in this scope. Retain source/controller-
+      ONLY plan-budget admission, output/private-budget separation, preflight
+      before job mutation, full join/drain and cancellation boundaries. The DP
+      remains immutable/read-only and counted ONCE. Do not add another scheduler,
+      plan owner, graph conversion, payload cache or destination genome handles.
+- [ ] Add `workspace::spr_min_trees(prefix,source,sample_seed,spr_seed,start,
+      count,trials,outputs[4],resident_minimum_spr_report&,error&) noexcept`.
+      Factor ONE small explicit mode helper from existing spr_trees; preserve
+      old random command/report/RNG/defaults. New input is one ordinary complete
+      DAG/tree kind, NEVER explicit anchored_fragment. Source obeys GLOBAL graph
+      caps; search-node/leaf caps apply to EACH SELECTED view, not total DAG
+      alternative nodes. Check every cheap count/name/slot/handle/kind/ID/global/
+      held-run/builder quota/prestop condition before allocation; count1..4,
+      trials1..8, PREFIX≤61, checked START+COUNT−1. No eligibility resampling.
+- [ ] Prepare ONE minimum plan/controller and ONE executor. Joined source-view
+      sampling runs on distinct private working budgets. Check selected search
+      caps, then initialize working_tree DIRECTLY from each view, SERIALLY as in
+      old resident SPR; no warmup moves or owned initial sample/projection.
+      Copy observations, retire views/plan/sampler, then reuse SAME executor for
+      existing direct-score retained trials and final compact/point Fitch owned
+      assignment/full verification. No direct working-state publication or stale
+      ancestral-genome acceptance: final assignment is REQUIRED. Publish ALL
+      final private outputs only after joins/final stop; otherwise destroy ALL.
+
+| Owner/borrow | Required lifetime |
+|---|---|
+| Frozen source DAG/budget | Through views, every working tree, final assignment and failure cleanup |
+| Local plan/sampler | Through joined selection/verification and all working initialization; then retire |
+| Views and pointer-bearing sample records | Through working initialization; copy reports before retirement, never read afterward |
+| Working trees/private budgets | Through retained search/final assignment; destroy before source/budget |
+| Controller/executor/journal | Through every typed join/drain; destroy executor/records before controller |
+| Published graphs/private budgets | Independently own all final bytes; survive every temporary/source drop |
+
+- [ ] Compose `resident_minimum_spr_report` from ONE old resident_spr_report,
+      actual minimum preparation, joined view sampling and per-view selection/
+      verification observations, two seeds and copied phase/budget facts. Old
+      common.seed means SPR seed; new sample_seed is explicit. Distinguish view
+      payload, DP payload, whole private/controller current/peaks and workspace
+      LIMITs; do not sum nested/runtime views or call pool threads active jobs.
+      Freeze exact new header/response keys early after gate, BEFORE tests/host
+      acquisition; old schemas unchanged. No borrowed pointer escapes reports.
+- [ ] Actual `spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS)`
+      is kind39/bit38/action13: one whole16-atom production, two names/five decimal
+      uint64 literals (seven captures≤8), separate kind/count2 semantic clause.
+      Private integer range array3→5 only; new layout names1..4/count5/values6..10/
+      environment14/namecount15, old wide-name layouts untouched. Operation
+      group8→9/bindings13→14, no shared cap/API growth or expression-list parser.
+      Preserve actual predecessor/check-only/pending/stale/NeedInput/replay/
+      once-only/output-failure behavior; old uniform/min-owned syntax unchanged.
+- [ ] Independent tests use Campaign69's greedy/tie/UA-record fixtures for views,
+      not as the ONLY SPR proof. A literal11N/12E genuine alternative DAG has
+      minimum-record8 but initial Fitch3/UA1; prescribed independent stream
+      replay includes a genuine accepted step to2/UA1, without hunting real data.
+      Compare owned-min→old SPR versus fused full trials/RNG/topology/final exact
+      assignment, not raw source-ID domains. Reject stale-genome output; pin
+      source/projection provenance, policy mismatch, materialization/no redraw,
+      plan/view early retirement, source-free final owners, quotas/partial
+      failures/cancellation/ABA/once-only and P1/P4. Apptest60 narrowly ports actual
+      test_minimum_sampling.cpp lines59–63 and rejected_batches variants2/3 from
+      unsupported assertions to supported cost-aware proof/cross-policy failures;
+      retain third-plan-owner/output-alias/one-byte-under and ALL prior owned
+      objective/RNG/quotas, uniform checks and unrelated consumer guards.
+- [ ] Root freezes proportional affected named tests and EXPLICIT qualifying
+      Debug/sanitizer configs before five-profile admission, max4 compiler jobs.
+      Record useful incremental compiler time/RSS/fanout separately. Freeze ONE
+      chain/P4 TWO-child pair on Campaign69's genuine canonical10k-derived DAG:
+      old `sample_min_many(best,joined,1979,12,3)` then
+      `spr(improved,2718,12,1,best_0,best_1,best_2)` versus
+      `spr_min_many(improved,joined,1979,2718,12,3,1)`. Keep joined DAG through
+      assignment in BOTH arms, no accepted-move hunt; bounds32768 nodes/16384
+      leaves, attempts1000, MAIN512/controller32/MERGE256/working128/output128MiB,
+      aggregate2048MiB and EXPLICIT --score-bytes134217728. Baseline SPR1824MiB
+      versus fused1440MiB workspace LIMIT includes the held DAG in both (unused
+      by baseline SPR, NOT native borrowed admission); three survivor validation
+      after input drops is1312MiB. Final owners alone survive/drop-validate.
+      Freeze exact report keys/actual phase charges with checker before FIRST,
+      not guessed current/scratch/pool concurrency. Logical DP/RNG/topology/score/
+      exact assigned science agree; physical genome sharing/cursor/branch work
+      may differ legitimately between copied samples and borrowed DAG. Use runtime
+      pool/candidate/validator roles correctly; no speed/biology/20B gate. Final
+      copies/Fitch work remain; compare compound workflows, not a pure DP win.
+- [ ] Ownership after gate: shared28 native view/batch support; native60 resident
+      header/workspace helper; c28 frontend; apptest60 native oracle/affected
+      tests; ctest29 resident oracle; evidence60 finite host; root CMake/native
+      admission. Independent review30 technical/original-packet/final-doc review
+      and scoped clean/drained closure precede ordinal8 counted ONCE at8/10.
+      Do not preselect ordinal9 or start source before root's explicit gate.
+
 ## Campaign69 — explicit minimum-mutation DAG sampling
 
 COMPLETE, ordinal7 counted ONCE at7/10 under the SAME C31–40/larch63–72 goal.
@@ -146,10 +261,10 @@ independent outputs attain it. P1→P4 minimum command129.525→54.674ms is one
 observation, not a ranking; FOUR pool threads for THREE jobs do not prove four
 active jobs. Exact failure chronology, scopes and original artifacts belong to
 [Campaign69 results](RESULTS.md#sixty-ninth-campaign-explicit-minimum-mutation-dag-sampling).
-Author-side and independent nonauthor original-packet audits PASS. Final-
-documentation review and clean/drained closure are PENDING;
-no ordinal7 count or ordinal8 selection yet. Systematic radius-best search is a
-source-backed recommendation only, not a selected/planned eighth campaign.
+Author-side and independent nonauthor original-packet/final-documentation reviews
+and scoped clean/drained closure PASS; ordinal7 counted ONCE at7/10. At that
+closure ordinal8 was not selected. The later Campaign70 section owns its actual
+selection; radius-best remains an unselected source-backed recommendation.
 
 - [x] Add concrete `minimum_mutation_plan`, owning ONE libogi uint64[N] cost
       buffer under an explicit memory_budget and borrowing an exactly validated,
