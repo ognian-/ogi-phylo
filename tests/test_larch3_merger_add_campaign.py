@@ -54,8 +54,8 @@ def packet(config=None,accepted=0):
     summary={key:0 for key in campaign.native.SUMMARY_FIELDS};summary.update(seed=2718,start=12,trials=1,count=1,published=1,reserved_bytes=928*campaign.MIB,runtime_workers_requested=1,runtime_workers_prepared=1,runtime_prepare_ns=100,prepare_ns=1000,search_ns=2000,publication_ns=3000,total_ns=10000)
     for key in ("queue_bytes","stack_bytes","frame_bytes","scope_bytes","control_bytes","planned_bytes","reserved_bytes","metadata_bytes"):summary["runtime_"+key]=1000
     for phase in ("search","publication"):
-        for key,value in dict(started=1,workers_requested=1,workers_used=1,submitted=1,succeeded=1,failed=0,cancelled=0,reserved_bytes=928*campaign.MIB).items():summary[phase+"_"+key]=value
-    summary.update(controller_limit_bytes=32*campaign.MIB,controller_current_bytes=0,controller_peak_bytes=1000000,controller_scratch_peak_bytes=1000000,controller_allocations=1,controller_tracked_copy_bytes=0)
+        for key,value in dict(started=1,workers_requested=1,workers_used=1,submitted=1,succeeded=1,failed=0,cancelled=0,reserved_bytes=10000+256*campaign.MIB+1000000).items():summary[phase+"_"+key]=value
+    summary.update(controller_limit_bytes=32*campaign.MIB,controller_current_bytes=0,controller_peak_bytes=1000000,controller_scratch_peak_bytes=1000000,controller_allocations=5,controller_tracked_copy_bytes=0)
     job={key:0 for key in campaign.native.JOB_FIELDS};trial={key:0 for key in campaign.native.TRIAL_FIELDS}
     # Independent local RNG arithmetic, not the checker's keyed/draw calls.
     mask=(1<<64)-1;state=(2718+0x9e3779b97f4a7c15*13)&mask;state=((state^(state>>30))*0xbf58476d1ce4e5b9)&mask;state=((state^(state>>27))*0x94d049bb133111eb)&mask;state^=state>>31;initial_state=state
@@ -110,6 +110,26 @@ def corrupt(config,tag,key,value,name=None):
 
 
 class WholeMergerCheckerTests(unittest.TestCase):
+    def test_native_SPR_reservation_exact_actual_source_and_controller_NOT_workspace(self):
+        raw=packet(dict(storage="chain",workers=1,arm="fresh"))
+        rows=[campaign.parse_response(l) for l in raw["stdout"].splitlines()]
+        def first(tag):return copy.deepcopy(next(row for kind,_,row in rows if kind==tag))
+        summary,job,trial=first("spr"),first("spr_job"),first("spr_trial")
+        source_current=7963675;controller_current=359829
+        summary.update(controller_peak_bytes=str(controller_current),controller_scratch_peak_bytes=str(controller_current),search_reserved_bytes="276758960",publication_reserved_bytes="276758960")
+        self.assertEqual(source_current+256*campaign.MIB+controller_current,276758960)
+        campaign.audit_spr(summary,job,trial,BINDING,source_current)
+        # Both phase scopes remain exact; neither omission nor using a whole
+        # held source/workspace LIMIT may masquerade as native admission.
+        for phase in ("search","publication"):
+            for wrong in (256*campaign.MIB+controller_current,source_current+256*campaign.MIB,
+                    128*campaign.MIB+256*campaign.MIB+controller_current,928*campaign.MIB,276758961):
+                changed=summary|{phase+"_reserved_bytes":str(wrong)}
+                with self.subTest(phase=phase,wrong=wrong),self.assertRaises(ValueError):campaign.audit_spr(changed,job,trial,BINDING,source_current)
+        with self.assertRaises(ValueError):campaign.audit_spr(summary,job,trial,BINDING,source_current+1)
+        with self.assertRaises(ValueError):campaign.audit_spr(summary|dict(controller_peak_bytes="359830"),job,trial,BINDING,source_current)
+        with self.assertRaises(ValueError):campaign.audit_spr(summary|dict(reserved_bytes=str(927*campaign.MIB)),job,trial,BINDING,source_current)
+
     def test_whole_input_binding_keeps_exact_common_identity_not_false_selections(self):
         path=Path("canonical.pb")
         common=dict(source=dict(path="canonical.pb",bytes=956827,sha256="canonical"),nodes=13299,edges=13298,leaves=9984,

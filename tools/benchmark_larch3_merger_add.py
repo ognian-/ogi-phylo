@@ -70,14 +70,21 @@ def stdin_source(path,arm):
     return "\n".join(lines+["validate(joined);","objects;","sample_batch(probe,joined,1979,12,1);","objects;","drop(joined);","validate(probe_0);","objects;","drop(probe_0);","objects;","quit;"])+"\n"
 
 
-def audit_spr(summary,job,trial,binding):
+def audit_spr(summary,job,trial,binding,parent_current_bytes):
     schema(summary,native.SUMMARY_FIELDS);schema(job,("id","source","handle")+native.JOB_FIELDS,("source","handle"));schema(trial,("id","trial")+native.TRIAL_FIELDS)
     if job["source"]!="1:1" or job["handle"]!="2:1":raise ValueError("whole SPR checked source/output identity differs")
     for key,value in dict(seed=2718,start=12,trials=1,count=1,published=1,reserved_bytes=928*MIB,cancelled=0,runtime_workers_requested=1,runtime_workers_prepared=1).items():required(summary,key,value)
     budget(summary,"controller",32*MIB,True)
+    # sampling_batch.cpp check_retained_spr_jobs/check_working_fitch_jobs
+    # count actual distinct source current + working/output LIMITs + controller
+    # current, NOT the enclosing workspace's held MAIN/source LIMITs. In THIS
+    # one-job lifecycle journal + executor owner + three runtime roots coexist
+    # through both phases; nothing else allocates from controller, so its peak
+    # is exactly the current at both admission checks.
+    native_reservation=parent_current_bytes+256*MIB+required(summary,"controller_peak_bytes")
     for phase in ("search","publication"):
         for key,value in dict(started=1,workers_requested=1,workers_used=1,submitted=1,succeeded=1,failed=0,cancelled=0).items():required(summary,phase+"_"+key,value)
-        if not 640*MIB<required(summary,phase+"_reserved_bytes")<=928*MIB:raise ValueError("whole SPR native quota omitted")
+        required(summary,phase+"_reserved_bytes",native_reservation)
     for key in ("aggregate_reserved_bytes","owned_live_bytes","owned_peak_upper_bound_bytes","allocations","tracked_copy_bytes","index_bytes"):required(summary,"runtime_"+key,0)
     for key in ("queue_bytes","stack_bytes","frame_bytes","scope_bytes","control_bytes","planned_bytes","reserved_bytes","metadata_bytes"):
         if not 0<required(summary,"runtime_"+key)<=required(summary,"controller_peak_bytes"):raise ValueError("SPR runtime root absent/outside controller")
@@ -189,7 +196,7 @@ def audit_stdout(packet,config,binding):
         last_status=row;current=required(row,"workspace_owned_bytes")
     def install(name,row,destination,kind):
         expected[name]=dict(handle=destination,kind=kind,nodes=row["output_nodes"],edges=row["output_edges"],mutations=row["output_mutations"],private_owned_bytes=row["output_current_bytes"],private_reserved_bytes=row["output_limit_bytes"]);live.append(name)
-    inventory();spr=take("spr","feedback");feedback=take("spr_job","feedback_0");trial=take("spr_trial","feedback_0");spr_science=audit_spr(spr,feedback,trial,binding)
+    inventory();spr=take("spr","feedback");feedback=take("spr_job","feedback_0");trial=take("spr_trial","feedback_0");spr_science=audit_spr(spr,feedback,trial,binding,required(parent,"output_current_bytes"))
     install("feedback_0",dict(output_nodes=feedback["assigned_nodes"],output_edges=feedback["assigned_edges"],output_mutations=feedback["assigned_mutations"],output_current_bytes=feedback["output_current_bytes"],output_limit_bytes=feedback["output_limit_bytes"]),"2:1","fitch_tree")
     inventory();drop("parent_0")
     def validate(name):return validator.validation(take,config,(name,),graphs[-1],expected,704)
