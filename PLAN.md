@@ -19,7 +19,8 @@ Campaign64's reviewed bounded request-final multi-DONOR DAG ingestion is
 COMPLETE below, counted ONCE as ordinal2,2/10; no next scope is selected.
 Campaign65's reviewed retained source-free merger lifecycle is COMPLETE below;
 ordinal3 is counted ONCE at3/10 after reviewed scoped clean/drained closure.
-No fourth scope is selected.
+Campaign66 below now selects OPTIONAL owner-local snapshot PLAN reuse after
+Campaign65's actual clean/drained closure; progress remains3/10 until verified.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -109,6 +110,119 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign66 — optional owner-local prepared snapshot plans
+
+SELECTED/PLANNED, ordinal4 under the SAME C31–40/larch63–72 goal, still3/10
+complete. Campaign65's actual retained snapshot total118.490491ms is61.36% of
+workflow193.102426ms, whereas new context preflight is1.673676ms. Address repeated
+snapshot preparation, not shared canonical mutation/context micro-tuning. The
+packet does NOT identify which snapshot subphase dominates; plan reuse can avoid
+only its actual preparation fraction, never promise elimination of all118ms or
+a timing win. Review/commit this bounded plan BEFORE source/tests; root owns
+max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
+
+- [ ] Add explicit `merge_dag::snapshot_prepared(graph&,const load_options&,
+      snapshot_plan_report&,error&) const noexcept`; retain the old uncached
+      snapshot API/behavior/counter meanings. Factor ONE concrete planning/
+      emission implementation, not a cloned snapshot kernel/generic cache layer.
+      Owner-local retained plan holds ONLY canonical order IDs, sorted active
+      source-edge/parent/child/clade IDs, mutation total/internal-node count and
+      exact canonical node/edge stamps. It retains NO destination graph/genome
+      handles, transfer map, output allocator pointers or borrowed input state.
+      Remap/rank/has-parent/count scratch need not persist; no per-edge offsets
+      are required for the existing serial mutation writer.
+- [ ] Allocate retained order/active buffers NONscratch DIRECTLY against the
+      existing MERGE budget, never move OUTPUT-allocator buffers into the owner.
+      Temporary build/rank/remap/has-parent scratch also charges MERGE and retires
+      BEFORE emission. Retained payload
+      is capacity(order)×8 +capacity(active)×sizeof(snapshot_edge), not total owner
+      charged bytes/metadata/peak; existing snapshot_plan_bytes remains its old
+      temporary-plan observation, not a new whole-memory ledger. Whole MERGE current/peak/allocation/copy metrics
+      remain authoritative and counted once; no child budget/ledger/new LIMIT.
+      Check usable/seeded/reconciled/fresh destination/options before cache access.
+      Stamp BOTH current canonical N and E: any growth invalidates, including
+      edge-only/legacy growth and changed UA suppression. Clear invalid old plan
+      before rebuild to avoid avoidable duplicate retained payload; actual earlier
+      stage/build scratch overlaps remain honestly charged. Build/rebuild failure
+      discards partial candidate and leaves usable native owner for safe retry/
+      uncached fallback, never uses stale geometry and never poisons merely for
+      optional plan/output allocation failure.
+- [ ] Count stamps suffice because canonical node genome/partition/sample keys
+      and edge endpoints are immutable/append-only under the fixed universe.
+      Occurrence/source-count-only stages can hit. Existing-edge minimum-weight
+      updates can hit too: emission ALWAYS reads current stored weights, including
+      first-equal signed-zero behavior; no cached weight payload. Rebuild source
+      ordering/clades/mutation counts only on a genuine miss. Every successful
+      call still creates a fresh independently owned graph, emits edge/mutation/
+      string/sample records, performs fresh destination genome transfer/import/
+      finalization, and resident full semantic validation. Existing bulk transfer
+      is destination-bound and must NEVER be cached or shared across outputs.
+- [ ] Define small copied `snapshot_plan_report` with flags attempted/hit/built/
+      invalidated/valid; source_nodes/source_edges/active_edges/mutations,
+      plan_bytes/prepare_ns/total_ns; current-call key_ns/order_ns/clade_ns/
+      edge_sort_ns/mutation_count_ns/emit_ns/mutation_write_ns/transfer_ns/
+      transfer_plan_ns/seed_check_ns/finalize_ns; actual clade_assignments/
+      sort_calls/mutation_count_edges/mutation_write_edges/transfer_calls/
+      transfer_roots; problem/offset. Plan_bytes is retained PAYLOAD capacity,
+      not historical MAX or exact whole-budget charge. Counters/durations are
+      ACTUAL current-call work, not duplicated cumulative owner observations.
+      prepare_ns nests common snapshot time; transfer_plan_ns nests transfer_ns
+      and seed_check_ns nests direct current-call finalize_ns. Main phases are
+      disjoint, nested views are not double-added. Hits have zero executed
+      planning/count work but fresh write/transfer/finalization work. Failed
+      attempts preserve partial work without labelling it a valid built plan.
+- [ ] Add checked `workspace::publish_merger_prepared(DEST,handle,result,
+      resident_merger_prepared_publish_report&,error&)`, composing ONE old
+      `.common` resident_merger_publish_report and ONE `.plan`. A small private
+      publish worker takes optional plan observations and selects prepared versus
+      old snapshot AFTER identical preflight/reconciliation; no duplicate lifecycle
+      logic. Preserve old publish API/exact74-key response and all other commands/
+      objects/status schemas. Builder/global/run/current/peak/retire accounting
+      already includes whole MERGE budget, so charge cache there without inventing
+      a new ownership scheme. WAITING is still successful once-executed/no graph,
+      result/name unchanged, with plan_attempted0; output-only failure may retain
+      a completed valid plan and usable READY builder. Cheap resident failures and
+      cancellation preserve existing accepted-prefix/nonpoison/atomic-publication
+      semantics, no forced mid-kernel behavior.
+- [ ] Describe `merger_publish_prepared(DEST,BUILDER)`, kind35/bit34/action9,
+      ONE whole6-atom syntax production and separate exact semantic kind/count
+      clause. Names1..4/env14/count15=2 fit existing facts/refiners/read caps.
+      This consumes the LAST current semantic clause (16/16) with NO shared cap
+      growth; do not pre-implement a future semantic-group split. Existing pending/
+      predecessor/NeedInput/check-only/stale/replay/once-only/sticky/output-failure
+      behavior stays. Factor old74-key formatter verbatim into typed helper;
+      DISTINCT prepared label appends31 plan_* keys for105 total, no schema drift
+      on old publish. WAITING uses same105-key response with result=none/plan0.
+- [ ] Independently test exact AB→C backfill/snapshot science and old output
+      immutability through initial build/hit/miss/rebuild. Include new-node growth,
+      edge-only growth/UA suppression, accepted legacy growth, occurrence-only
+      repeats, minimum-weight lowering/±0 ties with NO count growth, and duplicate
+      intents. Explicitly guard dirty/poison before cache; failed/partial plan
+      allocation leaves owner usable, no stale use, safe retry/uncached fallback;
+      output failure after completed plan can keep it. Cover actual MERGE payload/
+      current/retire cleanup, output caps/target genome policies, source drops,
+      stable maps/backings/collisions, fresh transfer/full validation for EVERY
+      output, held runs/namespace/ABA/cancellation and actual new/old CLI grammar/
+      replay schemas. No manufactured overflow, private pointer editing, required
+      biological improvement or timing threshold.
+- [ ] Root admits affected five-profile checks/useful compile time/RSS/fanout,
+      then ONE frozen TWO-child chain/P1 pair: same retained builder THREE
+      stage/publish cycles, differing ONLY uncached versus explicit prepared
+      publication spelling. BOTH BASE1/full DONOR validations3/snapshots3/fresh
+      output validations and strong source-drop-before-last-publish controls.
+      Unchanged canonical real10k should build1/hit2; measure actual preparation/
+      emit/write/transfer/finalization and budget/copy lifetimes, not subtract
+      historical maxima. Cached path first clade/count/sort work then hits0;
+      fresh mutation-write edges13298 and shared transfer roots13299 EACH call.
+      Freeze exact scripts/limits/105-key checker/TSV before drained acquisition,
+      preserve correct+0 metadata/original epochs. Tiny changed DAG/weight tests
+      own cache science; large TREE is a consistency/cost/lifetime control. No
+      automatic matrix, timing win, statistical/allocator/parallel/general-DAG/
+      biology claim, history redraw/exports or20B run.
+- [ ] Independent actual-packet/final-documentation review and scoped clean/
+      drained closure before counting ordinal4 ONCE at4/10. Choose ordinal5 only
+      from actual findings under the SAME goal; no later scope preselection.
 
 ## Campaign65 — retained root intents and historical-context backfill
 
