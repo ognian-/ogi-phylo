@@ -73,6 +73,101 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign60 — resident checked fragment-context composition
+
+Ordinal3/5 follows the clean completed larch59/shared-C27 campaign. Advance
+MERGING by exposing the new local fragment-context kernel through the resident
+workspace and a genuinely grammar-described command. The bounded operation is
+BASE plus ONE proper-subset fragment, not a whole-variant substitution, retained
+merger, optimizer policy or claim of complete larch2 fragment parity. Shared/C28
+advance their next independently reviewed grammar frontier in parallel. Commit
+this reviewed scope BEFORE source/test changes; root owns native admission.
+
+- [ ] Add `workspace::merge_fragment(const char* destination, object_handle base,
+      object_handle fragment, object_handle& result, resident_merge_report&,
+      error&) noexcept` in one small bridge TU. Seed ONE temporary merge owner
+      with ordinary `add(BASE)`, then call `add_fragment_contexts(FRAGMENT)`,
+      snapshot ONCE, fully validate ONCE and publish ONE independently owned
+      `merged_result`. BASE accepts ordinary complete graph kinds, never an
+      anchored fragment; FRAGMENT must retain explicit `anchored_fragment` kind.
+      Keep the native context kernel and every old merge API unchanged. Its
+      exact existing boundary/identity/genome/reference/proper-subset/branching/
+      call-entry-context contracts remain authoritative, including attachment
+      to ALL matching existing parent contexts regardless of parent genome.
+- [ ] Reuse `resident_merge_report` without inventing complete-input history:
+      `count=2` and `added` count the actual successful ordered ingestions;
+      `inputs[0]` is BASE and `inputs[1]` is FRAGMENT, each with attempted,
+      success, native problem/offset and duration. A successful operation has
+      native `graphs_added=1`, `fragment_successes=1`, one snapshot and separate
+      local/context counters. Do not fake complete/anchored fragment counts,
+      UA/outside occurrence increments, novelty or a unique represented-tree
+      count. Preserve native attempted-prefix observations on failure, copied
+      before destroying the poisoned temporary owner. Requested workers are
+      recorded, but native merger/snapshot/validation remain SERIAL1.
+- [ ] Copy/validate destination and resolve ALL cheap slot/name/handle/kind/
+      finalized/global-cap/worker/private-limit checks before allocation. BASE
+      must have an ordinary reference UA; exact scientific fragment compatibility
+      stays in the native second ingestion, so an incompatible fragment reports
+      the real successful BASE prefix. Admit MAIN once, every retained graph
+      LIMIT, ALL held-run reservation and ONE merger plus ONE output LIMIT with
+      checked addition. No controller/atlas exists, so do not require, allocate
+      or reserve a phantom controller LIMIT or intermediate output. Input and
+      output use workspace GLOBAL graph caps, not local SPR search caps.
+- [ ] Check stop before acquisition and at initialization, ingestion, snapshot,
+      validation and publication boundaries; no mid-kernel interruption claim.
+      Any failure publishes nothing and preserves caller result, destination
+      availability, graph science, private source budgets and retained-run
+      state/views. Destroy partial output before observing its released charge;
+      retire the temporary merger on every path. MAIN descriptor allocation/
+      peak history may legitimately increase after admission. Success owns all
+      projected data, survives BOTH input drops, supports save/reload and obeys
+      existing slot-generation ABA rules; no borrowed fragment/boundary pointers
+      escape. By-value handles allow natural result-variable reuse; caller
+      report/name/result storage is otherwise distinct.
+- [ ] Add literal-name command `merge_fragment(DEST,BASE,FRAGMENT)` with appended
+      kind26/bit25, preserving all old numbers and response schemas. Describe the
+      WHOLE punctuation/identifier production in the private ckit syntax table,
+      capture three meaningful-token spans and map back to raw/source positions;
+      route it before the old bootstrap signature parser, not through a new
+      handwritten verb/signature branch. A SEPARATE semantic description captures
+      own syntax and an optional ACTUAL immediate source-predecessor command
+      fact, selects kind26 and invokes a narrow name/environment staging handler
+      with NO delta. Keep names in words1..6, environment14, count3 in word15,
+      two refiners/two16-word facts and existing caps. Preserve pending/NeedInput,
+      errors, source spans, earlier-constant environment, no-work `--check`,
+      replay/once-only/sticky/output-failure behavior. Dispatch exactly one
+      resident bridge and expose its report plus honest fragment work without
+      altering old command keys or duplicating giant composed reports. CLI/help
+      describes the bounded serial context-enrichment contract honestly.
+- [ ] Independent native tests use a literal larger BASE with TWO matching
+      child-clade contexts and DIFFERENT parent genomes; the fragment boundary
+      matches only one, but independently computed endpoint mutations must prove
+      BOTH attachments. Cover exact scientific roles/partitions/arcs/leaf genomes
+      and resident aggregate local-work counters separately; reuse Campaign59's
+      native per-role occurrence proof, since snapshots do not export that
+      history. Cover repeated/preexisting roots,
+      chain/CDRA, source-free result, drops/save/reload/slot reuse and preserved
+      source/run views. Exercise wrong/foreign/stale handles and kinds, bad or
+      occupied names/full slots, native late reference/identity/genome/unmatched
+      rejection, global caps, precise aggregate admission/overflow including
+      held runs, real merger/output exhaustion and prestop/supported synchronous
+      cancellation boundaries, without claiming forced mid-kernel timing.
+      Validate report prefixes, released current charges and unchanged results
+      on failure. Independent actual CLI/grammar tests cover the exact described
+      spelling, comments/newlines, malformed/incomplete/extra/wrong-type inputs,
+      predecessor blocking/reuse/invalidation and once-only/output-error paths.
+- [ ] Root admits focused affected Release/Debug/ASan/UBSan/TSan checks, source
+      review and a finite frozen scientific/effect evaluation. Before selecting
+      a real10k command recipe, READ-ONLY establish actual fixture/fragment
+      compatibility; do not silently redraw until accepted, require an SPR win
+      or add an automatic20B run. Independent tiny literal science is the primary
+      stronger oracle. Record actual native local/context work, one-snapshot
+      geometry, allocations/copies, input-drop ownership and practical affected
+      build cost/fanout without a timing/biology or peak-tuning gate. Preserve
+      original failures and scopes, review actual evidence, then select the next
+      frontier from findings. Close clean/drained as ordinal3 ONCE, at3/5 under
+      the SAME goal, and continue to ordinal4; no sixth campaign is authorized.
+
 ## Completed Campaign59 — proper-subset fragment context enrichment
 
 Ordinal2/5 follows the clean completed larch58/shared-C26 campaign. Advance
