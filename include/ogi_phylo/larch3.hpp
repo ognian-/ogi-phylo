@@ -278,6 +278,13 @@ struct resident_merger_stage_report {
   bool cancelled{};
   uint64_t total_ns{};
 };
+struct resident_merger_fragment_report {
+  object_handle source{};
+  merger_stats status{};
+  retained_fragment_stage_report stage{};
+  bool cancelled{};
+  uint64_t total_ns{};
+};
 struct resident_merger_add_report {
   resident_merge_input_report input{};
   merger_stats status{};
@@ -721,6 +728,11 @@ class workspace {
   bool inspect_merger(merger_handle, merger_stats&, error&) const noexcept;
   bool stage_merger(merger_handle, object_handle donor, uint64_t source_edge,
                     resident_merger_stage_report&, error&) noexcept;
+  // Stage an explicitly tagged compact anchored TREE, including an empty fixed
+  // UA boundary. Native validation imports that boundary for local projection,
+  // not context filtering. No source pointer, output or extra LIMIT is retained.
+  bool stage_merger_fragment(merger_handle, object_handle source,
+                             resident_merger_fragment_report&, error&) noexcept;
   // Add ONE complete ordinary projection, not a selected fragment or imported
   // occurrence ancestry. Native mutation-authoritative source-cache policy is
   // preserved; no source pointer, output, extra LIMIT or root intent is retained.

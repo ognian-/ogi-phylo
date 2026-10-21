@@ -196,6 +196,48 @@ bool workspace::stage_merger(merger_handle handle, object_handle donor_handle, u
   return succeeded;
 }
 
+bool workspace::stage_merger_fragment(merger_handle handle, object_handle source_handle,
+                                      resident_merger_fragment_report& report, error& err) noexcept {
+  report = {}; report.source = source_handle;
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle, err)) return false;
+  auto& owner = *merger_;
+  const bool succeeded = [&]() noexcept {
+    if (!owner.native.usable()) return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before further work");
+    const auto* source = graph_view(source_handle, err); if (!source) return false;
+    if (objects_[source_handle.slot].kind != object_kind::anchored_fragment)
+      return fail(err, errc::invalid_graph, 0, "merger fragment stage requires an explicitly tagged anchored fragment");
+    if (!source->finalized || !source->memory || source->root != 0 || source->nodes.size() < 2 ||
+        source->edges.size() != source->nodes.size() - 1)
+      return fail(err, errc::invalid_graph, 0, "merger fragment stage requires a compact finalized TREE with UA node0");
+    if (source->nodes.size() > options_.max_nodes || source->edges.size() > options_.max_edges)
+      return fail(err, errc::resource_limit, 0, "retained-merger fragment exceeds workspace graph bounds");
+    // An empty actual boundary remains an anchored fragment. Do not apply the
+    // ordinary-input UA probe or change its stored boundary before validation.
+    workspace_snapshot snapshot{};
+    if (!list_objects(snapshot, err)) return false;
+    if (snapshot.reserved_bytes > options_.aggregate_bytes)
+      return fail(err, errc::resource_limit, 0, "retained-merger held limits exceed aggregate capacity");
+    auto cancelled = [&]() noexcept {
+      if (!options_.cancellation.stop_requested()) return false;
+      report.cancelled = true;
+      fail(err, errc::unsupported, 0, "retained merger fragment stage cancelled at a synchronous boundary; accepted staged prefix is retained");
+      return true;
+    };
+    if (cancelled()) return false;
+    if (!owner.native.stage_fragment_contexts(*source, report.stage, err)) {
+      if (!owner.native.usable()) {
+        owner.phase = merger_phase::failed; owner.problem = err.code; owner.problem_offset = err.offset;
+      }
+      return false;
+    }
+    owner.phase = merger_phase::staged;
+    return !cancelled();
+  }();
+  error observation{}; inspect_merger(handle, report.status, observation);
+  return succeeded;
+}
+
 bool workspace::add_merger(merger_handle handle, object_handle source_handle,
                            resident_merger_add_report& report, error& err) noexcept {
   report = {}; report.input.source = source_handle;
