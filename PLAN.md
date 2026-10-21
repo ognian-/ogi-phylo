@@ -30,7 +30,8 @@ final-documentation review and scoped clean/drained closure PASS, counted ONCE a
 Campaign70 below is COMPLETE as ordinal8 with original-packet/final-documentation
 reviews/scoped clean-drained closure PASS; counted ONCE at8/10.
 Campaign71 below is COMPLETE as ordinal9, counted ONCE at9/10 after final
-reviews/scoped clean-drained closure PASS. Campaign72 remains unselected.
+reviews/scoped clean-drained closure PASS. Campaign72 is now selected/planned
+below as the FINAL ordinal10; progress remains9/10 until its actual closure.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -120,6 +121,137 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign72 — bounded repeated complete radius-best descent
+
+PLANNED, ordinal10 UNCOUNTED under the SAME ten-campaign goal;9/10 complete.
+Campaign71 supplies one complete deterministic neighborhood step, not repeated
+best-improvement descent. Reuse that concrete kernel on one private working
+owner, with minimum selection/initialization ONCE and final assignment ONCE.
+This is a bounded optimizer-policy continuation, not a generic policy framework,
+novel algorithm, convergence guarantee for a truncated neighborhood, or release
+gate. No eleventh campaign is authorized by this goal.
+
+- [ ] Add small compiled `radius_spr_descent.hpp`/`.cpp` with
+      `radius_spr_descent_job`, copied `radius_spr_descent_report` and
+      `run_radius_spr_descent(job,stop)`. Each job borrows one exclusive usable
+      nonpending working tree/frozen source and a DISTINCT private score budget.
+      Options are positive RADIUS, per-epoch PAIR_CAP and MAX_EPOCHS. Caller-owned
+      storage supplies ONE reused PAIR_CAP candidate journal and MAX_EPOCHS
+      `radius_spr_report` records, not a candidate journal per epoch. Check all
+      options, arithmetic, capacities/alignment/address spans and ALL cross-job
+      owner/budget/source/record aliases BEFORE resetting journal storage or
+      entering mutation/scoring. Rejected batch preflight leaves its records,
+      spans and owners unchanged; do not interpret a suspect owner pointer first.
+- [ ] Reuse `run_radius_spr` serially within each trajectory. Every epoch binds
+      a FRESH cursor to its CURRENT active baseline/tree root/original slot bound;
+      prior committed grafts become eligible, prior rollback tombstones do not.
+      Preserve complete radius traversal, invalid-pair counting, strict-score/
+      lex(src,dst) winner and exact score/rollback/replay semantics from71.
+      Successful complete NO-improvement is the ONLY convergence result.
+      Consuming MAX_EPOCHS immediately after a winner is successful BOUNDED
+      PROGRESS with `epoch_limit_reached=true`, `converged=false`, not failure or
+      a false local optimum. No extra replay score query or graph snapshot.
+- [ ] Copy each actual attempted epoch report before reusing the candidate
+      journal; expose separate attempted/completed/committed epoch counts,
+      aggregate pair/query/phase work, initial/active score and UA, convergence,
+      limit/cancel/failure state and the actual last complete/partial epoch.
+      Add the small explicit `radius_spr_report::baseline_scored` fact, set only
+      after a successful baseline query; do NOT infer score validity from zero,
+      timers or query_count. Carry a previously KNOWN trajectory endpoint across
+      a later failed preflight/baseline query; before any successful baseline,
+      explicitly report score unknown. Zero is a valid score. Existing one-step
+      API behavior/metrics and wire schemas remain unchanged by this additive
+      observation. No dynamic report pointers escape the resident call.
+- [ ] A later cap/error/stop preserves the CURRENT epoch baseline and all PRIOR
+      PRIVATE committed epochs, not an imaginary whole-descent rollback. No
+      prefix winner commits within an incomplete epoch. Check cancellation at
+      supported synchronous fences, with no forced mid-kernel hook. A terminal
+      successful commit has no later fallible native finalization. Raw per-epoch
+      prefixes and active/slot histories remain truthful on every failure.
+      Fresh calls may use a valid retained owner again; resident failure still
+      discards ALL staged outputs, including successful sibling trajectories.
+- [ ] Add ONE typed `sampling_executor::run_radius_spr_descent` dispatch using
+      the existing joined pool for DISTINCT trajectories; each trajectory stays
+      serial. Preflight checked `MAX_EPOCHS*(PAIR_CAP+1)` additional node slots
+      and four times that edge history, added to ACTUAL historical slot counts
+      with signed-index/SIZE_MAX checks; live graph caps remain LIVE-node caps.
+      Budget count*PAIR_CAP candidates AND count*MAX_EPOCHS reports under the
+      existing controller before workers, not hidden stacks/unaccounted owners.
+      Working stable indexes/history use each work LIMIT; direct scoring reuses
+      its distinct output LIMIT. Count whole owner histories ONCE, not again by
+      summing nested query deltas or cumulative per-epoch working metrics.
+- [ ] Add `workspace::spr_min_descent_trees(prefix,source,sample_seed,start,count,
+      radius,pair_cap,max_epochs,outputs[4],report,error&) noexcept`. Extend the
+      ONE existing explicit minimum-view/search/final-assignment transaction,
+      with a concrete descent leaf and distinct aggregate-plus-last report;
+      do not duplicate the pipeline, fabricate random fields, or reinterpret
+      one-step reports as cumulative descent. Reuse the source/global versus
+      selected/search bounds, ALL cheap handle/kind/name/count/ID/slot/stop and
+      held-owner quota checks. One minimum plan/view selection, serial working
+      initialization and executor; retire views/plan before search, keep source
+      through ALL working/final assignment borrowers. One required fresh compact
+      Fitch assignment/full owned verification per output must equal the known
+      final score/UA. Source-free ALL/NONE publication and old APIs stay exact.
+      Controller/source CURRENT observations include actual co-live wrappers;
+      epoch/candidate storage is counted once, not confused with workspace LIMIT.
+- [ ] Describe actual `spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,
+      RADIUS,PAIR_CAP,MAX_EPOCHS)` via ONE18-atom whole syntax production and a
+      separate exact semantic clause: kind41/bit40/action15/bindings15→16.
+      Two names + six uint64 literals use EXACTLY8 existing capture slots;
+      private numeric array5→6, fact values6..11/count5/env14/name-count15.
+      No shared cap/fact/read growth or handwritten signature branch; preserve
+      ALL older five-number/wide-five-name layouts and schemas. Check positive
+      bounds, COUNT1..4/PREFIX≤61/contiguous IDs and complete journal/history
+      arithmetic before dispatch. Add/test initial bit40 BEFORE first build.
+      Narrowly port ACTUAL semantic fixture15→16 bindings/leaf bound and
+      kind41/count2/action15 dependency/P1P4 coverage plus short15 negative,
+      preserving ALL old controls/short10/11/12/13/14. Resident/CLI copy aggregate
+      and last-epoch observations only, no variable epoch/candidate rows/owners.
+- [ ] Independent literal two-site/five-leaf TREE:10N/9E/5 stored records,
+      topology0:[1],1:[2,3],3:[4,5],4:[6,7],6:[8,9]; leaves2=AA,5=CC,7=AA,
+      8=AC,9=CC, all internal/UA cachedAA. Exact fixed-UA Fitch4→3→2→terminal,
+      all UA0: totals independently confirmed by four-state internal assignment,
+      UA separately by the existing deterministic subtree-optimum-mask policy
+      (not least-UA among globally tied assignments).
+      R2 each epoch emits20 pairs/12 valid/8 invalid and13 queries. Winners
+      epoch0(5,6,lca3,index7), epoch1(5,9,lca22,index6); epoch2 has no winner.
+      Slots10/9→23/61→36/113→48/161,39 queries/36 rollbacks/2 commits.
+      MAX_EPOCHS1/2 are successful unconverged endpoints3/2;3 converges at2.
+      Frozen-graft compact remains5 records while REQUIRED assigned output has2.
+      Test fresh baselines, exact/incomplete caps, later genuinely induced
+      failure after a prior winner, real byte/
+      score failures, stop, source/old-output immutability, stable IDs/addresses,
+      overflow/alias rejection, mixed parallel success/failure and source-drop
+      owned outputs across chain/CDRA/P1P4. Native full epoch records and an
+      independent sequential literal model own trajectory proof, not production
+      enumeration as its own oracle. Test checked resource-option overflow,
+      never fabricate graph counters to force an unreachable score overflow.
+- [ ] Root freezes proportional named scopes BEFORE verification: broad affected
+      Release (prior43+new native/resident/CLI) and focused relevant old random/
+      minimum/best, new descent, runtime and grammar checks in explicit Debug,
+      ASan, fail-fast UBSan and TSan configs, max4 GLOBAL compiler jobs. Record
+      incremental compiler RSS/time/fanout and preserve first failures. ONE
+      frozen functional P1/P4 pair uses independently checked genuine DAG
+      11N/12E/11M: add GG node10 under4 in node6's clade, sharing leaves8/9;
+      three added edges carry2+2+2 records. Exactly two embedded trees have
+      stored costs5 versus8, uniquely selecting dense0..9 above. Prescribed
+      sample_seed1979/IDs12..14/COUNT3/RADIUS2/PAIR_CAP20/MAX_EPOCHS3, complete
+      neighborhoods and source-drop validation; no redraw/accepted-move hunt,
+      scaling/biology/timing win, truncated10k best claim, warmup or20B gate.
+      Freeze actual argv/limits/schemas/identities before FIRST acquisition;
+      source CURRENT/native admission differs from workspace LIMIT and RSS.
+- [ ] Independent source/technical/original-packet/final-documentation review,
+      coherent scoped commits, all owners/jobs drained and clean handoffs. Count
+      ordinal10 ONCE only after actual success, then complete the SAME goal at
+      10/10; no eleventh plan or implementation. Recommend further parity work
+      without treating this bounded descent as the full larch2 optimizer.
+
+Root assigns disjoint native, resident, frontend, independent tests and host
+authors after reviewed PLAN commit; root alone owns CMake/native admission.
+Native scope includes the small baseline-scored seam and typed dispatch;
+resident scope stays its header/shared workspace transaction. No source/tests
+or measurements are authorized by this document before root's source gate.
 
 ## Campaign71 — bounded complete radius-best SPR
 
