@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored_retained_session.hpp>
 #include "larch3_workspace_detail.hpp"
 
@@ -528,6 +529,20 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
 bool workspace::spr_trees(const char* prefix, const object_handle* requested, size_t count,
                          uint64_t seed, uint64_t start, uint64_t trials,
                          object_handle (&outputs)[4], resident_spr_report& report, error& err) noexcept {
+  return spr_trees_impl(prefix, requested, count, seed, start, trials, outputs, report, nullptr, err);
+}
+bool workspace::spr_min_trees(const char* prefix, object_handle source, uint64_t sample_seed,
+                             uint64_t spr_seed, uint64_t start, size_t count, uint64_t trials,
+                             object_handle (&outputs)[4], resident_minimum_spr_report& report,
+                             error& err) noexcept {
+  report = {}; report.sample_seed = sample_seed;
+  const object_handle sources[4]{source, source, source, source};
+  return spr_trees_impl(prefix, sources, count, spr_seed, start, trials, outputs, report.common, &report, err);
+}
+bool workspace::spr_trees_impl(const char* prefix, const object_handle* requested, size_t count,
+                              uint64_t seed, uint64_t start, uint64_t trials,
+                              object_handle (&outputs)[4], resident_spr_report& report,
+                              resident_minimum_spr_report* minimum, error& err) noexcept {
   report = {};
   resident_sample_timer elapsed{report.total_ns};
   report.seed = seed; report.start = start; report.trials = trials; report.count = count;
@@ -570,7 +585,9 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
       return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for SPR batch");
     sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
     const auto kind = objects_[handles[i].slot].kind;
-    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment)
+    if (minimum && kind == object_kind::anchored_fragment)
+      return fail(err, errc::unsupported, i, "minimum SPR requires an ordinary complete source, not an anchored fragment");
+    if (!minimum && kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment)
       return fail(err, errc::invalid_graph, i, "SPR requires independently owned sampled/Fitch trees or anchored fragments; sample a DAG first");
     // Each trajectory preserves its source's category, even in mixed/repeated
     // batches or when a fragment's actual fixed UA is the reference genome.
@@ -578,16 +595,18 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
     const auto& source = *sources[i];
     if (!source.finalized || source.root >= source.nodes.size() ||
         source.nodes.size() > options_.max_nodes || source.edges.size() > options_.max_edges ||
-        source.nodes.size() > options_.max_search_nodes)
+        (!minimum && source.nodes.size() > options_.max_search_nodes))
       return fail(err, errc::resource_limit, i, "SPR whole input exceeds workspace graph/search bounds");
-    uint64_t leaves{};
-    for (uint64_t j = 0; j < source.nodes.size(); ++j)
-      if (source.nodes[j].kind == node_kind::leaf && ++leaves > options_.max_search_leaves)
-        return fail(err, errc::resource_limit, i, "SPR whole input exceeds search leaf bound");
-    uint64_t planned_slots{};
-    if (!checked_add(source.nodes.size(), trials, planned_slots) || planned_slots > uint64_t(__INT64_MAX__) ||
-        planned_slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)))
-      return fail(err, errc::overflow, i, "SPR all-trial stable index plan overflows");
+    if (!minimum) {
+      uint64_t leaves{};
+      for (uint64_t j = 0; j < source.nodes.size(); ++j)
+        if (source.nodes[j].kind == node_kind::leaf && ++leaves > options_.max_search_leaves)
+          return fail(err, errc::resource_limit, i, "SPR whole input exceeds search leaf bound");
+      uint64_t planned_slots{};
+      if (!checked_add(source.nodes.size(), trials, planned_slots) || planned_slots > uint64_t(__INT64_MAX__) ||
+          planned_slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)))
+        return fail(err, errc::overflow, i, "SPR all-trial stable index plan overflows");
+    }
   }
   workspace_snapshot snapshot{}; if (!list_objects(snapshot, err)) return false;
   uint64_t per_job{}, private_limits{}, reservation{};
@@ -624,9 +643,10 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
     // worker-stack journals. They survive BOTH joined phases and report copies.
     buffer<retained_spr_trial> journal{controller, true};
     succeeded = [&]() noexcept {
-      const auto prepare_start = clock_ns();
-      const bool prepared = [&]() noexcept {
-        if (!journal.resize(count * size_t(trials), err)) return false;
+      sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
+        .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+      sampling_executor executor{};
+      const auto initialize_working = [&](const sampled_tree_view* views) noexcept {
         for (size_t i = 0; i < count; ++i) {
           if (cancelled()) return false;
           const auto job_started = clock_ns();
@@ -639,7 +659,9 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
             load_options options{.memory=&working_memory[i], .storage=options_.storage, .workers=1,
               .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
               .root_boundary={&sources[i]->genome_storage, sources[i]->nodes[sources[i]->root].genome}};
-            if (!working[i]->initialize(*sources[i], options, err, {trials})) return false;
+            const bool ready = views ? working[i]->initialize(views[i], options, err, {trials})
+                                     : working[i]->initialize(*sources[i], options, err, {trials});
+            if (!ready) return false;
             report.jobs[i].initialized = true;
             search_jobs[i].id = start + i; search_jobs[i].working = working[i];
             search_jobs[i].memory = output_memory[i];
@@ -663,16 +685,82 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
           }
         }
         return true;
+      };
+      const auto prepare_start = clock_ns();
+      const bool prepared = [&]() noexcept {
+        if (!journal.resize(count * size_t(trials), err)) return false;
+        if (!minimum) return initialize_working(nullptr);
+
+        // These are LOCAL borrowed selections, never workspace graph owners.
+        // The sampler dies before its plan; views/records die before search.
+        // Each working initializer copies its topology and keeps only source.
+        minimum_mutation_plan plan{};
+        tree_sampler sampler{};
+        sampled_tree_view views[4]{};
+        sampling_job samples[4]{};
+        const auto& source = *sources[0];
+        load_options prepare_options{.memory=&controller, .storage=options_.storage, .workers=1,
+          .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
+          .root_boundary={&source.genome_storage, source.nodes[source.root].genome}};
+        const auto source_started = clock_ns();
+        const bool source_ready = plan.initialize(source, prepare_options, minimum->preparation,
+          err, options_.cancellation) && sampler.initialize(plan, err);
+        minimum->source_prepare_ns = clock_ns() - source_started;
+        report.cancelled = minimum->preparation.cancelled;
+        if (!source_ready || cancelled()) return false;
+        const bool runtime_ready = executor.initialize(count, batch_options, err);
+        report.runtime = executor.metrics();
+        if (!runtime_ready || cancelled()) return false;
+        for (size_t i = 0; i < count; ++i) {
+          samples[i].id = start + i; samples[i].view = views + i;
+          samples[i].mode = sampling_output_mode::source_view;
+          samples[i].options = prepare_options; samples[i].options.memory = &working_memory[i];
+        }
+        minimum->native_source_current_bytes = source.memory->current();
+        minimum->native_controller_current_bytes = controller.current();
+        const auto sampling_started = clock_ns();
+        const bool selected = executor.run(sampler, minimum->sample_seed, samples, count, minimum->sampling, err);
+        minimum->sampling_ns = clock_ns() - sampling_started;
+        for (size_t i = 0; i < count; ++i) {
+          auto& observed = minimum->views[i]; const auto& sample = samples[i];
+          observed.status = sample.status; observed.problem = sample.problem.code;
+          observed.problem_offset = sample.problem.offset; observed.selection = sample.sampling;
+          observed.validation = sample.validation; observed.retained_bytes = working_memory[i].current();
+        }
+        report.cancelled = report.cancelled || minimum->sampling.cancelled != 0;
+        if (!selected || cancelled()) return false;
+        // ALL selections must pass search caps before ANY working owner starts.
+        // Alternatives can make source N larger than every selected tree.
+        for (size_t i = 0; i < count; ++i) {
+          auto failed_selection = [&](errc code, const char* message) noexcept {
+            fail(err, code, i, message);
+            auto& observed = report.jobs[i]; observed.status = sampling_job_status::failed;
+            observed.problem = err.code; observed.problem_offset = err.offset; return false;
+          };
+          if (views[i].node_count() > options_.max_search_nodes)
+            return failed_selection(errc::resource_limit, "minimum SPR selected tree exceeds search node bound");
+          uint64_t leaves{};
+          for (uint64_t j = 0; j < views[i].node_count(); ++j)
+            if (views[i].node_payload(j).kind == node_kind::leaf && ++leaves > options_.max_search_leaves)
+              return failed_selection(errc::resource_limit, "minimum SPR selected tree exceeds search leaf bound");
+          uint64_t planned_slots{};
+          if (!checked_add(views[i].node_count(), trials, planned_slots) ||
+              planned_slots > uint64_t(__INT64_MAX__) || planned_slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)))
+            return failed_selection(errc::overflow, "minimum SPR all-trial stable index plan overflows");
+        }
+        return initialize_working(views);
       }();
       report.prepare_ns = clock_ns() - prepare_start;
       if (!prepared || cancelled()) return false;
 
-      sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
-        .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
-      sampling_executor executor{};
-      const bool ready = executor.initialize(count, batch_options, err);
-      report.runtime = executor.metrics();
-      if (!ready || cancelled()) return false;
+      if (!minimum) {
+        const bool ready = executor.initialize(count, batch_options, err);
+        report.runtime = executor.metrics();
+        if (!ready || cancelled()) return false;
+      } else {
+        minimum->search_source_current_bytes = sources[0]->memory->current();
+        minimum->search_controller_current_bytes = controller.current();
+      }
       const bool searched = executor.run_retained_spr(search_jobs, count, report.search, err);
       for (size_t i = 0; i < count; ++i) {
         const auto& job = search_jobs[i]; auto& observed = report.jobs[i];
@@ -712,6 +800,10 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
         job.projection = projections[i]; job.output = values[i];
       }
       if (cancelled()) return false;
+      if (minimum) {
+        minimum->publication_source_current_bytes = sources[0]->memory->current();
+        minimum->publication_controller_current_bytes = controller.current();
+      }
       const bool assigned = executor.run_working_fitch(publication_jobs, count, report.publication, err);
       for (size_t i = 0; i < count; ++i) {
         const auto& job = publication_jobs[i]; auto& observed = report.jobs[i];

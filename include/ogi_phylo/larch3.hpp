@@ -421,6 +421,29 @@ struct resident_spr_report {
   resident_spr_budget controller{};
   resident_spr_job_report jobs[4]{};
 };
+struct resident_minimum_spr_view_report {
+  sampling_job_status status{sampling_job_status::pending};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  sampling_metrics selection{};
+  sampling_validation_metrics validation{};
+  // Actual private working-budget CURRENT after joined selection, when that
+  // budget owns ONLY the temporary view. Not logical table payload or a peak.
+  uint64_t retained_bytes{};
+};
+struct resident_minimum_spr_report {
+  resident_spr_report common{};
+  minimum_mutation_report preparation{};
+  sampling_batch_metrics sampling{};
+  uint64_t sample_seed{}, source_prepare_ns{}, sampling_ns{};
+  // Exact CURRENT components immediately before each native phase. The one
+  // source budget is borrowed once; workspace-held unrelated quotas are not
+  // native admission. Selection owns the DP; search/publication do not.
+  uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
+  uint64_t search_source_current_bytes{}, search_controller_current_bytes{};
+  uint64_t publication_source_current_bytes{}, publication_controller_current_bytes{};
+  resident_minimum_spr_view_report views[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -486,6 +509,9 @@ class workspace {
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
                          size_t count, object_handle (&outputs)[4], resident_sample_report&,
                          resident_minimum_sample_report*, error&) noexcept;
+  bool spr_trees_impl(const char*, const object_handle*, size_t count, uint64_t seed,
+                      uint64_t start, uint64_t trials, object_handle (&outputs)[4],
+                      resident_spr_report&, resident_minimum_spr_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -644,6 +670,23 @@ class workspace {
   bool spr_trees(const char* prefix, const object_handle* sources, size_t count,
                  uint64_t seed, uint64_t start, uint64_t trials,
                  object_handle (&outputs)[4], resident_spr_report&, error&) noexcept;
+  // Select count1..4 minimum-record source views, copy only their mutable
+  // topology into private working trees, then run the SAME retained random
+  // SPR/final assigned Fitch pipeline. sample_seed and SPR seed are distinct;
+  // IDs start+i match across selection/search. Source is a complete ordinary
+  // DAG/tree, never an anchored_fragment. Global bounds apply to source;
+  // search bounds apply to each selected tree. The actual UA stays fixed.
+  // One executor/controller serves selection, search and final assignment.
+  // Views/plan/sampler retire after working initialization; source survives all
+  // working borrowers through assignment/cleanup. No initial graph projection
+  // is published; final Fitch and fresh owned full verification remain required.
+  // Same ALL/NONE publication, full held quotas, stop boundaries and ABA as
+  // spr_trees; old API/schema/RNG unchanged. Reports hold no borrowed pointers.
+  // New phase timers and runtime prepare are nested in common.prepare_ns;
+  // common.seed is the SPR seed, not sample_seed.
+  bool spr_min_trees(const char* prefix, object_handle source, uint64_t sample_seed,
+                     uint64_t spr_seed, uint64_t start, size_t count, uint64_t trials,
+                     object_handle (&outputs)[4], resident_minimum_spr_report&, error&) noexcept;
   // Joined 1..4 independently owned assigned outputs from sampled/Fitch trees
   // or anchored fragments. Each fragment output preserves anchored_fragment,
   // including empty-UA fragments; every ordinary output is fitch_tree. Mixed
