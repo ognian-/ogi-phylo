@@ -59,7 +59,7 @@ def fixed_recipe():
 
 def input_binding(path):
     return reference.input_binding(path)|dict(source_edge=13252,source_parent=5,source_root=12,sample_runtime_node=12,sample_runtime_edge=11,
-        raw_mapping="native loader keeps edge wire order; singleton finalized-clade BFS maps samplednode12/edge11 to donorwireedge13252(parent5/root12/clade2/weight1), sole external incoming,696realnodes/695internaledges/516leaves/31boundary/1057records")
+        raw_mapping="native loader keeps edge wire order; singleton finalized-clade BFS maps samplednode12/edge11 to donorwireedge13252(parent5/root12/clade2/+0 default (field6 absent)), sole external incoming,696realnodes/695internaledges/516leaves/31boundary/1057records")
 
 
 def cli_command(workload,config):return reference.cli_command(workload,config)
