@@ -366,7 +366,7 @@ class workspace {
   // histories do not change. Reports own only copied observations, no atlas or
   // anchor provenance; fragments survive source drop but cannot be reinserted.
   // Cancellation is synchronous phase/prepublication gating, not interruption.
-  // Fragment operations are ONLY stats/objects/validate/Fitch/drop/clear.
+  // Fragment operations are ONLY stats/objects/validate/Fitch/SPR/drop/clear.
   bool extract_clade(const char* destination, object_handle source, uint64_t node,
                      object_handle&, resident_extraction_report&, error&) noexcept;
   // Extract 1..4 bounded clades using ONE fresh transient full-source atlas.
@@ -436,7 +436,10 @@ class workspace {
                     uint64_t start, size_t count, object_handle (&outputs)[4],
                     resident_sample_report&, error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
-  // trees, followed by assigned exact-verified fitch_tree owners PREFIX_0.._3.
+  // trees or anchored fragments, followed by assigned exact-verified owners
+  // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including
+  // empty-UA/mixed/repeated/re-SPR inputs; ordinary inputs produce fitch_tree.
+  // Fragment outputs do not gain complete-tree/merge/reinsertion permissions.
   // Prefix is an identifier1..61; IDs are checked start+i; trials1..8 counts
   // VALID proposals, with all-trial capacity including rollback tombstones.
   // Sources may repeat; graph-based initialization proves actual eligibility

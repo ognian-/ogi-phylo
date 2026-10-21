@@ -72,7 +72,7 @@ class FragmentFitchCli(unittest.TestCase):
                         self.assertEqual(kinds[-4:], ["anchored_fragment", "fitch_tree", "anchored_fragment", "anchored_fragment"])
                         self.assertTrue(all(row["count"] == "4" and row["succeeded"] == "4" for row in self.rows(actual, "validated ")))
 
-    def test_derived_fragments_keep_all_eight_consumer_bans(self):
+    def test_derived_fragments_keep_all_seven_consumer_bans(self):
         with tempfile.TemporaryDirectory(prefix="ogi-derived-fragment-cli-") as temporary:
             root = Path(temporary)
             fixture = root / "choices.pb"
@@ -81,7 +81,7 @@ class FragmentFitchCli(unittest.TestCase):
             operations = ("sample(out,assigned_0,1979,12);", "sample_batch(out,assigned_0,1979,12,1);",
                           "merge(out,assigned_0);", f'save(assigned_0,"{saved}");',
                           "begin(run,assigned_0,1,2,3,1,1,1,2718);", "clades(assigned_0,0,2,8,32,4);",
-                          "extract(out,assigned_0,1);", "spr(out,2718,12,1,assigned_0);")
+                          "extract(out,assigned_0,1);")
             for anchor in (1, 2):
                 for operation in operations:
                     source = (f'load(source,"{fixture}");\nsample(parent,source,1979,12);\n'

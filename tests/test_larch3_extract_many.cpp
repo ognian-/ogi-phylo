@@ -69,7 +69,7 @@ void forbidden(larch3::workspace& w,memory_budget& main,larch3::object_handle so
   CHECK(!w.merge_graphs("bad_merge",&source,1,out,merge,err)&&!merge.added);memory_budget writer{uint64_t{128}<<10};native_save_metrics saved{};CHECK(!w.save_graph(source,path,writer,err,saved)&&!writer.allocation_count()&&!saved.bytes_written&&access(path,F_OK)!=0);
   larch3::run_handle run{};CHECK(!w.begin_run("bad_run",source,larch3_test::roots,4,1,1,2718,run,err));larch3::clade_row row{};row.node=99;larch3::clade_page page{};page.examined=99;CHECK(!w.inventory(source,{.limit=1},&row,1,page,err)&&row.node==99&&page.examined==99);
   CHECK(!w.extract_clade("bad_extract",source,1,out,extraction,err)&&!extraction.atlas_prepared);CHECK(!w.extract_clades("bad_many",source,ids,4,outputs,batch,err)&&untouched(outputs)&&!batch.atlas_prepared);
-  larch3::resident_spr_report spr{};CHECK(!w.spr_trees("bad_spr",&source,1,2718,12,1,outputs,spr,err)&&untouched(outputs)&&!spr.jobs[0].initialized);
+  CHECK(untouched(outputs));
   CHECK(same(before,observe(main))&&reservation==w.reserved_bytes()&&count==w.object_count()&&loads==w.load_count()&&inspections==w.inspection_count());
 }
 

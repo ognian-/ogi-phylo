@@ -506,6 +506,7 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
 
   char names[4][64]{}; uint32_t slots[4]{}; bool reserved_slots[16]{};
   const graph* sources[4]{};
+  object_kind output_kinds[4]{};
   for (size_t i = 0; i < count; ++i) {
     report.jobs[i].id = start + i;
     memcpy(names[i], copied_prefix, prefix_size);
@@ -522,8 +523,11 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
       return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for SPR batch");
     sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
     const auto kind = objects_[handles[i].slot].kind;
-    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree)
-      return fail(err, errc::invalid_graph, i, "SPR requires independently owned sampled/Fitch trees; sample a DAG first");
+    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment)
+      return fail(err, errc::invalid_graph, i, "SPR requires independently owned sampled/Fitch trees or anchored fragments; sample a DAG first");
+    // Each trajectory preserves its source's category, even in mixed/repeated
+    // batches or when a fragment's actual fixed UA is the reference genome.
+    output_kinds[i] = kind == object_kind::anchored_fragment ? object_kind::anchored_fragment : object_kind::fitch_tree;
     const auto& source = *sources[i];
     if (!source.finalized || source.root >= source.nodes.size() ||
         source.nodes.size() > options_.max_nodes || source.edges.size() > options_.max_edges ||
@@ -687,7 +691,7 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
         auto& object = objects_[slots[i]];
         memcpy(object.name, names[i], strlen(names[i]) + 1);
         object.value = values[i]; object.private_budget = output_memory[i];
-        object.kind = object_kind::fitch_tree; object.load_number = 0;
+        object.kind = output_kinds[i]; object.load_number = 0;
         report.jobs[i].output_budget = spr_budget(*output_memory[i]);
         values[i] = nullptr; output_memory[i] = nullptr;
         committed[i] = {slots[i], object.generation, this};

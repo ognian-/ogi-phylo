@@ -82,7 +82,7 @@ class ExtractCli(unittest.TestCase):
             operations = ("sample(out,fragment,1979,12);", "sample_batch(out,fragment,1979,12,1);",
                           "merge(out,fragment);", f'save(fragment,"{saved}");',
                           "begin(run,fragment,1,2,3,1,1,1,2718);", "clades(fragment,0,2,8,32,4);",
-                          "extract(out,fragment,1);", "spr(out,2718,12,1,fragment);")
+                          "extract(out,fragment,1);")
             for anchor in (1, 2):
                 for operation in operations:
                     source = (f'load(source,"{fixture}");\nsample(parent,source,1979,12);\n'

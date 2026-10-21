@@ -1265,8 +1265,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
         "Sample batches publish PREFIX_0.._3 together from one prepared source; COUNT=1..4, PREFIX<=61.\n"
         "Logical IDs START..START+COUNT-1 are checked; each verified tree owns a private output budget.\n"
-        "SPR publishes 1..4 assigned Fitch trees together; PREFIX<=61, TRIALS=1..8, checked IDs START+i.\n"
-        "Inputs need genuine whole-tree SPR eligibility. Working+output limits per job and one controller are reserved.\n"
+        "SPR publishes 1..4 assigned trees/fragments together; PREFIX<=61, TRIALS=1..8, checked IDs START+i.\n"
+        "Inputs need genuine sampled/Fitch-tree or fragment SPR eligibility; each fragment keeps its kind and fixed UA.\n"
+        "Mixed/repeated/empty-UA fragment requests retain anchored_fragment; working+output per job and one controller are reserved.\n"
         "Only strict Fitch-optimum decrease is accepted; ties/worse roll back. Improvement is not guaranteed.\n"
         "Fitch publishes PREFIX_0.._3 together from 1..4 sampled/Fitch trees or fragments; PREFIX is at most 61 bytes.\n"
         "Each fragment-derived output retains anchored_fragment and its fixed UA, including in mixed/repeated batches.\n"
@@ -1281,7 +1282,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Extract prepares a fresh full-source controller-budget atlas; fragment+verification use a private output budget.\n"
         "Extract_many shares only that one atlas, checks every anchor first and publishes PREFIX_0.._3 together or none.\n"
         "Repeated/overlapping nodes are allowed; PREFIX<=61, one output LIMIT per result, serial extraction/verification.\n"
-        "Its anchored_fragment owns the source-parent UA boundary and supports only validate/stats/objects/fitch/drop.\n"
+        "Its anchored_fragment owns the source-parent UA boundary and supports only validate/stats/objects/fitch/spr/drop.\n"
         "Save exclusively creates a new projected native PB with a dedicated 128 KiB writer limit; failures may leave a new partial file.\n");
     } else { ++impl_->committed; impl_->quit = true; }
     // Flush at the effect boundary: a buffered write error must report the
