@@ -63,6 +63,8 @@ coordinated clean-drained closure PASS.
 Campaign61's bounded ordered fragment batch is COMPLETE; ordinal4 is counted
 ONCE after independent original-packet/final-documentation reviews and scoped
 clean-drained closure PASS.
+Campaign62's distinct request-final-context fragment batch is now SELECTED /
+PLANNING; it is the fifth/final authorized campaign, not implemented or counted.
 Campaign58's independent original-packet, technical and final-documentation
 reviews pass; scoped commits and coordinated
 clean-drained closure count each completed ordinal ONCE. The SAME goal continues to ordinal5.
@@ -85,6 +87,161 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign62 — request-final-context fragment reconciliation
+
+Ordinal5/5 follows the ACTUAL clean/drained shared `02c9f77`, C `3df20ab`,
+application `b215992` and libogi `cd0b04f` closure. Advance native MERGING, not
+another materialization wrapper: stage ALL local fragments first, then attach
+their roots against ONE request-final canonical prefix. This closes the bounded
+reverse-order context-existence gap exposed by Campaign61, without a persistent
+orphan queue or changing its explicit ORDERED behavior. Shared/C30 advance their
+independently reviewed grammar frontier in parallel. Review and commit this
+precise plan BEFORE source/tests; root owns all builds/acquisition admission.
+
+- [ ] Add native `merge_dag::add_fragments_final_contexts(const graph* const*,
+      size_t count, fragment_context_batch_report&, error&) noexcept` for1..3
+      borrowed fragments on an already seeded usable complete owner. Keep
+      `add_fragment_contexts` and all old ordered APIs/contracts unchanged. Factor
+      shared validation/boundary import/local canonicalization/internal-edge work,
+      root attachment and statistics into concrete private helpers, not a cloned
+      kernel, generic graph transaction or authority framework. Stage inputs in
+      argument order; retain only owned canonical root/source-root ID/UA-weight
+      values in at most three bounded pending rows after local buffers retire.
+      Inputs need only outlive the call; no source/boundary pointer escapes.
+- [ ] After EVERY input stages successfully, freeze `final_prefix_nodes` ONCE
+      (including UA). Reconcile each staged root against EVERY matching real
+      inner parent in that prefix, regardless of parent genome, with native
+      minimum/first-equal attachment weights. Internal edges and context edges
+      strictly decrease sample cardinality; matching unary contexts reject.
+      Attachments modify only edge records/index/weights/occurrences, NOT nodes,
+      leaf sets or partitions, so one pass needs no fixpoint. All staged roots
+      must match: otherwise fail/poison, never UA fallback. Strictly increasing
+      enclosing root cardinalities ensure all matched pending components connect
+      back to the seeded BASE rather than forming an unreachable closed component.
+      Final context-set independence is NOT bitwise input-order independence for
+      signed-zero ties, occurrence history, arrival IDs or resource observations.
+- [ ] Preserve exact reference bytes, explicit one-identity/unchanged absolute
+      leaf genomes, proper subsets of BASE's fixed universe, compact branching
+      tree/boundary/finite-weight rules and local-only occurrence semantics. Real
+      fragment nodes/internal edges contribute once PER input occurrence and
+      attachments once PER matching final context; UA/outside/complete/anchored
+      occurrence totals stay unchanged. Repeated inputs/canonical roots remain
+      distinct contributions. Stable canonical records and original bound-source
+      maps survive growth. Distinct-alias expansion is NEW semantics and excluded,
+      not an unimplemented native-larch2 parity requirement. Native execution
+      remains serial; parallel preparation and broader deferred future-input
+      matching remain separate work.
+- [ ] Add compact native `fragment_context_work`: five disjoint setup/validation/
+      local/context/statistics nanosecond fields; local_nodes/internal_edges/
+      context_attachments/context_node_scans/context_partition_probes/
+      statistics_leaf_sets and six existing projection-work fields. Add
+      `fragment_context_input_report` with stage_attempted/staged/attach_attempted/
+      attached, problem/offset and stage_ns/attach_ns; batch report owns three
+      rows, attempted/complete, valid count, stage/attach attempted/completed
+      totals, final_prefix_nodes, total_ns, global problem/offset and work.
+      Per-call reports reset before work; attempted denotes API entry, count0
+      denotes invalid arity. Validate pointer/count BEFORE indexing/arithmetic;
+      reject any null graph pointer cheaply. ANY failed new native call poisons
+      an initialized usable owner, including invalid arity, leaving destruction
+      safe; uninitialized/already-poisoned calls fail without owner access.
+- [ ] Pin truthful progress: stage_attempted begins that input's validation/
+      import/local work, staged means all its local/internal-edge work finished.
+      Attach_attempted begins its final-prefix scan; attached means that ROOT's
+      complete scan/insertion succeeded with at least one match. It is NOT whole-
+      batch completion/publication. `final_prefix_nodes=0` until ALL staging
+      completes. All-staged/first-root-unmatched failure reports staged=N,
+      attach_attempted=1/attached=0, with later rows staged but not attach-attempted.
+      A partial failed attachment retains actual work/edge occurrence prefixes
+      but attached=false. Global statistics failure may report attached=N with
+      complete=false and a global problem; staged/attached phases are not undone.
+      Stage/attach row times measure disjoint ACTIVE helper work, never elapsed
+      waiting between them; outer total includes cleanup and contains their sums
+      plus final statistics. Work/phase fields retain actual partial attempted
+      items on failure. New API leaves legacy `merge_metrics.fragment_*` counters,
+      work and timer contracts LITERALLY UNCHANGED; generic duplicate/global
+      retained-state statistics still reflect actual interning. Old API continues
+      feeding the same legacy fields through the factored helpers.
+- [ ] Add `workspace::merge_fragments_final(const char* destination,
+      object_handle base, const object_handle* fragments, size_t count,
+      object_handle& result, resident_fragment_final_report&, error&) noexcept`.
+      Compose ONE `resident_merge_report common` and ONE native batch `fragments`
+      report, not another giant output report. Reuse one concrete resident
+      transaction implementation with a small ordered/final-mode kernel leaf;
+      do not duplicate the resident bridge. Copy bounded valid handles before
+      report reset, resolve ALL cheap arity/name/free-slot/handle/kind/finalized/
+      global-cap/worker/private-limit checks before native initialization, then
+      add BASE once and invoke the final-context native operation once. Preserve
+      all existing singular/plural ordered methods and response schemas.
+- [ ] New common count is1+N for valid spans (0 for invalid span), BASE at row0.
+      Common fragment input attempted=stage_attempted, added=attached ONLY,
+      add_ns=stage_ns+attach_ns (disjoint work, not a contiguous interval).
+      Common added=successful BASE plus completed root attachments, even if a
+      later root/statistics step fails; explicit batch complete/publication fields
+      distinguish global success. All-staged/first-unmatched therefore reports
+      common.added1, all fragment inputs attempted, none added; later stage-only
+      rows remain visible. Copy row problems/offsets without assigning errors to
+      untouched phases; retain global problems in the native batch report.
+- [ ] Admit MAIN once, EVERY held graph LIMIT and retained-run reservation,
+      plus ONE merger and ONE future output LIMIT with checked addition. No
+      controller/atlas/intermediate quota or count multiplication. Apply GLOBAL
+      input/output caps. One snapshot/full validation/publication only after
+      native batch complete; every failure/cancellation preserves result/name,
+      sources/private budgets/run state/views and retires all staged owners.
+      Destroy partial output before reporting released current; admitted MAIN
+      descriptor history can rise. Output owns every projected byte and survives
+      ALL input drops/save/reload/sampling/ABA reuse. Cancellation is checked at
+      existing synchronous phase boundaries before/after the native batch, not
+      via forced mid-kernel hooks. Actual workers_used remains1 even atP4.
+- [ ] Add command `merge_fragments_final(DEST,BASE,F0[,F1[,F2]])`, kind28/bit27,
+      with three genuine whole8/10/12-atom syntax productions and separately
+      authored semantic kind/count/action clauses (native staging action2).
+      Split immutable whole syntax-description groups by operation; pure one-
+      token keyword recognition (three-keyword prefix description) selects a group,
+      never a handwritten signature/
+      arity parser or larger shared atom cap. Retain five-name fact layout,
+      two16-word facts/two refiners, spans/caps/actual predecessor facts,
+      NeedInput/check-only/error/reuse/once-only/sticky/output-failure behavior.
+      New summary `merge_fragments_final` has49 ordinary common keys plus28
+      explicit batch fields (77 total),1+N `merge_fragments_final_input` rows have
+      the existing7 common keys, and N `merge_fragments_final_fragment` rows have
+      index/source/stage_attempted/staged/attach_attempted/attached/problem/
+      problem_offset/stage_ns/attach_ns (10); fragment index is zero-based and
+      maps to common input index+1. Each whole-description group stays at most30
+      atoms. Do not output legacy fragment
+      counters as if this API had moved them; old49/76-key schemas stay exact.
+- [ ] Independent native and resident literal tests prove reverse-prerequisite
+      fragment orders BOTH succeed and the previous two-successful-orders case
+      now has the SAME exact arc sets. Existing ordered APIs must STILL differ/
+      fail as before. Derive roles/partitions/arcs/absolute genomes/endpoint
+      mutations independently; pin duplicates/repeated roots/local occurrences,
+      minimum/first-equal signed zero, permutations, forced hash collisions,
+      chain/CDRA ×copied/shared native storage, stable source-bound maps and
+      source-free snapshots. Cover invalid arity/null pointers/unusable owners,
+      all-staged final no-match, partial staging/attachment/global statistics
+      failure observations where safely inducible, real node/edge/byte exhaustion
+      and poison/destroy-only behavior. Resident tests cover all cheap-last-input
+      rejection, exact quotas/overflow/held runs, source/run views, atomic late
+      failure/unchanged result/name, cancellation and surviving output consumers.
+      Independent CLI/live-grammar tests pin new row schemas/arity/source spans/
+      dependencies/replay/errors while retaining ALL old command schemas.
+- [ ] Root admits affected checks in Release/Debug/ASan/UBSan/TSan, including
+      existing strict native context/kernel tests affected by helper factoring,
+      not historical timing replay. Record useful changed-build cost/RSS/fanout
+      without peak-tuning gates. Freeze an EIGHT-child real10k final-versus-
+      ordered recipe before first acquisition: chain/CDRA ×P1/P4 ×final/ordered,
+      SAME sample1979/id12/node12 fragment repeated three times, ONE BASE/owner/
+      snapshot in BOTH arms and equal lifetime/budget plans. Drain native jobs
+      first. Observe actual stage/attach work/timers/geometry/copies/ownership,
+      not another three-versus-one materialization claim, statistical allocator
+      ranking, new-tree/biology/timing-win gate or automatic20B run. Tiny literal
+      controls own stronger final-context scientific proof; preserve originals
+      and any first failure without redraw/loosening the frozen checker.
+- [ ] Independently review source, actual evidence and final documents, close
+      coordinated clean/drained, and count ordinal5 ONCE at5/5. Complete the SAME
+      goal only when all five campaigns and required work are achieved. Report
+      remaining genuine parity/performance frontiers as recommendations; do NOT
+      start a sixth campaign under this authorization.
 
 ## Completed Campaign61 — bounded ordered fragment-context batch
 
@@ -128,7 +285,7 @@ the current ORDERED API as distinct semantics; final context-set independence
 would not imply bitwise input-order independence for signed-zero ties/history/
 canonical IDs. Stage-versus-attachment success/failure/timer reporting is an
 essential contract, not a reason to count staged-only inputs as complete. This
-candidate is NOT yet selected or planned; it remains the post-closure recommendation.
+candidate is now selected/planned in Campaign62 above after actual closure.
 Parallel preparation/reconciliation and broader persistent deferred matching
 remain separate parity/performance work. Distinct-alias expansion is the new
 semantics extension clarified above, not an existing native-larch2 parity blocker.
