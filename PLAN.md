@@ -72,6 +72,36 @@ replay is implied by the new authorization.
 
 ## Campaign58 — planned fused accumulation of checked clade variants
 
+### First acquisition finding — native timing-boundary repair
+
+The FIRST paired epoch `campaign58-clades-into-attempt1.tsv` stopped after four
+verified children when child5 (CDRA/P1/control) exited0 with complete output but
+failed the exact atlas phase-nesting check. Its original five raw packets,
+manifest and failure remain external and unchanged. Validation12,952,067ns plus
+planning974,914ns exceeds atlas total13,926,003ns by978ns; the complete outer
+initialize interval13,958,759ns contains both. Independent source/raw diagnosis
+identifies `anchored_source::initialize` stamping total BEFORE the planning RAII
+timer and scratch cleanup finish. This is a native telemetry boundary defect,
+not a failed science operation or evidence of allocator corruption; the failed
+epoch is not relabelled passing by diagnostic offline checks.
+
+Before a fresh epoch, close the planning/scratch lifetime before stamping the
+successful native total. Preserve graph operations, allocation/failure behavior,
+interfaces and historical checker/evidence; do NOT add timing slack or weaken
+the exact nesting assertion. Independently add overflow-safe phase-nesting
+regressions to existing `test_anchored` for chain/CDRA. The earlier five35/35 app
+profiles remain evidence for their PRE-repair source. After this metrics-only
+change, refresh exactly six relevant checks per profile: `test_anchored`,
+`test_larch3_extract_many`, `test_larch3_merge_clades`,
+`test_larch3_merge_clades_into`, its actual CLI and its current host checker.
+Shared/C sources are unchanged; do not repeat their historical profiles/costs.
+Review/commit this addendum BEFORE native edits, independently review the repair,
+then admit a fresh SAME eight-child recipe as attempt2, preserving attempt1.
+No new discovery, workload redraw, extra preparation or scientific acceptance
+gate is introduced. Current umbrella remains0/5 until genuine final closure.
+
+### Original reviewed implementation scope
+
 New ordinal1/5 follows completed C25/larch57. Prioritize actual MERGING work,
 not the superseded retained-clade optimizer exposure. C57 publishes an original
 parent plus independent substitutions, then needs a second complete merge to
