@@ -162,6 +162,21 @@ struct fragment_context_batch_report {
   fragment_context_input_report inputs[3]{};
 };
 
+// One directly selected proper-subset DAG; no intermediate graph or borrowed
+// state survives return. Selection counters are actual visits; its scratch
+// bytes are the sum of live selector buffer capacities. Alternative work is
+// nested inside fragment.work.local_ns, not an additional disjoint phase.
+struct subdag_context_report {
+  fragment_context_batch_report fragment{};
+  uint64_t source_edge{}, source_parent{}, source_root{}, source_nodes{}, source_edges{};
+  uint64_t selected_nodes{}, selected_edges{}, selected_leaves{}, boundary_entries{};
+  bool source_validated{}, selection_complete{};
+  uint64_t selection_ns{}, selection_scratch_bytes{}, source_node_scans{};
+  uint64_t selection_node_visits{}, selection_edge_visits{}, selection_incoming_scans{};
+  uint64_t alternative_ns{}, alternative_scanned_edges{}, alternative_checks{};
+  merge_add_projection_work alternative_projection{};
+};
+
 struct merge_impl;
 class merge_dag {
   memory_budget* memory_{};
@@ -237,6 +252,16 @@ class merge_dag {
   // No borrowed state survives return; only destruction is supported on failure.
   bool add_fragments_final_contexts(const graph* const* fragments, size_t count,
                                     fragment_context_batch_report&, error&) noexcept;
+  // Fully validate ordinary DONOR before trusting the selected edge parent's
+  // absolute genome. Select its child's closed descendant DAG, retain all local
+  // alternatives/shared descendants once, and attach its root to every matching
+  // context. SOURCE_EDGE is a current runtime edge with a real non-UA parent.
+  // Selected leaves have unique existing identities/unchanged genomes; distinct
+  // child clades branch/disjointly partition and alternatives have equal sets.
+  // All-local-before-attach semantics, one batch row, legacy fragment_* untouched.
+  // Any failure poisons a usable owner, including an invalid selected edge.
+  bool add_subdag_contexts(const graph& donor, uint64_t source_edge,
+                           subdag_context_report&, error&) noexcept;
   // Canonical structural ordering is independent of input IDs and add order.
   // Equal-weight ties retain the first stored float, including its zero sign,
   // matching larch2. Repeated snapshots of a fixed owner are deterministic.

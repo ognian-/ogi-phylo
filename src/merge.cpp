@@ -1289,6 +1289,71 @@ struct staged_fragment {
   uint64_t canonical_root{}, source_root{};
   float weight{};
 };
+// A concrete closed-descendant mask, not a graph or a retained source view.
+// incoming chooses a selected parent, which need not be the source's first one.
+struct subdag_selection {
+  buffer<uint8_t> marked;
+  buffer<uint64_t> order, edges, incoming;
+  uint64_t edge{}, parent{}, root{};
+  explicit subdag_selection(memory_budget& memory) noexcept
+    : marked{memory, true}, order{memory, true}, edges{memory, true}, incoming{memory, true} {}
+  uint64_t scratch_bytes() const noexcept {
+    return marked.capacity() + uint64_t(order.capacity() + edges.capacity() + incoming.capacity()) * sizeof(uint64_t);
+  }
+};
+
+bool select_subdag(const graph& g, uint64_t edge, subdag_selection& selected,
+                    subdag_context_report& report, error& err) noexcept {
+  add_timer selection{report.selection_ns};
+  struct scratch_observation {
+    const subdag_selection& selected; subdag_context_report& report;
+    ~scratch_observation() { report.selection_scratch_bytes = selected.scratch_bytes(); }
+  } observation{selected, report};
+  selected.edge = edge; selected.parent = g.edges[edge].parent; selected.root = g.edges[edge].child;
+  if (!selected.marked.resize(size_t(g.nodes.size()), err) ||
+      !selected.incoming.resize(size_t(g.nodes.size()), err) ||
+      !selected.order.reserve(size_t(g.nodes.size()), err) ||
+      !selected.order.push(selected.root, err) || !selected.edges.push(edge, err)) return false;
+  report.selected_edges = 1;
+  selected.marked[size_t(selected.root)] = 1;
+  for (size_t head = 0; head < selected.order.size(); ++head) {
+    const auto id = selected.order[head]; const auto& n = g.nodes[id];
+    accumulate(report.selection_node_visits); ++report.selected_nodes;
+    if (n.kind == node_kind::leaf) ++report.selected_leaves;
+    for (uint64_t k = 0; k < n.outgoing_count; ++k) {
+      accumulate(report.selection_edge_visits);
+      const auto next_edge = g.outgoing[n.outgoing_begin + k];
+      const auto child = g.edges[next_edge].child;
+      if (!selected.edges.push(next_edge, err)) return false;
+      ++report.selected_edges;
+      if (!selected.marked[size_t(child)]) {
+        selected.marked[size_t(child)] = 1;
+        if (!selected.order.push(child, err)) return false;
+      }
+    }
+  }
+  // Restore source topological order after the once-only reachability walk.
+  selected.order.clear();
+  for (uint64_t k = 0; k < g.topological.size(); ++k) {
+    accumulate(report.source_node_scans);
+    const auto id = g.topological[k];
+    if (selected.marked[size_t(id)] && !selected.order.push(id, err)) return false;
+  }
+  for (const auto id : selected.order) {
+    if (id == selected.root) { selected.incoming[size_t(id)] = edge; continue; }
+    const auto& n = g.nodes[id]; bool found{};
+    for (uint64_t k = 0; k < n.incoming_count; ++k) {
+      accumulate(report.selection_incoming_scans);
+      const auto candidate = g.incoming[n.incoming_begin + k];
+      if (!selected.marked[size_t(g.edges[candidate].parent)]) continue;
+      selected.incoming[size_t(id)] = candidate; found = true; break;
+    }
+    if (!found) return fail(err, errc::invalid_graph, id, "selected DAG node has no selected incoming path");
+  }
+  heap_sort(selected.edges.data(), selected.edges.size(), [](uint64_t a, uint64_t b) { return a < b; });
+  report.selection_complete = true;
+  return true;
+}
 // The same helpers feed either the original cumulative counters or the new
 // per-call work report. New final-context calls never reinterpret legacy fields.
 struct fragment_work_view {
@@ -1312,39 +1377,57 @@ struct fragment_work_view {
 };
 
 bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
-                    merge_metrics& metrics, fragment_work_view work, error& err) noexcept {
+                    merge_metrics& metrics, fragment_work_view work, error& err,
+                    const subdag_selection* selected = nullptr,
+                    subdag_context_report* subdag = nullptr) noexcept {
   add_timer setup{work.setup_ns};
   if (!metrics.graphs_added || m.universe == none)
     return fail(err, errc::invalid_graph, 0, "fragment contexts require a seeded complete merge owner");
-  if (!g.finalized || g.root != 0 || g.nodes.size() < 2 || g.edges.size() != g.nodes.size() - 1 ||
-      g.nodes.size() > __SIZE_MAX__ || g.edges.size() > __SIZE_MAX__)
+  if (!selected && (!g.finalized || g.root != 0 || g.nodes.size() < 2 || g.edges.size() != g.nodes.size() - 1 ||
+      g.nodes.size() > __SIZE_MAX__ || g.edges.size() > __SIZE_MAX__))
     return fail(err, errc::invalid_graph, 0, "fragment contexts require a compact finalized tree with UA node0");
   buffer<local_node> local{m.memory, true};
   buffer<uint8_t> name{m.memory, true};
   buffer<uint64_t> clades{m.memory, true};
+  buffer<uint8_t> seen_samples{m.memory, true};
   buffer<leaf_set_handle> operands{m.memory, true};
   leaf_set_workspace workspace{m.memory};
   if (!local.resize(size_t(g.nodes.size()), err)) return false;
+  if (selected && !seen_samples.resize(size_t(m.samples.size()), err)) return false;
+  const auto order_begin = selected ? uint64_t{0} : uint64_t{1};
+  const auto order_end = selected ? uint64_t(selected->order.size()) : g.topological.size();
+  auto ordered_node = [&](uint64_t order) noexcept {
+    return selected ? selected->order[size_t(order)] : g.topological[order];
+  };
   setup.finish();
   {
     add_timer validation{work.validation_ns};
-    auto options = m.options;
-    options.root_boundary = {&g.genome_storage, g.nodes[0].genome};
-    validation_metrics checked{};
-    if (!validate_semantics(g, options, err, &checked)) return false;
-    if (!checked.tree_fast_path || g.nodes[0].outgoing_count != 1)
-      return fail(err, errc::unsupported, 0, "fragment contexts require one synthetic-UA attachment and no alternatives");
-    if (g.reference_sequence.size != m.reference.size())
-      return fail(err, errc::invalid_graph, 0, "fragment reference sequences differ");
-    for (size_t i = 0; i < m.reference.size(); ++i)
-      if (g.strings[g.reference_sequence.offset + i] != m.reference[i])
-        return fail(err, errc::invalid_graph, i, "fragment reference sequences differ");
+    if (!selected) {
+      auto options = m.options;
+      options.root_boundary = {&g.genome_storage, g.nodes[0].genome};
+      validation_metrics checked{};
+      if (!validate_semantics(g, options, err, &checked)) return false;
+      if (!checked.tree_fast_path || g.nodes[0].outgoing_count != 1)
+        return fail(err, errc::unsupported, 0, "fragment contexts require one synthetic-UA attachment and no alternatives");
+    }
+    if (!selected) {
+      if (g.reference_sequence.size != m.reference.size())
+        return fail(err, errc::invalid_graph, 0, "fragment reference sequences differ");
+      for (size_t i = 0; i < m.reference.size(); ++i)
+        if (g.strings[g.reference_sequence.offset + i] != m.reference[i])
+          return fail(err, errc::invalid_graph, i, "fragment reference sequences differ");
+    }
     uint64_t max_operands{};
-    for (uint64_t i = 1; i < g.nodes.size(); ++i) {
+    for (uint64_t order = order_begin; order < order_end; ++order) {
+      const auto i = ordered_node(order);
       const auto& n = g.nodes[i];
       if (n.outgoing_count == 1)
         return fail(err, errc::unsupported, i, "fragment contexts do not support unary real inner nodes");
-      if (n.outgoing_count > max_operands) max_operands = n.outgoing_count;
+      auto count = n.outgoing_count;
+      if (selected && count &&
+          !checked_add(g.edges[g.outgoing[n.outgoing_begin + count - 1]].clade, 1, count))
+        return fail(err, errc::overflow, i, "selected DAG leaf-set operand count overflow");
+      if (count > max_operands) max_operands = count;
       if (n.kind != node_kind::leaf) continue;
       if (n.sample_count > 1 || (n.compat_sample_present && !n.compat_sample.size))
         return fail(err, errc::unsupported, i, "fragment leaves require one nonempty explicit sample identity");
@@ -1357,33 +1440,35 @@ bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
             return fail(err, errc::invalid_graph, i, "fragment sample identity aliases disagree");
       }
     }
-    for (uint64_t i = 0; i < g.edges.size(); ++i)
-      if (!finite_weight(g.edges[i].weight))
-        return fail(err, errc::invalid_graph, i, "fragment contexts require finite edge weights");
+    if (!selected)
+      for (uint64_t i = 0; i < g.edges.size(); ++i)
+        if (!finite_weight(g.edges[i].weight))
+          return fail(err, errc::invalid_graph, i, "fragment contexts require finite edge weights");
     if (max_operands > __SIZE_MAX__)
       return fail(err, errc::overflow, 0, "fragment leaf-set workspace overflow");
     if (!clades.reserve(size_t(max_operands), err) ||
         !operands.reserve(size_t(max_operands), err) ||
         (max_operands > 1 && !workspace.reserve(size_t(max_operands), err))) return false;
   }
-  const auto root_edge = g.outgoing[g.nodes[0].outgoing_begin];
+  const auto root_edge = selected ? selected->edge : g.outgoing[g.nodes[0].outgoing_begin];
   const auto root = g.edges[root_edge].child;
   {
     add_timer ingestion{work.local_ns};
     // A read-only cursor avoids charging source materialization/copy ledgers.
     // The explicit boundary is imported once; no foreign handle survives return.
     buffer<genome_entry> entries{m.memory, true};
-    if (g.nodes[0].genome.count > __SIZE_MAX__)
+    const auto boundary_source = g.nodes[selected ? selected->parent : 0].genome;
+    if (boundary_source.count > __SIZE_MAX__)
       return fail(err, errc::overflow, 0, "fragment boundary import workspace overflow");
-    if (!entries.reserve(size_t(g.nodes[0].genome.count), err)) return false;
-    auto cursor = g.genome_storage.begin(g.nodes[0].genome); genome_entry entry{};
+    if (!entries.reserve(size_t(boundary_source.count), err)) return false;
+    auto cursor = g.genome_storage.begin(boundary_source); genome_entry entry{};
     while (g.genome_storage.next(cursor, entry)) if (!entries.push(entry, err)) return false;
     genome_handle boundary{};
     if (!m.genome_storage.from_entries(entries.data(), entries.size(), boundary, err)) return false;
-    for (uint64_t order = 1; order < g.topological.size(); ++order) {
-      const auto id = g.topological[order]; const auto& n = g.nodes[id];
-      const auto& e = g.edges[g.incoming[n.incoming_begin]];
-      const auto seed = e.parent ? m.genomes[local[size_t(e.parent)].genome].value : boundary;
+    for (uint64_t order = order_begin; order < order_end; ++order) {
+      const auto id = ordered_node(order); const auto& n = g.nodes[id];
+      const auto& e = g.edges[selected ? selected->incoming[size_t(id)] : g.incoming[n.incoming_begin]];
+      const auto seed = id == root ? boundary : m.genomes[local[size_t(e.parent)].genome].value;
       genome_handle owned{};
       accumulate(work.local_nodes);
       if (!m.apply_source_edge(g, e, seed, owned, work.projection, err) ||
@@ -1410,21 +1495,47 @@ bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
       });
       if (record == none || m.samples[record].genome != value.genome || m.samples[record].canonical == none)
         return fail(err, errc::invalid_graph, id, "fragment sample identity has a changed genome");
+      if (selected) {
+        if (seen_samples[size_t(record)])
+          return fail(err, errc::unsupported, id, "selected DAG repeats a sample identity in distinct leaf records");
+        seen_samples[size_t(record)] = 1;
+      }
       value.canonical = m.samples[record].canonical;
       value.leaves = m.nodes[value.canonical].leaves;
     }
-    for (uint64_t order = g.topological.size(); order-- > 1;) {
-      const auto id = g.topological[order]; const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
+    if (selected) {
+      add_timer alternatives{subdag->alternative_ns};
+      for (const auto edge : selected->edges) {
+        accumulate(subdag->alternative_scanned_edges);
+        const auto& e = g.edges[edge];
+        if (selected->incoming[size_t(e.child)] == edge) continue;
+        const auto seed = m.genomes[local[size_t(e.parent)].genome].value;
+        genome_handle candidate{};
+        if (!m.apply_source_edge(g, e, seed, candidate, subdag->alternative_projection, err)) return false;
+        accumulate(subdag->alternative_checks);
+        if (!m.genome_storage.exact_equal(candidate, m.genomes[local[size_t(e.child)].genome].value))
+          return fail(err, errc::invalid_graph, edge, "inconsistent genome across selected DAG incoming paths");
+      }
+    }
+    for (uint64_t order = order_end; order-- > order_begin;) {
+      const auto id = ordered_node(order); const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
       if (n.kind == node_kind::leaf) {
         ++m.nodes[value.canonical].source_count; ++metrics.duplicate_nodes;
         continue;
       }
       clades.clear(); operands.clear();
+      uint64_t current_clade = none, current_leaves = none;
       for (uint64_t k = 0; k < n.outgoing_count; ++k) {
         const auto& e = g.edges[g.outgoing[n.outgoing_begin + k]];
         const auto leaves = local[size_t(e.child)].leaves;
-        if (!clades.push(leaves, err) || !operands.push(m.leaf_sets[leaves], err)) return false;
+        if (!selected || e.clade != current_clade) {
+          current_clade = e.clade; current_leaves = leaves;
+          if (!clades.push(leaves, err) || !operands.push(m.leaf_sets[leaves], err)) return false;
+        } else if (leaves != current_leaves)
+          return fail(err, errc::invalid_graph, id, "selected DAG clade alternatives have different sample sets");
       }
+      if (selected && clades.size() < 2)
+        return fail(err, errc::unsupported, id, "selected DAG inner nodes require two distinct child clades");
       leaf_set_handle combined{}; bool overlap{};
       if (!m.leaf_storage.unite_many(operands.data(), operands.size(), workspace, combined, overlap, err)) return false;
       if (overlap) return fail(err, errc::invalid_graph, id, "fragment child clades overlap in sample identities");
@@ -1441,9 +1552,11 @@ bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
     const auto root_leaves = local[size_t(root)].leaves;
     if (m.leaf_sets[root_leaves].count >= m.leaf_sets[m.universe].count)
       return fail(err, errc::unsupported, root, "fragment contexts require a proper subset of the complete sample universe");
-    for (uint64_t i = 0; i < g.edges.size(); ++i) {
+    const auto edge_count = selected ? uint64_t(selected->edges.size()) : g.edges.size();
+    for (uint64_t index = 0; index < edge_count; ++index) {
+      const auto i = selected ? selected->edges[size_t(index)] : index;
       const auto& e = g.edges[i];
-      if (!e.parent) continue;  // Synthetic-UA edge supplies attachment weight only.
+      if (selected ? i == root_edge : !e.parent) continue; // Boundary supplies attachment weight only.
       const auto p = local[size_t(e.parent)].canonical, c = local[size_t(e.child)].canonical;
       if (m.leaf_sets[m.nodes[p].leaves].count <= m.leaf_sets[m.nodes[c].leaves].count)
         return fail(err, errc::unsupported, i, "fragment edges must strictly decrease the sample set");
@@ -1580,6 +1693,85 @@ bool merge_dag::add_fragments_final_contexts(const graph* const* requested, size
   if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
   m.okay = true;
   report.complete = true;
+  return true;
+}
+
+bool merge_dag::add_subdag_contexts(const graph& donor, uint64_t source_edge,
+                                    subdag_context_report& report, error& err) noexcept {
+  report = {};
+  report.source_edge = source_edge;
+  report.source_nodes = donor.nodes.size(); report.source_edges = donor.edges.size();
+  auto& batch = report.fragment;
+  batch.attempted = true; batch.count = 1;
+  final_fragment_account account{batch, err};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false;
+  {
+    add_timer setup{batch.work.setup_ns};
+    if (!metrics.graphs_added || m.universe == none)
+      return fail(err, errc::invalid_graph, 0, "subdag contexts require a seeded complete merge owner");
+    if (!donor.finalized || !donor.memory || donor.root >= donor.nodes.size() ||
+        donor.nodes.size() > __SIZE_MAX__ || donor.edges.size() > __SIZE_MAX__)
+      return fail(err, errc::invalid_graph, 0, "subdag contexts require a finalized ordinary donor");
+    if (donor.nodes[donor.root].genome.id || donor.nodes[donor.root].genome.count)
+      return fail(err, errc::unsupported, donor.root, "subdag donor requires an ordinary reference UA");
+    if (donor.nodes.size() > m.options.max_nodes || donor.edges.size() > m.options.max_edges)
+      return fail(err, errc::resource_limit, 0, "subdag donor exceeds global graph bounds");
+    if (source_edge >= donor.edges.size())
+      return fail(err, errc::invalid_graph, source_edge, "subdag source edge is outside the donor");
+    const auto& edge = donor.edges[source_edge];
+    if (edge.parent >= donor.nodes.size() || edge.child >= donor.nodes.size() ||
+        edge.parent == donor.root || edge.child == donor.root)
+      return fail(err, errc::unsupported, source_edge, "subdag source edge requires a real non-UA parent and child");
+    report.source_parent = edge.parent; report.source_root = edge.child;
+  }
+  const auto leaf_sets_before = m.leaf_sets.size();
+  fragment_work_view work{batch.work};
+  staged_fragment staged{};
+  auto& row = batch.inputs[0];
+  row.stage_attempted = true; batch.stage_attempted = 1;
+  auto started = clock_ns();
+  row.staged = [&]() noexcept {
+    {
+      add_timer validation{batch.work.validation_ns};
+      // In particular this checks NONFIRST incoming paths outside the selected
+      // descendant mask, before a cached parent genome is used as a boundary.
+      if (!validate_semantics(donor, m.options, err)) return false;
+      if (donor.reference_sequence.size != m.reference.size())
+        return fail(err, errc::invalid_graph, 0, "subdag reference sequences differ");
+      for (size_t i = 0; i < m.reference.size(); ++i)
+        if (donor.strings[donor.reference_sequence.offset + i] != m.reference[i])
+          return fail(err, errc::invalid_graph, i, "subdag reference sequences differ");
+      for (uint64_t i = 0; i < donor.edges.size(); ++i)
+        if (!finite_weight(donor.edges[i].weight))
+          return fail(err, errc::invalid_graph, i, "subdag contexts require finite donor edge weights");
+      report.source_validated = true;
+    }
+    report.boundary_entries = donor.nodes[report.source_parent].genome.count;
+    subdag_selection selected{m.memory};
+    {
+      add_timer setup{batch.work.setup_ns};
+      if (!select_subdag(donor, source_edge, selected, report, err)) return false;
+    }
+    return stage_fragment(m, donor, staged, metrics, work, err, &selected, &report);
+  }();
+  row.stage_ns = clock_ns() - started;
+  if (!row.staged) {
+    row.problem = err.code; row.problem_offset = err.offset;
+    return false;
+  }
+  batch.staged = 1; batch.final_prefix_nodes = m.nodes.size();
+  row.attach_attempted = true; batch.attach_attempted = 1;
+  started = clock_ns();
+  row.attached = attach_fragment(m, staged, batch.final_prefix_nodes, metrics, work, err);
+  row.attach_ns = clock_ns() - started;
+  if (!row.attached) {
+    row.problem = err.code; row.problem_offset = err.offset;
+    return false;
+  }
+  batch.attached = 1;
+  if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
+  m.okay = true; batch.complete = true;
   return true;
 }
 

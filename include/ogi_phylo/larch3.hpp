@@ -235,6 +235,10 @@ struct resident_fragment_final_report {
   resident_merge_report common{};
   fragment_context_batch_report fragments{};
 };
+struct resident_subdag_merge_report {
+  resident_merge_report common{};
+  subdag_context_report subdag{};
+};
 struct resident_clade_merge_report {
   object_handle parent{}, fragment{};
   uint64_t source_node{}, source_parent{}, source_edge{}, preorder_begin{}, preorder_end{};
@@ -382,7 +386,8 @@ class workspace {
   bool admission(uint64_t extra, bool replacing_run, error&) const noexcept;
   bool merge_fragments_impl(const char*, object_handle, const object_handle*, size_t,
                             object_handle&, resident_merge_report&,
-                            fragment_context_batch_report*, error&) noexcept;
+                            fragment_context_batch_report*, subdag_context_report*,
+                            uint64_t source_edge, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -610,6 +615,14 @@ class workspace {
                              const object_handle* fragments, size_t count,
                              object_handle& result, resident_fragment_final_report&,
                              error&) noexcept;
+  // Direct closed-descendant DAG merge-back; DONOR is ordinary/reference-UA,
+  // not an anchored fragment. No intermediate graph/controller/atlas quota.
+  // Full donor semantic validation and selection are charged to the merge
+  // budget/stage time. Common row1 reports stage/attachment, not publication.
+  // BASE and DONOR may alias; one owned output survives both source drops.
+  bool merge_subdag(const char* destination, object_handle base, object_handle donor,
+                    uint64_t source_edge, object_handle& result,
+                    resident_subdag_merge_report&, error&) noexcept;
   // Publish ONE owned merged_result: the complete parent PLUS its variant with
   // one clade replaced, not destructive grafting or exactly two encoded trees.
   // Parent is an eligible ordinary reference-UA sampled/Fitch tree; fragment

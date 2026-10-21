@@ -34,7 +34,7 @@ bool workspace::merge_fragments(const char* destination, object_handle base_hand
                                 const object_handle* requested, size_t count,
                                 object_handle& result, resident_merge_report& report,
                                 error& err) noexcept {
-  return merge_fragments_impl(destination, base_handle, requested, count, result, report, nullptr, err);
+  return merge_fragments_impl(destination, base_handle, requested, count, result, report, nullptr, nullptr, 0, err);
 }
 
 bool workspace::merge_fragments_final(const char* destination, object_handle base_handle,
@@ -42,13 +42,22 @@ bool workspace::merge_fragments_final(const char* destination, object_handle bas
                                       object_handle& result, resident_fragment_final_report& report,
                                       error& err) noexcept {
   return merge_fragments_impl(destination, base_handle, requested, count, result,
-                              report.common, &report.fragments, err);
+                              report.common, &report.fragments, nullptr, 0, err);
+}
+
+bool workspace::merge_subdag(const char* destination, object_handle base_handle,
+                              object_handle donor, uint64_t source_edge,
+                              object_handle& result, resident_subdag_merge_report& report,
+                              error& err) noexcept {
+  return merge_fragments_impl(destination, base_handle, &donor, 1, result,
+                              report.common, &report.subdag.fragment, &report.subdag, source_edge, err);
 }
 
 bool workspace::merge_fragments_impl(const char* destination, object_handle base_handle,
                                      const object_handle* requested, size_t count,
                                      object_handle& result, resident_merge_report& report,
                                      fragment_context_batch_report* final_report,
+                                     subdag_context_report* subdag_report, uint64_t source_edge,
                                      error& err) noexcept {
   const auto started = clock_ns();
   char name[64]{};
@@ -60,7 +69,8 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
   if (requests_valid)
     for (size_t i = 0; i < count; ++i) handles[i + 1] = requested[i];
   report = {};
-  if (final_report) *final_report = {};
+  if (subdag_report) *subdag_report = {};
+  else if (final_report) *final_report = {};
   elapsed_timer elapsed{report.total_ns, started};
   const size_t input_count = requests_valid ? count + 1 : 0;
   report.count = input_count; report.workers_requested = options_.workers;
@@ -82,8 +92,10 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
     if (!sources[i]) return input_failed(i);
     const auto kind = objects_[handles[i].slot].kind;
     if ((i == 0 && kind == object_kind::anchored_fragment) ||
-        (i != 0 && kind != object_kind::anchored_fragment)) {
-      fail(err, errc::invalid_graph, i, "fragment merge requires ordinary complete BASE and explicitly tagged anchored FRAGMENT");
+        (i != 0 && (subdag_report ? kind == object_kind::anchored_fragment : kind != object_kind::anchored_fragment))) {
+      fail(err, errc::invalid_graph, i, subdag_report ?
+        "subdag merge requires ordinary complete BASE and DONOR" :
+        "fragment merge requires ordinary complete BASE and explicitly tagged anchored FRAGMENT");
       return input_failed(i);
     }
     const auto& source = *sources[i];
@@ -95,9 +107,22 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
       fail(err, errc::resource_limit, i, "fragment-merge input exceeds workspace global graph bounds");
       return input_failed(i);
     }
-    if (i == 0 && (source.nodes[source.root].genome.id || source.nodes[source.root].genome.count)) {
+    if ((i == 0 || subdag_report) && (source.nodes[source.root].genome.id || source.nodes[source.root].genome.count)) {
       fail(err, errc::unsupported, source.root, "fragment merge requires an ordinary reference-UA BASE");
       return input_failed(i);
+    }
+  }
+  if (subdag_report) {
+    const auto& donor = *sources[1];
+    if (source_edge >= donor.edges.size()) {
+      fail(err, errc::invalid_graph, source_edge, "subdag source edge is outside the donor");
+      return input_failed(1);
+    }
+    const auto& edge = donor.edges[source_edge];
+    if (edge.parent >= donor.nodes.size() || edge.child >= donor.nodes.size() ||
+        edge.parent == donor.root || edge.child == donor.root) {
+      fail(err, errc::unsupported, source_edge, "subdag source edge requires a real non-UA parent and child");
+      return input_failed(1);
     }
   }
   if (!options_.workers || options_.workers > 64 || !options_.max_nodes || !options_.max_edges ||
@@ -139,7 +164,9 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
       for (size_t i = 0; i < input_count; ++i) {
         if (cancelled(i)) return false;
         if (final_report && i == 1) {
-          const bool complete = merger.add_fragments_final_contexts(sources + 1, count, *final_report, err);
+          const bool complete = subdag_report ?
+            merger.add_subdag_contexts(*sources[1], source_edge, *subdag_report, err) :
+            merger.add_fragments_final_contexts(sources + 1, count, *final_report, err);
           for (size_t j = 0; j < count; ++j) {
             const auto& native = final_report->inputs[j];
             auto& input = report.inputs[j + 1];
