@@ -559,6 +559,25 @@ class workspace {
   // add/snapshot/validation/publication boundaries, never inside these kernels.
   bool merge_graphs(const char* destination, const object_handle* sources,
                     size_t count, object_handle&, resident_merge_report&, error&) noexcept;
+  // Enrich one complete BASE with ONE explicitly tagged anchored_fragment.
+  // Ingest BASE ordinarily, then attach the fragment to ALL existing matching
+  // child-clade contexts through add_fragment_contexts. The boundary reconstructs
+  // fragment absolute genomes; it does not restrict matching parent genomes.
+  // Native proper-subset/identity/genome/reference/branching checks remain in the
+  // second ingestion, with no UA fallback, atlas or retained orphan queue.
+  // One temporary merger, ONE snapshot/full validation and one merged_result;
+  // admit full workspace reservations plus merge/output LIMITs, NO controller.
+  // Report count2/added counts ingestions, inputs0 BASE/1 FRAGMENT. Native
+  // graphs_added counts only BASE; separate fragment counters describe local
+  // work/history, never complete-input UA/outside occurrences. Execution remains
+  // SERIAL1, with synchronous phase stop gates. Any failure discards staged
+  // state and preserves result/names/source science/run views, retaining the
+  // copied attempted-prefix metrics. MAIN descriptor history may increase.
+  // Success owns every projected byte and survives BOTH input drops. Handles
+  // are passed by value; report/result/name storage is otherwise distinct.
+  bool merge_fragment(const char* destination, object_handle base,
+                      object_handle fragment, object_handle& result,
+                      resident_merge_report&, error&) noexcept;
   // Publish ONE owned merged_result: the complete parent PLUS its variant with
   // one clade replaced, not destructive grafting or exactly two encoded trees.
   // Parent is an eligible ordinary reference-UA sampled/Fitch tree; fragment

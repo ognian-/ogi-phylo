@@ -72,7 +72,7 @@ target_link_libraries(ogi-phylo PRIVATE ogi_phylo)
 target_compile_options(ogi-phylo PRIVATE -Wformat=2 -Werror=format)
 if(OGI_PHYLO_BUILD_LARCH3)
   add_library(ogi_larch3 src/larch3.cpp src/larch3_workspace.cpp src/larch3_extract.cpp src/larch3_merge_clade.cpp
-    src/larch3_merge_clades_into.cpp src/larch3_syntax_grammar.cpp src/larch3_semantic_grammar.cpp)
+    src/larch3_merge_clades_into.cpp src/larch3_merge_fragment.cpp src/larch3_syntax_grammar.cpp src/larch3_semantic_grammar.cpp)
   target_include_directories(ogi_larch3 PUBLIC include)
   target_link_libraries(ogi_larch3 PUBLIC ogi_phylo ckit::core ckit::grammar)
   target_compile_options(ogi_larch3 PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
