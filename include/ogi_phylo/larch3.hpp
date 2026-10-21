@@ -231,6 +231,27 @@ struct resident_merge_report {
   resident_merge_budget merger{}, output{};
   resident_merge_input_report inputs[4]{};
 };
+struct resident_clade_merge_report {
+  object_handle parent{}, fragment{};
+  uint64_t source_node{}, source_parent{}, source_edge{}, preorder_begin{}, preorder_end{};
+  uint64_t subtree_nodes{}, subtree_leaves{}, boundary_entries{}, reserved_bytes{};
+  // Actual complete snapshot sizes, even when later validation/publication
+  // fails. No attempted partial snapshot is described as a complete graph.
+  uint64_t output_nodes{}, output_edges{}, output_mutations{}, output_alleles{};
+  uint32_t workers_requested{}, workers_used{};
+  // added means successful native ingestion, NOT novelty or score improvement.
+  bool atlas_prepared{}, merger_initialized{}, source_bound{}, anchor_prepared{}, added{};
+  bool snapshot_attempted{}, snapshot_complete{}, validated{}, published{}, cancelled{};
+  anchored_source_metrics atlas{};
+  merge_metrics merge{};
+  validation_metrics validation{};
+  // Current-attempt outer timings; native snapshot_ns is inside merge.
+  uint64_t atlas_prepare_ns{}, initialize_ns{}, bind_ns{}, anchor_prepare_ns{}, add_ns{};
+  uint64_t validation_ns{}, total_ns{};
+  // Copied after temporary owners retire: controller/merger current0, output
+  // current0 on discard or independently retained on publication.
+  resident_merge_budget controller{}, merger{}, output{};
+};
 struct resident_spr_budget {
   uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
   uint64_t allocations{}, tracked_copy_bytes{};
@@ -364,9 +385,10 @@ class workspace {
   // Failure publishes no owner/name, preserves runs/views and discards partial
   // output. Main wrapper history may rise; source payload and private/run
   // histories do not change. Reports own only copied observations, no atlas or
-  // anchor provenance; fragments survive source drop but cannot be reinserted.
+  // anchor provenance; fragments survive source drop but carry no reinsertion authority.
   // Cancellation is synchronous phase/prepublication gating, not interruption.
-  // Fragment operations are ONLY stats/objects/validate/Fitch/SPR/drop/clear.
+  // Fragment operations are stats/objects/validate/Fitch/SPR/drop/clear and the
+  // checked merge_clade bridge, never ordinary complete-graph merging.
   bool extract_clade(const char* destination, object_handle source, uint64_t node,
                      object_handle&, resident_extraction_report&, error&) noexcept;
   // Extract 1..4 bounded clades using ONE fresh transient full-source atlas.
@@ -439,7 +461,8 @@ class workspace {
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including
   // empty-UA/mixed/repeated/re-SPR inputs; ordinary inputs produce fitch_tree.
-  // Fragment outputs do not gain complete-tree/merge/reinsertion permissions.
+  // Fragment outputs do not gain complete-tree/ordinary-merge permissions;
+  // only merge_clade can publish a checked whole-DAG clade substitution.
   // Prefix is an identifier1..61; IDs are checked start+i; trials1..8 counts
   // VALID proposals, with all-trial capacity including rollback tombstones.
   // Sources may repeat; graph-based initialization proves actual eligibility
@@ -497,6 +520,29 @@ class workspace {
   // add/snapshot/validation/publication boundaries, never inside these kernels.
   bool merge_graphs(const char* destination, const object_handle* sources,
                     size_t count, object_handle&, resident_merge_report&, error&) noexcept;
+  // Publish ONE owned merged_result: the complete parent PLUS its variant with
+  // one clade replaced, not destructive grafting or exactly two encoded trees.
+  // Parent is an eligible ordinary reference-UA sampled/Fitch tree; fragment
+  // must retain anchored_fragment kind. NODE is the PARENT's non-UA runtime ID.
+  // A fresh full-source atlas, a bound native merger and its prepared anchor
+  // prove reference/boundary/EXACT named-leaf/genome compatibility. No caller
+  // anchor/provenance authority, cache or ordinary fragment-merge bypass.
+  // Input/output GLOBAL graph caps apply, not SPR's original-input local caps.
+  // Reserve ALL workspace LIMITs + controller + merge + output before work.
+  // All three private budgets coexist; source/fragment and retained-run science,
+  // views/history stay frozen, while admitted main wrapper history may rise.
+  // Native execution is serial (workers_used1), with cooperative phase/final
+  // stop gates, not mid-kernel interruption. A failed add is destroy-only.
+  // Publish only after complete snapshot/full validation; every failure keeps
+  // the result unchanged and retires partial output/temporary owners. Reports
+  // own copied phases/counts/native prefixes/budgets, never borrowed authority.
+  // By-value inputs allow natural result-variable reuse; report/result/name
+  // storage is otherwise separate, with no arbitrary overlap guarantee.
+  // Output owns all projected data and survives BOTH source drops. Native
+  // added success is not a novelty/improvement/archival-persistence promise.
+  bool merge_clade(const char* destination, object_handle parent, uint64_t node,
+                   object_handle fragment, object_handle& result,
+                   resident_clade_merge_report&, error&) noexcept;
   // Cheap invalid preflight preserves finalized state. Accepted replacement
   // retires it BEFORE acquiring a new run: even failed new initialization makes
   // old run handles/views stale, but never retires previous graph/result owners.
