@@ -1,6 +1,7 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ckit/core.hpp>
+#include "larch3_grammar.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -16,8 +17,9 @@ bool valid_name(const char* name) noexcept {
 }
 
 namespace {
-constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades };
+constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into };
+static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -39,9 +41,9 @@ constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
-bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades; }
+bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into; }
 size_t first_number_word(command_kind kind) noexcept {
-  return kind == command_kind::spr || kind == command_kind::merge_clades ? 11 : kind == command_kind::merge_clade ? 7 : numeric_word;
+  return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into ? 11 : kind == command_kind::merge_clade ? 7 : numeric_word;
 }
 struct command_shape { const char* signature; uint8_t arguments, names, numbers; bool path; };
 command_shape shape(command_kind kind) noexcept {
@@ -67,6 +69,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::extract_many: return {"expected extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]])", 3, 2, 1, false};
     case command_kind::merge_clade: return {"expected merge_clade(DEST, PARENT, NODE, FRAGMENT)", 4, 3, 1, false};
     case command_kind::merge_clades: return {"expected merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]])", 4, 3, 1, false};
+    case command_kind::merge_clades_into: return {"expected merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1])", 5, 4, 1, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
@@ -83,6 +86,26 @@ bool unsigned_decimal(ckit::text_view text, uint64_t& value) noexcept {
   return true;
 }
 struct raw_token_range { size_t begin{}, end{}; };
+// Native arithmetic/name/path leaves stage only a diagnostic or blocked state.
+// They cannot emit/narrow a delta. Handwritten bootstrap callbacks forward the
+// staged outcome on return; the grammar engine owns that step for declarations.
+struct semantic_diagnostics {
+  ckit::diagnostic problem{};
+  bool blocked{}, failed{};
+  void block() noexcept { blocked = true; }
+  void fail(const char* message, ckit::span source = {}) noexcept {
+    failed = true; problem.source = source;
+    snprintf(problem.message, sizeof(problem.message), "%s", message);
+  }
+};
+struct forward_diagnostics {
+  semantic_diagnostics& source;
+  ckit::delta& target;
+  ~forward_diagnostics() noexcept {
+    if (source.failed) target.fail(source.problem.message, source.problem.source, source.problem.origin);
+    else if (source.blocked) target.block();
+  }
+};
 size_t next_meaningful(ckit::context& context, size_t begin, size_t end) noexcept {
   while (begin < end && context.token_at(begin).kind == ckit::token_kind::newline) ++begin;
   return begin;
@@ -124,7 +147,7 @@ bool preceding_environment(ckit::context& context, ckit::delta& delta, uint64_t&
   }
   delta.fail("command owner is not in source order", context.subject().source); return false;
 }
-bool find_constant(ckit::context& context, ckit::delta& delta, uint64_t environment,
+bool find_constant(ckit::context& context, semantic_diagnostics& delta, uint64_t environment,
                    ckit::text_view name, bool scan_all, bool& found, constant_value& value, size_t& visited) noexcept {
   found = false; visited = 0;
   while (environment) {
@@ -158,7 +181,7 @@ bool find_constant(ckit::context& context, ckit::delta& delta, uint64_t environm
   }
   return true;
 }
-bool named_constant(ckit::context& context, ckit::delta& delta, uint64_t environment,
+bool named_constant(ckit::context& context, semantic_diagnostics& delta, uint64_t environment,
                     ckit::text_view name, ckit::span use, constant_value& value) noexcept {
   if (name.size > 63) { delta.fail("constant name exceeds 63 bytes", use); return false; }
   bool found{}; size_t visited{};
@@ -166,7 +189,7 @@ bool named_constant(ckit::context& context, ckit::delta& delta, uint64_t environ
   if (!found) { delta.fail("unknown constant name (only earlier declarations are visible)", use); return false; }
   return true;
 }
-bool anchored_path(ckit::context& context, ckit::delta& delta, const constant_value& value,
+bool anchored_path(ckit::context& context, semantic_diagnostics& delta, const constant_value& value,
                    ckit::span use, ckit::text_view& text) noexcept {
   const auto owner = unpack_owner(value.owner);
   if (!owner) { delta.fail("invalid path literal owner", use); return false; }
@@ -222,7 +245,7 @@ bool split_arguments(ckit::context& context, raw_token_range body, raw_token_ran
 // Semantic mode checks every operation in the original evaluation order.
 struct numeric_expression {
   ckit::context& context;
-  ckit::delta& delta;
+  semantic_diagnostics& delta;
   raw_token_range range;
   bool evaluate{};
   uint64_t environment{};
@@ -343,6 +366,8 @@ bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
   return decode_path({bytes.data + size_t(begin), size_t(end - begin)}, destination, err, allow_dash);
 }
 void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
+  semantic_diagnostics diagnostics{};
+  forward_diagnostics forward{diagnostics, delta};
   // Syntax is refined per shared coarse grammarlet, never by a private
   // whole-stream parser. The semantic rule observes this fact separately.
   const auto begin = next_meaningful(context, 0, context.token_count());
@@ -357,33 +382,25 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   const auto verb_token = context.token_at(begin);
   const auto verb = context.text(verb_token); command_kind kind{};
   if (text_is(verb, "const")) {
-    constexpr const char* signature = "expected const NAME = EXPR";
-    const auto name_index = next_meaningful(context, begin + 1, end);
-    if (name_index == end) { delta.fail(signature, context.subject().source); return; }
-    const auto name = context.token_at(name_index);
-    if (name.kind != ckit::token_kind::identifier) { delta.fail("expected constant identifier", name.source); return; }
-    const auto equal = next_meaningful(context, name_index + 1, end);
-    if (equal == end) { delta.fail(signature, context.subject().source); return; }
-    if (!punctuation(context, equal, "=")) { delta.fail(signature, context.token_at(equal).source); return; }
-    const raw_token_range expression{next_meaningful(context, equal + 1, end), end};
-    if (expression.begin == end) { delta.fail(signature, context.subject().source); return; }
+    grammar_detail::constant_syntax parsed{};
+    if (!grammar_detail::recognize_constant(context, delta, begin, end, parsed)) return;
+    const auto name = context.token_at(parsed.name_begin);
+    const raw_token_range expression{parsed.initializer_begin, parsed.initializer_end};
     ckit::fact_value syntax{};
     syntax.words[0] = uint64_t(command_kind::constant);
     syntax.words[1] = name.source.begin - context.subject().source.begin;
     syntax.words[2] = name.source.end - context.subject().source.begin;
+    syntax.words[grammar_detail::initializer_word] = uint64_t(parsed.kind);
     const auto first = context.token_at(expression.begin);
-    if (first.kind == ckit::token_kind::quoted) {
-      const auto extra = next_meaningful(context, expression.begin + 1, expression.end);
-      if (extra != expression.end) {
-        delta.fail("path initializer must be one quoted string", context.token_at(extra).source); return;
-      }
+    if (parsed.kind == grammar_detail::initializer::quoted_path) {
       syntax.words[path_begin_word] = first.source.begin - context.subject().source.begin;
       syntax.words[path_end_word] = first.source.end - context.subject().source.begin;
       syntax.words[path_owner_word] = pack_owner(context.subject().handle);
       syntax.words[constant_type_word] = uint64_t(constant_type::path);
     } else {
       uint64_t unused{};
-      if (!numeric_expression{context, delta, expression, false}.read(unused)) return;
+      if (parsed.kind == grammar_detail::initializer::numeric &&
+          !numeric_expression{context, diagnostics, expression, false}.read(unused)) return;
       if (expression.begin > __UINT32_MAX__ || expression.end > __UINT32_MAX__) {
         delta.fail("numeric expression token range exceeds uint32", range_source(context, expression)); return;
       }
@@ -416,6 +433,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "extract_many")) kind = command_kind::extract_many;
   else if (text_is(verb, "merge_clade")) kind = command_kind::merge_clade;
   else if (text_is(verb, "merge_clades")) kind = command_kind::merge_clades;
+  else if (text_is(verb, "merge_clades_into")) kind = command_kind::merge_clades_into;
   else { delta.fail("unknown command (try help)", verb_token.source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   auto expected = shape(kind);
@@ -439,6 +457,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   if (kind == command_kind::merge_clades && (count == 4 || count == 6 || count == 8)) {
     expected.arguments = uint8_t(count); expected.names = uint8_t(count / 2 + 1); expected.numbers = uint8_t(count / 2 - 1);
   }
+  if (kind == command_kind::merge_clades_into && (count == 5 || count == 7)) {
+    expected.arguments = uint8_t(count); expected.names = uint8_t((count + 3) / 2); expected.numbers = uint8_t((count - 3) / 2);
+  }
   if (count != expected.arguments || (expected.arguments && after_verb == end)) {
     delta.fail(expected.signature, context.subject().source); return;
   }
@@ -446,7 +467,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     const auto range = arguments[i]; const auto token = context.token_at(range.begin);
     const bool identifier = kind == command_kind::spr ? !i || i >= 4
       : kind == command_kind::merge_clade ? i != 2
-      : kind == command_kind::merge_clades ? i < 2 || i % 2 : i < expected.names;
+      : kind == command_kind::merge_clades ? i < 2 || i % 2
+      : kind == command_kind::merge_clades_into ? i < 3 || !(i % 2) : i < expected.names;
     if (identifier || expected.path) {
       const bool accepted = identifier ? token.kind == ckit::token_kind::identifier
         : token.kind == ckit::token_kind::quoted || token.kind == ckit::token_kind::identifier;
@@ -455,7 +477,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       }
     } else {
       uint64_t unused{};
-      if (!numeric_expression{context, delta, range, false}.read(unused)) return;
+      if (!numeric_expression{context, diagnostics, range, false}.read(unused)) return;
     }
   }
   ckit::fact_value syntax{}; syntax.words[0] = uint64_t(kind);
@@ -463,7 +485,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   for (size_t i = 0; i < expected.names; ++i) {
     const auto argument = kind == command_kind::spr && i ? i + 3
       : kind == command_kind::merge_clade && i == 2 ? 3
-      : kind == command_kind::merge_clades && i >= 2 ? 3 + 2 * (i - 2) : i;
+      : kind == command_kind::merge_clades && i >= 2 ? 3 + 2 * (i - 2)
+      : kind == command_kind::merge_clades_into && i >= 3 ? 4 + 2 * (i - 3) : i;
     const auto token = context.token_at(arguments[argument].begin);
     syntax.words[1 + i * 2] = token.source.begin - origin;
     syntax.words[2 + i * 2] = token.source.end - origin;
@@ -474,7 +497,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   for (size_t i = 0; i < expected.numbers; ++i) {
     const auto argument = kind == command_kind::spr ? i + 1
       : kind == command_kind::merge_clade ? 2
-      : kind == command_kind::merge_clades ? 2 + 2 * i : expected.names + i;
+      : kind == command_kind::merge_clades ? 2 + 2 * i
+      : kind == command_kind::merge_clades_into ? 3 + 2 * i : expected.names + i;
     const auto range = arguments[argument];
     if (range.begin > __UINT32_MAX__ || range.end > __UINT32_MAX__) {
       delta.fail("numeric expression token range exceeds uint32", range_source(context, range)); return;
@@ -491,11 +515,107 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   }
   if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
 }
+struct constant_semantic_input { ckit::region_handle predecessor{}; };
+ckit::grammar::native_result prepare_constant(ckit::context& context, void* opaque,
+    uint16_t action, const ckit::fact_value* inputs, size_t count,
+    ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
+  using native_result = ckit::grammar::native_result;
+  semantic_diagnostics diagnostics{};
+  const auto failed = [&]() noexcept {
+    problem = diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  if (!opaque || !inputs || count != 2 || action > 2) {
+    diagnostics.fail("invalid constant native grammar binding", context.subject().source);
+    return failed();
+  }
+  const auto predecessor = static_cast<constant_semantic_input*>(opaque)->predecessor;
+  const uint64_t environment = !predecessor ? 0
+    : command_kind(inputs[1].words[0]) == command_kind::constant
+      ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  value.words[environment_word] = environment;
+  value.words[grammar_detail::initializer_word] = 0;
+  const auto source = context.bytes();
+  const auto begin = value.words[1], end = value.words[2];
+  const ckit::span definition{context.subject().source.begin + size_t(begin),
+                              context.subject().source.begin + size_t(end)};
+  if (begin > end || end > source.size || end - begin > 63) {
+    diagnostics.fail("constant name exceeds 63 bytes", definition); return failed();
+  }
+  char copied_name[64]{}; memcpy(copied_name, source.data + size_t(begin), size_t(end - begin));
+  if (!valid_name(copied_name)) {
+    diagnostics.fail("invalid object identifier", definition); return failed();
+  }
+  const ckit::text_view name{source.data + size_t(begin), size_t(end - begin)};
+  bool duplicate{}; constant_value ignored{}; size_t declarations{};
+  if (!find_constant(context, diagnostics, environment, name, true, duplicate, ignored, declarations)) return failed();
+  if (duplicate) { diagnostics.fail("duplicate constant name", definition); return failed(); }
+  if (declarations == maximum_constants) {
+    diagnostics.fail("submission exceeds 22 constant declarations", definition); return failed();
+  }
+  constant_value path{}; ckit::span path_use{}; bool has_path{};
+  if (action == 0) {
+    has_path = true;
+    path = {constant_type::path, 0, value.words[path_begin_word],
+            value.words[path_end_word], value.words[path_owner_word]};
+    path_use = {context.subject().source.begin + size_t(path.begin),
+                context.subject().source.begin + size_t(path.end)};
+  } else {
+    const auto packed = value.words[numeric_word];
+    const raw_token_range range{size_t(uint32_t(packed)), size_t(uint32_t(packed >> 32))};
+    if (action == 1) {
+      // The semantic grammar selected inferred alias type, not uint64 coercion.
+      const auto first = context.token_at(range.begin);
+      constant_value alias{};
+      if (!named_constant(context, diagnostics, environment, context.text(first), first.source, alias)) return failed();
+      if (alias.type == constant_type::number) value.words[numeric_word] = alias.number;
+      else { has_path = true; path = alias; path_use = first.source; }
+    } else {
+      uint64_t number{};
+      if (!numeric_expression{context, diagnostics, range, true, environment}.read(number)) return failed();
+      value.words[numeric_word] = number;
+    }
+  }
+  if (has_path) {
+    ckit::text_view text{}; error err{};
+    if (!anchored_path(context, diagnostics, path, path_use, text)) return failed();
+    if (!decode_path(text, nullptr, err)) { diagnostics.fail(err.message, path_use); return failed(); }
+    value.words[path_begin_word] = path.begin;
+    value.words[path_end_word] = path.end;
+    value.words[path_owner_word] = path.owner;
+    value.words[constant_type_word] = uint64_t(constant_type::path);
+    value.words[numeric_count_word] = value.words[numeric_word] = 0;
+  }
+  return native_result::ready;
+}
+void resolve_constant(ckit::context& context, ckit::delta& delta) noexcept {
+  constant_semantic_input native{};
+  bool located{};
+  for (size_t i = 0; i < context.owner().region_count(); ++i) {
+    const auto owner = context.owner().region(i).handle;
+    if (owner == context.subject().handle) { located = true; break; }
+    native.predecessor = owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order", context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{
+    {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
+  };
+  const ckit::grammar::semantic_bindings bindings{
+    inputs, 2, {}, prepare_constant, &native, 3
+  };
+  const auto status = ckit::grammar::apply(grammar_detail::constant_semantics(), bindings, context, delta);
+  if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
+      status != ckit::grammar::status::native_error)
+    delta.fail("constant semantic grammar configuration failure", context.subject().source);
+}
 void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
+  semantic_diagnostics diagnostics{};
+  forward_diagnostics forward{diagnostics, delta};
   const auto syntax = context.read(syntax_key);
   if (!syntax.present) { delta.block(); return; }
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
+  if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
   uint64_t environment{};
   if (!preceding_environment(context, delta, environment)) return;
   value.words[environment_word] = environment;
@@ -507,12 +627,11 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
   if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
   if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
+  if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
   for (size_t i = 0; i < expected.names; ++i) {
     const auto begin = value.words[1 + i * 2], end = value.words[2 + i * 2];
     if (begin > end || end > source.size || end - begin > 63) {
-      if (kind == command_kind::constant)
-        delta.fail("constant name exceeds 63 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
-      else delta.fail("object name exceeds 63 bytes");
+      delta.fail("object name exceeds 63 bytes");
       return;
     }
     char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
@@ -522,37 +641,12 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     }
   }
   constant_value path{}; ckit::span path_use{}; bool has_path{};
-  if (kind == command_kind::constant) {
-    const auto begin = size_t(value.words[1]), end = size_t(value.words[2]);
-    const ckit::text_view name{source.data + begin, end - begin};
-    const ckit::span definition{context.subject().source.begin + begin, context.subject().source.begin + end};
-    bool duplicate{}; constant_value ignored{}; size_t declarations{};
-    if (!find_constant(context, delta, environment, name, true, duplicate, ignored, declarations)) return;
-    if (duplicate) { delta.fail("duplicate constant name", definition); return; }
-    if (declarations == maximum_constants) { delta.fail("submission exceeds 22 constant declarations", definition); return; }
-    if (constant_type(value.words[constant_type_word]) == constant_type::path) {
-      has_path = true;
-      path = {constant_type::path, 0, value.words[path_begin_word], value.words[path_end_word], value.words[path_owner_word]};
-      path_use = {context.subject().source.begin + size_t(path.begin), context.subject().source.begin + size_t(path.end)};
-    } else {
-      const auto packed = value.words[numeric_word];
-      const raw_token_range range{size_t(uint32_t(packed)), size_t(uint32_t(packed >> 32))};
-      const auto first = context.token_at(range.begin);
-      if (first.kind == ckit::token_kind::identifier && next_meaningful(context, range.begin + 1, range.end) == range.end) {
-        constant_value alias{};
-        if (!named_constant(context, delta, environment, context.text(first), first.source, alias)) return;
-        expected.numbers = 0; // A sole name infers either type, without numeric coercion.
-        if (alias.type == constant_type::number) value.words[numeric_word] = alias.number;
-        else { has_path = true; path = alias; path_use = first.source; }
-      }
-    }
-  }
   if (expected.path) {
     const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
     path_use = {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)};
     if (begin > end || end > source.size) { delta.fail("invalid path span", path_use); return; }
     if (constant_type(value.words[constant_type_word]) == constant_type::path_name) {
-      if (!named_constant(context, delta, environment, {source.data + size_t(begin), size_t(end - begin)}, path_use, path)) return;
+      if (!named_constant(context, diagnostics, environment, {source.data + size_t(begin), size_t(end - begin)}, path_use, path)) return;
       if (path.type != constant_type::path) { delta.fail("path argument requires a path constant", path_use); return; }
     } else {
       path = {constant_type::path, 0, begin, end, value.words[path_owner_word]};
@@ -561,7 +655,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   }
   if (has_path) {
     ckit::text_view text{}; error err{};
-    if (!anchored_path(context, delta, path, path_use, text)) return;
+    if (!anchored_path(context, diagnostics, path, path_use, text)) return;
     if (!decode_path(text, nullptr, err, kind != command_kind::save)) { delta.fail(err.message, path_use); return; }
     value.words[path_begin_word] = path.begin;
     value.words[path_end_word] = path.end;
@@ -574,7 +668,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     const auto packed = value.words[first_number_word(kind) + i];
     const raw_token_range range{size_t(uint32_t(packed)), size_t(uint32_t(packed >> 32))};
     uint64_t number{};
-    if (!numeric_expression{context, delta, range, true, environment}.read(number)) return;
+    if (!numeric_expression{context, diagnostics, range, true, environment}.read(number)) return;
     const auto argument_source = range_source(context, range);
     value.words[first_number_word(kind) + i] = number;
     if (kind == command_kind::begin && ((i == 4 && (number < 1 || number > 4)) || (i == 5 && (number < 1 || number > 8)))) {
@@ -606,8 +700,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
 ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
-  // extract_many/merge_clade/merge_clades kinds22..24 use bits21..23.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23);
+  // extract_many/merge_clade/merge_clades/merge_clades_into kinds22..25 use bits21..24.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -620,10 +714,10 @@ bool core_success(ckit::result status, error& err) noexcept {
 // Bounded copied reports keep response keys beside their scalar values, with
 // no state ledger and no writes after an error.
 struct response_number { const char* key; uint64_t value; };
-bool response_numbers(FILE* output, const response_number* fields, size_t count) noexcept {
+bool response_numbers(FILE* output, const response_number* fields, size_t count, bool newline = true) noexcept {
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].key, (unsigned long long)fields[i].value) < 0) return false;
-  return fputc('\n', output) != EOF;
+  return !newline || fputc('\n', output) != EOF;
 }
 const char* phase_name(run_phase phase) noexcept {
   switch (phase) {
@@ -744,6 +838,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
+    if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
     const auto* numbers = value.words + first_number_word(kind);
@@ -760,14 +855,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         handle.slot, (unsigned long long)handle.generation, (unsigned long long)stats.nodes, (unsigned long long)stats.edges,
         (unsigned long long)stats.mutations, (unsigned long long)stats.owned_bytes, (unsigned long long)stats.load_number,
         unsigned(stats.kind), (unsigned long long)workspace.reserved_bytes());
-    } else if (kind == command_kind::merge_clades) {
-      resident_clade_merge_request requests[3]{}; resident_clade_merge_batch_report report{};
-      if (!workspace.lookup(names[1], source_handle, err)) return failed();
+    } else if (kind == command_kind::merge_clades || kind == command_kind::merge_clades_into) {
+      const bool into = kind == command_kind::merge_clades_into;
+      resident_clade_merge_request requests[3]{};
+      resident_clade_merge_into_report fused{};
+      auto& report = fused.clades;
+      object_handle base{};
+      if (into && !workspace.lookup(names[1], base, err)) return failed();
+      if (!workspace.lookup(names[into ? 2 : 1], source_handle, err)) return failed();
       for (size_t i = 0; i < expected.numbers; ++i) {
         requests[i].node = numbers[i];
-        if (!workspace.lookup(names[i + 2], requests[i].fragment, err)) return failed();
+        if (!workspace.lookup(names[i + (into ? 3 : 2)], requests[i].fragment, err)) return failed();
       }
-      if (!workspace.merge_clades(names[0], source_handle, requests, expected.numbers, handle, report, err)) return failed();
+      const bool merged = into
+        ? workspace.merge_clades_into(names[0], base, source_handle, requests, expected.numbers, handle, fused, err)
+        : workspace.merge_clades(names[0], source_handle, requests, expected.numbers, handle, report, err);
+      if (!merged) return failed();
       ++impl_->committed; // ALL independent variants precede ONE publication response.
       if (output) {
         const auto& atlas = report.atlas; const auto& merge = report.merge; const auto& validation = report.validation;
@@ -821,7 +924,17 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"output_peak_bytes",owned.peak_bytes},{"output_scratch_peak_bytes",owned.scratch_peak_bytes},
           {"output_allocations",owned.allocations},{"output_tracked_copy_bytes",owned.tracked_copy_bytes}
         };
-        if (fprintf(output,"merge_clades %s",names[0]) < 0 || !response_numbers(output,summary,sizeof(summary)/sizeof(*summary))) written=-1;
+        const auto* label = into ? "merge_clades_into" : "merge_clades";
+        if (fprintf(output,"%s %s",label,names[0]) < 0 || !response_numbers(output,summary,sizeof(summary)/sizeof(*summary),!into)) written=-1;
+        if (into && written >= 0) {
+          const auto& input = fused.base;
+          const response_number fields[]{
+            {"base_slot",input.source.slot},{"base_generation",input.source.generation},
+            {"base_attempted",input.attempted},{"base_added",input.added},
+            {"base_problem",uint64_t(input.problem)},{"base_problem_offset",input.problem_offset},{"base_add_ns",input.add_ns}
+          };
+          if (!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
+        }
         for (size_t i = 0; i < report.count && written >= 0; ++i) {
           const auto& request = report.requests[i];
           const response_number row[]{
@@ -833,7 +946,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             {"problem",uint64_t(request.problem)},{"problem_offset",request.problem_offset},
             {"anchor_prepare_ns",request.anchor_prepare_ns},{"add_ns",request.add_ns}
           };
-          if (fprintf(output,"merge_clades_request %s",names[0]) < 0 || !response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
+          if (fprintf(output,"%s_request %s",label,names[0]) < 0 || !response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
         }
       }
     } else if (kind == command_kind::merge_clade) {
@@ -1416,6 +1529,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]]); owns 1..4 clades from ONE fresh atlas.\n"
         "merge_clade(DEST, PARENT, NODE, FRAGMENT); checks one parent/clade pair and publishes a complete merged_result.\n"
         "merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]); checks 1..3 ordered pairs.\n"
+        "merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]); accumulates 1..2 checked variants with BASE.\n"
         "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
         "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
         "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
@@ -1441,7 +1555,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Extract prepares a fresh full-source controller-budget atlas; fragment+verification use a private output budget.\n"
         "Extract_many shares only that one atlas, checks every anchor first and publishes PREFIX_0.._3 together or none.\n"
         "Repeated/overlapping nodes are allowed; PREFIX<=61, one output LIMIT per result, serial extraction/verification.\n"
-        "Its anchored_fragment owns the source-parent UA boundary and supports validate/stats/objects/fitch/spr/drop plus checked merge_clade/merge_clades.\n"
+        "Its anchored_fragment owns the source-parent UA boundary and supports validate/stats/objects/fitch/spr/drop plus checked merge_clade/merge_clades/merge_clades_into.\n"
         "Merge_clade requires an eligible ordinary-reference-UA sampled/Fitch parent and an exactly compatible fragment at parent NODE.\n"
         "It owns the original parent PLUS a substituted variant, not a destructive graft or exactly-two-tree guarantee.\n"
         "Fresh atlas/controller, merger and output LIMITs are reserved; native execution is serial, added is not novelty or improvement.\n"
