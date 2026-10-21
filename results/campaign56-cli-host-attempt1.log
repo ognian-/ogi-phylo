@@ -1,0 +1,9 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+    Start 101: test_larch3_merge_clade_campaign
+1/2 Test #101: test_larch3_merge_clade_campaign ...   Passed    2.38 sec
+    Start 105: test_larch3_merge_clade_cli
+2/2 Test #105: test_larch3_merge_clade_cli ........   Passed    0.21 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   2.60 sec

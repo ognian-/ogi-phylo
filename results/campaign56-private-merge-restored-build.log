@@ -1,0 +1,4 @@
+[0/2] Re-checking globbed directories...
+[1/4] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_merge_clade.cpp.o
+[2/4] Linking CXX static library libogi_larch3.a
+[3/4] Linking CXX executable larch3

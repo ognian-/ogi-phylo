@@ -5,8 +5,164 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [fragment-local fixed-UA SPR](#fifty-fifth-campaign-fragment-local-fixed-ua-spr).
-Latest completed: [fragment-local fixed-UA SPR](#fifty-fifth-campaign-fragment-local-fixed-ua-spr).
+Latest implementation: [checked clade-to-whole-DAG publication](#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
+Latest completed: [checked clade-to-whole-DAG publication](#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
+
+## Fifty-sixth campaign: checked clade-to-whole-DAG publication
+
+COMPLETE at app `4ac831c` with reviewed host correction `b51e044`.
+Independent production/native/CLI/host source reviews pass; the SAME umbrella stays ACTIVE at4/5
+complete. All declared profiles and independently audited technical evidence
+pass. The corrected complete four-configuration packet passes after the retained
+first host-check failure below; final original-packet/summary/documentation
+reviews and scoped clean-drained closure PASS. The fifth scope follows these findings.
+
+New `merge_clade(DEST,PARENT,NODE,FRAGMENT)` and its checked workspace API
+use the EXISTING anchored merge kernel: fresh full-parent atlas, fresh bound
+merger, merger-prepared current anchor, compatible replacement, snapshot/full
+validation and ONE independent `merged_result`. Parent is an eligible ordinary
+reference-UA sampled/Fitch tree; replacement stays an anchored_fragment.
+The result is original PLUS a complete substituted variant, not destructive
+grafting, cumulative tree editing or a guarantee of exactly two encoded trees:
+canonical sharing may encode recombinations. `added` proves native ingestion,
+not novelty/improvement; raw unchanged/fullroot/singleton cases are idempotent
+but still report graphs_added2, add_calls/successes1 and anchored_calls/successes1.
+
+Exact reference bytes, source-parent boundary CONTENT across stores, compact
+attachment, named-leaf universe/genomes and native eligibility are checked
+against THIS parent/current runtime node. No authority/history assertion or
+cache escapes; atlas.verify is deliberately not used on optimized variants.
+Ordinary fragment merge/sampling/save/run/clades/re-extraction bans remain.
+GLOBAL graph bounds apply, not original-input search caps. The new glue adds
+no optimizer, native kernel/RNG/runtime rule or general provenance framework.
+
+Independent tiny chain/CDRA×P1/P4 tests reuse the fixed-UA 2→1 SPR oracle, then
+construct a COMPLETE substituted tree from bounded outside ancestry, ordered
+links, full-reference states and named leaves, without atlas ranks/authority.
+A separate canonical role/genome/leaf-partition/edge/minimum-weight union oracle
+checks the whole scientific result; ordinary merge(original,full_variant) is a
+secondary control, not the sole oracle. Raw/Fitch/SPR, ordinary Fitch parent,
+fullroot/singleton/idempotent cases, input destruction and whole-result
+validation/sampling/ordinary-merge/save compose through actual APIs.
+
+Genuine separately extracted wrong-boundary (same entry count/different base),
+reference, same-boundary sibling universe and leaf-genome inputs fail native
+anchored addition, retaining truthful poisoned-prefix work but no result.
+Old malformed attachment/name/weight native tests remain unchanged, not
+fabricated by const-casting resident views. Five retained session phases keep
+science/private history/borrowed views; exactMAX/overflow/aggregate/held quota,
+name/slot/foreign/stale/ABA and natural input/result reuse are checked.
+Merger LIMIT1 and an actual measured singleton-extraction output LIMIT prove
+early and later whole-output failure cleanup while admitting input construction.
+There is no mutable-option tiny-controller trick or asynchronous stop hook.
+Prestop is exercised; later synchronous gates are source-reviewed. Main wrapper
+history may rise; temporary controller/merger and failed output current are0.
+
+The [first native run](results/campaign56-native-attempt1.log) builds but fails
+four NEW science cases in0.28s: the test initializes its fresh-object model,
+then replay initializes it again, doubling child degrees before those cases'
+bridge call. The correction uses a separate fresh replay model and preserves
+ALL scientific assertions; no old helper or production code changes. Original
+failed log remains. [Attempt2](results/campaign56-native-attempt2.log) passes
+in0.32s. [Actual CLI/new host](results/campaign56-cli-host-attempt1.log) passes
+2/2 in2.60s, with23 actual tiny CLI children and13 synthetic host groups.
+
+| App verification | Actual result | Report |
+| --- | --- | --- |
+| Declared Release scope | 89/89, 36.66s | [Tests](results/campaign56-release-attempt1.log) |
+| Focused Debug | 31/31, 23.92s | [Tests](results/campaign56-debug-attempt1.log) |
+| Focused ASan | 31/31, 44.61s | [Tests](results/campaign56-asan-attempt1.log) |
+| Focused UBSan, fail-fast | 31/31, 31.16s | [Tests](results/campaign56-ubsan-attempt1.log) |
+| Focused TSan | 31/31, 102.62s | [Tests](results/campaign56-tsan-attempt1.log) |
+
+The [predeclared scope](results/campaign56-verification-scope.md) is ALL79
+native +ALL9 actual CLI +ONLY the new current host checker for Release;
+focused profiles cover21 larch3 native +9 actual CLI +that checker=31.
+Historical host acquisitions/heavy non-larch3 sanitizer histories are not
+replayed; no new failure is excluded. Companion C24's five profiles/cost/
+restoration pass separately at technical-evidence commit `9fe3721`, not as
+proof of this application's science.
+
+| Drained warm j1 private rebuild | Wall time | Max-child RSS KiB | Exact scope |
+| --- | ---: | ---: | --- |
+| [New merge glue](results/campaign56-private-merge-build.metrics.tsv) | 1.818723721s | 86,476 | ONE TU + archive |
+| [Changed command](results/campaign56-private-command-build.metrics.tsv) | 3.075043085s | 94,884 | ONE TU + archive + CLI link |
+
+Configuration is excluded; these are not clean/cold builds, unchanged kernel/
+workspace costs or aggregate RSS. Exact merge-source restoration and CLI relink
+precede the command probe; final
+[hash restoration](results/campaign56-restored-source-hashes.log), zero source/
+diff changes and full downstream relink precede profiles. Distinct link scopes
+must not be conflated or summed into a project compile-cost claim.
+
+### Actual whole-DAG publication and retained checker failure
+
+[First acquisition](results/campaign56-first-acquisition.log) preserves an
+actual child that EXITED0 with all131 response lines, then fails the HOST
+checker: it sums `merge_anchored_mapping_ns + merge_add_attempt_ns` as disjoint
+inside bind. Native mapping accumulates allocation BEFORE ordinary add AND map
+fill INSIDE that add, so the sum double-counts a partly overlapping interval.
+This is a checker-contract failure, not failed scientific execution or changed
+production timing. Original failed manifest/raw/failure remain outside Git at
+`../ogi-phylo-results/campaign56-clade-merge-attempt1*`; they are not overwritten
+or counted as a completed four-configuration packet.
+
+Reviewed host-only correction `b51e044` changes just the driver/checker and its
+regression: each mapping/add interval must separately fit bind, and bind must
+fit the outer call. No timing slack or production/API/schema change. The new
+[14-group regression](results/campaign56-host-overlap-fix-attempt1.log) passes
+2.209s, including valid partial-overlap acceptance and out-of-bound rejection;
+the SAME original131 lines pass corrected offline audit. That host-only
+regression is additional evidence after the earlier31-check native profiles,
+not a claim those epochs ran the later14-group version.
+
+Root explicitly admits [fresh corrected attempt2](results/campaign56-corrected-acquisition-attempt2.log)
+of the SAME35-command scientific recipe across ALL FOUR configurations. It
+passes and remains separately outside Git at
+`../ogi-phylo-results/campaign56-clade-merge-attempt2*` (four-row/26-column TSV,
+manifest and original compressed raw). No native source/kernel change, hidden retry,
+score redraw or overwrite recovers the old epoch.
+
+The same canonical956827B real10k PB feeds one retained parent1979/id12,
+shared-atlas extraction/Fitch/SPR for roots12/13/15, then checked merge of ONLY
+improved_0 at parent node12. Every child passes35 commands/131 response lines,
+inventories8→8→4→7→7→4→5→5→1→0,14 external validation jobs and24 valid SPR
+trials/27 queries (0 accepted,2 ties,22 worse). Native original+variant ingestion
+reports graphs_added2, source_nodes26598/source_edges26596 and actual output
+13299N/13298E/17054M=A, tree_fast_path1. Equal counts are OBSERVED, not inferred
+from accepted0 or a required novelty outcome. Both parent/fragment inputs drop
+before the SAME complete survivor validates; copied scientific/semantic work
+agrees across all configurations and before/after input drops.
+
+| Backing / workers | SERIAL bridge total | Whole CLI process | Max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Chain / 1 | 88.533607ms | 0.360153910s | 39,744 |
+| Chain / 4 | 93.423684ms | 0.297488817s | 39,564 |
+| CDRA / 1 | 90.729696ms | 0.367338483s | 41,824 |
+| CDRA / 4 | 91.952827ms | 0.301281408s | 41,684 |
+
+Full-parent atlas13.173–14.803ms, binding27.488–28.466ms, local add1.971–2.760ms,
+snapshot36.652–41.632ms and validation5.109–7.320ms nest inside the bridge;
+whole CLI also includes load/sample, extraction, initial Fitch, SPR/final
+assignment, external validations, output/drops/teardown. Mapping/ordinary-add
+timers PARTLY OVERLAP; native/outer and parallel-job durations are not additive.
+Actual local visits696N/696E contrast with outside SCANS13299N/13298E and
+outside inherited12603N/12602E. Initial ordinary-add leaf-name ranking performs
+121117 comparisons. This is source-wide serial work, not a fragment-total or
+P4 merge-scaling claim. One unmatched observation/configuration and zero
+PB/state/script exports prove copied work/independent owner survival, not full
+graphs/genomes, independent optimum/biology, archival ancestry/multiplicity,
+statistical speedup or an allocator win. Tiny controls own stronger science.
+
+Joined output CURRENT is7,963,675B chain/11,540,016B CDRA; merger PEAK is
+13,726,872B/17,450,680B and controller PEAK532,296B. Distinct historical owner
+peaks are not simultaneous high-water or RSS; CURRENT differs from LIMIT/VA.
+Temporary controller/merger current returns0; final main192 precedes checked
+destructor0. Parent+improved3 retain1024MiB; controller32+merge256+output128
+admits1440MiB. After publication retain1152MiB, validate at1216MiB; after ALL
+inputs drop retain640MiB and validate at704MiB. Reservations are not actual
+allocation. Final original-packet/summary/docs reviews and coordinated scoped
+clean-drained closure PASS; ordinal4 counts ONCE,4/5 under the SAME goal.
 
 ## Fifty-fifth campaign: fragment-local fixed-UA SPR
 

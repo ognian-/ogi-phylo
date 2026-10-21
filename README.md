@@ -225,6 +225,19 @@ umbrella remains ACTIVE at3/5 complete. See
 [current results](RESULTS.md#fifty-fifth-campaign-fragment-local-fixed-ua-spr)
 and [owned SPR](#owned-multi-input-retained-spr).
 
+Campaign56 implements checked `merge_clade` publication at source `4ac831c`:
+the original complete parent PLUS a complete substituted variant, not a
+destructive graft or fragment-kind conversion. Independent source/native/CLI/
+host reviews pass; Release89/89 and all four focused31/31 profiles pass.
+The first child's successful run exposed an overlapping-timer SUM error in
+the HOST checker; the original failed packet stays. Reviewed host-only
+correction and a fresh four-configuration attempt2 pass, with SERIAL bridge
+88.53–93.42ms inside297.49–367.34ms whole-process observations. Final original-
+packet/summary/docs reviews and scoped clean-drained closure PASS; the same
+umbrella stays ACTIVE at4/5 complete. See
+[checked clade publication](#checked-clade-to-whole-dag-publication) and
+[current evidence](RESULTS.md#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -256,6 +269,7 @@ sample_batch(PREFIX, DAG, SEED, START, COUNT);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
+merge_clade(DEST, PARENT, NODE, FRAGMENT);
 validate(NAME0[, NAME1[, NAME2[, NAME3]]]);
 extract(DEST, TREE, NODE);
 extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]]);
@@ -735,13 +749,16 @@ resident operations remain restricted:
 | `stats`, `objects`, `validate` | Observe/check the actual frozen boundary. |
 | `fitch` (C53) | Reassign ancestors with fixed UA; EVERY fragment-derived output remains a fragment. |
 | `spr` (C55) | Search locally with the actual fixed UA; EVERY fragment-derived output remains a fragment. |
+| `merge_clade` (C56) | Check against an explicit eligible parent/current clade and publish a separate complete DAG. |
 | `drop`, native `workspace::clear()`/destruction | Release the independent owner. |
 | `save`, both samplers, merge, `begin`, `clades`, single/batch re-extraction | Reject before effects. |
 
 Source/atlas destruction does not invalidate the fragment. No retained anchor,
 borrowed source pointer, insertion authority or reinsertion protocol survives;
 independent lifetime does not make a fixed-boundary subset a complete merge or
-sampling input.
+sampling input. The checked `merge_clade` bridge recomputes compatibility
+against its explicit current parent; the fragment itself carries no anchor or
+historical reinsertion authority.
 
 EVERY extraction prepares a FRESH, FULL-SOURCE atlas under
 `--controller-bytes`, even when a retained run already has a matching atlas.
@@ -1152,7 +1169,8 @@ sampled-parent and fragment-input destruction. Inherited UA-only sites remain
 active even when no local edge mutates them; UA outgoing changes contribute to
 both score and `ua_score`. Fixed topology does not promise score improvement.
 Fragment Fitch preserves the eight other bans in the support matrix above;
-there is no new export, rebasing, merge or reinsertion path.
+Fitch itself grants no export, rebasing, ordinary-merge or reinsertion authority;
+the separate checked clade-publication bridge requires an explicit parent.
 
 All jobs join/stop before ALL verified outputs publish together, or ALL staged
 outputs are discarded, including successful siblings of a failed job. Sources,
@@ -1558,6 +1576,80 @@ inside a scoring pass. Success commits ONE command before summary/job/trial
 output; output/flush failure retains ALL results. A failed batch publishes none.
 Consumed successful/failed replay never recomputes, prints fresh state or follows
 reused names; only an explicit new submission retries.
+
+### Checked clade-to-whole-DAG publication
+
+`merge_clade(DEST, PARENT, NODE, FRAGMENT);` publishes one independently owned
+`merged_result` from an eligible ordinary reference-UA sampled/Fitch parent
+and a raw, Fitch-assigned or SPR-derived `anchored_fragment`. `NODE` is that
+CURRENT parent's non-UA runtime index, not a source ID or a fragment ID.
+Singleton and full real-root replacements are supported subject to native
+eligibility. Checked expressions/earlier numeric constants and multiline
+`NeedInput` apply; `--check` checks syntax/types/domains, not graph existence
+or scientific compatibility. Destination identifiers allow1..63 bytes.
+
+The result contains the ORIGINAL whole parent PLUS its complete substituted
+variant, with unchanged outside states. It does not destructively edit the
+parent, accumulate grafts into a tree or promise exactly two encoded trees:
+canonical DAG sharing may encode recombinations. Successful `added` means
+native ingestion, NOT novelty, a unique new topology or score improvement.
+Even unchanged/idempotent input records graphs_added2, ordinary add1 and
+anchored add1. Zero accepted SPR moves do not establish idempotence, because
+Fitch may choose different equal-optimum ancestral genomes from the raw parent.
+
+Every call prepares a FRESH FULL-PARENT atlas, binds a fresh merger, prepares
+the anchor THROUGH THAT MERGER, then adds the compatible replacement,
+snapshots and fully validates before one publication. Existing native checks
+enforce exact reference bytes, cross-store source-parent boundary CONTENT,
+attachment/compact-tree structure, finite weights/no unary internals and exact
+named-leaf universe/genomes. Atlas `verify` is NOT used to bless optimized
+variants: it proves unchanged extraction. No cached atlas, borrowed anchor,
+origin proof or persistent capability escapes. Fragment inputs remain fragments
+and still reject ordinary merge/sampling/save/run/clades/re-extraction.
+
+`workspace::merge_clade(destination,parent,node,fragment,result,report,error)`
+leaves the caller result unchanged on every failure; by-value inputs allow
+natural result-variable reuse, not arbitrary overlapping report storage.
+Copied phase flags/native work/output counts/private observations describe
+actual prefixes, not invented novelty. ALL workspace reservations plus ONE
+controller, merger and output LIMIT coexist, with checked exactMAX/overflow
+admission. Controller owns the source atlas; merger owns bound maps/checks;
+output owns snapshot/full-validation/result. No source/private/run budget is
+borrowed. Main wrapper history may rise after admitted work; actual source/
+private/run science/views, load/inspection counters and generations stay fixed.
+
+Only GLOBAL graph caps apply here, not original-SPR-input search caps. The
+entire bridge is SERIAL (`workers_used=1` even at P4). Fresh atlas validation/
+leaf-name sorting, source binding/maps and eager outside scans are source-wide
+work, not fragment-sized or parallel merge work. Native/outer phase intervals
+nest and must not be added together. Controller/merger current returns0;
+failure discards partial output and poisoned native state; success owns all
+projected data after BOTH inputs drop. Whole results can be sampled, ordinarily
+merged and saved under those operations' own compatibility rules.
+
+Success commits ONE command before its ONE copied117-field response; output/
+flush failure keeps the owner and prefix. Failed science commits0 and suppresses
+the suffix. Consumed replay never relooks up source/destination reused names;
+only a new submission retries. Prestop prevents allocation after cheap admission;
+later gates are synchronous, not mid-kernel cancellation. Tiny independent
+whole-substitution/canonical-union tests prove science and ownership.
+
+The corrected FIRST complete real10k packet contains four35-command/131-line
+CLI children. Each resolves24 valid SPR trials/27 queries with0 accepted,
+2 ties/22 worse; checked merging of ONLY improved_0 at parent node12 actually
+produces13299N/13298E/17054M=A with tree_fast_path1. These observed equal counts
+are not an inference from accepted0 or a novelty/improvement requirement.
+The complete result validates after BOTH parent and replacement inputs drop.
+Serial bridge88.53–93.42ms includes fresh global atlas13.17–14.80ms,
+binding27.49–28.47ms, local add1.97–2.76ms, snapshot36.65–41.63ms and final
+validation. Mapping allocation BEFORE ordinary add plus map fill INSIDE it
+means mapping/ordinary-add timers partly overlap and cannot be summed as
+disjoint; the first host check wrongly did so. Its failed first packet remains
+beside the explicitly fresh corrected attempt2, with no production timer
+change, overwritten run or score redraw. Zero exports/single observations
+limit large proof to copied work/ownership consistency, not full-byte graphs,
+independent optima, within-merge scaling or a statistical/allocator win.
+Final reviews/closure remain pending; see [C56 evidence](RESULTS.md#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
 
 ### Explicit owned named-graph merge
 

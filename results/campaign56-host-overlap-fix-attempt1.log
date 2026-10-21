@@ -1,0 +1,15 @@
+....verified chain-P1
+verified chain-P4
+verified cdra-P1
+verified cdra-P4
+Campaign56 failed: epoch exists; preserve original attempts and choose fresh paths
+Campaign56 failed: original clade-merge CLI failed: preserved original synthetic failure
+Campaign56 failed: epoch exists; preserve original attempts and choose fresh paths
+Campaign56 failed: native integer absent/different: graphs_added=1, expected 2
+Campaign56 failed: epoch exists; preserve original attempts and choose fresh paths
+..........
+----------------------------------------------------------------------
+Ran 14 tests in 2.209s
+
+OK
+complete: /tmp/tmp_s8me2aq/epoch.tsv

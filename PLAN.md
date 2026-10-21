@@ -3,7 +3,7 @@
 ## Autonomous continuation
 
 Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
-authorized under ONE ACTIVE umbrella,3/5 complete. The
+authorized under ONE ACTIVE umbrella,4/5 complete. The
 [shared progress table](../ckit/PLAN.md#autonomous-five-campaign-run) owns counting
 and continuation. Select each later scope from the preceding actual findings;
 do not preselect four additional features or count planning as completion.
@@ -23,18 +23,42 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Current Campaign56 — checked clade-to-whole-DAG publication
+## Completed Campaign56 — checked clade-to-whole-DAG publication
 
-New run ordinal4 is PLANNED, not implemented or complete;3/5 remain complete
+New run ordinal4 is COMPLETE;4/5 complete
 under the SAME ACTIVE goal. Clean baselines: app `9480c00`, shared `49e3c4c`,
 C `c4f9afe`, unchanged libogi `f0d0d5d`. C55 established independent
 fragment-local fixed-UA SPR and real parallel fragment workloads. Complete the
 scientific composition with ONE bounded parent/fragment pair using the existing
 anchored merge kernel; do not start another optimizer, scheduler or provenance
-framework. Review and commit this plan with independently planned C24 before
-source/test changes. Root alone admits native jobs and the FIRST finite packet.
+framework. Reviewed plan `8c84304` preceded implementation `4ac831c`; pair
+independently planned C24. Root alone admits native jobs and the FIRST finite
+packet. Independent production/native/CLI/host source reviews pass. Native
+attempt2 passes0.32s; CLI/host2/2 passes2.60s (23 actual tiny CLI children,
+13 synthetic host groups). Declared Release89/89 passes36.66s; focused
+Debug/ASan/UBSan/TSan31/31 pass23.92/44.61/31.16/102.62s with independent
+technical audit. FIRST acquisition attempt1's first child exited0, but the HOST
+checker rejected an invalid sum of overlapping mapping/ordinary-add timers;
+original external packet/failure remain. Reviewed host-only correction `b51e044`
+checks each interval within bind separately; its new14-group regression passes
+2.209s, and the original131-line child passes corrected offline audit. Explicitly
+fresh attempt2 of the SAME frozen35-command science/all four configurations now
+passes, with no overwrite, production change or score redraw. Whole CLI
+0.297488817–0.367338483s includes the whole pipeline; SERIAL bridge total
+88.533607–93.423684ms is nested. All four outputs actually have13299N/13298E/
+17054M=A, with zero accepted SPR moves; count equality is observed, not inferred
+from accepted0 or required by a novelty gate. Independent original-packet,
+summary/docs and final reviews PASS; scoped clean-drained closure counts
+ordinal4 ONCE. The initial native
+test failed before its scientific bridge call because the NEW test initialized
+the fresh-object model twice; a fresh replay model fixes only that test, with
+all independent assertions and old helper/kernel unchanged. Original log stays.
+Drained warm j1 private costs are NEW merge TU+archive1.818723721s/86,476KiB
+and command TU+archive+CLI link3.075043085s/94,884KiB max-child RSS, distinct
+scopes with exact restoration/relink BETWEEN probes and final hash/diff0/full
+relink before profiles. They are not clean/cold builds or aggregate RSS.
 
-- [ ] Add checked `workspace::merge_clade(const char* destination,
+- [x] Add checked `workspace::merge_clade(const char* destination,
       object_handle parent, uint64_t node, object_handle fragment,
       object_handle& result, resident_clade_merge_report&, error&) noexcept`.
       Parent must be an independently owned ordinary reference-UA sampled_tree
@@ -47,7 +71,7 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       source selection is added. Input and output use existing GLOBAL graph
       caps only: max_search_nodes/leaves bound ORIGINAL SPR input, not grown
       fragment outputs or this non-search operation.
-- [ ] Stage exactly ONE fresh anchored_source using the checked parent
+- [x] Stage exactly ONE fresh anchored_source using the checked parent
       generation, ONE empty initialized merge_dag, its bind_source(atlas),
       merger.prepare_anchor(NODE), add_anchored(anchor,replacement), ONE fresh
       snapshot and full validate_semantics of the complete reference-UA output.
@@ -59,7 +83,7 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       replacement: that API proves unchanged extraction only. No persistent
       anchor/capability, historical-origin claim, copied authority or cache
       escapes the call; compatibility is established against THIS parent/NODE.
-- [ ] Publish ONE independently owned merged_result containing the original
+- [x] Publish ONE independently owned merged_result containing the original
       complete parent PLUS its complete substituted variant. This is NOT
       destructive tree grafting, a fragment-only merge, or a promise of exactly
       two encoded trees: canonical DAG sharing may encode recombinations.
@@ -72,7 +96,7 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       when canonically idempotent. C55 accepted0 does NOT establish idempotence:
       Fitch may choose different equal-optimum internal genomes from raw parent.
       Observe actual graph/native work without a novelty/improvement gate.
-- [ ] Reset the report on entry; by-value inputs support natural result-variable
+- [x] Reset the report on entry; by-value inputs support natural result-variable
       reuse as an input. Normal report/result/name storage is separate; no
       arbitrary overlapping-storage contract is added. Validate/copy destination
       before transient work/publication; result remains unchanged on EVERY
@@ -86,7 +110,7 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       merge_bytes + output_bytes, including every unrelated held graph/run and
       future finish quota; exact UINT64_MAX remains valid, true overflow fails.
       Do not use a saturation sentinel as arithmetic proof or charge main twice.
-- [ ] Controller owns the fresh full-source atlas; separate merger LIMIT owns
+- [x] Controller owns the fresh full-source atlas; separate merger LIMIT owns
       bound source maps/native state/replacement checks; output LIMIT owns the
       independent snapshot/final validation. All three coexist and are reserved
       in full. Main holds only tiny output descriptors; admitted success/failure
@@ -100,7 +124,7 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       temporary owners are retired on every path, controller/merger current0;
       failed output current0, successful output owns everything and survives
       both source drops. Sources/results/runs are never implicitly retired.
-- [ ] Prestop rejects before any main/private allocation after cheap admission;
+- [x] Prestop rejects before any main/private allocation after cheap admission;
       later checks are synchronous between atlas, initialization/binding,
       preparation/addition, snapshot, validation and final publication, never
       mid-kernel interruption. After every successful native phase and final
@@ -109,7 +133,7 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       budgets and peaks, not rollback of historical work. Native execution is
       serial workers_used=1 even when configured workers_requested=4; parallel
       sibling SPR/Fitch loads do not make this merge body parallel.
-- [ ] Keep report value-only and one-pair: resident_clade_merge_report has
+- [x] Keep report value-only and one-pair: resident_clade_merge_report has
       copied parent/fragment handles; source_node/source_parent/source_edge,
       preorder_begin/end, subtree_nodes/leaves, boundary_entries/reserved_bytes;
       actual output_nodes/edges/mutations/alleles after a COMPLETE snapshot;
@@ -123,7 +147,7 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       nested in merge. No owner, anchor, graph/seed/map pointer, per-input array,
       persistent ledger or invented changed/improved flag. Attempted timings
       nest native timers; do not add overlapping phases into elapsed wall.
-- [ ] Add exact `merge_clade(DEST,PARENT,NODE,FRAGMENT)` grammar/help/dispatch.
+- [x] Add exact `merge_clade(DEST,PARENT,NODE,FRAGMENT)` grammar/help/dispatch.
       Preserve existing IDs; append scientific kind23, candidate mask7340031
       while private const kind21 stays excluded. Keep two16-word refiners,
       current token/numeric limits and environment word14. Fixed normalized
@@ -141,14 +165,14 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       after source/destination ABA; fresh begin permits new explicit effects.
       Ordinary merge/sample/save/run/clades/re-extraction bans for FRAGMENTS
       remain; ONLY this checked bridge is added, not general permission laundering.
-- [ ] Isolate new glue in src/larch3_merge_clade.cpp plus public declaration/
+- [x] Isolate new glue in src/larch3_merge_clade.cpp plus public declaration/
       copied record in larch3.hpp; grammar/dispatch/help, independent native and
       actual tiny CLI tests, current finite host/checker and root CMake/docs are
       separate ownership seams. Existing anchored/merge/Fitch/SPR kernels,
       workspace.cpp operations, shared libogi/MIR and old acquisition tools
       need no implementation change. Update current support text precisely;
       preserve historical evidence and every unrelated negative assertion.
-- [ ] Independent tiny chain/CDRA/P1P4 proof uses C55's literal beneficial
+- [x] Independent tiny chain/CDRA/P1P4 proof uses C55's literal beneficial
       fixed-UA fragment optimum2→1 plus a complete parent with unchanged outside
       clade. Independently construct the full substituted TREE from bounded
       parent/child/state/name arrays, then ordinary-merge original+variant as a
@@ -168,7 +192,14 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       full scientific ownership controls. Actual CLI covers expression/const,
       --check/NeedInput, successful prefix, failure/output/suppressed suffix,
       sticky replay/source-name reuse and fresh begin. No large dense fallback.
-- [ ] FIRST finite FOUR actual CLI children chain/CDRA x P1/P4, same canonical
+      Genuine resident mismatch sources provide same-count wrong-base UA,
+      different reference, same-boundary wrong sibling universe and changed
+      leaf genome. Existing native malformed attachment/name/weight rejection
+      controls stay unchanged; do not const-cast resident views to fabricate
+      unreachable owners. New merger LIMIT1 and measured singleton-extraction
+      output LIMIT prove early/late cleanup while admitting actual input
+      construction. No mutable-option/tiny-controller or async-stop hook.
+- [x] FIRST finite FOUR actual CLI children chain/CDRA x P1/P4, same canonical
       956827B real10k PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8.
       Retain sampled parent1979/id12 through this NEW recipe: load/source;
       sample_batch(parent,source,1979,12,1); extract_many roots12/13/15;
@@ -200,7 +231,17 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       source-wide atlas preparation (including leaf-name sorting), binding/maps
       and outside traversal costs separately from local
       replacement work and nested snapshot/validation; no fragment-total claim.
-- [ ] Root admits proportionate Release ALL native tests and ALL actual CLI
+      Corrected attempt2 passes all35 commands/131 responses each and the
+      frozen inventories. All24 valid SPR trials/27 queries resolve0 accepted,
+      2 ties/22 worse EACH. Native ingestion reports original+variant logical
+      graphs2, actual output13299N/13298E/17054M=A and tree_fast_path1. Both
+      parent/fragment owners drop before final whole-result validation; source
+      and survivor copied work agree. Bridge is serial1 even atP4; atlas
+      13.173–14.803ms, bind27.488–28.466ms, add1.971–2.760ms and snapshot
+      36.652–41.632ms nest inside total. Mapping/ordinary-add timers partly
+      OVERLAP and may not be summed. First failed checker/child packet is
+      preserved separately, with no overwritten acquisition or hidden redraw.
+- [x] Root admits proportionate Release ALL native tests and ALL actual CLI
       tests plus ONLY the current new host checker (C55 scope87 + new checks;
       enumerate final selectors before runs). Focus Debug/ASan/UBSan/TSan on
       ALL larch3 native/actual CLI/current host checks; no unchanged expensive
@@ -210,8 +251,8 @@ source/test changes. Root alone admits native jobs and the FIRST finite packet.
       conditions; unchanged workspace/kernel/help-only costs are not new probes.
       Exact source restoration/relevant relink, FIRST original-packet audit,
       independent source/test/profile/cost/raw/summary/docs reviews and clean
-      drained scoped handoff precede counting ordinal4 ONCE. Until then3/5
-      remain complete; choose final ordinal5 from actual findings, not now.
+      drained scoped handoff complete ordinal4 ONCE,4/5 under the SAME active
+      goal; choose final ordinal5 from these actual findings. Do not start6.
 
 ## Completed Campaign55 — fragment-local fixed-UA SPR
 

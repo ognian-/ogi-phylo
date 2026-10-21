@@ -1,0 +1,16 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+    Start 35: test_larch3_merge_clade
+1/1 Test #35: test_larch3_merge_clade ..........***Failed    0.28 sec
+clade merge assertion failed at 85
+clade merge assertion failed at 85
+clade merge assertion failed at 85
+clade merge assertion failed at 85
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =   0.28 sec
+
+The following tests FAILED:
+	 35 - test_larch3_merge_clade (Failed)
+Errors while running CTest
