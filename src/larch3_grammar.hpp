@@ -12,6 +12,10 @@ inline constexpr uint64_t merge_fragments_kind = 27;
 inline constexpr uint64_t merge_fragments_final_kind = 28;
 inline constexpr uint64_t merge_subdag_kind = 29;
 inline constexpr uint64_t merge_subdags_final_kind = 30;
+inline constexpr uint64_t merger_begin_kind = 31;
+inline constexpr uint64_t merger_stage_kind = 32;
+inline constexpr uint64_t merger_publish_kind = 33;
+inline constexpr uint64_t merger_retire_kind = 34;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.

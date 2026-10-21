@@ -18,13 +18,17 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
 static_assert(uint64_t(command_kind::merge_fragments_final) == grammar_detail::merge_fragments_final_kind);
 static_assert(uint64_t(command_kind::merge_subdag) == grammar_detail::merge_subdag_kind);
 static_assert(uint64_t(command_kind::merge_subdags_final) == grammar_detail::merge_subdags_final_kind);
+static_assert(uint64_t(command_kind::merger_begin) == grammar_detail::merger_begin_kind);
+static_assert(uint64_t(command_kind::merger_stage) == grammar_detail::merger_stage_kind);
+static_assert(uint64_t(command_kind::merger_publish) == grammar_detail::merger_publish_kind);
+static_assert(uint64_t(command_kind::merger_retire) == grammar_detail::merger_retire_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -46,10 +50,11 @@ constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
-bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final; }
+bool merger_command(command_kind kind) noexcept { return kind >= command_kind::merger_begin && kind <= command_kind::merger_retire; }
+bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
   return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_subdags_final ? 11
-    : kind == command_kind::merge_clade || kind == command_kind::merge_subdag ? 7 : numeric_word;
+    : kind == command_kind::merge_clade || kind == command_kind::merge_subdag || kind == command_kind::merger_stage ? 7 : numeric_word;
 }
 struct command_shape { const char* signature; uint8_t arguments, names, numbers; bool path; };
 command_shape shape(command_kind kind) noexcept {
@@ -78,6 +83,10 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merge_clades_into: return {"expected merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1])", 5, 4, 1, false};
     case command_kind::merge_subdag: return {"expected merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE)", 4, 3, 1, false};
     case command_kind::merge_subdags_final: return {"expected merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]])", 4, 3, 1, false};
+    case command_kind::merger_begin: return {"expected merger_begin(BUILDER, BASE)", 2, 2, 0, false};
+    case command_kind::merger_stage: return {"expected merger_stage(BUILDER, DONOR, EDGE)", 3, 2, 1, false};
+    case command_kind::merger_publish: return {"expected merger_publish(DEST, BUILDER)", 2, 2, 0, false};
+    case command_kind::merger_retire: return {"expected merger_retire(BUILDER)", 1, 1, 0, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
@@ -680,7 +689,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 4 || names < 3 || names > 5)
+  if (!opaque || !inputs || count != 2 || action > 8 || names < 1 || names > 5)
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -696,7 +705,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     if (!valid_name(name)) return fail_names("invalid object identifier",
       {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
   }
-  if (action >= 3) {
+  if (action == 3 || action == 4 || action == 6) {
     const bool plural = action == 4;
     const size_t edges = plural ? size_t(names - 2) : 1;
     const auto word = plural ? grammar_detail::source_edges_word : grammar_detail::source_edge_word;
@@ -704,11 +713,11 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       const auto packed = value.words[word + i];
       const auto begin = size_t(uint32_t(packed)), end = size_t(uint32_t(packed >> 32));
       if (begin >= context.token_count() || end != begin + 1)
-        return fail_names(plural ? "invalid EDGE literal token range" : "invalid SOURCE_EDGE literal token range", context.subject().source);
+        return fail_names(action == 3 ? "invalid SOURCE_EDGE literal token range" : "invalid EDGE literal token range", context.subject().source);
       const auto token = context.token_at(begin);
       uint64_t edge{};
       if (token.kind != ckit::token_kind::integer || !unsigned_decimal(context.text(token), edge))
-        return fail_names(plural ? "EDGE must be one decimal uint64 literal" : "SOURCE_EDGE must be one decimal uint64 literal", token.source);
+        return fail_names(action == 3 ? "SOURCE_EDGE must be one decimal uint64 literal" : "EDGE must be one decimal uint64 literal", token.source);
       value.words[word + i] = edge;
     }
   }
@@ -727,7 +736,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 5
+    inputs, 2, {}, prepare_resident_command, &native, 9
   };
   const auto status = ckit::grammar::apply(grammar_detail::resident_command_semantics(), bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -742,7 +751,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
-  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final) { resolve_resident_command(context, delta); return; }
+  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind)) { resolve_resident_command(context, delta); return; }
   uint64_t environment{};
   if (!preceding_environment(context, delta, environment)) return;
   value.words[environment_word] = environment;
@@ -828,8 +837,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and request-final/sub-DAG merging kinds22..30 use bits21..29.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29);
+  // and context/builder merging kinds22..34 use bits21..33.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -919,6 +928,62 @@ bool subdag_response_selection(FILE* output, subdag_selection_report const& subd
     {"subdag_alternative_projection_copied_builds",alternative.copied_builds}
   };
   return response_numbers(output, fields, sizeof(fields) / sizeof(*fields), newline);
+}
+const char* merger_phase_name(merger_phase phase) noexcept {
+  switch (phase) {
+    case merger_phase::ready: return "ready";
+    case merger_phase::staged: return "staged";
+    case merger_phase::waiting: return "waiting";
+    case merger_phase::failed: return "failed";
+  }
+  return "invalid";
+}
+bool merger_response_budget(FILE* output, resident_merge_budget const& budget,
+    char const* prefix) noexcept {
+  const response_number fields[]{
+    {"limit_bytes",budget.limit_bytes},{"current_bytes",budget.current_bytes},
+    {"peak_bytes",budget.peak_bytes},{"scratch_peak_bytes",budget.scratch_peak_bytes},
+    {"allocations",budget.allocations},{"tracked_copy_bytes",budget.tracked_copy_bytes}
+  };
+  for (auto const& field : fields)
+    if (fprintf(output, " %s_%s=%llu", prefix, field.key, (unsigned long long)field.value) < 0) return false;
+  return true;
+}
+bool merger_response_status(FILE* output, merger_stats const& status, bool newline = true) noexcept {
+  if (fprintf(output, " generation=%llu phase=%s", (unsigned long long)status.handle.generation,
+      merger_phase_name(status.phase)) < 0) return false;
+  const response_number retained[]{
+    {"intent_count",status.retained.intent_count},{"matched_intents",status.retained.matched_intents},
+    {"reconciled_prefix_nodes",status.retained.reconciled_prefix_nodes},{"dirty",status.retained.dirty},
+    {"nodes",status.nodes},{"edges",status.edges}
+  };
+  if (!response_numbers(output, retained, sizeof(retained) / sizeof(*retained), false) ||
+      !merger_response_budget(output, status.merger, "merger")) return false;
+  // These three totals are WORKSPACE-global, not this private merger budget.
+  const response_number global[]{
+    {"workspace_owned_bytes",status.owned_bytes},{"workspace_reserved_bytes",status.reserved_bytes},
+    {"workspace_owned_peak_upper_bound_bytes",status.owned_peak_upper_bound_bytes},
+    {"problem",uint64_t(status.problem)},{"problem_offset",status.problem_offset}
+  };
+  return response_numbers(output, global, sizeof(global) / sizeof(*global), newline);
+}
+bool merger_response_work(FILE* output, fragment_context_work const& work,
+    char const* prefix) noexcept {
+  const auto& projection = work.projection;
+  const response_number fields[]{
+    {"setup_ns",work.setup_ns},{"validation_ns",work.validation_ns},{"local_ns",work.local_ns},
+    {"context_ns",work.context_ns},{"statistics_ns",work.statistics_ns},
+    {"local_nodes",work.local_nodes},{"internal_edges",work.internal_edges},
+    {"context_attachments",work.context_attachments},{"context_node_scans",work.context_node_scans},
+    {"context_partition_probes",work.context_partition_probes},{"statistics_leaf_sets",work.statistics_leaf_sets},
+    {"projection_edges",projection.edges},{"projection_mutations",projection.mutation_records},
+    {"projection_alleles",projection.allele_values},{"projection_shared_updates",projection.shared_updates},
+    {"projection_copied_materializations",projection.copied_materializations},
+    {"projection_copied_builds",projection.copied_builds}
+  };
+  for (auto const& field : fields)
+    if (fprintf(output, " %s_%s=%llu", prefix, field.key, (unsigned long long)field.value) < 0) return false;
+  return true;
 }
 const char* phase_name(run_phase phase) noexcept {
   switch (phase) {
@@ -1442,6 +1507,102 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes);
         }
       }
+    } else if (kind == command_kind::merger_begin) {
+      merger_handle merger{};
+      resident_merger_begin_report report{};
+      if (!workspace.lookup(names[1], source_handle, err) ||
+          !workspace.begin_merger(names[0], source_handle, merger, report, err)) return failed();
+      ++impl_->committed;
+      if (output) {
+        written = fprintf(output, "merger_begin %s source=%u:%llu", names[0],
+          report.source.slot, (unsigned long long)report.source.generation);
+        if (written >= 0 && !merger_response_status(output, report.status, false)) written=-1;
+        if (written >= 0) {
+          const response_number fields[]{
+            {"initialized",report.initialized},{"base_attempted",report.base_attempted},
+            {"base_added",report.base_added},{"cancelled",report.cancelled},
+            {"initialize_ns",report.initialize_ns},{"add_ns",report.add_ns},{"total_ns",report.total_ns}
+          };
+          if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields))) written=-1;
+        }
+      }
+    } else if (kind == command_kind::merger_stage) {
+      merger_handle merger{};
+      resident_merger_stage_report report{};
+      if (!workspace.lookup_merger(names[0], merger, err) || !workspace.lookup(names[1], source_handle, err) ||
+          !workspace.stage_merger(merger, source_handle, numbers[0], report, err)) return failed();
+      ++impl_->committed;
+      if (output) {
+        written = fprintf(output, "merger_stage %s source=%u:%llu", names[0],
+          report.source.slot, (unsigned long long)report.source.generation);
+        if (written >= 0 && !merger_response_status(output, report.status, false)) written=-1;
+        if (written >= 0) {
+          const auto& stage = report.stage;
+          const response_number fields[]{
+            {"cancelled",report.cancelled},{"total_ns",report.total_ns},{"stage_attempted",stage.attempted},
+            {"local_staged",stage.local_staged},{"retained",stage.retained},{"intent_index",stage.intent_index},
+            {"stage_intent_count",stage.intent_count},{"stage_problem",uint64_t(stage.problem)},
+            {"stage_problem_offset",stage.problem_offset},{"stage_total_ns",stage.total_ns}
+          };
+          if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields), false) ||
+              !merger_response_work(output, stage.work, "stage") ||
+              !subdag_response_selection(output, stage.selection)) written=-1;
+        }
+      }
+    } else if (kind == command_kind::merger_publish) {
+      merger_handle merger{};
+      resident_merger_publish_report report{};
+      if (!workspace.lookup_merger(names[1], merger, err) ||
+          !workspace.publish_merger(names[0], merger, handle, report, err)) return failed();
+      // Successful WAITING is consumed once too; it must not become a later
+      // implicit retry when another submission stages new matching contexts.
+      ++impl_->committed;
+      if (output) {
+        char result_name[48]{"none"};
+        if (report.published) snprintf(result_name, sizeof(result_name), "%u:%llu",
+          handle.slot, (unsigned long long)handle.generation);
+        written = fprintf(output, "merger_publish %s builder=%s result=%s", names[0], names[1], result_name);
+        if (written >= 0 && !merger_response_status(output, report.status, false)) written=-1;
+        if (written >= 0) {
+          const response_number fields[]{
+            {"snapshot_attempted",report.snapshot_attempted},{"snapshot_complete",report.snapshot_complete},
+            {"validated",report.validated},{"published",report.published},{"cancelled",report.cancelled},
+            {"output_nodes",report.output_nodes},{"output_edges",report.output_edges},
+            {"output_mutations",report.output_mutations},{"output_alleles",report.output_alleles},
+            {"snapshot_ns",report.snapshot_ns},{"validation_ns",report.validation_ns},{"total_ns",report.total_ns},
+            {"validated_nodes",report.validation.nodes_checked},{"validated_edges",report.validation.edges_checked}
+          };
+          if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields), false) ||
+              !merger_response_budget(output, report.output, "output")) written=-1;
+        }
+        if (written >= 0) {
+          const auto& reconcile = report.reconciliation;
+          const response_number fields[]{
+            {"reconcile_attempted",reconcile.attempted},{"waiting",reconcile.waiting},{"ready",reconcile.ready},
+            {"reconcile_intent_count",reconcile.intent_count},{"waiting_intents",reconcile.waiting_intents},
+            {"first_waiting",reconcile.first_waiting},{"reconcile_prefix_nodes",reconcile.prefix_nodes},
+            {"preflight_root_visits",reconcile.preflight_root_visits},{"preflight_node_scans",reconcile.preflight_node_scans},
+            {"preflight_partition_probes",reconcile.preflight_partition_probes},{"preflight_matches",reconcile.preflight_matches},
+            {"processed_intents",reconcile.processed_intents},{"preflight_ns",reconcile.preflight_ns},
+            {"reconcile_total_ns",reconcile.total_ns},{"reconcile_problem",uint64_t(reconcile.problem)},
+            {"reconcile_problem_offset",reconcile.problem_offset}
+          };
+          if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields), false) ||
+              !merger_response_work(output, reconcile.work, "reconcile") || fputc('\n', output) == EOF) written=-1;
+        }
+      }
+    } else if (kind == command_kind::merger_retire) {
+      merger_handle merger{};
+      resident_merger_retire_report report{};
+      if (!workspace.lookup_merger(names[0], merger, err) || !workspace.retire_merger(merger, report, err)) return failed();
+      ++impl_->committed;
+      if (output) {
+        written = fprintf(output, "merger_retire %s", names[0]);
+        if (written >= 0 && (!merger_response_status(output, report.status, false) ||
+            !merger_response_budget(output, report.released, "released"))) written=-1;
+        const response_number fields[]{ {"total_ns",report.total_ns} };
+        if (written >= 0 && !response_numbers(output, fields, 1)) written=-1;
+      }
     } else if (kind == command_kind::merge_subdags_final) {
       const auto count = size_t(expected.numbers);
       object_handle base{};
@@ -1831,6 +1992,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           written = fprintf(output, "run %s generation=%llu phase=%s source=%u:%llu\n", row.name,
             (unsigned long long)row.handle.generation, phase_name(row.phase), row.source.slot, (unsigned long long)row.source.generation);
         }
+        if (written >= 0 && snapshot.has_merger) {
+          written = fprintf(output, "merger %s", snapshot.merger.name);
+          if (written >= 0 && !merger_response_status(output, snapshot.merger.status)) written=-1;
+        }
       }
     } else if (kind == command_kind::help) {
       ++impl_->committed;
@@ -1845,6 +2010,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]); reconciles 1..3 fragments against request-final contexts.\n"
         "merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE); merges the closed descendant DAG selected by a donor runtime edge.\n"
         "merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]); reconciles 1..3 selected DAGs together.\n"
+        "merger_begin(BUILDER, BASE); merger_stage(BUILDER, DONOR, EDGE); merger_publish(DEST, BUILDER); merger_retire(BUILDER);\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "validate(NAME0[, NAME1[, NAME2[, NAME3]]]); checks 1..4 immutable graphs with independent jobs.\n"
@@ -1856,7 +2022,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
         "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
         "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
-        "Exception: merge_subdag SOURCE_EDGE and merge_subdags_final EDGE0..2 are single decimal uint64 literals, not expressions/constants.\n"
+        "Exception: merge_subdag SOURCE_EDGE, merge_subdags_final EDGE0..2 and merger_stage EDGE are single decimal uint64 literals.\n"
         "Names are identifiers; expression limits32 tokens/depth8. WAVES=1..4, TRIALS=1..8.\n"
         "Clades use sampled-runtime cursors, MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES, SCAN>0, LIMIT=1..64.\n"
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
@@ -1900,6 +2066,15 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "All local interning precedes attachments; equal-weight ties/history/IDs are not promised bitwise order-independent.\n"
         "One BASE/serial merger/snapshot/validation/output and one merge+output LIMIT; no intermediate graph or multiplied quotas.\n"
         "Selection rows identify the first zero-based donor-validation request; validation/selection/alternative times are nested work.\n"
+        "One retained BUILDER seeds BASE once, then owns staged root intents without borrowing BASE or DONOR graphs.\n"
+        "Each stage fully validates its DONOR again; intent growth uses the merger budget/global bounds, not a fixed three-stage cap.\n"
+        "Publish preflights ALL roots: WAITING is a successful once-executed response with published=0/result=none and no graph.\n"
+        "After later stages, issue a FRESH publish; replay never retries a consumed WAITING command.\n"
+        "READY reconciles every root, including old-root attachments to new contexts, then snapshots/validates one owned output.\n"
+        "The builder remains alive; repeated publication is allowed and prior outputs remain independent and immutable.\n"
+        "No UA fallback/new taxa or graph/run replacement; graph/run/builder names share collision checks.\n"
+        "One held merge LIMIT is charged once; each publication admits one output LIMIT. Objects shows a separate merger row.\n"
+        "Native stage/commit failures poison but keep the charged builder inspectable until merger_retire; output-only failure need not poison.\n"
         "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n"
         "Drop releases one graph/name without cascading; a retained run's source is protected until retire.\n"
         "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"

@@ -31,6 +31,10 @@ constexpr atom fragments_keyword{atom_kind::literal, {"merge_fragments", 15}};
 constexpr atom final_keyword{atom_kind::literal, {"merge_fragments_final", 21}};
 constexpr atom subdag_keyword{atom_kind::literal, {"merge_subdag", 12}};
 constexpr atom subdags_final_keyword{atom_kind::literal, {"merge_subdags_final", 19}};
+constexpr atom merger_begin_keyword{atom_kind::literal, {"merger_begin", 12}};
+constexpr atom merger_stage_keyword{atom_kind::literal, {"merger_stage", 12}};
+constexpr atom merger_publish_keyword{atom_kind::literal, {"merger_publish", 14}};
+constexpr atom merger_retire_keyword{atom_kind::literal, {"merger_retire", 13}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -42,6 +46,7 @@ constexpr atom edge_literal{atom_kind::token_kind, {}, ckit::token_kind::integer
 constexpr atom first_selected_edge{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 5};
 constexpr atom second_selected_edge{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
 constexpr atom third_selected_edge{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 7};
+constexpr atom stage_edge_literal{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 2};
 constexpr atom fragment_production[]{fragment_keyword, opening, name, comma,
                                     base_name, comma, fragment_name, closing};
 constexpr atom fragments_one_production[]{fragments_keyword, opening, name,
@@ -69,6 +74,11 @@ constexpr atom subdags_three_production[]{subdags_final_keyword, opening, name, 
   base_name, comma, fragment_name, comma, first_selected_edge, comma,
   second_fragment_name, comma, second_selected_edge, comma,
   third_fragment_name, comma, third_selected_edge, closing};
+constexpr atom merger_begin_production[]{merger_begin_keyword, opening, name, comma, base_name, closing};
+constexpr atom merger_stage_production[]{merger_stage_keyword, opening, name, comma,
+  base_name, comma, stage_edge_literal, closing};
+constexpr atom merger_publish_production[]{merger_publish_keyword, opening, name, comma, base_name, closing};
+constexpr atom merger_retire_production[]{merger_retire_keyword, opening, name, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -101,6 +111,18 @@ constexpr production subdags_final_alternatives[]{
   {uint32_t(merge_subdags_final_kind), uint64_t{1} << (merge_subdags_final_kind - 1),
    subdags_three_production, 18}
 };
+constexpr production merger_begin_alternatives[]{
+  {uint32_t(merger_begin_kind), uint64_t{1} << (merger_begin_kind - 1), merger_begin_production, 6}
+};
+constexpr production merger_stage_alternatives[]{
+  {uint32_t(merger_stage_kind), uint64_t{1} << (merger_stage_kind - 1), merger_stage_production, 8}
+};
+constexpr production merger_publish_alternatives[]{
+  {uint32_t(merger_publish_kind), uint64_t{1} << (merger_publish_kind - 1), merger_publish_production, 6}
+};
+constexpr production merger_retire_alternatives[]{
+  {uint32_t(merger_retire_kind), uint64_t{1} << (merger_retire_kind - 1), merger_retire_production, 4}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -120,16 +142,28 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merge_subdag_kind), {subdag_alternatives, 1, true},
    "expected merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE); SOURCE_EDGE must be one decimal uint64 literal", 3, 3},
   {uint32_t(merge_subdags_final_kind), {subdags_final_alternatives, 3, true},
-   "expected merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]); each EDGE must be one decimal uint64 literal", 5, 5, 3}
+   "expected merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]); each EDGE must be one decimal uint64 literal", 5, 5, 3},
+  {uint32_t(merger_begin_kind), {merger_begin_alternatives, 1, true},
+   "expected merger_begin(BUILDER, BASE)", 2},
+  {uint32_t(merger_stage_kind), {merger_stage_alternatives, 1, true},
+   "expected merger_stage(BUILDER, DONOR, EDGE); EDGE must be one decimal uint64 literal", 2, 2},
+  {uint32_t(merger_publish_kind), {merger_publish_alternatives, 1, true},
+   "expected merger_publish(DEST, BUILDER)", 2},
+  {uint32_t(merger_retire_kind), {merger_retire_alternatives, 1, true},
+   "expected merger_retire(BUILDER)", 1}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
   {uint32_t(merge_fragments_kind), 0, fragments_one_production, 1},
   {uint32_t(merge_fragments_final_kind), 0, final_one_production, 1},
   {uint32_t(merge_subdag_kind), 0, subdag_production, 1},
-  {uint32_t(merge_subdags_final_kind), 0, subdags_one_production, 1}
+  {uint32_t(merge_subdags_final_kind), 0, subdags_one_production, 1},
+  {uint32_t(merger_begin_kind), 0, merger_begin_production, 1},
+  {uint32_t(merger_stage_kind), 0, merger_stage_production, 1},
+  {uint32_t(merger_publish_kind), 0, merger_publish_production, 1},
+  {uint32_t(merger_retire_kind), 0, merger_retire_production, 1}
 };
-constexpr syntax_description resident_prefix{fragment_prefix, 5, false};
+constexpr syntax_description resident_prefix{fragment_prefix, 9, false};
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
 // Stable syntax IDs are deliberately independent of native arithmetic IDs.
@@ -227,7 +261,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
                            input.raw(captured.end - 1) + 1, true};
       ++prepared.name_count;
     }
-    if (prepared.name_count < 3) return status::invalid;
+    if (!prepared.name_count) return status::invalid;
     if (operation->edge_capture != no_capture) {
       bool gap{};
       for (size_t i = 0; i < operation->edge_captures; ++i) {
