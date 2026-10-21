@@ -126,6 +126,15 @@ struct merge_metrics {
   uint64_t working_calls{}, working_successes{}, working_failures{}, working_attempt_ns{};
   uint64_t working_validation_ns{}, working_node_slot_scans{}, working_edge_slot_scans{};
   genome_work working_projection_work{};
+  // Proper-subset fragment ingestion is LOCAL occurrence history, not another
+  // complete graph. UA/outside occurrences and complete/anchored input totals
+  // remain unchanged. Work counts entered items, including the failing item.
+  // Context discovery scans the frozen real-node prefix, not all stored edges.
+  uint64_t fragment_calls{}, fragment_successes{}, fragment_failures{}, fragment_attempt_ns{};
+  uint64_t fragment_setup_ns{}, fragment_validation_ns{}, fragment_local_ns{}, fragment_context_ns{}, fragment_statistics_ns{};
+  uint64_t fragment_local_nodes{}, fragment_internal_edges{}, fragment_context_attachments{};
+  uint64_t fragment_context_node_scans{}, fragment_context_partition_probes{}, fragment_statistics_leaf_sets{};
+  merge_add_projection_work fragment_projection_work{};
 };
 
 struct merge_impl;
@@ -173,6 +182,22 @@ class merge_dag {
   // Repeated, nested and disjoint anchors refer to the same frozen generation.
   // Failed additions poison; unchanged outside occurrence counts are eager.
   bool add_anchored(const anchor_handle&, const graph& replacement, error&) noexcept;
+  // Ingest a compact proper-subset TREE into every existing matching child-
+  // clade context. An ordinary complete input must seed this owner first.
+  // Node0's valid owned genome is the explicit synthetic-UA boundary (empty is
+  // allowed), used only to reconstruct absolute fragment genomes, NOT to filter
+  // matching parent genomes. Every real inner node branches; each leaf has one
+  // existing nonempty sample identity and its unchanged absolute genome.
+  // Reject multiple aliases, empty explicit compatibility names and disagreement
+  // between compatibility/sole-sample names. Supplied graph caches must be
+  // semantically consistent; destination states are rebuilt from actual edges.
+  // Match every real inner node in the call-entry canonical prefix with an
+  // exactly equal child-clade sample set. No-match, full-universe and matching-
+  // unary inputs fail; there is no UA fallback or future orphan queue.
+  // Real fragment nodes/internal edges occur once, attachment edges once per
+  // context. UA/outside and complete-input occurrence counts stay unchanged.
+  // No borrowed source state survives return. Any failure poisons this owner.
+  bool add_fragment_contexts(const graph&, error&) noexcept;
   // Canonical structural ordering is independent of input IDs and add order.
   // Equal-weight ties retain the first stored float, including its zero sign,
   // matching larch2. Repeated snapshots of a fixed owner are deterministic.

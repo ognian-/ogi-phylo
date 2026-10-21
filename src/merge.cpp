@@ -60,6 +60,18 @@ struct anchored_account {
     if (succeeded) accumulate(target.anchored_successes); else accumulate(target.anchored_failures);
   }
 };
+struct fragment_account {
+  merge_metrics& target;
+  uint64_t start{clock_ns()};
+  bool succeeded{};
+  explicit fragment_account(merge_metrics& metrics) noexcept : target{metrics} {
+    accumulate(target.fragment_calls);
+  }
+  ~fragment_account() {
+    accumulate(target.fragment_attempt_ns, clock_ns() - start);
+    if (succeeded) accumulate(target.fragment_successes); else accumulate(target.fragment_failures);
+  }
+};
 struct working_account {
   merge_metrics& target;
   uint64_t start{clock_ns()};
@@ -595,10 +607,8 @@ struct merge_impl {
     return written == nodes.size() || fail(err, errc::unsupported, 0,
       "scientific node canonicalization creates a cycle; degenerate unary histories are not supported");
   }
-  bool publish_statistics(merge_metrics& metrics, uint64_t source_node_count,
-                          uint64_t source_edge_count, error& err) noexcept {
-    ++nodes[0].source_count;
-    ++metrics.graphs_added; metrics.source_nodes += source_node_count; metrics.source_edges += source_edge_count;
+  // Retained-state observations do not imply a complete-input occurrence.
+  void refresh_statistics(merge_metrics& metrics) const noexcept {
     metrics.unique_strings = texts.size(); metrics.unique_genomes = genomes.size();
     metrics.unique_leaf_sets = leaf_sets.size(); metrics.unique_partitions = partitions.size();
     metrics.index_bytes = (text_index.slots.capacity() + leaf_index.slots.capacity() +
@@ -609,12 +619,6 @@ struct merge_impl {
     metrics.stored_leaf_set_nodes = leaf_storage.stored_nodes();
     metrics.stored_leaf_set_bytes = leaf_storage.stored_node_bytes();
     metrics.leaf_set_index_bytes = leaf_storage.index_bytes();
-    metrics.logical_leaf_memberships = 0;
-    for (uint64_t i = 0; i < leaf_sets.size(); ++i) {
-      accumulate(metrics.add_statistics_leaf_sets);
-      if (!checked_add(metrics.logical_leaf_memberships, leaf_sets[i].count, metrics.logical_leaf_memberships))
-        return fail(err, errc::overflow, i, "logical leaf membership count overflow");
-    }
     metrics.leaf_union_calls = leaf_storage.metrics().union_calls;
     metrics.leaf_union_visits = leaf_storage.metrics().union_node_visits;
     metrics.leaf_multiway_calls = leaf_storage.metrics().multiway_calls;
@@ -631,6 +635,18 @@ struct merge_impl {
     metrics.sharing_hits = genome_storage.sharing_hits();
     metrics.planned_bytes = pool.metrics.planned_bytes; metrics.reserved_bytes = pool.metrics.reserved_bytes;
     metrics.metadata_bytes = pool.metrics.metadata_bytes; metrics.virtual_bytes = pool.metrics.virtual_bytes;
+  }
+  bool publish_statistics(merge_metrics& metrics, uint64_t source_node_count,
+                          uint64_t source_edge_count, error& err) noexcept {
+    ++nodes[0].source_count;
+    ++metrics.graphs_added; metrics.source_nodes += source_node_count; metrics.source_edges += source_edge_count;
+    refresh_statistics(metrics);
+    metrics.logical_leaf_memberships = 0;
+    for (uint64_t i = 0; i < leaf_sets.size(); ++i) {
+      accumulate(metrics.add_statistics_leaf_sets);
+      if (!checked_add(metrics.logical_leaf_memberships, leaf_sets[i].count, metrics.logical_leaf_memberships))
+        return fail(err, errc::overflow, i, "logical leaf membership count overflow");
+    }
     return true;
   }
   int compare_genome(uint64_t a, uint64_t b, genome_work& work, bool& valid_order, error& err) const noexcept {
@@ -1262,6 +1278,186 @@ bool merge_dag::add_anchored(const anchor_handle& anchor, const graph& g, error&
     metrics.sharing_hits = m.genome_storage.sharing_hits();
     metrics.planned_bytes = m.pool.metrics.planned_bytes; metrics.reserved_bytes = m.pool.metrics.reserved_bytes;
     metrics.metadata_bytes = m.pool.metrics.metadata_bytes; metrics.virtual_bytes = m.pool.metrics.virtual_bytes;
+  }
+  m.okay = true;
+  account.succeeded = true;
+  return true;
+}
+
+bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
+  fragment_account account{metrics};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_;
+  m.okay = false;
+  const auto frozen_nodes = m.nodes.size();
+  const auto leaf_sets_before = m.leaf_sets.size();
+  add_timer setup{metrics.fragment_setup_ns};
+  if (!metrics.graphs_added || m.universe == none)
+    return fail(err, errc::invalid_graph, 0, "fragment contexts require a seeded complete merge owner");
+  if (!g.finalized || g.root != 0 || g.nodes.size() < 2 || g.edges.size() != g.nodes.size() - 1 ||
+      g.nodes.size() > __SIZE_MAX__ || g.edges.size() > __SIZE_MAX__)
+    return fail(err, errc::invalid_graph, 0, "fragment contexts require a compact finalized tree with UA node0");
+  buffer<local_node> local{m.memory, true};
+  buffer<uint8_t> name{m.memory, true};
+  buffer<uint64_t> clades{m.memory, true};
+  buffer<leaf_set_handle> operands{m.memory, true};
+  leaf_set_workspace workspace{m.memory};
+  if (!local.resize(size_t(g.nodes.size()), err)) return false;
+  setup.finish();
+  {
+    add_timer validation{metrics.fragment_validation_ns};
+    auto options = m.options;
+    options.root_boundary = {&g.genome_storage, g.nodes[0].genome};
+    validation_metrics checked{};
+    if (!validate_semantics(g, options, err, &checked)) return false;
+    if (!checked.tree_fast_path || g.nodes[0].outgoing_count != 1)
+      return fail(err, errc::unsupported, 0, "fragment contexts require one synthetic-UA attachment and no alternatives");
+    if (g.reference_sequence.size != m.reference.size())
+      return fail(err, errc::invalid_graph, 0, "fragment reference sequences differ");
+    for (size_t i = 0; i < m.reference.size(); ++i)
+      if (g.strings[g.reference_sequence.offset + i] != m.reference[i])
+        return fail(err, errc::invalid_graph, i, "fragment reference sequences differ");
+    uint64_t max_operands{};
+    for (uint64_t i = 1; i < g.nodes.size(); ++i) {
+      const auto& n = g.nodes[i];
+      if (n.outgoing_count == 1)
+        return fail(err, errc::unsupported, i, "fragment contexts do not support unary real inner nodes");
+      if (n.outgoing_count > max_operands) max_operands = n.outgoing_count;
+      if (n.kind != node_kind::leaf) continue;
+      if (n.sample_count > 1 || (n.compat_sample_present && !n.compat_sample.size))
+        return fail(err, errc::unsupported, i, "fragment leaves require one nonempty explicit sample identity");
+      if (n.compat_sample_present && n.sample_count) {
+        const auto other = g.samples[n.samples_begin];
+        if (other.size != n.compat_sample.size)
+          return fail(err, errc::invalid_graph, i, "fragment sample identity aliases disagree");
+        for (uint64_t j = 0; j < other.size; ++j)
+          if (g.strings[other.offset + j] != g.strings[n.compat_sample.offset + j])
+            return fail(err, errc::invalid_graph, i, "fragment sample identity aliases disagree");
+      }
+    }
+    for (uint64_t i = 0; i < g.edges.size(); ++i)
+      if (!finite_weight(g.edges[i].weight))
+        return fail(err, errc::invalid_graph, i, "fragment contexts require finite edge weights");
+    if (max_operands > __SIZE_MAX__)
+      return fail(err, errc::overflow, 0, "fragment leaf-set workspace overflow");
+    if (!clades.reserve(size_t(max_operands), err) ||
+        !operands.reserve(size_t(max_operands), err) ||
+        (max_operands > 1 && !workspace.reserve(size_t(max_operands), err))) return false;
+  }
+  const auto root_edge = g.outgoing[g.nodes[0].outgoing_begin];
+  const auto root = g.edges[root_edge].child;
+  {
+    add_timer ingestion{metrics.fragment_local_ns};
+    // A read-only cursor avoids charging source materialization/copy ledgers.
+    // The explicit boundary is imported once; no foreign handle survives return.
+    buffer<genome_entry> entries{m.memory, true};
+    if (g.nodes[0].genome.count > __SIZE_MAX__)
+      return fail(err, errc::overflow, 0, "fragment boundary import workspace overflow");
+    if (!entries.reserve(size_t(g.nodes[0].genome.count), err)) return false;
+    auto cursor = g.genome_storage.begin(g.nodes[0].genome); genome_entry entry{};
+    while (g.genome_storage.next(cursor, entry)) if (!entries.push(entry, err)) return false;
+    genome_handle boundary{};
+    if (!m.genome_storage.from_entries(entries.data(), entries.size(), boundary, err)) return false;
+    for (uint64_t order = 1; order < g.topological.size(); ++order) {
+      const auto id = g.topological[order]; const auto& n = g.nodes[id];
+      const auto& e = g.edges[g.incoming[n.incoming_begin]];
+      const auto seed = e.parent ? m.genomes[local[size_t(e.parent)].genome].value : boundary;
+      genome_handle owned{};
+      accumulate(metrics.fragment_local_nodes);
+      if (!m.apply_source_edge(g, e, seed, owned, metrics.fragment_projection_work, err) ||
+          !m.intern_genome(owned, local[size_t(id)].genome, err)) return false;
+      if (n.kind != node_kind::leaf) continue;
+      const auto text = n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+      if (!text.size || text.size > __SIZE_MAX__)
+        return fail(err, errc::invalid_graph, id, "fragment leaves require explicit sample identities");
+      name.clear();
+      if (!name.resize(size_t(text.size), err)) return false;
+      uint64_t hash = 14695981039346656037ULL;
+      for (size_t j = 0; j < name.size(); ++j) {
+        name[j] = g.strings[text.offset + j]; hash = (hash ^ name[j]) * 1099511628211ULL;
+      }
+      auto& value = local[size_t(id)];
+      value.sample = m.text_index.find(m.hashed(hash), [&](uint64_t candidate) {
+        return m.text_equal(candidate, name.data(), name.size());
+      });
+      if (value.sample == none)
+        return fail(err, errc::invalid_graph, id, "fragment introduces a sample identity");
+      const auto sample_hash = m.hashed(mix(0x6437caabULL, value.sample));
+      const auto record = m.sample_index.find(sample_hash, [&](uint64_t candidate) {
+        return m.samples[candidate].sample == value.sample;
+      });
+      if (record == none || m.samples[record].genome != value.genome || m.samples[record].canonical == none)
+        return fail(err, errc::invalid_graph, id, "fragment sample identity has a changed genome");
+      value.canonical = m.samples[record].canonical;
+      value.leaves = m.nodes[value.canonical].leaves;
+    }
+    for (uint64_t order = g.topological.size(); order-- > 1;) {
+      const auto id = g.topological[order]; const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
+      if (n.kind == node_kind::leaf) {
+        ++m.nodes[value.canonical].source_count; ++metrics.duplicate_nodes;
+        continue;
+      }
+      clades.clear(); operands.clear();
+      for (uint64_t k = 0; k < n.outgoing_count; ++k) {
+        const auto& e = g.edges[g.outgoing[n.outgoing_begin + k]];
+        const auto leaves = local[size_t(e.child)].leaves;
+        if (!clades.push(leaves, err) || !operands.push(m.leaf_sets[leaves], err)) return false;
+      }
+      leaf_set_handle combined{}; bool overlap{};
+      if (!m.leaf_storage.unite_many(operands.data(), operands.size(), workspace, combined, overlap, err)) return false;
+      if (overlap) return fail(err, errc::invalid_graph, id, "fragment child clades overlap in sample identities");
+      uint64_t partition{};
+      if (!m.intern_leaf_set(combined, value.leaves, err)) return false;
+      heap_sort(clades.data(), clades.size(), [&](uint64_t a, uint64_t b) { return m.compare_leaf_set(a, b) < 0; });
+      if (!m.intern_sequence(m.partitions, m.partition_index, clades.data(), clades.size(), partition, err)) return false;
+      bool duplicate{};
+      const merge_node record{.genome = value.genome, .partition = partition, .sample = none,
+                              .leaves = value.leaves, .kind = n.kind, .source_count = 1};
+      if (!m.intern_node(record, value.canonical, duplicate, err)) return false;
+      if (duplicate) ++metrics.duplicate_nodes;
+    }
+    const auto root_leaves = local[size_t(root)].leaves;
+    if (m.leaf_sets[root_leaves].count >= m.leaf_sets[m.universe].count)
+      return fail(err, errc::unsupported, root, "fragment contexts require a proper subset of the complete sample universe");
+    for (uint64_t i = 0; i < g.edges.size(); ++i) {
+      const auto& e = g.edges[i];
+      if (!e.parent) continue;  // Synthetic-UA edge supplies attachment weight only.
+      const auto p = local[size_t(e.parent)].canonical, c = local[size_t(e.child)].canonical;
+      if (m.leaf_sets[m.nodes[p].leaves].count <= m.leaf_sets[m.nodes[c].leaves].count)
+        return fail(err, errc::unsupported, i, "fragment edges must strictly decrease the sample set");
+      bool duplicate{};
+      accumulate(metrics.fragment_internal_edges);
+      if (!m.intern_edge(p, c, e.weight, duplicate, err)) return false;
+      if (duplicate) ++metrics.duplicate_edges;
+    }
+  }
+  {
+    add_timer contexts{metrics.fragment_context_ns};
+    uint64_t matches{};
+    const auto canonical_root = local[size_t(root)].canonical;
+    for (uint64_t parent = 1; parent < frozen_nodes; ++parent) {
+      accumulate(metrics.fragment_context_node_scans);
+      if (m.nodes[parent].kind != node_kind::inner) continue;
+      const merge_edge attachment{parent, canonical_root, g.edges[root_edge].weight, 1};
+      if (m.edge_clade(attachment, metrics.fragment_context_partition_probes) == none) continue;
+      if (m.leaf_sets[m.nodes[parent].leaves].count <= m.leaf_sets[m.nodes[canonical_root].leaves].count)
+        return fail(err, errc::unsupported, parent, "fragment matching context is unary or does not decrease the sample set");
+      bool duplicate{};
+      accumulate(metrics.fragment_context_attachments);
+      if (!m.intern_edge(parent, canonical_root, attachment.weight, duplicate, err)) return false;
+      if (duplicate) ++metrics.duplicate_edges;
+      ++matches;
+    }
+    if (!matches) return fail(err, errc::invalid_graph, root, "fragment has no existing child-clade context");
+  }
+  {
+    add_timer statistics{metrics.fragment_statistics_ns};
+    m.refresh_statistics(metrics);
+    for (uint64_t i = leaf_sets_before; i < m.leaf_sets.size(); ++i) {
+      accumulate(metrics.fragment_statistics_leaf_sets);
+      if (!checked_add(metrics.logical_leaf_memberships, m.leaf_sets[i].count, metrics.logical_leaf_memberships))
+        return fail(err, errc::overflow, i, "logical leaf membership count overflow");
+    }
   }
   m.okay = true;
   account.succeeded = true;
