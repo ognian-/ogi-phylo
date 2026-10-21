@@ -278,6 +278,12 @@ struct resident_merger_stage_report {
   bool cancelled{};
   uint64_t total_ns{};
 };
+struct resident_merger_add_report {
+  resident_merge_input_report input{};
+  merger_stats status{};
+  uint64_t source_nodes{}, source_edges{}, total_ns{};
+  bool cancelled{};
+};
 struct resident_merger_publish_report {
   object_handle result{};
   merger_stats status{};
@@ -715,6 +721,11 @@ class workspace {
   bool inspect_merger(merger_handle, merger_stats&, error&) const noexcept;
   bool stage_merger(merger_handle, object_handle donor, uint64_t source_edge,
                     resident_merger_stage_report&, error&) noexcept;
+  // Add ONE complete ordinary projection, not a selected fragment or imported
+  // occurrence ancestry. Native mutation-authoritative source-cache policy is
+  // preserved; no source pointer, output, extra LIMIT or root intent is retained.
+  bool add_merger(merger_handle, object_handle source,
+                  resident_merger_add_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
   // publication owns an independent graph; the private merger remains alive.

@@ -196,6 +196,61 @@ bool workspace::stage_merger(merger_handle handle, object_handle donor_handle, u
   return succeeded;
 }
 
+bool workspace::add_merger(merger_handle handle, object_handle source_handle,
+                           resident_merger_add_report& report, error& err) noexcept {
+  report = {}; report.input.source = source_handle;
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle, err)) return false;
+  auto& owner = *merger_;
+  const bool succeeded = [&]() noexcept {
+    if (!owner.native.usable()) return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before further work");
+    const auto* source = graph_view(source_handle, err); if (!source) return false;
+    if (objects_[source_handle.slot].kind == object_kind::anchored_fragment || !source->finalized ||
+        !source->memory || source->root >= source->nodes.size())
+      return fail(err, errc::invalid_graph, 0, "merger add requires an ordinary finalized complete source");
+    report.source_nodes = source->nodes.size(); report.source_edges = source->edges.size();
+    if (source->nodes.size() > options_.max_nodes || source->edges.size() > options_.max_edges)
+      return fail(err, errc::resource_limit, 0, "retained-merger source exceeds workspace graph bounds");
+    if (source->nodes[source->root].genome.id || source->nodes[source->root].genome.count) {
+      // Ordinary native add reconstructs from mutations and ignores stale or
+      // invalid caches. Only a VALID nonempty UA proves a fixed boundary. This
+      // allocation-free probe deliberately matches that existing policy.
+      genome_difference_cursor probe{}; error ignored{};
+      const auto boundary = source->nodes[source->root].genome;
+      if (source->genome_storage.begin_difference(boundary, boundary, probe, ignored))
+        return fail(err, errc::unsupported, source->root, "ordinary merge input requires a reference UA; use anchored ingestion for fixed boundaries");
+    }
+    // The held source and merger are already counted, even with all graph slots
+    // occupied. Ingestion acquires no output/controller quota or new owner.
+    workspace_snapshot snapshot{};
+    if (!list_objects(snapshot, err)) return false;
+    if (snapshot.reserved_bytes > options_.aggregate_bytes)
+      return fail(err, errc::resource_limit, 0, "retained-merger held limits exceed aggregate capacity");
+    auto cancelled = [&]() noexcept {
+      if (!options_.cancellation.stop_requested()) return false;
+      report.cancelled = true;
+      fail(err, errc::unsupported, 0, "retained merger add cancelled at a synchronous boundary; accepted input prefix is retained");
+      return true;
+    };
+    if (cancelled()) return false;
+    report.input.attempted = true;
+    const auto started = clock_ns();
+    report.input.added = owner.native.add(*source, err);
+    report.input.add_ns = clock_ns() - started;
+    if (!report.input.added) {
+      report.input.problem = err.code; report.input.problem_offset = err.offset;
+      if (!owner.native.usable()) {
+        owner.phase = merger_phase::failed; owner.problem = err.code; owner.problem_offset = err.offset;
+      }
+      return false;
+    }
+    owner.phase = owner.native.retained_subdag_status().dirty ? merger_phase::staged : merger_phase::ready;
+    return !cancelled();
+  }();
+  error observation{}; inspect_merger(handle, report.status, observation);
+  return succeeded;
+}
+
 bool workspace::publish_merger(const char* name, merger_handle handle, object_handle& result,
                                resident_merger_publish_report& report, error& err) noexcept {
   return publish_merger_impl(name, handle, result, report, nullptr, err);
