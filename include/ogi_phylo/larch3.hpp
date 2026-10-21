@@ -284,6 +284,13 @@ struct resident_clade_merge_batch_report {
   resident_merge_budget controller{}, merger{}, output{};
   resident_clade_merge_request_report requests[3]{};
 };
+// One common native/budget record, not a second merge transaction. Only the
+// first clades.count (1..2) requests are meaningful; base.source is a copied
+// checked handle and never extends the source owner's lifetime.
+struct resident_clade_merge_into_report {
+  resident_clade_merge_batch_report clades{};
+  resident_merge_input_report base{};
+};
 struct resident_spr_budget {
   uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
   uint64_t allocations{}, tracked_copy_bytes{};
@@ -594,6 +601,25 @@ class workspace {
                     const resident_clade_merge_request*, size_t count,
                     object_handle& result, resident_clade_merge_batch_report&,
                     error&) noexcept;
+  // Fuse checked original-parent variants with an explicit complete BASE DAG.
+  // Ordered ingestions are PARENT, its 1..2 independent variants, then BASE;
+  // there is no requirement that PARENT was sampled from/represented by BASE.
+  // BASE accepts ordinary graph kinds (including PARENT itself), never a
+  // fragment. Parent/fragment eligibility and exact anchored checks stay as
+  // merge_clades; BASE's exact reference/universe/genome compatibility is
+  // checked by its native ordinary add AFTER the anchored prefix succeeds.
+  // One atlas/bound owner/snapshot/validation/output LIMIT; full workspace
+  // admission, serial work, immutable sources and destroy-only failures remain
+  // unchanged. Each anchored add still scans the entire original parent.
+  // Source occurrence counts follow EACH complete ingestion, not a previous
+  // materialized snapshot's ancestry. First-equal weights follow this order.
+  // Report owns values, with anchored successes in clades.added and BASE's
+  // attempted/success/problem separately in base. Every failure preserves
+  // result/names/owners; success owns one DAG surviving EVERY input drop.
+  bool merge_clades_into(const char* destination, object_handle base,
+                         object_handle parent, const resident_clade_merge_request*,
+                         size_t count, object_handle& result,
+                         resident_clade_merge_into_report&, error&) noexcept;
   // Cheap invalid preflight preserves finalized state. Accepted replacement
   // retires it BEFORE acquiring a new run: even failed new initialization makes
   // old run handles/views stale, but never retires previous graph/result owners.
