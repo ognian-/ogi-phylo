@@ -76,8 +76,9 @@ class tree_sampler {
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
   // Local uniform choice among exact minimum-mutation alternatives. The plan
-  // and frozen source outlive every sampler copy/call. Source-backed views are
-  // unsupported for this policy; owned output and verification remain shared.
+  // and frozen source outlive every sampler copy/call. Views retain their
+  // policy and selected source IDs, not this plan; verification still requires
+  // a matching live sampler/plan.
   bool initialize(const minimum_mutation_plan&, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }

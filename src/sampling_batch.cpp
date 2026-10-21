@@ -253,8 +253,6 @@ bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
     return fail(err, errc::overflow, 0, "sampling aggregate budget overflow");
   for (size_t i = 0; i < count; ++i) {
     const auto& job = jobs[i];
-    if (sampler.minimum_policy() && job.mode != sampling_output_mode::owned)
-      return fail(err, errc::unsupported, i, "minimum-mutation sampling does not support source views");
     const bool view = job.mode != sampling_output_mode::owned;
     const bool output = job.mode != sampling_output_mode::source_view;
     if ((job.mode != sampling_output_mode::owned && job.mode != sampling_output_mode::source_view &&

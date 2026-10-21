@@ -160,8 +160,6 @@ bool tree_sampler::sample_view(uint64_t seed, uint64_t id, sampled_tree_view& re
                                const load_options& options, sampling_metrics& metrics,
                                error& err) const noexcept {
   metrics = {}; sampling_detail::timer total{metrics.total_ns};
-  if (minimum_)
-    return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support source views");
   if (!source_ || !source_->finalized || !options.memory || !options.workers || options.workers > 256 ||
       result.memory_ || result.source_ || result.ready_ ||
       (options.storage != storage_backend::chain && options.storage != storage_backend::cdra) ||
@@ -175,6 +173,7 @@ bool tree_sampler::sample_view(uint64_t seed, uint64_t id, sampled_tree_view& re
     return fail(err, errc::overflow, 0, "sampling view topology bound overflow");
   result.memory_ = options.memory; result.source_ = &source;
   result.source_edges_ = source.edges.size(); result.seed_ = seed; result.logical_id_ = id;
+  result.minimum_policy_ = minimum_ != nullptr;
   if (!result.pool_.initialize(*options.memory, options.storage, err) ||
       !result.nodes_.initialize(count, result.pool_, err) ||
       !result.edges_.initialize(count - 1, result.pool_, err) ||
@@ -182,7 +181,8 @@ bool tree_sampler::sample_view(uint64_t seed, uint64_t id, sampled_tree_view& re
       !result.outgoing_.initialize(offsets, result.pool_, err)) return false;
   planned_ids nodes{result.nodes_, result.node_count_}, edges{result.edges_, result.edge_count_};
   if (!sampling_detail::select(source, seed, id, result.remap_, nodes, edges,
-                               result.outgoing_, metrics, err)) return false;
+                               result.outgoing_, metrics, err,
+                               minimum_ ? minimum_->costs_.data() : nullptr)) return false;
   if (result.node_count_ > options.max_nodes || result.edge_count_ > options.max_edges)
     return fail(err, errc::resource_limit, 0, "sampling view selected node or edge limit exceeded");
   result.plan_ = sampling_detail::graph_shape(source, metrics);
@@ -197,8 +197,6 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
   if (statistics) *statistics = {};
   auto& metrics = statistics ? *statistics : local;
   sampling_detail::timer total{metrics.total_ns};
-  if (minimum_)
-    return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support source views");
   if (!source_ || !source_->finalized || !options.memory || !options.workers || options.workers > 256 ||
       !value.ready_ || value.source_ != source_ || value.remap_.size() != source_->nodes.size() ||
       value.source_edges_ != source_->edges.size() || !value.node_count_ ||
@@ -206,6 +204,8 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
       value.edge_count_ > value.edges_.size() || value.outgoing_.size() != source_->nodes.size() + 1 ||
       value.nodes_[0] != source_->root)
     return fail(err, errc::invalid_graph, 0, "sampling view does not bind this frozen source");
+  if (value.minimum_policy_ != (minimum_ != nullptr))
+    return fail(err, errc::invalid_graph, 0, "sampling view policy does not match this sampler");
   sampling_detail::timer embedding{metrics.embedding_ns};
   const auto& source = *source_;
   uint64_t source_leaves{};
@@ -235,8 +235,38 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
       auto end = begin + 1;
       while (end < n.outgoing_count && source.edges[source.outgoing[n.outgoing_begin + end]].clade == clade) ++end;
       const auto alternatives = end - begin;
-      examined += alternatives; if (alternatives > 1) ++choice_groups;
-      const auto expected_edge = source.outgoing[n.outgoing_begin + begin + replay_choice(state, alternatives, draws)];
+      examined += alternatives;
+      uint64_t eligible = alternatives, best{};
+      // Independently replay the specified minimum policy, rather than call
+      // the production selector or treat a stored policy bit as its proof.
+      if (minimum_) {
+        eligible = 0;
+        for (auto at = begin; at < end; ++at) {
+          const auto edge_id = source.outgoing[n.outgoing_begin + at];
+          const auto& edge = source.edges[edge_id];
+          uint64_t candidate{};
+          if (!checked_add(edge.mutation_count, minimum_->costs_[size_t(edge.child)], candidate))
+            return fail(err, errc::overflow, edge_id, "sampling view minimum replay cost overflow");
+          if (!eligible || candidate < best) { best = candidate; eligible = 1; }
+          else if (candidate == best) ++eligible;
+        }
+      }
+      if (eligible > 1) ++choice_groups;
+      auto rank = replay_choice(state, eligible, draws);
+      uint64_t expected_edge{};
+      if (!minimum_) expected_edge = source.outgoing[n.outgoing_begin + begin + rank];
+      else {
+        for (auto at = begin; at < end; ++at) {
+          const auto edge_id = source.outgoing[n.outgoing_begin + at];
+          const auto& edge = source.edges[edge_id];
+          uint64_t candidate{};
+          if (!checked_add(edge.mutation_count, minimum_->costs_[size_t(edge.child)], candidate))
+            return fail(err, errc::overflow, edge_id, "sampling view minimum replay cost overflow");
+          if (candidate != best) continue;
+          if (!rank) { expected_edge = edge_id; break; }
+          --rank;
+        }
+      }
       if (next_edge >= value.edge_count_ || value.edges_[next_edge] >= source.edges.size() ||
           value.edges_[next_edge] != expected_edge)
         return fail(err, errc::invalid_graph, next_edge, "sampling view does not replay exact keyed clade choice");
@@ -263,6 +293,8 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
       planned.choice_groups != choice_groups || planned.source_edges_examined != examined ||
       planned.selection_signature != signature)
     return fail(err, errc::invalid_graph, 0, "sampling view retained plan differs from exact projection");
+  if (minimum_ && mutations != minimum_->minimum_mutations())
+    return fail(err, errc::invalid_graph, 0, "sampling view is not a minimum-mutation source tree");
   return true;
 }
 
@@ -270,12 +302,12 @@ bool tree_sampler::materialize_view(const sampled_tree_view& value, graph& resul
                                     const load_options& options, sampling_metrics& metrics,
                                     error& err) const noexcept {
   metrics = {}; sampling_detail::timer total{metrics.total_ns};
-  if (minimum_)
-    return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support source views");
   if (!source_ || !source_->finalized || !value.ready_ || value.source_ != source_ ||
       !options.memory || !options.workers || options.workers > 256 || result.memory ||
       result.finalized || result.nodes.size() || result.edges.size())
     return fail(err, errc::invalid_graph, 0, "view materialization requires this source and a fresh graph");
+  if (value.minimum_policy_ != (minimum_ != nullptr))
+    return fail(err, errc::invalid_graph, 0, "sampling view policy does not match this sampler");
   const auto& plan = value.selection_;
   metrics.selected_nodes = plan.selected_nodes; metrics.selected_edges = plan.selected_edges;
   metrics.selected_mutations = plan.selected_mutations; metrics.selected_alleles = plan.selected_alleles;
