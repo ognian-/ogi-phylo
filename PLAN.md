@@ -17,6 +17,8 @@ Campaign63's reviewed explicit-edge proper-subset DAG merge-back is COMPLETE;
 verification/evaluation/reviews and scoped clean/drained closure count1/10 ONCE.
 Campaign64's reviewed bounded request-final multi-DONOR DAG ingestion is
 COMPLETE below, counted ONCE as ordinal2,2/10; no next scope is selected.
+Campaign65 below selects one retained source-free merger lifecycle; concrete
+plan review/commit must precede its source/tests. Progress stays2/10.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -106,6 +108,149 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign65 — retained root intents and historical-context backfill
+
+SELECTED/PLANNED, ordinal3 of the SAME C31–40/larch63–72 goal, still2/10 complete.
+Campaign64 closed clean/drained with independent reviews before this selection.
+Review/commit this ONE bounded plan before source/tests. Root owns max4 global
+native jobs and drained finite acquisition; later scopes stay unselected.
+
+Larch2 retains root weights/intents across additions and rebuilds synthesized
+attachments when materializing later results (`merge.hpp` root_edge_weights /
+build_result). Keeping only our new roots is incomplete: an old root must also
+attach to newly created matching contexts. Existing resident transactions destroy
+their merge owner after publication. Add ONE concrete resident builder, not cap
+growth, another immutable wrapper or a generic job/session framework.
+
+- [ ] Add native `merge_dag::stage_subdag_contexts(DONOR,EDGE,
+      retained_subdag_stage_report&,error&)`, `try_reconcile_subdag_contexts(
+      retained_subdag_reconcile_report&,error&)` and copied
+      `retained_subdag_status()`. Begin with existing initialize/add(BASE).
+      Stage fully validates EACH ordinary DONOR on EACH call before trusting its
+      actual real-parent boundary, reuses existing selected-DAG helpers, then
+      appends one owned canonical-root/source-root/weight intent. No retained
+      graph pointers, foreign handles or cross-call validation authority/cache.
+      Selector/local map/sample guard retire before return. Intent storage grows
+      only under the existing private merger budget/uint64/global graph bounds,
+      not a new fixed3 cap or hidden unbounded external allocation. Repeated
+      staged selections contribute local history ONCE per stage and keep separate
+      intent multiplicity. Local-stage completion and successful intent retention
+      are separate observations; native malformed/allocation failure poisons.
+- [ ] Retain per-intent matched state and processed canonical prefix. New roots
+      scan the full current real-node prefix; previously matched roots scan only
+      NEW canonical nodes. FIRST perform read-only context/strict-cardinality
+      preflight for ALL roots, without attaching ANY root or advancing ANY cursor.
+      A new unresolved root returns successful WAITING (true, waiting=true,
+      ready=false, no error), keeps the owner usable and changes no attachment/
+      checkpoint/history state, even when other roots already have matches.
+      Only after every root has a valid context, commit new attachments and cursor
+      progress. Normal commit/allocation failure poisons with truthful accepted
+      prefix; no rollback claim. Historical backfill adds edge occurrences once
+      per intent/new context, NOT old local-node/internal-edge occurrences.
+      Reconciliation without new intents/nodes is idempotent. Attachments create
+      no partitions/nodes, so no fixpoint is needed.
+- [ ] Native snapshot rejects dirty/unresolved retained state WITHOUT poisoning;
+      caller explicitly reconciles first. Readiness derives from retained intent
+      progress versus CURRENT canonical node/intent counts, not a flag that legacy
+      ingestion can leave stale. Existing immediate APIs keep their behavior and
+      create no retained intents; any later canonical growth they introduce must
+      make retained snapshots require reconciliation. Normal owners with no
+      retained intents and all old schemas/counters are unchanged. Preserve exact
+      fixed BASE universe/primary identities/leaf genomes/reference, alternative
+      grouping/branching/proper subset/strict decrease/min-first-equal chronology.
+      No UA fallback, new taxa, multi-UA, alias expansion or optimizer policy.
+- [ ] Define `retained_subdag_state` with intent_count, matched_intents,
+      reconciled_prefix_nodes and dirty. Stage report composes copied `.selection`
+      (existing26 fields), `.work` (existing phase/work), attempted/local_staged/
+      retained, intent_index/count, problem/offset and total time. Reconcile report
+      owns attempted/waiting/ready, intent_count/waiting_intents/first_waiting,
+      prefix_nodes, preflight root/node/probe/match counts, processed_intents,
+      preflight_ns/total_ns, `.work`, problem/offset. Preflight is disjoint from
+      actual context-commit phase; positive preflight matches are NOT attachments.
+      Stage selector time remains nested in setup, alternatives in local; actual
+      rows/phases/totals are not double-added. Global observation never treats
+      WAITING as poison or staged science as graph publication.
+- [ ] Expose ONE independently named/generation-checked resident builder through
+      `merger_handle`, `begin_merger(NAME,BASE,handle,report,error)`,
+      `stage_merger(handle,DONOR,EDGE,report,error)`,
+      `publish_merger(DEST,handle,result,report,error)`,
+      `retire_merger(handle,report,error)`, plus read-only lookup/copied inspection.
+      One separate owner may coexist with16 graph slots and the existing SPR run;
+      no implicit replacement. Builder/graph/run names share collision checks,
+      generations never wrap/reuse stale handles, failed owners remain inspectable/
+      charged until retire. No borrowed BASE/DONOR: both may drop after ingestion.
+      Publish implicitly reconciles: successful WAITING returns published=false,
+      result/name unchanged, no graph output allocation, and a bounded readiness
+      RESPONSE (not silence). READY snapshots/full-validates/publishes independent
+      merged_result; builder stays alive for later stages/repeat publications.
+      Prior outputs are immutable and survive builder/source destruction.
+- [ ] Use existing merge_bytes as the builder's ONE private LIMIT, with MAIN
+      descriptor/owner allocations and no controller/atlas reservation. Every
+      aggregate admission/current/peak path includes the held builder exactly
+      ONCE, including ordinary operations, list_objects and held SPR-run global
+      peak reports. Publish additionally admits ONE output LIMIT plus all held
+      graph/run/builder limits. Cheap name/slot/handle/kind/edge/global-cap/quota/
+      prestop failures precede native mutation and preserve a usable builder.
+      Begin failed/cancelled candidates publish no handle/name. Native stage/
+      commit failures poison; output allocation/snapshot/validation failure after
+      READY reconciliation discards only the output, leaving native owner usable
+      unless it actually poisoned. Successful reconciliation can persist after
+      later output/cancel failure: publication is atomic, reconciliation is NOT
+      fictitiously rolled back. Post-stage cancellation may likewise retain the
+      accepted staged prefix, reported honestly. Synchronous stop gates only;
+      retire/clear always destroy safely despite cancellation. Destroy native owner
+      BEFORE observing private current0/destroying its separate budget descriptor.
+- [ ] Add small resident begin/stage/publish/retire reports around copied status,
+      native phase work, budgets and source/result diagnostics. Begin reports
+      BASE add/init; stage reports retained native progress; publish reports
+      reconciliation/readiness, actual snapshot/validation/output work; retire
+      reports released current and retained historical peaks/work. No duplicate
+      giant reports or generic transaction layer. Existing objects HEADER keys/
+      graph/run rows remain unchanged; totals include builder, and an additional
+      bounded `merger` row exists ONLY while active, exposing its distinct charged
+      budget/status (never hidden as run/private-graph bytes). Freeze exact NEW
+      response schemas before finite acquisition; all no-builder old responses
+      and command acceptance remain exact.
+- [ ] Describe FOUR commands with whole syntax and separate semantic clauses:
+      `merger_begin(BUILDER,BASE)` kind31/action5/6 atoms;
+      `merger_stage(BUILDER,DONOR,EDGE)` kind32/action6/8 atoms;
+      `merger_publish(DEST,BUILDER)` kind33/action7/6 atoms;
+      `merger_retire(BUILDER)` kind34/action8/4 atoms. Bits30..33 fit uint64;
+      existing11 semantic clauses become15, no shared cap growth/fifth inspect
+      command. Stage edge stays one decimal uint64 literal at word7; names1..4,
+      environment14/count15, retire one-name count1. Preserve actual source-
+      predecessor/NeedInput/check-only/pending/stale/replay/error/output-failure
+      behavior. Valid WAITING publish is once-executed: replay after a later stage
+      does NOT silently retry it. No handwritten signature parser/full-port claim.
+- [ ] Independent literal science: A stage12N/14E waits without attachments;
+      after B, stage15N/21E reconciles15N/23E/23M. Stage C17N/28E then historical
+      backfill yields17N/32E/38M, versus new-root-only17N/30E/34M. Derive exact
+      arcs/partitions/genomes/mutations/weights/history independently; old W/B
+      local occurrences do not rise during backfill. Reconcile twice and repeat
+      publications are idempotent. All-root preflight must leave ZERO attachments
+      if another root waits, in both root orders, then attach each exactly once
+      after resolution. Cover >3 lifetime intents, repeats/signed zeros,
+      reordered IDs/hash collisions, chain/CDRA and copied/shared genomes,
+      source drops/stable maps/old snapshots, mixed legacy growth readiness,
+      malformed/budget/node/edge poison, cheap resident nonpoison, output-budget
+      nonpoison, namespace/ABA/quarantine, held runs/all aggregate paths, cleanup,
+      supported synchronous cancellation and actual CLI/replay/old schemas.
+      No manufactured overflow or timed mid-kernel oracle gate.
+- [ ] Root admits affected five-profile checks/useful build cost/RSS/fanout, then
+      ONE frozen TWO-child chain/P1 question: retained begin(BASE) once, THREE
+      stage/publish cycles of original source/edge13252 versus THREE fresh singular
+      bridges. BOTH arms snapshot3/full-DONOR-validation3; BASE ingestion1 versus3
+      is the intended difference, not another Campaign64 snapshot3→1 comparison.
+      Drop DONOR before final retained publish; verify prior outputs independently
+      unchanged and final source-/builder-free validation/sample/drop. Freeze exact
+      scripts/schemas/limits/checker before drained FIRST acquisition, preserve +0
+      metadata/original epochs. Tiny DAG continuation owns backfill science;
+      unchanged large TREE controls cost/lifetime/geometry only. No timing/biology
+      win, automatic matrix/20B, allocator/statistical/parallel claim or redraw.
+- [ ] Independent original-packet/final-documentation review and scoped clean/
+      drained closure before counting ordinal3 ONCE at3/10. Select ordinal4 only
+      from actual findings under the SAME goal; do not preselect later campaigns.
 
 ## Campaign64 — request-final multi-DONOR DAG merge-back
 
