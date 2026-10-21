@@ -138,37 +138,40 @@ bool anchored_source::initialize(const graph& g, uint64_t generation, const load
   if (!allocation) return false;
   impl_ = ::new (allocation) anchored_source_impl{g, generation, *memory_};
   auto& m = *impl_;
-  timer planning{m.statistics.plan_ns};
-  const auto count = size_t(g.nodes.size());
-  buffer<uint64_t> stack{*memory_, true};
-  if (!m.preorder.reserve(count, err) || !m.ranks.resize(count, err) ||
-      !m.sizes.resize(count, err) || !m.leaves.resize(count, err) || !stack.reserve(count, err)) return false;
-  for (auto& rank : m.ranks) rank = none;
-  if (!stack.push(g.root, err)) return false;
-  while (stack.size()) {
-    const auto id = stack[stack.size()-1]; stack.pop();
-    if (id >= g.nodes.size() || m.ranks[size_t(id)] != none)
-      return fail(err, errc::invalid_graph, id, "anchored preorder repeats an invalid node");
-    m.ranks[size_t(id)] = m.preorder.size();
-    if (!m.preorder.push(id, err)) return false;
-    const auto& n = g.nodes[id];
-    for (uint64_t k = n.outgoing_count; k-- > 0;)
-      if (!stack.push(g.edges[g.outgoing[n.outgoing_begin+k]].child, err)) return false;
-  }
-  if (m.preorder.size() != count) return fail(err, errc::invalid_graph, 0, "anchored tree is disconnected");
-  for (size_t order = count; order-- > 0;) {
-    const auto id = m.preorder[order]; const auto& n = g.nodes[id];
-    uint64_t nodes = 1, leaves = n.kind == node_kind::leaf ? 1 : 0;
-    for (uint64_t k = 0; k < n.outgoing_count; ++k) {
-      const auto child = g.edges[g.outgoing[n.outgoing_begin+k]].child;
-      if (!sum(nodes, m.sizes[size_t(child)], err) || !sum(leaves, m.leaves[size_t(child)], err)) return false;
+  {
+    timer planning{m.statistics.plan_ns};
+    const auto count = size_t(g.nodes.size());
+    buffer<uint64_t> stack{*memory_, true};
+    if (!m.preorder.reserve(count, err) || !m.ranks.resize(count, err) ||
+        !m.sizes.resize(count, err) || !m.leaves.resize(count, err) || !stack.reserve(count, err)) return false;
+    for (auto& rank : m.ranks) rank = none;
+    if (!stack.push(g.root, err)) return false;
+    while (stack.size()) {
+      const auto id = stack[stack.size()-1]; stack.pop();
+      if (id >= g.nodes.size() || m.ranks[size_t(id)] != none)
+        return fail(err, errc::invalid_graph, id, "anchored preorder repeats an invalid node");
+      m.ranks[size_t(id)] = m.preorder.size();
+      if (!m.preorder.push(id, err)) return false;
+      const auto& n = g.nodes[id];
+      for (uint64_t k = n.outgoing_count; k-- > 0;)
+        if (!stack.push(g.edges[g.outgoing[n.outgoing_begin+k]].child, err)) return false;
     }
-    m.sizes[size_t(id)] = nodes; m.leaves[size_t(id)] = leaves;
-  }
-  m.statistics.nodes = g.nodes.size(); m.statistics.edges = g.edges.size(); m.statistics.leaves = leaf_count;
-  if (!checked_mul(uint64_t(count), 4 * sizeof(uint64_t), m.statistics.index_bytes))
-    return fail(err, errc::overflow, 0, "anchored atlas index size overflow");
-  m.statistics.validation_ns = validation_ns; m.statistics.total_ns = clock_ns() - started;
+    if (m.preorder.size() != count) return fail(err, errc::invalid_graph, 0, "anchored tree is disconnected");
+    for (size_t order = count; order-- > 0;) {
+      const auto id = m.preorder[order]; const auto& n = g.nodes[id];
+      uint64_t nodes = 1, leaves = n.kind == node_kind::leaf ? 1 : 0;
+      for (uint64_t k = 0; k < n.outgoing_count; ++k) {
+        const auto child = g.edges[g.outgoing[n.outgoing_begin+k]].child;
+        if (!sum(nodes, m.sizes[size_t(child)], err) || !sum(leaves, m.leaves[size_t(child)], err)) return false;
+      }
+      m.sizes[size_t(id)] = nodes; m.leaves[size_t(id)] = leaves;
+    }
+    m.statistics.nodes = g.nodes.size(); m.statistics.edges = g.edges.size(); m.statistics.leaves = leaf_count;
+    if (!checked_mul(uint64_t(count), 4 * sizeof(uint64_t), m.statistics.index_bytes))
+      return fail(err, errc::overflow, 0, "anchored atlas index size overflow");
+    m.statistics.validation_ns = validation_ns;
+  } // Retire scratch and finish its planning timer before the enclosing total.
+  m.statistics.total_ns = clock_ns() - started;
   m.okay = true;
   return true;
 }

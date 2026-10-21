@@ -33,6 +33,12 @@ bool genome_equal(const graph& a,uint64_t x,const graph& b,uint64_t y){
   for(;;){const bool av=a.genome_storage.next(ac,ae),bv=b.genome_storage.next(bc,be);if(av!=bv)return false;if(!av)return true;
     if(ae.position!=be.position||ae.base!=be.base)return false;}
 }
+bool atlas_phases_fit(const anchored_source& atlas){
+  const auto& m=atlas.metrics();
+  // Successful phases are disjoint subsets of total. Subtract only after
+  // checking the first bound, so a bad observation cannot wrap the assertion.
+  return m.validation_ns<=m.total_ns&&m.plan_ns<=m.total_ns-m.validation_ns;
+}
 uint64_t score(const graph& g){uint64_t answer{};for(uint64_t e=0;e<g.edges.size();++e)for(int32_t p=1;p<=3;++p)
   answer+=base(g,g.edges[e].parent,p)!=base(g,g.edges[e].child,p);return answer;}
 // Dense tiny four-state oracle, independent of both atlas and Fitch kernels.
@@ -70,6 +76,14 @@ void extraction(storage_backend pool,genome_mode mode){
   load_options so{.memory=&source_memory};graph source{};error err{};CHECK(anchor_fixture(source,so,err));frozen saved{source};
   anchored_source atlas{};load_options ao{.memory=&atlas_memory,.storage=pool,.genomes=mode};CHECK(atlas.initialize(source,17,ao,err));
   CHECK(atlas.source()==&source&&atlas.generation()==17&&atlas.metrics().nodes==10&&atlas.metrics().leaves==5);
+  CHECK(atlas_phases_fit(atlas));
+  // Exercise warm successful teardown boundaries on both existing storage
+  // backends/genome modes, without a clock hook or a minimum timing threshold.
+  const auto atlas_owned=atlas_memory.current();
+  for(unsigned repeat=0;repeat<32;++repeat){
+    anchored_source warm{};CHECK(warm.initialize(source,100+repeat,ao,err));CHECK(atlas_phases_fit(warm));
+  }
+  CHECK(atlas_memory.current()==atlas_owned&&!atlas_memory.scratch_current()&&saved.unchanged(source));
   anchor_handle h{};CHECK(atlas.prepare_anchor(2,h,err)&&atlas.validate_anchor(h,err));
   CHECK(h.source_node()==2&&h.source_parent()==1&&h.source_edge()==1&&h.generation()==17);
   CHECK(atlas.subtree_nodes(2)==7&&atlas.subtree_leaves(2)==4&&h.preorder_end()-h.preorder_begin()==7);
@@ -82,6 +96,7 @@ void extraction(storage_backend pool,genome_mode mode){
   CHECK(out.nodes[0].kind==node_kind::ua&&base(out,0,2)==1);auto fixed=oo;fixed.root_boundary={&out.genome_storage,out.nodes[0].genome};CHECK(validate_semantics(out,fixed,err));
   anchor_handle bad{};CHECK(!atlas.prepare_anchor(source.root,bad,err)&&!atlas.prepare_anchor(10,bad,err)&&!atlas.validate_anchor(bad,err));
   anchored_source foreign{};CHECK(foreign.initialize(source,18,ao,err)&&!foreign.validate_anchor(h,err));
+  CHECK(atlas_phases_fit(foreign));
   auto old=out.edges[0].clade;out.edges[0].clade=1;CHECK(!atlas.verify(h,out,oo,err));out.edges[0].clade=old;
   anchor_handle other{};CHECK(atlas.prepare_anchor(3,other,err)&&!atlas.verify(other,out,oo,err));CHECK(saved.unchanged(source));
 }
