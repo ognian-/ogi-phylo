@@ -25,7 +25,9 @@ void diagnostics(uint32_t workers,uint64_t prior,bool legacy=false,bool no_comma
     const bool okay=legacy?larch3::run_stream(in,output,errors,false,w,frontend,workers,err):
       larch3::run_stream(in,output,errors,false,w,frontend,workers,err,prior);
     CHECK(!okay&&err.code==errc::malformed&&!w.object_count()&&!w.load_count()&&!memory.current());
-    char actual[1024]{},expected[1024]{},response[8192]{};REQUIRE(contents(errors,actual,sizeof(actual))&&contents(output,response,sizeof(response)));
+    // Command HELP grows with the workbench; keep capture bounded while the
+    // contents() EOF check still rejects truncation instead of hiding it.
+    char actual[1024]{},expected[1024]{},response[16384]{};REQUIRE(contents(errors,actual,sizeof(actual))&&contents(output,response,sizeof(response)));
     const uint64_t local=no_commands?0:1;
     if(prior<=__UINT64_MAX__-local)snprintf(expected,sizeof(expected),"larch3: stopped after committed_commands=%llu; %s (offset %llu)\n",
       (unsigned long long)(prior+local),err.message,(unsigned long long)err.offset);
