@@ -49,10 +49,12 @@ while preserving their historical results and architectural contracts.
 
 User authorization2026-10-21 starts exactly FIVE NEW coordinated campaigns after
 the completed C25/larch57 run: larch58–62 / shared-C26–30, under ONE goal.
-Current progress2/5; Campaign58 and Campaign59 are COMPLETE.
+Current progress3/5; Campaign58, Campaign59 and Campaign60 are COMPLETE.
+Campaign60 is counted ONCE as ordinal3 after independent final reviews and
+coordinated clean-drained closure PASS.
 Campaign58's independent original-packet, technical and final-documentation
 reviews pass; scoped commits and coordinated
-clean-drained closure count each completed ordinal ONCE. The SAME goal continues to ordinal3.
+clean-drained closure count each completed ordinal ONCE. The SAME goal continues to ordinal4.
 The [shared plan](../ckit/PLAN.md) owns counting and continuation. Select each
 later scope from the preceding actual findings; do not preselect four additional
 features or count planning as completion. Review/commit concrete consumer plans
@@ -73,7 +75,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign60 — resident checked fragment-context composition
+## Completed Campaign60 — resident checked fragment-context composition
 
 Ordinal3/5 follows the clean completed larch59/shared-C27 campaign. Advance
 MERGING by exposing the new local fragment-context kernel through the resident
@@ -82,8 +84,41 @@ BASE plus ONE proper-subset fragment, not a whole-variant substitution, retained
 merger, optimizer policy or claim of complete larch2 fragment parity. Shared/C28
 advance their next independently reviewed grammar frontier in parallel. Commit
 this reviewed scope BEFORE source/test changes; root owns native admission.
+Reviewed plan `d43f413` precedes native bridge `8c118a7` and described command
+`f862f4e`. Independent production review passes. The first affected Release
+library/CLI build passes in9.112691350s with95,564KiB maximum-child RSS atj2;
+this is changed-library plus CLI fanout, not an isolated TU or cold build.
+Independent native/CLI tests and all five affected37/37 profile scopes pass:
+R11.35/D24.64/A47.82/U34.23/T116.87s. Retain the first Release36/37 and focused
+diagnostic failure: test-only ownership oracles confused shared MAIN history
+and whole-workspace run totals with immutable private-source/run-only budgets.
+Exact graph/genome/private-budget checks remain; no production repair was needed.
+The FIRST frozen four-child chain/CDRA ×P1/P4 input pipeline passes21 commands/
+43 responses each, with one local ingestion and source-free usable outputs.
+Unchanged node12 contributes696 real nodes/695 internal edges/one attachment;
+context discovery still scans13298 nodes with7434 partition probes. Merge totals
+74.486–79.627ms include the2.340–2.537ms fragment attempt and37.502–39.826ms
+snapshot, not additive independent speed measurements. The independent tiny
+two-parent-genome literal oracle is stronger science proof than this zero-export
+large consistency/ownership check. Current original logs are external in
+`../ogi-phylo-results/campaign28-larch60-verification.YsuMbg/`, with acquisition
+`../ogi-phylo-results/campaign60-merge-fragment-attempt1.tsv` and its manifest/raw
+companions. Independent original-packet audit passes all four children,749 code
+identities and112 regenerated TSV cells (28 columns ×4). Independent final
+documentation review and coordinated clean-drained closure PASS; ordinal3 is
+counted ONCE,3/5 under the SAME active goal, which continues to ordinal4.
 
-- [ ] Add `workspace::merge_fragment(const char* destination, object_handle base,
+Measured local work is small relative to the complete seed/snapshot pipeline.
+The recommended next candidate is bounded ORDERED `merge_fragments` for1..3
+explicit fragments around one BASE/owner/snapshot, reusing four report input
+rows. Each native call freezes its OWN current prefix: earlier fragments can
+create contexts for later ones, never retroactively vice versa. A chained-single
+control can compare scientific projection, not occurrence ancestry or equal quota
+shape. This is not yet selected/planned. Genuine deferred orphan matching,
+multi-alias support and parallel preparation/reconciliation remain DISTINCT
+merging parity/performance gaps, not requirements silently discharged by batching.
+
+- [x] Add `workspace::merge_fragment(const char* destination, object_handle base,
       object_handle fragment, object_handle& result, resident_merge_report&,
       error&) noexcept` in one small bridge TU. Seed ONE temporary merge owner
       with ordinary `add(BASE)`, then call `add_fragment_contexts(FRAGMENT)`,
@@ -94,7 +129,7 @@ this reviewed scope BEFORE source/test changes; root owns native admission.
       exact existing boundary/identity/genome/reference/proper-subset/branching/
       call-entry-context contracts remain authoritative, including attachment
       to ALL matching existing parent contexts regardless of parent genome.
-- [ ] Reuse `resident_merge_report` without inventing complete-input history:
+- [x] Reuse `resident_merge_report` without inventing complete-input history:
       `count=2` and `added` count the actual successful ordered ingestions;
       `inputs[0]` is BASE and `inputs[1]` is FRAGMENT, each with attempted,
       success, native problem/offset and duration. A successful operation has
@@ -104,7 +139,7 @@ this reviewed scope BEFORE source/test changes; root owns native admission.
       count. Preserve native attempted-prefix observations on failure, copied
       before destroying the poisoned temporary owner. Requested workers are
       recorded, but native merger/snapshot/validation remain SERIAL1.
-- [ ] Copy/validate destination and resolve ALL cheap slot/name/handle/kind/
+- [x] Copy/validate destination and resolve ALL cheap slot/name/handle/kind/
       finalized/global-cap/worker/private-limit checks before allocation. BASE
       must have an ordinary reference UA; exact scientific fragment compatibility
       stays in the native second ingestion, so an incompatible fragment reports
@@ -113,7 +148,7 @@ this reviewed scope BEFORE source/test changes; root owns native admission.
       checked addition. No controller/atlas exists, so do not require, allocate
       or reserve a phantom controller LIMIT or intermediate output. Input and
       output use workspace GLOBAL graph caps, not local SPR search caps.
-- [ ] Check stop before acquisition and at initialization, ingestion, snapshot,
+- [x] Check stop before acquisition and at initialization, ingestion, snapshot,
       validation and publication boundaries; no mid-kernel interruption claim.
       Any failure publishes nothing and preserves caller result, destination
       availability, graph science, private source budgets and retained-run
@@ -124,7 +159,7 @@ this reviewed scope BEFORE source/test changes; root owns native admission.
       existing slot-generation ABA rules; no borrowed fragment/boundary pointers
       escape. By-value handles allow natural result-variable reuse; caller
       report/name/result storage is otherwise distinct.
-- [ ] Add literal-name command `merge_fragment(DEST,BASE,FRAGMENT)` with appended
+- [x] Add literal-name command `merge_fragment(DEST,BASE,FRAGMENT)` with appended
       kind26/bit25, preserving all old numbers and response schemas. Describe the
       WHOLE punctuation/identifier production in the private ckit syntax table,
       capture three meaningful-token spans and map back to raw/source positions;
@@ -139,7 +174,7 @@ this reviewed scope BEFORE source/test changes; root owns native admission.
       resident bridge and expose its report plus honest fragment work without
       altering old command keys or duplicating giant composed reports. CLI/help
       describes the bounded serial context-enrichment contract honestly.
-- [ ] Independent native tests use a literal larger BASE with TWO matching
+- [x] Independent native tests use a literal larger BASE with TWO matching
       child-clade contexts and DIFFERENT parent genomes; the fragment boundary
       matches only one, but independently computed endpoint mutations must prove
       BOTH attachments. Cover exact scientific roles/partitions/arcs/leaf genomes
@@ -156,7 +191,7 @@ this reviewed scope BEFORE source/test changes; root owns native admission.
       on failure. Independent actual CLI/grammar tests cover the exact described
       spelling, comments/newlines, malformed/incomplete/extra/wrong-type inputs,
       predecessor blocking/reuse/invalidation and once-only/output-error paths.
-- [ ] Root admits focused affected Release/Debug/ASan/UBSan/TSan checks, source
+- [x] Root admits focused affected Release/Debug/ASan/UBSan/TSan checks, source
       review and a finite frozen scientific/effect evaluation. Before selecting
       a real10k command recipe, READ-ONLY establish actual fixture/fragment
       compatibility; do not silently redraw until accepted, require an SPR win

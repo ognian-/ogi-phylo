@@ -296,6 +296,19 @@ ONCE,2/5 complete under the same active goal. See
 [native context enrichment](#native-proper-subset-context-enrichment) and
 [current evidence](RESULTS.md#fifty-ninth-campaign-native-proper-subset-context-enrichment).
 
+Campaign60 implements checked resident `merge_fragment` plus its whole described
+syntax and separately described predecessor-dependent semantics. One BASE and
+one proper-subset anchored fragment share one merger/snapshot/owned result,
+without a controller reservation. Source review, all five affected37/37 profiles
+and the FIRST frozen real10k four-child pipeline pass. The original Release
+36/37 and focused test-only ownership-oracle failures are retained; no production
+repair was needed. Native merge totals74.49–79.63ms include local fragment
+attempts2.34–2.54ms and snapshots37.50–39.83ms, all SERIAL1. Independent original-
+packet/final-documentation reviews and coordinated clean-drained closure PASS.
+Campaign60 is COMPLETE; ordinal3 is counted ONCE,3/5 under the SAME active goal,
+which continues to ordinal4. See [resident fragment enrichment](#resident-fragment-context-enrichment)
+and [verification status](RESULTS.md#sixtieth-campaign-resident-fragment-context-composition).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -327,6 +340,7 @@ sample_batch(PREFIX, DAG, SEED, START, COUNT);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
+merge_fragment(DEST, BASE, FRAGMENT);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
 merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]);
@@ -1873,10 +1887,77 @@ Stable record references/bound maps survive growth, inputs need only outlive the
 call and independent snapshots survive all source/merger drops. ANY failed call
 poisons the merge owner, leaving destruction safe but further use unsupported.
 
-This is a SERIAL native API, not yet a workspace/REPL workflow. Future orphan
-retention, retroactive matching against later inputs, multi-alias expansion and
-parallel mutable merging remain separate parity/performance work. See
+This is a SERIAL native API. Campaign60 adds the checked resident workflow
+below, not a change to these native eligibility or occurrence contracts. Future
+orphan retention, retroactive matching against later inputs, multi-alias
+expansion and parallel mutable merging remain separate parity/performance work. See
 [Campaign59 evidence](RESULTS.md#fifty-ninth-campaign-native-proper-subset-context-enrichment).
+
+### Resident fragment-context enrichment
+
+```text
+merge_fragment(joined, accumulated, fragment);
+```
+
+`merge_fragment(DEST,BASE,FRAGMENT)` accepts exactly three literal object-name
+identifiers. DEST must be free and at most63 bytes. BASE can be a loaded,
+sampled, Fitch or merged ordinary complete reference-UA graph. FRAGMENT must
+retain explicit `anchored_fragment` kind, for example from `extract_many` or its
+fragment-preserving Fitch/SPR workflows; an ordinary graph cannot bypass that
+check. Native reference/identity/genome/proper-subset/branching/context checks
+above remain authoritative. This operation attaches the root to ALL current
+matching child-clade contexts, not just a caller-selected parent or the context
+whose genome equals the fragment boundary. It is distinct from the checked
+complete-variant `merge_clade`/`merge_clades` operations.
+
+The checked C++ `workspace::merge_fragment` ordinarily adds BASE, locally adds
+FRAGMENT through `add_fragment_contexts`, then snapshots, fully validates and
+publishes ONE independently owned `merged_result`. Its `resident_merge_report`
+has `count=2`; successful `added=2` means two ingestions, NOT two complete graphs.
+Native `graphs_added=1` describes BASE, while `fragment_successes=1` and separate
+local/context counters describe the fragment. UA/outside occurrence history is
+not incremented as if a second complete graph had entered. CLI success emits
+one `merge_fragment` summary and two `merge_fragment_input` rows; existing
+`merged`/`merge_input` and other command schemas stay unchanged.
+
+Admission includes MAIN once, all held graph/run LIMIT reservations and ONE
+merger plus ONE output LIMIT. There is NO atlas/controller allocation or phantom
+controller reservation, and no intermediate graph/output quota. Global graph
+caps apply. The merger, context discovery, snapshot and full validation remain
+SERIAL1 even with requestedP4. Context discovery scans the frozen real-node
+prefix/partitions, so total work is not fragment-only. Exact compatibility runs
+in the native second ingestion: an incompatible fragment can therefore report
+the successful BASE prefix, but ANY failure discards all staged state, leaves
+result/name/source science and retained-run views unchanged, and retires the
+temporary destroy-only owner. Released current charges are observed after
+destruction; admitted MAIN descriptor history can increase. Cooperative stop
+gates are synchronous phase/publication boundaries, not mid-kernel interruption.
+Success survives BOTH input drops and obeys normal slot-generation ABA rules.
+
+The WHOLE new command signature is an executable ckit syntax description with
+three captured spans; a SEPARATE semantic description captures own syntax and
+the actual immediate source-predecessor command fact before a staging-only
+native name/environment handler. Grammar descriptions select command kind and
+emit the semantic fact; the leaf receives no delta. Existing two refiners,
+two16-word facts, spans/caps, earlier constants, pending/error behavior,
+no-work `--check` and once-only/sticky/output-failure replay remain. This is a
+real command grammar slice; other bootstrap commands and native leaves do NOT
+become a complete scripting-language grammar port. Independent tiny literal
+two-parent-genome science and actual CLI checks pass; all five declared affected
+profiles pass37/37. The FIRST four-child real10k pipeline also passes, retaining
+the unchanged13299N/13298E/17054M=A output after all inputs drop, then sampling
+and validating its independently owned survivor. That zero-export check is not
+full-byte equality or new biological diversity. Independent original-packet and
+final-documentation reviews and coordinated clean-drained closure PASS; see
+[Campaign60 status](RESULTS.md#sixtieth-campaign-resident-fragment-context-composition).
+
+The measured fragment attempt is2.34–2.54ms inside74.49–79.63ms total merge,
+including37.50–39.83ms snapshot. These are nested single observations, not a
+paired speedup, statistical scaling or allocator ranking. The next recommended
+candidate is ordered1..3-fragment ingestion with one BASE/owner/snapshot, not
+yet selected. Each call would see earlier fragments' newly created contexts,
+but never future contexts; deferred orphan matching, multi-alias expansion and
+parallel preparation/reconciliation remain separate merging gaps.
 
 ### Explicit owned named-graph merge
 
