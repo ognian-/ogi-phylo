@@ -34,8 +34,10 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
-The completed five-campaign goal remains closed; this direction starts no new
-goal or campaign and does not claim these missing features are implemented.
+The completed five-campaign goal remains closed. A separately authorized TEN-
+campaign continuation starts at Campaign63 below, currently1/10 complete; the
+shared ckit ledger owns counting. The roadmap does not claim these missing
+features are implemented or preselect the later nine scopes.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -335,6 +337,23 @@ at5/5. No sixth campaign is planned or started. See
 [request-final contexts](#request-final-context-fragment-reconciliation) and
 [current status](RESULTS.md#sixty-second-campaign-request-final-context-reconciliation).
 
+Campaign63 implements direct `merge_subdag(DEST,BASE,DONOR,SOURCE_EDGE)` for a
+closed descendant DAG selected by one real-parent runtime edge. Full DONOR
+semantic validation precedes use of its cached parent boundary; all local
+alternatives/shared descendants are ingested once without an intermediate
+fragment graph. All five affected46/46 profiles and the FIRST frozen two-child
+chain/P1 workflow comparison pass without runtime failure/retry. Tiny independent
+literal DAG tests establish the stronger alternative/shared-record/boundary
+science. Reference preparation+merge146.124ms versus direct93.033ms avoids parent/
+fragment materialization here, although merge ALONE is84.642ms versus93.033ms.
+This single pair is not statistics, an allocator/DAG-scaling result or a universal
+peak claim: direct's native merger peak is30,032B HIGHER. Status is COMPLETE,
+ordinal1 of the NEW ten-campaign run counted ONCE,1/10 complete.
+Independent packet/final-documentation reviews and clean/drained closure PASS;
+this is not full merging parity or DAG optimizer support. See
+[direct DAG merge-back](#direct-selected-dag-context-merge-back) and
+[current verification](RESULTS.md#sixty-third-campaign-direct-selected-dag-context-merge-back).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -369,6 +388,7 @@ merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 merge_fragment(DEST, BASE, FRAGMENT);
 merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
 merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
+merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
 merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]);
@@ -2114,13 +2134,111 @@ Independent original-packet/final-documentation reviews and scoped clean-drained
 closure PASS; fifth ordinal and SAME five-campaign umbrella are COMPLETE at5/5.
 See [Campaign62 status](RESULTS.md#sixty-second-campaign-request-final-context-reconciliation).
 
-This is the fifth/final authorized campaign. Further parity/performance work can
-be recommended after its findings, not started as an automatic sixth campaign.
-Genuine remaining directions include proper-subset DAG (rather than tree-only)
-fragments, persistent cross-ingestion reconciliation, broader optimizer merge-
-back and deterministic parallel preparation/reconciliation, plus continued
-decoupled grammar coverage. No new alias-preservation policy or sixth scope is
-silently authorized by those recommendations.
+This was the fifth/final campaign of that completed authorization; its closure
+did not automatically authorize a sixth. The separately authorized ten-campaign
+continuation now implements the direct proper-subset DAG route below. Persistent
+cross-ingestion reconciliation, broader optimizer merge-back and deterministic
+parallel preparation/reconciliation, plus continued decoupled grammar coverage,
+remain distinct gaps; no alias-preservation policy is silently introduced.
+
+### Direct selected-DAG context merge-back
+
+```text
+merge_subdag(joined, accumulated, donor, 13252);
+```
+
+Native `merge_dag::add_subdag_contexts` and checked resident
+`workspace::merge_subdag` select the closed descendant DAG of ONE DONOR runtime
+edge's child. Its parent must be real/non-UA; that actual parent's absolute
+genome supplies the boundary and the chosen edge supplies the attachment weight.
+Other outside incoming edges are NOT imported as attachments. Every reachable
+local node/internal edge/alternative/shared descendant is imported ONCE, not
+once per represented tree. There is no intermediate fragment graph or retained
+borrowed boundary/source state.
+
+Both resident inputs are ordinary complete reference-UA graphs, not explicitly
+tagged `anchored_fragment` objects. Full DONOR semantic validation checks EVERY
+incoming path, including nonfirst paths OUTSIDE the selected DAG, BEFORE trusting
+the selected parent's cached genome. Finalized/first-incoming load caches are
+not sufficient proof. The merge-budget selector uses
+O(DONOR nodes + SELECTED edges) scratch, visits source nodes, selected edges and
+incoming lists, and sorts selected edge IDs. Local staging also owns a donor-node
+map and BASE-sample duplicate guard. Whole-source validation has separate
+scratch/work; this is neither a blanket linear nor fragment-only cost claim.
+The destination projects one selected path per node, verifies every remaining
+selected incoming path exactly, and groups alternatives by child clade. All
+alternatives in one clade need the same sample set; distinct clades are disjoint,
+and real inner nodes require at least TWO distinct clades. Two alternatives in
+one clade do not count as branching.
+
+Selected leaves need unique existing nonempty primary identities and unchanged
+absolute genomes. Sharing ONE runtime leaf through alternative paths is allowed;
+distinct runtime leaf records repeating an identity are rejected, even with equal
+genomes. The selected root must be a proper subset of BASE's sample universe.
+Every internal/context edge strictly decreases sample cardinality. Its root
+attaches to ALL exact matching child-clade contexts regardless of parent genome;
+there is no no-match UA fallback, alias expansion, persistent orphan queue or
+new-taxon support. All internal edges stage before attachment; minimum and
+first-equal stored float weights retain their existing chronology. Old tree-only
+ordered/final APIs and all their schemas/counter meanings stay unchanged.
+
+ONE shared resident transaction adds BASE once, imports the selected DAG once,
+then snapshots/full-validates/publishes ONE independently owned merged_result.
+Cheap copied handles/kinds/name/free-slot/edge/global-cap/plan/admission checks
+precede initialization. BASE and DONOR may be the same owner; admission counts
+MAIN once plus ALL held graph/run LIMITs and ONE merge/output LIMIT, with no
+controller/atlas/intermediate quota. Global graph bounds apply, not SPR-local
+search caps. Failures/cancellation publish nothing and preserve result/name;
+native failure poisons destroy-only state. Output survives both input drops.
+Execution remains SERIAL1 with synchronous pre/post-kernel cancellation, not
+parallel DAG merging or forced mid-kernel interruption.
+
+`resident_subdag_merge_report` composes `.common` and `.subdag`; the latter owns
+ONE `.fragment` batch row. Common count2/added2 means BASE plus one fully attached
+root, not two whole graphs. Stage-attempt begins before full DONOR validation/
+selection/local import; staged is not attached or published. Copied geometry
+excludes a synthetic UA from selected_nodes and includes the chosen boundary
+attachment in selected_edges. Selection scratch counts selector capacities only,
+not validator/local/projection scratch. `selection_ns` is nested in setup;
+`alternative_ns` is nested in local. Five native work phases and row stage/attach
+times observe the same work: do not double-add them. Common donor add_ns equals
+active stage_ns+attach_ns; outer batch time also includes cleanup/statistics.
+New operation leaves ALL legacy `fragment_*` fields untouched.
+
+The command is a genuine whole10-atom syntax production with separate semantic
+kind/count/action rules, not a handwritten signature branch. SOURCE_EDGE is
+deliberately ONE decimal uint64 literal, NOT an expression or constant. Three
+names/one literal fit the existing two16-word facts/two refiners/caps. New output
+has103 summary keys (ordinary49 +actual batch28 +copied subdag26), TWO common
+seven-key input rows and ONE ten-key fragment row; all old49/76/77-key schemas
+remain unchanged. This is a bounded grammar slice, not a full language port.
+
+All five affected46-check profiles (31 native+15 actual CLI suites) pass,
+including the new three-group/35-process CLI suite. The FIRST frozen finite
+comparison has ONLY TWO fresh chain/P1 children: direct runtime-edge13252 on the canonical real10k TREE versus the
+existing sample1979/id12 → extract node12 → merge_fragment workflow. Read-only
+mapping establishes source edge13252(parent5→child12), NOT raw source edge11.
+The selected696-real-node/695-internal-edge/516-leaf/31-boundary/1057-record tree
+is a consistency/lifetime/preparation-cost control, not proof of real DAG science.
+Executed independent tiny literal alternative/shared-descendant DAG tests supply
+that stronger proof. Direct896MiB versus reference1152MiB merge admission reflects
+missing intermediate graph LIMITs. Observed reference preparation+merge146.124ms
+versus direct93.033ms has different preparation: reference parent44.210ms +extract
+17.271ms +merge84.642ms, while direct merge ALONE takes93.033ms and includes full
+DONOR validation/selection. Direct avoids8,572,006B retained parent+fragment charges
+but its native merger peak rises30,032B and tracked merger/output copies8,064B.
+Both final output geometry/current/peak agree; one pair is NOT statistics,
+allocator ranking, DAG scaling, universal lower peak or biological improvement.
+Original-packet audit passes with a retained descriptor-only correction:
+selected edge13252's missing wire weight defaults to+0, not the original
+annotation's weight1; original packets remain untouched, with no native rerun.
+Final-documentation review and scoped clean/drained closure PASS,
+ordinal1 counted ONCE,1/10; the source snapshot was frozen but documentation DIRTY at
+acquisition. Recommended NEXT, not yet planned/started: bounded request-final
+multi-DONOR1..3 selections with per-request shared validation, allowing a later
+selection to supply an earlier root's missing context; no persistent orphan
+queue or cross-request validation cache is implied. See
+[Campaign63 status](RESULTS.md#sixty-third-campaign-direct-selected-dag-context-merge-back).
 
 ### Explicit owned named-graph merge
 

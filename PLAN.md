@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **0/10 complete**; the
+after completed C30/larch62. Progress is **1/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -13,8 +13,8 @@ verified, documented, scoped clean/drained closure; complete only at10/10 and
 do not start an eleventh. Root alone admits native builds/max4 global compiler
 jobs and drained finite acquisitions; retain raw/first failures externally.
 
-Campaign63 selects direct explicit-edge proper-subset DAG merge-back below;
-its concrete plan awaits independent approval/commit before implementation.
+Campaign63's reviewed explicit-edge proper-subset DAG merge-back is COMPLETE;
+verification/evaluation/reviews and scoped clean/drained closure count1/10 ONCE.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -107,8 +107,40 @@ replay is implied by the new authorization.
 
 ## Campaign63 — direct proper-subset DAG merge-back
 
+COMPLETE after coordinated clean/drained closure; ordinal1 counted ONCE,1/10.
+Reviewed plan `054e3e5` precedes native/resident `7316734`, frontend `39ba1bd`,
+independent native/resident tests `ef18313`, CLI `e4fcb4a` and evaluator
+`29748b2`. Nonauthor source/test reviews PASS. All affected five46/46 scopes
+(31 native +15 CLI) pass R14.63/D32.10/A54.51/U37.74/T140.52s; first new native
+and resident pass0.11/0.21s, and the new CLI contains35 actual subprocesses.
+Strict old-tree checks pass2/2; first host8/8 and current hostCTest1/1 also pass.
+No runtime failure/retry occurs. One resident TEST controller correction was
+reviewed before its first admission, not a failed native run or production fix.
+
+FIRST frozen two-child chain/P1 acquisition passes38 commands/75 responses/
+six validation jobs; originals are external at
+`../ogi-phylo-results/campaign63-merge-subdag-attempt1.tsv` and its manifest/raw
+companions. Reference parent44.210232ms +extract17.271330ms +merge84.642261ms
+=146.123823ms; direct93.033342ms avoids both intermediates, but its merge ALONE
+is slower than the reference merge. ONE pair is not a timing distribution,
+allocator comparison or general-DAG scaling proof. Direct full validation/
+selection/local batch8.652357ms includes selection0.158190ms, source13,299-node
+scan,696-node closure and234,275B selector capacity. Native copies rise8,064B,
+allocations8 and owner peak30,032B, while parent7,963,675B +fragment608,331B
+retained objects and256MiB of their LIMIT reservations disappear. Output stays
+13,299N/13,298E/17,054M/A with7,963,675B retained/8,888,971B peak. Keep owner
+memory, quota and wait4 RSS distinct; tiny independent DAG oracles own stronger
+science. Runtime code was committed, but docs were dirty at acquisition.
+Original-packet audit PASS with one descriptive caveat: its raw_mapping text
+incorrectly said weight1, whereas absent wire field6 defaults to+0. Preserve
+the original manifest/raw/TSV/765 hashes; future annotation repair `94453d1`
+changes no command/check/result. Current metadata-corrected host controls pass
+8/8 again, not a native retry. Independent final nine-document review and
+scoped clean/drained closure PASS; count ordinal1 ONCE,1/10, then continue under
+the SAME ten-campaign goal.
+
 FIRST of the newly authorized TEN coordinated campaigns C31–40/larch63–72;
-current new-run progress0/10. The completed five-campaign ledger above stays
+current new-run progress1/10. The completed five-campaign ledger above stays
 COMPLETE5/5 and is NOT recounted. The shared ckit plan owns the new authorization
 and counting; do not preselect the other nine scopes. Review/commit this bounded
 plan BEFORE source/tests, with root owning max4 global native jobs and draining
@@ -123,7 +155,7 @@ provide a direct masked DONOR-edge route without an intermediate graph/import
 permission. This campaign does not add arbitrary forests, multi-UA roots, new
 taxa, alias expansion, persistent future-orphans or a new optimizer policy.
 
-- [ ] Add native `merge_dag::add_subdag_contexts(const graph& donor,
+- [x] Add native `merge_dag::add_subdag_contexts(const graph& donor,
       uint64_t source_edge, subdag_context_report&, error&) noexcept`. Require an
       already seeded usable BASE owner and an ordinary finalized semantically
       valid reference-UA DONOR. SOURCE_EDGE is the DONOR's CURRENT RUNTIME edge
@@ -135,12 +167,16 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       Different selected incoming edges can yield the same absolute local DAG
       with different attachment weights. No source IDs/BFS IDs/provenance tokens
       substitute for the explicit runtime edge.
-- [ ] Validate the whole DONOR honestly BEFORE trusting its cached selected-
+- [x] Validate the whole DONOR honestly BEFORE trusting its cached selected-
       parent genome; finalized/load-first-incoming caches alone are NOT proof of
       alternative-path consistency, including paths OUTSIDE the selected DAG.
       Then build a bounded mark/remap/selected-
-      order view charged to the merger budget; source-sized O(DONOR nodes)
-      selection scratch/scans are explicit, NOT fragment-only complexity. Do NOT
+      order view charged to the merger budget. Selector scratch is
+      O(DONOR nodes + SELECTED edges), including retained edge IDs; work includes
+      source-node/closure-edge/incoming-list visits and selected-edge sorting,
+      NOT a blanket linear or fragment-only claim. Local staging also owns a
+      donor-node map and a BASE-sample duplicate guard; whole-DONOR validation
+      has its own scratch/work. Do NOT
       materialize a graph, atlas, controller or intermediate output LIMIT. Factor
       concrete stage/projection/partition/context helpers with explicit selected-
       DAG policy, not another copy of the tree kernel or generic view framework.
@@ -151,7 +187,7 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       across clades and at least TWO distinct clades per real inner node. Leaves
       retain one existing nonempty identity/unchanged genome; reject duplicate
       runtime leaf identities in the selected DAG even if genomes agree.
-- [ ] Match the selected root against all exact child-clade contexts in the
+- [x] Match the selected root against all exact child-clade contexts in the
       seeded canonical owner, regardless of parent genome. Require a proper
       subset of BASE's fixed universe and strict cardinality decrease for every
       internal/context edge. No context or incompatibility fails/poisons with no
@@ -163,7 +199,7 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       work and reuses truthful stage/attach observations. Stable canonical
       records/maps and source-free snapshots remain required; no borrowed DONOR
       state escapes return.
-- [ ] Define `subdag_context_report` around ONE
+- [x] Define `subdag_context_report` around ONE
       `fragment_context_batch_report fragment` (one selected input), with copied
       source edge/parent/root, source and selected node/edge/leaf geometry,
       boundary entries, source-validated/selection-complete flags, selection
@@ -174,7 +210,7 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       alternative time is explicitly nested in local stage, not double-added.
       Staged/attached/global complete, failed prefixes and active row timing keep
       Campaign62 meanings; a failed native call is destroy-only.
-- [ ] Add checked `workspace::merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE,
+- [x] Add checked `workspace::merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE,
       result, resident_subdag_merge_report&, error&) noexcept`, composing ONE
       `resident_merge_report common` and ONE native `subdag` report. Both handles
       are ordinary resident graph kinds; no anchored-fragment tag is fabricated.
@@ -189,7 +225,7 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       NO extra controller/intermediate quota. Preserve all source/run views,
       atomic failure/result/name, released-current observations, synchronous
       cancellation, serial actual workers1 and outputs surviving BOTH inputs.
-- [ ] Add genuine described `merge_subdag(DEST,BASE,DONOR,SOURCE_EDGE)` command,
+- [x] Add genuine described `merge_subdag(DEST,BASE,DONOR,SOURCE_EDGE)` command,
       kind29/bit28, with a whole10-atom production and separate semantic clauses.
       SOURCE_EDGE is deliberately ONE decimal uint64 literal for this first
       command, not expressions/constants; no hidden handwritten argument parser
@@ -198,7 +234,7 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       stay. New response exposes exact copied source/selection/DAG-stage/context
       work with a separately frozen schema BEFORE evaluation; ALL old command
       schemas remain unchanged. Help documents literal runtime edge IDs.
-- [ ] Independently test a literal multi-context BASE and genuine DONOR DAG with
+- [x] Independently test a literal multi-context BASE and genuine DONOR DAG with
       alternative children/shared descendants and TWO outside incoming edges to
       the selected root. Derive exact partitions/arcs/genomes/mutations/weights
       and local occurrences independently; prove both matching parent genomes
@@ -211,7 +247,7 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       invalid edge/kind/handle/name, real allocation/node/edge limits, exact/short/
       overflowing admission/held runs, cancellation/poison/atomic cleanup. Keep
       old tree rejection contracts and affected strict native regressions.
-- [ ] Root admits proportional five-profile affected checks, useful changed-
+- [x] Root admits proportional five-profile affected checks, useful changed-
       build cost/RSS/fanout, and ONE frozen TWO-child chain/P1 comparison. Direct:
       `merge_subdag(joined,source,source,13252)` on the canonical real10k tree;
       reference: sample1979/id12 → extract node12 → existing merge_fragment.
@@ -222,7 +258,7 @@ taxa, alias expansion, persistent future-orphans or a new optimizer policy.
       honest differing preparation/materialization/quotas, no timing/biology win,
       warmup/redraw/history/exports/automatic20B. Tiny literal DAG tests own real
       DAG science; large input is deliberately a TREE consistency control.
-- [ ] Independently review actual evidence/documents and close clean/drained;
+- [x] Independently review actual evidence/documents and close clean/drained;
       count this new ordinal1 ONCE at1/10, then select ordinal2 from its findings
       under the SAME new ten-campaign goal. Do not count the prior five again or
       silently preselect later campaigns.
