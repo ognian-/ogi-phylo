@@ -1,4 +1,5 @@
 #include "minimum_spr_fixture.hpp"
+#include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/working_fitch_batch.hpp>
 #include <stdio.h>
 using namespace ogi_phylo;
