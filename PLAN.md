@@ -115,6 +115,130 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign69 — explicit minimum-mutation DAG sampling
+
+SELECTED/PLANNED, ordinal7 under the SAME C31–40/larch63–72 goal, still6/10
+complete. This is a concrete optimizer-round dependency, not a priority bypass:
+larch2 `spr_pipeline.hpp:68–78` and `random_optimize.hpp:69–79` sample minimum-
+parsimony trees before search; `weight_ops.hpp:40–55` counts edge MUTATION RECORDS.
+Our sampling is locally uniform. Existing scripts already compose multiple waves;
+do not add a redundant optimizer wrapper or tune~2ms local ingestion first.
+Reference `subtree_weight.hpp:348–355` chooses uniformly among local minimum
+edges; globally uniform optimal-tree sampling is its DIFFERENT method at358+.
+Retained-session context-commit and parallel ordinary preparation stay unselected.
+Review/commit this concrete plan before source/tests; root owns native admission.
+
+- [ ] Add concrete `minimum_mutation_plan`, owning ONE libogi uint64[N] cost
+      buffer under an explicit memory_budget and borrowing an exactly validated,
+      immutable graph. Compiled `initialize(source,load_options,report,error,
+      stop_token={}) noexcept` prepares once; copy/move disabled. Source AND plan
+      outlive all sampler copies/queries/joins. Build in private candidate storage,
+      publishing source/table only after full success. Failed validation/quota/
+      overflow/cancellation releases partial storage and leaves a fresh plan
+      unusable/retryable. No bool-validated authority or count-only mutation cache.
+- [ ] Preserve existing copyable, source-borrowing tree_sampler API and uniform
+      initialization/RNG/output behavior. Add `initialize(const minimum_mutation_plan&,
+      error&) noexcept`, borrowing the prepared plan; expose a narrow policy/
+      preparation-budget observation for native admission. Existing one-shot
+      initialized-owner rejection preserves its existing ready binding; a failed
+      fresh bind publishes no source/plan pointer. Uniform initialization of a
+      fresh sampler never retains a minimum-plan pointer. No hidden owned-buffer
+      copy semantics or generic refcount/cache framework.
+- [ ] After exact source semantics/topological validation, scan reverse topology:
+      leaf cost0; each clade takes min(edge.mutation_count + child cost); a node
+      sums its clade minima, INCLUDING UA edges. Checked uint64 addition rejects
+      any unrepresentable candidate or sum, never saturation/sentinel-overload:
+      UINT64_MAX is a legitimate representable result. Objective is STORED
+      mutation-record count, NOT allele count/net genome differences/float edge
+      weight or globally reoptimized Fitch score. No recursion/bigint/full leaf
+      matrix. Stop checks surround preparation phases and reverse-topological
+      nodes, not rollback/interruption inside synchronous source validation.
+- [ ] Reuse the ONE private BFS choice/emission/fresh-transfer kernel with an
+      optional prepared cost view. At reached clades inspect all source edges,
+      identify exact minima, count ties, use existing rejection-sampled SplitMix
+      choice on the number of ELIGIBLE minima, then choose its runtime-order kth.
+      Singleton eligible sets consume no draw. For the new policy choice_groups
+      counts eligible ties>1; source_edges_examined still counts ALL reached
+      alternatives. Distinct DP visit counters describe preparation once. Ties
+      are locally uniform, NOT uniform over complete optimal trees. Each output
+      owns fresh payload/genomes/finalization, existing full embedding verification
+      plus checked selected record sum == prepared root minimum. Reject embedded
+      nonminimum trees. Minimum-policy source views/verify_view/materialize_view
+      explicitly return unsupported before work; old uniform view replay stays
+      unchanged. Do not silently feed minimum selections to uniform replay.
+- [ ] Charge plan payload/headers under the initializer's budget, never outputs.
+      Native batch preflight requires that plan budget equal its controller OR
+      source budget, and rejects output alias/unsupported view jobs BEFORE job
+      mutation/dispatch; no hidden third owner. Existing unique-budget source/
+      controller admission and current/peak accounting then include DP ONCE.
+      Frozen plan is read-only through parallel joins with private job metrics;
+      no worker writes shared plan/counters. Preparation report distinguishes
+      attempted/prepared/cancelled, source N/E/root minimum, actual DP nodes/edges/
+      clades, retained PAYLOAD, validation/DP/total time/problem and owning-budget
+      current/peak, not payload-as-whole-charge. Freeze exact report/header keys
+      early after source gate, before test/driver schemas or FIRST acquisition.
+- [ ] Add checked resident `sample_min_trees(prefix,source,seed,start,count,
+      outputs[4],resident_minimum_sample_report&,error&)` and actual
+      `sample_min_many(PREFIX,SOURCE,SEED,START,COUNT)`. Reuse existing bounded
+      sample_trees transaction/runtime/slots/admission/publication with ONE small
+      explicit policy helper, no second engine. Compose old resident sample
+      report with preparation observations; prepare plan ONCE in existing
+      controller, keep it through join, destroy before controller. Copy actual
+      source UA boundary into preparation/output verification options, including
+      valid nonreference roots; UA edge records still contribute to the objective.
+      source_prepare_ns covers plan initialization; detailed preparation timers
+      are nested observations, not additive extra source-preparation time. Copy
+      source/current-controller-before-runtime observations needed for truthful
+      native admission; validation PEAK is not runtime CURRENT. Same controller
+      and COUNT distinct output LIMITs, global/held-run/builder caps, cancellation,
+      atomic all-output publication/source-free survivors and ABA rules. Old
+      sample/sample_batch API/schema/full-expression syntax stay unchanged.
+- [ ] New command is kind38/bit37/action12, ONE whole12-atom description with
+      two name/three integer captures and separate kind/count2 semantic clause;
+      explicitly literal-only SEED/START/COUNT, no new expression-list parser.
+      Existing facts fit names1..4/values6..8/environment14/namecount15; numeric
+      count3 atword5 is set ONLY for this layout, never overwrites old wide names.
+      Check unsigned literals, COUNT1..4, START+COUNT−1 and PREFIX≤61 in the native
+      staging-only leaf. Extend existing private operation group7→8/bindings12→13;
+      keep merger_command kinds31..37 unchanged. Real predecessor/pending/stale/
+      check-only/NeedInput/once-only/output-failure behavior and all old keys remain.
+      No shared grammar API/cap/fact/read growth or handwritten signature branch.
+- [ ] Independent tiny exhaustive controls: non-greedy8N/11E shared-descendant
+      fixture has incoming0-cost trap(total3) versus tied1-cost branches(total2);
+      opposite float weights must NOT choose the trap. Include UA no-op mutation
+      RECORDS raising minimum2→4 without changed genomes, not allele/netdiff cost.
+      Separate three-optimal-tree fixture proves local probabilities1/2,1/4,1/4
+      by exact stream replay/enumeration, not statistical thresholds. Pin leaf
+      genomes/payload/provenance, nonminimum verifier rejection, ties/singletons/
+      polytomies/shared descendants, source-free independent outputs, old uniform
+      golden RNG/schema/view behavior, plan/copy lifetime, P1/P4 equality, actual
+      preparation/output budget failures/retry, malformed sources, cancellation/
+      full slots/held owners/ABA/replay and actual CLI. Audit checked-add source
+      and independent arithmetic boundaries; do not manufacture invalid huge
+      record tables as a fake naturally reachable overflow fixture.
+- [ ] Apptest60 narrowly ports the ACTUAL test_larch3_semantic_groups.cpp fixture:
+      binding count/bound12→13, kind38/count2/action12 dependency coverage and new
+      short12 rejection; retain ALL old assertions and short10/short11 controls.
+- [ ] Root freezes proportional affected named tests before five-profile runs:
+      new native/resident/CLI plus relevant old sampling/batch/view/session/export/
+      SPR-boundary and resident sample/semantic/command checks, NOT automatically
+      every prior merging test. Root max4 global compiler jobs, drained runtime
+      acquisition, useful incremental build time/RSS/fanout observed separately.
+      ONE frozen TWO-child canonical10k P1/P4 pair: load→sample1979/id12→whole
+      Fitch→DROP parent→merge(source,assigned)→drop producer inputs→minimum batch
+      THREE IDs12..14→drop genuine DAG→validate three owned survivors/cleanup.
+      Require actual DAG alternatives, not guessed novel-node geometry; dynamic
+      DP minimum and selected records agree, tiny enumeration owns objective/tie
+      science. Merge admission1024MiB and minimum-batch1056MiB are workspace
+      LIMITs, not native current/peak; derive exact native charge from actual
+      source/controller/DP/runtime ownership, never a peak=current shortcut.
+      Existing Fitch reports no complete total_ns; do not invent it from partial
+      initialization/batch timers. Freeze scripts/budgets/checker before FIRST;
+      no SPR/accepted-move hunt, exports/history/20B or timing/biology win gate.
+- [ ] Independent technical/original-packet/final-documentation reviews and
+      scoped clean/drained closure before counting ordinal7 ONCE at7/10.
+      Choose ordinal8 only from actual findings under the SAME goal.
+
 ## Campaign68 — retained compact anchored TREE handoff
 
 COMPLETE, ordinal6 counted ONCE under the SAME C31–40/larch63–72 goal, now6/10
