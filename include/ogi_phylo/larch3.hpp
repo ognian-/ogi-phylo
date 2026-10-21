@@ -8,6 +8,7 @@
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/retained_spr.hpp>
 #include <ogi_phylo/validation_batch.hpp>
+#include <ogi_phylo/anchored.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 
@@ -21,7 +22,7 @@ namespace ogi_phylo::larch3 {
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
 struct object_handle { uint32_t slot{__UINT32_MAX__}; uint64_t generation{}; const workspace* owner{}; };
-enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree };
+enum class object_kind : uint8_t { loaded_dag, sampled_tree, merged_result, fitch_tree, anchored_fragment };
 struct object_stats {
   object_handle handle{};
   uint64_t nodes{}, edges{}, mutations{}, owned_bytes{}, load_number{};
@@ -54,6 +55,27 @@ struct clade_page {
   uint64_t source_nodes{}, source_edges{}, prepared_nodes{}, prepared_edges{};
   uint64_t examined{}, row_count{}, next_cursor{}, index_bytes{}, prepare_ns{}, scan_ns{};
   bool done{}, reused_atlas{};
+};
+struct resident_extraction_budget {
+  uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_extraction_report {
+  object_handle source{};
+  uint64_t source_node{}, source_parent{}, source_edge{}, preorder_begin{}, preorder_end{};
+  uint64_t subtree_nodes{}, subtree_leaves{}, boundary_entries{}, reserved_bytes{};
+  // Actual sizes after successful extraction, even if verification/publication
+  // later fails. Zero before a complete extracted graph exists.
+  uint64_t output_nodes{}, output_edges{}, output_mutations{}, output_alleles{};
+  // Exact native observations, including whatever a failed attempt reached.
+  anchored_source_metrics atlas{};
+  anchored_extraction_metrics extraction{};
+  bool atlas_prepared{}, anchor_prepared{}, extracted{}, verified{}, published{}, cancelled{};
+  // Whole current-attempt phases, not only successful native subphase timers.
+  uint64_t atlas_prepare_ns{}, anchor_prepare_ns{}, extract_ns{}, verification_ns{}, total_ns{};
+  // Controller is always retired. Output current is retained only on publish;
+  // total peaks and scratch-tagged peaks describe different storage scopes.
+  resident_extraction_budget controller{}, output{};
 };
 struct workspace_graph_row {
   char name[64]{};
@@ -305,6 +327,24 @@ class workspace {
   // Cancellation is before synchronous validator entry, never mid-validator.
   bool validate_graphs(const object_handle*, size_t count,
                        resident_validation_report&, error&) const noexcept;
+  // Extract one complete bounded clade from an eligible sampled/Fitch TREE,
+  // not a DAG, prior fragment or nonreference-UA atlas source. NODE is a live
+  // sampled-runtime node ID; UA is excluded and singleton leaves are allowed.
+  // Always prepare a fresh full-source atlas under controller_bytes, then use
+  // output_bytes for one independent fragment, including imported actual
+  // source-parent UA state, finalization and exact verification scratch.
+  // Admission adds both LIMITS to the COMPLETE workspace reservations. Local
+  // max_search_nodes includes the synthetic UA; max_search_leaves bounds leaves.
+  // Borrowed destination and value inputs are copied before report reset. The
+  // caller output is separate from report storage and changes only on success.
+  // Failure publishes no owner/name, preserves runs/views and discards partial
+  // output. Main wrapper history may rise; source payload and private/run
+  // histories do not change. Reports own only copied observations, no atlas or
+  // anchor provenance; fragments survive source drop but cannot be reinserted.
+  // Cancellation is synchronous phase/prepublication gating, not interruption.
+  // Fragment operations are ONLY stats/objects/validate/drop/clear in this scope.
+  bool extract_clade(const char* destination, object_handle source, uint64_t node,
+                     object_handle&, resident_extraction_report&, error&) noexcept;
   // Save a checked graph's existing native wire PROJECTION, not an archival
   // representation. Path is nonempty, at most 4095 bytes and not "-"; existing
   // files/stream aliases are never overwritten by the exclusive writer.
@@ -331,7 +371,8 @@ class workspace {
   bool sample(const char* destination, object_handle source, uint64_t seed,
               uint64_t logical_id, object_handle&, error&) noexcept;
   // One-shot owned sampling: PREFIX_0.._3 for count1..4, prefix identifier1..61.
-  // All graph kinds may enter subject to exact sampler semantic checks. IDs
+  // Complete graph kinds may enter, never anchored fragments, subject to exact
+  // sampler semantic checks. IDs
   // are start+i with checked final ID; no prefix owner/retired session slots.
   // Prepare ONE sampler under a transient controller LIMIT, then reuse it for
   // native sample_batch runtime. Frozen actual-UA boundary is explicit during
@@ -391,7 +432,8 @@ class workspace {
   bool fitch_trees(const resident_fitch_request*, size_t count,
                    object_handle (&outputs)[4], resident_fitch_report&, error&) noexcept;
   // Merge 1..4 ordered current graph projections into ONE new merged_result.
-  // All graph kinds may enter; native add still enforces complete ordinary
+  // Complete graph kinds may enter, never anchored fragments; native add still
+  // enforces complete ordinary
   // reference-UA inputs, identical reference bytes and compatible sample
   // identities/universe/genomes. Repeated arguments contribute once each, not
   // a prior merged result's original occurrence ancestry. Snapshot is the

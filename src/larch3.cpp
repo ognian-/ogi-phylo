@@ -17,7 +17,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = 0x6c61726368330001ULL, command_key = 0x6c61726368330002ULL;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, constant };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant };
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -61,6 +61,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::fitch: return {"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])", 2, 2, 0, false};
     case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
     case command_kind::validate: return {"expected validate(NAME0[, NAME1[, NAME2[, NAME3]]])", 1, 1, 0, false};
+    case command_kind::extract: return {"expected extract(DEST, TREE, NODE)", 3, 2, 1, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
@@ -406,6 +407,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "fitch")) kind = command_kind::fitch;
   else if (text_is(verb, "merge")) kind = command_kind::merge;
   else if (text_is(verb, "validate")) kind = command_kind::validate;
+  else if (text_is(verb, "extract")) kind = command_kind::extract;
   else { delta.fail("unknown command (try help)", verb_token.source); return; }
   delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
   auto expected = shape(kind);
@@ -579,7 +581,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
 }
 ckit::options core_options(frontend_options options) noexcept {
-  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 524287;
+  ckit::options result{}; result.mode = ckit::coarse_mode::commands; result.initial_candidates = 1048575;
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -589,10 +591,10 @@ ckit::options core_options(frontend_options options) noexcept {
 bool core_success(ckit::result status, error& err) noexcept {
   return status == ckit::result::ok || fail(err, status == ckit::result::exhausted ? errc::resource_limit : errc::malformed, 0, ckit::result_name(status));
 }
-// SPR's bounded copied report has many scalar observations. Keep its response
-// keys beside their values, with no state ledger and no writes after an error.
-struct spr_response_number { const char* key; uint64_t value; };
-bool spr_response_numbers(FILE* output, const spr_response_number* fields, size_t count) noexcept {
+// Bounded copied reports keep response keys beside their scalar values, with
+// no state ledger and no writes after an error.
+struct response_number { const char* key; uint64_t value; };
+bool response_numbers(FILE* output, const response_number* fields, size_t count) noexcept {
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].key, (unsigned long long)fields[i].value) < 0) return false;
   return fputc('\n', output) != EOF;
@@ -613,6 +615,7 @@ const char* kind_name(object_kind kind) noexcept {
     case object_kind::sampled_tree: return "sampled_tree";
     case object_kind::merged_result: return "merged_result";
     case object_kind::fitch_tree: return "fitch_tree";
+    case object_kind::anchored_fragment: return "anchored_fragment";
   }
   return "invalid";
 }
@@ -729,6 +732,41 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         handle.slot, (unsigned long long)handle.generation, (unsigned long long)stats.nodes, (unsigned long long)stats.edges,
         (unsigned long long)stats.mutations, (unsigned long long)stats.owned_bytes, (unsigned long long)stats.load_number,
         unsigned(stats.kind), (unsigned long long)workspace.reserved_bytes());
+    } else if (kind == command_kind::extract) {
+      resident_extraction_report report{};
+      if (!workspace.lookup(names[1], source_handle, err) ||
+          !workspace.extract_clade(names[0], source_handle, numbers[0], handle, report, err)) return failed();
+      ++impl_->committed; // The independently owned fragment already exists.
+      if (output) {
+        const auto& atlas = report.atlas; const auto& extraction = report.extraction;
+        const auto& controller = report.controller; const auto& owned = report.output;
+        const response_number fields[]{
+          {"handle_slot",handle.slot},{"handle_generation",handle.generation},
+          {"source_slot",report.source.slot},{"source_generation",report.source.generation},
+          {"source_node",report.source_node},{"source_parent",report.source_parent},{"source_edge",report.source_edge},
+          {"preorder_begin",report.preorder_begin},{"preorder_end",report.preorder_end},
+          {"subtree_nodes",report.subtree_nodes},{"subtree_leaves",report.subtree_leaves},
+          {"boundary_entries",report.boundary_entries},{"reserved_bytes",report.reserved_bytes},
+          {"atlas_prepared",report.atlas_prepared},{"anchor_prepared",report.anchor_prepared},
+          {"extracted",report.extracted},{"verified",report.verified},{"published",report.published},{"cancelled",report.cancelled},
+          {"atlas_nodes",atlas.nodes},{"atlas_edges",atlas.edges},{"atlas_leaves",atlas.leaves},{"atlas_index_bytes",atlas.index_bytes},
+          {"atlas_validation_ns",atlas.validation_ns},{"atlas_plan_ns",atlas.plan_ns},{"atlas_total_ns",atlas.total_ns},
+          {"atlas_prepare_ns",report.atlas_prepare_ns},{"anchor_prepare_ns",report.anchor_prepare_ns},
+          {"extract_ns",report.extract_ns},{"verification_ns",report.verification_ns},{"total_ns",report.total_ns},
+          {"extraction_nodes",extraction.nodes},{"extraction_edges",extraction.edges},{"extraction_leaves",extraction.leaves},
+          {"output_mutations",report.output_mutations},{"output_alleles",report.output_alleles},
+          {"extraction_workspace_bytes",extraction.workspace_bytes},{"extraction_payload_copied_bytes",extraction.payload_copied_bytes},
+          {"extraction_plan_ns",extraction.plan_ns},{"extraction_emit_ns",extraction.emit_ns},
+          {"extraction_finalize_ns",extraction.finalize_ns},{"extraction_total_ns",extraction.total_ns},
+          {"controller_limit_bytes",controller.limit_bytes},{"controller_current_bytes",controller.current_bytes},
+          {"controller_peak_bytes",controller.peak_bytes},{"controller_scratch_peak_bytes",controller.scratch_peak_bytes},
+          {"controller_allocations",controller.allocations},{"controller_tracked_copy_bytes",controller.tracked_copy_bytes},
+          {"output_limit_bytes",owned.limit_bytes},{"output_current_bytes",owned.current_bytes},
+          {"output_peak_bytes",owned.peak_bytes},{"output_scratch_peak_bytes",owned.scratch_peak_bytes},
+          {"output_allocations",owned.allocations},{"output_tracked_copy_bytes",owned.tracked_copy_bytes}
+        };
+        if (fprintf(output,"extracted %s",names[0]) < 0 || !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
+      }
     } else if (kind == command_kind::validate) {
       object_handle sources[4]{};
       // Resolve the complete list before starting any scientific work. Object
@@ -930,7 +968,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output) {
         const auto& runtime = report.runtime; const auto& search = report.search; const auto& publication = report.publication;
         const auto& control = report.controller;
-        const spr_response_number fields[]{
+        const response_number fields[]{
           {"seed",report.seed},{"start",report.start},{"trials",report.trials},{"count",report.count},{"published",report.published},
           {"reserved_bytes",report.reserved_bytes},{"cancelled",report.cancelled},
           {"runtime_workers_requested",runtime.workers_requested},{"runtime_workers_prepared",runtime.workers_used},
@@ -951,7 +989,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"controller_current_bytes",control.current_bytes},{"controller_peak_bytes",control.peak_bytes},
           {"controller_scratch_peak_bytes",control.scratch_peak_bytes},{"controller_allocations",control.allocations},{"controller_tracked_copy_bytes",control.tracked_copy_bytes}
         };
-        if (fprintf(output,"spr %s",names[0]) < 0 || !spr_response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
+        if (fprintf(output,"spr %s",names[0]) < 0 || !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
         const auto prefix_size = strlen(names[0]);
         char destinations[4][64]{};
         for (size_t i=0;i<count;++i) {
@@ -962,7 +1000,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           const auto& job=report.jobs[i];const auto& initial=job.initial.direct;const auto& working=job.working;
           const auto& compact=job.compact;const auto& assigned=job.reassignment;const auto& validation=job.validation;
           const auto& work_budget=job.working_budget;const auto& budget=job.output_budget;
-          const spr_response_number row[]{
+          const response_number row[]{
             {"initialized",job.initialized},{"status",uint64_t(job.status)},{"search_status",uint64_t(job.search_status)},
             {"publication_status",uint64_t(job.publication_status)},{"problem",uint64_t(job.problem)},{"problem_offset",job.problem_offset},
             {"initial_score",job.initial.score},{"initial_ua_score",job.initial.ua_score},{"final_score",job.final_score},{"final_ua_score",job.final_ua_score},
@@ -1012,11 +1050,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           };
           if (fprintf(output,"spr_job %s id=%llu source=%u:%llu handle=%u:%llu",destinations[i],(unsigned long long)job.id,
               job.source.slot,(unsigned long long)job.source.generation,outputs[i].slot,(unsigned long long)outputs[i].generation)<0 ||
-              !spr_response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
+              !response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
         }
         for (size_t i=0;written>=0&&i<count;++i) for (uint64_t t=0;written>=0&&t<report.jobs[i].completed_trials;++t) {
           const auto& trial=report.jobs[i].trials[t];const auto& move=trial.move;const auto& query=trial.query.direct;
-          const spr_response_number row[]{
+          const response_number row[]{
             {"state_before",trial.state_before},{"state_after",trial.state_after},{"attempts",trial.attempts},{"invalid_proposals",trial.invalid_proposals},
             {"incumbent_score",trial.incumbent_score},{"incumbent_ua_score",trial.incumbent_ua_score},{"candidate_score",trial.candidate_score},{"candidate_ua_score",trial.candidate_ua_score},{"accepted",trial.accepted},
             {"src",move.src},{"dst",move.dst},{"old_parent",move.old_parent},{"old_destination_parent",move.old_destination_parent},{"new_parent",move.new_parent},{"bridge_child",move.bridge_child},
@@ -1037,7 +1075,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             {"proposal_ns",trial.proposal_ns},{"decision_ns",trial.decision_ns},{"query_ns",trial.query.total_ns},{"query_allocations",trial.query.allocation_delta},{"query_tracked_copy_bytes",trial.query.copy_delta}
           };
           if (fprintf(output,"spr_trial %s id=%llu trial=%llu",destinations[i],(unsigned long long)report.jobs[i].id,(unsigned long long)t)<0 ||
-              !spr_response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
+              !response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
         }
       }
     } else if (kind == command_kind::begin) {
@@ -1164,6 +1202,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "validate(NAME0[, NAME1[, NAME2[, NAME3]]]); checks 1..4 immutable graphs with independent jobs.\n"
+        "extract(DEST, TREE, NODE); owns one unchanged eligible sampled/Fitch clade at a current runtime index.\n"
         "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
         "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
         "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
@@ -1184,6 +1223,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"
         "Validation uses one transient controller and one score-budget scratch per input; no result objects or validation cache.\n"
         "Each exact graph validator stays serial; worker/job lifetime counts do not prove CPU overlap.\n"
+        "Extract prepares a fresh full-source controller-budget atlas; fragment+verification use a private output budget.\n"
+        "Its anchored_fragment owns the source-parent UA boundary and supports only validate/stats/objects/drop.\n"
         "Save exclusively creates a new projected native PB with a dedicated 128 KiB writer limit; failures may leave a new partial file.\n");
     } else { ++impl_->committed; impl_->quit = true; }
     // Flush at the effect boundary: a buffered write error must report the

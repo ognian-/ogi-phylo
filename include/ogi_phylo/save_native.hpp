@@ -29,6 +29,10 @@ struct native_save_metrics {
 // acquired BEFORE exclusive creation and released on every return. No fsync or
 // rename/transactional publication is implied. The writer budget must not be
 // used concurrently by another operation.
+// The current wire has no UA-genome field: an invalid actual root/handle is
+// invalid_graph; a nonempty fixed-UA genome is unsupported. Both reject BEFORE
+// writer allocation or file creation, with zero encoded/written/work counters
+// (the measured overload still records total_ns). No rebasing is performed.
 bool save_native(const graph&, const char* path, memory_budget&, error&) noexcept;
 bool save_native(const graph&, const char* path, memory_budget&, error&, native_save_metrics&) noexcept;
 
@@ -38,6 +42,8 @@ bool save_native(const graph&, const char* path, memory_budget&, error&, native_
 // Borrows selected payload directly: no materialization, genome traversal or
 // RNG. It retains the owned writer's wire limitations, including projected
 // primary samples rather than full aliases/annotations/source provenance.
+// Dense view node0 must map to the source's actual UA; its fixed boundary obeys
+// the same pre-allocation guard, not an assumed empty/reference root.
 bool save_native(const sampled_tree_view&, const char* path, memory_budget&, error&) noexcept;
 bool save_native(const sampled_tree_view&, const char* path, memory_budget&, error&, native_save_metrics&) noexcept;
 

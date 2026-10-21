@@ -270,6 +270,8 @@ bool workspace::save_graph(object_handle handle, const char* path, memory_budget
                            error& err, native_save_metrics& metrics) const noexcept {
   metrics = {};
   const auto* value = graph_view(handle, err); if (!value) return false;
+  if (objects_[handle.slot].kind == object_kind::anchored_fragment)
+    return fail(err, errc::unsupported, 0, "anchored fragments cannot be saved by the native projection writer");
   if (!value->finalized) return fail(err, errc::invalid_graph, 0, "save requires a finalized workspace graph");
   if (!path || !*path || !strcmp(path, "-")) return fail(err, errc::malformed, 0, "save requires a nonempty file path, not stdout or REPL input");
   size_t length{}; while (length < 4096 && path[length]) ++length;
@@ -333,6 +335,8 @@ bool workspace::sample(const char* name, object_handle source_handle, uint64_t s
                        object_handle& result, error& err) noexcept {
   uint32_t slot{}; if (!graph_slot(name, slot, err) || !admission(0, false, err)) return false;
   const auto* source = graph_view(source_handle, err); if (!source) return false;
+  if (objects_[source_handle.slot].kind == object_kind::anchored_fragment)
+    return fail(err, errc::unsupported, 0, "anchored fragments cannot be sampled as complete graphs");
   load_options options{.memory=memory_, .storage=options_.storage, .workers=options_.workers,
                        .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
   tree_sampler sampler{};
@@ -380,6 +384,8 @@ bool workspace::sample_trees(const char* prefix, object_handle source_handle, ui
       return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for sampling batch");
   }
   const auto* source = graph_view(source_handle, err); if (!source) return false;
+  if (objects_[source_handle.slot].kind == object_kind::anchored_fragment)
+    return fail(err, errc::unsupported, 0, "anchored fragments cannot enter a complete-graph sampling batch");
   if (!source->finalized || source->root >= source->nodes.size() ||
       source->nodes.size() > options_.max_nodes || source->edges.size() > options_.max_edges)
     return fail(err, errc::resource_limit, 0, "sampling source exceeds workspace graph bounds");
@@ -860,6 +866,8 @@ bool workspace::merge_graphs(const char* destination, const object_handle* reque
   uint32_t slot{}; if (!graph_slot(name, slot, err)) return false;
   for (size_t i = 0; i < count; ++i) {
     sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
+    if (objects_[handles[i].slot].kind == object_kind::anchored_fragment)
+      return fail(err, errc::unsupported, i, "anchored fragments cannot enter ordinary complete-graph merging");
     if (!sources[i]->finalized || sources[i]->root >= sources[i]->nodes.size() ||
         sources[i]->nodes.size() > options_.max_nodes || sources[i]->edges.size() > options_.max_edges)
       return fail(err, errc::resource_limit, i, "merge source exceeds workspace graph bounds");

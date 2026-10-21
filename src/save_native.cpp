@@ -101,6 +101,13 @@ struct owned_projection {
   bool ready() const noexcept { return source.finalized; }
   uint64_t nodes() const noexcept { return source.nodes.size(); }
   uint64_t edges() const noexcept { return source.edges.size(); }
+  bool ua(const node*& out, error& err) const noexcept {
+    if (!nodes() || source.root >= nodes())
+      return fail(err, errc::invalid_graph, 0, "invalid native output root");
+    out = &source.nodes[source.root];
+    return (out->kind == node_kind::ua && !out->incoming_count) ||
+      fail(err, errc::invalid_graph, source.root, "invalid native output universal ancestor");
+  }
   bool node_at(uint64_t i, const node*& out, error&) const noexcept { out = &source.nodes[i]; return true; }
   bool edge_at(uint64_t i, const edge*& out, uint64_t& parent, uint64_t& child, error&) const noexcept {
     out = &source.edges[i]; parent = out->parent; child = out->child; return true;
@@ -115,6 +122,17 @@ struct view_projection {
   }
   uint64_t nodes() const noexcept { return view.node_count(); }
   uint64_t edges() const noexcept { return view.edge_count(); }
+  bool ua(const node*& out, error& err) const noexcept {
+    // A verified sampled view begins at dense node0, which must map to the
+    // source's ACTUAL UA. Check both bounds before reading its payload; neither
+    // a raw source_id nor an arbitrary first selected node certifies a root.
+    if (!nodes() || view.root() != 0 || source.root >= source.nodes.size() ||
+        view.source_node_id(0) != source.root)
+      return fail(err, errc::invalid_graph, 0, "invalid native output view root");
+    out = &source.nodes[source.root];
+    return (out->kind == node_kind::ua && !out->incoming_count) ||
+      fail(err, errc::invalid_graph, source.root, "invalid native output view universal ancestor");
+  }
   bool node_at(uint64_t i, const node*& out, error& err) const noexcept {
     if (view.source_node_id(i) >= source.nodes.size())
       return fail(err, errc::invalid_graph, i, "invalid native output view node");
@@ -143,6 +161,15 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
   if (!projection.ready() || !path || !*path || projection.nodes() > uint64_t(__INT64_MAX__) ||
       projection.edges() > uint64_t(__INT64_MAX__) || !valid_text(g, g.reference_sequence) ||
       !valid_text(g, g.reference_id)) return fail(err, errc::invalid_graph, 0, "native output requires a finalized graph");
+  const node* ua{};
+  if (!projection.ua(ua, err)) return false;
+  // This wire format has no UA-genome field. Validate the actual handle without
+  // allocation, copying or traversal, then reject a nonreference fixed boundary
+  // BEFORE writer scratch or O_EXCL creation (even for an existing path).
+  genome_difference_cursor checked{};
+  if (!g.genome_storage.begin_difference(ua->genome, ua->genome, checked, err)) return false;
+  if (ua->genome.count)
+    return fail(err, errc::unsupported, g.root, "native output cannot encode a nonreference universal ancestor");
   metrics.nodes = projection.nodes(); metrics.edges = projection.edges();
   writer out{memory, err, metrics};
   if (!out.open(path, memory)) return false;
