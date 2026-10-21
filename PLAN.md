@@ -52,6 +52,8 @@ the completed C25/larch57 run: larch58–62 / shared-C26–30, under ONE goal.
 Current progress3/5; Campaign58, Campaign59 and Campaign60 are COMPLETE.
 Campaign60 is counted ONCE as ordinal3 after independent final reviews and
 coordinated clean-drained closure PASS.
+Campaign61's bounded ordered fragment batch is now SELECTED / PLANNING;
+it is not implemented or counted complete.
 Campaign58's independent original-packet, technical and final-documentation
 reviews pass; scoped commits and coordinated
 clean-drained closure count each completed ordinal ONCE. The SAME goal continues to ordinal4.
@@ -74,6 +76,120 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign61 — bounded ordered fragment-context batch
+
+Ordinal4/5 follows the clean completed larch60/shared-C28 campaign. The observed
+single-fragment attempt is2.340–2.537ms inside74.486–79.627ms whole resident merge,
+including37.502–39.826ms snapshot. Extend the actual non-ML multi-fragment
+subtree merge-back workload with ONE seed/owner/snapshot, not a different native
+matching algorithm. This is the selected bounded continuation of Campaign60's
+recommendation, not full fragment parity or a promise of a timing win. Shared/C29
+advance their independently reviewed grammar frontier in parallel. Review and
+commit this plan BEFORE source/tests; root owns all native admission/draining.
+
+- [ ] Add `workspace::merge_fragments(const char* destination, object_handle base,
+      const object_handle* fragments, size_t count, object_handle& result,
+      resident_merge_report&, error&) noexcept`, supporting1..3 ordered fragments.
+      Keep existing `merge_fragment` as a count1 compatibility delegate and keep
+      every other merge/native API unchanged. Use one concrete resident bridge
+      core, not duplicate transaction implementations or a generic framework.
+      Seed BASE once with ordinary native `add`, then call unchanged
+      `add_fragment_contexts` on each argument in order. Repeated handles are
+      legal and contribute once PER ingestion. Snapshot once, fully validate once
+      and publish ONE independently owned `merged_result` after every step succeeds.
+- [ ] Preserve the native per-call context rule EXACTLY. Fragment i freezes its
+      OWN call-entry canonical prefix, seeing contexts introduced by earlier
+      fragments but never future ones. Matching remains all current exact child-
+      clade contexts regardless of parent genome, with unchanged explicit
+      anchored-fragment/proper-subset/reference/identity/genome/branching rules.
+      ORDER CAN CHANGE SCIENCE, not just timings. An unmatched earlier fragment
+      fails immediately; later inputs cannot rescue it. No batch-wide original-
+      BASE-only context freeze, UA fallback, future-orphan queue, alias expansion,
+      retroactive attachment or parallel mutable-owner semantics is introduced.
+- [ ] Reuse the existing four report input rows: BASE at0, fragments at1..count;
+      for valid requests `report.count=1+count`, and `added` counts successful
+      ingestions. Success has native `graphs_added=1`, `fragment_successes=count`,
+      ordinary add1/snapshot1 and summed actual local/context work. Fragment
+      occurrences are local real nodes/internal edges once per call and attachment
+      edges once per context; UA/outside ancestry is unchanged. Preserve per-input
+      attempted/success/problem/offset/duration and leave later rows unattempted
+      after failure. Copied prefix/native/budget observations survive disposal of
+      the destroy-only temporary merger; they are not snapshot occurrence proof.
+- [ ] Validate arity/pointer BEFORE indexing or arithmetic, copy every bounded
+      valid fragment handle before resetting report, and copy destination. Resolve
+      ALL cheap destination/slot/handle/kind/finalized/global-cap/worker/private-
+      limit checks before native initialization, including a bad LAST handle.
+      BASE remains an ordinary complete reference-UA owner; each fragment must
+      retain explicit `anchored_fragment` kind. Scientific incompatibility stays
+      in native ingestion and reports the actual successful/failed prefix.
+      Admit MAIN once, every retained graph LIMIT/held-run reservation and ONE
+      merge plus ONE future output LIMIT with checked addition. Count does not
+      multiply quotas; there is NO controller/atlas or intermediate output LIMIT.
+      Both input and accumulated output use GLOBAL, not local SPR search caps.
+- [ ] Any late failure/cancellation publishes nothing, preserves result/name and
+      source science/private budgets/retained-run state/views, destroys partial
+      output before observing released current and always retires the merger.
+      MAIN descriptor history may legitimately increase after admission. Stop
+      gates remain synchronous between kernels and before publication, not
+      forced mid-kernel interruption. Success survives ALL input drops and normal
+      save/reload/sampling/ABA reuse. By-value BASE supports result-variable
+      reuse; caller report/name/result storage is otherwise distinct. All merge,
+      snapshot and full validation work remains SERIAL1 even at requestedP4.
+- [ ] Add genuine described `merge_fragments(DEST,BASE,F0[,F1[,F2]])` syntax as
+      THREE whole productions (8/10/12 atoms) for3..5 captured literal object names, plus
+      separately authored semantic prerequisite/kind/action/output clauses.
+      Preserve actual predecessor/environment dependencies, meaningful/raw spans,
+      NeedInput/check-only/error behavior, two refiners/two16-word facts and
+      existing grammar/name/expression caps; private staged name storage becomes
+      five entries, using existing fact words1..10/environment14/count15. Append
+      kind27/bit26; preserve singular kind26/bit25 and ALL old response schemas.
+      Derive name count from contiguous selected-production captures and require
+      separate semantic kind/count clauses for all three plural arities. Native staging
+      handlers receive no delta and do not choose arity outside grammar facts.
+      Dispatch exactly one plural resident operation; reuse one report and emit
+      plural `merge_fragments`/`merge_fragments_input` labels with the unchanged
+      76 summary/7 input keys and1+count input rows. Help describes ordered
+      current-context enrichment, not unordered/deferred merging or a full
+      scripting grammar port.
+- [ ] Independent tiny literal tests prove BOTH order-sensitive cases: two
+      orders succeed with different exact attachment sets when the earlier
+      larger fragment adds a new matching context; and one order succeeds while
+      unmatched-first rejects without future rescue. Derive exact roles,
+      partitions/arcs/genomes/endpoint mutations/minimum/signed-zero weights
+      independently, not solely from another production merge. Compare same-order
+      batch SCIENTIFIC projection with chained singular commands, not occurrence
+      ancestry. Cover count1 equivalence, count2/3, repeats/new and preexisting
+      roots, per-call growing-prefix work, chain/CDRA, source-free results,
+      save/reload/sampling/slot reuse.
+- [ ] Cover zero/excess/overflowing arity/null requests, ALL cheap last-handle/
+      kind/stale/foreign/name/full-slot failures, late second/third native
+      incompatibility with exact attempted prefixes and unused rows, real
+      merger/output/global node/edge exhaustion, exact/one-byte-short/overflow
+      reservations including held runs, cancellation and unchanged source/run
+      views. Check released currents, no partial result/name, successful retry
+      and preserved singular behavior. Independent actual CLI/live-grammar checks
+      exercise all three described arities, captures/spans/comments/newlines,
+      malformed/incomplete/extra/wrong-type inputs, predecessor pending/reuse/
+      invalidation, no-work check-only and once-only/sticky/output-error replay.
+- [ ] Root admits focused affected Release/Debug/ASan/UBSan/TSan checks, source
+      review and a frozen EIGHT-child real10k paired workflow: chain/CDRA ×P1/P4
+      × batch/control. Reuse the SAME explicit sample1979/id12 → unchanged
+      extract_many(node12) fragment THREE times. Batch adds BASE once plus three
+      local fragment calls and snapshots once; control chains three singular
+      commands, dropping each intermediate only after its successor exists.
+      Keep common input/recipe/limits and source-free validation/sampling/drop
+      lifecycle; explicitly account for real intermediate output reservations
+      and distinguish3→1 snapshots/seed repetition from fragment work. Compare
+      scientific work/geometry, not occurrence history or identical command/
+      allocation shape. Freeze recipe/checker before acquisition, retain originals
+      and first failures, use no warmups/redraws/exports/biology/timing-win gate or
+      automatic20B run. Observe actual allocations/copies/peaks/phase costs and
+      practical changed-build fanout/RSS without promising lower owner peak.
+- [ ] Independently review actual evidence and final documents, preserve honest
+      grammar/native/parity limitations, and select the next frontier from the
+      findings. Close coordinated clean/drained as ordinal4 ONCE, at4/5 under
+      the SAME goal, then continue to its fifth and final authorized campaign.
 
 ## Completed Campaign60 — resident checked fragment-context composition
 
@@ -114,7 +230,7 @@ explicit fragments around one BASE/owner/snapshot, reusing four report input
 rows. Each native call freezes its OWN current prefix: earlier fragments can
 create contexts for later ones, never retroactively vice versa. A chained-single
 control can compare scientific projection, not occurrence ancestry or equal quota
-shape. This is not yet selected/planned. Genuine deferred orphan matching,
+shape. The bounded batch is now selected/planned in Campaign61 above. Genuine deferred orphan matching,
 multi-alias support and parallel preparation/reconciliation remain DISTINCT
 merging parity/performance gaps, not requirements silently discharged by batching.
 
