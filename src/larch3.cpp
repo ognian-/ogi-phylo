@@ -18,7 +18,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
@@ -31,6 +31,7 @@ static_assert(uint64_t(command_kind::merger_publish) == grammar_detail::merger_p
 static_assert(uint64_t(command_kind::merger_retire) == grammar_detail::merger_retire_kind);
 static_assert(uint64_t(command_kind::merger_publish_prepared) == grammar_detail::merger_publish_prepared_kind);
 static_assert(uint64_t(command_kind::merger_add) == grammar_detail::merger_add_kind);
+static_assert(uint64_t(command_kind::merger_stage_fragment) == grammar_detail::merger_stage_fragment_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -52,7 +53,7 @@ constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
-bool merger_command(command_kind kind) noexcept { return kind >= command_kind::merger_begin && kind <= command_kind::merger_add; }
+bool merger_command(command_kind kind) noexcept { return kind >= command_kind::merger_begin && kind <= command_kind::merger_stage_fragment; }
 bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
   return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_subdags_final ? 11
@@ -91,6 +92,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merger_retire: return {"expected merger_retire(BUILDER)", 1, 1, 0, false};
     case command_kind::merger_publish_prepared: return {"expected merger_publish_prepared(DEST, BUILDER)", 2, 2, 0, false};
     case command_kind::merger_add: return {"expected merger_add(BUILDER, SOURCE)", 2, 2, 0, false};
+    case command_kind::merger_stage_fragment: return {"expected merger_stage_fragment(BUILDER, SOURCE)", 2, 2, 0, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
@@ -693,7 +695,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 10 || names < 1 || names > 5)
+  if (!opaque || !inputs || count != 2 || action > 11 || names < 1 || names > 5)
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -740,7 +742,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 11
+    inputs, 2, {}, prepare_resident_command, &native, 12
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -841,8 +843,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and context/builder merging kinds22..36 use bits21..35.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35);
+  // and context/builder merging kinds22..37 use bits21..36.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -1626,6 +1628,30 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields))) written=-1;
         }
       }
+    } else if (kind == command_kind::merger_stage_fragment) {
+      merger_handle merger{};
+      resident_merger_fragment_report report{};
+      if (!workspace.lookup_merger(names[0], merger, err) || !workspace.lookup(names[1], source_handle, err) ||
+          !workspace.stage_merger_fragment(merger, source_handle, report, err)) return failed();
+      ++impl_->committed;
+      if (output) {
+        written = fprintf(output, "merger_stage_fragment %s source=%u:%llu", names[0],
+          report.source.slot, (unsigned long long)report.source.generation);
+        if (written >= 0 && !merger_response_status(output, report.status, false)) written=-1;
+        if (written >= 0) {
+          const auto& stage = report.stage;
+          const response_number fields[]{
+            {"cancelled",report.cancelled},{"total_ns",report.total_ns},
+            {"source_nodes",stage.source_nodes},{"source_edges",stage.source_edges},
+            {"stage_attempted",stage.attempted},{"stage_local_staged",stage.local_staged},
+            {"stage_retained",stage.retained},{"stage_intent_index",stage.intent_index},
+            {"stage_intent_count",stage.intent_count},{"stage_problem",uint64_t(stage.problem)},
+            {"stage_problem_offset",stage.problem_offset},{"stage_total_ns",stage.total_ns}
+          };
+          if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields), false) ||
+              !merger_response_work(output, stage.work, "stage") || fputc('\n', output) == EOF) written=-1;
+        }
+      }
     } else if (kind == command_kind::merger_publish) {
       merger_handle merger{};
       resident_merger_publish_report report{};
@@ -2065,6 +2091,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_begin(BUILDER, BASE); merger_stage(BUILDER, DONOR, EDGE); merger_publish(DEST, BUILDER); merger_retire(BUILDER);\n"
         "merger_publish_prepared(DEST, BUILDER); opts into an owner-local retained snapshot layout plan.\n"
         "merger_add(BUILDER, SOURCE); ingests one complete compatible ordinary DAG without publishing an output.\n"
+        "merger_stage_fragment(BUILDER, SOURCE); stages one compact anchored tree without publishing an output.\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "validate(NAME0[, NAME1[, NAME2[, NAME3]]]); checks 1..4 immutable graphs with independent jobs.\n"
@@ -2121,7 +2148,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "One BASE/serial merger/snapshot/validation/output and one merge+output LIMIT; no intermediate graph or multiplied quotas.\n"
         "Selection rows identify the first zero-based donor-validation request; validation/selection/alternative times are nested work.\n"
         "One retained BUILDER seeds BASE once, then owns staged root intents without borrowing BASE or DONOR graphs.\n"
-        "Each stage fully validates its DONOR again; intent growth uses the merger budget/global bounds, not a fixed three-stage cap.\n"
+        "Merger_stage fully validates its DONOR again; intent growth uses the merger budget/global bounds, not a fixed three-stage cap.\n"
         "Publish preflights ALL roots: WAITING is a successful once-executed response with published=0/result=none and no graph.\n"
         "After later stages, issue a FRESH publish; replay never retries a consumed WAITING command.\n"
         "READY reconciles every root, including old-root attachments to new contexts, then snapshots/validates one owned output.\n"
@@ -2140,6 +2167,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "The source may drop afterward. It adds current-projection history once, not ancestry lost in a prior snapshot.\n"
         "No graph slot/controller/output reservation is needed; historical roots backfill new contexts on the next publish.\n"
         "Node/edge growth invalidates prepared layout; occurrence-only/minimum-weight updates may reuse it with live weights.\n"
+        "Merger_stage_fragment requires an anchored_fragment, including empty-UA outputs; ordinary owners reject.\n"
+        "It validates the compact proper-subset branching tree with its fixed UA, then owns local records and one root intent.\n"
+        "The boundary reconstructs absolute genomes, not a parent-genome filter; no selection pass or full-DONOR scan.\n"
+        "Source may drop immediately. Mixed tree/DAG intents share all-root WAITING/backfill, one budget and prepared layout rules.\n"
+        "Local staging, intent retention and final statistics are distinct; accepted native failure can poison until retire.\n"
         "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n"
         "Drop releases one graph/name without cascading; a retained run's source is protected until retire.\n"
         "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"
@@ -2148,7 +2180,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Extract prepares a fresh full-source controller-budget atlas; fragment+verification use a private output budget.\n"
         "Extract_many shares only that one atlas, checks every anchor first and publishes PREFIX_0.._3 together or none.\n"
         "Repeated/overlapping nodes are allowed; PREFIX<=61, one output LIMIT per result, serial extraction/verification.\n"
-        "Its anchored_fragment owns the source-parent UA boundary and supports validate/stats/objects/fitch/spr/drop plus merge_fragment/merge_fragments/merge_fragments_final and checked merge_clade/merge_clades/merge_clades_into.\n"
+        "Its anchored_fragment owns the source-parent UA boundary and supports validate/stats/objects/fitch/spr/drop plus merge_fragment/merge_fragments/merge_fragments_final/merger_stage_fragment and checked merge_clade/merge_clades/merge_clades_into.\n"
         "Merge_clade requires an eligible ordinary-reference-UA sampled/Fitch parent and an exactly compatible fragment at parent NODE.\n"
         "It owns the original parent PLUS a substituted variant, not a destructive graft or exactly-two-tree guarantee.\n"
         "Fresh atlas/controller, merger and output LIMITs are reserved; native execution is serial, added is not novelty or improvement.\n"
