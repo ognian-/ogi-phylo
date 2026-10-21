@@ -72,6 +72,98 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign59 — proper-subset fragment context enrichment
+
+Ordinal2/5 follows the clean completed larch58/shared-C26 campaign. Advance
+MERGING with a native operation that larch2's subtree-switch workflow actually
+needs: ingest a compact proper-subset tree into every compatible existing
+child-clade context. This is not another whole-variant wrapper or a claim of full
+fragment/workflow parity. Shared/C27 concurrently move existing binary precedence
+into executable grammar descriptions; this consumer moves its existing numeric
+precedence into the same bounded shared engine, without new language syntax.
+Review and commit this concrete scope before production/test edits.
+
+- [ ] Add `merge_dag::add_fragment_contexts(const graph&, error&) noexcept` to a
+      usable owner already seeded by at least one complete ordinary input. The
+      fragment is a finalized compact TREE, node0 a synthetic UA with one clade0
+      attachment and an explicit valid fixed boundary genome in its own genome
+      store. Its real inner nodes have at least two children; a singleton root is
+      allowed. References match byte-for-byte. Every explicit named leaf already
+      exists with the same projected absolute genome; do not introduce identities
+      or manufacture anonymous names. This first API supports ONE nonempty
+      explicit identity per leaf: reject multiple sample aliases, an explicitly
+      empty compatibility identity, or disagreement between a compatibility
+      identity and the sole sample entry. Alias expansion is a remaining parity
+      gap, not an implicit first-alias policy. The API itself interprets node0's owned
+      genome as the explicit boundary, including an empty reference genome (the
+      graph format has no separate persistent boundary tag). Require semantic
+      consistency of supplied cached genomes, then rebuild destination real
+      genomes solely from the imported boundary and actual edge mutations.
+- [ ] Freeze the existing canonical node prefix at call entry, before fragment
+      canonical growth. Compute the fragment root's exact descendant sample set
+      and require it to be a proper subset of the seeded complete universe. Match
+      that set against EVERY frozen real inner parent's child-clade partition,
+      regardless of parent genome, and attach the real fragment root to each
+      matching parent. The synthetic boundary reconstructs absolute fragment
+      states; it is NOT a parent-genome filter. No match is a checked failure,
+      never a synthetic-UA fallback. Reject matching equal-universe/unary parent
+      contexts; every new real-parent edge must strictly decrease cardinality,
+      giving an acyclicity argument without a complete-owner outside-edge scan.
+- [ ] Canonicalize every real fragment node and each internal fragment edge ONCE,
+      then each matching attachment ONCE, using existing exact hash-collision-safe
+      interners and minimum/first-equal stored weights, including signed zero.
+      Attachment weight is the fragment UA edge's stored weight; snapshot mutation
+      differences are recomputed from each actual parent/root genome. Increment
+      local record occurrences only: leave UA, outside node/edge occurrences,
+      `graphs_added`, complete `source_nodes/source_edges` and anchored logical
+      counts unchanged. Do not accidentally call complete-input publication.
+- [ ] Add separate attempted fragment operation/phase/local-work/context-scan
+      counters. Report the frozen prefix scan and partition probes honestly;
+      total work is boundary import + fragment work + existing-context discovery,
+      not fragment-only complexity or a parallel merging claim. Retained global
+      string/genome/partition/leaf/storage/index statistics remain accurate via
+      a small common refresh helper if needed. Do not expand historical command
+      schemas or invent complete-input/anchored occurrence metrics for fragments.
+- [ ] Preserve stable canonical record references and existing bound-source maps;
+      retain no fragment/source/boundary pointers after return. Any unsuccessful
+      call poisons this merger: only destruction is supported afterward, including
+      precondition, compatibility, allocation and no-context failures. Existing
+      whole-input/anchored/snapshot behavior stays unchanged. Output snapshots
+      retain the full seeded sample universe and survive every source's destruction.
+      No generic transaction, retained orphan queue, retroactive matching of later
+      inputs, mutable-owner parallelism, resident API/REPL command or new optimizer
+      policy is included yet.
+- [ ] Independent tiny native tests use a literal larger base with TWO matching
+      child-clade contexts having DIFFERENT absolute parent genomes. A fragment
+      boundary agrees with only one parent, but both attachments must appear with
+      independently computed endpoint mutations and fixed leaf genomes. Compare
+      exact scientific roles/partitions/arcs/minimum weights separately from local
+      node/edge occurrence expectations; an ordinary full-tree merge is only a
+      secondary control. Cover preexisting/repeated roots, singleton, reordered
+      source IDs, signed-zero ties, forced hash collisions, chain/CDRA and
+      copied/shared genomes, source-free outputs and bound-map stability.
+- [ ] Cover unknown/changed leaf identity/genome, reference mismatch, unsupported
+      real or matching-context unary forms, full-universe/unmatched fragments,
+      malformed synthetic boundary/tree, real node/edge quota and allocation
+      failures, failed-prefix poisoning and stable existing-record addresses.
+      Root admits exact affected native checks in Release/Debug/ASan/UBSan/TSan,
+      followed by one frozen finite tiny/scaled native evaluation. Record actual
+      local/context work, allocations/copies, output geometry and duration without
+      a compulsory timing win, accepted SPR move, large-DAG replay or20B run.
+- [ ] In parallel, replace larch3's actual handwritten numeric product/sum
+      precedence selection with immutable operator descriptions consumed by the
+      shared bounded precedence engine in BOTH syntax-only and evaluation modes.
+      Keep checked unsigned arithmetic and earlier-only value/path semantics in
+      narrow native operand/reduction handlers. Preserve32 meaningful tokens,
+      parenthesis depth8, source spans/newlines, pending/error distinctions,
+      captured predecessor facts, constant ownership/reuse and general command
+      behavior. This is a real precedence grammar slice, not the entire scripting
+      syntax or semantic grammar; no expression-cap growth or DSL loader.
+- [ ] Independently review production, tests and actual evaluation packets; watch
+      affected compile time/RSS/fanout without peak-tuning gates, document limits
+      and select the next frontier from observed findings. Close clean and drained
+      as ordinal2 ONCE under the same five-campaign goal, then continue to ordinal3.
+
 ## Completed Campaign58 — fused accumulation of checked clade variants
 
 Implementation/evaluation and independent final reviews pass; ordinal1 is complete,
