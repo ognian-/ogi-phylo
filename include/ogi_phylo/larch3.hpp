@@ -289,6 +289,10 @@ struct resident_merger_publish_report {
   validation_metrics validation{};
   resident_merge_budget output{};
 };
+struct resident_merger_prepared_publish_report {
+  resident_merger_publish_report common{};
+  snapshot_plan_report plan{};
+};
 struct resident_merger_retire_report {
   // Status is the final copied pre-retirement observation. Released budget is
   // observed AFTER native destruction, retaining peaks/work with current zero.
@@ -456,6 +460,8 @@ class workspace {
                             fragment_context_batch_report*, subdag_context_report*,
                             uint64_t source_edge, const resident_subdag_request*,
                             subdag_context_final_report*, error&) noexcept;
+  bool publish_merger_impl(const char*, merger_handle, object_handle&,
+                           resident_merger_publish_report&, snapshot_plan_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -714,6 +720,11 @@ class workspace {
   // publication owns an independent graph; the private merger remains alive.
   bool publish_merger(const char* destination, merger_handle, object_handle&,
                       resident_merger_publish_report&, error&) noexcept;
+  // Optional owner-local planning reuse. Every output is still independently
+  // constructed and validated. WAITING never attempts plan preparation; plan
+  // allocation/output failure leaves the usable merger available for retry.
+  bool publish_merger_prepared(const char* destination, merger_handle, object_handle&,
+                               resident_merger_prepared_publish_report&, error&) noexcept;
   // Destruction-only cleanup is allowed despite stop or native poison.
   bool retire_merger(merger_handle, resident_merger_retire_report&, error&) noexcept;
   // Publish ONE owned merged_result: the complete parent PLUS its variant with

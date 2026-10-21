@@ -198,6 +198,15 @@ bool workspace::stage_merger(merger_handle handle, object_handle donor_handle, u
 
 bool workspace::publish_merger(const char* name, merger_handle handle, object_handle& result,
                                resident_merger_publish_report& report, error& err) noexcept {
+  return publish_merger_impl(name, handle, result, report, nullptr, err);
+}
+bool workspace::publish_merger_prepared(const char* name, merger_handle handle, object_handle& result,
+                                        resident_merger_prepared_publish_report& report, error& err) noexcept {
+  report.plan = {};
+  return publish_merger_impl(name, handle, result, report.common, &report.plan, err);
+}
+bool workspace::publish_merger_impl(const char* name, merger_handle handle, object_handle& result,
+                                    resident_merger_publish_report& report, snapshot_plan_report* plan, error& err) noexcept {
   // Preserve the caller's output even if it aliases a field in the old report.
   // A report result is a new publication only when published is true.
   const auto previous_result = result;
@@ -243,7 +252,8 @@ bool workspace::publish_merger(const char* name, merger_handle handle, object_ha
     if (cancelled()) return false;
     report.snapshot_attempted = true;
     auto started = clock_ns();
-    report.snapshot_complete = owner.native.snapshot(*output.value, options, err);
+    report.snapshot_complete = plan ? owner.native.snapshot_prepared(*output.value, options, *plan, err) :
+                                     owner.native.snapshot(*output.value, options, err);
     report.snapshot_ns = clock_ns() - started;
     if (!report.snapshot_complete) return false;
     report.output_nodes = output.value->nodes.size(); report.output_edges = output.value->edges.size();
