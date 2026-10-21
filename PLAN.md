@@ -21,6 +21,8 @@ Campaign65's reviewed retained source-free merger lifecycle is COMPLETE below;
 ordinal3 is counted ONCE at3/10 after reviewed scoped clean/drained closure.
 Campaign66's OPTIONAL owner-local snapshot PLAN reuse is COMPLETE below;
 ordinal4 is counted ONCE at4/10 after reviewed scoped clean/drained closure.
+Campaign67 below selects retained whole-DAG ingestion after that actual closure;
+ordinal5 is not counted and progress stays4/10 until verified.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -110,6 +112,114 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign67 — whole-DAG ingestion into a retained merger
+
+SELECTED/PLANNED, ordinal5 under the SAME C31–40/larch63–72 goal, still4/10
+complete. Close a concrete workflow gap: larch2 `include/larch/merge.hpp:692–708`
+retains whole `add_dag` inputs, `spr_pipeline.hpp:108–114` adds fragments AND the
+sampled whole tree to one merger, and `random_optimize.hpp:85–86` adds whole
+alternatives then the sampled tree. Native ordinary `merge_dag::add` already
+supports complete graphs, but our resident builder exposes only BASE seeding
+and selected-DAG staging. Expose the existing science, not another kernel/cache
+micro-optimization. Review/commit this plan BEFORE source/tests; root alone
+admits max4 global native jobs and drained FIRST acquisition. Later scopes stay
+unselected, with no automatic20B or required timing/biology improvement.
+
+- [ ] Add `workspace::add_merger(merger_handle,object_handle source,
+      resident_merger_add_report&,error&) noexcept` in the existing resident
+      owner TU, calling native ordinary `add` EXACTLY ONCE. No new native API,
+      clone or speculative framework. The input must be an ordinary finalized
+      loaded/sampled/Fitch/merged graph with reference UA, exact reference bytes,
+      fixed existing primary-sample universe and unchanged leaf genomes; native
+      full edge projection/alternative consistency/partition/cycle/scientific
+      guards remain. Ordinary add is mutation-projection-authoritative: preserve
+      its ignored stale/invalid source-cache policy, including the allocation-
+      free valid-nonempty-UA probe. Do NOT insert selected-DAG-style full source
+      validate_semantics or promise a full DONOR-validation pass. Fresh OUTPUT
+      full validation remains mandatory. Explicit anchored_fragment owners reject, even empty-UA;
+      this is NOT retained anchored-fragment handoff, alias/new-taxon expansion,
+      arbitrary-DAG optimizer support or full non-ML parity.
+- [ ] Complete cheap builder/source owner-generation/kind/finalization/reference-
+      UA/global-shape/held-aggregate/stop checks BEFORE native entry. No new name,
+      graph slot, output/controller/atlas LIMIT or descriptor allocation is
+      required: existing held MERGE/source/run/output budgets remain counted
+      ONCE by existing workspace admission/current/peak paths. Full graph slots
+      alone must not block ingestion. Native accepted malformed/compatibility/
+      allocation failure poisons with honest retained partial prefix until retire;
+      cheap rejection preserves a usable owner. Successful add owns its complete
+      scientific projection/history once, NOT the input snapshot's lost ancestry,
+      and retains no borrowed graph/genome/allocator pointer. Source can drop
+      immediately. Synchronous post-add cancellation can return false with added1
+      and the accepted prefix; no rollback or mid-kernel interruption is claimed.
+- [ ] Preserve current readiness exactly: NEW canonical N/intent growth dirties
+      historical-root progress and publication backfills new contexts; edge-only
+      growth creates no new context and needs no invented root-cursor work.
+      BOTH N OR stored E growth cause the existing prepared layout to MISS on
+      next use, including UA suppression. Occurrence/minimum-weight-only adds
+      can hit, reading live first-equal signed-zero weights. Whole ingestion adds
+      no selected-root intent. Existing immediate/staged/uncached/prepared APIs,
+      reports/schemas, old published owners, source maps and retirement stay exact.
+- [ ] Use one compact copied `resident_merger_add_report`: existing
+      `resident_merge_input_report input`, `merger_stats status`, source_nodes/
+      source_edges/total_ns and cancelled. Shape is copied from a checked graph;
+      input.attempted starts immediately before native add and input.added only
+      after its successful return; attempted native failure copies input problem/
+      offset, status reflects actual owner poison. No duplicate full metrics or
+      counter reinterpretation. Existing publish report exposes cumulative native
+      complete-input histories to C++ callers/tests. New `merger_add BUILDER`
+      response has29 keys: unchanged19 status fields plus source/attempted/added/
+      add_problem/add_problem_offset/add_ns/source_nodes/source_edges/cancelled/
+      total_ns. Current-call add_ns nests total_ns; old schemas remain unchanged.
+- [ ] Describe `merger_add(BUILDER,SOURCE)` as kind36/bit35/action10, a whole
+      six-atom syntax production/two name captures (words1..4/env14/count15=2),
+      no number/path arguments. Resolve the seventeenth semantic clause by TWO
+      immutable, independently authored descriptions: context-merge11 and
+      builder-lifecycle6. Both use the SAME own-syntax/ACTUAL optional immediate
+      predecessor requirements and command output. A tiny private compiled
+      `apply_resident_command_semantics(bindings,context,delta)` in the semantic
+      TU iterates these groups through EXISTING apply, continuing ONLY no_match;
+      matched/blocked/native-error/configuration failure never falls through.
+      Requirements deduplicate versioned context reads; do not claim flattened
+      global-table validation. Exact predicates keep native actions disjoint.
+      No shared cap/API/fact/refiner/read growth, handwritten verb/signature
+      fallback or generic registry. Independent tests call this ACTUAL helper
+      with live facts to check both groups, predecessor/stale/error/once-only
+      behavior. All old syntax/environment/NeedInput/check/replay/output-failure
+      contracts remain.
+- [ ] Independently pin a DISTINCT complete-input oracle: retained AB then WHOLE
+      C still ends17N/32E/38M, but differs from selected-C ABC in three weights:
+      UA→P2 becomes11, P2→e becomes14, and P1→newX is−3.5 rather than−0.
+      Whole add first yields17N/30E with intents STILL2; reconcile adds the two
+      historic root arcs, not another C intent. Pin full UA/outside/node/physical-
+      edge occurrence history once; repeat whole C adds history without N/E/intents
+      and permits prepared HIT, including min/±0 changes. Use literal expected
+      roles/weights/history, never production-derived union. Cover genuine DAG
+      alternatives/shared descendants, old-output/source-free/frozen maps,
+      prepared miss and edge-only behavior, backings/genome policies/hash collisions,
+      authoritative mutation projection despite stale/invalid caches, malformed
+      nonfirst incoming/reference/universe/leaf-genome/real budget poison, cheap caps/
+      stale/kind/full-slot/stop guards, no-output/admission, held runs/ABA/cleanup,
+      actual CLI new29/old74/105 schemas and pending/check/replay/output failure.
+- [ ] Verify affected five-profile checks and useful compile/RSS/fanout under
+      root admission. Freeze ONE fresh TWO-child chain/P1 actual whole-tree
+      feedback comparison before acquisition: load canonical real10k, sample
+      parent(seed1979,id12), run ONE existing unanchored SPR trial plus final
+      Fitch to produce ordinary feedback_0; compare fresh `merge(source,feedback_0)`
+      with retained begin/add, drop ALL inputs, then prepared publish/retire.
+      Explicit search bounds32768 nodes/16384 leaves and concrete working/score/
+      journal/aggregate limits are frozen in the driver before acquisition;
+      no implicit old4096-node limit or preparatory native run. BOTH do two
+      complete native ingestions/one snapshot; compare copied final science,
+      independent validation/sample survivors and actual phases/ownership.
+      A rejected worse SPR move or unchanged projection is valid feedback, NOT
+      a biological failure/redraw trigger; tiny whole-DAG oracle owns changed
+      science/history. Extra retained lifetime/prepared-plan overhead is explicit,
+      not an assumed reuse-speed or memory win. No source-history-ancestry,
+      statistical/allocator/within-merge parallel/general-DAG/biology claim.
+- [ ] Independent technical/original-packet/final-documentation review and
+      scoped clean/drained closure before counting ordinal5 ONCE at5/10.
+      Choose ordinal6 only from actual findings; no later scope preselection.
 
 ## Campaign66 — optional owner-local prepared snapshot plans
 
