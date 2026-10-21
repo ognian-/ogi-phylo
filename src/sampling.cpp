@@ -55,6 +55,7 @@ bool same_mutation_payload(const graph& source, const mutation& expected,
 
 bool tree_sampler::initialize(const graph& source, const load_options& options, error& err) noexcept {
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
+  minimum_ = nullptr;
   if (!options.memory || !options.workers || options.workers > 256)
     return fail(err, errc::resource_limit, 0, "invalid sampling memory or worker budget");
   if (source.nodes.size() > uint64_t(__INT64_MAX__) || source.edges.size() > uint64_t(__INT64_MAX__) ||
@@ -63,7 +64,18 @@ bool tree_sampler::initialize(const graph& source, const load_options& options, 
   // finalized alone proves neither leaf-set semantics nor genome consistency.
   // This exact check is serial and happens once, before publishing the sampler.
   if (!validate_semantics(source, options, err)) return false;
-  source_ = &source;
+  source_ = &source; minimum_ = nullptr;
+  return true;
+}
+
+bool tree_sampler::initialize(const minimum_mutation_plan& plan, error& err) noexcept {
+  err = {};
+  if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
+  minimum_ = nullptr;
+  if (!plan.source_ || !plan.source_->finalized || !plan.memory_ ||
+      plan.costs_.size() != plan.source_->nodes.size())
+    return fail(err, errc::invalid_graph, 0, "tree sampler needs a prepared minimum-mutation plan");
+  source_ = plan.source_; minimum_ = &plan;
   return true;
 }
 
@@ -95,7 +107,8 @@ bool tree_sampler::sample(uint64_t seed, uint64_t logical_sample_id, graph& resu
     if (!prepared) return false; // Report any successfully acquired prefix too.
     sampling_detail::discard_offsets offsets{};
     if (!sampling_detail::select(source, seed, logical_sample_id, remap,
-                                 selected_nodes, selected_edges, offsets, metrics, err)) return false;
+                                 selected_nodes, selected_edges, offsets, metrics, err,
+                                 minimum_ ? minimum_->costs_.data() : nullptr)) return false;
     plan = sampling_detail::graph_shape(source, metrics);
     uint64_t payload_bytes{};
     if (!sampling_detail::payload_size(plan, payload_bytes, err)) return false;
@@ -153,6 +166,7 @@ bool tree_sampler::verify(const graph& candidate, const load_options& options, e
     add(metrics.nodes);
     if (actual.kind == node_kind::leaf) add(metrics.leaves);
   }
+  uint64_t selected_mutations{};
   for (uint64_t i = 0; i < candidate.edges.size(); ++i) {
     const auto& actual = candidate.edges[i];
     if (actual.source_id < 0 || uint64_t(actual.source_id) >= source.edges.size())
@@ -168,6 +182,8 @@ bool tree_sampler::verify(const graph& candidate, const load_options& options, e
       if (!same_mutation_payload(source, source.mutations[expected.mutation_begin + j],
                                  candidate, candidate.mutations[actual.mutation_begin + j]))
         return fail(err, errc::invalid_graph, id, "sample edge changes source mutation payload");
+    if (minimum_ && !checked_add(selected_mutations, actual.mutation_count, selected_mutations))
+      return fail(err, errc::overflow, id, "minimum-mutation selected record sum overflow");
     add(metrics.edges);
   }
   for (uint64_t id = 0; id < source.nodes.size(); ++id) {
@@ -189,6 +205,8 @@ bool tree_sampler::verify(const graph& candidate, const load_options& options, e
     if (groups != actual.outgoing_count)
       return fail(err, errc::invalid_graph, id, "sample does not choose exactly one source edge per clade");
   }
+  if (minimum_ && selected_mutations != minimum_->minimum_mutations())
+    return fail(err, errc::invalid_graph, 0, "sample is not a minimum-mutation source tree");
   return true;
 }
 

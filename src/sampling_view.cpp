@@ -160,6 +160,8 @@ bool tree_sampler::sample_view(uint64_t seed, uint64_t id, sampled_tree_view& re
                                const load_options& options, sampling_metrics& metrics,
                                error& err) const noexcept {
   metrics = {}; sampling_detail::timer total{metrics.total_ns};
+  if (minimum_)
+    return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support source views");
   if (!source_ || !source_->finalized || !options.memory || !options.workers || options.workers > 256 ||
       result.memory_ || result.source_ || result.ready_ ||
       (options.storage != storage_backend::chain && options.storage != storage_backend::cdra) ||
@@ -195,6 +197,8 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
   if (statistics) *statistics = {};
   auto& metrics = statistics ? *statistics : local;
   sampling_detail::timer total{metrics.total_ns};
+  if (minimum_)
+    return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support source views");
   if (!source_ || !source_->finalized || !options.memory || !options.workers || options.workers > 256 ||
       !value.ready_ || value.source_ != source_ || value.remap_.size() != source_->nodes.size() ||
       value.source_edges_ != source_->edges.size() || !value.node_count_ ||
@@ -266,6 +270,8 @@ bool tree_sampler::materialize_view(const sampled_tree_view& value, graph& resul
                                     const load_options& options, sampling_metrics& metrics,
                                     error& err) const noexcept {
   metrics = {}; sampling_detail::timer total{metrics.total_ns};
+  if (minimum_)
+    return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support source views");
   if (!source_ || !source_->finalized || !value.ready_ || value.source_ != source_ ||
       !options.memory || !options.workers || options.workers > 256 || result.memory ||
       result.finalized || result.nodes.size() || result.edges.size())

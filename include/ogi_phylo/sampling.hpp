@@ -26,6 +26,44 @@ struct sampling_consumer_metrics {
 };
 class sampled_tree_view;
 
+// One preparation attempt. Payload is the retained uint64 cost table only;
+// budget observations include all current/peak charges in its owning budget.
+struct minimum_mutation_report {
+  bool attempted{}, prepared{}, cancelled{};
+  uint64_t source_nodes{}, source_edges{}, minimum_mutations{};
+  uint64_t dp_nodes{}, dp_edges{}, dp_clades{}, payload_bytes{};
+  uint64_t validation_ns{}, dp_ns{}, total_ns{};
+  uint64_t budget_current_bytes{}, budget_peak_bytes{};
+  errc problem{};
+  uint64_t problem_offset{};
+};
+
+// Owns one cost per source node and borrows an exactly validated, immutable
+// source. Both source and preparation budget outlive this owner, every bound
+// sampler copy and every joined query. A failed fresh preparation is retryable.
+// Cost is stored edge MUTATION RECORD count, including UA edges: not allele
+// count, floating edge weight, net genome difference or a fresh Fitch optimum.
+class minimum_mutation_plan {
+  const graph* source_{};
+  memory_budget* memory_{};
+  buffer<uint64_t> costs_{};
+  friend class tree_sampler;
+ public:
+  minimum_mutation_plan() noexcept = default;
+  minimum_mutation_plan(const minimum_mutation_plan&) = delete;
+  minimum_mutation_plan& operator=(const minimum_mutation_plan&) = delete;
+  minimum_mutation_plan(minimum_mutation_plan&&) = delete;
+  minimum_mutation_plan& operator=(minimum_mutation_plan&&) = delete;
+  bool initialize(const graph&, const load_options&, minimum_mutation_report&,
+                  error&, ogi::stop_token = {}) noexcept;
+  bool usable() const noexcept { return source_ != nullptr; }
+  const graph* source() const noexcept { return source_; }
+  const memory_budget* memory() const noexcept { return memory_; }
+  uint64_t minimum_mutations() const noexcept {
+    return source_ ? costs_[size_t(source_->root)] : 0;
+  }
+};
+
 // Borrows an exactly validated, immutable source. Source and sampler must
 // outlive active calls. Initialization is serial; sample/verify are read-only
 // and use caller-private output/options/metrics/error. No shared query counters.
@@ -34,10 +72,19 @@ class sampled_tree_view;
 // of worker scheduling. Arbitrary source reorderings need not keep seed choices.
 class tree_sampler {
   const graph* source_{};
+  const minimum_mutation_plan* minimum_{};
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
+  // Local uniform choice among exact minimum-mutation alternatives. The plan
+  // and frozen source outlive every sampler copy/call. Source-backed views are
+  // unsupported for this policy; owned output and verification remain shared.
+  bool initialize(const minimum_mutation_plan&, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
+  bool minimum_policy() const noexcept { return minimum_ != nullptr; }
+  const memory_budget* preparation_memory() const noexcept {
+    return minimum_ ? minimum_->memory() : nullptr;
+  }
   // Fresh destination only. Output owns data independently of source/sampler;
   // its memory budget must outlive it. Destroy partial output after failure.
   bool sample(uint64_t seed, uint64_t logical_sample_id, graph& fresh_output,
@@ -84,6 +131,8 @@ struct sampling_job {
 struct sampling_batch_options {
   // Exclusive controller budget, possibly also the source's budget. Each job
   // needs a DISTINCT budget, not this budget nor another job/source budget.
+  // A minimum-mutation plan must use this budget or the source budget. Its
+  // retained table is then included once in the existing current/peak charges.
   memory_budget* memory{};
   uint32_t workers{1};
   uint64_t aggregate_owned_bytes{uint64_t{4} << 30};

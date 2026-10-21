@@ -224,6 +224,18 @@ void account_view(const sampled_tree_view& value, sampling_batch_metrics& metric
   metrics.metadata_bytes = add(metrics.metadata_bytes, geometry.metadata_bytes);
   metrics.virtual_bytes = add(metrics.virtual_bytes, geometry.virtual_bytes);
 }
+bool check_preparation_budget(const tree_sampler& sampler,
+                               const sampling_batch_options& options, error& err) noexcept {
+  if (!sampler.minimum_policy()) return true;
+  const auto* source = sampler.source();
+  const auto* prepared = sampler.preparation_memory();
+  // Admission/accounting already counts these unique budgets. A third plan
+  // owner or a worker-private output budget is deliberately not supported.
+  return (source && prepared &&
+          (prepared == options.memory || prepared == source->memory)) ||
+    fail(err, errc::invalid_graph, 0,
+         "minimum-mutation plan budget must be the source or batch controller budget");
+}
 bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
                   const sampling_batch_options& options, uint64_t extra,
                   uint64_t& admission, error& err) noexcept {
@@ -231,6 +243,7 @@ bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
   if (!source || !source->finalized || !source->memory || !options.memory || !jobs || !count ||
       reinterpret_cast<uintptr_t>(jobs) % alignof(sampling_job))
     return fail(err, errc::invalid_graph, 0, "invalid sampling batch source or jobs");
+  if (!check_preparation_budget(sampler, options, err)) return false;
   if (!checked_mul(count, sizeof(sampling_job), span) || span > __SIZE_MAX__ ||
       span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
     return fail(err, errc::overflow, 0, "sampling work-record span overflow");
@@ -240,6 +253,8 @@ bool check_jobs(const tree_sampler& sampler, sampling_job* jobs, size_t count,
     return fail(err, errc::overflow, 0, "sampling aggregate budget overflow");
   for (size_t i = 0; i < count; ++i) {
     const auto& job = jobs[i];
+    if (sampler.minimum_policy() && job.mode != sampling_output_mode::owned)
+      return fail(err, errc::unsupported, i, "minimum-mutation sampling does not support source views");
     const bool view = job.mode != sampling_output_mode::owned;
     const bool output = job.mode != sampling_output_mode::source_view;
     if ((job.mode != sampling_output_mode::owned && job.mode != sampling_output_mode::source_view &&
@@ -274,6 +289,7 @@ bool check_exports(const tree_sampler& sampler, const char* prefix,
       !prefix || !*prefix || !jobs || !count ||
       reinterpret_cast<uintptr_t>(jobs) % alignof(sampling_export_job))
     return fail(err, errc::invalid_graph, 0, "invalid sampling export source, path or records");
+  if (!check_preparation_budget(sampler, options, err)) return false;
   if (!checked_mul(count, sizeof(sampling_export_job), span) || span > __SIZE_MAX__ ||
       span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
     return fail(err, errc::overflow, 0, "sampling export-record span overflow");
@@ -293,6 +309,8 @@ bool check_exports(const tree_sampler& sampler, const char* prefix,
         !sample->options.memory || sample->options.memory == options.memory ||
         sample->options.memory == source->memory)
       return fail(err, errc::invalid_graph, i, "export needs successful independently budgeted samples");
+    if (sampler.minimum_policy() && sample->mode != sampling_output_mode::owned)
+      return fail(err, errc::unsupported, i, "minimum-mutation sampling does not support source views");
     if (overlap(jobs, span, sample->options.memory, sizeof(memory_budget)) ||
         (sample->output && overlap(jobs, span, sample->output, sizeof(graph))) ||
         (sample->view && overlap(jobs, span, sample->view, sizeof(sampled_tree_view))))
@@ -326,6 +344,7 @@ bool check_spr_jobs(const tree_sampler& sampler, const sampling_spr_options& req
       requested.moves > 64 || !requested.attempts || !count || !jobs ||
       reinterpret_cast<uintptr_t>(jobs) % alignof(sampling_spr_job))
     return fail(err, errc::invalid_graph, 0, "invalid sampled SPR source, options or records");
+  if (!check_preparation_budget(sampler, options, err)) return false;
   if (!checked_mul(count, sizeof(sampling_spr_job), span) || span > __SIZE_MAX__ ||
       span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
     return fail(err, errc::overflow, 0, "sampled SPR record span overflow");
@@ -351,6 +370,8 @@ bool check_spr_jobs(const tree_sampler& sampler, const sampling_spr_options& req
         !job.snapshot || reinterpret_cast<uintptr_t>(job.snapshot) % alignof(graph) ||
         owner_overlap(job.snapshot, sizeof(graph)) || overlap(jobs, span, job.snapshot, sizeof(graph)))
       return fail(err, errc::invalid_graph, i, "sampled SPR needs independent successful samples and fresh snapshot owners");
+    if (sampler.minimum_policy() && sample->mode != sampling_output_mode::owned)
+      return fail(err, errc::unsupported, i, "minimum-mutation sampling does not support source views");
     uint64_t move_span{};
     if (!checked_mul(job.move_capacity, sizeof(spr_result), move_span) || move_span > __SIZE_MAX__ ||
         (move_span && move_span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(job.moves)))
@@ -409,6 +430,8 @@ bool check_spr_merge_jobs(const tree_sampler& sampler, const spr_merge_options& 
       (requested.mode != spr_merge_mode::direct && requested.mode != spr_merge_mode::snapshot) ||
       reinterpret_cast<uintptr_t>(jobs) % alignof(spr_merge_job))
     return fail(err, errc::invalid_graph, 0, "invalid retained SPR source, mode or records");
+  if (sampler.minimum_policy())
+    return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support retained source views");
   if (!checked_mul(count, sizeof(spr_merge_job), span) || span > __SIZE_MAX__ ||
       span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
     return fail(err, errc::overflow, 0, "retained SPR record span overflow");

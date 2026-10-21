@@ -49,7 +49,8 @@ struct discard_offsets {
 template<class Remap, class Nodes, class Edges, class Offsets>
 bool select(const graph& source, uint64_t seed, uint64_t logical_id,
             Remap& remap, Nodes& selected_nodes, Edges& selected_edges,
-            Offsets& offsets, sampling_metrics& metrics, error& err) noexcept {
+            Offsets& offsets, sampling_metrics& metrics, error& err,
+            const uint64_t* minimum_costs = nullptr) noexcept {
   const auto source_nodes = source.nodes.size();
   for (uint64_t i = 0; i < source_nodes; ++i) remap[i] = no_id;
   if (source.root >= source_nodes)
@@ -71,8 +72,37 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
       while (end < n.outgoing_count && source.edges[source.outgoing[n.outgoing_begin + end]].clade == clade) ++end;
       const auto count = end - begin;
       add(metrics.clades); add(metrics.source_edges_examined, count);
-      if (count > 1) add(metrics.choice_groups);
-      const auto edge_id = source.outgoing[n.outgoing_begin + begin + choice(state, count, metrics)];
+      auto eligible = count;
+      uint64_t minimum{};
+      if (minimum_costs) {
+        eligible = 0;
+        for (auto at = begin; at < end; ++at) {
+          const auto edge_id = source.outgoing[n.outgoing_begin + at];
+          const auto& edge = source.edges[edge_id];
+          uint64_t cost{};
+          if (!checked_add(edge.mutation_count, minimum_costs[edge.child], cost))
+            return fail(err, errc::overflow, edge_id, "minimum-mutation choice cost overflow");
+          if (!eligible || cost < minimum) { minimum = cost; eligible = 1; }
+          else if (cost == minimum) ++eligible;
+        }
+      }
+      if (eligible > 1) add(metrics.choice_groups);
+      auto picked = choice(state, eligible, metrics);
+      uint64_t edge_id{};
+      if (!minimum_costs) edge_id = source.outgoing[n.outgoing_begin + begin + picked];
+      else {
+        for (auto at = begin; at < end; ++at) {
+          const auto candidate_id = source.outgoing[n.outgoing_begin + at];
+          const auto& candidate = source.edges[candidate_id];
+          uint64_t cost{};
+          if (!checked_add(candidate.mutation_count, minimum_costs[candidate.child], cost))
+            return fail(err, errc::overflow, candidate_id, "minimum-mutation choice cost overflow");
+          if (cost == minimum) {
+            if (!picked) { edge_id = candidate_id; break; }
+            --picked;
+          }
+        }
+      }
       const auto& e = source.edges[edge_id];
       if (e.parent != parent || e.child >= source_nodes || remap[e.child] != no_id)
         return fail(err, errc::invalid_graph, edge_id, "sampling selected a repeated or invalid source child");
