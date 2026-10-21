@@ -288,6 +288,14 @@ umbrella is1/5 complete; the same goal continues with the next campaign.
 See [fused accumulation](#fused-clade-accumulation) and
 [current results](RESULTS.md#fifty-eighth-campaign-fused-clade-accumulation).
 
+Campaign59 implements native proper-subset context enrichment and described
+numeric precedence. Source review, all five affected43/43 profiles, the fresh
+drained12-case native confirmation and independent technical/evidence audit pass.
+Final documentation review and clean-drained closure pass; ordinal2 is counted
+ONCE,2/5 complete under the same active goal. See
+[native context enrichment](#native-proper-subset-context-enrichment) and
+[current evidence](RESULTS.md#fifty-ninth-campaign-native-proper-subset-context-enrichment).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -420,6 +428,15 @@ parentheses count; newlines do not. Valid expressions have odd token counts:
 31 fits this nominal cap, while the next valid size33 exceeds it. Existing
 submission/command/parse-memory limits still apply. There is no extra global
 command-token cap, copied command-token array, AST owner or arithmetic API.
+
+Campaign59 makes precedence executable shared grammar data: `+/-/*` token
+productions, precedence and left associativity live in syntax descriptions;
+separate semantic bindings select checked native add/subtract/multiply leaves.
+Both syntax-only recognition and semantic evaluation use the same bounded ckit
+engine. A <=32-entry meaningful-to-raw ordinal map preserves newlines and exact
+operator spans, while parenthesized operands recursively use that same engine.
+No token/depth/fact/rule capacity increases; native operand parsing, arithmetic
+policy and general command syntax remain, so this is not full grammar coverage.
 
 The same two pure live refiners still produce sixteen-word, pointer-free facts
 for the twenty-one scientific verbs. Syntax splits at most the existing nine top-level
@@ -1810,9 +1827,9 @@ Source/private/run histories and borrowed views remain frozen except legitimate
 MAIN descriptor history. Stop gates are synchronous boundaries, not mid-kernel
 interruption, rollback or a persistent merge owner.
 
-This does NOT implement generic subset-fragment attachment to all matching
-contexts in an accumulated DAG, nor full non-ML merging parity. Those are
-remaining native scientific work, not permissions that this bridge can relax.
+This bridge does NOT perform generic subset-fragment attachment to all matching
+contexts. Campaign59 adds the separate native kernel below, not another
+permission that this bridge can relax; full non-ML merging parity remains open.
 See [Campaign58 results](RESULTS.md#fifty-eighth-campaign-fused-clade-accumulation)
 for the genuine branching tiny oracle, failure controls and paired measurements.
 
@@ -1821,11 +1838,45 @@ syntax alternatives and semantic prerequisite/type/output clauses. Quoted
 paths, sole-name aliases and numeric initializers are selected by executable
 grammar descriptions, retaining versioned live fact dependencies. Native leaf
 handlers still perform checked arithmetic, name/path lookup and value building;
-numeric precedence and ordinary command syntax remain handwritten bootstrap
-code. The two16-word refinement facts and existing declaration/expression caps
-are unchanged. This is a first real grammar-authoring slice, not full command-
+ordinary command syntax remains handwritten bootstrap code; Campaign59 migrates
+numeric precedence as described above. The two16-word refinement facts and
+existing declaration/expression caps are unchanged. This is a first real
+grammar-authoring slice, not full command-
 grammar/C coverage or a completed tric port; companion C26 independently
 exercises actual cast/value ambiguity through the same shared authoring seam.
+
+### Native proper-subset context enrichment
+
+`merge_dag::add_fragment_contexts(fragment, error)` enriches an owner already
+seeded by an ordinary complete input. The finalized compact TREE has synthetic
+UA node0 with ONE attachment; its valid owned genome is the explicit fixed
+boundary, including empty. There is no persisted graph boundary tag. Reference
+bytes match exactly; each leaf has ONE existing nonempty explicit identity and
+unchanged absolute genome. Multiple aliases, empty compatibility identities,
+conflicting compatibility/sole-sample names and unary real inner nodes reject.
+Supplied caches must be consistent, then destination states are rebuilt from
+the imported boundary and actual edge mutations, not borrowed cache handles.
+
+The root must cover a proper subset of the full sample universe. EVERY frozen
+call-entry real INNER node whose partition has an exactly equal child-clade
+sample set receives the root, regardless of its genome. Thus a boundary matching
+only one parent does not exclude other contexts with different genomes; emitted
+mutations use each actual parent/root pair. Attachments use the stored UA-edge
+weight, with native minimum/first-equal signed-zero behavior. No-match,
+full-universe and matching-unary inputs fail; there is no UA fallback.
+
+Each real fragment node/internal edge occurs ONCE and each attachment ONCE per
+context. UA/outside occurrences and complete/anchored input totals are unchanged;
+dedicated fragment counters report actual local work plus the frozen non-UA
+node-prefix scan/partition probes. This is not fragment-only total complexity.
+Stable record references/bound maps survive growth, inputs need only outlive the
+call and independent snapshots survive all source/merger drops. ANY failed call
+poisons the merge owner, leaving destruction safe but further use unsupported.
+
+This is a SERIAL native API, not yet a workspace/REPL workflow. Future orphan
+retention, retroactive matching against later inputs, multi-alias expansion and
+parallel mutable merging remain separate parity/performance work. See
+[Campaign59 evidence](RESULTS.md#fifty-ninth-campaign-native-proper-subset-context-enrichment).
 
 ### Explicit owned named-graph merge
 

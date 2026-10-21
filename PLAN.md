@@ -49,9 +49,10 @@ while preserving their historical results and architectural contracts.
 
 User authorization2026-10-21 starts exactly FIVE NEW coordinated campaigns after
 the completed C25/larch57 run: larch58–62 / shared-C26–30, under ONE goal.
-Current progress1/5; Campaign58 is COMPLETE. Independent original-packet,
-technical and final-documentation reviews pass; scoped commits and coordinated
-clean-drained closure count ordinal1 ONCE. The SAME goal continues to ordinal2.
+Current progress2/5; Campaign58 and Campaign59 are COMPLETE.
+Campaign58's independent original-packet, technical and final-documentation
+reviews pass; scoped commits and coordinated
+clean-drained closure count each completed ordinal ONCE. The SAME goal continues to ordinal3.
 The [shared plan](../ckit/PLAN.md) owns counting and continuation. Select each
 later scope from the preceding actual findings; do not preselect four additional
 features or count planning as completion. Review/commit concrete consumer plans
@@ -72,7 +73,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign59 — proper-subset fragment context enrichment
+## Completed Campaign59 — proper-subset fragment context enrichment
 
 Ordinal2/5 follows the clean completed larch58/shared-C26 campaign. Advance
 MERGING with a native operation that larch2's subtree-switch workflow actually
@@ -81,9 +82,18 @@ child-clade context. This is not another whole-variant wrapper or a claim of ful
 fragment/workflow parity. Shared/C27 concurrently move existing binary precedence
 into executable grammar descriptions; this consumer moves its existing numeric
 precedence into the same bounded shared engine, without new language syntax.
-Review and commit this concrete scope before production/test edits.
+Reviewed plan `db416c6` preceded native `28dcb2c`, numeric grammar `9ce827a`
+and independent tests `6f91bfa`. Source review passes. Original compile/test
+failures remain external: a descriptor-name collision was corrected before
+testing; the first Release run had41 passes and two new-test fixture/oracle
+errors, then corrected focused2/2 passed in0.27s. Final exact43/43 checks pass in
+all five profiles (R13.95/D29.97/A59.70/U38.42/T141.85s), and the fresh SAME12-case
+drained native confirmation passes exact science/work/geometry. These are
+distinct scopes, not a relabelled first attempt. Independent final technical/
+evidence audit, final documentation review and clean-drained closure pass.
+Ordinal2 is counted ONCE; the SAME goal continues at2/5 complete.
 
-- [ ] Add `merge_dag::add_fragment_contexts(const graph&, error&) noexcept` to a
+- [x] Add `merge_dag::add_fragment_contexts(const graph&, error&) noexcept` to a
       usable owner already seeded by at least one complete ordinary input. The
       fragment is a finalized compact TREE, node0 a synthetic UA with one clade0
       attachment and an explicit valid fixed boundary genome in its own genome
@@ -99,7 +109,7 @@ Review and commit this concrete scope before production/test edits.
       graph format has no separate persistent boundary tag). Require semantic
       consistency of supplied cached genomes, then rebuild destination real
       genomes solely from the imported boundary and actual edge mutations.
-- [ ] Freeze the existing canonical node prefix at call entry, before fragment
+- [x] Freeze the existing canonical node prefix at call entry, before fragment
       canonical growth. Compute the fragment root's exact descendant sample set
       and require it to be a proper subset of the seeded complete universe. Match
       that set against EVERY frozen real inner parent's child-clade partition,
@@ -109,7 +119,7 @@ Review and commit this concrete scope before production/test edits.
       never a synthetic-UA fallback. Reject matching equal-universe/unary parent
       contexts; every new real-parent edge must strictly decrease cardinality,
       giving an acyclicity argument without a complete-owner outside-edge scan.
-- [ ] Canonicalize every real fragment node and each internal fragment edge ONCE,
+- [x] Canonicalize every real fragment node and each internal fragment edge ONCE,
       then each matching attachment ONCE, using existing exact hash-collision-safe
       interners and minimum/first-equal stored weights, including signed zero.
       Attachment weight is the fragment UA edge's stored weight; snapshot mutation
@@ -117,14 +127,14 @@ Review and commit this concrete scope before production/test edits.
       local record occurrences only: leave UA, outside node/edge occurrences,
       `graphs_added`, complete `source_nodes/source_edges` and anchored logical
       counts unchanged. Do not accidentally call complete-input publication.
-- [ ] Add separate attempted fragment operation/phase/local-work/context-scan
+- [x] Add separate attempted fragment operation/phase/local-work/context-scan
       counters. Report the frozen prefix scan and partition probes honestly;
       total work is boundary import + fragment work + existing-context discovery,
       not fragment-only complexity or a parallel merging claim. Retained global
       string/genome/partition/leaf/storage/index statistics remain accurate via
       a small common refresh helper if needed. Do not expand historical command
       schemas or invent complete-input/anchored occurrence metrics for fragments.
-- [ ] Preserve stable canonical record references and existing bound-source maps;
+- [x] Preserve stable canonical record references and existing bound-source maps;
       retain no fragment/source/boundary pointers after return. Any unsuccessful
       call poisons this merger: only destruction is supported afterward, including
       precondition, compatibility, allocation and no-context failures. Existing
@@ -133,7 +143,7 @@ Review and commit this concrete scope before production/test edits.
       No generic transaction, retained orphan queue, retroactive matching of later
       inputs, mutable-owner parallelism, resident API/REPL command or new optimizer
       policy is included yet.
-- [ ] Independent tiny native tests use a literal larger base with TWO matching
+- [x] Independent tiny native tests use a literal larger base with TWO matching
       child-clade contexts having DIFFERENT absolute parent genomes. A fragment
       boundary agrees with only one parent, but both attachments must appear with
       independently computed endpoint mutations and fixed leaf genomes. Compare
@@ -142,7 +152,7 @@ Review and commit this concrete scope before production/test edits.
       secondary control. Cover preexisting/repeated roots, singleton, reordered
       source IDs, signed-zero ties, forced hash collisions, chain/CDRA and
       copied/shared genomes, source-free outputs and bound-map stability.
-- [ ] Cover unknown/changed leaf identity/genome, reference mismatch, unsupported
+- [x] Cover unknown/changed leaf identity/genome, reference mismatch, unsupported
       real or matching-context unary forms, full-universe/unmatched fragments,
       malformed synthetic boundary/tree, real node/edge quota and allocation
       failures, failed-prefix poisoning and stable existing-record addresses.
@@ -150,7 +160,7 @@ Review and commit this concrete scope before production/test edits.
       followed by one frozen finite tiny/scaled native evaluation. Record actual
       local/context work, allocations/copies, output geometry and duration without
       a compulsory timing win, accepted SPR move, large-DAG replay or20B run.
-- [ ] In parallel, replace larch3's actual handwritten numeric product/sum
+- [x] In parallel, replace larch3's actual handwritten numeric product/sum
       precedence selection with immutable operator descriptions consumed by the
       shared bounded precedence engine in BOTH syntax-only and evaluation modes.
       Keep checked unsigned arithmetic and earlier-only value/path semantics in
@@ -159,7 +169,7 @@ Review and commit this concrete scope before production/test edits.
       captured predecessor facts, constant ownership/reuse and general command
       behavior. This is a real precedence grammar slice, not the entire scripting
       syntax or semantic grammar; no expression-cap growth or DSL loader.
-- [ ] Independently review production, tests and actual evaluation packets; watch
+- [x] Independently review production, tests and actual evaluation packets; watch
       affected compile time/RSS/fanout without peak-tuning gates, document limits
       and select the next frontier from observed findings. Close clean and drained
       as ordinal2 ONCE under the same five-campaign goal, then continue to ordinal3.

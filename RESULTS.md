@@ -5,7 +5,113 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest completed implementation: [fused clade accumulation](#fifty-eighth-campaign-fused-clade-accumulation), ordinal1/5 under the active continuation.
+Latest completed implementation: [native context enrichment](#fifty-ninth-campaign-native-proper-subset-context-enrichment), ordinal2/5 under the active continuation.
+
+## Fifty-ninth campaign: native proper-subset context enrichment
+
+COMPLETE; ordinal2 is counted ONCE,2/5 under the SAME active goal.
+Reviewed plan `db416c6` precedes native `28dcb2c`, numeric grammar `9ce827a`
+and independently authored tests `6f91bfa`. Independent production review, final
+affected profiles, drained native confirmation and final technical/evidence
+audit, final documentation review and coordinated clean-drained closure pass.
+
+`merge_dag::add_fragment_contexts` enriches a seeded complete owner with a compact
+proper-subset TREE. Its valid owned node0 genome is the explicit synthetic-UA
+boundary, including empty; there is no separate persisted boundary tag. Supplied
+caches must be semantically consistent, but destination real states are rebuilt
+from the imported boundary and actual mutations. References and ONE explicit
+nonempty identity/absolute genome per leaf must match existing state. Multiple
+aliases, empty compatibility identities and conflicting compatibility/sample
+names reject rather than silently choosing an alias.
+
+Every frozen call-entry real INNER parent with an exactly matching child-clade
+sample set receives the root, REGARDLESS of parent genome. The boundary is not a
+context filter. Each attachment uses the stored UA-edge weight; snapshots derive
+mutations from each actual parent/root genome. Real branching/cardinality rules
+exclude new cycles; full-universe, unmatched and matching-unary inputs reject,
+with no UA fallback. Real fragment nodes/internal edges occur ONCE and attachments
+ONCE per context. UA/outside occurrences, ordinary/anchored input counts and
+complete `graphs_added/source_nodes/source_edges` stay unchanged. Dedicated
+fragment attempted/phase/projection/scan counters describe this different local
+history. Retained global statistics remain current without a whole outside scan.
+
+Stable records/bound maps survive growth; no input pointer is retained, snapshots
+survive all input/merger destruction and any failed ingestion poisons destroy-only
+state. This is SERIAL native merging, not a resident command, future-orphan queue,
+retroactive input matching, alias expansion or full larch2 fragment parity.
+Independent literal tests cover64 storage/genome/collision/order crossings,
+21 rejection kinds in four owner modes, exact per-role local occurrence/weight
+history, differing-parent endpoint mutations, source-free outputs and bound
+atlas interleaving. Ordinary complete-tree merging is a secondary control.
+
+Actual numeric product/sum loops are replaced by shared precedence execution:
+immutable `+/-/*` precedence/left-associativity syntax descriptions and separately
+authored semantic-action bindings serve BOTH syntax-only and evaluation modes.
+Native leaves retain checked u64 operations, operands/parentheses and versioned
+earlier-constant lookup. Raw-ordinal mapping preserves multiline spans;32 meaningful
+tokens/depth8, two16-word facts/two rules and live reuse/once-only behavior remain.
+General command/operand syntax and arithmetic policy are still native leaves;
+this is not full scripting/C grammar coverage or a completed tric port.
+
+Original logs are retained in
+[`campaign27-larch59-verification.4whV4f`](../ogi-phylo-results/campaign27-larch59-verification.4whV4f/).
+The first app library-build attempt fails at compile time because the new numeric
+semantic description reused an existing predicate name; renaming that private
+descriptor repairs the collision BEFORE test acquisition. Its original log is
+retained separately from runtime verification. The first Release43-check run
+passes41 and fails only the TWO new tests:
+the native oracle incorrectly demanded optional mutation reference payloads
+(existing merge snapshots use exact normal form `has_reference=false/reference=0`);
+the numeric test omitted grouping around a multiline top-level const initializer.
+Test-only repairs preserve actual endpoint/allele and grammar checks. Corrected
+Release focused2/2 passes in0.27s; original failures are not relabelled passing.
+Companion C verification also retains its corrected global-execution expectation
+in its own evidence. Neither app test failure demonstrates a production behavior
+defect. Final declared32-native+11-actual-CLI scope passes43/43 in EACH profile:
+
+| Profile | Final affected checks | Seconds |
+| --- | ---: | ---: |
+| Release | 43/43 | 13.95 |
+| Debug | 43/43 | 29.97 |
+| ASan | 43/43 | 59.70 |
+| UBSan | 43/43 | 38.42 |
+| TSan | 43/43 | 141.85 |
+
+The original failed41/43 run, repaired focused2/2 and final43/43 are distinct
+evidence, not a rewritten first run or a historical full-suite replay.
+
+The actual native changed-build command, j2 target `ogi_phylo`, takes
+10.962617572s with108,452KiB maximum-child RSS: four affected native TUs plus
+archive after header fanout/configure, NOT an isolated TU, cold build or aggregate
+compiler-memory measurement. Verification's12 evaluation rows are correctness
+observations, not isolated performance samples.
+
+After ALL competing jobs drain, the fresh SAME12-case Release confirmation in
+[`native-drained-confirmation.log`](../ogi-phylo-results/campaign27-larch59-verification.4whV4f/native-drained-confirmation.log)
+exits0 with exact science/work/geometry across chain/CDRA ×copied/shared ×2/8/32
+contexts. Local work stays3 real nodes/2 internal edges; contexts scale as follows
+in every storage/genome mode (M=A):
+
+| Contexts | Frozen real-node scans | Partition probes | Attachments | Output N/E/M |
+| ---: | ---: | ---: | ---: | --- |
+| 2 | 6 | 6 | 2 | 8/12/12 |
+| 8 | 12 | 18 | 8 | 14/36/42 |
+| 32 | 36 | 66 | 32 | 38/132/162 |
+
+Per-attempt tracked copies are40B copied/0B shared; allocations are12/13 copied
+or9/10 shared (first count at2 contexts, second at8/32). Owner peak308,881–
+931,137B INCLUDES the seeded complete owner, not fragment-only incremental
+memory. Observed fragment attempts span25,213–122,012ns; the chain/copied8-context
+122,012ns observation remains, without removal or an allocator/statistical claim.
+The FULL harness takes0.186758043s/10,176KiB max-child RSS, including matrix,
+failure, ownership and bound-map tests, NOT just12 timed kernels. No paired
+speedup, rank, redraw, real10k/20B run or biological acceptance gate is claimed.
+
+The recommended next frontier is checked independently owned resident enrichment
+around this kernel, with genuine described command syntax/semantic grammar.
+Companion C can migrate existing `#if` Boolean precedence onto the stable shared
+engine. Concrete selection/planning follows final review and clean closure;
+no extra campaign is started or pre-counted.
 
 ## Fifty-eighth campaign: fused clade accumulation
 
@@ -170,13 +276,13 @@ independent branching scientific proof. Independent original-packet audit passes
 all8 raw records,742 source-file identities (316 app/10 ckit/416 libogi), all248
 regenerated TSV cells,192 keyed trials/24 jobs,296 commands/1188 responses,
 112 external validators and exact owner/budget/drop/timer checks. Final-doc
-review and scoped clean-drained closure still precede ordinal1 counting.
+review and scoped clean-drained closure pass, counting ordinal1 ONCE.
 
-Recommended next after closure, NOT selected/planned/started: native proper-
+The then-recommended next frontier, selected in Campaign59 above, is native proper-
 subset context enrichment into ALL matching current accumulated-DAG clades,
 with local occurrence semantics rather than full reconstructed variants;
 parallel local preparation/serial reconciliation remains separate work.
-Pair shared binary-operator-precedence grammar migration without claiming full
+Pair it with shared binary-operator-precedence grammar migration without claiming full
 language coverage. Merging-first full non-ML/NN parity remains the application
 priority; novel optimization algorithms remain deferred until parity.
 
