@@ -56,11 +56,13 @@ void science(storage_backend pool,genome_mode mode,unsigned variant) {
     }
     CHECK(tie ? forms[0] && forms[1] && forms[2] : saw_worse && saw_y && saw_z);
     // All uniform tied choices are still supported by the old source view path.
-    memory_budget view_memory{16*mt::mib}; sampled_tree_view view{},unsupported{}; sampling_metrics vm{};
+    memory_budget view_memory{16*mt::mib}; sampled_tree_view view{},minimum_view{}; sampling_metrics vm{};
     REQUIRE(uniform.sample_view(1979,12,view,options(view_memory,pool,mode,&source),vm,err)); REQUIRE(uniform.verify_view(view,options(scratch,pool,mode,&source),err));
-    const auto view_current=view_memory.current(); CHECK(!sampler.sample_view(1979,12,unsupported,options(view_memory,pool,mode,&source),vm,err) && err.code==errc::unsupported && !unsupported.usable() && !vm.selected_nodes && view_memory.current()==view_current);
-    sampling_validation_metrics validation{}; CHECK(!sampler.verify_view(view,options(scratch,pool,mode,&source),err,&validation) && err.code==errc::unsupported && !validation.nodes);
-    graph blocked{}; CHECK(!sampler.materialize_view(view,blocked,options(survivor_memory,pool,mode,&source),vm,err) && err.code==errc::unsupported && !blocked.memory && !vm.selected_nodes);
+    const auto view_current=view_memory.current(); REQUIRE(sampler.sample_view(1979,12,minimum_view,options(view_memory,pool,mode,&source),vm,err)); CHECK(minimum_view.minimum_policy() && !view.minimum_policy() && view_memory.current()>view_current);
+    mt::tree minimum_expected{}; REQUIRE(mt::oracle(source,all,1979,12,minimum_expected)); CHECK(mt::observations(vm,minimum_expected)); REQUIRE(sampler.verify_view(minimum_view,options(scratch,pool,mode,&source),err));
+    sampling_validation_metrics validation{}; CHECK(!sampler.verify_view(view,options(scratch,pool,mode,&source),err,&validation) && !validation.nodes); CHECK(!uniform.verify_view(minimum_view,options(scratch,pool,mode,&source),err));
+    graph blocked{}; CHECK(!sampler.materialize_view(view,blocked,options(survivor_memory,pool,mode,&source),vm,err) && !blocked.memory && !vm.selected_nodes);
+    { memory_budget materialized_memory{32*mt::mib}; graph materialized{}; REQUIRE(sampler.materialize_view(minimum_view,materialized,options(materialized_memory,pool,mode,&source),vm,err) && sampler.verify(materialized,options(scratch,pool,mode,&source),err)); CHECK(mt::exact(source,materialized,minimum_expected)); }
     mt::tree expected{}; sampling_metrics kept{}; REQUIRE(mt::oracle(source,all,1979,mt::none,expected) && sampler.sample(1979,mt::none,survivor,options(survivor_memory,pool,mode,&source),kept,err));
     CHECK(mt::exact(source,survivor,expected) && frozen.unchanged(source));
   }
@@ -103,6 +105,7 @@ void rejected_batches(storage_backend pool,genome_mode mode,unsigned variant) {
   if (variant==2 || variant==3) { job.mode=variant==2 ? sampling_output_mode::source_view : sampling_output_mode::view_materialized; job.view=&view; if (variant==2) job.output=nullptr; }
   sampling_batch_options b{.memory=&controller,.workers=1,.aggregate_owned_bytes=uint64_t{1}<<30}; sampling_executor_plan geometry{}; REQUIRE(sampling_executor::requirements(1,b,geometry,err));
   if (variant==4) b.aggregate_owned_bytes=source_memory.current()+controller.current()+output_memory.limit()+geometry.owned_bytes-1;
+  if (variant==2 || variant==3) { sampling_batch_metrics supported{}; REQUIRE(sample_batch(sampler,1979,&job,1,b,supported,err)); mt::worlds all{}; mt::tree expected{}; REQUIRE(all.enumerate(source) && mt::oracle(source,all,1979,12,expected)); CHECK(job.status==sampling_job_status::succeeded && view.minimum_policy() && mt::observations(job.sampling,expected) && frozen.unchanged(source)); if (variant==3) CHECK(mt::exact(source,output,expected)); return; }
   uint8_t before[sizeof(job)]{}; memcpy(before,&job,sizeof(job)); const auto controller_before=controller.current(); sampling_batch_metrics report{};
   CHECK(!sample_batch(sampler,1979,&job,1,b,report,err) && !memcmp(before,&job,sizeof(job)) && !output.memory && !view.usable() && controller.current()==controller_before && frozen.unchanged(source));
 }
