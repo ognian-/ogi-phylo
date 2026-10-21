@@ -23,6 +23,196 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Current Campaign56 — checked clade-to-whole-DAG publication
+
+New run ordinal4 is PLANNED, not implemented or complete;3/5 remain complete
+under the SAME ACTIVE goal. Clean baselines: app `9480c00`, shared `49e3c4c`,
+C `c4f9afe`, unchanged libogi `f0d0d5d`. C55 established independent
+fragment-local fixed-UA SPR and real parallel fragment workloads. Complete the
+scientific composition with ONE bounded parent/fragment pair using the existing
+anchored merge kernel; do not start another optimizer, scheduler or provenance
+framework. Review and commit this plan with independently planned C24 before
+source/test changes. Root alone admits native jobs and the FIRST finite packet.
+
+- [ ] Add checked `workspace::merge_clade(const char* destination,
+      object_handle parent, uint64_t node, object_handle fragment,
+      object_handle& result, resident_clade_merge_report&, error&) noexcept`.
+      Parent must be an independently owned ordinary reference-UA sampled_tree
+      or fitch_tree, with actual anchored-source eligibility checked natively.
+      Replacement must be anchored_fragment, including raw, Fitch-assigned and
+      SPR/re-SPR outputs, with an actual compatible synthetic UA. NODE is the
+      current PARENT's non-UA runtime node ID, not an archival ID, source rank
+      or fragment node. Singleton and full real-root anchors remain native
+      cases. No loaded/merged/DAG/fragment parent permission, batch or implicit
+      source selection is added. Input and output use existing GLOBAL graph
+      caps only: max_search_nodes/leaves bound ORIGINAL SPR input, not grown
+      fragment outputs or this non-search operation.
+- [ ] Stage exactly ONE fresh anchored_source using the checked parent
+      generation, ONE empty initialized merge_dag, its bind_source(atlas),
+      merger.prepare_anchor(NODE), add_anchored(anchor,replacement), ONE fresh
+      snapshot and full validate_semantics of the complete reference-UA output.
+      A merger-prepared handle is mandatory; atlas-only handles have no commit
+      authority. Native checks own exact original reference bytes, source-parent
+      sparse boundary across stores, single compact-tree attachment, finite
+      weights/no unary real internals, unchanged named leaf genomes and EXACT
+      anchored sample universe. Never call atlas.verify to bless an optimized
+      replacement: that API proves unchanged extraction only. No persistent
+      anchor/capability, historical-origin claim, copied authority or cache
+      escapes the call; compatibility is established against THIS parent/NODE.
+- [ ] Publish ONE independently owned merged_result containing the original
+      complete parent PLUS its complete substituted variant. This is NOT
+      destructive tree grafting, a fragment-only merge, or a promise of exactly
+      two encoded trees: canonical DAG sharing may encode recombinations.
+      Preserve native scientific projection, occurrence/minimum-weight/equal-
+      first-bit rules; do not promise archival labels/aliases/annotations or
+      multiplicity persistence in the snapshot. Native successful anchored
+      ingestion means added=true, NOT novelty, a new unique tree/node, accepted
+      SPR or score improvement. Successful bind/add records graphs_added=2,
+      add_calls/add_successes=1 and anchored_calls/anchored_successes=1 even
+      when canonically idempotent. C55 accepted0 does NOT establish idempotence:
+      Fitch may choose different equal-optimum internal genomes from raw parent.
+      Observe actual graph/native work without a novelty/improvement gate.
+- [ ] Reset the report on entry; by-value inputs support natural result-variable
+      reuse as an input. Normal report/result/name storage is separate; no
+      arbitrary overlapping-storage contract is added. Validate/copy destination
+      before transient work/publication; result remains unchanged on EVERY
+      failure. Resolve BOTH checked handles/kinds, finalized sources,
+      node range, free destination/name slot, global caps, worker1..64 and
+      positive controller/merge/output plans before allocation. Names remain
+      identifiers1..63; graph/run collisions, foreign/stale/ABA and quarantined
+      saturated slots reject; publication preserves the selected free slot's
+      current generation.
+      Admit checked COMPLETE list_objects reservations + controller_bytes +
+      merge_bytes + output_bytes, including every unrelated held graph/run and
+      future finish quota; exact UINT64_MAX remains valid, true overflow fails.
+      Do not use a saturation sentinel as arithmetic proof or charge main twice.
+- [ ] Controller owns the fresh full-source atlas; separate merger LIMIT owns
+      bound source maps/native state/replacement checks; output LIMIT owns the
+      independent snapshot/final validation. All three coexist and are reserved
+      in full. Main holds only tiny output descriptors; admitted success/failure
+      may increase its cumulative allocation/copy/peak history. Preserve actual
+      source/fragment payload, genome/private/run histories, load/inspection
+      counters and retained ready/active/exhausted/failed/finalized session
+      journals/views. Do not falsely freeze aggregate main-backed histories.
+      No retained atlas is borrowed. Source graph AND budget outlive atlas and
+      merger; merger dies before atlas/controller. Partial output graph dies
+      before its private budget; poisoned add failures are destroy-only. All
+      temporary owners are retired on every path, controller/merger current0;
+      failed output current0, successful output owns everything and survives
+      both source drops. Sources/results/runs are never implicitly retired.
+- [ ] Prestop rejects before any main/private allocation after cheap admission;
+      later checks are synchronous between atlas, initialization/binding,
+      preparation/addition, snapshot, validation and final publication, never
+      mid-kernel interruption. After every successful native phase and final
+      stop gate, publish owner/name/result once nonfallibly. Failure/cancel
+      publishes no owner/name and retains truthful native diagnostic prefixes,
+      budgets and peaks, not rollback of historical work. Native execution is
+      serial workers_used=1 even when configured workers_requested=4; parallel
+      sibling SPR/Fitch loads do not make this merge body parallel.
+- [ ] Keep report value-only and one-pair: resident_clade_merge_report has
+      copied parent/fragment handles; source_node/source_parent/source_edge,
+      preorder_begin/end, subtree_nodes/leaves, boundary_entries/reserved_bytes;
+      actual output_nodes/edges/mutations/alleles after a COMPLETE snapshot;
+      workers_requested/used; atlas_prepared/merger_initialized/source_bound/
+      anchor_prepared/added/snapshot_attempted/snapshot_complete/validated/
+      published/cancelled flags; existing anchored_source_metrics atlas,
+      merge_metrics merge and validation_metrics validation; attempted outer
+      atlas_prepare_ns/initialize_ns/bind_ns/anchor_prepare_ns/add_ns/
+      validation_ns/total_ns; existing resident_merge_budget controller/merger/
+      output observations AFTER cleanup/publication. Native snapshot_ns remains
+      nested in merge. No owner, anchor, graph/seed/map pointer, per-input array,
+      persistent ledger or invented changed/improved flag. Attempted timings
+      nest native timers; do not add overlapping phases into elapsed wall.
+- [ ] Add exact `merge_clade(DEST,PARENT,NODE,FRAGMENT)` grammar/help/dispatch.
+      Preserve existing IDs; append scientific kind23, candidate mask7340031
+      while private const kind21 stays excluded. Keep two16-word refiners,
+      current token/numeric limits and environment word14. Fixed normalized
+      name spans DEST/PARENT/FRAGMENT use words1..6, NODE's packed token range
+      then checked-u64 value word7; special argument mapping names0/1/3 and
+      number2 must not overwrite word5 with generic numeric_count. Existing
+      numeric constants/precedence and NeedInput apply; --check does no object,
+      boundary or filesystem validation. Resolve both names before effects,
+      call the API ONCE, then commit ONE command before printing/flushing ONE
+      copied `merge_clade DEST` summary. Summary includes checked input/output
+      identities, anchor/count/phase/native ingestion/validation/budget work;
+      freeze its compact field map with API/host authors before source handoff.
+      Output failure retains a committed owner/prefix; failed science commits0
+      and suppresses suffix. Consumed replay never looks up/re-adds/reprints
+      after source/destination ABA; fresh begin permits new explicit effects.
+      Ordinary merge/sample/save/run/clades/re-extraction bans for FRAGMENTS
+      remain; ONLY this checked bridge is added, not general permission laundering.
+- [ ] Isolate new glue in src/larch3_merge_clade.cpp plus public declaration/
+      copied record in larch3.hpp; grammar/dispatch/help, independent native and
+      actual tiny CLI tests, current finite host/checker and root CMake/docs are
+      separate ownership seams. Existing anchored/merge/Fitch/SPR kernels,
+      workspace.cpp operations, shared libogi/MIR and old acquisition tools
+      need no implementation change. Update current support text precisely;
+      preserve historical evidence and every unrelated negative assertion.
+- [ ] Independent tiny chain/CDRA/P1P4 proof uses C55's literal beneficial
+      fixed-UA fragment optimum2→1 plus a complete parent with unchanged outside
+      clade. Independently construct the full substituted TREE from bounded
+      parent/child/state/name arrays, then ordinary-merge original+variant as a
+      secondary control. Assert exact complete merged role/genome/leaf-set/
+      partition/canonical mutation/weight/occurrence results, not only a replay
+      of add_anchored. Preserve old native anchored controls; test raw/Fitch/SPR
+      and idempotent replacement, nonref boundary/cross-store equality, full
+      root/singleton native cases. Reject same-boundary WRONG sibling universe,
+      missing/extra/renamed/duplicate/changed-genome leaves, same-count wrong-
+      base boundary/reference and malformed attachments/weights as native
+      semantics require. Add foreign/stale/kind/name/slot/MAX/exact aggregate/
+      overflow, atlas/merger/output quota failures and poisoned-prefix cleanup;
+      all five held-run phases preserve borrowed views/science/private history.
+      Prestop proves no allocation; later gates are source-reviewed, no hooks.
+      After actual parent+fragment drops, validate and exercise whole-result
+      sampling/ordinary merge/save as bounded tiny composition, retaining
+      full scientific ownership controls. Actual CLI covers expression/const,
+      --check/NeedInput, successful prefix, failure/output/suppressed suffix,
+      sticky replay/source-name reuse and fresh begin. No large dense fallback.
+- [ ] FIRST finite FOUR actual CLI children chain/CDRA x P1/P4, same canonical
+      956827B real10k PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8.
+      Retain sampled parent1979/id12 through this NEW recipe: load/source;
+      sample_batch(parent,source,1979,12,1); extract_many roots12/13/15;
+      Fitch3; objects8/validate assigned3/objects8; drop source and raw frag3
+      ONLY; validate assigned3/objects4; spr(improved,2718,12,8,assigned0..2);
+      objects7/validate improved3/objects7; drop assigned3; validate improved3/
+      objects4; merge_clade(joined,parent_0,12,improved_0); objects5/validate
+      joined/objects5; drop parent and improved3; validate SAME joined/objects1;
+      drop joined/objects0/quit. Freeze35 accepted commands INCLUDING quit,
+      131 responses EACH (140/524 total), inventories8→8→4→7→7→4→5→5→1→0,
+      14 external validation jobs and24 valid SPR trials per child. Parent1:1
+      stays; SPR outputs0:2/2:2/3:2 and joined4:2 follow actual free-slot order,
+      not C55's identities. Only improved_0 is merged; siblings remain parallel
+      scientific load/lifetime context, not additional merge operations.
+      Use stream-bulk/journal, tile16/active1M/work1B/journal1M, original search
+      local4096N/2048L, main512/parser16/controller32/score32/working128/
+      merge256/output128MiB, aggregate2GiB,300s/256GiB. Retained parent plus
+      assigned3 admit SPR1824MiB; after assigned drops parent+improved3 retain
+      1024MiB and ONE merge admits1440MiB. Result validation admits1216 before
+      parent+improved drops,704 after. No extra preparation/export/redraw/retry/
+      warmup/history/20B; external campaign56-clade-merge-attempt1 TSV/manifest/
+      original compressed raw retain actual argv/stdin/stdout/stderr/wait4 and
+      source/build/input freeze BEFORE checks. Compare deterministic copied
+      native ingestion/snapshot/semantic work and source/survivor inventories
+      across four configurations; don't preassume novelty, tree_fast_path,
+      output N/E/M/A or dense-set costs. Large proof is copied consistency and
+      independent owner/drop survival, NOT full graph bytes/independent optimum
+      biology, within-merge parallelism or timing/allocator win. Report eager
+      source-wide atlas preparation (including leaf-name sorting), binding/maps
+      and outside traversal costs separately from local
+      replacement work and nested snapshot/validation; no fragment-total claim.
+- [ ] Root admits proportionate Release ALL native tests and ALL actual CLI
+      tests plus ONLY the current new host checker (C55 scope87 + new checks;
+      enumerate final selectors before runs). Focus Debug/ASan/UBSan/TSan on
+      ALL larch3 native/actual CLI/current host checks; no unchanged expensive
+      historical Python campaign/fixed-root/sampling-view replay, no new failure
+      excluded. Observe meaningful NEW merge TU+archive and changed command
+      TU+archive/emitted links separately under drained warm j1/config-excluded
+      conditions; unchanged workspace/kernel/help-only costs are not new probes.
+      Exact source restoration/relevant relink, FIRST original-packet audit,
+      independent source/test/profile/cost/raw/summary/docs reviews and clean
+      drained scoped handoff precede counting ordinal4 ONCE. Until then3/5
+      remain complete; choose final ordinal5 from actual findings, not now.
+
 ## Completed Campaign55 — fragment-local fixed-UA SPR
 
 New run ordinal3 is COMPLETE;3/5 complete under the SAME ACTIVE goal. Clean baselines:
