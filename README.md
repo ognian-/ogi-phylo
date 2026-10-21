@@ -273,6 +273,21 @@ authorized. See
 [shared-owner transactions](#shared-owner-clade-merge-transactions) and
 [current evidence](RESULTS.md#fifty-seventh-campaign-bounded-shared-owner-clade-merge-transaction).
 
+Campaign58 adds checked `merge_clades_into`: one or two frozen-parent variants
+plus an explicit accumulated BASE DAG, with ONE snapshot instead of the
+two-command control's intermediate graph and second snapshot. All merge work
+remains serial, including requestedP4. The declared35-check affected profiles
+pass; a retained first acquisition exposed an old atlas timing-boundary defect,
+repaired without changing the exact checker, then six relevant checks pass in
+all five profiles. Fresh SAME-recipe8/8 evaluation passes, observing merge
+pipeline186.90–198.09ms control versus111.50–118.64ms fused and tracked copies
+2,770,596→1,503,966B. These are single fresh pairs, not statistics or an
+allocator/biology claim. Independent original-packet/technical/final-doc reviews
+and clean-drained closure pass. The NEW five-campaign
+umbrella is1/5 complete; the same goal continues with the next campaign.
+See [fused accumulation](#fused-clade-accumulation) and
+[current results](RESULTS.md#fifty-eighth-campaign-fused-clade-accumulation).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -306,6 +321,7 @@ spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
+merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]);
 validate(NAME0[, NAME1[, NAME2[, NAME3]]]);
 extract(DEST, TREE, NODE);
 extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]]);
@@ -785,7 +801,7 @@ resident operations remain restricted:
 | `stats`, `objects`, `validate` | Observe/check the actual frozen boundary. |
 | `fitch` (C53) | Reassign ancestors with fixed UA; EVERY fragment-derived output remains a fragment. |
 | `spr` (C55) | Search locally with the actual fixed UA; EVERY fragment-derived output remains a fragment. |
-| `merge_clade` / `merge_clades` (C56/57) | Check against an explicit eligible parent/current clade(s) and publish one separate complete DAG. |
+| `merge_clade` / `merge_clades` / `merge_clades_into` (C56–58) | Check against an explicit eligible parent/current clade(s), optionally add a compatible complete BASE, and publish one separate complete DAG. |
 | `drop`, native `workspace::clear()`/destruction | Release the independent owner. |
 | `save`, both samplers, merge, `begin`, `clades`, single/batch re-extraction | Reject before effects. |
 
@@ -1746,6 +1762,70 @@ working trees/RNG. This remains an optimizer candidate; the merging-first
 non-ML parity roadmap above now governs next-work selection. Cadence is
 scientific recipe, not just performance; native failure is terminal with no
 rollback promise. Named optimized seeds stay deferred.
+
+### Fused clade accumulation
+
+```text
+merge_clades_into(joined, accumulated, parent, 12, improved_0, 13, improved_1);
+```
+
+`merge_clades_into(DEST,BASE,PARENT,NODE0,FRAGMENT0[,NODE1,FRAGMENT1]);`
+accepts exactly one or two ordered pairs. DEST is a free identifier of at most
+63 bytes. PARENT must be an eligible ordinary reference-UA sampled/Fitch tree;
+NODEs are its current non-UA runtime IDs. Replacements retain explicit
+`anchored_fragment` kind and must satisfy the native exact reference, attachment
+boundary and named-leaf-universe/genome checks. BASE is a finalized ordinary
+complete graph (loaded, sampled, Fitch or merged), never a fragment, and can
+equal PARENT. No assumption that PARENT was sampled from or represented by BASE
+is made; BASE's actual compatibility is checked by ordinary native ingestion.
+
+The ordered scientific ingestions are PARENT, PARENT[NODE0:=FRAGMENT0], optional
+PARENT[NODE1:=FRAGMENT1], then BASE. Each variant uses the SAME frozen parent,
+not an earlier substituted variant. One fresh atlas/bound merger prepares ALL
+anchors before adding any replacement, performs the anchored additions and late BASE
+addition, then snapshots, fully validates and publishes ONE owned merged_result.
+Canonical sharing can encode recombinations; there is no exact unique-tree,
+novelty or improvement promise. First-equal/minimum-weight behavior follows
+this order. Occurrences count these complete input ingestions: they are NOT
+required to equal `merge_clades(tmp,parent,...); merge(joined,tmp,base)`, whose
+snapshot discards prior occurrence ancestry before reingestion.
+
+The checked C++ `workspace::merge_clades_into` reuses
+`resident_clade_merge_request` and returns `resident_clade_merge_into_report`:
+one copied `clades` common report and one copied `base` ingestion report, not a
+second merger/output report. Anchored successes and BASE's attempted/added/error
+are distinct. CLI success emits one common summary and COUNT request rows after
+committing ONE command. Constants/checked numeric expressions, NeedInput,
+check-only parsing and sticky success/failure/output-error replay are unchanged.
+
+Admission includes ALL retained workspace reservations plus ONE controller,
+merger and output LIMIT each; count does not multiply quotas. Global graph caps
+apply. Actual accumulated state can still exhaust those limits. All additions,
+snapshot and validation are SERIAL1 even at requestedP4; each anchored addition
+still scans the whole original parent outside the clade. A bad late BASE or
+other failure destroys the whole temporary transaction, preserves diagnostic
+prefixes and leaves caller result/names/owners unchanged. Temporary current
+returns0; successful independently owned output survives EVERY input drop.
+Source/private/run histories and borrowed views remain frozen except legitimate
+MAIN descriptor history. Stop gates are synchronous boundaries, not mid-kernel
+interruption, rollback or a persistent merge owner.
+
+This does NOT implement generic subset-fragment attachment to all matching
+contexts in an accumulated DAG, nor full non-ML merging parity. Those are
+remaining native scientific work, not permissions that this bridge can relax.
+See [Campaign58 results](RESULTS.md#fifty-eighth-campaign-fused-clade-accumulation)
+for the genuine branching tiny oracle, failure controls and paired measurements.
+
+The same campaign migrates `const` declarations into separately authored ckit
+syntax alternatives and semantic prerequisite/type/output clauses. Quoted
+paths, sole-name aliases and numeric initializers are selected by executable
+grammar descriptions, retaining versioned live fact dependencies. Native leaf
+handlers still perform checked arithmetic, name/path lookup and value building;
+numeric precedence and ordinary command syntax remain handwritten bootstrap
+code. The two16-word refinement facts and existing declaration/expression caps
+are unchanged. This is a first real grammar-authoring slice, not full command-
+grammar/C coverage or a completed tric port; companion C26 independently
+exercises actual cast/value ambiguity through the same shared authoring seam.
 
 ### Explicit owned named-graph merge
 

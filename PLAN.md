@@ -49,7 +49,9 @@ while preserving their historical results and architectural contracts.
 
 User authorization2026-10-21 starts exactly FIVE NEW coordinated campaigns after
 the completed C25/larch57 run: larch58–62 / shared-C26–30, under ONE goal.
-Current progress0/5; Campaign58 below is PLANNED, not implemented or measured.
+Current progress1/5; Campaign58 is COMPLETE. Independent original-packet,
+technical and final-documentation reviews pass; scoped commits and coordinated
+clean-drained closure count ordinal1 ONCE. The SAME goal continues to ordinal2.
 The [shared plan](../ckit/PLAN.md) owns counting and continuation. Select each
 later scope from the preceding actual findings; do not preselect four additional
 features or count planning as completion. Review/commit concrete consumer plans
@@ -70,7 +72,44 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign58 — planned fused accumulation of checked clade variants
+## Completed Campaign58 — fused accumulation of checked clade variants
+
+Implementation/evaluation and independent final reviews pass; ordinal1 is complete,
+1/5 under the SAME umbrella. Reviewed plan `a4a10a4` preceded bridge
+`bc2e897`, grammar `07b20df`, tests `a51323d` and host `b55c815`.
+The checked count1..2 transaction ingests PARENT, each independent complete
+substituted variant, then BASE into ONE merger/snapshot/result, all SERIAL1.
+It avoids the two-command control's intermediate graph but deliberately retains
+complete-ingestion occurrence history, NOT the control's snapshot-reingestion
+multiplicity. Tiny independent role/arc/genome/mutation/minimum-weight union
+controls and occurrence MULTISETS/totals pass; the latter are not per-role-ID
+occurrence proof. Bound-map growth, failure prefixes, resource/lifetime/replay
+and27 actual tiny CLI children are checked.
+
+Declared affected PRE-repair Release/Debug/ASan/UBSan/TSan each pass35/35 in
+15.52/30.71/50.38/36.40/111.66s. Reviewed repair plan `e0cfa40` and native
+timing/regression `4a445ed` preserve the failed first epoch and exact checker;
+POST-repair relevant6/6 pass all five profiles in5.15/6.42/8.20/7.15/14.17s.
+These scopes are distinct, not35 post-repair checks or a replay of historical
+full suites. Drained warm j1 bridge TU+archive is1.975273591s/86,436KiB;
+command TU+archive+CLI link3.516082842s/93,396KiB, with exact restoration
+between probes. These costs exclude the later unchanged-interface timing repair.
+
+Fresh SAME-recipe attempt2 completes8/8 children: control39 commands/158
+responses versus fused35/139 EACH (296/1188 total). SERIAL merge pipeline is
+186.896–198.090ms control versus111.502–118.637ms fused; tracked copies
+2,770,596→1,503,966B and ONE complete intermediate disappear. The output's
+observed13299N/13298E/17054M=A and post-input-drop validation agree; no accepted
+SPR move or biological improvement is claimed. One fresh pair/configuration is
+not statistics, an allocator ranking or full-byte equality proof.
+Independent original-packet audit passes8 raw records/742 source identities,
+all248 regenerated TSV cells,192 keyed SPR trials/24 jobs,296 commands/1188
+responses/112 external validation jobs and exact owner/drop/budget/timer checks.
+See [current evidence](RESULTS.md#fifty-eighth-campaign-fused-clade-accumulation).
+Const syntax alternatives and semantic prerequisite/type/output clauses now
+execute through shared ckit grammar descriptions; arithmetic and general command
+syntax remain native bootstrap leaves. C26 independently migrates actual C
+cast/value choice; neither consumer is a complete grammar port.
 
 ### First acquisition finding — native timing-boundary repair
 
@@ -85,11 +124,11 @@ timer and scratch cleanup finish. This is a native telemetry boundary defect,
 not a failed science operation or evidence of allocator corruption; the failed
 epoch is not relabelled passing by diagnostic offline checks.
 
-Before a fresh epoch, close the planning/scratch lifetime before stamping the
-successful native total. Preserve graph operations, allocation/failure behavior,
-interfaces and historical checker/evidence; do NOT add timing slack or weaken
-the exact nesting assertion. Independently add overflow-safe phase-nesting
-regressions to existing `test_anchored` for chain/CDRA. The earlier five35/35 app
+The reviewed repair closes the planning/scratch lifetime before stamping the
+successful native total, preserving graph operations, allocation/failure behavior,
+interfaces and historical checker/evidence; no timing slack or weaker assertion
+was introduced. Independent overflow-safe phase-nesting regressions in existing
+`test_anchored` exercise128 warm chain/CDRA atlas preparations. The earlier five35/35 app
 profiles remain evidence for their PRE-repair source. After this metrics-only
 change, refresh exactly six relevant checks per profile: `test_anchored`,
 `test_larch3_extract_many`, `test_larch3_merge_clades`,
@@ -98,7 +137,7 @@ Shared/C sources are unchanged; do not repeat their historical profiles/costs.
 Review/commit this addendum BEFORE native edits, independently review the repair,
 then admit a fresh SAME eight-child recipe as attempt2, preserving attempt1.
 No new discovery, workload redraw, extra preparation or scientific acceptance
-gate is introduced. Current umbrella remains0/5 until genuine final closure.
+gate was introduced. The repair and fresh epoch pass final review.
 
 ### Original reviewed implementation scope
 
@@ -109,7 +148,7 @@ retain an existing accumulated DAG. Fuse that concrete composition with one
 temporary merger and ONE snapshot/validation/publication, without a generic
 transaction framework, persistent merge owner or native-kernel redesign.
 
-- [ ] Add checked `workspace::merge_clades_into(const char* destination,
+- [x] Add checked `workspace::merge_clades_into(const char* destination,
       object_handle base, object_handle parent,
       const resident_clade_merge_request*, size_t count, object_handle& result,
       resident_clade_merge_into_report&, error&) noexcept`, count1..2. Preserve
@@ -118,7 +157,7 @@ transaction framework, persistent merge owner or native-kernel redesign.
       plus `resident_merge_input_report base`; only first count<=2 request rows
       are meaningful. Common added counts anchored successes; base.added is a
       separate ordinary-ingestion result, and published remains output0/1.
-- [ ] Exact ordered inputs are PARENT, PARENT[NODE0:=FRAGMENT0], optional
+- [x] Exact ordered inputs are PARENT, PARENT[NODE0:=FRAGMENT0], optional
       PARENT[NODE1:=FRAGMENT1], then BASE. Each variant uses the SAME frozen
       original parent, not a cumulative graft. BASE can be any ordinary loaded,
       sampled, merged or Fitch owner, including the same handle as PARENT;
@@ -126,7 +165,7 @@ transaction framework, persistent merge owner or native-kernel redesign.
       claim that PARENT originated in or is represented by BASE. Preserve
       native minimum weights/first-equal float bits and canonical scientific
       projection, which can encode recombinations, not exact tree counts.
-- [ ] Copy valid bounded request values and destination before resetting report;
+- [x] Copy valid bounded request values and destination before resetting report;
       reject bad count/null span, all foreign/stale handles/kinds/IDs, names/
       slots, unfinished graphs, nonreference UA and GLOBAL bounds before any
       allocation. Keep C57's checked COMPLETE workspace reservations, including
@@ -135,7 +174,7 @@ transaction framework, persistent merge owner or native-kernel redesign.
       accumulated private state can still exhaust its admitted quota. Normal
       distinct report/result storage, by-value source handles and natural
       result-variable reuse; no arbitrary-overlap framework.
-- [ ] Prepare one parent atlas, bind one empty native merger, prepare ALL anchors,
+- [x] Prepare one parent atlas, bind one empty native merger, prepare ALL anchors,
       add replacements in order, then call ordinary add(BASE), snapshot once,
       fully validate once and final-stop-check before one nonfallible publication.
       Exact reference/sample-universe/leaf-genome compatibility of BASE is the
@@ -145,7 +184,7 @@ transaction framework, persistent merge owner or native-kernel redesign.
       Independently test that stable bound-source maps/references survive
       ordinary/anchored interleaving and canonical-map growth; no native change
       unless a demonstrated correctness need is reviewed.
-- [ ] Success for K requests reports graphs_added=2+K, ordinary calls/successes2,
+- [x] Success for K requests reports graphs_added=2+K, ordinary calls/successes2,
       anchored calls/successesK and snapshot_calls1; source-node/edge totals count
       PARENT plus EACH complete variant plus BASE. Occurrences follow those
       ordered complete-input ingestions, NOT materialized/remerged snapshot
@@ -153,14 +192,14 @@ transaction framework, persistent merge owner or native-kernel redesign.
       ...); merge(joined,tmp,base)` checks canonical structure/weights, not
       occurrence equality. Every anchored add STILL scans ALL original N/E;
       workers_used stays1 even atP4, with no within-merge parallel claim.
-- [ ] Preserve destroy-only poisoned-owner semantics, source/private/run histories,
+- [x] Preserve destroy-only poisoned-owner semantics, source/private/run histories,
       cancellation boundaries and slot ABA rules. Merger dies before borrowed
       atlas; partial graph dies before its budget. Temporary controller/merger
       final current0; output current0 on failure, independent retained output on
       success. Prestop proves zero allocation; synchronous later gates are not
       forced mid-kernel interruption. Output survives dropping BASE, parent and
       every replacement; failed attempts preserve result/name/owners.
-- [ ] Add exact command `merge_clades_into(DEST,BASE,PARENT,NODE0,FRAGMENT0
+- [x] Add exact command `merge_clades_into(DEST,BASE,PARENT,NODE0,FRAGMENT0
       [,NODE1,FRAGMENT1])`, exactly5/7 args. Four/five names occupy words1..10,
       packed numeric ranges then checked u64 NODEs11/12, environment14 and
       normalized name count15; request count=names-3. Names first three direct,
@@ -170,7 +209,7 @@ transaction framework, persistent merge owner or native-kernel redesign.
       command before ONE common response plus K request rows. Keep NeedInput,
       pure --check, output-error/sticky replay, suppressed suffix and fresh-begin
       semantics. Existing kinds and old response schemas remain unchanged.
-- [ ] In parallel, establish the shared executable grammar authoring seam on
+- [x] In parallel, establish the shared executable grammar authoring seam on
       larch3 const declarations: separately authored syntax sequence/alternatives
       (`const`, identifier, `=`, initializer) and semantic prerequisite/output/
       type clauses bound to small native leaf handlers. Quoted path versus
@@ -183,7 +222,7 @@ transaction framework, persistent merge owner or native-kernel redesign.
       it for the handler/type contract, then clear it in the unchanged semantic
       command representation. No third fact/rule, binding table or numeric-
       precedence port; shared/C26 plan owns the concrete interface.
-- [ ] Independent tiny tests use fresh bounded concrete state/ancestry/leaf arrays
+- [x] Independent tiny tests use fresh bounded concrete state/ancestry/leaf arrays
       to reconstruct EACH whole variant and a genuine branching BASE; compare
       canonical union and actual occurrence expectations, not solely ordinary
       merge as oracle. Cover one/two pairs, repeated/nested/disjoint anchors,
@@ -193,7 +232,7 @@ transaction framework, persistent merge owner or native-kernel redesign.
       merger exhaustion, quotas/overflow, held-run phases, drop survival and ABA.
       Actual CLI and grammar tests cover descriptor execution, constants, pending
       edits, syntax/count/numeric errors, --check, replay and output failure.
-- [ ] Freeze FIRST finite paired8-child real10k recipe BEFORE acquisition:
+- [x] Freeze FIRST finite paired8-child real10k recipe BEFORE acquisition:
       existing two-command control versus fused call, chain/CDRA x P1/P4, same
       canonical input/SHA, sample seed1979/id12, extracted12/13/15 and current
       Fitch/SPR3 seed2718/IDs12..14/eight valid trials. Retain loaded source as
@@ -209,14 +248,16 @@ transaction framework, persistent merge owner or native-kernel redesign.
       copied science and honest per-arm work/ownership; no large full-byte/
       independent-biology proof or identical occurrence counters across arms.
       No retry/overwrite/warmup/preparation/history/20B or timing-win gate.
-- [ ] Root freezes proportionate affected native/actual-CLI/current-host Release
+- [x] Root freezes proportionate affected native/actual-CLI/current-host Release
       and focused Debug/ASan/UBSan/TSan scopes before results; no same-build
       build/test overlap. Drain before changed-TU build-cost probes and finite
       acquisition, restore exact bytes/relink between probes. Delegate disjoint
       bridge/header, grammar/handler descriptions, native/CLI tests and evaluator
-      owners plus non-author plan/source/science/profile/original-packet/docs
-      review. Count ordinal1 ONCE only after promised work/evidence, honest living
-      documents, scoped commits and clean/drained closure; continue ordinal2
+      owners plus non-author plan/source/science/profile review.
+- [x] Independent original-packet audit passes the fresh epoch and retains the
+      failed first epoch unchanged.
+- [x] Final-documentation review, honest living documents, scoped commits and
+      clean/drained closure pass. Count ordinal1 ONCE,1/5, and continue ordinal2
       under the SAME goal without routine approval.
 
 This is useful accumulated-DAG composition, NOT full merging parity. Larch2's
@@ -224,6 +265,14 @@ generic subset-fragment orphan/context matching and parallel per-input local
 preparation/serial reconciliation remain distinct gaps. Do not claim this
 tree-bound bridge attaches replacements to every matching accumulated-DAG
 context or silently change fragment permissions to pretend that gap is closed.
+
+Recommended next ONLY after closure: genuine native proper-subset context
+enrichment, matching ALL current eligible accumulated-DAG clades and adding
+local occurrences rather than reconstructed full variants. Bound compatible
+reference/leaf identities and attachment semantics explicitly; do not infer
+this behavior from the current tree-bound bridge. In parallel, migrate shared
+binary-operator precedence to authored syntax/semantic grammars. This is a
+recommendation, not an already selected, planned or started ordinal2.
 
 ## Completed Campaign57 — bounded shared-owner clade merge transaction
 

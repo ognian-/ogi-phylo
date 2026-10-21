@@ -5,8 +5,180 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [bounded shared-owner clade merge transaction](#fifty-seventh-campaign-bounded-shared-owner-clade-merge-transaction).
-Latest completed: [bounded shared-owner clade merge transaction](#fifty-seventh-campaign-bounded-shared-owner-clade-merge-transaction).
+Latest completed implementation: [fused clade accumulation](#fifty-eighth-campaign-fused-clade-accumulation), ordinal1/5 under the active continuation.
+
+## Fifty-eighth campaign: fused clade accumulation
+
+COMPLETE after independent final-documentation review and coordinated
+clean-drained closure. The NEW five-campaign umbrella is1/5 complete;
+independent original-packet/technical review passes. Reviewed plan `a4a10a4` preceded bridge `bc2e897`, grammar
+`07b20df`, tests `a51323d` and host evaluator `b55c815`; later reviewed timing
+repair plan `e0cfa40` preceded native repair/regression `4a445ed`. Prior C25/
+larch57's completed5/5 goal remains historical, not recounted in this run.
+
+### Implemented scientific and grammar behavior
+
+New checked `workspace::merge_clades_into` and resident command accept1..2
+NODE/FRAGMENT pairs plus an explicit ordinary BASE graph. ONE fresh atlas/bound
+merger ingests PARENT, each independent complete PARENT[NODE_i:=FRAGMENT_i]
+variant, then BASE, followed by ONE snapshot/full validation/publication.
+All variants use the ORIGINAL parent, not cumulative grafting. Existing single/
+batch APIs, schemas and permissions remain unchanged. BASE may alias PARENT;
+there is no claim PARENT belongs to BASE. Native exact reference/boundary/named-
+leaf/genome checks remain the authority. Each anchored add STILL scans original
+N/E; native workers_used1 at requestedP4 is serial execution, not parallel merge.
+The result can encode recombinations and is not an exact tree-count promise.
+
+Success with K replacements reports graphs_added=2+K, ordinary add_calls/
+successes2, anchored_calls/successesK and snapshot_calls1. Complete-ingestion
+occurrences deliberately differ from the two-command control's snapshot-
+reingestion history; canonical graph/weight agreement does NOT imply equal
+archival multiplicities. ONE controller/merger/output LIMIT coexists with all
+retained workspace quotas, not one output per replacement or an intermediate
+output. Every failure is destroy-only with copied successful/failed prefixes;
+no partial graph/name/result escapes. Temporaries return current0 and published
+output survives all inputs dropping. Source/private/run records and views are
+frozen except legitimate shared-MAIN wrapper allocation history. Prestop is
+tested; later cancellation gates are synchronous, not forced mid-kernel stops.
+
+Tiny independent tests construct a genuine branching BASE and each whole
+variant from concrete bounded ancestry/state/leaf arrays. They check exact
+role/arc/genome/mutation/minimum-weight union, first-equal signed-zero behavior,
+and occurrence MULTISETS/totals; the latter do not prove per-role-ID occurrence
+identity. Ordinary merge is a secondary control, not the sole scientific oracle.
+Controls cover one/two pairs, repeats/nested/disjoint, beneficial fixed-UA SPR,
+bound maps across ordinary-add growth, BASE/PARENT alias, late incompatible BASE,
+fragment failures, cheap foreign/stale rejection, real merger/output exhaustion,
+exactMAX/overflow/aggregate quotas, five held-run phases, owner/drop/ABA and
+sticky/output-error replay. The actual CLI check launches27 tiny children.
+
+Larch3 const declarations now execute separately authored syntax alternatives
+and semantic prerequisite/type/output clauses through the shared ckit grammar
+engine. Quoted paths, sole-name aliases and numeric initializer forms are real
+grammar descriptions, with small native arithmetic/name/path/value leaves.
+Numeric precedence and general command syntax remain native bootstrap code;
+two16-word facts, two refinement rules and existing caps remain. Companion C26
+independently migrates real cast/value choice. This is not full C/command grammar
+coverage, a full tric port or completion of the decoupled-grammar target.
+
+### Verification, retained failure and exact repair
+
+The declared affected scope passes35/35 in EACH profile below on PRE-repair
+sources. The later native timing-only repair refreshes exactly six relevant
+checks per profile: anchored, multi-extraction, batched clade merge, fused native,
+actual fused CLI and current host checker. These are distinct scopes, not35
+post-repair checks, full historical suites or excluded new failures. Original
+logs remain in the external
+[`campaign26-larch58-verification.QAOKvc`](../ogi-phylo-results/campaign26-larch58-verification.QAOKvc/)
+directory (`app-*.log` and `app-repair-*.log`).
+
+| Profile | PRE-repair affected result | POST-repair relevant result |
+| --- | ---: | ---: |
+| Release | 35/35, 15.52s | 6/6, 5.15s |
+| Debug | 35/35, 30.71s | 6/6, 6.42s |
+| ASan | 35/35, 50.38s | 6/6, 8.20s |
+| UBSan | 35/35, 36.40s | 6/6, 7.15s |
+| TSan | 35/35, 111.66s | 6/6, 14.17s |
+
+The FIRST epoch `campaign58-clades-into-attempt1.tsv*` stopped at child5
+(CDRA/P1/control) after four verified children. All five actual native children
+exited0; the fifth's exact checker rejected atlas validation12,952,067ns plus
+planning974,914ns exceeding native total13,926,003ns by978ns. The enclosing
+initialize13,958,759ns contains both. Original raw stdout/stderr/wait4, manifest
+and failure remain unmodified: diagnostic offline checks do not relabel this
+epoch passing. Source diagnosis found total stamped before planning-RAII and
+scratch cleanup finished, not failed science or allocator corruption.
+
+The reviewed repair closes those scopes BEFORE stamping successful native
+total; allocation/science/interfaces remain unchanged. Overflow-safe exact phase
+containment checks exercise128 warm chain/CDRA atlas preparations. The checker
+is UNCHANGED: no slack, relaxed nesting or workload redraw. A genuinely fresh
+SAME eight-child epoch is explicitly attempt2, not an overwrite or hidden retry.
+
+| Drained warm j1 app private rebuild | Wall seconds | Max-child RSS KiB | Actual scope |
+| --- | ---: | ---: | --- |
+| Fused bridge | 1.975273591 | 86,436 | ONE TU + archive |
+| Command frontend | 3.516082842 | 93,396 | ONE TU + archive + CLI link |
+
+The [external restoration record](../ogi-phylo-results/campaign26-larch58-verification.QAOKvc/restoration.md)
+retains all four shared/C/app probes, exact source hashes, restoration and
+rebuild BETWEEN probes, and downstream relinks before final checks. A missing
+`/usr/bin/time` caused the first host-cost command to exit127 with NO compiler;
+its log remains, and the actual replacement host runner records that attempt
+honestly. These are isolated warm configured-tree/max-child measurements, not
+cold full builds, aggregate compiler RSS or runtime memory. The four measured
+TUs remain byte-identical after the later anchored timing repair; these costs
+do NOT measure that repair TU. Independent technical evidence review passes.
+
+### Fresh paired accumulation evaluation
+
+The [actual eight-row TSV](../ogi-phylo-results/campaign58-clades-into-attempt2.tsv),
+[manifest](../ogi-phylo-results/campaign58-clades-into-attempt2.tsv.manifest.json)
+and [original compressed raw](../ogi-phylo-results/campaign58-clades-into-attempt2.tsv.runs.jsonl.gz)
+are complete at source `4a445ed`, with clean source/build/input identities frozen
+BEFORE acquisition. Input is SAME canonical real10k native PB956,827B,
+SHA256 `6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8`,
+13299N/13298E/9984L/17054M=A/reference29903B. Load once as MAIN-owned BASE;
+sample seed1979/id12, extract12/13/15, Fitch then SPR seed2718/IDs12..14/eight
+valid trials each. Both arms use improved0/1 at12/13; third trajectory supplies
+identical scientific load/lifetime context, not another merge request.
+
+Control runs `merge_clades(tmp,parent_0,12,improved_0,13,improved_1)` then
+`merge(joined,tmp,source)` and drops tmp. Fused runs
+`merge_clades_into(joined,source,parent_0,12,improved_0,13,improved_1)`.
+FOUR configurations ×TWO arms give8 successful actual CLI children. Each control
+passes39 commands/158 responses versus fused35/139,296/1188 total. Each includes
+14 external validation jobs and24 valid trials/27 queries with0 accepted/2 ties/
+22 worse. BASE, parent and all replacements drop before complete survivor
+validation; final object inventory0/main192 precedes checked destructor0.
+
+| Backing | Workers | Arm | SERIAL merge pipeline ms | Whole CLI seconds | Max-child RSS KiB | Snapshots |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Chain | 1 | Control | 191.505 | 0.472142317 | 55,392 | 2 |
+| Chain | 1 | Fused | 111.502 | 0.391313810 | 48,284 | 1 |
+| Chain | 4 | Control | 195.167 | 0.410841922 | 55,560 | 2 |
+| Chain | 4 | Fused | 118.637 | 0.331202672 | 48,416 | 1 |
+| CDRA | 1 | Control | 198.090 | 0.478171505 | 58,276 | 2 |
+| CDRA | 1 | Fused | 112.446 | 0.398419880 | 50,540 | 1 |
+| CDRA | 4 | Control | 186.896 | 0.400229259 | 58,576 | 2 |
+| CDRA | 4 | Fused | 117.781 | 0.334370952 | 50,732 | 1 |
+
+This observes the concrete work avoided: merge tracked copies2,770,596→
+1,503,966B; allocation sums1005→536 chain and1009→538 CDRA; ONE intermediate
+retained graph7,963,675B chain/11,540,016B CDRA disappears. Final output current
+is unchanged at those respective sizes. Per-owner merger peak MAX remains
+13,726,872B/17,450,680B and output peak MAX8,888,971B/12,465,312B; these MAXima
+are NOT summed/simultaneous memory or process RSS. Controller peak532,296B and
+temporary controller/merger current0 are observed. The fused1440MiB admission
+avoids control's subsequent1536MiB ordinary-merge admission, with one128MiB
+result LIMIT, not another MAIN-owned BASE quota. SPR still admits1824MiB;
+whole-survivor validation admits704MiB after inputs drop. LIMIT/current/history/
+VA/process RSS remain distinct.
+
+Actual outputs all have13299N/13298E/17054M=A and tree_fast_path1; equal counts
+are observed, not inferred from0 accepted moves or a novelty gate. Fused reports
+graphs_added4, ordinary calls/successes2, anchored calls/successes2 and ONE
+snapshot. Two whole-parent outside scans still examine26598N/26596E versus
+1689N/1689E local visits. Whole CLI also includes loading/sampling, extraction,
+Fitch, SPR/final assignment, external validations, drops, output and teardown;
+merge pipeline is nested, not the entire run. P4 accelerates independent jobs,
+not the serial merge kernel. One fresh pair/configuration, no exports or extra
+discovery/preparation/warmups/history/20B, limits large proof to copied scientific
+work/geometry/owner/survivor consistency, not full bytes/occurrences, independent
+biology, statistics or an allocator ranking. Tiny native controls own the
+independent branching scientific proof. Independent original-packet audit passes
+all8 raw records,742 source-file identities (316 app/10 ckit/416 libogi), all248
+regenerated TSV cells,192 keyed trials/24 jobs,296 commands/1188 responses,
+112 external validators and exact owner/budget/drop/timer checks. Final-doc
+review and scoped clean-drained closure still precede ordinal1 counting.
+
+Recommended next after closure, NOT selected/planned/started: native proper-
+subset context enrichment into ALL matching current accumulated-DAG clades,
+with local occurrence semantics rather than full reconstructed variants;
+parallel local preparation/serial reconciliation remains separate work.
+Pair shared binary-operator-precedence grammar migration without claiming full
+language coverage. Merging-first full non-ML/NN parity remains the application
+priority; novel optimization algorithms remain deferred until parity.
 
 ## Fifty-seventh campaign: bounded shared-owner clade merge transaction
 
