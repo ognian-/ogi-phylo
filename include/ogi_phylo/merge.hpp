@@ -208,6 +208,19 @@ struct retained_subdag_stage_report {
   errc problem{errc::none};
   uint64_t problem_offset{};
 };
+// Compact TREE staging only, not a selected-DONOR traversal. Source geometry
+// includes synthetic UA; local nodes/internal edges exclude it, while projection
+// includes its boundary edge. All work is actual current-call work. A completed
+// local stage is not an appended intent or overall success; failure can retain
+// either partial state or a complete intent in a poisoned destroy-only owner.
+struct retained_fragment_stage_report {
+  uint64_t source_nodes{}, source_edges{};
+  fragment_context_work work{};
+  bool attempted{}, local_staged{}, retained{};
+  uint64_t intent_index{merge_no_id}, intent_count{}, total_ns{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+};
 struct retained_subdag_reconcile_report {
   bool attempted{}, waiting{}, ready{};
   uint64_t intent_count{}, waiting_intents{}, first_waiting{merge_no_id}, prefix_nodes{};
@@ -340,6 +353,15 @@ class merge_dag {
   // Source-sized scratch retires before return; intent storage uses this budget.
   bool stage_subdag_contexts(const graph& donor, uint64_t source_edge,
                              retained_subdag_stage_report&, error&) noexcept;
+  // Stage a proper-subset compact TREE using its valid OWN fixed-UA boundary,
+  // empty or nonempty, with strict source semantics (unlike ordinary add's
+  // mutation-authoritative cache policy). The boundary reconstructs absolute
+  // genomes, never filters matching parent contexts. No attachment occurs yet;
+  // local history happens once and only owned root/weight IDs survive. Reuse
+  // the existing all-root reconciliation for mixed TREE/DAG intents. Helper
+  // scratch retires before append. Any failed usable call poisons; reports
+  // distinguish helper completion, intent retention and final statistics.
+  bool stage_fragment_contexts(const graph&, retained_fragment_stage_report&, error&) noexcept;
   // Preflight ALL roots before any attachment/cursor writes. Missing contexts
   // return true/WAITING with no graph-history change and a still-usable owner.
   // First successful match scans the whole prefix; later calls backfill only NEW

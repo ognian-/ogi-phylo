@@ -1736,6 +1736,21 @@ bool fragment_statistics(merge_impl& m, uint64_t leaf_sets_before, merge_metrics
   return true;
 }
 
+bool retain_staged_fragment(merge_impl& m, const staged_fragment& staged,
+                            uint64_t leaf_sets_before, merge_metrics& metrics,
+                            fragment_work_view work, bool& retained,
+                            uint64_t& intent_index, uint64_t& intent_count,
+                            error& err) noexcept {
+  {
+    add_timer setup{work.setup_ns};
+    if (!m.retained_roots.push({staged.canonical_root, staged.source_root, 0, staged.weight, false},
+                                intent_index, err)) return false;
+    // This prefix is retained even if final statistics subsequently fail.
+    retained = true; intent_count = m.retained_roots.size();
+  }
+  return fragment_statistics(m, leaf_sets_before, metrics, work, err);
+}
+
 struct final_fragment_account {
   fragment_context_batch_report& report;
   error& problem;
@@ -1746,13 +1761,15 @@ struct final_fragment_account {
   }
 };
 struct retained_stage_account {
-  retained_subdag_stage_report& report;
+  uint64_t& total_ns;
+  errc& code;
+  uint64_t& offset;
   error& problem;
   uint64_t start{clock_ns()};
   bool succeeded{};
   ~retained_stage_account() {
-    report.total_ns = clock_ns() - start;
-    if (!succeeded) { report.problem = problem.code; report.problem_offset = problem.offset; }
+    total_ns = clock_ns() - start;
+    if (!succeeded) { code = problem.code; offset = problem.offset; }
   }
 };
 struct retained_reconcile_account {
@@ -1983,12 +2000,39 @@ bool merge_dag::add_subdags_final_contexts(const subdag_context_request* request
   return true;
 }
 
+bool merge_dag::stage_fragment_contexts(const graph& fragment,
+                                       retained_fragment_stage_report& report, error& err) noexcept {
+  report = {};
+  report.source_nodes = fragment.nodes.size(); report.source_edges = fragment.edges.size();
+  retained_stage_account account{report.total_ns, report.problem, report.problem_offset, err};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false;
+  report.intent_count = m.retained_roots.size();
+  {
+    add_timer setup{report.work.setup_ns};
+    if (!metrics.graphs_added || m.universe == none)
+      return fail(err, errc::invalid_graph, 0, "retained fragment staging requires a seeded complete merge owner");
+  }
+  const auto leaf_sets_before = m.leaf_sets.size();
+  fragment_work_view work{report.work};
+  staged_fragment staged{};
+  report.attempted = true;
+  // The exact existing TREE path validates its own fixed UA, reconstructs
+  // absolute genomes, and retires ALL local scratch before an intent is appended.
+  report.local_staged = stage_fragment(m, fragment, staged, metrics, work, err);
+  if (!report.local_staged ||
+      !retain_staged_fragment(m, staged, leaf_sets_before, metrics, work, report.retained,
+                              report.intent_index, report.intent_count, err)) return false;
+  m.okay = true; account.succeeded = true;
+  return true;
+}
+
 bool merge_dag::stage_subdag_contexts(const graph& donor, uint64_t source_edge,
                                       retained_subdag_stage_report& report, error& err) noexcept {
   report = {};
   report.selection.source_edge = source_edge;
   report.selection.source_nodes = donor.nodes.size(); report.selection.source_edges = donor.edges.size();
-  retained_stage_account account{report, err};
+  retained_stage_account account{report.total_ns, report.problem, report.problem_offset, err};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
   auto& m = *impl_; m.okay = false;
   report.intent_count = m.retained_roots.size();
@@ -2009,13 +2053,8 @@ bool merge_dag::stage_subdag_contexts(const graph& donor, uint64_t source_edge,
   staged_fragment staged{};
   report.local_staged = stage_selected_subdag(m, donor, source_edge, report.selection, staged, metrics, work, err);
   if (!report.local_staged) return false;
-  {
-    add_timer setup{report.work.setup_ns};
-    if (!m.retained_roots.push({staged.canonical_root, staged.source_root, 0, staged.weight, false},
-                                report.intent_index, err)) return false;
-    report.retained = true; report.intent_count = m.retained_roots.size();
-  }
-  if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
+  if (!retain_staged_fragment(m, staged, leaf_sets_before, metrics, work, report.retained,
+                              report.intent_index, report.intent_count, err)) return false;
   m.okay = true; account.succeeded = true;
   return true;
 }
