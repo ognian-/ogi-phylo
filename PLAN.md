@@ -40,21 +40,23 @@ timing win, biological improvement or production qualification is introduced.
 
 **Novel optimization algorithms remain deferred until non-ML parity is reached,
 not cancelled.** Then proceed with the separately developed algorithms through
-concrete adapters. The prior five-campaign goal is complete; this roadmap is
-future direction, not a new goal, selected campaign or implementation claim.
-It supersedes earlier future-priority recommendations below while preserving
-their historical results and architectural contracts.
+concrete adapters. The prior five-campaign goal is complete. The new authorization
+below selects the first merging-first continuation; this roadmap alone is not
+an implementation claim. It supersedes earlier future-priority recommendations
+while preserving their historical results and architectural contracts.
 
 ## Autonomous continuation
 
-Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
-authorized under ONE umbrella, now5/5 complete. The
-[shared progress table](../ckit/PLAN.md#autonomous-five-campaign-run) owns counting
-and continuation. Select each later scope from the preceding actual findings;
-do not preselect four additional features or count planning as completion.
-Review/commit concrete consumer plans before source/test changes. Root owns
-native admission/max4 global compiler jobs, drained finite acquisitions and
-clean scoped handoffs. No sixth campaign is authorized by this new run.
+User authorization2026-10-21 starts exactly FIVE NEW coordinated campaigns after
+the completed C25/larch57 run: larch58–62 / shared-C26–30, under ONE goal.
+Current progress0/5; Campaign58 below is PLANNED, not implemented or measured.
+The [shared plan](../ckit/PLAN.md) owns counting and continuation. Select each
+later scope from the preceding actual findings; do not preselect four additional
+features or count planning as completion. Review/commit concrete consumer plans
+before source/test changes. Root owns native admission/max4 GLOBAL compiler
+jobs, drained finite acquisitions and clean scoped handoffs. Complete the SAME
+goal only at5/5; no sixth campaign is authorized. The completed larch53–57 /
+shared-C21–25 five-campaign ledger below remains historical and is not recounted.
 
 The previous ten coordinated campaigns, larch43–52 / shared-C11–20, are complete;
 their historical evidence/limits remain below. Campaign43's streamed
@@ -67,6 +69,131 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign58 — planned fused accumulation of checked clade variants
+
+New ordinal1/5 follows completed C25/larch57. Prioritize actual MERGING work,
+not the superseded retained-clade optimizer exposure. C57 publishes an original
+parent plus independent substitutions, then needs a second complete merge to
+retain an existing accumulated DAG. Fuse that concrete composition with one
+temporary merger and ONE snapshot/validation/publication, without a generic
+transaction framework, persistent merge owner or native-kernel redesign.
+
+- [ ] Add checked `workspace::merge_clades_into(const char* destination,
+      object_handle base, object_handle parent,
+      const resident_clade_merge_request*, size_t count, object_handle& result,
+      resident_clade_merge_into_report&, error&) noexcept`, count1..2. Preserve
+      both existing clade APIs/reports/response schemas unchanged. Reuse small
+      copied report composition: `resident_clade_merge_batch_report clades`
+      plus `resident_merge_input_report base`; only first count<=2 request rows
+      are meaningful. Common added counts anchored successes; base.added is a
+      separate ordinary-ingestion result, and published remains output0/1.
+- [ ] Exact ordered inputs are PARENT, PARENT[NODE0:=FRAGMENT0], optional
+      PARENT[NODE1:=FRAGMENT1], then BASE. Each variant uses the SAME frozen
+      original parent, not a cumulative graft. BASE can be any ordinary loaded,
+      sampled, merged or Fitch owner, including the same handle as PARENT;
+      fragments remain explicitly tagged anchored owners. No requirement or
+      claim that PARENT originated in or is represented by BASE. Preserve
+      native minimum weights/first-equal float bits and canonical scientific
+      projection, which can encode recombinations, not exact tree counts.
+- [ ] Copy valid bounded request values and destination before resetting report;
+      reject bad count/null span, all foreign/stale handles/kinds/IDs, names/
+      slots, unfinished graphs, nonreference UA and GLOBAL bounds before any
+      allocation. Keep C57's checked COMPLETE workspace reservations, including
+      held runs/future quotas: main once plus ONE controller, merger and output
+      LIMIT, exactMAX/overflow. No intermediate graph/output LIMIT; actual
+      accumulated private state can still exhaust its admitted quota. Normal
+      distinct report/result storage, by-value source handles and natural
+      result-variable reuse; no arbitrary-overlap framework.
+- [ ] Prepare one parent atlas, bind one empty native merger, prepare ALL anchors,
+      add replacements in order, then call ordinary add(BASE), snapshot once,
+      fully validate once and final-stop-check before one nonfallible publication.
+      Exact reference/sample-universe/leaf-genome compatibility of BASE is the
+      actual native add's authority, not a metadata shortcut; failure after
+      successful anchored work preserves that diagnostic prefix but publishes
+      NOTHING. Record base attempted/added/problem/offset/add_ns independently.
+      Independently test that stable bound-source maps/references survive
+      ordinary/anchored interleaving and canonical-map growth; no native change
+      unless a demonstrated correctness need is reviewed.
+- [ ] Success for K requests reports graphs_added=2+K, ordinary calls/successes2,
+      anchored calls/successesK and snapshot_calls1; source-node/edge totals count
+      PARENT plus EACH complete variant plus BASE. Occurrences follow those
+      ordered complete-input ingestions, NOT materialized/remerged snapshot
+      multiplicity. The existing two-command control `merge_clades(tmp,parent,
+      ...); merge(joined,tmp,base)` checks canonical structure/weights, not
+      occurrence equality. Every anchored add STILL scans ALL original N/E;
+      workers_used stays1 even atP4, with no within-merge parallel claim.
+- [ ] Preserve destroy-only poisoned-owner semantics, source/private/run histories,
+      cancellation boundaries and slot ABA rules. Merger dies before borrowed
+      atlas; partial graph dies before its budget. Temporary controller/merger
+      final current0; output current0 on failure, independent retained output on
+      success. Prestop proves zero allocation; synchronous later gates are not
+      forced mid-kernel interruption. Output survives dropping BASE, parent and
+      every replacement; failed attempts preserve result/name/owners.
+- [ ] Add exact command `merge_clades_into(DEST,BASE,PARENT,NODE0,FRAGMENT0
+      [,NODE1,FRAGMENT1])`, exactly5/7 args. Four/five names occupy words1..10,
+      packed numeric ranges then checked u64 NODEs11/12, environment14 and
+      normalized name count15; request count=names-3. Names first three direct,
+      fragment i from arg4+2i, node i from arg3+2i. Append kind25/bit24, retain
+      two16-word facts/refiners and numeric32-token/depth8 bounds; no capacity
+      growth. Resolve ALL names before one native call, commit ONE successful
+      command before ONE common response plus K request rows. Keep NeedInput,
+      pure --check, output-error/sticky replay, suppressed suffix and fresh-begin
+      semantics. Existing kinds and old response schemas remain unchanged.
+- [ ] In parallel, establish the shared executable grammar authoring seam on
+      larch3 const declarations: separately authored syntax sequence/alternatives
+      (`const`, identifier, `=`, initializer) and semantic prerequisite/output/
+      type clauses bound to small native leaf handlers. Quoted path versus
+      numeric/sole-name forms are grammar-described, not just renamed handwritten
+      branches. Honest native leaves retain checked expression evaluation and
+      earlier-only lookup, <=32 tokens/depth8, <=22 declarations, original-source
+      path owner and versioned fact reads. Preserve coarse-to-fine blocked/edit
+      reuse and consumer behavior. Existing unused const word13 carries the
+      path/sole-name/numeric syntax discriminator; semantic grammar clauses use
+      it for the handler/type contract, then clear it in the unchanged semantic
+      command representation. No third fact/rule, binding table or numeric-
+      precedence port; shared/C26 plan owns the concrete interface.
+- [ ] Independent tiny tests use fresh bounded concrete state/ancestry/leaf arrays
+      to reconstruct EACH whole variant and a genuine branching BASE; compare
+      canonical union and actual occurrence expectations, not solely ordinary
+      merge as oracle. Cover one/two pairs, repeated/nested/disjoint anchors,
+      actual beneficial fixed-UA move, first-equal signed-zero weights, bound
+      maps after ordinary-add growth, BASE/PARENT alias, late incompatible BASE,
+      bad first/second fragment, cheap foreign/stale rejection, real late output/
+      merger exhaustion, quotas/overflow, held-run phases, drop survival and ABA.
+      Actual CLI and grammar tests cover descriptor execution, constants, pending
+      edits, syntax/count/numeric errors, --check, replay and output failure.
+- [ ] Freeze FIRST finite paired8-child real10k recipe BEFORE acquisition:
+      existing two-command control versus fused call, chain/CDRA x P1/P4, same
+      canonical input/SHA, sample seed1979/id12, extracted12/13/15 and current
+      Fitch/SPR3 seed2718/IDs12..14/eight valid trials. Retain loaded source as
+      BASE until merge; use improved0/1 in both arms and keep third trajectory as
+      identical lifetime/work context, with no new discovery/redraw/export.
+      Main512/parser16/controller32/score32/working128/merge256/output128MiB,
+      aggregate2048MiB, existing tile/work/journal/search bounds,300s/256GiB.
+      Loaded BASE is MAIN-owned, not another private128MiB reservation. Control
+      alone materializes/drops tmp; final survivors validate after ALL input
+      drops. Evaluator freezes exact commands/response schemas/IDs/admissions
+      before root's first acquisition; original raw/stdout/stderr/wait4/source/
+      build/input identities persist externally before checking. Compare common
+      copied science and honest per-arm work/ownership; no large full-byte/
+      independent-biology proof or identical occurrence counters across arms.
+      No retry/overwrite/warmup/preparation/history/20B or timing-win gate.
+- [ ] Root freezes proportionate affected native/actual-CLI/current-host Release
+      and focused Debug/ASan/UBSan/TSan scopes before results; no same-build
+      build/test overlap. Drain before changed-TU build-cost probes and finite
+      acquisition, restore exact bytes/relink between probes. Delegate disjoint
+      bridge/header, grammar/handler descriptions, native/CLI tests and evaluator
+      owners plus non-author plan/source/science/profile/original-packet/docs
+      review. Count ordinal1 ONCE only after promised work/evidence, honest living
+      documents, scoped commits and clean/drained closure; continue ordinal2
+      under the SAME goal without routine approval.
+
+This is useful accumulated-DAG composition, NOT full merging parity. Larch2's
+generic subset-fragment orphan/context matching and parallel per-input local
+preparation/serial reconciliation remain distinct gaps. Do not claim this
+tree-bound bridge attaches replacements to every matching accumulated-DAG
+context or silently change fragment permissions to pretend that gap is closed.
 
 ## Completed Campaign57 — bounded shared-owner clade merge transaction
 
