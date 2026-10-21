@@ -364,7 +364,8 @@ singular pipeline261.726ms versus final batch92.751ms includes validation/
 snapshot3→1 and removed intermediates, not equal kernel work; selection itself
 is slightly slower and largest native owner peak is unchanged. ONE chain/P1
 pair is not statistics, allocator/DAG-scaling or parallelism proof. Status is
-VERIFIED, coordinated review/closure pending, ordinal2, still1/10 complete. See
+COMPLETE after reviewed scoped clean/drained closure, ordinal2 counted ONCE,
+now2/10 complete. See
 [multi-DONOR final contexts](#request-final-multi-donor-dag-contexts) and
 [current verification](RESULTS.md#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back).
 
