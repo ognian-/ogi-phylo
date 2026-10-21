@@ -27,13 +27,30 @@ bool copy_name(const char* source, char (&destination)[64]) noexcept {
 bool workspace::merge_fragment(const char* destination, object_handle base_handle,
                                object_handle fragment_handle, object_handle& result,
                                resident_merge_report& report, error& err) noexcept {
+  return merge_fragments(destination, base_handle, &fragment_handle, 1, result, report, err);
+}
+
+bool workspace::merge_fragments(const char* destination, object_handle base_handle,
+                                const object_handle* requested, size_t count,
+                                object_handle& result, resident_merge_report& report,
+                                error& err) noexcept {
   const auto started = clock_ns();
   char name[64]{};
   const bool name_valid = copy_name(destination, name);
+  const bool requests_valid = requested && count && count <= 3;
+  object_handle handles[4]{base_handle};
+  // Copy before resetting a report that may contain the caller's count1 source
+  // handle. Never dereference or add to an invalid/unbounded request span.
+  if (requests_valid)
+    for (size_t i = 0; i < count; ++i) handles[i + 1] = requested[i];
   report = {};
   elapsed_timer elapsed{report.total_ns, started};
-  report.count = 2; report.workers_requested = options_.workers;
-  report.inputs[0].source = base_handle; report.inputs[1].source = fragment_handle;
+  const size_t input_count = requests_valid ? count + 1 : 0;
+  report.count = input_count; report.workers_requested = options_.workers;
+  report.inputs[0].source = base_handle;
+  for (size_t i = 1; i < input_count; ++i) report.inputs[i].source = handles[i];
+  if (!requests_valid)
+    return fail(err, errc::resource_limit, 0, "resident fragment merge needs 1..3 ordered fragment handles");
   if (!name_valid)
     return fail(err, errc::malformed, 0, "invalid fragment-merge destination (identifier, at most 63 bytes)");
   uint32_t slot{};
@@ -42,14 +59,13 @@ bool workspace::merge_fragment(const char* destination, object_handle base_handl
     report.inputs[i].problem = err.code; report.inputs[i].problem_offset = err.offset;
     return false;
   };
-  const object_handle handles[2]{base_handle, fragment_handle};
-  const graph* sources[2]{};
-  for (size_t i = 0; i < 2; ++i) {
+  const graph* sources[4]{};
+  for (size_t i = 0; i < input_count; ++i) {
     sources[i] = graph_view(handles[i], err);
     if (!sources[i]) return input_failed(i);
     const auto kind = objects_[handles[i].slot].kind;
     if ((i == 0 && kind == object_kind::anchored_fragment) ||
-        (i == 1 && kind != object_kind::anchored_fragment)) {
+        (i != 0 && kind != object_kind::anchored_fragment)) {
       fail(err, errc::invalid_graph, i, "fragment merge requires ordinary complete BASE and explicitly tagged anchored FRAGMENT");
       return input_failed(i);
     }
@@ -103,7 +119,7 @@ bool workspace::merge_fragment(const char* destination, object_handle base_handl
       const bool initialized = merger.initialize(merge_options, err);
       report.initialize_ns = clock_ns() - phase;
       if (!initialized || cancelled(0)) return false;
-      for (size_t i = 0; i < 2; ++i) {
+      for (size_t i = 0; i < input_count; ++i) {
         if (cancelled(i)) return false;
         auto& input = report.inputs[i]; input.attempted = true;
         phase = clock_ns();
@@ -112,7 +128,7 @@ bool workspace::merge_fragment(const char* destination, object_handle base_handl
         if (!input.added) return input_failed(i);
         ++report.added;
       }
-      if (cancelled(2)) return false;
+      if (cancelled(input_count)) return false;
       auto* allocation = memory_->allocate(sizeof(memory_budget), err);
       if (!allocation) return false;
       output_memory = ::new (allocation) memory_budget{options_.output_bytes};
@@ -121,17 +137,17 @@ bool workspace::merge_fragment(const char* destination, object_handle base_handl
       value = ::new (allocation) graph{};
       const load_options output_options{.memory=output_memory, .storage=options_.storage, .workers=1,
         .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
-      if (cancelled(2)) return false;
+      if (cancelled(input_count)) return false;
       report.snapshot_attempted = true;
       if (!merger.snapshot(*value, output_options, err)) return false;
       report.snapshot_complete = true;
       report.output_nodes = value->nodes.size(); report.output_edges = value->edges.size();
       report.output_mutations = value->mutations.size(); report.output_alleles = value->alleles.size();
-      if (cancelled(2)) return false;
+      if (cancelled(input_count)) return false;
       phase = clock_ns();
       report.validated = validate_semantics(*value, output_options, err, &report.validation);
       report.validation_ns = clock_ns() - phase;
-      if (!report.validated || cancelled(2)) return false;
+      if (!report.validated || cancelled(input_count)) return false;
 
       auto& object = objects_[slot];
       memcpy(object.name, name, strlen(name) + 1);

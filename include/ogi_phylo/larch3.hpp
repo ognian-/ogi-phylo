@@ -559,22 +559,33 @@ class workspace {
   // add/snapshot/validation/publication boundaries, never inside these kernels.
   bool merge_graphs(const char* destination, const object_handle* sources,
                     size_t count, object_handle&, resident_merge_report&, error&) noexcept;
-  // Enrich one complete BASE with ONE explicitly tagged anchored_fragment.
-  // Ingest BASE ordinarily, then attach the fragment to ALL existing matching
+  // Enrich one complete BASE with 1..3 ordered anchored_fragment inputs.
+  // Ingest BASE ordinarily, then attach each fragment to ALL existing matching
   // child-clade contexts through add_fragment_contexts. The boundary reconstructs
   // fragment absolute genomes; it does not restrict matching parent genomes.
+  // EACH call freezes its current canonical prefix: later fragments see earlier
+  // new contexts, never the reverse. Order can change science; no-match fails
+  // immediately, with no future rescue or retroactive attachment. Repeats are
+  // legal and contribute local occurrences once per ingestion.
   // Native proper-subset/identity/genome/reference/branching checks remain in the
-  // second ingestion, with no UA fallback, atlas or retained orphan queue.
+  // fragment ingestions, with no UA fallback, atlas or retained orphan queue.
   // One temporary merger, ONE snapshot/full validation and one merged_result;
   // admit full workspace reservations plus merge/output LIMITs, NO controller.
-  // Report count2/added counts ingestions, inputs0 BASE/1 FRAGMENT. Native
+  // Copy all valid requests before report reset, resolve ALL cheap checks before
+  // initialization. Invalid pointer/arity rejects without indexing or count+1;
+  // report.count is zero then, otherwise 1+count. Inputs0 BASE/1..count fragments;
+  // report.added counts successful ingestions, later rows stay unattempted. Native
   // graphs_added counts only BASE; separate fragment counters describe local
   // work/history, never complete-input UA/outside occurrences. Execution remains
   // SERIAL1, with synchronous phase stop gates. Any failure discards staged
   // state and preserves result/names/source science/run views, retaining the
   // copied attempted-prefix metrics. MAIN descriptor history may increase.
-  // Success owns every projected byte and survives BOTH input drops. Handles
-  // are passed by value; report/result/name storage is otherwise distinct.
+  // Success owns every projected byte and survives ALL input drops. BASE is
+  // passed by value; report/result/name storage is otherwise distinct.
+  bool merge_fragments(const char* destination, object_handle base,
+                       const object_handle* fragments, size_t count,
+                       object_handle& result, resident_merge_report&, error&) noexcept;
+  // Count1 compatibility delegate; report/input/response semantics unchanged.
   bool merge_fragment(const char* destination, object_handle base,
                       object_handle fragment, object_handle& result,
                       resident_merge_report&, error&) noexcept;
