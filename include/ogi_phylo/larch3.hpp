@@ -342,7 +342,7 @@ class workspace {
   // histories do not change. Reports own only copied observations, no atlas or
   // anchor provenance; fragments survive source drop but cannot be reinserted.
   // Cancellation is synchronous phase/prepublication gating, not interruption.
-  // Fragment operations are ONLY stats/objects/validate/drop/clear in this scope.
+  // Fragment operations are ONLY stats/objects/validate/Fitch/drop/clear.
   bool extract_clade(const char* destination, object_handle source, uint64_t node,
                      object_handle&, resident_extraction_report&, error&) noexcept;
   // Save a checked graph's existing native wire PROJECTION, not an archival
@@ -416,7 +416,11 @@ class workspace {
   bool spr_trees(const char* prefix, const object_handle* sources, size_t count,
                  uint64_t seed, uint64_t start, uint64_t trials,
                  object_handle (&outputs)[4], resident_spr_report&, error&) noexcept;
-  // Joined 1..4 independently owned Fitch outputs from sampled/Fitch trees.
+  // Joined 1..4 independently owned assigned outputs from sampled/Fitch trees
+  // or anchored fragments. Each fragment output preserves anchored_fragment,
+  // including empty-UA fragments; every ordinary output is fitch_tree. Mixed
+  // batches and repeated assignment never grant complete-tree permissions to
+  // a fragment. Each actual source UA remains fixed in its own imported store.
   // Names are copied before effects; sources may repeat. Serial initialization
   // validates the actual tree with its frozen UA boundary using one transient
   // controller budget, then fitch_batch reuses that budget. Each output gets a

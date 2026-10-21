@@ -1214,7 +1214,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "SPR publishes 1..4 assigned Fitch trees together; PREFIX<=61, TRIALS=1..8, checked IDs START+i.\n"
         "Inputs need genuine whole-tree SPR eligibility. Working+output limits per job and one controller are reserved.\n"
         "Only strict Fitch-optimum decrease is accepted; ties/worse roll back. Improvement is not guaranteed.\n"
-        "Fitch publishes PREFIX_0.._3 together from 1..4 sampled/Fitch trees; PREFIX is at most 61 bytes.\n"
+        "Fitch publishes PREFIX_0.._3 together from 1..4 sampled/Fitch trees or fragments; PREFIX is at most 61 bytes.\n"
+        "Each fragment-derived output retains anchored_fragment and its fixed UA, including in mixed/repeated batches.\n"
         "Each verified output owns a private output budget; independent jobs use workers, not one tree's DP.\n"
         "Merge ingests 1..4 ordered compatible reference-UA graphs serially into one new owned merged_result.\n"
         "Repeated inputs add current-projection multiplicity, not archival ancestry. Failed merge publishes nothing.\n"
@@ -1224,7 +1225,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Validation uses one transient controller and one score-budget scratch per input; no result objects or validation cache.\n"
         "Each exact graph validator stays serial; worker/job lifetime counts do not prove CPU overlap.\n"
         "Extract prepares a fresh full-source controller-budget atlas; fragment+verification use a private output budget.\n"
-        "Its anchored_fragment owns the source-parent UA boundary and supports only validate/stats/objects/drop.\n"
+        "Its anchored_fragment owns the source-parent UA boundary and supports only validate/stats/objects/fitch/drop.\n"
         "Save exclusively creates a new projected native PB with a dedicated 128 KiB writer limit; failures may leave a new partial file.\n");
     } else { ++impl_->committed; impl_->quit = true; }
     // Flush at the effect boundary: a buffered write error must report the

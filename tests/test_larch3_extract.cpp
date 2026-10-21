@@ -158,7 +158,6 @@ void unsupported(larch3::workspace& w,memory_budget& main,larch3::object_handle 
   larch3::run_handle run{};CHECK(!w.begin_run("bad_run",fragment,larch3_test::roots,4,1,1,2718,run,err));
   larch3::clade_row row{};row.node=999;larch3::clade_page page{};page.examined=999;CHECK(!w.inventory(fragment,{.limit=1},&row,1,page,err)&&row.node==999&&page.examined==999);
   CHECK(!w.extract_clade("bad_extract",fragment,1,out,extracted,err)&&!extracted.atlas_prepared&&!extracted.published&&handle_equal(out,sentinel()));
-  larch3::resident_fitch_request request{fragment,"bad_fitch"};larch3::resident_fitch_report f{};CHECK(!w.fitch_trees(&request,1,outputs,f,err)&&!f.initialized_sources);
   larch3::resident_spr_report spr{};CHECK(!w.spr_trees("bad_spr",&fragment,1,2718,12,1,outputs,spr,err)&&!spr.jobs[0].initialized);
   for(auto handle:outputs)CHECK(handle_equal(handle,sentinel()));CHECK(same(before,observe(main))&&w.object_count()==count&&w.reserved_bytes()==reserved&&w.load_count()==loads&&w.inspection_count()==inspections);
 }

@@ -734,6 +734,7 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
   object_handle handles[4]{};
   const graph* sources[4]{};
   uint32_t slots[4]{};
+  object_kind output_kinds[4]{};
   // Copy every borrowed name/handle before effects. No request storage survives
   // the call, including when an input name points into an existing owner.
   for (size_t i = 0; i < count; ++i) {
@@ -756,8 +757,11 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
     if (slots[i] == 16) return fail(err, errc::resource_limit, i, "insufficient free workspace graph slots for Fitch batch");
     sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
     const auto kind = objects_[handles[i].slot].kind;
-    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree)
-      return fail(err, errc::invalid_graph, i, "Fitch requires independently owned sampled/Fitch trees; sample a DAG first");
+    if (kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment)
+      return fail(err, errc::invalid_graph, i, "Fitch requires an independently owned sampled/Fitch tree or anchored fragment; sample a DAG first");
+    // Category belongs to each source, not to this batch or its shared owner
+    // preparation. Even an empty-UA/repeatedly assigned fragment stays local.
+    output_kinds[i] = kind == object_kind::anchored_fragment ? object_kind::anchored_fragment : object_kind::fitch_tree;
     if (!sources[i]->finalized || sources[i]->root >= sources[i]->nodes.size() ||
         sources[i]->nodes.size() > options_.max_nodes || sources[i]->edges.size() > options_.max_edges)
       return fail(err, errc::resource_limit, i, "Fitch source exceeds workspace graph bounds");
@@ -837,7 +841,7 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
       auto& object = objects_[slots[i]];
       memcpy(object.name, names[i], strlen(names[i]) + 1);
       object.value = staged[i].value; object.private_budget = staged[i].memory;
-      object.kind = object_kind::fitch_tree; object.load_number = 0;
+      object.kind = output_kinds[i]; object.load_number = 0;
       report.jobs[i].output = fitch_budget(*staged[i].memory);
       staged[i].value = nullptr; staged[i].memory = nullptr;
       committed[i] = {slots[i], object.generation, this};
