@@ -22,6 +22,18 @@ constexpr production alternatives[]{
 };
 constexpr syntax_description declaration{alternatives, 3, true};
 
+// Composition/precedence is syntax data, not a choice in the arithmetic leaf.
+// Stable syntax IDs are deliberately independent of native arithmetic IDs.
+constexpr atom plus[]{ {atom_kind::literal, {"+", 1}} };
+constexpr atom minus[]{ {atom_kind::literal, {"-", 1}} };
+constexpr atom times[]{ {atom_kind::literal, {"*", 1}} };
+constexpr binary_operator numeric_operators[]{
+  {1, plus, 1, 1, associativity::left},
+  {2, minus, 1, 1, associativity::left},
+  {3, times, 1, 2, associativity::left}
+};
+constexpr binary_syntax_description numeric{numeric_operators, 3};
+
 struct lexical_input {
   ckit::context* context{};
   size_t begin{}, end{};
@@ -70,6 +82,10 @@ bool recognize_constant(ckit::context& context, ckit::delta& delta,
             input.raw(initialized.begin), input.raw(initialized.end - 1) + 1,
             initializer(selected.id)};
   return true;
+}
+
+ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept {
+  return numeric;
 }
 
 } // namespace ogi_phylo::larch3::grammar_detail

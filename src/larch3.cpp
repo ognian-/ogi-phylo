@@ -240,25 +240,76 @@ bool split_arguments(ckit::context& context, raw_token_range body, raw_token_ran
   if (depth) { delta.fail(signature, context.subject().source); return false; }
   return append(body.end);
 }
-// One bounded grammar reader serves TWO pure refinement stages. Syntax mode
-// recognizes structure only: no literal conversion, arithmetic or folded fact.
-// Semantic mode checks every operation in the original evaluation order.
+// The same described binary grammar serves TWO pure refinement stages. Syntax
+// mode performs no literal conversion, binding reads, arithmetic or folding;
+// semantic mode executes checked native leaves in the described grouping.
 struct numeric_expression {
   ckit::context& context;
   semantic_diagnostics& delta;
   raw_token_range range;
   bool evaluate{};
   uint64_t environment{};
-  size_t cursor{};
+  size_t raw[32]{}, count{};
+  unsigned depth{};
+  ckit::grammar::binary_budget budget{};
 
-  void skip() noexcept { cursor = next_meaningful(context, cursor, range.end); }
-  ckit::span here() noexcept {
-    skip(); return cursor < range.end ? context.token_at(cursor).source : range_source(context, range);
+  ckit::span here(size_t cursor, size_t end) const noexcept {
+    return cursor < end ? context.token_at(raw[cursor]).source : range_source(context, range);
   }
-  bool primary(uint64_t& value, unsigned depth) noexcept {
-    skip();
-    if (cursor == range.end) { delta.fail("expected unsigned integer or parenthesized expression", here()); return false; }
-    const auto token = context.token_at(cursor++);
+  static ckit::grammar::token_view token_at(void const* opaque, size_t ordinal) noexcept {
+    auto const& expression = *static_cast<numeric_expression const*>(opaque);
+    const auto token = expression.context.token_at(expression.raw[ordinal]);
+    return {token.kind, expression.context.text(token)};
+  }
+  static ckit::grammar::status operand(void* opaque, ckit::grammar::token_stream const&,
+                                       size_t& cursor, size_t end, uint64_t& value) noexcept {
+    auto& expression = *static_cast<numeric_expression*>(opaque);
+    if (expression.primary(cursor, end, value)) return ckit::grammar::status::matched;
+    return expression.delta.blocked ? ckit::grammar::status::blocked : ckit::grammar::status::native_error;
+  }
+  static ckit::grammar::status reduce(void* opaque, uint16_t action, uint32_t,
+      ckit::grammar::token_range operation, uint64_t left, uint64_t right, uint64_t& value) noexcept {
+    auto& expression = *static_cast<numeric_expression*>(opaque);
+    if (!expression.evaluate) { value = 0; return ckit::grammar::status::matched; }
+    const auto source = expression.context.token_at(expression.raw[operation.begin]).source;
+    const char* failure{};
+    switch (grammar_detail::arithmetic_action(action)) {
+      case grammar_detail::arithmetic_action::add:
+        if (!checked_add(left, right, value)) failure = "uint64 addition overflow";
+        break;
+      case grammar_detail::arithmetic_action::subtract:
+        if (left < right) failure = "uint64 subtraction underflow";
+        else value = left - right;
+        break;
+      case grammar_detail::arithmetic_action::multiply:
+        if (!checked_mul(left, right, value)) failure = "uint64 multiplication overflow";
+        break;
+      default: return ckit::grammar::status::invalid;
+    }
+    if (!failure) return ckit::grammar::status::matched;
+    expression.delta.fail(failure, source);
+    return ckit::grammar::status::native_error;
+  }
+  bool expression(size_t& cursor, size_t end, uint64_t& value) noexcept {
+    const ckit::grammar::token_stream stream{this, count, token_at};
+    const ckit::grammar::binary_callbacks callbacks{operand, reduce, nullptr, {}, this, 3};
+    const auto result = ckit::grammar::parse_binary(grammar_detail::numeric_syntax(),
+      grammar_detail::numeric_semantics(), stream, cursor, end, value, callbacks, budget);
+    if (result == ckit::grammar::status::matched) return true;
+    if (result == ckit::grammar::status::blocked) delta.block();
+    if (!delta.failed && !delta.blocked) {
+      const auto* message = result == ckit::grammar::status::need_input
+        ? "expected unsigned integer or parenthesized expression"
+        : result == ckit::grammar::status::exhausted
+          ? "numeric expression grammar budget exhausted" : "invalid numeric expression grammar";
+      delta.fail(message, here(cursor, end));
+    }
+    return false;
+  }
+  bool primary(size_t& cursor, size_t end, uint64_t& value) noexcept {
+    if (cursor == end) { delta.fail("expected unsigned integer or parenthesized expression", here(cursor, end)); return false; }
+    const auto token = context.token_at(raw[cursor++]);
+    value = 0;
     if (token.kind == ckit::token_kind::integer) {
       if (evaluate && !unsigned_decimal(context.text(token), value)) {
         delta.fail("integer must be unsigned decimal within uint64 range", token.source); return false;
@@ -277,58 +328,31 @@ struct numeric_expression {
     }
     if (token.kind == ckit::token_kind::punctuation && text_is(context.text(token), "(")) {
       if (depth == 8) { delta.fail("numeric expression exceeds parenthesis depth 8", token.source); return false; }
-      if (!sum(value, depth + 1)) return false;
-      skip();
-      if (cursor == range.end || !punctuation(context, cursor, ")")) {
-        delta.fail("expected ')' in numeric expression", here()); return false;
+      ++depth;
+      const auto parsed = expression(cursor, end, value);
+      --depth;
+      if (!parsed) return false;
+      if (cursor == end || !punctuation(context, raw[cursor], ")")) {
+        delta.fail("expected ')' in numeric expression", here(cursor, end)); return false;
       }
       ++cursor; return true;
     }
     delta.fail("expected unsigned integer or parenthesized expression", token.source); return false;
   }
-  bool product(uint64_t& value, unsigned depth) noexcept {
-    if (!primary(value, depth)) return false;
-    for (;;) {
-      skip();
-      if (cursor == range.end || !punctuation(context, cursor, "*")) return true;
-      const auto operation = context.token_at(cursor++); uint64_t right{};
-      if (!primary(right, depth)) return false;
-      if (evaluate && !checked_mul(value, right, value)) {
-        delta.fail("uint64 multiplication overflow", operation.source); return false;
-      }
-    }
-  }
-  bool sum(uint64_t& value, unsigned depth) noexcept {
-    if (!product(value, depth)) return false;
-    for (;;) {
-      skip();
-      if (cursor == range.end) return true;
-      const bool plus = punctuation(context, cursor, "+");
-      if (!plus && !punctuation(context, cursor, "-")) return true;
-      const auto operation = context.token_at(cursor++); uint64_t right{};
-      if (!product(right, depth)) return false;
-      if (!evaluate) continue;
-      if (plus) {
-        if (!checked_add(value, right, value)) { delta.fail("uint64 addition overflow", operation.source); return false; }
-      } else {
-        if (value < right) { delta.fail("uint64 subtraction underflow", operation.source); return false; }
-        value -= right;
-      }
-    }
-  }
   bool read(uint64_t& value) noexcept {
     if (range.begin >= range.end || range.end > context.token_count()) {
       delta.fail("invalid numeric expression token range", context.subject().source); return false;
     }
-    size_t count{};
-    for (size_t i = range.begin; i < range.end; ++i)
-      if (context.token_at(i).kind != ckit::token_kind::newline && ++count > 32) {
+    for (size_t i = range.begin; i < range.end; ++i) {
+      if (context.token_at(i).kind == ckit::token_kind::newline) continue;
+      if (count == 32) {
         delta.fail("numeric expression exceeds 32 tokens", context.token_at(i).source); return false;
       }
-    cursor = range.begin;
-    if (!sum(value, 0)) return false;
-    skip();
-    if (cursor != range.end) { delta.fail("unexpected token in numeric expression", here()); return false; }
+      raw[count++] = i;
+    }
+    size_t cursor{};
+    if (!expression(cursor, count, value)) return false;
+    if (cursor != count) { delta.fail("unexpected token in numeric expression", here(cursor, count)); return false; }
     return true;
   }
 };

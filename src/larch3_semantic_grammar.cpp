@@ -29,10 +29,20 @@ constexpr clause clauses[]{
 constexpr semantic_description declaration{
   inputs, 2, clauses, 3, command_key, ckit::fact_domain::semantic
 };
+constexpr binary_semantic_binding arithmetic[]{
+  {1, uint16_t(arithmetic_action::add)},
+  {2, uint16_t(arithmetic_action::subtract)},
+  {3, uint16_t(arithmetic_action::multiply)}
+};
+constexpr binary_semantic_description numeric_arithmetic{arithmetic, 3};
 }
 
 ckit::grammar::semantic_description const& constant_semantics() noexcept {
   return declaration;
+}
+
+ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept {
+  return numeric_arithmetic;
 }
 
 } // namespace ogi_phylo::larch3::grammar_detail
