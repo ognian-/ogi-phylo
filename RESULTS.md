@@ -5,7 +5,144 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [retained root intents and historical backfill](#sixty-fifth-campaign-retained-root-intents-and-historical-backfill), COMPLETE and counted ONCE as ordinal3 under the SAME ten-campaign goal, now3/10 complete. [Request-final multi-DONOR merging](#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back) remains completed ordinal2; earlier counts/ledgers are historical and are not recounted.
+Current implementation: [optional prepared snapshot plans](#sixty-sixth-campaign-optional-owner-local-prepared-snapshots), COMPLETE and counted ONCE as ordinal4 under the SAME ten-campaign goal, now4/10 complete. [Retained root intents and historical backfill](#sixty-fifth-campaign-retained-root-intents-and-historical-backfill) remains completed ordinal3; earlier counts/ledgers are historical and are not recounted.
+
+## Sixty-sixth campaign: optional owner-local prepared snapshots
+
+COMPLETE, ordinal4 counted ONCE, now4/10 under the SAME
+C31–40/larch63–72 goal. Independently reviewed plan `7a0abb9` precedes native
+`0571fbf`, resident `6ed846c`, frontend `701e420`, actual CLI `813987f`, host
+`deb0527`, native tests `d1d023e` and resident tests `af14a17`. Production/test/
+CLI/host source reviews and ALL five FIRST affected65/65 profiles PASS:
+R18.35/D39.43/A75.66/U48.89/T191.00s, without failure/repair/source change.
+Independent technical audit and FIRST frozen two-child acquisition PASS without
+failure/retry. Independent original-packet audit, final-documentation review
+and scoped clean/drained closure PASS. Ordinal4 is counted ONCE at4/10; no general runtime/
+memory advantage is claimed.
+
+`merge_dag::snapshot_prepared` and resident `publish_merger_prepared` share ONE
+planning/emission kernel and ONE checked publish lifecycle with the old path.
+Ordinary `snapshot` remains uncached with OUTPUT scratch; `merger_publish` and
+its exact74-key response remain unchanged. Optional retained order/active source-
+edge/parent/child/clade IDs, mutation total/internal count and exact canonical
+N/E stamps belong to MERGE as NONscratch storage. Temporary build/rank/remap/
+has-parent scratch also charges MERGE and retires before emission. No output-
+allocated buffers, destination genome handles/transfer map or borrowed source
+state is retained. `plan_bytes` is retained PAYLOAD capacity, not charge/peak/
+RSS; whole MERGE current/peak is the authoritative once-counted ownership.
+Legacy snapshot_plan_bytes keeps its temporary-plan meaning.
+
+BOTH N and stored E must match: edge-only growth/UA suppression invalidates even
+with unchanged N/active output E. Immutable canonical genomes/partitions/endpoints
+allow occurrence-only and minimum-weight hits, but emission reads live weights
+including first-equal±0. Dirty/poison/fresh-destination/options guards precede
+cache access. Incomplete optional build clears candidate without poisoning,
+allowing retry/old uncached fallback; output failure can keep a completed valid
+layout. EVERY output still has independent arrays, mutation/string/sample writes,
+fresh destination genome transfer, finalization and full resident validation.
+
+New `merger_publish_prepared(DEST,BUILDER)` has actual whole6-atom syntax plus a
+separate kind35/count2/action9 semantic clause. It consumes slot16/16, without
+cap/fact/refiner growth or a full-language-port claim. Its distinct105-key line
+is the unchanged74 common keys plus31 `plan_*` fields (key `plan_bytes`, not
+`plan_plan_bytes`). WAITING remains once-executed/no graph/result=none and leaves
+plan_attempted0. Existing admission, accepted-prefix/cancellation, independent
+output and retirement/accounting contracts remain; native execution is SERIAL1.
+
+The31 copied fields distinguish attempted/hit/built/invalidated/valid; source/
+active geometry/mutations/payload; prepare/total and eleven current-call phase
+durations; six actual work counters and problem/offset. Hits have zero executed
+key/order/clade/edge-sort/mutation-count work but fresh mutation-write/transfer/
+finalization. Prepare is nested in snapshot, transfer-plan in transfer, seed
+check in finalization; nested views must not be added twice or derived from
+historical MAX storage observations.
+
+Independent tiny native/resident tests establish exact AB→C17N/32E/38M science,
+old output immutability, node-growth and true edge-only/UA-suppression misses,
+accepted legacy growth, occurrence/weight/zero-tie hits, source drops, stable
+maps/collisions/backings/genome policies, dirty/poison guards, actual partial
+MERGE failure/uncached fallback/retry, output-only failure/retained valid plan,
+fresh output transfer, held runs/quotas/ABA/stop and once-only replay.
+FIRST focused native5/5 PASS0.26s (new native0.07s); actual CLI1/1 PASS0.22s,
+four groups/15 children. FIRST host8/8 PASS1.830s is separate host-only protocol/
+negative-control evidence. All five FIRST65/65 profiles PASS
+R18.35/D39.43/A75.66/U48.89/T191.00s; there is no admitted native failure,
+repair or source change through `af14a17`. Profile native jobs drained before
+the FIRST acquisition; independent final technical audit PASS. Current host
+CTest1/1 PASS1.64s remains separate from native verification/acquisition.
+First changed-production build PASS25.086108282s/
+113,672KiB maximum-child RSS atj2: incremental nonisolated14-TU/two-archive/CLI
+fanout plus CMake autoregeneration, not cold/isolated TU or aggregate compiler RSS.
+
+FIRST frozen evaluation PASS: ONE fresh TWO-child chain/P1 pair, same33 commands
+and63 response lines EACH, differing ONLY publication spelling. BOTH seed BASE1,
+fully validate DONOR3, snapshot3 and fully validate outputs3, drop the source
+before final publication and preserve independent outputs through builder retire.
+Prepared builds1/hit2/invalidations0 on unchanged canonical real10k. Actual
+fresh mutation-write39894/transfer roots39897 across three outputs remain work,
+not cache hits. Uncached plan subphase fields are UNREPORTED/blank, never zero
+cost. Correct edge13252/+0 metadata is preserved. Original external artifacts:
+`../ogi-phylo-results/campaign66-merger-prepared-attempt1.tsv`,
+`campaign66-merger-prepared-attempt1.tsv.manifest.json` and
+`campaign66-merger-prepared-attempt1.tsv.runs.jsonl.gz`. Both original children
+exit0 without retry; code HEAD `af14a17` is committed and living Markdown is
+DIRTY at acquisition, NOT an all-clean measurement claim. Manifest binds783
+runtime-source hashes (10 ckit/416 libogi/357 app), executable/build/input/raw
+identities and copied observations. Independent nonauthor original-packet audit
+PASS, separate from the author-side audit PASS.
+
+| Observed quantity | Uncached | Prepared |
+|---|---:|---:|
+| Retained workflow, ms |201.265055|184.471857|
+| Three snapshots, ms |123.800385|96.747850|
+| Whole CLI, ms |300.923891|282.744832|
+| wait4 peak RSS, KiB |45,936|46,172|
+| MERGE owner peak, B |13,547,800|14,079,760|
+| MERGE+outputs allocation SUM |765|753|
+| MERGE+outputs tracked-copy SUM, B |2,360,428|2,360,428|
+| Retained prepared layout PAYLOAD, B |unreported|531,928|
+
+BOTH arms BASE1/full DONOR validation3/snapshot3/fresh output validation3;
+source-node scans39897/local nodes2088/internal edges2085/attachments3/context
+commit scans39894 and retained preflight39894 scans/three root visits agree.
+Output13299N/13298E/17054M/17054A, output current7,963,675B/peak8,888,971B,
+intermediate currentMAX7,963,675B, maxLIMIT1GiB and finalMAIN192B agree. Payload
+531,928B plus two allocation headers explains exact owner-peak rise531,960B;
+RSS rises236KiB, so this is NOT a memory win. Allocation histories sum the owner
+ONCE at retirement plus fresh outputs, not repeated cumulative reports.
+
+Prepared current-call totals: preparation15.701508ms, emit29.299258ms,
+mutation-write15.924721ms, transfer30.604590ms, finalize5.159874ms. Preparation's
+key0.140590/order8.170522/clade2.181143/edge-sort0.753168/count4.408592ms are
+inside preparation, not added again. Transfer-plan1.016750ms nests transfer and
+seed-check0.390205ms nests finalization. Plan total96.736886ms nests common
+snapshot96.747850ms. Hit work skips two canonical sort/clade/count preparations:
+actual totals clade assignments13298/sort_calls1/count edges13298 while write
+edges39894/transfer calls3/roots39897 remain fresh. These are not proof that all
+snapshot time was preparatory or that output transfer/validation was cached.
+
+One FIRST unchanged TREE pair is not statistical, allocator-ranking, parallel,
+general-DAG-scaling, biology or universal peak evidence. Tiny changed DAG/weight/
+edge-only-UA tests own invalidation/live-science proof. No automatic20B, matrix,
+historical redraw or required timing gate was added. There are66 commands,
+126 responses and six validation jobs across both children. Independent original-
+packet audit PASS: ALL124 regenerated TSV cells,783 source identities, exact
+schemas/unknown24 blank plan fields,28 inventories/122 manifest scalar projections,
+once-counted owner/payload/current/peak/timer/lifetime/source-free/ABA proofs.
+Final-documentation review and scoped clean-drained closure PASS; ordinal4 is
+counted ONCE, now4/10.
+
+Next recommendation, UNSELECTED: expose retained WHOLE-DAG ingestion so a useful
+consumer can add complete sampled/alternative DAGs into the SAME owner across
+publications, then backfill historic roots and invalidate layouts as needed.
+Native ordinary add exists; current resident lifecycle only seeds BASE and
+stages selected DAGs. This is a real workflow-parity gap rather than another
+cache-cap/timing tiebreaker. It is not a fifth plan,
+full merging parity or arbitrary-DAG optimizer support.
+
+Companion C34 all five first2/2 scopes plus240 CLI cases each PASS
+R25.12/D34.20/A50.98/U37.80/T169.48s and independent technical review PASS;
+these are separate C/frontend checks, not larch3 runtime evidence.
 
 ## Sixty-fifth campaign: retained root intents and historical backfill
 

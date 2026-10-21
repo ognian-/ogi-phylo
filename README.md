@@ -35,9 +35,9 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
 The completed five-campaign goal remains closed. A separately authorized TEN-
-campaign continuation starts at Campaign63 below, currently2/10 complete; the
+campaign continuation starts at Campaign63 below, currently4/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
-features are implemented or preselect the later nine scopes.
+features are implemented or preselect the remaining six scopes.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -381,6 +381,21 @@ PASS; COMPLETE, ordinal3 counted ONCE,3/10 complete. See
 [retained builders](#retained-merger-builders-and-historical-contexts) and
 [current verification](RESULTS.md#sixty-fifth-campaign-retained-root-intents-and-historical-backfill).
 
+Campaign66 implements OPTIONAL owner-local prepared snapshot layouts through
+`merger_publish_prepared`, leaving ordinary publication uncached. Layout IDs
+belong to MERGE, stamp BOTH canonical node/edge counts and read live weights;
+every output still gets fresh storage/genome transfer/finalization/full validation.
+Independent production/test/CLI/host source reviews and all five FIRST65/65
+profiles PASS: R18.35/D39.43/A75.66/U48.89/T191.00s, without failure/repair or
+source change. Independent technical audit and FIRST frozen equal-three-
+publication real10k pair PASS: snapshot123.800→96.748ms, workflow201.265→184.472ms.
+Retained merger peak rises531,960B and RSS rises236KiB; this is NOT a memory win
+or statistical/general-DAG/allocator result. Independent original-packet audit
+PASS; final-documentation review/scoped clean-drained closure PASS. COMPLETE,
+ordinal4 counted ONCE, now4/10. See
+[prepared publication](#optional-prepared-merger-publication) and
+[current verification](RESULTS.md#sixty-sixth-campaign-optional-owner-local-prepared-snapshots).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -420,6 +435,7 @@ merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]])
 merger_begin(BUILDER, BASE);
 merger_stage(BUILDER, DONOR, EDGE);
 merger_publish(DEST, BUILDER);
+merger_publish_prepared(DEST, BUILDER);
 merger_retire(BUILDER);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
@@ -2398,9 +2414,68 @@ agree. Copies fall1,463,654B with retained cumulative work counted once, not sum
 per live report. Snapshot118.490ms is now largest; context scan alone is not the
 next assumed target. One pair proves no statistics/allocator/general-DAG/parallel/
 biology advantage. Original-packet/technical audit, final-documentation review and scoped closure
-PASS, ordinal3 counted ONCE,3/10; live Markdown was DIRTY at acquisition. No fourth campaign
-is selected/planned/started.
+PASS, ordinal3 counted ONCE,3/10; live Markdown was DIRTY at acquisition. After
+that actual clean/drained closure, Campaign66 below selects optional snapshot
+layout reuse; the historical Campaign65 count is unchanged.
 See [Campaign65 status](RESULTS.md#sixty-fifth-campaign-retained-root-intents-and-historical-backfill).
+
+### Optional prepared merger publication
+
+`merger_publish_prepared(DEST, BUILDER);` uses the SAME checked retained publish
+lifecycle, all-root reconciliation, output admission and synchronous stop gates
+as `merger_publish`. Ordinary publication/API/exact74-key response stay unchanged.
+The distinct prepared response has105 keys: the same74 plus31 copied `plan_*`
+observations (`plan_bytes`, not `plan_plan_bytes`). Successful WAITING still
+executes once, creates no graph/name and reports result=none/plan_attempted0.
+
+Native `snapshot_prepared` reuses only owned canonical order and active source-
+edge/parent/child/clade IDs plus mutation total/internal-node count. Retained
+buffers are NONscratch MERGE allocations; temporary MERGE build/rank/remap/
+has-parent scratch retires BEFORE emission. No output allocator/genome handles,
+borrowed source or destination-bound transfer map is retained. `plan_bytes` is
+buffer-capacity PAYLOAD, not exact whole-budget charge or RSS; existing merger
+current/peak already includes it once, without another LIMIT/accounting scheme.
+Old snapshot_plan_bytes remains a temporary-plan observation.
+
+A hit requires BOTH canonical N and stored E unchanged. Node OR edge-only growth,
+including changed UA suppression, invalidates/rebuilds. Occurrence-only repeats
+and minimum-weight changes can hit: output reads CURRENT weights and preserves
+first-equal signed-zero chronology. Every call still allocates an independent
+output, writes mutations/strings/samples, freshly transfers destination genomes,
+finalizes and fully validates. Dirty/poison/options/destination guards precede
+cache access. Partial optional plan allocation discards the incomplete layout
+without poisoning; safe retry/uncached fallback remains. Output-only failure can
+keep a completed valid layout and usable READY owner; no output publishes.
+
+Copied durations/counters describe CURRENT actual work, not cumulative maxima.
+Preparation nests snapshot time; transfer-plan time nests transfer time and seed
+checks nest finalization. Do not sum nested views twice. Hits execute zero key/
+order/clade/sort/mutation-count work but still write/transfer/finalize afresh.
+The actual whole syntax and separate semantic clause consume the last current
+semantic slot16/16, with no shared-cap growth, new fact/refiner or whole-language
+port claim. Execution remains SERIAL1.
+
+Independent tiny tests exercise exact17N/32E/38M historical backfill, immutable
+old outputs, node/edge-only growth, UA suppression, live weight/zero ties,
+source-free ownership, real budget failures/fallback, policy/backing variants,
+held runs/quotas/ABA/replay and fresh output transfer. Initial focused native5/5,
+actual CLI four groups/15 children and host8/8 PASS. All five FIRST65/65 profiles
+PASS R18.35/D39.43/A75.66/U48.89/T191.00s without failure/repair; technical audit
+PASS. FIRST frozen chain/P1 pair with THREE publications in BOTH arms PASS,
+differing ONLY publication spelling: snapshot123.800→96.748ms and workflow
+201.265→184.472ms. Prepared builds1/hits2, retains531,928B layout payload and
+still writes39894 edges/transfers39897 roots across independent outputs. Owner
+peak13,547,800→14,079,760B and RSS45,936→46,172KiB rise; copies2,360,428B stay
+unchanged. New preparation15.702ms/emit29.299/write15.925/transfer30.605/finalize
+5.160ms are DISJOINT main scopes inside snapshot; transfer-plan and seed-check
+are nested views, not double-added. Uncached plan subphases remain UNREPORTED,
+not zero. One unchanged TREE pair is
+not statistical/allocator/parallel/general-DAG-scaling evidence. Independent
+original-packet audit PASS:783 source identities/124 TSV cells/66 commands126
+responses/six validators. Living Markdown was DIRTY at acquisition; clean closure
+is separate. Final-documentation review and scoped clean/drained closure PASS;
+COMPLETE, ordinal4 counted ONCE at4/10. Retained whole-DAG ingestion is the next UNSELECTED workflow-parity
+recommendation, not another fine timing tiebreaker or a fifth campaign plan.
 
 ### Explicit owned named-graph merge
 

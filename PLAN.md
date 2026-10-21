@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **3/10 complete**; the
+after completed C30/larch62. Progress is **4/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -16,11 +16,11 @@ jobs and drained finite acquisitions; retain raw/first failures externally.
 Campaign63's reviewed explicit-edge proper-subset DAG merge-back is COMPLETE;
 verification/evaluation/reviews and scoped clean/drained closure count1/10 ONCE.
 Campaign64's reviewed bounded request-final multi-DONOR DAG ingestion is
-COMPLETE below, counted ONCE as ordinal2,2/10; no next scope is selected.
+COMPLETE below, counted ONCE as ordinal2,2/10 at that historical handoff.
 Campaign65's reviewed retained source-free merger lifecycle is COMPLETE below;
 ordinal3 is counted ONCE at3/10 after reviewed scoped clean/drained closure.
-Campaign66 below now selects OPTIONAL owner-local snapshot PLAN reuse after
-Campaign65's actual clean/drained closure; progress remains3/10 until verified.
+Campaign66's OPTIONAL owner-local snapshot PLAN reuse is COMPLETE below;
+ordinal4 is counted ONCE at4/10 after reviewed scoped clean/drained closure.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -113,16 +113,39 @@ replay is implied by the new authorization.
 
 ## Campaign66 — optional owner-local prepared snapshot plans
 
-SELECTED/PLANNED, ordinal4 under the SAME C31–40/larch63–72 goal, still3/10
+COMPLETE, ordinal4 counted ONCE under the SAME C31–40/larch63–72 goal, now4/10
 complete. Campaign65's actual retained snapshot total118.490491ms is61.36% of
 workflow193.102426ms, whereas new context preflight is1.673676ms. Address repeated
 snapshot preparation, not shared canonical mutation/context micro-tuning. The
 packet does NOT identify which snapshot subphase dominates; plan reuse can avoid
 only its actual preparation fraction, never promise elimination of all118ms or
-a timing win. Review/commit this bounded plan BEFORE source/tests; root owns
+a timing win. Reviewed plan `7a0abb9` preceded native `0571fbf`, resident
+`6ed846c`, frontend `701e420`, actual CLI `813987f`, host `deb0527` and independent
+native/resident tests `d1d023e`/`af14a17`; source reviews PASS. First focused native
+5/5 PASS0.26s (new0.07s), actual CLI four groups/15 children PASS0.22s and host
+FIRST8/8 PASS1.830s. First production build PASS25.086108282s/113,672KiB max-child
+RSS atj2, nonisolated incremental14-TU/two-archive/CLI fanout with CMake autoregen,
+not isolated/cold or aggregate compiler RSS. All five FIRST affected65/65 profiles
+PASS R18.35/D39.43/A75.66/U48.89/T191.00s without failure/repair/source change
+through `af14a17`; native profile jobs drained before FIRST acquisition. Independent
+technical audit and FIRST frozen two-child comparison PASS, no failure/retry.
+Uncached→prepared workflow201.265055→184.471857ms/snapshot123.800385→96.747850ms,
+BOTH BASE1/DONOR validations3/snapshots3/fresh full output validations3. Prepared
+build1/hit2/invalid0 retains531,928B PAYLOAD; actual owner peak rises531,960B and
+RSS45,936→46,172KiB is NOT a memory win. Copies2,360,428B/output geometry/charges/
+LIMIT1GiB remain equal. Fresh write39894/transfer roots39897 remain; new prepare
+15.701508/emit29.299258/write15.924721/transfer30.604590/finalize5.159874ms are
+DISJOINT main scopes inside snapshot; transfer-plan/seed-check are nested views,
+not double-added. Uncached subphases are UNREPORTED/blank not0. Host CTest1/1
+PASS1.64s is separate. Original source HEAD `af14a17`/living Markdown DIRTY at
+acquisition. Independent original-packet audit PASS:783 source identities
+(10 ckit/416 libogi/357 app), ALL124 TSV cells/66 commands126 responses/six
+validations/28 inventories122 manifest projections. Final-documentation review and
+scoped clean-drained closure PASS; ordinal4 counted ONCE at4/10, with no statistical/allocator/general-DAG/parallel
+claim. Root owns
 max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
 
-- [ ] Add explicit `merge_dag::snapshot_prepared(graph&,const load_options&,
+- [x] Add explicit `merge_dag::snapshot_prepared(graph&,const load_options&,
       snapshot_plan_report&,error&) const noexcept`; retain the old uncached
       snapshot API/behavior/counter meanings. Factor ONE concrete planning/
       emission implementation, not a cloned snapshot kernel/generic cache layer.
@@ -132,7 +155,7 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       handles, transfer map, output allocator pointers or borrowed input state.
       Remap/rank/has-parent/count scratch need not persist; no per-edge offsets
       are required for the existing serial mutation writer.
-- [ ] Allocate retained order/active buffers NONscratch DIRECTLY against the
+- [x] Allocate retained order/active buffers NONscratch DIRECTLY against the
       existing MERGE budget, never move OUTPUT-allocator buffers into the owner.
       Temporary build/rank/remap/has-parent scratch also charges MERGE and retires
       BEFORE emission. Retained payload
@@ -148,7 +171,7 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       discards partial candidate and leaves usable native owner for safe retry/
       uncached fallback, never uses stale geometry and never poisons merely for
       optional plan/output allocation failure.
-- [ ] Count stamps suffice because canonical node genome/partition/sample keys
+- [x] Count stamps suffice because canonical node genome/partition/sample keys
       and edge endpoints are immutable/append-only under the fixed universe.
       Occurrence/source-count-only stages can hit. Existing-edge minimum-weight
       updates can hit too: emission ALWAYS reads current stored weights, including
@@ -158,7 +181,7 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       string/sample records, performs fresh destination genome transfer/import/
       finalization, and resident full semantic validation. Existing bulk transfer
       is destination-bound and must NEVER be cached or shared across outputs.
-- [ ] Define small copied `snapshot_plan_report` with flags attempted/hit/built/
+- [x] Define small copied `snapshot_plan_report` with flags attempted/hit/built/
       invalidated/valid; source_nodes/source_edges/active_edges/mutations,
       plan_bytes/prepare_ns/total_ns; current-call key_ns/order_ns/clade_ns/
       edge_sort_ns/mutation_count_ns/emit_ns/mutation_write_ns/transfer_ns/
@@ -172,7 +195,7 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       disjoint, nested views are not double-added. Hits have zero executed
       planning/count work but fresh write/transfer/finalization work. Failed
       attempts preserve partial work without labelling it a valid built plan.
-- [ ] Add checked `workspace::publish_merger_prepared(DEST,handle,result,
+- [x] Add checked `workspace::publish_merger_prepared(DEST,handle,result,
       resident_merger_prepared_publish_report&,error&)`, composing ONE old
       `.common` resident_merger_publish_report and ONE `.plan`. A small private
       publish worker takes optional plan observations and selects prepared versus
@@ -185,7 +208,7 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       a completed valid plan and usable READY builder. Cheap resident failures and
       cancellation preserve existing accepted-prefix/nonpoison/atomic-publication
       semantics, no forced mid-kernel behavior.
-- [ ] Describe `merger_publish_prepared(DEST,BUILDER)`, kind35/bit34/action9,
+- [x] Describe `merger_publish_prepared(DEST,BUILDER)`, kind35/bit34/action9,
       ONE whole6-atom syntax production and separate exact semantic kind/count
       clause. Names1..4/env14/count15=2 fit existing facts/refiners/read caps.
       This consumes the LAST current semantic clause (16/16) with NO shared cap
@@ -194,7 +217,7 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       behavior stays. Factor old74-key formatter verbatim into typed helper;
       DISTINCT prepared label appends31 plan_* keys for105 total, no schema drift
       on old publish. WAITING uses same105-key response with result=none/plan0.
-- [ ] Independently test exact AB→C backfill/snapshot science and old output
+- [x] Independently test exact AB→C backfill/snapshot science and old output
       immutability through initial build/hit/miss/rebuild. Include new-node growth,
       edge-only growth/UA suppression, accepted legacy growth, occurrence-only
       repeats, minimum-weight lowering/±0 ties with NO count growth, and duplicate
@@ -206,7 +229,7 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       output, held runs/namespace/ABA/cancellation and actual new/old CLI grammar/
       replay schemas. No manufactured overflow, private pointer editing, required
       biological improvement or timing threshold.
-- [ ] Root admits affected five-profile checks/useful compile time/RSS/fanout,
+- [x] Root admits affected five-profile checks/useful compile time/RSS/fanout,
       then ONE frozen TWO-child chain/P1 pair: same retained builder THREE
       stage/publish cycles, differing ONLY uncached versus explicit prepared
       publication spelling. BOTH BASE1/full DONOR validations3/snapshots3/fresh
@@ -220,9 +243,16 @@ max4 global native jobs and drained FIRST acquisition. Later scopes unselected.
       own cache science; large TREE is a consistency/cost/lifetime control. No
       automatic matrix, timing win, statistical/allocator/parallel/general-DAG/
       biology claim, history redraw/exports or20B run.
-- [ ] Independent actual-packet/final-documentation review and scoped clean/
+- [x] Independent actual-packet/final-documentation review and scoped clean/
       drained closure before counting ordinal4 ONCE at4/10. Choose ordinal5 only
       from actual findings under the SAME goal; no later scope preselection.
+
+Following recommendation ONLY, not selected/planned/started: retained WHOLE-DAG
+ingestion would expose existing native complete-graph add through the useful
+resident builder, matching larch2's same-owner whole sampled/alternative merge
+workflow before another micro-timing/cache-cap campaign. It would need distinct
+complete-input science/history/backfill/cache-invalidation controls, not only a
+repeated identical real TREE; full parity/optimizer support remain unclaimed.
 
 ## Campaign65 — retained root intents and historical-context backfill
 
