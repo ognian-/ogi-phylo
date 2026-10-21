@@ -19,7 +19,8 @@ struct radius_spr_candidate {
   uint64_t proposal_ns{}, score_ns{}, rollback_ns{};
 };
 struct radius_spr_report {
-  bool attempted{}, complete{}, incomplete{}, selected{}, committed{}, cancelled{};
+  // baseline_scored is an observation, not an assumption that zero is absent.
+  bool attempted{}, complete{}, incomplete{}, selected{}, committed{}, cancelled{}, baseline_scored{};
   uint64_t baseline_score{}, baseline_ua_score{}, score{}, ua_score{};
   uint64_t best_score{}, best_ua_score{}, best_index{spr_no_id};
   uint64_t src{spr_no_id}, dst{spr_no_id}, lca{spr_no_id};

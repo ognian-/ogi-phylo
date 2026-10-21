@@ -183,6 +183,7 @@ bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
       phase_timer initial{report.baseline_ns};
       if (!query(job, report.baseline_score, report.baseline_ua_score)) return false;
     }
+    report.baseline_scored = true;
     report.score = report.best_score = report.baseline_score;
     report.ua_score = report.best_ua_score = report.baseline_ua_score;
     {
