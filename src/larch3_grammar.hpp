@@ -19,6 +19,7 @@ inline constexpr uint64_t merger_retire_kind = 34;
 inline constexpr uint64_t merger_publish_prepared_kind = 35;
 inline constexpr uint64_t merger_add_kind = 36;
 inline constexpr uint64_t merger_stage_fragment_kind = 37;
+inline constexpr uint64_t sample_min_many_kind = 38;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -34,12 +35,13 @@ struct constant_syntax {
 struct resident_command_syntax {
   uint64_t kind{}, candidates{}, name_count{}, edge_count{};
   ckit::grammar::token_range names[5]{};
+  // Bounded integer captures: existing source edges or minimum-sampling IDs.
   ckit::grammar::token_range source_edges[3]{};
 };
 
 // Declaration composition and numeric binary precedence are grammar-authored.
 // Numeric primaries, checked arithmetic and older ordinary commands remain
-// bounded compiled leaves. Resident context-merge commands are composed by whole
+// bounded compiled leaves. Described resident commands are composed by whole
 // syntax descriptions, separately from their semantic prerequisite rules.
 bool recognize_constant(ckit::context&, ckit::delta&, size_t begin, size_t end,
                         constant_syntax&) noexcept;
