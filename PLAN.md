@@ -1,5 +1,21 @@
 # ogi-phylo / larch3 development plan
 
+## Current authorization — ten new coordinated campaigns
+
+The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
+after completed C30/larch62. Progress is **0/10 complete**; the
+[shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
+no-sixth boundaries below remain historical, not a stop on this authorization.
+Select each bounded scope from preceding ACTUAL findings, preserving the
+merging-first non-ML parity priorities below. Independently review/commit
+concrete plans BEFORE relevant source/tests. Continue after each reviewed,
+verified, documented, scoped clean/drained closure; complete only at10/10 and
+do not start an eleventh. Root alone admits native builds/max4 global compiler
+jobs and drained finite acquisitions; retain raw/first failures externally.
+
+Campaign63 selects direct explicit-edge proper-subset DAG merge-back below;
+its concrete plan awaits independent approval/commit before implementation.
+
 ## Current direction — full non-ML larch2 feature parity
 
 Larch3 targets **full larch2 feature parity except all ML and NN features**,
@@ -88,6 +104,128 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign63 — direct proper-subset DAG merge-back
+
+FIRST of the newly authorized TEN coordinated campaigns C31–40/larch63–72;
+current new-run progress0/10. The completed five-campaign ledger above stays
+COMPLETE5/5 and is NOT recounted. The shared ckit plan owns the new authorization
+and counting; do not preselect the other nine scopes. Review/commit this bounded
+plan BEFORE source/tests, with root owning max4 global native jobs and draining
+them before acquisition.
+
+Select a real native composability gap, not another existing tree-pipeline
+wrapper: larch2 `merge.hpp` handles visited DAG postorder, clade alternatives and
+all edges, whereas our fragment helpers explicitly require TREE/E=N−1. Its
+current subtree optimizer still emits trees; do not claim it already produces
+DAG fragments. Existing resident extraction cannot produce a DAG fragment, so
+provide a direct masked DONOR-edge route without an intermediate graph/import
+permission. This campaign does not add arbitrary forests, multi-UA roots, new
+taxa, alias expansion, persistent future-orphans or a new optimizer policy.
+
+- [ ] Add native `merge_dag::add_subdag_contexts(const graph& donor,
+      uint64_t source_edge, subdag_context_report&, error&) noexcept`. Require an
+      already seeded usable BASE owner and an ordinary finalized semantically
+      valid reference-UA DONOR. SOURCE_EDGE is the DONOR's CURRENT RUNTIME edge
+      index, with a real non-UA parent. Its child selects a closed descendant
+      DAG; retain every reachable node/internal edge/alternative/shared descendant
+      exactly ONCE. Use the selected edge parent's actual absolute genome as
+      boundary and its stored weight as attachment weight. Ignore other outside
+      incoming edges as attachments, but validate their source consistency.
+      Different selected incoming edges can yield the same absolute local DAG
+      with different attachment weights. No source IDs/BFS IDs/provenance tokens
+      substitute for the explicit runtime edge.
+- [ ] Validate the whole DONOR honestly BEFORE trusting its cached selected-
+      parent genome; finalized/load-first-incoming caches alone are NOT proof of
+      alternative-path consistency, including paths OUTSIDE the selected DAG.
+      Then build a bounded mark/remap/selected-
+      order view charged to the merger budget; source-sized O(DONOR nodes)
+      selection scratch/scans are explicit, NOT fragment-only complexity. Do NOT
+      materialize a graph, atlas, controller or intermediate output LIMIT. Factor
+      concrete stage/projection/partition/context helpers with explicit selected-
+      DAG policy, not another copy of the tree kernel or generic view framework.
+      Import the chosen boundary once, reconstruct selected absolute genomes
+      topologically using an actually selected incoming path and verify EVERY
+      other selected incoming path exactly. Group outgoing alternatives by clade;
+      require identical descendant sample sets within one clade, disjoint sets
+      across clades and at least TWO distinct clades per real inner node. Leaves
+      retain one existing nonempty identity/unchanged genome; reject duplicate
+      runtime leaf identities in the selected DAG even if genomes agree.
+- [ ] Match the selected root against all exact child-clade contexts in the
+      seeded canonical owner, regardless of parent genome. Require a proper
+      subset of BASE's fixed universe and strict cardinality decrease for every
+      internal/context edge. No context or incompatibility fails/poisons with no
+      UA fallback. Local DAG nodes/internal edges contribute once, NOT once per
+      represented tree/path, and attachments once per context. Keep minimum/
+      first-equal stored weights and stage-before-attach chronology explicit.
+      Preserve ALL old TREE-only ordered/final APIs, schemas and legacy fragment
+      counters; new operation has its own per-call source/selection/alternative
+      work and reuses truthful stage/attach observations. Stable canonical
+      records/maps and source-free snapshots remain required; no borrowed DONOR
+      state escapes return.
+- [ ] Define `subdag_context_report` around ONE
+      `fragment_context_batch_report fragment` (one selected input), with copied
+      source edge/parent/root, source and selected node/edge/leaf geometry,
+      boundary entries, source-validated/selection-complete flags, selection
+      scratch/scan/elapsed observations and separate alternative-path scan/check/
+      projection/timer work. Selected nodes exclude synthetic UA; selected edges
+      include its one chosen attachment plus internal DAG edges. First-path
+      projection and alternative verification counters are distinct actual work;
+      alternative time is explicitly nested in local stage, not double-added.
+      Staged/attached/global complete, failed prefixes and active row timing keep
+      Campaign62 meanings; a failed native call is destroy-only.
+- [ ] Add checked `workspace::merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE,
+      result, resident_subdag_merge_report&, error&) noexcept`, composing ONE
+      `resident_merge_report common` and ONE native `subdag` report. Both handles
+      are ordinary resident graph kinds; no anchored-fragment tag is fabricated.
+      Cheap names/free-slot/handles/kinds/edge/global-cap/private-plan checks
+      precede initialization. Global DONOR/input/output caps apply, not local SPR
+      search node/leaf caps. Add BASE once, ingest selected DONOR DAG once,
+      snapshot/full-validate/publish ONE independently owned merged_result.
+      Reuse concrete resident transaction machinery where appropriate, without
+      cloning the whole bridge. Common count2/added reflects BASE plus completed
+      selected-root attachment, not two complete graphs or staged-only success.
+      Admit MAIN once +ALL retained graph/run LIMITs +ONE merger/output LIMIT,
+      NO extra controller/intermediate quota. Preserve all source/run views,
+      atomic failure/result/name, released-current observations, synchronous
+      cancellation, serial actual workers1 and outputs surviving BOTH inputs.
+- [ ] Add genuine described `merge_subdag(DEST,BASE,DONOR,SOURCE_EDGE)` command,
+      kind29/bit28, with a whole10-atom production and separate semantic clauses.
+      SOURCE_EDGE is deliberately ONE decimal uint64 literal for this first
+      command, not expressions/constants; no hidden handwritten argument parser
+      or shared grammar-cap growth. Three names use words1..6 and edge word7,
+      existing facts/refiners/dependencies/replay/NeedInput/check-only semantics
+      stay. New response exposes exact copied source/selection/DAG-stage/context
+      work with a separately frozen schema BEFORE evaluation; ALL old command
+      schemas remain unchanged. Help documents literal runtime edge IDs.
+- [ ] Independently test a literal multi-context BASE and genuine DONOR DAG with
+      alternative children/shared descendants and TWO outside incoming edges to
+      the selected root. Derive exact partitions/arcs/genomes/mutations/weights
+      and local occurrences independently; prove both matching parent genomes
+      receive the DAG and shared records count once. Equivalent finite tree
+      enumeration is SECONDARY only. Cover selected-edge boundary/weight choice,
+      reordered IDs, collisions, chain/CDRA ×copied/shared, source-free ownership,
+      stable bound maps, bad inside AND outside-parent nonfirst incoming genomes,
+      unequal alternative sets, overlap,
+      duplicate/unknown/changed leaf identities, unary/full-universe/no-context,
+      invalid edge/kind/handle/name, real allocation/node/edge limits, exact/short/
+      overflowing admission/held runs, cancellation/poison/atomic cleanup. Keep
+      old tree rejection contracts and affected strict native regressions.
+- [ ] Root admits proportional five-profile affected checks, useful changed-
+      build cost/RSS/fanout, and ONE frozen TWO-child chain/P1 comparison. Direct:
+      `merge_subdag(joined,source,source,13252)` on the canonical real10k tree;
+      reference: sample1979/id12 → extract node12 → existing merge_fragment.
+      Read-only edge mapping establishes13252(parent5→child12), NOT raw edge11,
+      with696 real nodes/695 internal edges/516 leaves/31 boundary entries and
+      1057 mutation records. Freeze exact recipe/schema/checker before native
+      acquisition and drain jobs first. Same final science/source-free controls,
+      honest differing preparation/materialization/quotas, no timing/biology win,
+      warmup/redraw/history/exports/automatic20B. Tiny literal DAG tests own real
+      DAG science; large input is deliberately a TREE consistency control.
+- [ ] Independently review actual evidence/documents and close clean/drained;
+      count this new ordinal1 ONCE at1/10, then select ordinal2 from its findings
+      under the SAME new ten-campaign goal. Do not count the prior five again or
+      silently preselect later campaigns.
 
 ## Completed Campaign62 — request-final-context fragment reconciliation
 
