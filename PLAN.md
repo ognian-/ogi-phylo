@@ -38,6 +38,14 @@ and lifetime planning, useful parallelism, reduced copying, honest equivalent-
 work runtime/memory measurements and scaling toward 20B and beyond. No mandatory
 timing win, biological improvement or production qualification is introduced.
 
+Identity scope clarification: native larch2 has ONE scalar sample identity per
+leaf and its native loader selects the first condensed-leaf name. Our native
+loader retains all source names, but ordinary merge uses its compatibility/
+primary name and canonical leaves each have one identity. Distinct-name alias
+expansion would be NEW preservation semantics, not a demonstrated native-larch2
+parity gap; do not silently change taxa or merely remove the fragment rejection.
+UShER condensed samples already expand into separate runtime sibling leaves.
+
 **Novel optimization algorithms remain deferred until non-ML parity is reached,
 not cancelled.** Then proceed with the separately developed algorithms through
 concrete adapters. The prior five-campaign goal is complete. The new authorization
@@ -49,14 +57,15 @@ while preserving their historical results and architectural contracts.
 
 User authorization2026-10-21 starts exactly FIVE NEW coordinated campaigns after
 the completed C25/larch57 run: larch58–62 / shared-C26–30, under ONE goal.
-Current progress3/5; Campaign58, Campaign59 and Campaign60 are COMPLETE.
+Current progress4/5; Campaign58, Campaign59, Campaign60 and Campaign61 are COMPLETE.
 Campaign60 is counted ONCE as ordinal3 after independent final reviews and
 coordinated clean-drained closure PASS.
-Campaign61's bounded ordered fragment batch is now SELECTED / PLANNING;
-it is not implemented or counted complete.
+Campaign61's bounded ordered fragment batch is COMPLETE; ordinal4 is counted
+ONCE after independent original-packet/final-documentation reviews and scoped
+clean-drained closure PASS.
 Campaign58's independent original-packet, technical and final-documentation
 reviews pass; scoped commits and coordinated
-clean-drained closure count each completed ordinal ONCE. The SAME goal continues to ordinal4.
+clean-drained closure count each completed ordinal ONCE. The SAME goal continues to ordinal5.
 The [shared plan](../ckit/PLAN.md) owns counting and continuation. Select each
 later scope from the preceding actual findings; do not preselect four additional
 features or count planning as completion. Review/commit concrete consumer plans
@@ -77,7 +86,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign61 — bounded ordered fragment-context batch
+## Completed Campaign61 — bounded ordered fragment-context batch
 
 Ordinal4/5 follows the clean completed larch60/shared-C28 campaign. The observed
 single-fragment attempt is2.340–2.537ms inside74.486–79.627ms whole resident merge,
@@ -87,8 +96,44 @@ matching algorithm. This is the selected bounded continuation of Campaign60's
 recommendation, not full fragment parity or a promise of a timing win. Shared/C29
 advance their independently reviewed grammar frontier in parallel. Review and
 commit this plan BEFORE source/tests; root owns all native admission/draining.
+Reviewed plan `c2d8cd2` precedes native `eadee60`, grammar `c33727b`, independent
+tests `f12ccab`, frozen host/checker `212cee0` and test registration `0fac59d`.
+Independent source reviews and all five39/39 affected profiles pass:
+R12.59/D28.04/A48.58/U36.87/T127.32s, including the new literal order/lifecycle
+test and actual34-child CLI suite. There are NO
+app compile/test failures or production repairs in this campaign. The first
+production changed-build is9.570440285s/95,268KiB maximum-child RSS atj2, spanning
+eight library TUs plus CLI/archive/link: incremental fanout, not isolated or cold
+cost. First host synthetic8/8 and current host CTest1/1 in0.65s pass separately.
+Originals are external in
+`../ogi-phylo-results/campaign29-larch61-verification.gx55dl/`.
+The FIRST frozen eight-child batch/control real10k acquisition passes with no
+failure/retry after native jobs drain. Original packets/manifest/TSV are external
+at `../ogi-phylo-results/campaign61-merge-fragments-attempt1.tsv` and its companions.
+Observed merge pipeline82.311–85.038ms batch versus231.889–245.360ms summed
+singles, tracked copies1,266,630 versus3,799,890B and snapshots1 versus3 accompany
+the SAME local work/geometry. Batch has no intermediate owned output; this
+recipe's native owner peaks are EQUAL across arms, not a general lower-peak
+promise. ONE pair/configuration is not statistics, an allocator ranking or new
+trees; native merge remains SERIAL1. Independent original-packet audit passes753
+code identities, all272 regenerated TSV cells,200 commands/472 responses and24
+validation jobs. Final-documentation review and scoped clean-drained closure
+PASS; ordinal4 is counted ONCE,4/5 under the SAME active goal.
 
-- [ ] Add `workspace::merge_fragments(const char* destination, object_handle base,
+The recommended next native candidate is request-FINAL-context ingestion of1..3
+fragments: stage/canonicalize every local node/internal edge, then attach each
+owned staged root against ONE final prefix. Attachments create edges, not new
+clade partitions, so no fixpoint or persistent orphan queue is needed. Preserve
+the current ORDERED API as distinct semantics; final context-set independence
+would not imply bitwise input-order independence for signed-zero ties/history/
+canonical IDs. Stage-versus-attachment success/failure/timer reporting is an
+essential contract, not a reason to count staged-only inputs as complete. This
+candidate is NOT yet selected or planned; it remains the post-closure recommendation.
+Parallel preparation/reconciliation and broader persistent deferred matching
+remain separate parity/performance work. Distinct-alias expansion is the new
+semantics extension clarified above, not an existing native-larch2 parity blocker.
+
+- [x] Add `workspace::merge_fragments(const char* destination, object_handle base,
       const object_handle* fragments, size_t count, object_handle& result,
       resident_merge_report&, error&) noexcept`, supporting1..3 ordered fragments.
       Keep existing `merge_fragment` as a count1 compatibility delegate and keep
@@ -98,7 +143,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       `add_fragment_contexts` on each argument in order. Repeated handles are
       legal and contribute once PER ingestion. Snapshot once, fully validate once
       and publish ONE independently owned `merged_result` after every step succeeds.
-- [ ] Preserve the native per-call context rule EXACTLY. Fragment i freezes its
+- [x] Preserve the native per-call context rule EXACTLY. Fragment i freezes its
       OWN call-entry canonical prefix, seeing contexts introduced by earlier
       fragments but never future ones. Matching remains all current exact child-
       clade contexts regardless of parent genome, with unchanged explicit
@@ -107,7 +152,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       fails immediately; later inputs cannot rescue it. No batch-wide original-
       BASE-only context freeze, UA fallback, future-orphan queue, alias expansion,
       retroactive attachment or parallel mutable-owner semantics is introduced.
-- [ ] Reuse the existing four report input rows: BASE at0, fragments at1..count;
+- [x] Reuse the existing four report input rows: BASE at0, fragments at1..count;
       for valid requests `report.count=1+count`, and `added` counts successful
       ingestions. Success has native `graphs_added=1`, `fragment_successes=count`,
       ordinary add1/snapshot1 and summed actual local/context work. Fragment
@@ -116,7 +161,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       attempted/success/problem/offset/duration and leave later rows unattempted
       after failure. Copied prefix/native/budget observations survive disposal of
       the destroy-only temporary merger; they are not snapshot occurrence proof.
-- [ ] Validate arity/pointer BEFORE indexing or arithmetic, copy every bounded
+- [x] Validate arity/pointer BEFORE indexing or arithmetic, copy every bounded
       valid fragment handle before resetting report, and copy destination. Resolve
       ALL cheap destination/slot/handle/kind/finalized/global-cap/worker/private-
       limit checks before native initialization, including a bad LAST handle.
@@ -127,7 +172,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       merge plus ONE future output LIMIT with checked addition. Count does not
       multiply quotas; there is NO controller/atlas or intermediate output LIMIT.
       Both input and accumulated output use GLOBAL, not local SPR search caps.
-- [ ] Any late failure/cancellation publishes nothing, preserves result/name and
+- [x] Any late failure/cancellation publishes nothing, preserves result/name and
       source science/private budgets/retained-run state/views, destroys partial
       output before observing released current and always retires the merger.
       MAIN descriptor history may legitimately increase after admission. Stop
@@ -136,7 +181,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       save/reload/sampling/ABA reuse. By-value BASE supports result-variable
       reuse; caller report/name/result storage is otherwise distinct. All merge,
       snapshot and full validation work remains SERIAL1 even at requestedP4.
-- [ ] Add genuine described `merge_fragments(DEST,BASE,F0[,F1[,F2]])` syntax as
+- [x] Add genuine described `merge_fragments(DEST,BASE,F0[,F1[,F2]])` syntax as
       THREE whole productions (8/10/12 atoms) for3..5 captured literal object names, plus
       separately authored semantic prerequisite/kind/action/output clauses.
       Preserve actual predecessor/environment dependencies, meaningful/raw spans,
@@ -152,7 +197,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       76 summary/7 input keys and1+count input rows. Help describes ordered
       current-context enrichment, not unordered/deferred merging or a full
       scripting grammar port.
-- [ ] Independent tiny literal tests prove BOTH order-sensitive cases: two
+- [x] Independent tiny literal tests prove BOTH order-sensitive cases: two
       orders succeed with different exact attachment sets when the earlier
       larger fragment adds a new matching context; and one order succeeds while
       unmatched-first rejects without future rescue. Derive exact roles,
@@ -162,7 +207,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       ancestry. Cover count1 equivalence, count2/3, repeats/new and preexisting
       roots, per-call growing-prefix work, chain/CDRA, source-free results,
       save/reload/sampling/slot reuse.
-- [ ] Cover zero/excess/overflowing arity/null requests, ALL cheap last-handle/
+- [x] Cover zero/excess/overflowing arity/null requests, ALL cheap last-handle/
       kind/stale/foreign/name/full-slot failures, late second/third native
       incompatibility with exact attempted prefixes and unused rows, real
       merger/output/global node/edge exhaustion, exact/one-byte-short/overflow
@@ -172,7 +217,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       exercise all three described arities, captures/spans/comments/newlines,
       malformed/incomplete/extra/wrong-type inputs, predecessor pending/reuse/
       invalidation, no-work check-only and once-only/sticky/output-error replay.
-- [ ] Root admits focused affected Release/Debug/ASan/UBSan/TSan checks, source
+- [x] Root admits focused affected Release/Debug/ASan/UBSan/TSan checks, source
       review and a frozen EIGHT-child real10k paired workflow: chain/CDRA ×P1/P4
       × batch/control. Reuse the SAME explicit sample1979/id12 → unchanged
       extract_many(node12) fragment THREE times. Batch adds BASE once plus three
@@ -186,7 +231,7 @@ commit this plan BEFORE source/tests; root owns all native admission/draining.
       and first failures, use no warmups/redraws/exports/biology/timing-win gate or
       automatic20B run. Observe actual allocations/copies/peaks/phase costs and
       practical changed-build fanout/RSS without promising lower owner peak.
-- [ ] Independently review actual evidence and final documents, preserve honest
+- [x] Independently review actual evidence and final documents, preserve honest
       grammar/native/parity limitations, and select the next frontier from the
       findings. Close coordinated clean/drained as ordinal4 ONCE, at4/5 under
       the SAME goal, then continue to its fifth and final authorized campaign.
@@ -230,9 +275,11 @@ explicit fragments around one BASE/owner/snapshot, reusing four report input
 rows. Each native call freezes its OWN current prefix: earlier fragments can
 create contexts for later ones, never retroactively vice versa. A chained-single
 control can compare scientific projection, not occurrence ancestry or equal quota
-shape. The bounded batch is now selected/planned in Campaign61 above. Genuine deferred orphan matching,
-multi-alias support and parallel preparation/reconciliation remain DISTINCT
-merging parity/performance gaps, not requirements silently discharged by batching.
+shape. The bounded batch is implemented and COMPLETE in Campaign61 above. Genuine deferred orphan matching,
+parallel preparation/reconciliation remain DISTINCT merging parity/performance
+gaps, not requirements silently discharged by batching. Distinct-name alias
+expansion is a NEW preservation extension, not native-larch2 parity, as clarified
+by the later identity scout above.
 
 - [x] Add `workspace::merge_fragment(const char* destination, object_handle base,
       object_handle fragment, object_handle& result, resident_merge_report&,
@@ -349,8 +396,9 @@ Ordinal2 is counted ONCE; the SAME goal continues at2/5 complete.
       or manufacture anonymous names. This first API supports ONE nonempty
       explicit identity per leaf: reject multiple sample aliases, an explicitly
       empty compatibility identity, or disagreement between a compatibility
-      identity and the sole sample entry. Alias expansion is a remaining parity
-      gap, not an implicit first-alias policy. The API itself interprets node0's owned
+      identity and the sole sample entry. Alias expansion is a separate preservation
+      extension, not an implicit first-alias policy or demonstrated native-larch2
+      parity requirement. The API itself interprets node0's owned
       genome as the explicit boundary, including an empty reference genome (the
       graph format has no separate persistent boundary tag). Require semantic
       consistency of supplied cached genomes, then rebuild destination real

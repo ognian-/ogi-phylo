@@ -309,6 +309,19 @@ Campaign60 is COMPLETE; ordinal3 is counted ONCE,3/5 under the SAME active goal,
 which continues to ordinal4. See [resident fragment enrichment](#resident-fragment-context-enrichment)
 and [verification status](RESULTS.md#sixtieth-campaign-resident-fragment-context-composition).
 
+Campaign61 implements ordered `merge_fragments` for1..3 explicit fragments with
+one BASE/owner/snapshot. Independent source reviews and all five39/39 profiles
+pass, as does the FIRST frozen eight-child real10k comparison without failure/
+retry. Observed merge82.31–85.04ms batch versus231.89–245.36ms summed singles
+comes with copies1,266,630 versus3,799,890B and snapshots1 versus3. One fresh
+pair/configuration is not statistics, allocator ranking, within-merge scaling
+or new trees; this recipe's native owner peaks are equal across arms. No app
+failure or production repair occurred. Independent original-packet/final-
+documentation reviews and scoped clean-drained closure PASS.
+Campaign61 is COMPLETE; ordinal4 is counted ONCE,4/5 under the SAME active goal.
+See [ordered fragment batches](#ordered-fragment-context-batches) and
+[current status](RESULTS.md#sixty-first-campaign-ordered-fragment-context-batching).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -341,6 +354,7 @@ fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 merge_fragment(DEST, BASE, FRAGMENT);
+merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
 merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]);
@@ -1889,8 +1903,10 @@ poisons the merge owner, leaving destruction safe but further use unsupported.
 
 This is a SERIAL native API. Campaign60 adds the checked resident workflow
 below, not a change to these native eligibility or occurrence contracts. Future
-orphan retention, retroactive matching against later inputs, multi-alias
-expansion and parallel mutable merging remain separate parity/performance work. See
+orphan retention, retroactive matching against later inputs and parallel mutable
+merging remain separate parity/performance work. Distinct-alias expansion is a
+new preservation extension, not demonstrated native-larch2 parity: native larch2
+keeps one scalar/primary identity, as does our ordinary scientific projection. See
 [Campaign59 evidence](RESULTS.md#fifty-ninth-campaign-native-proper-subset-context-enrichment).
 
 ### Resident fragment-context enrichment
@@ -1956,8 +1972,65 @@ including37.50–39.83ms snapshot. These are nested single observations, not a
 paired speedup, statistical scaling or allocator ranking. The next recommended
 candidate is ordered1..3-fragment ingestion with one BASE/owner/snapshot, not
 yet selected. Each call would see earlier fragments' newly created contexts,
-but never future contexts; deferred orphan matching, multi-alias expansion and
-parallel preparation/reconciliation remain separate merging gaps.
+but never future contexts; deferred orphan matching and parallel preparation/
+reconciliation remain separate merging gaps. Multi-distinct-name expansion is a
+separate NEW semantics extension, not a native-larch2 feature-parity requirement.
+
+### Ordered fragment-context batches
+
+```text
+merge_fragments(joined, accumulated, fragment0, fragment1, fragment2);
+```
+
+`workspace::merge_fragments` and `merge_fragments(DEST,BASE,F0[,F1[,F2]])` accept
+one to three ordered explicit anchored-fragment inputs. The singular C++ API
+delegates count1; its command/schema and ordinary merging stay unchanged. BASE
+is added ONCE, then each fragment uses the unchanged native context kernel, then
+ONE snapshot/full validation/owned result publishes. Repeated handles are legal:
+each contributes local occurrence history once, not a new topology guarantee.
+The existing report has2..4 input rows, `count=1+N`/success `added=1+N`, native
+`graphs_added=1`/`fragment_successes=N`; complete ancestry is not replayed.
+
+ORDER CAN CHANGE SCIENCE. Each fragment sees its OWN call-entry prefix, including
+nodes introduced by earlier fragments but not future ones. Earlier unmatched
+input fails immediately; later inputs do not rescue it or receive retroactive
+attachments. A literal independent oracle proves both differing successful
+attachment sets and the unmatched-first failure. Same-order chained singular
+commands compare scientific projection only, not occurrence history, publication
+atomicity or identical reservation shape.
+
+All handles are copied and all cheap arity/name/slot/handle/kind/global-cap checks
+finish before native initialization, even for a bad last input. The admission
+remains every held workspace/run LIMIT plus ONE merge/output LIMIT, NO atlas/
+controller/intermediate quota. Invalid spans reject before indexing/count+1;
+report count is0 then. Native late failure preserves copied attempted prefixes,
+publishes nothing and retires all staged owners; output remains independently
+usable after ALL input drops. Stop gates and execution remain synchronous/SERIAL1.
+
+The plural command has THREE executable whole syntax productions and SEPARATE
+semantic kind/count/action/output clauses; captured arity, actual predecessor
+facts and spans remain authoritative. Five private staged names fit existing
+two16-word facts/two refiners without cap growth. New plural response labels keep
+the same76 summary/7 input keys; old schemas remain. This is not a completed
+scripting grammar port. Source reviews, all five affected39/39 profiles and the
+separate eight-group host checker pass. FIRST real10k eight-child comparison
+also passes: local work/geometry agree, snapshots3→1 and intermediate graphs
+disappear; observed summed merge231.89–245.36ms versus82.31–85.04ms batch is a
+single fresh pair per configuration, not a statistical/allocator/parallelism or
+biology claim. Native owner peaks are equal for this recipe. Large zero-export
+consistency and source-free ownership checks do not replace the stronger tiny
+literal order/mutation/genome oracle. Independent original-packet/final reviews
+and scoped clean-drained closure PASS; see
+[Campaign61 status](RESULTS.md#sixty-first-campaign-ordered-fragment-context-batching).
+
+The next recommended, NOT selected, candidate is a distinct native request-final-
+context batch: stage all local records first, then match every root against one
+final prefix. Edge attachment does not add clade partitions, so one pass needs
+no fixpoint/persistent orphan queue. Preserve current ordered semantics and
+truthful stage-versus-attachment reports; context-set independence would not
+promise bitwise order independence for ties/history/IDs. Distinct-alias expansion
+needs an explicit new identity-preservation policy, not silent compatibility-name
+dropping. UShER condensed samples already expand into separate runtime leaves.
 
 ### Explicit owned named-graph merge
 

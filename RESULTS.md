@@ -5,7 +5,150 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest completed implementation: [resident fragment composition](#sixtieth-campaign-resident-fragment-context-composition), ordinal3/5 under the active continuation.
+Latest completed implementation: [ordered fragment batching](#sixty-first-campaign-ordered-fragment-context-batching), ordinal4/5 under the active continuation.
+
+## Sixty-first campaign: ordered fragment-context batching
+
+COMPLETE; ordinal4 is counted ONCE,4/5 under the SAME active goal, which continues
+to its fifth/final authorized campaign. Reviewed plan `c2d8cd2` precedes native `eadee60`, grammar `c33727b`,
+independent tests `f12ccab`, frozen host/checker `212cee0` and registration
+`0fac59d`. Independent production/test/host source reviews pass. Native kernel,
+shared core/MIR/libogi production and every old command schema are unchanged.
+
+`workspace::merge_fragments` accepts1..3 ordered explicit anchored fragments and
+reuses the singular bridge core (singular delegates count1). One ordinary BASE
+ingestion precedes local fragment calls, ONE snapshot/full validation and one
+owned result. Count is1+N, success added1+N/native graphs_added1/fragment_successesN,
+not N complete inputs. Every cheap input check precedes initialization; native
+incompatibility retains the true successful/failed prefix, skips later inputs
+and publishes nothing. Full MAIN/graph/run plus ONE merge/output admission has
+no phantom controller or intermediate quota. Output survives all input drops;
+all native merge/snapshot/validation remains SERIAL1 with synchronous stop gates.
+
+Each native call freezes its OWN entry context prefix. Earlier fragments can
+create later matches; future inputs never rescue unmatched earlier fragments or
+retroactively add attachments. Thus order can change science. Independent tiny
+literal tests prove both different successful attachment sets and unmatched-first
+failure, plus same-order chained scientific projection, repeated inputs/signed-
+zero weights/occurrences, failure/quotas, held-run/source ledgers and source-free
+lifecycle. The new actual CLI suite exercises34 subprocesses. The THREE plural
+syntax productions and separate semantic kind/count/action/output clauses keep
+captured arity/predecessor facts authoritative without cap growth: five names,
+two16-word facts/two refiners, appended kind27/bit26, unchanged76/7 response keys.
+Other bootstrap syntax/native leaves do not become a complete grammar port.
+
+The first changed production build passes9.570440285s/95,268KiB maximum-child
+RSS atj2: eight library TUs plus CLI/archive/link, not isolated/cold/aggregate
+compiler-memory cost. Original verification lives in
+[`campaign29-larch61-verification.gx55dl`](../ogi-phylo-results/campaign29-larch61-verification.gx55dl/).
+The affected scope is26 native+13 actual CLI suites,39 checks per profile:
+
+| Profile | Final affected checks | Seconds |
+| --- | ---: | ---: |
+| Release | 39/39 PASS | 12.59 |
+| Debug | 39/39 PASS | 28.04 |
+| ASan | 39/39 PASS | 48.58 |
+| UBSan | 39/39 PASS | 36.87 |
+| TSan | 39/39 PASS | 127.32 |
+
+There are NO app compile/test failures or production repairs in this campaign.
+Companion C's retained test-only native readiness-oracle failure/repair is a
+separate scope, not an app failure. First current host synthetic8/8 and current
+host CTest1/1 in0.65s pass; Python host checking is separate from native sanitizer
+coverage. Shared/C verification also passes all five declared scopes. All app
+profiles, independent audits/final-documentation reviews and scoped clean-drained
+closure PASS.
+
+The FIRST independently reviewed/frozen EIGHT-child real10k comparison passes
+all8 after native jobs drain, with no failure/retry. Chain/CDRA ×P1/P4
+× batch/control reuse the SAME unchanged node12 fragment THREE times. Batch
+has one BASE/three local calls/snapshot1; control chains three singular commands
+and retires intermediates only after successors exist. Actual21/29 commands
+and45/73 responses PER batch/control child (200 commands/472 responses total)
+reflect honest materialization/effect differences; actual
+intermediate output LIMITs differ too. Compare scientific projection/work/
+geometry and lifecycle, NOT occurrence ancestry or identical allocation shape.
+No warmup/redraw/export/history/20B/timing-win/biology gate is introduced.
+Manifest status records docs-only dirty PLAN/README/RESULTS in shared/application
+repos with code/build/input identities frozen; it is NOT a clean-at-acquisition
+claim. Later scoped clean-drained closeout is a separate gate and passes.
+
+Original evidence is external:
+[`campaign61-merge-fragments-attempt1.tsv`](../ogi-phylo-results/campaign61-merge-fragments-attempt1.tsv),
+its [manifest](../ogi-phylo-results/campaign61-merge-fragments-attempt1.tsv.manifest.json)
+and [eight original packets](../ogi-phylo-results/campaign61-merge-fragments-attempt1.tsv.runs.jsonl.gz).
+Every child has the same3 fragment calls/2088 real-node visits/2085 internal
+edges/3 context attachments/39894 frozen-prefix scans/22302 partition probes.
+One complete BASE seed in batch versus three in control,3→1 snapshots and
+intermediate publication/drop work deliberately differ. All final outputs remain
+13299N/13298E/17054M=A; three external validation jobs EACH (24 total), source-free
+merged validation, sampled-survivor validation and ABA reuse pass. Final inventory
+has0 graphs/private/run charges plus192B MAIN session bookkeeping, not zero
+session memory. Zero exports make this consistency/work/geometry/lifetime proof,
+not graph-byte equality, added represented trees or biological improvement.
+
+Durations below are milliseconds. Merge pipeline is ONE wrapper total in batch
+versus the SUM of three singular totals in control; snapshot time is nested
+inside it, not an extra additive speedup. RSS is actual wait4 process KiB;
+allocations/copies SUM actual merger+output observations over the arm's calls.
+
+| Storage / workers / arm | Whole CLI ms | RSS KiB | Merge pipeline ms | Snapshots | Snapshot ms | Intermediate current max B | Allocations SUM | Tracked copies SUM B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| chain / P1 / control | 411.244208 | 54,544 | 245.359700 | 3 | 131.234639 | 7,963,675 | 1,453 | 3,799,890 |
+| chain / P1 / batch | 246.913180 | 46,456 | 84.459067 | 1 | 37.837005 | 0 | 515 | 1,266,630 |
+| chain / P4 / control | 395.012255 | 54,520 | 231.888992 | 3 | 112.936362 | 7,963,675 | 1,453 | 3,799,890 |
+| chain / P4 / batch | 235.028917 | 46,648 | 82.310889 | 1 | 37.912574 | 0 | 515 | 1,266,630 |
+| CDRA / P1 / control | 400.765081 | 56,036 | 239.851526 | 3 | 116.630895 | 11,540,016 | 1,459 | 3,799,890 |
+| CDRA / P1 / batch | 243.992837 | 47,752 | 84.478134 | 1 | 40.992714 | 0 | 517 | 1,266,630 |
+| CDRA / P4 / control | 403.221678 | 56,132 | 240.386790 | 3 | 120.802866 | 11,540,016 | 1,459 | 3,799,890 |
+| CDRA / P4 / batch | 245.911237 | 47,664 | 85.038470 | 1 | 42.666879 | 0 | 517 | 1,266,630 |
+
+The merge admission maxima are1152MiB batch versus1280MiB control, not identical
+reservation shape: control's old output coexists with its successor. MAIN512 +
+held parent128/fragment128 + merge256 + future output128MiB counts loaded BASE
+as MAIN-owned, not another private quota; control adds a real intermediate128.
+Common parser16/controller32/score32/output128/aggregate2048MiB limits,300s
+timeout/256GiB address-space cap are unchanged. This merge allocates/reserves NO
+controller, though sampling/extraction use theirs.
+
+This recipe has EQUAL per-arm maximum native merger peaks13,514,064B chain /
+17,237,872B CDRA, output peaks8,888,971B /12,465,312B and final output currents
+7,963,675B /11,540,016B respectively. These are per-owner maxima/current charges,
+not SUM RSS or a general lower-peak guarantee; the batch retains prior native
+ingestion state until its one owner retires. All merges remain actual SERIAL1,
+including requestedP4. The observed82.311–85.038ms batch versus231.889–245.360ms
+three-single pipeline and tracked copies3,799,890→1,266,630B are ONE fresh pair
+per configuration, not statistics, allocator ranking, within-merge parallel
+scaling or biology. Independent tiny literal order/partition/arc/genome/endpoint-
+mutation/minimum/signed-zero tests supply stronger science than the unchanged
+large fragment. Formal independent original-packet audit passes753 code identities,
+all272 regenerated TSV cells,200 commands/472 responses/24 validation jobs and
+exact original bindings/work/timers/quotas/lifetimes. Independent final-
+documentation review and scoped clean-drained closure PASS; ordinal4 is counted
+ONCE, separately from host acceptance and TSV publication.
+
+Read-only next-frontier scout recommends, but does NOT select, a distinct native
+request-final-context batch of1..3 fragments: first own/canonicalize every local
+node/internal edge, then reconcile every staged root against ONE final prefix.
+Attachments only change edge records, never node partitions/leaf sets, so no
+fixpoint or persisted orphan queue is required. Preserve the ordered API and
+report staging versus completed attachment truthfully, including failures and
+nonoverlapping timer scopes. Context-set independence is not bitwise input-order
+independence for signed-zero ties, occurrence history or canonical IDs. Independent
+reverse-prerequisite/both-success fixtures should demonstrate the new semantics;
+broader persistent deferred matching and parallel preparation remain later work.
+
+Identity scout correction to older roadmap wording: native larch2 stores ONE
+scalar sample_id per leaf (`phylo_dag.hpp:25`), selects the first condensed leaf
+name on native load (`load_proto_dag.hpp:115–117`) and copies that scalar while
+sampling. Our native loader retains all names as metadata, but ordinary merge
+also selects compatibility/primary name and uses one-identity canonical leaves.
+Distinct-alias expansion is NEW preservation semantics, not a demonstrated
+native-larch2 parity gap. Merely dropping the fragment rejection would lose
+identities, not implement expansion. UShER condensed samples already expand into
+distinct sibling runtime leaves in both projects. Any future alias-preserving
+extension needs a joint explicit BASE/fragment/taxon policy and independent
+identity/partition/sampling oracle; it is not silently included in this batch.
 
 ## Sixtieth campaign: resident fragment-context composition
 
@@ -148,9 +291,11 @@ projection, not source-occurrence ancestry or identical reservation shape; a
 late batch failure would publish nothing, unlike earlier committed singles.
 Independent order-sensitive tiny fixtures should prove both different successful
 outputs and unmatched-first rejection. Genuine deferred orphan matching needs
-owned unresolved-root state/reconciliation/final-no-match contracts; multi-alias
-support and deterministic parallel preparation/reconciliation are other distinct
-merging parity/performance frontiers. Batching does not silently complete them.
+owned unresolved-root state/reconciliation/final-no-match contracts; deterministic
+parallel preparation/reconciliation is another distinct merging frontier. The
+later identity scout clarifies that multi-distinct-alias expansion is NEW
+preservation semantics, not native-larch2 parity. Batching completes none of those
+separate tasks implicitly.
 
 ## Fifty-ninth campaign: native proper-subset context enrichment
 
