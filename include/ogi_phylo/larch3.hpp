@@ -7,6 +7,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/retained_spr.hpp>
+#include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/validation_batch.hpp>
 #include <ogi_phylo/anchored.hpp>
 #include <ogi/coro/stop_token.hpp>
@@ -444,6 +445,41 @@ struct resident_minimum_spr_report {
   uint64_t publication_source_current_bytes{}, publication_controller_current_bytes{};
   resident_minimum_spr_view_report views[4]{};
 };
+struct resident_best_spr_job_report {
+  object_handle source{};
+  uint64_t id{};
+  bool initialized{};
+  sampling_job_status status{sampling_job_status::pending};
+  sampling_job_status search_status{sampling_job_status::pending};
+  sampling_job_status publication_status{sampling_job_status::pending};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+  // Copied aggregate/winner observations, never the caller-owned candidate
+  // journal or working pointers. Prefix best is not a committed winner.
+  radius_spr_report search{};
+  spr_metrics working{};
+  compact_snapshot_metrics compact{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  resident_spr_budget working_budget{}, output_budget{};
+  uint64_t prepare_ns{}, search_ns{}, publication_ns{};
+};
+struct resident_minimum_best_spr_report {
+  uint64_t sample_seed{}, start{}, count{}, radius{}, pair_cap{}, published{};
+  uint64_t reserved_bytes{}, prepare_ns{}, total_ns{}, source_prepare_ns{}, sampling_ns{};
+  bool cancelled{};
+  minimum_mutation_report preparation{};
+  sampling_batch_metrics runtime{}, sampling{};
+  sampling_spr_batch_metrics search{}, publication{};
+  resident_spr_budget controller{};
+  // Same actual phase CURRENT scopes as minimum random SPR. The source may
+  // share MAIN with newly allocated wrappers, so these need not be equal.
+  uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
+  uint64_t search_source_current_bytes{}, search_controller_current_bytes{};
+  uint64_t publication_source_current_bytes{}, publication_controller_current_bytes{};
+  resident_minimum_spr_view_report views[4]{};
+  resident_best_spr_job_report jobs[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -511,7 +547,8 @@ class workspace {
                          resident_minimum_sample_report*, error&) noexcept;
   bool spr_trees_impl(const char*, const object_handle*, size_t count, uint64_t seed,
                       uint64_t start, uint64_t trials, object_handle (&outputs)[4],
-                      resident_spr_report&, resident_minimum_spr_report*, error&) noexcept;
+                      resident_spr_report*, resident_minimum_spr_report*,
+                      resident_minimum_best_spr_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -687,6 +724,18 @@ class workspace {
   bool spr_min_trees(const char* prefix, object_handle source, uint64_t sample_seed,
                      uint64_t spr_seed, uint64_t start, size_t count, uint64_t trials,
                      object_handle (&outputs)[4], resident_minimum_spr_report&, error&) noexcept;
+  // Complete deterministic radius-neighborhood search on minimum source views.
+  // Every emitted pair (including invalid/no-op pairs) consumes pair_cap. Only
+  // a COMPLETE scan may replay the strict lowest score, lex(src,dst) on ties.
+  // Cap/cancel/error cannot publish a prefix best. Plan pair_cap+1 tentative
+  // graft slots, not accepted moves; inactive rollback history remains charged.
+  // Uses the same private view/working/final-assignment transaction above, but
+  // has no random SPR seed, trial journal or RNG observations. The full native
+  // candidate journal retires with the controller; reports copy only aggregates.
+  bool spr_min_best_trees(const char* prefix, object_handle source, uint64_t sample_seed,
+                          uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
+                          object_handle (&outputs)[4], resident_minimum_best_spr_report&,
+                          error&) noexcept;
   // Joined 1..4 independently owned assigned outputs from sampled/Fitch trees
   // or anchored fragments. Each fragment output preserves anchored_fragment,
   // including empty-UA fragments; every ordinary output is fitch_tree. Mixed
