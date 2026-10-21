@@ -37,7 +37,7 @@ if(OGI_PHYLO_BUILD_LARCH3 AND NOT TARGET ckit::core)
 endif()
 
 add_library(ogi_phylo src/graph.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/minimum_sampling.cpp src/sampling_view.cpp src/sampling_batch.cpp src/sampling_session.cpp src/sampling_export.cpp src/sampling_spr.cpp src/spr_merge.cpp src/fitch.cpp src/fitch_batch.cpp src/working_fitch.cpp src/working_fitch_batch.cpp src/retained_spr.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp src/anchored.cpp src/anchored_batch.cpp src/anchored_session.cpp)
-target_sources(ogi_phylo PRIVATE src/compact_snapshot.cpp src/anchored_retained.cpp src/anchored_retained_session.cpp src/validation_batch.cpp)
+target_sources(ogi_phylo PRIVATE src/compact_snapshot.cpp src/anchored_retained.cpp src/anchored_retained_session.cpp src/validation_batch.cpp src/radius_spr.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
 target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::executor ogi_cdra_experiment Threads::Threads)
 if(OGI_PHYLO_SANITIZER STREQUAL "none")
@@ -211,7 +211,7 @@ if(BUILD_TESTING)
   endforeach()
   # The expanded ownership/policy crossings are intentionally bounded, but
   # instrumented builds need more than the ordinary native test's 60 seconds.
-  set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr test_spr_anchored test_compact_snapshot test_anchored_retained test_retained_spr_resume test_anchored_retained_session test_anchored_retained_groups PROPERTIES TIMEOUT 180)
+  set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr test_spr_anchored test_compact_snapshot test_anchored_retained test_retained_spr_resume test_anchored_retained_session test_anchored_retained_groups test_radius_spr PROPERTIES TIMEOUT 180)
   if(OGI_PHYLO_SANITIZER STREQUAL "thread")
     # The legacy exhaustive sampler matrix exceeds 60s even in isolation under
     # unoptimized TSan. Keep its workload and instrumentation; bound it like the
@@ -311,6 +311,10 @@ if(BUILD_TESTING)
     set_tests_properties(test_larch3_spr_min_many_cli PROPERTIES TIMEOUT 180)
     add_test(NAME test_larch3_spr_min_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_spr_min_campaign.py")
     set_tests_properties(test_larch3_spr_min_campaign PROPERTIES TIMEOUT 180)
+    add_test(NAME test_larch3_spr_min_best_many_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_spr_min_best_many_cli.py" --larch3 "$<TARGET_FILE:larch3>")
+    set_tests_properties(test_larch3_spr_min_best_many_cli PROPERTIES TIMEOUT 180)
+    add_test(NAME test_larch3_spr_min_best_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_spr_min_best_campaign.py")
+    set_tests_properties(test_larch3_spr_min_best_campaign PROPERTIES TIMEOUT 180)
   endif()
   add_test(NAME test_fitch_journal_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_journal_campaign.py")
   add_test(NAME test_exact_comparison COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_compare_loaders.py")
