@@ -9,6 +9,7 @@ inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
 inline constexpr uint64_t constant_kind = 21;
 inline constexpr uint64_t merge_fragment_kind = 26;
 inline constexpr uint64_t merge_fragments_kind = 27;
+inline constexpr uint64_t merge_fragments_final_kind = 28;
 inline constexpr size_t initializer_word = 13;
 enum class initializer : uint64_t { quoted_path = 1, alias = 2, numeric = 3 };
 enum class arithmetic_action : uint16_t { add, subtract, multiply };

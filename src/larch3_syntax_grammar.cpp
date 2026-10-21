@@ -28,6 +28,7 @@ constexpr syntax_description declaration{alternatives, 3, true};
 // command; they cannot accept a partial command as complete.
 constexpr atom fragment_keyword{atom_kind::literal, {"merge_fragment", 14}};
 constexpr atom fragments_keyword{atom_kind::literal, {"merge_fragments", 15}};
+constexpr atom final_keyword{atom_kind::literal, {"merge_fragments_final", 21}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -44,9 +45,18 @@ constexpr atom fragments_two_production[]{fragments_keyword, opening, name,
 constexpr atom fragments_three_production[]{fragments_keyword, opening, name,
   comma, base_name, comma, fragment_name, comma, second_fragment_name,
   comma, third_fragment_name, closing};
+constexpr atom final_one_production[]{final_keyword, opening, name,
+  comma, base_name, comma, fragment_name, closing};
+constexpr atom final_two_production[]{final_keyword, opening, name,
+  comma, base_name, comma, fragment_name, comma, second_fragment_name, closing};
+constexpr atom final_three_production[]{final_keyword, opening, name,
+  comma, base_name, comma, fragment_name, comma, second_fragment_name,
+  comma, third_fragment_name, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
-   fragment_production, 8},
+   fragment_production, 8}
+};
+constexpr production fragments_alternatives[]{
   {uint32_t(merge_fragments_kind), uint64_t{1} << (merge_fragments_kind - 1),
    fragments_one_production, 8},
   {uint32_t(merge_fragments_kind), uint64_t{1} << (merge_fragments_kind - 1),
@@ -54,12 +64,36 @@ constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragments_kind), uint64_t{1} << (merge_fragments_kind - 1),
    fragments_three_production, 12}
 };
-constexpr syntax_description resident_command{fragment_alternatives, 4, true};
+constexpr production final_alternatives[]{
+  {uint32_t(merge_fragments_final_kind), uint64_t{1} << (merge_fragments_final_kind - 1),
+   final_one_production, 8},
+  {uint32_t(merge_fragments_final_kind), uint64_t{1} << (merge_fragments_final_kind - 1),
+   final_two_production, 10},
+  {uint32_t(merge_fragments_final_kind), uint64_t{1} << (merge_fragments_final_kind - 1),
+   final_three_production, 12}
+};
+struct resident_operation {
+  uint32_t kind;
+  syntax_description syntax;
+  char const* signature;
+};
+// Each operation's whole description is independently bounded (8/30/30 atoms).
+// Keyword matching routes only to grammar data; it never parses arguments or
+// chooses an arity. Do not grow the shared atom cap for unrelated operations.
+constexpr resident_operation resident_operations[]{
+  {uint32_t(merge_fragment_kind), {fragment_alternatives, 1, true},
+   "expected merge_fragment(DEST, BASE, FRAGMENT)"},
+  {uint32_t(merge_fragments_kind), {fragments_alternatives, 3, true},
+   "expected merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]])"},
+  {uint32_t(merge_fragments_final_kind), {final_alternatives, 3, true},
+   "expected merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]])"}
+};
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
-  {uint32_t(merge_fragments_kind), 0, fragments_one_production, 1}
+  {uint32_t(merge_fragments_kind), 0, fragments_one_production, 1},
+  {uint32_t(merge_fragments_final_kind), 0, final_one_production, 1}
 };
-constexpr syntax_description resident_prefix{fragment_prefix, 2, false};
+constexpr syntax_description resident_prefix{fragment_prefix, 3, false};
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
 // Stable syntax IDs are deliberately independent of native arithmetic IDs.
@@ -130,8 +164,19 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
   for (size_t i = begin; i < end; ++i)
     if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
   const token_stream stream{&input, count, token_at};
+  syntax_matches prefix{};
+  const auto targeted = match(resident_prefix, stream, 0, count, prefix);
+  if (targeted == status::invalid || targeted == status::exhausted) return targeted;
+  if (targeted != status::matched) return status::no_match;
+  if (prefix.count != 1) return status::invalid;
+  resident_operation const* operation{};
+  for (auto const& candidate : resident_operations)
+    if (candidate.kind == prefix.matches[0].id) { operation = &candidate; break; }
+  if (!operation) return status::invalid;
+  output = {};
+  output.kind = operation->kind;
   syntax_matches matches{};
-  const auto outcome = match(resident_command, stream, 0, count, matches);
+  const auto outcome = match(operation->syntax, stream, 0, count, matches);
   if (outcome == status::matched && matches.count == 1) {
     auto const& selected = matches.matches[0];
     resident_command_syntax prepared{};
@@ -151,18 +196,13 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     return status::matched;
   }
   if (outcome == status::invalid || outcome == status::exhausted) return outcome;
-  syntax_matches prefix{};
-  const auto targeted = match(resident_prefix, stream, 0, count, prefix);
-  if (targeted != status::matched) return status::no_match;
-  output = {};
-  output.kind = prefix.matches[0].id;
   return status::native_error;
 }
 
 char const* resident_command_signature(uint64_t kind) noexcept {
-  return kind == merge_fragments_kind
-    ? "expected merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]])"
-    : "expected merge_fragment(DEST, BASE, FRAGMENT)";
+  for (auto const& operation : resident_operations)
+    if (operation.kind == kind) return operation.signature;
+  return "unknown resident command grammar operation";
 }
 
 ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept {

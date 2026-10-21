@@ -45,6 +45,18 @@ constexpr predicate resident_three_fragments[]{
   {0, 0, __UINT64_MAX__, merge_fragments_kind},
   {0, 15, __UINT64_MAX__, 5}
 };
+constexpr predicate resident_final_one_fragment[]{
+  {0, 0, __UINT64_MAX__, merge_fragments_final_kind},
+  {0, 15, __UINT64_MAX__, 3}
+};
+constexpr predicate resident_final_two_fragments[]{
+  {0, 0, __UINT64_MAX__, merge_fragments_final_kind},
+  {0, 15, __UINT64_MAX__, 4}
+};
+constexpr predicate resident_final_three_fragments[]{
+  {0, 0, __UINT64_MAX__, merge_fragments_final_kind},
+  {0, 15, __UINT64_MAX__, 5}
+};
 // Own syntax and the real immediate source predecessor must both be captured
 // before the staging-only name/environment leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
@@ -53,10 +65,13 @@ constexpr clause resident_clauses[]{
   {resident_kind, 2, 0, 0, {}, false, true, 0},
   {resident_one_fragment, 2, 1, 0, {}, false, true, 0},
   {resident_two_fragments, 2, 1, 0, {}, false, true, 0},
-  {resident_three_fragments, 2, 1, 0, {}, false, true, 0}
+  {resident_three_fragments, 2, 1, 0, {}, false, true, 0},
+  {resident_final_one_fragment, 2, 2, 0, {}, false, true, 0},
+  {resident_final_two_fragments, 2, 2, 0, {}, false, true, 0},
+  {resident_final_three_fragments, 2, 2, 0, {}, false, true, 0}
 };
 constexpr semantic_description resident_command{
-  inputs, 2, resident_clauses, 4, command_key, ckit::fact_domain::semantic
+  inputs, 2, resident_clauses, 7, command_key, ckit::fact_domain::semantic
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},
