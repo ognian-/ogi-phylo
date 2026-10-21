@@ -182,7 +182,7 @@ struct exports {
       graph initial{};anchored_extraction_metrics observed{};load_options options{.memory=&memory,.storage=config.storage,.genomes=config.genomes,
         .max_nodes=config.max_nodes,.max_edges=config.max_nodes*4,.root_boundary=atlas.boundary(anchors[i])};
       if(!atlas.extract(anchors[i],initial,options,observed,err)||!atlas.verify(anchors[i],initial,options,err)||
-         !path(name,config.prefix,id,"initial.pb",err)||!save_native(initial,name.data(),memory,err))return false;
+         !path(name,config.prefix,id,"initial.pb",err)||!save_native_with_external_boundary(initial,atlas.boundary(anchors[i]),name.data(),memory,err))return false;
     }
     if(!global_path(name,config.prefix,"trials.tsv",err))return false;trials=fopen(name.data(),"wx");if(!trials)return fail(err,errc::io,0,"cannot exclusively create session trials");
     if(fprintf(trials,"wave\tid\ttrial\tstate_before\tstate_after\tattempts\tinvalid_proposals\tincumbent_score\tincumbent_ua_score\tcandidate_score\tcandidate_ua_score\taccepted\tsrc\tdst\told_parent\told_destination_parent\tnew_parent\tbridge_child\tsuppressed\tremoved_count\tnew_count\tremoved_edge_0\tremoved_edge_1\tremoved_edge_2\tremoved_edge_3\tnew_edge_0\tnew_edge_1\tnew_edge_2\tnew_edge_3\tnode_slots\tedge_slots\tcandidate_nodes\tcandidate_edges\tretained_nodes\tretained_edges\n")<0)return fail(err,errc::io,0,"session trials header failed");
@@ -196,8 +196,11 @@ struct exports {
     if(ordinal>=wave_count||jobs<(ordinal+1)*width)return fail(err,errc::invalid_graph,ordinal,"session proof wave unavailable");
     uint64_t accepted{},ties{},worse{};
     for(size_t i=0;i<width;++i){const auto& record=records[ordinal*width+i];const auto id=record.trajectory_id;
-      if(!path(name,config.prefix,id,"working.pb",err,ordinal)||!save_native(*session.projection(i),name.data(),memory,err)||
-         !path(name,config.prefix,id,"fitch.pb",err,ordinal)||!save_native(*session.output(i),name.data(),memory,err))return false;
+      const auto* anchor=session.active_anchor(i);const auto* atlas=session.atlas();
+      if(!anchor||!atlas)return fail(err,errc::invalid_graph,i,"session proof active anchor unavailable");
+      const auto boundary=atlas->boundary(*anchor);
+      if(!path(name,config.prefix,id,"working.pb",err,ordinal)||!save_native_with_external_boundary(*session.projection(i),boundary,name.data(),memory,err)||
+         !path(name,config.prefix,id,"fitch.pb",err,ordinal)||!save_native_with_external_boundary(*session.output(i),boundary,name.data(),memory,err))return false;
       for(uint64_t k=0;k<record.completed_trials;++k){const auto& t=entries[record.trial_begin+k];const auto& m=t.move;
         const uint64_t values[]{ordinal,id,k+1,t.state_before,t.state_after,t.attempts,t.invalid_proposals,t.incumbent_score,t.incumbent_ua_score,
           t.candidate_score,t.candidate_ua_score,uint64_t(t.accepted),m.src,m.dst,m.old_parent,m.old_destination_parent,m.new_parent,m.bridge_child,

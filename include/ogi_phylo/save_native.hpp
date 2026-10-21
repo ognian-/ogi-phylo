@@ -36,6 +36,19 @@ struct native_save_metrics {
 bool save_native(const graph&, const char* path, memory_budget&, error&) noexcept;
 bool save_native(const graph&, const char* path, memory_budget&, error&, native_save_metrics&) noexcept;
 
+// Explicit owned-PAYLOAD export for callers that preserve a fixed UA boundary
+// OUTSIDE the protobuf. The supplied nonnull owning store/handle must exactly
+// match the actual UA genome by CONTENT, checked read-only BEFORE writer
+// allocation or creation; missing/invalid/mismatching seeds are invalid_graph.
+// The seed IS NOT SERIALIZED or retained. The caller must separately preserve
+// it and supply it to load/finalize/validation on reload; the PB alone is NOT a
+// complete fixed-boundary graph. Ordinary writer bytes/exclusive/partial-file
+// semantics are unchanged. This is not an unchecked default-writer escape.
+bool save_native_with_external_boundary(const graph&, root_genome_boundary,
+                                       const char* path, memory_budget&, error&) noexcept;
+bool save_native_with_external_boundary(const graph&, root_genome_boundary,
+                                       const char* path, memory_budget&, error&, native_save_metrics&) noexcept;
+
 // Explicit read-only projection output, byte-identical to saving its owned
 // materialization. Requires a previously verified view with its finalized
 // immutable source, payload/genome owners and budgets alive for the whole call.

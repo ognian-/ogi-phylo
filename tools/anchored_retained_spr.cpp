@@ -162,16 +162,16 @@ bool export_results(const configuration& c,const anchored_source& atlas,const sl
                     const anchored_retained_job* jobs,const graph& merged,memory_budget& controller,error& err) {
   if(!c.prefix)return true;buffer<char> name{controller,true};
   for(size_t i=0;i<count;++i) {
-    const auto& s=slots.values[i];const auto& job=jobs[i];
-    if(!path(name,c.prefix,job.id,"working.pb",err)||!save_native(s.projection,name.data(),controller,err)||
-       !path(name,c.prefix,job.id,"fitch.pb",err)||!save_native(s.output,name.data(),controller,err)||
+    const auto& s=slots.values[i];const auto& job=jobs[i];const auto boundary=atlas.boundary(*job.anchor);
+    if(!path(name,c.prefix,job.id,"working.pb",err)||!save_native_with_external_boundary(s.projection,boundary,name.data(),controller,err)||
+       !path(name,c.prefix,job.id,"fitch.pb",err)||!save_native_with_external_boundary(s.output,boundary,name.data(),controller,err)||
        !path(name,c.prefix,job.id,"anchor.map",err)||!save_map(atlas,job,name.data(),controller,err)||
        !path(name,c.prefix,job.id,"boundary.tsv",err)||!save_boundary(atlas,*job.anchor,name.data(),err))return false;
     // Initial materialization is proof-only and never occurs in timed work.
     memory_budget proof_memory{c.seed_bytes};graph initial{};anchored_extraction_metrics metrics{};
     load_options proof{.memory=&proof_memory,.storage=c.storage,.genomes=c.genomes,.max_nodes=c.max_nodes,.max_edges=c.max_nodes*4};
     if(!atlas.extract(*job.anchor,initial,proof,metrics,err)||!atlas.verify(*job.anchor,initial,proof,err)||
-       !path(name,c.prefix,job.id,"initial.pb",err)||!save_native(initial,name.data(),controller,err))return false;
+       !path(name,c.prefix,job.id,"initial.pb",err)||!save_native_with_external_boundary(initial,boundary,name.data(),controller,err))return false;
   }
   if(!global_path(name,c.prefix,"merged.pb",err)||!save_native(merged,name.data(),controller,err)||
      !global_path(name,c.prefix,"trials.tsv",err))return false;

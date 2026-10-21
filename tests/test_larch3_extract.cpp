@@ -76,6 +76,52 @@ void dense_control(const graph& value,storage_backend backing){memory_budget scr
   // note SOURCE copies; never call it inside actual frozen-history spans.
   CHECK(validate_semantics_dense(value,frozen(value,scratch,backing),err)&&!scratch.current());}
 bool zero_writer(const native_save_metrics& m){return !m.nodes&&!m.edges&&!m.mutations&&!m.alleles&&!m.encoded_bytes&&!m.bytes_written&&!m.write_calls&&!m.buffer_bytes&&!m.scratch_charge_bytes&&!m.allocations&&!m.tracked_copy_bytes;}
+// The PB is a projection plus a separately retained seed, NOT a standalone
+// fixed-UA archive. Source provenance/annotations and MAT reference flags are
+// not encoded; every projected payload and actual sparse genome is checked.
+bool seeded_projection(const graph& source,const graph& loaded){
+  if(source.nodes.size()!=loaded.nodes.size()||source.edges.size()!=loaded.edges.size()||source.root!=loaded.root||source.mutations.size()!=loaded.mutations.size()||source.alleles.size()!=loaded.alleles.size()||loaded.newick.size||
+    !larch3_test::same_text(source,source.reference_sequence,loaded,loaded.reference_sequence)||!larch3_test::same_text(source,source.reference_id,loaded,loaded.reference_id))return false;
+  for(uint64_t i=0;i<source.nodes.size();++i){const auto& a=source.nodes[i];const auto& b=loaded.nodes[i];text_ref primary{};
+    if(a.kind==node_kind::leaf)primary=a.compat_sample_present?a.compat_sample:a.sample_count?source.samples[a.samples_begin]:text_ref{};
+    if(b.source_id!=int64_t(i)||a.kind!=b.kind||b.label.size||b.annotation_count||b.compat_sample_present!=(a.kind==node_kind::leaf)||b.sample_count!=uint64_t(a.kind==node_kind::leaf)||
+      !larch3_test::same_text(source,primary,loaded,b.compat_sample)||!larch3_test::same_genome(source,i,loaded,i))return false;}
+  for(uint64_t i=0;i<source.edges.size();++i){const auto& a=source.edges[i];const auto& b=loaded.edges[i];
+    if(b.source_id!=int64_t(i)||a.parent!=b.parent||a.child!=b.child||a.clade!=b.clade||a.mutation_count!=b.mutation_count||larch3_test::float_bits(a.weight)!=larch3_test::float_bits(b.weight))return false;
+    for(uint64_t j=0;j<a.mutation_count;++j){const auto& x=source.mutations[a.mutation_begin+j];const auto& y=loaded.mutations[b.mutation_begin+j];
+      if(x.position!=y.position||x.parent!=y.parent||x.allele_count!=y.allele_count||!larch3_test::same_text(source,x.chromosome,loaded,y.chromosome))return false;
+      for(uint64_t k=0;k<x.allele_count;++k)if(source.alleles[x.alleles_begin+k]!=loaded.alleles[y.alleles_begin+k])return false;}}
+  return true;
+}
+void external_boundary_guards(const graph& fragment,const char* directory,const char* existing,const char* existing_control,storage_backend backing,unsigned ordinal){
+  error err{};char own_path[512]{},cross_path[512]{},rejected[512]{};
+  snprintf(own_path,sizeof(own_path),"%s/external-own-%u.pb",directory,ordinal);snprintf(cross_path,sizeof(cross_path),"%s/external-cross-%u.pb",directory,ordinal);snprintf(rejected,sizeof(rejected),"%s/external-rejected-%u.pb",directory,ordinal);
+  memory_budget seed_memory{uint64_t{8}<<20},writer{uint64_t{128}<<10},own_writer{uint64_t{128}<<10};
+  {graph seed{};REQUIRE(seed.initialize({.nodes=1},{.memory=&seed_memory,.storage=backing,.genomes=genome_mode::shared},err));
+    // Do not materialize/import the subject: materialize intentionally notes
+    // source copies. This allocation-free scan leaves its history unchanged.
+    const auto source_before=observe(*fragment.memory);genome_entry entries[64]{},entry{};uint64_t count{};auto cursor=fragment.genome_storage.begin(fragment.nodes[fragment.root].genome);
+    while(fragment.genome_storage.next(cursor,entry)){REQUIRE(count<64);entries[count++]=entry;}REQUIRE(count>1);
+    genome_handle equal{},wrong{},wrong_base{};REQUIRE(seed.genome_storage.from_entries(entries,count,equal,err)&&seed.genome_storage.from_entries(entries,count-1,wrong,err));
+    // The fixture's original reference is AAA: 1 and 2 are both nonreference.
+    entries[0].base=entries[0].base==1?2:1;REQUIRE(seed.genome_storage.from_entries(entries,count,wrong_base,err));
+    const root_genome_boundary matching{&seed.genome_storage,equal};const auto seed_before=observe(seed_memory),writer_before=observe(writer);
+    const root_genome_boundary invalid[]{ {},{nullptr,equal},{&seed.genome_storage,{}},{&seed.genome_storage,wrong},{&seed.genome_storage,wrong_base},
+      {&seed.genome_storage,{__UINT64_MAX__,1}},{&seed.genome_storage,{equal.id,__UINT64_MAX__}} };
+    const char* paths[]{rejected,existing};
+    for(auto boundary:invalid)for(auto* path:paths){native_save_metrics metrics{};metrics.nodes=99;metrics.bytes_written=99;
+      CHECK(!save_native_with_external_boundary(fragment,boundary,path,writer,err,metrics)&&err.code==errc::invalid_graph&&zero_writer(metrics)&&
+        same(writer_before,observe(writer))&&same(source_before,observe(*fragment.memory))&&same(seed_before,observe(seed_memory))&&!exists(rejected)&&files_equal(existing,existing_control));}
+    native_save_metrics metrics{};REQUIRE(save_native_with_external_boundary(fragment,matching,cross_path,writer,err,metrics));
+    REQUIRE(save_native_with_external_boundary(fragment,{&fragment.genome_storage,fragment.nodes[fragment.root].genome},own_path,own_writer,err));
+    CHECK(files_equal(cross_path,own_path)&&metrics.nodes==fragment.nodes.size()&&metrics.edges==fragment.edges.size()&&metrics.bytes_written==metrics.encoded_bytes&&metrics.bytes_written>0&&metrics.allocations==1&&!writer.current()&&!writer.scratch_current()&&!own_writer.current());
+    {memory_budget input_memory{uint64_t{8}<<20},reload_memory{uint64_t{8}<<20};input_source input{};graph loaded{};load_options options{.memory=&reload_memory,.storage=backing,.root_boundary=matching};
+      REQUIRE(input.open(cross_path,{},input_memory,err)&&load_native(input.view(),options,loaded,err)&&finalize_graph(loaded,options,err));
+      CHECK(seeded_projection(fragment,loaded)&&validate_semantics(loaded,options,err));}
+    CHECK(same(source_before,observe(*fragment.memory))&&same(seed_before,observe(seed_memory))&&files_equal(existing,existing_control)&&!exists(rejected));
+    CHECK(!unlink(own_path)&&!unlink(cross_path));
+  }CHECK(!seed_memory.current()&&!writer.current()&&!own_writer.current());
+}
 void writer_guards(const graph& fragment,const graph& ordinary,const char* directory,storage_backend backing,unsigned ordinal){
   error err{};char owned_path[512]{},view_path[512]{},rejected[512]{};snprintf(owned_path,sizeof(owned_path),"%s/owned-%u.pb",directory,ordinal);snprintf(view_path,sizeof(view_path),"%s/view-%u.pb",directory,ordinal);snprintf(rejected,sizeof(rejected),"%s/rejected-%u.pb",directory,ordinal);
   memory_budget control{uint64_t{8}<<20},view_memory{uint64_t{8}<<20},a{uint64_t{128}<<10},b{uint64_t{128}<<10};
@@ -86,6 +132,7 @@ void writer_guards(const graph& fragment,const graph& ordinary,const char* direc
   for(const auto* path:paths){native_save_metrics m{};m.allocations=99;m.nodes=99;CHECK(!save_native(fragment,path,writer,err,m)&&err.code==errc::unsupported&&zero_writer(m)&&same(before,observe(writer))&&same(source_before,observe(*fragment.memory)));}
   {tree_sampler sampler{};sampled_tree_view view{};sampling_metrics m{};REQUIRE(sampler.initialize(fragment,frozen(fragment,control,backing),err)&&sampler.sample_view(1979,12,view,{.memory=&view_memory,.storage=backing},m,err));
     for(const auto* path:paths){native_save_metrics saved{};saved.bytes_written=99;CHECK(!save_native(view,path,writer,err,saved)&&err.code==errc::unsupported&&zero_writer(saved)&&same(before,observe(writer)));}}
+  external_boundary_guards(fragment,directory,owned_path,view_path,backing,ordinal);
   CHECK(!exists(rejected)&&files_equal(owned_path,view_path)&&!unlink(owned_path)&&!unlink(view_path));
 }
 

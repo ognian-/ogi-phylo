@@ -243,7 +243,12 @@ void seed_lifetime_and_native() {
   fitch_metrics metrics{};CHECK(owner.reassign(output,oo,{},metrics,err));CHECK(owner.verify(output,oo,{},err));
   char path[]="/tmp/ogi-fixed-root-XXXXXX";const auto fd=mkstemp(path);CHECK(fd>=0);if(fd<0)return;close(fd);unlink(path);
   memory_budget io{uint64_t{16}<<20},rm{uint64_t{16}<<20};load_options ro{.memory=&rm};
-  CHECK(save_native(output,path,io,err));
+  native_save_metrics implicit{};
+  CHECK(!save_native(output,path,io,err,implicit)&&err.code==errc::unsupported&&
+        !io.current()&&!io.allocation_count()&&!implicit.nodes&&!implicit.bytes_written&&
+        !implicit.encoded_bytes&&!implicit.write_calls&&access(path,F_OK)!=0);
+  CHECK(save_native_with_external_boundary(output,
+    {&output.genome_storage,output.nodes[output.root].genome},path,io,err));
   {input_source input{};CHECK(input.open(path,{},io,err));graph reloaded{};ro.root_boundary={&output.genome_storage,output.nodes[output.root].genome};
     CHECK(load_native(input.view(),ro,reloaded,err));CHECK(finalize_graph(reloaded,ro,err));
     CHECK(validate_semantics_dense(reloaded,ro,err));

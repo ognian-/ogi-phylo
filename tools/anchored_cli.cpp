@@ -94,7 +94,8 @@ bool save_jobs(const anchored_source& atlas,const anchored_job* jobs,size_t coun
       (unsigned long long)job.original_score,(unsigned long long)job.normalized_score,(unsigned long long)c.reassignment.score,(unsigned long long)job.selected_score,
       unsigned(job.selected_candidate),unsigned(job.improved),unsigned(history?history[i].committed:job.improved),(unsigned long long)c.initial_state,(unsigned long long)c.final_state,
       (unsigned long long)c.attempted,(unsigned long long)c.rejected,(unsigned long long)c.accepted,(unsigned long long)c.move.src,(unsigned long long)c.move.dst);
-    auto save=[&](const char* kind,const graph& g){snprintf(suffix,sizeof(suffix),".job-%llu.%s.pb",(unsigned long long)job.id,kind);return path_for(path,prefix,suffix,err)&&save_native(g,path.data(),memory,err);};
+    const auto boundary=atlas.boundary(*job.anchor);
+    auto save=[&](const char* kind,const graph& g){snprintf(suffix,sizeof(suffix),".job-%llu.%s.pb",(unsigned long long)job.id,kind);return path_for(path,prefix,suffix,err)&&save_native_with_external_boundary(g,boundary,path.data(),memory,err);};
     if(!save("fragment",*job.fragment)||!save("normalized",*job.normalized))return false;
     snprintf(suffix,sizeof(suffix),".job-%llu.anchor.map",(unsigned long long)job.id);
     if(!path_for(path,prefix,suffix,err)||!save_map(atlas,job,path.data(),memory,err))return false;

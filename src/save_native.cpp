@@ -156,19 +156,28 @@ struct view_projection {
 
 template<class Projection>
 bool save_projection(const Projection& projection, const char* path, memory_budget& memory,
-                     error& err, native_save_metrics& metrics) noexcept {
+                     error& err, native_save_metrics& metrics,
+                     const root_genome_boundary* external_boundary) noexcept {
   const auto& g = projection.source;
   if (!projection.ready() || !path || !*path || projection.nodes() > uint64_t(__INT64_MAX__) ||
       projection.edges() > uint64_t(__INT64_MAX__) || !valid_text(g, g.reference_sequence) ||
       !valid_text(g, g.reference_id)) return fail(err, errc::invalid_graph, 0, "native output requires a finalized graph");
   const node* ua{};
   if (!projection.ua(ua, err)) return false;
-  // This wire format has no UA-genome field. Validate the actual handle without
-  // allocation, copying or traversal, then reject a nonreference fixed boundary
-  // BEFORE writer scratch or O_EXCL creation (even for an existing path).
+  // This wire format has no UA-genome field. Validate the actual handle before
+  // writer scratch/O_EXCL. Only the explicitly named owned-payload entry point
+  // supplies a separately retained seed; the ordinary owned/view APIs do not.
   genome_difference_cursor checked{};
   if (!g.genome_storage.begin_difference(ua->genome, ua->genome, checked, err)) return false;
-  if (ua->genome.count)
+  if (external_boundary) {
+    if (!external_boundary->storage)
+      return fail(err, errc::invalid_graph, g.root, "external native output boundary needs its owning store");
+    int order{};
+    if (!external_boundary->storage->compare(external_boundary->genome, g.genome_storage,
+                                             ua->genome, order, err)) return false;
+    if (order)
+      return fail(err, errc::invalid_graph, g.root, "external native output boundary differs from the actual universal ancestor");
+  } else if (ua->genome.count)
     return fail(err, errc::unsupported, g.root, "native output cannot encode a nonreference universal ancestor");
   metrics.nodes = projection.nodes(); metrics.edges = projection.edges();
   writer out{memory, err, metrics};
@@ -218,10 +227,11 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
 
 template<class Projection>
 bool measured_save(const Projection& projection, const char* path, memory_budget& memory,
-                   error& err, native_save_metrics& metrics) noexcept {
+                   error& err, native_save_metrics& metrics,
+                   const root_genome_boundary* external_boundary = nullptr) noexcept {
   metrics = {};
   const auto begin = clock_ns(), allocations = memory.allocation_count(), copies = memory.tracked_copy_bytes();
-  const auto saved = save_projection(projection, path, memory, err, metrics);
+  const auto saved = save_projection(projection, path, memory, err, metrics, external_boundary);
   metrics.allocations = memory.allocation_count() - allocations;
   metrics.tracked_copy_bytes = memory.tracked_copy_bytes() - copies;
   metrics.total_ns = clock_ns() - begin;
@@ -232,6 +242,11 @@ bool measured_save(const Projection& projection, const char* path, memory_budget
 bool save_native(const graph& g, const char* path, memory_budget& memory, error& err,
                  native_save_metrics& metrics) noexcept {
   return measured_save(owned_projection{g}, path, memory, err, metrics);
+}
+bool save_native_with_external_boundary(const graph& g, root_genome_boundary boundary,
+                                       const char* path, memory_budget& memory, error& err,
+                                       native_save_metrics& metrics) noexcept {
+  return measured_save(owned_projection{g}, path, memory, err, metrics, &boundary);
 }
 bool save_native(const sampled_tree_view& view, const char* path, memory_budget& memory, error& err,
                  native_save_metrics& metrics) noexcept {
@@ -244,6 +259,11 @@ bool save_native(const sampled_tree_view& view, const char* path, memory_budget&
 }
 bool save_native(const graph& g, const char* path, memory_budget& memory, error& err) noexcept {
   native_save_metrics metrics{}; return save_native(g, path, memory, err, metrics);
+}
+bool save_native_with_external_boundary(const graph& g, root_genome_boundary boundary,
+                                       const char* path, memory_budget& memory, error& err) noexcept {
+  native_save_metrics metrics{};
+  return save_native_with_external_boundary(g, boundary, path, memory, err, metrics);
 }
 bool save_native(const sampled_tree_view& view, const char* path, memory_budget& memory, error& err) noexcept {
   native_save_metrics metrics{}; return save_native(view, path, memory, err, metrics);
