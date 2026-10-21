@@ -85,6 +85,9 @@ constexpr predicate resident_merger_publish[]{
 constexpr predicate resident_merger_retire[]{
   {0, 0, __UINT64_MAX__, merger_retire_kind}, {0, 15, __UINT64_MAX__, 1}
 };
+constexpr predicate resident_merger_prepared[]{
+  {0, 0, __UINT64_MAX__, merger_publish_prepared_kind}, {0, 15, __UINT64_MAX__, 2}
+};
 // Own syntax and the real immediate source predecessor must both be captured
 // before the staging-only name/environment/literal leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
@@ -104,10 +107,11 @@ constexpr clause resident_clauses[]{
   {resident_merger_begin, 2, 5, 0, {}, false, true, 0},
   {resident_merger_stage, 2, 6, 0, {}, false, true, 0},
   {resident_merger_publish, 2, 7, 0, {}, false, true, 0},
-  {resident_merger_retire, 2, 8, 0, {}, false, true, 0}
+  {resident_merger_retire, 2, 8, 0, {}, false, true, 0},
+  {resident_merger_prepared, 2, 9, 0, {}, false, true, 0}
 };
 constexpr semantic_description resident_command{
-  inputs, 2, resident_clauses, 15, command_key, ckit::fact_domain::semantic
+  inputs, 2, resident_clauses, 16, command_key, ckit::fact_domain::semantic
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},

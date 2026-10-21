@@ -16,6 +16,7 @@ inline constexpr uint64_t merger_begin_kind = 31;
 inline constexpr uint64_t merger_stage_kind = 32;
 inline constexpr uint64_t merger_publish_kind = 33;
 inline constexpr uint64_t merger_retire_kind = 34;
+inline constexpr uint64_t merger_publish_prepared_kind = 35;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.

@@ -35,6 +35,7 @@ constexpr atom merger_begin_keyword{atom_kind::literal, {"merger_begin", 12}};
 constexpr atom merger_stage_keyword{atom_kind::literal, {"merger_stage", 12}};
 constexpr atom merger_publish_keyword{atom_kind::literal, {"merger_publish", 14}};
 constexpr atom merger_retire_keyword{atom_kind::literal, {"merger_retire", 13}};
+constexpr atom merger_prepared_keyword{atom_kind::literal, {"merger_publish_prepared", 23}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -79,6 +80,7 @@ constexpr atom merger_stage_production[]{merger_stage_keyword, opening, name, co
   base_name, comma, stage_edge_literal, closing};
 constexpr atom merger_publish_production[]{merger_publish_keyword, opening, name, comma, base_name, closing};
 constexpr atom merger_retire_production[]{merger_retire_keyword, opening, name, closing};
+constexpr atom merger_prepared_production[]{merger_prepared_keyword, opening, name, comma, base_name, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -123,6 +125,9 @@ constexpr production merger_publish_alternatives[]{
 constexpr production merger_retire_alternatives[]{
   {uint32_t(merger_retire_kind), uint64_t{1} << (merger_retire_kind - 1), merger_retire_production, 4}
 };
+constexpr production merger_prepared_alternatives[]{
+  {uint32_t(merger_publish_prepared_kind), uint64_t{1} << (merger_publish_prepared_kind - 1), merger_prepared_production, 6}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -150,7 +155,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merger_publish_kind), {merger_publish_alternatives, 1, true},
    "expected merger_publish(DEST, BUILDER)", 2},
   {uint32_t(merger_retire_kind), {merger_retire_alternatives, 1, true},
-   "expected merger_retire(BUILDER)", 1}
+   "expected merger_retire(BUILDER)", 1},
+  {uint32_t(merger_publish_prepared_kind), {merger_prepared_alternatives, 1, true},
+   "expected merger_publish_prepared(DEST, BUILDER)", 2}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -161,9 +168,10 @@ constexpr production fragment_prefix[]{
   {uint32_t(merger_begin_kind), 0, merger_begin_production, 1},
   {uint32_t(merger_stage_kind), 0, merger_stage_production, 1},
   {uint32_t(merger_publish_kind), 0, merger_publish_production, 1},
-  {uint32_t(merger_retire_kind), 0, merger_retire_production, 1}
+  {uint32_t(merger_retire_kind), 0, merger_retire_production, 1},
+  {uint32_t(merger_publish_prepared_kind), 0, merger_prepared_production, 1}
 };
-constexpr syntax_description resident_prefix{fragment_prefix, 9, false};
+constexpr syntax_description resident_prefix{fragment_prefix, 10, false};
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
 // Stable syntax IDs are deliberately independent of native arithmetic IDs.
