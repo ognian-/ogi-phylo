@@ -2,9 +2,17 @@
 
 ## Autonomous continuation
 
-Ten consecutive coordinated campaigns, larch43–52 / shared-C11–20, are complete
-under ONE umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
-owns counting/continuation. Campaign43's streamed
+Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
+authorized under ONE ACTIVE umbrella,0/5 complete. The
+[shared progress table](../ckit/PLAN.md#autonomous-five-campaign-run) owns counting
+and continuation. Select each later scope from the preceding actual findings;
+do not preselect four additional features or count planning as completion.
+Review/commit concrete consumer plans before source/test changes. Root owns
+native admission/max4 global compiler jobs, drained finite acquisitions and
+clean scoped handoffs. No sixth campaign is authorized by this new run.
+
+The previous ten coordinated campaigns, larch43–52 / shared-C11–20, are complete;
+their historical evidence/limits remain below. Campaign43's streamed
 assigned-tree Fitch/verification and tiny feedback campaign is complete.
 Campaign44's optional one-pass sparse-journal Fitch emission and C12 signed
 comparisons/equality are complete, with all profiles/costs/first packet and
@@ -12,10 +20,117 @@ independent final reviews passed. Campaign45 implements sparse-event exact Fitch
 verification paired with terminal C13 if/else. The shared ledger owns counting.
 Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
-and deferred-production rules remain; no automatic20B replay or eleventh
-campaign is authorized by this run.
+and deferred-production rules remain; no automatic20B or historical acquisition
+replay is implied by the new authorization.
 
-## Current campaign: Campaign52 complete — independently owned bounded clades
+## Current campaign: Campaign53 planned — fragment-local fixed-boundary Fitch
+
+New run1/5 PLANNED; completed0. Clean baselines app `845f894`, shared
+`ae03c17`, C `28ac1a3`, unchanged libogi `f0d0d5d`. C52 delivered independently
+owned actual-boundary fragments and explicit semantic validation. Make them
+scientifically useful through existing Fitch reassignment before optimizing the
+three global atlas preparations or inventing persistent caches. Native
+tree_fitch already accepts a fixed UA, includes UA-only sites in discovery and
+rederives the source-owned root for reassignment/verification. No native-kernel,
+shared core/MIR, grammar/fact, public API/report or runtime framework change is
+needed for this slice. Pair the independently planned C21 preprocessing work.
+
+- [ ] Extend ONLY existing workspace fitch_trees source eligibility to accept
+      anchored_fragment alongside sampled_tree/fitch_tree. Resolve/copy every
+      request/name/handle and capture a publication kind PER REQUEST before
+      work: fragment input ALWAYS produces anchored_fragment, ordinary input
+      produces fitch_tree. Apply to mixed, repeated and previously Fitch-assigned
+      fragment batches, including EMPTY-UA fragments. Never use a batch-wide
+      fragment flag or launder a fragment into a complete-tree kind.
+- [ ] Preserve native actual-UA initialization and source-pointer preparation
+      deduplication, followed by existing fitch_batch reassignment+exact verify.
+      Input stores/boundaries remain frozen through join; each output owns its
+      imported UA/genomes/payload under a DISTINCT private output LIMIT and
+      survives original DAG, sampled parent AND fragment-input destruction.
+      Preserve runtime topology/order, reference coordinates/bytes, leaf states,
+      names/aliases/annotations and weight bits; canonical ancestors/mutations
+      may change. UA outgoing changes remain included in score and ua_score;
+      inherited UA-only sites cannot vanish because no local edge mutates them.
+- [ ] Keep existing1..4 request/naming/slot/duplicate-source/checked-ID/report
+      and ALL-or-none publication contracts. A failed or cancelled job discards
+      ALL staged outputs, including successful siblings; caller handles remain
+      unchanged, while copied work/status/peaks retain the attempt. Join/drain
+      before cleanup and the final publication stop gate; no mid-kernel stop,
+      rollback or zero-allocation prestop promise beyond existing semantics.
+      Source payload/genome/private/run histories/views and load/inspection
+      counters remain unchanged; admitted main wrapper history can rise.
+- [ ] Complete workspace LIMIT admission remains existing reservations plus
+      ONE controller_bytes and COUNT output_bytes, including input fragments,
+      active-run/future-output quotas, checked overflow/exactMAX. No working,
+      seed, score, atlas or merge quota is secretly added. Keep global graph
+      caps, tile/active-site/node-site-work/journal caps, projection/emission
+      options and output quota failures. Fragment topology/leaves do not grow,
+      so extraction's local bounds remain true without a new full-source atlas
+      or a new max_search restriction on ordinary whole-tree Fitch.
+- [ ] Fragment allowlist becomes stats/objects/validate/Fitch/drop/clear ONLY.
+      Derived fragments STILL reject sample single/batch, native workspace save,
+      ordinary merge, begin/run, clades, re-extraction and SPR before effects,
+      even with an empty UA. Preserve default owned/view writer safeguards and
+      the separately checked external-boundary proof API; no new export path,
+      rebasing, provenance authority, complete-universe interpretation or
+      implicit reinsertion. Existing command/response schemas remain unchanged;
+      copied inventory exposes each output's real preserved kind.
+- [ ] Independent NEW tiny tests, chain/CDRA/P1P4: actual extracted reference-
+      and nonreference-UA fragments plus ordinary trees in interleaved/repeated
+      count1..4 batches. Literal/dense fixed-UA optimum and complete canonical
+      endpoint/state/payload/float-bit checks supplement direct native controls.
+      Rich existing anchors1/2/9 pin optima7/5/2 and UA components1/2/2;
+      their boundary entry counts0/3/3 distinguish reference and fixed roots.
+      A separate eligible6N/5E source with only UA→real-root A→C at site2
+      yields an extracted4N/3E fragment with ZERO local mutations, inherited
+      C boundary, active_sites1 and optimum0. Include source-owned stores, re-Fitch
+      fixed points, mixed per-input output kinds and all remaining forbidden
+      consumers on derived EMPTY/nonempty-UA fragments. Compare default point/
+      two-pass with mature stream-bulk/journal controls without a giant matrix.
+      Drop all ancestors/input fragments before fully checking survivors; hold
+      active-run views/private histories. Exercise names/ABA/stale/foreign/
+      quotas/exactMAX/overflow/work/journal failures, all-or-none cleanup,
+      cancellation, source/input/output aliases, output failure/sticky replay/
+      freshbegin and actual tiny CLI. Preserve existing nonfragment/legacy proof
+      controls and unchanged caller-visible reports.
+- [ ] Narrowly migrate ONLY the newly supported Fitch negatives in existing
+      tests/test_larch3_extract.cpp::unsupported() and
+      tests/test_larch3_extract_cli.py's fragment-consumer table into independent
+      positive fragment-Fitch controls. Keep the other EIGHT unsupported
+      consumers and their zero-effect/sentinel/history/suffix assertions;
+      repeat those bans on derived reference/nonreference-UA fragments too.
+      Do not weaken old extraction/source-lifetime/payload/export assertions or
+      reclassify any real failure as an expected unsupported operation.
+- [ ] Finite FOUR actual CLI children, chain/CDRA x P1/P4, SAME C52 canonical
+      956827B PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8,
+      sample_batch(parent,source,1979,12,1), fixed extracts12/13/15, then
+      fitch(assigned,frag0,frag1,frag2). Per child21 commands/49 response lines.
+      Validate all THREE assigned outputs,
+      drop source/parent_0/ALL THREE fragment inputs, validate the SAME assigned
+      survivors, then drop/cleanup. Copied inventories8→8→3→0 and source/final
+      score/UA/work records bind actual effects, not a signature-only claim.
+      Keep frozen C52 clade metadata/31-entry NONREFERENCE boundary and no redraw/
+      preparation/history/20B child. Explicit existing stream-bulk+journal,
+      tile16/active1M/one-pass-work1B/journal1M; main512/parser16/controller32/
+      score32/output128MiB, aggregate2GiB, local4096N/2048L,300s/256GiB caps.
+      Main+parent+3inputs+3outputs retain1408MiB LIMITs; Fitch admission1440MiB,
+      validation3 BEFORE input drops1536MiB, survivor validation1024MiB. Fitch
+      may prepare requested4 worker capacity for3 jobs; only observed job-body
+      lifetimes, not within-graph/CPU overlap, can be claimed. Freeze exact
+      script/schema/budgets before acquisition with the host author. Zero PB/
+      state/script exports: large proof is actual work/ownership/survivor
+      consistency, not full-byte preservation or an independent biology oracle.
+- [ ] Root admits relevant full Release/focused Debug/ASan/UBSan/TSan and real
+      profile-local CLI; measure only informative changed workspace TU cost/
+      fanout with exact restoration, not unchanged scientific/kernel/clean/CLI
+      cost replay. Preserve failures and fresh external raw/aggregate/manifest,
+      non-author source/tests/packet/summary/docs review, updated usage/limits/
+      recommendation and scoped clean-drained commits. Count new ordinal1 ONCE
+      in shared ledger, then choose ordinal2 from actual findings under SAME
+      ACTIVE five-campaign goal; do not complete the umbrella or invent its
+      remaining four scopes now. No performance/full-C/production/host gate.
+
+## Previous campaign: Campaign52 complete — independently owned bounded clades
 
 Final run10/10 COMPLETE at initial `56a2218` and corrected
 `b3560ed`; the shared ledger owns final counting. Independent
