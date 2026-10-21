@@ -219,10 +219,29 @@ struct retained_subdag_reconcile_report {
   uint64_t problem_offset{};
 };
 
+// Optional owner-local layout reuse. Counts and durations describe this call,
+// including partial failed work, not cumulative owner metrics. plan_bytes is
+// retained buffer PAYLOAD capacity; the MERGE budget remains the exact charged
+// current/peak. prepare_ns is inside total_ns; transfer_plan_ns is inside
+// transfer_ns and seed_check_ns is inside finalize_ns, not additive phases.
+struct snapshot_plan_report {
+  bool attempted{}, hit{}, built{}, invalidated{}, valid{};
+  uint64_t source_nodes{}, source_edges{}, active_edges{}, mutations{};
+  uint64_t plan_bytes{}, prepare_ns{}, total_ns{};
+  uint64_t key_ns{}, order_ns{}, clade_ns{}, edge_sort_ns{}, mutation_count_ns{};
+  uint64_t emit_ns{}, mutation_write_ns{}, transfer_ns{}, transfer_plan_ns{};
+  uint64_t seed_check_ns{}, finalize_ns{};
+  uint64_t clade_assignments{}, sort_calls{}, mutation_count_edges{}, mutation_write_edges{};
+  uint64_t transfer_calls{}, transfer_roots{};
+  errc problem{errc::none};
+  uint64_t problem_offset{};
+};
+
 struct merge_impl;
 class merge_dag {
   memory_budget* memory_{};
   merge_impl* impl_{};
+  bool snapshot_impl(graph&, const load_options&, snapshot_plan_report*, error&) const noexcept;
  public:
   mutable merge_metrics metrics{};
   merge_dag() noexcept = default;
@@ -337,6 +356,11 @@ class merge_dag {
   // this owner. Destroy a partially initialized destination before retrying.
   // Dirty/unresolved retained intents reject WITHOUT poisoning; reconcile first.
   bool snapshot(graph&, const load_options&, error&) const noexcept;
+  // Reuse only an owner-owned N/E-stamped canonical layout, charged NONscratch
+  // to MERGE. Weights/history stay live. EVERY output has fresh storage/genome
+  // transfer/finalization; no destination handles/maps escape. Topology growth
+  // rebuilds; optional plan/output failure is nonpoison and safely retryable.
+  bool snapshot_prepared(graph&, const load_options&, snapshot_plan_report&, error&) const noexcept;
   bool usable() const noexcept;
   uint64_t node_count() const noexcept;
   uint64_t edge_count() const noexcept;

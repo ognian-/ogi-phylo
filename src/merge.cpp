@@ -21,8 +21,29 @@ void accumulate(genome_work& target, const genome_work& value) noexcept {
 }
 struct snapshot_timer {
   uint64_t& total;
+  uint64_t* observed{};
   uint64_t start{clock_ns()};
-  ~snapshot_timer() { accumulate(total, clock_ns() - start); }
+  ~snapshot_timer() {
+    const auto elapsed = clock_ns() - start;
+    accumulate(total, elapsed);
+    if (observed) accumulate(*observed, elapsed);
+  }
+};
+struct snapshot_observation_timer {
+  uint64_t* total;
+  uint64_t start{total ? clock_ns() : 0};
+  ~snapshot_observation_timer() { if (total) accumulate(*total, clock_ns() - start); }
+};
+struct snapshot_plan_account {
+  snapshot_plan_report* report;
+  error& problem;
+  uint64_t start{report ? clock_ns() : 0};
+  bool succeeded{};
+  ~snapshot_plan_account() {
+    if (!report) return;
+    report->total_ns = clock_ns() - start;
+    if (!succeeded) { report->problem = problem.code; report->problem_offset = problem.offset; }
+  }
 };
 // Fixed ingestion boundaries only. Explicit finish keeps the existing scratch
 // owners alive across phases; an early return still observes the entered phase.
@@ -118,10 +139,18 @@ struct snapshot_transfer_account {
   merge_metrics& target;
   const snapshot_detail::shared_genome_transfer& transfer;
   uint64_t retained_plan_bytes{};
+  snapshot_plan_report* report{};
   uint64_t start{clock_ns()};
   ~snapshot_transfer_account() {
-    accumulate(target.snapshot_transfer_ns, clock_ns() - start);
+    const auto elapsed = clock_ns() - start;
+    accumulate(target.snapshot_transfer_ns, elapsed);
     const auto& work = transfer.metrics();
+    if (report) {
+      accumulate(report->transfer_ns, elapsed);
+      accumulate(report->transfer_plan_ns, work.plan_ns);
+      accumulate(report->transfer_calls, work.calls);
+      accumulate(report->transfer_roots, work.roots);
+    }
     accumulate(target.snapshot_transfer_calls, work.calls);
     accumulate(target.snapshot_transfer_failures, work.failures);
     accumulate(target.snapshot_transfer_roots, work.roots);
@@ -143,10 +172,13 @@ struct snapshot_transfer_account {
 struct snapshot_transfer_cleanup {
   merge_metrics& target;
   snapshot_detail::shared_genome_transfer& transfer;
+  snapshot_plan_report* report{};
   ~snapshot_transfer_cleanup() {
     const auto start = clock_ns();
     transfer.release_workspace();
-    accumulate(target.snapshot_transfer_ns, clock_ns() - start);
+    const auto elapsed = clock_ns() - start;
+    accumulate(target.snapshot_transfer_ns, elapsed);
+    if (report) accumulate(report->transfer_ns, elapsed);
   }
 };
 uint64_t mix(uint64_t hash, uint64_t value) noexcept {
@@ -215,6 +247,33 @@ struct genome_record { genome_handle value{}; uint64_t hash{}; };
 struct sample_record { uint64_t sample{}, genome{}, canonical{none}; };
 struct local_node { uint64_t genome{}, sample{none}, leaves{}, canonical{none}; };
 struct snapshot_edge { uint64_t source{}, parent{}, child{}, clade{}; };
+// Owner-local canonical IDs only. Buffers are NONscratch MERGE allocations;
+// no destination allocator, graph or genome-transfer state is retained here.
+struct snapshot_layout {
+  memory_budget& memory;
+  buffer<uint64_t> order;
+  buffer<snapshot_edge> active;
+  uint64_t nodes{}, edges{}, mutations{}, internal_count{};
+  bool valid{};
+  explicit snapshot_layout(memory_budget& budget) noexcept
+      : memory{budget}, order{budget}, active{budget} {}
+  void clear() noexcept {
+    valid = false; nodes = edges = mutations = internal_count = 0;
+    order = buffer<uint64_t>{memory}; active = buffer<snapshot_edge>{memory};
+  }
+  uint64_t payload() const noexcept {
+    return order.capacity() * sizeof(uint64_t) + active.capacity() * sizeof(snapshot_edge);
+  }
+};
+struct snapshot_layout_cleanup {
+  snapshot_layout& layout;
+  snapshot_plan_report* report;
+  ~snapshot_layout_cleanup() {
+    if (!report) return;
+    if (!layout.valid) layout.clear();
+    report->valid = layout.valid; report->plan_bytes = layout.payload();
+  }
+};
 struct retained_root {
   uint64_t canonical_root{}, source_root{}, prefix_nodes{};
   float weight{};
@@ -254,6 +313,7 @@ struct merge_impl {
   append_table<sample_record> samples{};
   append_table<retained_root, 64> retained_roots{};
   uint64_t retained_matched{}, retained_reconciled_intents{}, retained_reconciled_prefix{};
+  snapshot_layout prepared_snapshot;
   buffer<uint8_t> reference;
   // Fixed lexical ranks belong to this complete sample universe, not to the
   // source's or interner's arrival-order IDs. No descendant list is flattened.
@@ -266,7 +326,8 @@ struct merge_impl {
   uint64_t universe{none};
 
   explicit merge_impl(const load_options& requested)
-      : memory{*requested.memory}, options{requested}, reference{memory}, sample_ranks{memory},
+      : memory{*requested.memory}, options{requested}, prepared_snapshot{memory},
+        reference{memory}, sample_ranks{memory},
         source_nodes{memory}, source_edges{memory},
         text_index{memory}, leaf_index{memory}, partition_index{memory},
         genome_index{memory}, sample_index{memory}, node_index{memory}, edge_index{memory} {
@@ -2021,6 +2082,18 @@ bool merge_dag::try_reconcile_subdag_contexts(retained_subdag_reconcile_report& 
 }
 
 bool merge_dag::snapshot(graph& result, const load_options& options, error& err) const noexcept {
+  return snapshot_impl(result, options, nullptr, err);
+}
+
+bool merge_dag::snapshot_prepared(graph& result, const load_options& options,
+                                  snapshot_plan_report& report, error& err) const noexcept {
+  report = {};
+  return snapshot_impl(result, options, &report, err);
+}
+
+bool merge_dag::snapshot_impl(graph& result, const load_options& options,
+                              snapshot_plan_report* report, error& err) const noexcept {
+  snapshot_plan_account observed{report, err};
   accumulate(metrics.snapshot_calls);
   auto invalid = [&](const char* message) {
     accumulate(metrics.snapshot_failures); return fail(err, errc::invalid_graph, 0, message);
@@ -2037,16 +2110,25 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
   }
   auto& m = *impl_;
   snapshot_account account{metrics, m.leaf_storage, result};
-  buffer<uint64_t> order{*options.memory, true}, remap{*options.memory, true};
-  buffer<uint64_t> genome_ranks{*options.memory, true}, partition_ranks{*options.memory, true};
-  buffer<uint64_t> sort_workspace{*options.memory, true};
-  buffer<snapshot_edge> active{*options.memory, true};
-  buffer<uint8_t> has_parent{*options.memory, true};
-  uint64_t internal_count{}, sample_count{}, base_plan_bytes{};
+  auto& cached = m.prepared_snapshot;
+  snapshot_layout_cleanup layout_cleanup{cached, report};
+  // Only the optional path uses MERGE workspace. Legacy snapshots retain their
+  // original destination-bound scratch and accounting/lifetime behavior.
+  auto& workspace = report ? m.memory : *options.memory;
+  buffer<uint64_t> uncached_order{workspace, true};
+  buffer<snapshot_edge> uncached_active{workspace, true};
+  auto& order = report ? cached.order : uncached_order;
+  auto& active = report ? cached.active : uncached_active;
+  buffer<uint64_t> remap{workspace, true};
+  buffer<uint64_t> genome_ranks{workspace, true}, partition_ranks{workspace, true};
+  buffer<uint64_t> sort_workspace{workspace, true};
+  buffer<uint8_t> has_parent{workspace, true};
+  uint64_t internal_count{}, sample_count{}, base_plan_bytes{}, mutation_count{};
+  auto prepare_layout = [&]() noexcept -> bool {
   {
-    snapshot_timer timer{metrics.snapshot_order_ns};
+    snapshot_timer timer{metrics.snapshot_order_ns, report ? &report->order_ns : nullptr};
     auto observe_base = [&] {
-      base_plan_bytes = (order.capacity() + remap.capacity()) * sizeof(uint64_t) + has_parent.capacity();
+      base_plan_bytes = ((report ? 0 : order.capacity()) + remap.capacity()) * sizeof(uint64_t) + has_parent.capacity();
       if (base_plan_bytes > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = base_plan_bytes;
     };
     if (m.nodes.size() > __SIZE_MAX__ || m.nodes.size() > uint64_t(__INT64_MAX__))
@@ -2093,8 +2175,8 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       return fail(err, errc::invalid_graph, i, "incomplete merged canonical placement");
   }
   {
-    snapshot_timer timer{metrics.snapshot_key_ns};
-    buffer<uint64_t> refs{*options.memory, true}; buffer<uint8_t> eligible{*options.memory, true};
+    snapshot_timer timer{metrics.snapshot_key_ns, report ? &report->key_ns : nullptr};
+    buffer<uint64_t> refs{workspace, true}; buffer<uint8_t> eligible{workspace, true};
     if (!refs.resize(size_t(internal_count), err)) return false;
     bool one_genome = true;
     for (size_t i = 0; i < refs.size(); ++i) {
@@ -2126,7 +2208,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       // canonical (genome,partition) pair occurs only once. Do not construct
       // ordinals that neither genome nor partition comparisons can consume.
       genome_stats.references = genome_stats.eligible_references = refs.size();
-    } else ranked_genomes = snapshot_detail::rank_reused(refs.data(), nullptr, refs.size(), *options.memory,
+    } else ranked_genomes = snapshot_detail::rank_reused(refs.data(), nullptr, refs.size(), workspace,
         genome_ranks, genome_stats, [&](uint64_t a, uint64_t b, int& compared, error& failure) {
           bool valid = true; compared = m.compare_genome(a, b, account.key, valid, failure); return valid;
         }, err, true);
@@ -2141,7 +2223,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
         eligible[i] = genome_ranks[i] != snapshot_detail::unranked;
       }
       snapshot_detail::rank_metrics partition_stats{};
-      const auto ranked_partitions = snapshot_detail::rank_reused(refs.data(), eligible.data(), refs.size(), *options.memory,
+      const auto ranked_partitions = snapshot_detail::rank_reused(refs.data(), eligible.data(), refs.size(), workspace,
         partition_ranks, partition_stats, [&](uint64_t a, uint64_t b, int& compared, error&) {
           compared = m.compare_partition(a, b); return true;
         }, err, true);
@@ -2153,7 +2235,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       // One repeated genome can only compare with itself (the identity fast
       // path) or an unranked key. Canonical nodes in that one group already
       // have distinct partitions, so partition ranking cannot help either.
-      genome_ranks = buffer<uint64_t>{*options.memory, true};
+      genome_ranks = buffer<uint64_t>{workspace, true};
       accumulate(metrics.snapshot_partition_key_references, internal_count);
     }
     // Rank outputs own their storage; references are no longer borrowed after
@@ -2161,7 +2243,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     if (internal_count > 1) sort_workspace = static_cast<buffer<uint64_t>&&>(refs);
   }
   {
-    snapshot_timer timer{metrics.snapshot_order_ns};
+    snapshot_timer timer{metrics.snapshot_order_ns, report ? &report->order_ns : nullptr};
     const auto sort_plan = base_plan_bytes +
       (sort_workspace.capacity() + genome_ranks.capacity() + partition_ranks.capacity()) * sizeof(uint64_t);
     if (sort_plan > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = sort_plan;
@@ -2194,6 +2276,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       return true;
     }, err);
     accumulate(metrics.snapshot_sort_calls, sort_stats.calls);
+    if (report) accumulate(report->sort_calls, sort_stats.calls);
     accumulate(metrics.snapshot_sort_passes, sort_stats.passes);
     accumulate(metrics.snapshot_sort_comparisons, sort_stats.comparisons);
     accumulate(metrics.snapshot_sort_primary_writes, sort_stats.primary_writes);
@@ -2204,13 +2287,13 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     if (!ordered) return false;
     for (size_t i = 0; i < order.size(); ++i) remap[size_t(order[i])] = i;
   }
-  sort_workspace = buffer<uint64_t>{*options.memory, true};
-  genome_ranks = buffer<uint64_t>{*options.memory, true}; partition_ranks = buffer<uint64_t>{*options.memory, true};
+  sort_workspace = buffer<uint64_t>{workspace, true};
+  genome_ranks = buffer<uint64_t>{workspace, true}; partition_ranks = buffer<uint64_t>{workspace, true};
   {
-    snapshot_timer timer{metrics.snapshot_clade_ns};
+    snapshot_timer timer{metrics.snapshot_clade_ns, report ? &report->clade_ns : nullptr};
     for (uint64_t i = 0; i < m.edges.size(); ++i) if (m.edges[i].parent) has_parent[size_t(m.edges[i].child)] = 1;
     if (m.edges.size() > __SIZE_MAX__ || !active.reserve(size_t(m.edges.size()), err)) return false;
-    const auto plan_bytes = base_plan_bytes + active.capacity() * sizeof(snapshot_edge);
+    const auto plan_bytes = base_plan_bytes + (report ? 0 : active.capacity() * sizeof(snapshot_edge));
     if (plan_bytes > metrics.snapshot_plan_bytes) metrics.snapshot_plan_bytes = plan_bytes;
     for (uint64_t i = 0; i < m.edges.size(); ++i) {
       const auto& e = m.edges[i];
@@ -2219,29 +2302,63 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
       const auto clade = m.edge_clade(e, metrics.snapshot_clade_probes);
       if (clade == none) return fail(err, errc::invalid_graph, i, "merged child does not match a parent clade");
       accumulate(metrics.snapshot_clade_assignments);
+      if (report) accumulate(report->clade_assignments);
       if (!active.push({i, remap[size_t(e.parent)], remap[size_t(e.child)], clade}, err)) return false;
     }
   }
   {
-    snapshot_timer timer{metrics.snapshot_edge_sort_ns};
+    snapshot_timer timer{metrics.snapshot_edge_sort_ns, report ? &report->edge_sort_ns : nullptr};
     heap_sort(active.data(), active.size(), [](const snapshot_edge& x, const snapshot_edge& y) {
       if (x.parent != y.parent) return x.parent < y.parent;
       return x.clade != y.clade ? x.clade < y.clade : x.child < y.child;
     });
   }
-  uint64_t mutation_count{};
   {
-    snapshot_timer timer{metrics.snapshot_mutation_count_ns};
+    snapshot_timer timer{metrics.snapshot_mutation_count_ns, report ? &report->mutation_count_ns : nullptr};
     for (const auto& e : active) {
       accumulate(metrics.snapshot_mutation_count_edges);
+      if (report) accumulate(report->mutation_count_edges);
       if (!m.differences(m.edges[e.source], [&](int32_t, int32_t, int32_t) {
         if (mutation_count == __UINT64_MAX__) return fail(err, errc::overflow, 0, "snapshot mutation count overflow");
         ++mutation_count; accumulate(metrics.snapshot_mutation_count); return true;
       }, err, account.count)) return false;
     }
   }
+  if (report) {
+    // Publish the complete layout only after all preparation succeeded. Output
+    // failures may keep it; partial preparation is discarded by layout_cleanup.
+    cached.nodes = m.nodes.size(); cached.edges = m.edges.size();
+    cached.mutations = mutation_count; cached.internal_count = internal_count;
+    cached.valid = true; report->built = true;
+  }
+  return true;
+  };
   {
-    snapshot_timer timer{metrics.snapshot_emit_ns};
+    snapshot_observation_timer preparing{report ? &report->prepare_ns : nullptr};
+    bool hit{};
+    if (report) {
+      report->attempted = true;
+      report->source_nodes = m.nodes.size(); report->source_edges = m.edges.size();
+      hit = cached.valid && cached.nodes == m.nodes.size() && cached.edges == m.edges.size();
+      report->hit = hit;
+      if (!hit) {
+        report->invalidated = cached.valid;
+        cached.clear();
+      }
+    }
+    if (hit) {
+      internal_count = cached.internal_count; sample_count = m.samples.size();
+      mutation_count = cached.mutations;
+    } else if (!prepare_layout()) return false;
+    if (report) {
+      report->active_edges = active.size(); report->mutations = mutation_count;
+      // No MERGE build scratch overlaps fresh destination emission/transfer.
+      remap = buffer<uint64_t>{workspace, true};
+      has_parent = buffer<uint8_t>{workspace, true};
+    }
+  }
+  {
+    snapshot_timer timer{metrics.snapshot_emit_ns, report ? &report->emit_ns : nullptr};
     uint64_t string_count = m.reference.size();
     for (uint64_t i = internal_count + 1; i < m.nodes.size(); ++i)
       if (!checked_add(string_count, m.texts[m.nodes[order[size_t(i)]].sample].count, string_count))
@@ -2267,7 +2384,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
   }
   uint64_t mutation_offset{};
   {
-    snapshot_timer timer{metrics.snapshot_mutation_write_ns};
+    snapshot_timer timer{metrics.snapshot_mutation_write_ns, report ? &report->mutation_write_ns : nullptr};
     for (size_t i = 0; i < active.size(); ++i) {
       const auto& planned = active[i];
       const auto& source = m.edges[planned.source]; auto& target = result.edges[i];
@@ -2275,6 +2392,7 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
                 .child = planned.child, .clade = planned.clade,
                 .mutation_begin = mutation_offset, .weight = source.weight};
       accumulate(metrics.snapshot_mutation_write_edges);
+      if (report) accumulate(report->mutation_write_edges);
       if (!m.differences(source, [&](int32_t position, int32_t parent, int32_t child) {
         if (mutation_offset >= mutation_count) return fail(err, errc::invalid_graph, i, "snapshot mutation plan changed during emission");
         result.mutations[mutation_offset] = {.position = position, .parent = parent,
@@ -2285,15 +2403,16 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
     if (mutation_offset != mutation_count) return fail(err, errc::invalid_graph, 0, "snapshot mutation count/write mismatch");
   }
   if (m.genome_storage.mode() == genome_mode::shared && result.genome_storage.mode() == genome_mode::shared) {
-    // Emitted edges no longer need these plans. Keep only canonical node IDs
-    // while transferring; the dense map's actual overlap is accounted below.
-    active = buffer<snapshot_edge>{*options.memory, true};
-    remap = buffer<uint64_t>{*options.memory, true};
-    has_parent = buffer<uint8_t>{*options.memory, true};
+    // Legacy temporary plans retire here. Prepared layouts remain MERGE-owned;
+    // neither their IDs nor this fresh destination transfer map may be moved
+    // into an output or reused as destination-bound handles for another output.
+    if (!report) active = buffer<snapshot_edge>{workspace, true};
+    remap = buffer<uint64_t>{workspace, true};
+    has_parent = buffer<uint8_t>{workspace, true};
     snapshot_detail::shared_genome_transfer transfer{};
-    snapshot_transfer_cleanup cleanup{metrics, transfer};
+    snapshot_transfer_cleanup cleanup{metrics, transfer, report};
     {
-      snapshot_transfer_account transferred{metrics, transfer, order.capacity() * sizeof(uint64_t)};
+      snapshot_transfer_account transferred{metrics, transfer, report ? 0 : order.capacity() * sizeof(uint64_t), report};
       if (!transfer.prepare(m.genome_storage, result.genome_storage, err)) return false;
       for (size_t i = 0; i < order.size(); ++i) {
         const auto source = order[i];
@@ -2301,13 +2420,21 @@ bool merge_dag::snapshot(graph& result, const load_options& options, error& err)
         if (!transfer.import(handle, result.nodes[i].genome, err)) return false;
       }
     }
-    order = buffer<uint64_t>{*options.memory, true};
+    if (!report) order = buffer<uint64_t>{workspace, true};
     uint64_t seed_checks{};
-    const auto finalized = snapshot_detail::finalize_shared_snapshot(result, options, transfer, err, &seed_checks);
+    bool finalized{};
+    {
+      snapshot_observation_timer finalizing{report ? &report->finalize_ns : nullptr};
+      finalized = snapshot_detail::finalize_shared_snapshot(result, options, transfer, err, &seed_checks);
+    }
     accumulate(metrics.snapshot_seed_check_ns, seed_checks);
+    if (report) accumulate(report->seed_check_ns, seed_checks);
     if (!finalized) return false;
-  } else if (!finalize_graph(result, options, err)) return false;
-  account.succeeded = true;
+  } else {
+    snapshot_observation_timer finalizing{report ? &report->finalize_ns : nullptr};
+    if (!finalize_graph(result, options, err)) return false;
+  }
+  account.succeeded = true; observed.succeeded = true;
   return true;
 }
 
