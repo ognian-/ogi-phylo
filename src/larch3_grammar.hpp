@@ -11,7 +11,11 @@ inline constexpr uint64_t merge_fragment_kind = 26;
 inline constexpr uint64_t merge_fragments_kind = 27;
 inline constexpr uint64_t merge_fragments_final_kind = 28;
 inline constexpr uint64_t merge_subdag_kind = 29;
+inline constexpr uint64_t merge_subdags_final_kind = 30;
 inline constexpr size_t source_edge_word = 7;
+// The plural command alone reuses11..13 for three literal ranges/values;
+// constants' initializer tag at13 belongs to a different command layout.
+inline constexpr size_t source_edges_word = 11;
 inline constexpr size_t initializer_word = 13;
 enum class initializer : uint64_t { quoted_path = 1, alias = 2, numeric = 3 };
 enum class arithmetic_action : uint16_t { add, subtract, multiply };
@@ -21,14 +25,14 @@ struct constant_syntax {
   initializer kind{};
 };
 struct resident_command_syntax {
-  uint64_t kind{}, candidates{}, name_count{};
+  uint64_t kind{}, candidates{}, name_count{}, edge_count{};
   ckit::grammar::token_range names[5]{};
-  ckit::grammar::token_range source_edge{};
+  ckit::grammar::token_range source_edges[3]{};
 };
 
 // Declaration composition and numeric binary precedence are grammar-authored.
 // Numeric primaries, checked arithmetic and older ordinary commands remain
-// bounded compiled leaves. Resident fragment commands are composed by whole
+// bounded compiled leaves. Resident context-merge commands are composed by whole
 // syntax descriptions, separately from their semantic prerequisite rules.
 bool recognize_constant(ckit::context&, ckit::delta&, size_t begin, size_t end,
                         constant_syntax&) noexcept;

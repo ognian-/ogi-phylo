@@ -61,8 +61,20 @@ constexpr predicate resident_subdag[]{
   {0, 0, __UINT64_MAX__, merge_subdag_kind},
   {0, 15, __UINT64_MAX__, 3}
 };
+constexpr predicate resident_subdags_one[]{
+  {0, 0, __UINT64_MAX__, merge_subdags_final_kind},
+  {0, 15, __UINT64_MAX__, 3}
+};
+constexpr predicate resident_subdags_two[]{
+  {0, 0, __UINT64_MAX__, merge_subdags_final_kind},
+  {0, 15, __UINT64_MAX__, 4}
+};
+constexpr predicate resident_subdags_three[]{
+  {0, 0, __UINT64_MAX__, merge_subdags_final_kind},
+  {0, 15, __UINT64_MAX__, 5}
+};
 // Own syntax and the real immediate source predecessor must both be captured
-// before the staging-only name/environment leaf runs. This grammar, not that
+// before the staging-only name/environment/literal leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
 // output. The plural action preserves the capture-authored name count.
 constexpr clause resident_clauses[]{
@@ -73,10 +85,13 @@ constexpr clause resident_clauses[]{
   {resident_final_one_fragment, 2, 2, 0, {}, false, true, 0},
   {resident_final_two_fragments, 2, 2, 0, {}, false, true, 0},
   {resident_final_three_fragments, 2, 2, 0, {}, false, true, 0},
-  {resident_subdag, 2, 3, 0, {}, false, true, 0}
+  {resident_subdag, 2, 3, 0, {}, false, true, 0},
+  {resident_subdags_one, 2, 4, 0, {}, false, true, 0},
+  {resident_subdags_two, 2, 4, 0, {}, false, true, 0},
+  {resident_subdags_three, 2, 4, 0, {}, false, true, 0}
 };
 constexpr semantic_description resident_command{
-  inputs, 2, resident_clauses, 8, command_key, ckit::fact_domain::semantic
+  inputs, 2, resident_clauses, 11, command_key, ckit::fact_domain::semantic
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},
