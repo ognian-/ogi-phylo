@@ -168,7 +168,8 @@ All113 Release tests and twenty-one focused checks in each Debug/ASan/UBSan/TSan
 profile pass, as do restored22/22 checks and source/cost/restoration reviews.
 The first four-child resident-validation packet, independent packet/
 summary/final-documentation reviews and scoped closure pass. Run9 is complete;
-the umbrella remains ACTIVE for its final campaign. See [the current plan](PLAN.md) and
+at that handoff the previous umbrella remained ACTIVE for its final campaign.
+See [the current plan](PLAN.md) and
 [semantic validation](#explicit-semantic-validation).
 
 Campaign52 implements independently owned bounded clade extraction with an
@@ -181,9 +182,22 @@ Debug checks across two executions and25 focused checks in each sanitizer
 profile. Three private cost probes, exact restoration/restored26 checks and the
 FIRST four-child clade workflow pass. Independent actual-packet/summary/final
 documentation reviews and scoped clean closure pass. The authorized umbrella
-is complete at10/10; no eleventh campaign starts. See [the current plan](PLAN.md) and
+is complete at10/10; no eleventh campaign started under that authorization.
+See [the current plan](PLAN.md) and
 [clade extraction](#independently-owned-clade-extraction). Companion C20 compiler
 checks are separate evidence, not validation of this phylogenetic feature.
+
+Campaign53 implements fragment-local fixed-boundary Fitch under a NEW five-
+campaign authorization, ACTIVE at1/5 complete. Existing `fitch` now accepts
+fragments and preserves `anchored_fragment` PER INPUT/OUTPUT, including mixed,
+repeated and empty-UA cases; the other eight fragment-source bans remain.
+Independent source/native/CLI/host/profile/cost reviews pass. Coupled source
+`8223562` passes all119 Release tests and27 focused checks in each Debug/
+ASan/UBSan/TSan profile, with exact restoration/restored28 checks. The FIRST
+four-child fragment-Fitch workflow passes. Independent packet/summary/final-
+documentation reviews and scoped coordinated closure pass, completing1/5.
+C21's five compiler profiles pass separately, not as application science proof.
+See [the current plan](PLAN.md) and [resident Fitch](#owned-resident-fitch-batches).
 
 ## Larch3 resident workspace
 
@@ -685,13 +699,15 @@ source edge becomes its sole UA clade0. An inherited nonreference boundary is
 intentional, not a malformed ancestor to erase or rebase.
 
 The new owner is `anchored_fragment`, even if its boundary happens to equal the
-reference. Its resident operations are deliberately restricted:
+reference. C52 originally allowed only observation/validation/release; C53 adds
+kind-preserving Fitch. Its CURRENT resident operations remain restricted:
 
 | Operation | Fragment support |
 | --- | --- |
 | `stats`, `objects`, `validate` | Observe/check the actual frozen boundary. |
+| `fitch` (C53) | Reassign ancestors with fixed UA; EVERY fragment-derived output remains a fragment. |
 | `drop`, native `workspace::clear()`/destruction | Release the independent owner. |
-| `save`, sampling, merge, Fitch/SPR, `begin`, `clades`, re-extraction | Reject before effects. |
+| `save`, sampling, merge, SPR, `begin`, `clades`, re-extraction | Reject before effects. |
 
 Source/atlas destruction does not invalidate the fragment. No retained anchor,
 borrowed source pointer, insertion authority or reinsertion protocol survives;
@@ -765,12 +781,10 @@ workflow observations, not a timing winner, independent biology or large full-
 byte source-immutability proof. Independent actual-packet/summary/final
 documentation reviews and scoped clean closure pass, completing10/10.
 
-After final closure, recommended next and NOT started: fragment-local Fitch
-using the already actual-UA-aware native kernel. Every fragment-derived output
-must remain `anchored_fragment`, including mixed/repeated-input batches, rather
-than laundering a fixed-boundary subset into `fitch_tree`. Preserve independent
-ownership/source-drop behavior and existing restricted operations. This is a
-future recommendation, not authorization to start an eleventh umbrella campaign.
+That post-C52 recommendation is now implemented as C53 under its separately
+authorized five-campaign run: fragment-local Fitch uses the already actual-UA-
+aware native kernel and preserves the fragment kind. It is not an eleventh
+campaign under the completed prior authorization.
 
 ### Copied workspace inventory
 
@@ -999,15 +1013,37 @@ the fixed-slot budgets of `sampling_session` or create a background job.
 `fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])` runs one to four independent
 fixed-topology reassignment/verification jobs. `PREFIX` is an identifier of
 1..61 bytes; outputs are fresh names `PREFIX_0` through `PREFIX_3` as needed,
-not a prefix-owned collection. Sources may repeat and must be sampled/Fitch
-trees; sample loaded or merged graphs first. Actual `tree_fitch` validation
-uses the frozen source-UA genome, not an assumed reference-only boundary.
+not a prefix-owned collection. Sources may repeat and may be sampled/Fitch
+trees or anchored fragments; sample loaded or merged graphs first. Native
+`tree_fitch` validation uses the frozen source-UA genome, not an assumed
+reference-only boundary.
 
-Every result is a new `fitch_tree` owner. Topology, payload/weight bits and leaf
-genomes survive; ancestral genomes and canonical edge mutations are rebuilt,
+Output kind is captured PER REQUEST before work: complete-tree inputs produce
+new `fitch_tree` owners; fragment inputs ALWAYS produce new `anchored_fragment`
+owners, even with empty UA or after repeated assignment. Mixed/repeated batches
+do not apply a batch-wide kind or reinterpret a subset as a complete universe.
+Topology, payload/weight bits and leaf genomes survive; ancestral genomes and
+canonical edge mutations are rebuilt,
 and stale Newick is cleared. This is not unchanged-source sampling validation,
 an archival copy, SPR or topology optimization. Outputs survive source drops.
 See [the existing Fitch contract](#fixed-topology-tree-fitch-reassignment).
+
+With existing eligible `part` and `tree` objects, for example:
+
+```text
+fitch(assigned, part, tree, part);
+objects;
+validate(assigned_0, assigned_1, assigned_2);
+drop(part);
+```
+
+Here outputs0/2 remain fragments and output1 is a complete Fitch tree. Each owns
+a DISTINCT private output budget/genomes/payload and survives original DAG,
+sampled-parent and fragment-input destruction. Inherited UA-only sites remain
+active even when no local edge mutates them; UA outgoing changes contribute to
+both score and `ua_score`. Fixed topology does not promise score improvement.
+Fragment Fitch preserves the eight other bans in the support matrix above;
+there is no new export, rebasing, merge or reinsertion path.
 
 All jobs join/stop before ALL verified outputs publish together, or ALL staged
 outputs are discarded, including successful siblings of a failed job. Sources,
@@ -1037,6 +1073,42 @@ Success commits one command before printing its summary/job rows; a response
 failure retains ALL outputs. Failed batches publish none. Consumed successful
 or failed replay never recomputes, prints fresh state or targets replacement
 names after drop/reuse; submit explicitly again for a new attempt.
+
+C53 changes workspace eligibility and per-input publication kind only: existing
+grammar/facts, native Fitch kernel, public API/report and response schemas stay
+unchanged. Complete reservations remain ALL existing workspace LIMITs plus one
+controller and one output LIMIT per request. There is no new atlas/working/seed/
+score/merge quota or hidden fragment-source allocation. Usual work/journal/cap/
+stop failures retain all-or-none publication, including successful siblings.
+Fragment geometry does not grow; ordinary whole-tree Fitch gains no new
+`max_search` restriction.
+
+C53's first CLI test wrongly expected
+zero owned bytes before workspace destruction; its reviewed oracle correction
+checks the actual192B main/0B private checkpoint, without changing production
+behavior. At source `8223562`, coupled Release passes119/119 in137.21s;
+focused Debug/ASan/UBSan/TSan each pass27/27 in18.82/35.52/23.96/86.50s.
+Exact source restoration and restored28/28 checks pass9.08s. The informative
+workspace probe takes4.182885184s/92,520KiB maximum-child RSS for ONE TU+archive,
+one admitted job, drained/warm—not a clean-project or kernel build. See
+[C53 results and cost evidence](RESULTS.md#fifty-third-campaign-fragment-local-fixed-boundary-fitch).
+
+The FIRST four-child workflow passes21 commands/49 response lines per child
+(196 total), twelve Fitch and24 validation jobs, with8→8→3→0 objects. All FIVE
+inputs—the original DAG, sampled parent and three fragments—drop before the
+three assigned survivors are checked again. Whole-process observations span
+139.14–156.73ms; three fresh GLOBAL atlas preparations still cost~40–42ms.
+Joined Fitch takes~32ms atP1/~19–21ms atP4 here, with observed job-body peak3,
+NOT CPU-concurrency proof. Nested timers are not additive; no allocator,
+general speedup or biological-win claim follows. This zero-export packet proves
+reported work/ownership consistency, not large full-byte preservation; tiny
+native tests own the independent scientific/payload proof. Packet/summary/final-
+documentation reviews and scoped coordinated closure pass, completing1/5.
+
+Recommended next, NOT implemented: bounded multi-extract of1..4 clades using
+ONE transient atlas, upfront distinct private output LIMITs and all-or-none
+publication, rather than a persistent atlas cache. Fragment-local SPR remains
+guarded/deferred; exact next scope follows C53's reviewed closure.
 
 ### Assigned-tree genome access policy
 

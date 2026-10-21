@@ -3,7 +3,7 @@
 ## Autonomous continuation
 
 Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
-authorized under ONE ACTIVE umbrella,0/5 complete. The
+authorized under ONE ACTIVE umbrella,1/5 complete. The
 [shared progress table](../ckit/PLAN.md#autonomous-five-campaign-run) owns counting
 and continuation. Select each later scope from the preceding actual findings;
 do not preselect four additional features or count planning as completion.
@@ -23,9 +23,16 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Current campaign: Campaign53 planned — fragment-local fixed-boundary Fitch
+## Completed Campaign53 — fragment-local fixed-boundary Fitch
 
-New run1/5 PLANNED; completed0. Clean baselines app `845f894`, shared
+New run1/5 complete at source `8223562`. Independent source/test/profile/cost/restoration audits
+pass. Full Release119/119137.21s; focused27 Debug/ASan/UBSan/TSan18.82/35.52/
+23.96/86.50s pass. Private workspace4.182885184s/92,520KiB oneTU/archive,
+exact restore/full relink and restored28/28 9.08s pass. FIRST four-child
+fragment-Fitch evaluation passes21 commands/49 response lines each,12 Fitch/
+24 validation jobs, inventories8→8→3→0 and survivors after ALL FIVE input
+drops. Final independent packet/summary/docs reviews and scoped closure pass; the
+shared five-row ledger owns counting. Clean planning baselines app `845f894`, shared
 `ae03c17`, C `28ac1a3`, unchanged libogi `f0d0d5d`. C52 delivered independently
 owned actual-boundary fragments and explicit semantic validation. Make them
 scientifically useful through existing Fitch reassignment before optimizing the
@@ -35,14 +42,14 @@ rederives the source-owned root for reassignment/verification. No native-kernel,
 shared core/MIR, grammar/fact, public API/report or runtime framework change is
 needed for this slice. Pair the independently planned C21 preprocessing work.
 
-- [ ] Extend ONLY existing workspace fitch_trees source eligibility to accept
+- [x] Extend ONLY existing workspace fitch_trees source eligibility to accept
       anchored_fragment alongside sampled_tree/fitch_tree. Resolve/copy every
       request/name/handle and capture a publication kind PER REQUEST before
       work: fragment input ALWAYS produces anchored_fragment, ordinary input
       produces fitch_tree. Apply to mixed, repeated and previously Fitch-assigned
       fragment batches, including EMPTY-UA fragments. Never use a batch-wide
       fragment flag or launder a fragment into a complete-tree kind.
-- [ ] Preserve native actual-UA initialization and source-pointer preparation
+- [x] Preserve native actual-UA initialization and source-pointer preparation
       deduplication, followed by existing fitch_batch reassignment+exact verify.
       Input stores/boundaries remain frozen through join; each output owns its
       imported UA/genomes/payload under a DISTINCT private output LIMIT and
@@ -51,7 +58,7 @@ needed for this slice. Pair the independently planned C21 preprocessing work.
       names/aliases/annotations and weight bits; canonical ancestors/mutations
       may change. UA outgoing changes remain included in score and ua_score;
       inherited UA-only sites cannot vanish because no local edge mutates them.
-- [ ] Keep existing1..4 request/naming/slot/duplicate-source/checked-ID/report
+- [x] Keep existing1..4 request/naming/slot/duplicate-source/checked-ID/report
       and ALL-or-none publication contracts. A failed or cancelled job discards
       ALL staged outputs, including successful siblings; caller handles remain
       unchanged, while copied work/status/peaks retain the attempt. Join/drain
@@ -59,7 +66,7 @@ needed for this slice. Pair the independently planned C21 preprocessing work.
       rollback or zero-allocation prestop promise beyond existing semantics.
       Source payload/genome/private/run histories/views and load/inspection
       counters remain unchanged; admitted main wrapper history can rise.
-- [ ] Complete workspace LIMIT admission remains existing reservations plus
+- [x] Complete workspace LIMIT admission remains existing reservations plus
       ONE controller_bytes and COUNT output_bytes, including input fragments,
       active-run/future-output quotas, checked overflow/exactMAX. No working,
       seed, score, atlas or merge quota is secretly added. Keep global graph
@@ -67,7 +74,7 @@ needed for this slice. Pair the independently planned C21 preprocessing work.
       options and output quota failures. Fragment topology/leaves do not grow,
       so extraction's local bounds remain true without a new full-source atlas
       or a new max_search restriction on ordinary whole-tree Fitch.
-- [ ] Fragment allowlist becomes stats/objects/validate/Fitch/drop/clear ONLY.
+- [x] Fragment allowlist becomes stats/objects/validate/Fitch/drop/clear ONLY.
       Derived fragments STILL reject sample single/batch, native workspace save,
       ordinary merge, begin/run, clades, re-extraction and SPR before effects,
       even with an empty UA. Preserve default owned/view writer safeguards and
@@ -75,7 +82,7 @@ needed for this slice. Pair the independently planned C21 preprocessing work.
       rebasing, provenance authority, complete-universe interpretation or
       implicit reinsertion. Existing command/response schemas remain unchanged;
       copied inventory exposes each output's real preserved kind.
-- [ ] Independent NEW tiny tests, chain/CDRA/P1P4: actual extracted reference-
+- [x] Independent NEW tiny tests, chain/CDRA/P1P4: actual extracted reference-
       and nonreference-UA fragments plus ordinary trees in interleaved/repeated
       count1..4 batches. Literal/dense fixed-UA optimum and complete canonical
       endpoint/state/payload/float-bit checks supplement direct native controls.
@@ -93,7 +100,7 @@ needed for this slice. Pair the independently planned C21 preprocessing work.
       cancellation, source/input/output aliases, output failure/sticky replay/
       freshbegin and actual tiny CLI. Preserve existing nonfragment/legacy proof
       controls and unchanged caller-visible reports.
-- [ ] Narrowly migrate ONLY the newly supported Fitch negatives in existing
+- [x] Narrowly migrate ONLY the newly supported Fitch negatives in existing
       tests/test_larch3_extract.cpp::unsupported() and
       tests/test_larch3_extract_cli.py's fragment-consumer table into independent
       positive fragment-Fitch controls. Keep the other EIGHT unsupported
@@ -101,7 +108,7 @@ needed for this slice. Pair the independently planned C21 preprocessing work.
       repeat those bans on derived reference/nonreference-UA fragments too.
       Do not weaken old extraction/source-lifetime/payload/export assertions or
       reclassify any real failure as an expected unsupported operation.
-- [ ] Finite FOUR actual CLI children, chain/CDRA x P1/P4, SAME C52 canonical
+- [x] Finite FOUR actual CLI children, chain/CDRA x P1/P4, SAME C52 canonical
       956827B PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8,
       sample_batch(parent,source,1979,12,1), fixed extracts12/13/15, then
       fitch(assigned,frag0,frag1,frag2). Per child21 commands/49 response lines.
@@ -120,7 +127,7 @@ needed for this slice. Pair the independently planned C21 preprocessing work.
       script/schema/budgets before acquisition with the host author. Zero PB/
       state/script exports: large proof is actual work/ownership/survivor
       consistency, not full-byte preservation or an independent biology oracle.
-- [ ] Root admits relevant full Release/focused Debug/ASan/UBSan/TSan and real
+- [x] Root admits relevant full Release/focused Debug/ASan/UBSan/TSan and real
       profile-local CLI; measure only informative changed workspace TU cost/
       fanout with exact restoration, not unchanged scientific/kernel/clean/CLI
       cost replay. Preserve failures and fresh external raw/aggregate/manifest,

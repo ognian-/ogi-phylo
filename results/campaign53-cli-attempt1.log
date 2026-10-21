@@ -1,0 +1,69 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+    Start 93: test_larch3_extract_cli
+1/3 Test #93: test_larch3_extract_cli ...............   Passed    0.20 sec
+    Start 95: test_larch3_fragment_fitch_campaign
+2/3 Test #95: test_larch3_fragment_fitch_campaign ...   Passed    0.37 sec
+    Start 96: test_larch3_fragment_fitch_cli
+3/3 Test #96: test_larch3_fragment_fitch_cli ........***Failed    0.20 sec
+..FFFF
+======================================================================
+FAIL: test_mixed_kinds_fixed_points_and_source_free_survivors (__main__.FragmentFitchCli.test_mixed_kinds_fixed_points_and_source_free_survivors) (storage='chain', workers='1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_fitch_cli.py", line 65, in test_mixed_kinds_fixed_points_and_source_free_survivors
+    self.assertEqual(inventory[-1]["owned_bytes"], "0")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '192' != '0'
+- 192
++ 0
+
+
+======================================================================
+FAIL: test_mixed_kinds_fixed_points_and_source_free_survivors (__main__.FragmentFitchCli.test_mixed_kinds_fixed_points_and_source_free_survivors) (storage='chain', workers='4')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_fitch_cli.py", line 65, in test_mixed_kinds_fixed_points_and_source_free_survivors
+    self.assertEqual(inventory[-1]["owned_bytes"], "0")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '192' != '0'
+- 192
++ 0
+
+
+======================================================================
+FAIL: test_mixed_kinds_fixed_points_and_source_free_survivors (__main__.FragmentFitchCli.test_mixed_kinds_fixed_points_and_source_free_survivors) (storage='cdra', workers='1')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_fitch_cli.py", line 65, in test_mixed_kinds_fixed_points_and_source_free_survivors
+    self.assertEqual(inventory[-1]["owned_bytes"], "0")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '192' != '0'
+- 192
++ 0
+
+
+======================================================================
+FAIL: test_mixed_kinds_fixed_points_and_source_free_survivors (__main__.FragmentFitchCli.test_mixed_kinds_fixed_points_and_source_free_survivors) (storage='cdra', workers='4')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_fitch_cli.py", line 65, in test_mixed_kinds_fixed_points_and_source_free_survivors
+    self.assertEqual(inventory[-1]["owned_bytes"], "0")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '192' != '0'
+- 192
++ 0
+
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.123s
+
+FAILED (failures=4)
+
+
+67% tests passed, 1 tests failed out of 3
+
+Total Test time (real) =   0.78 sec
+
+The following tests FAILED:
+	 96 - test_larch3_fragment_fitch_cli (Failed)
+Errors while running CTest

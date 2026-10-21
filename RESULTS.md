@@ -5,8 +5,102 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [independently owned bounded clades](#fifty-second-campaign-independently-owned-bounded-clades).
-Latest completed: [independently owned bounded clades](#fifty-second-campaign-independently-owned-bounded-clades).
+Latest implementation: [fragment-local fixed-boundary Fitch](#fifty-third-campaign-fragment-local-fixed-boundary-fitch).
+Latest completed: [fragment-local fixed-boundary Fitch](#fifty-third-campaign-fragment-local-fixed-boundary-fitch).
+
+## Fifty-third campaign: fragment-local fixed-boundary Fitch
+
+COMPLETE under the NEW five-campaign umbrella, larch53–57 / shared-C21–25:
+ACTIVE at 1/5 completed. The previous ten campaigns remain complete.
+Frozen app `8223562`, shared `aeeb1e2`, companion C
+`4b89` pass independent source review. Coupled profiles/actual-flag audit,
+cost/restoration checks and the first finite packet pass. Independent final
+packet/summary/documentation reviews and scoped coordinated closure pass.
+
+Existing `fitch` now accepts independently owned `anchored_fragment` inputs.
+Publication kind is captured PER REQUEST: a fragment stays a fragment, while
+an ordinary sampled/Fitch tree produces `fitch_tree`, including mixed/repeated
+batches and EMPTY-UA fragments. Existing actual-UA initialization, joined
+reassignment/exact verification and all-or-none output publication are retained;
+no Fitch kernel, grammar/report schema or extra atlas/working quota is added.
+Inputs remain immutable and outputs own their imported boundary/payload after
+all ancestors/input fragments drop. Fragment support is now stats/objects/
+validate/Fitch/drop/clear ONLY; the other eight consumer bans and native-save
+safeguards remain. Main wrapper history may rise, not private/run histories.
+
+New literal/dense fixed-UA controls pin rich optima 7/5/2 with UA components
+1/2/2, mixed per-input kinds, re-Fitch fixed points, source-free full records
+and all-or-none failure cleanup. A separate zero-local-mutation fragment retains
+an inherited nonreference UA-only site: active_sites1, optimum0, no lost state.
+Default point/two-pass and stream-bulk/journal controls, checked limits,
+cancellation, held run views, lifetime/replay and actual CLI cases supplement
+unchanged older scientific controls.
+
+Before coupling the frozen C21 core, the [first app smoke](results/campaign53-native-attempt1.log)
+passes 4/4 in 0.76s, including the new native test in 0.32s.
+[CLI attempt1](results/campaign53-cli-attempt1.log) passes extraction CLI and
+the 13-group synthetic checker, but the new CLI test has FOUR subtest failures:
+its NEW oracle expected owned0 before destruction instead of the documented
+192B main bookkeeping. This is a TEST-ORACLE failure, not a production defect.
+Only new assertions were corrected to main192/private0 and owned=main+private;
+the checked destructor still requires zero. Independent review and
+[CLI attempt2](results/campaign53-cli-attempt2.log) pass 1/1 in 0.19s (three
+groups). The original failed epoch is retained.
+
+| Coupled app verification | Actual result | Report |
+| --- | --- | --- |
+| Full Release | 119/119, 137.21s | [Tests](results/campaign53-release-attempt1.log) |
+| Focused Debug | 27/27, 18.82s | [Tests](results/campaign53-debug-attempt1.log) |
+| Focused ASan | 27/27, 35.52s | [Tests](results/campaign53-asan-attempt1.log) |
+| Focused UBSan, fail-fast | 27/27, 23.96s | [Tests](results/campaign53-ubsan-attempt1.log) |
+| Focused TSan | 27/27, 86.50s | [Tests](results/campaign53-tsan-attempt1.log) |
+
+The isolated [workspace TU rebuild](results/campaign53-private-workspace-build.metrics.tsv)
+is 4.182885184s / 92,520KiB max-child RSS: ONE TU plus archive ONLY, one job,
+drained/warm/configuration-excluded, not a clean/cold build or aggregate RSS.
+[Exact source restoration](results/campaign53-restored-source-hashes.log) and
+all-client relink precede [28 restored checks](results/campaign53-restored-release.log),
+passing 9.08s. Separate C21 core/C consumer profiles and 172 CLI cases now pass:
+core private TU+archive 3.376118182s/74,680KiB; C frontend TU+archive+TWO links
+4.403145532s/77,052KiB. Restored core2 checks/0.24s and C2/16.94s are separate
+scopes. Independent cost/restoration audits pass; no unchanged kernel/CLI cost
+replay or cross-project aggregate-RSS claim is implied.
+
+### Actual fragment-local Fitch evaluation
+
+The [first acquisition](results/campaign53-acquisition-attempt1.log) passes FOUR
+actual real10k CLI children, each with 21 commands/49 response lines: 196 lines,
+12 Fitch jobs and 24 validation jobs total. Inventories 8 → 8 → 3 → 0 retain
+three assigned `anchored_fragment` owners after ALL FIVE input owners drop.
+Source/final scores are 1057/1259/136, with source/final UA score ONE for every
+job; the inherited boundary's 31 ENTRIES are NOT ua_score31. Active sites are
+836/1021/152. These unchanged scores are not an optimization or topology gain.
+Copied work, kinds and survivor validation agree; zero PB/state/script exports
+limit large proof to reported work/ownership consistency. Full canonical-record/
+genome/optimum science remains tiny-test scope, not independent large biology.
+
+| Backing / workers | Fitch batch | Whole CLI process | Max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Chain / 1 | 0.032019785s | 0.155212968s | 27,332 |
+| Chain / 4 | 0.019147268s | 0.139136761s | 27,812 |
+| CDRA / 1 | 0.032834763s | 0.156733692s | 30,812 |
+| CDRA / 4 | 0.020701796s | 0.142292121s | 31,496 |
+
+Three fresh SERIAL global atlas preparations still total 40.240–42.147ms per
+child. Outer/native intervals are nested, not additive, and no matched-control
+speed win, statistical/allocator claim or CPU/intra-tree overlap follows.
+Assigned CURRENT is 1,564,325B chain/3,854,608B CDRA; total owned after input
+drops is 1,577,477B/3,867,760B including main wrappers. Final main192 precedes
+the destructor-zero guard. These are not LIMITs, virtual spans or process RSS.
+Original aggregate/raw/manifest remain outside Git in
+`../ogi-phylo-results/campaign53-fragment-local-fitch-attempt1*`.
+
+Recommended after closure and final review, NOT started: bounded multi-extract
+of one to four roots with ONE transient source atlas, upfront complete quotas
+and all-or-none publication, no cache. Fragment SPR may follow later, not next.
+The compact summary and independent packet/final-documentation reviews pass.
+Both frontiers and scoped coordinated closure complete new ordinal1;
+the umbrella remains ACTIVE at 1/5, with no other scopes preselected.
 
 ## Fifty-second campaign: independently owned bounded clades
 
