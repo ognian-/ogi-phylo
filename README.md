@@ -35,7 +35,7 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
 The completed five-campaign goal remains closed. A separately authorized TEN-
-campaign continuation starts at Campaign63 below, currently1/10 complete; the
+campaign continuation starts at Campaign63 below, currently2/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
 features are implemented or preselect the later nine scopes.
 
@@ -354,6 +354,20 @@ this is not full merging parity or DAG optimizer support. See
 [direct DAG merge-back](#direct-selected-dag-context-merge-back) and
 [current verification](RESULTS.md#sixty-third-campaign-direct-selected-dag-context-merge-back).
 
+Campaign64 implements request-final `merge_subdags_final`: stage1..3 selected
+DAGs before attaching any root, reusing full validation only for identical
+immutable DONOR pointers within ONE call. Tiny exact A-before-B prerequisite
+DAG tests and actual five-group/37-process CLI pass. All five affected49/49
+profiles and the FIRST frozen two-child comparison pass, retaining the original
+OLD HELP capture-size TEST failure/repair with production unchanged. Three-
+singular pipeline261.726ms versus final batch92.751ms includes validation/
+snapshot3→1 and removed intermediates, not equal kernel work; selection itself
+is slightly slower and largest native owner peak is unchanged. ONE chain/P1
+pair is not statistics, allocator/DAG-scaling or parallelism proof. Status is
+VERIFIED, coordinated review/closure pending, ordinal2, still1/10 complete. See
+[multi-DONOR final contexts](#request-final-multi-donor-dag-contexts) and
+[current verification](RESULTS.md#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -389,6 +403,7 @@ merge_fragment(DEST, BASE, FRAGMENT);
 merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
 merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
 merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE);
+merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
 merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]);
@@ -2234,11 +2249,74 @@ selected edge13252's missing wire weight defaults to+0, not the original
 annotation's weight1; original packets remain untouched, with no native rerun.
 Final-documentation review and scoped clean/drained closure PASS,
 ordinal1 counted ONCE,1/10; the source snapshot was frozen but documentation DIRTY at
-acquisition. Recommended NEXT, not yet planned/started: bounded request-final
-multi-DONOR1..3 selections with per-request shared validation, allowing a later
-selection to supply an earlier root's missing context; no persistent orphan
-queue or cross-request validation cache is implied. See
+acquisition. Campaign64 below implements the then-recommended bounded request-
+final multi-DONOR mode with within-call shared validation, preserving singular
+semantics; no persistent orphan queue or cross-call validation cache is implied. See
 [Campaign63 status](RESULTS.md#sixty-third-campaign-direct-selected-dag-context-merge-back).
+
+### Request-final multi-DONOR DAG contexts
+
+```text
+merge_subdags_final(joined, accumulated, donorA, 8, donorB, 6);
+```
+
+`merge_dag::add_subdags_final_contexts` / `workspace::merge_subdags_final` stage
+ALL1..3 selected descendant DAGs before reconciling ANY root against ONE final
+canonical prefix. A later selected DAG can supply an earlier root's context;
+singular A-first still fails without that context. Old singular/tree contracts
+and103/7/10 schemas remain unchanged. These decimal edge IDs are the individual
+DONORs' runtime IDs; the example is a literal tiny fixture, not IDs guaranteed
+for arbitrary files. No expression/constant edge argument is accepted.
+
+Repeated identical immutable DONOR pointers share ONE full semantic/reference/
+finite validation WITHIN this call, never BASE/prior-call validation. Distinct
+owners validate independently even if equal. Every row still performs its own
+selection/eligibility/projection/alternative checks and contributes local history
+ONCE; repeated requests are not scientific deduplication. Each selector/local
+map/sample guard retires after its stage; only owned canonical/source-root IDs
+and weights remain pending. The existing proper-subset/unchanged unique primary
+identities/equal alternatives/disjoint branching clades/strict-cardinality rules
+apply, with no UA fallback or future orphan queue. Context-set convergence is
+not bitwise order independence of first-equal weights/history/arrival IDs.
+
+One resident worker checks ALL copied requests/name/free slot/global caps/quota/
+stop before initialization, adds BASE once, then one batch/snapshot/full validation/
+owned result. Admit MAIN once +ALL held graph/run LIMITs +ONE merge/output LIMIT,
+with no controller/atlas/intermediate quota. Failure publishes nothing; output
+survives ALL inputs. Execution is SERIAL1 with synchronous cancellation, not
+parallel merging or arbitrary-DAG optimizer support.
+
+The composed native report has one actual batch and copied per-selection geometry/
+work. First zero-based `validation_input` owns actual validation time/attempt;
+reused rows explicitly mark reuse and zero actual validation duration. Shared
+validation time is nested in batch validation, selection in setup, alternatives
+in local; stage/attach rows contain active work, not waiting. Staged/attached/
+global complete/publication are distinct. Do not double-add nested observations.
+The described three-production/separate-semantic command fits existing8 captures,
+16-word facts and two refiners; new response schemas are82 summary/7 common input/
+32 selection/10 fragment keys, preserving ALL earlier schemas.
+
+Independent literal Aac/Babc controls prove exact15N/23E with alternatives/shared
+descendants, both successful orders and once-per-request local histories. First
+native5/5 and new actual CLI1/1 pass; all five affected49/49 profiles pass after a retained TEST-only
+HELP capture repair, host8/8 after a retained stale-control TEST correction.
+The FIRST two-child chain/P1 three-in-one versus three-singular comparison passes
+without failure/retry: pipeline261.726→92.751ms and process360.192→189.318ms, with
+validation/snapshot3→1 and removed intermediates. Selected work stays39897 source
+node scans/2088 local nodes/2085 internal edges/3 attachments/39894 context scans.
+Largest merger peak13,544,096B and final output geometry/current/peak agree;
+allocation SUM1477→531/copy SUM3,824,082→1,290,822B and largest LIMIT1024→896MiB
+reflect different transaction/lifetime plans, not an allocator/peak guarantee.
+Selection0.443→0.518ms is not a win; batch full-DONOR validation6.605ms is nested
+and control's absent distinct validation timer means UNREPORTED, not zero work.
+One pair is not pure equal-work kernel/statistical/DAG-scaling/biological proof.
+Original-packet/final-documentation review and scoped clean/drained closure PASS,
+counting ordinal2 ONCE,2/10; code was frozen but living documentation was DIRTY at acquisition. Recommended
+NEXT, still unselected/unplanned: retained cross-ingestion historical-root
+backfill, not cap growth. A proposed continuation's17N/32E/38M versus new-root-
+only17N/30E/34M is an unexecuted future oracle; old local histories must not be
+re-added and repeated reconciliation must be idempotent. See
+[Campaign64 status](RESULTS.md#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back).
 
 ### Explicit owned named-graph merge
 

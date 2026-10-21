@@ -5,7 +5,170 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest completed implementation: [direct selected-DAG merge-back](#sixty-third-campaign-direct-selected-dag-context-merge-back), ordinal1 of the separately authorized TEN-campaign continuation, counted ONCE,1/10 complete. The previous [request-final-context reconciliation](#sixty-second-campaign-request-final-context-reconciliation) completed its earlier five-campaign umbrella at5/5 and is not recounted.
+Current implementation: [request-final multi-DONOR DAG merge-back](#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back), COMPLETE and counted ONCE as ordinal2 of the separately authorized TEN-campaign continuation, now2/10 complete. [Direct selected-DAG merge-back](#sixty-third-campaign-direct-selected-dag-context-merge-back) remains completed ordinal1; the earlier five-campaign umbrella is COMPLETE5/5 and is not recounted.
+
+## Sixty-fourth campaign: request-final multi-DONOR DAG merge-back
+
+COMPLETE, counted ONCE as ordinal2 under the SAME C31–40/larch63–72 goal, now2/10
+complete. Reviewed plan `1b14a91` precedes native/resident `f80e970`, frontend
+`ac696d0`, independent tests `8c3e928`/CLI `d69dc97` and evaluator `25c7653`.
+Independent source reviews, all five affected49/49 profiles and FIRST frozen
+two-child acquisition PASS. Independent original-packet/final-documentation
+reviews and scoped clean-drained closure PASS; ordinal2 is counted ONCE.
+
+Native `add_subdags_final_contexts` accepts1..3 copied ordinary DONOR/runtime-edge
+requests. ALL cheap request guards precede validation/local science; one invalid
+later edge cannot leave an earlier staged prefix. Every selected DAG stages in
+argument order before ANY root attaches to ONE final canonical prefix. Later
+requests can therefore create earlier missing contexts. Attachments create no
+nodes/partitions, so no fixpoint or persistent orphan queue is needed. Full DONOR
+semantic/reference/finite validation runs ONCE per identical immutable graph
+pointer WITHIN this synchronous call, never inferred from BASE ingestion or a
+prior call. Distinct graph owners validate separately even if bytes agree.
+Per-selection eligibility/projection/alternative checks/history are NOT deduped:
+each requested row contributes local nodes/internal edges once, including repeats.
+Selector/local-map/sample-guard scratch retires before the next stage; pending
+state retains only three owned canonical-root/source-root/weight records.
+
+Old singular `add_subdag_contexts`/resident103/7/10 and all old tree APIs remain
+unchanged. The same real non-UA parent boundary/weight, all-incoming-path checks,
+primary identity/unchanged genome, proper-subset fixed BASE universe, equal
+alternatives/disjoint distinct branching clades/strict-cardinality rules apply.
+No-match has no UA fallback; no new taxa, multi-UA, alias expansion, cross-call
+cache or optimizer policy is introduced. ALL-local-before-attach first-equal
+weight chronology is explicit: context-set convergence across both successful
+orders is not promised bitwise history/arrival-ID/signed-zero independence.
+
+ONE composed report owns one actual batch report plus three copied26-field
+selection records and four validation-attribution fields. `unique_donors` is set
+after ALL cheap guards; attempts/validated/reuses count actual entered work.
+`validation_input` names the first zero-based selection for that immutable donor,
+NOT its common input row+1. First occurrence owns actual `donor_validation_ns`;
+later rows report validation_reused=true/validation_attempted=false/zero actual
+validation duration. Shared total is the SUM of first-row durations, NESTED in
+batch validation time. Every row's stage_ns includes only its actual validation/
+selection/local work, no intervening wait or another input's work. Selection
+time is nested in setup, alternatives in local. Stage/attach/complete failures
+retain partial prefixes honestly; staged is NOT attached/publication success.
+No double-adding nested row/phase/batch/merge observations. Legacy fragment_*
+counters remain untouched; repeated selections retain per-row scientific history.
+
+Resident `merge_subdags_final` reuses ONE existing transaction: ALL copied handles/
+kinds/runtime edges/names/free slot/global graph caps/private plans/admission/
+stop gates before initialization, ONE BASE, native batch, snapshot/full validation
+and independent merged_result. MAIN once +EVERY retained graph/run LIMIT +ONE
+merger/output LIMIT is admitted; no phantom controller/atlas/intermediate quota.
+Alias/repeated donors, source-free output, held runs/views, atomic result/name
+failure, destroy-only poison/cleanup and synchronous pre/post-kernel cancellation
+are retained. Actual native workers remain SERIAL1.
+
+The genuine described command has three whole10/14/18-atom productions, separate
+kind30/count/action4 semantic clauses and literal-only decimal runtime edges.
+Five name roles/three edge roles fit8 captures and the same two16-word facts/
+two refiners/caps. NEW output is82 summary keys (common49+actual batch28+five
+shared-validation totals),1+N seven-key common input rows, N32-key copied
+selection rows and N ten-key stage/attach rows. Old103 and every earlier schema
+stay exact; this remains a bounded grammar slice, not a completed language port.
+
+Independent literal Aac/Babc tests prove exact15-node/23-edge output: A lacks a
+BASE context and singular A-first fails; B's genuine alternative/shared-
+descendant DAG introduces ac|b, so final BOTH orders succeed with exact arc/
+partition/genome/endpoint-mutation sets. Repeated-pointer validation reuse does
+not erase local occurrence history. Tests cover both backings/genome policies,
+reorder/hash collisions/boundaries/weights, late cheap and semantic failures,
+staged-only/all-staged partial progress, budgets/poison, stable maps/source-free
+ownership, resident quotas/held runs/ABA and actual grammar/effect behavior.
+First native scope passes5/5 in0.73s; first actual new CLI passes1/1 in0.31s with
+five groups/37 subprocesses. First full49-check Release passes48/49 in15.37s:
+the OLD HELP replay test's8192B capture truncates actual8874B help. Independent
+TEST-only capture16384B repair `bf5b19d` passes fresh Release49/49; production
+unchanged, original failing log retained. All final affected scopes pass:
+
+| Profile | Affected checks | Seconds |
+| --- | ---: | ---: |
+| Release | 49/49 | 14.07 |
+| Debug | 49/49 | 31.16 |
+| ASan | 49/49 | 55.59 |
+| UBSan | 49/49 | 38.06 |
+| TSan | 49/49 | 147.48 |
+
+First changed production build passes20.224270188s/111,084KiB maximum-child RSS
+atj2, incremental nonisolated fanout, not cold/isolated TU or aggregate compiler
+RSS. Separate host FIRST synthetic7/8 exposes a stale-ABA negative-control error:
+the control accidentally supplies valid1:1, so it now corrupts to stale0:1 and adds
+a DONOR-source corruption. Second synthetic8/8 passes0.449s with frozen driver
+UNCHANGED; originals retained. Current host CTest1/1 passes0.74s separately.
+Deliberate mocked host failures are not native acquisition failures; host Python
+checks are not sanitizer coverage.
+
+The FIRST frozen acquisition passes BOTH chain/P1 children without failure/retry:
+three repeated selections of SAME immutable source/edge13252 in one
+final batch versus three chained singular bridges retaining original source as
+DONOR. Global scientific projection/local request work agree, but validation1
+versus3, BASE/snapshot1 versus3 and omitted intermediate materialization are
+EXPLICIT compound-workflow differences, not a pure equal-work kernel comparison.
+Use corrected source-edge+0 metadata; preserve Campaign63's original weight1
+descriptor epoch unchanged. Tiny DAG tests establish genuine context science;
+large canonical TREE only controls consistency/cost/ownership. No automatic
+matrix, native retry/redraw/warmup, timing/biology win, statistical/allocator
+ranking, exports/history replay or20B gate occurred. Runtime source was committed
+and executable/input identities frozen; living documentation was DIRTY at
+acquisition. Do not call the acquisition snapshot clean: coordinated scoped
+clean-drained closure is a separate completed gate, not the acquisition state.
+
+Original evidence is external:
+[`campaign64-merge-subdags-final-attempt1.tsv`](../ogi-phylo-results/campaign64-merge-subdags-final-attempt1.tsv),
+its [manifest](../ogi-phylo-results/campaign64-merge-subdags-final-attempt1.tsv.manifest.json)
+and [two original packets](../ogi-phylo-results/campaign64-merge-subdags-final-attempt1.tsv.runs.jsonl.gz).
+Times below are milliseconds; process RSS is actual wait4 KiB. Control columns
+SUM three singular transactions where appropriate; batch owns one transaction.
+
+| Chain / P1 arm | Whole CLI ms | RSS KiB | Merge pipeline ms | BASE add ms | Snapshot count / ms | Stage-validation ms | Selection ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| control | 360.192183 | 45,484 | 261.725748 | 88.880858 | 3 / 124.960167 | 18.954646 | 0.442654 |
+| batch | 189.317586 | 37,796 | 92.750554 | 31.061772 | 1 / 40.340187 | 7.083722 | 0.518291 |
+
+Both process THREE requested selections:39897 source-node scans/2088 local nodes/
+2085 internal edges/3 context attachments/39894 context-node scans, and final
+13299N/13298E/17054M=A. Batch reports unique_donors1/validation_attempts1/validated1/
+reuses2, first row owns actual6.604890ms full-DONOR validation; reused rows have
+zero actual validation duration. Control performs three full validations, but its
+separate donor-validation timer does NOT EXIST in the singular schema: TSV0 is
+UNREPORTED, not free validation. Compare actual stage-validation18.954646ms versus
+7.083722ms with that scope distinction. Native batch totals26.695714ms (SUM of
+three control calls) versus13.147133ms; selection0.442654→0.518291ms is NOT faster.
+Shared validation/selection/alternative/row/phase timers are nested and must not
+be double-added to batch/merge/process totals.
+
+Both output currents are7,963,675B and peaks8,888,971B; largest native merger
+owner peak is13,544,096B in BOTH arms. Control's retained intermediate maximum
+7,963,675B disappears in batch, NOT a claim that native merger peaks shrink.
+Allocation SUM1477→531 and tracked merger/output copy SUM3,824,082→1,290,822B
+reflect one transaction/snapshot instead of three, not three equal isolated
+allocator samples. Largest admitted LIMIT1024→896MiB counts different live
+graph lifetimes; LIMITs are not allocated bytes or wait4 RSS. Final inventory has
+0 graph/private/run charges plus192B MAIN bookkeeping, not zero session memory.
+
+The observed pipeline261.725748→92.750554ms and whole CLI360.192183→189.317586ms
+are ONE fresh pair on chain/P1 with explicitly different BASE validation/
+materialization/snapshot work. They are not statistics, allocator ranking,
+within-merge parallelism, general-DAG scaling or biological improvement.
+Executed tiny15N/23E prerequisite DAG controls establish stronger new science
+than this unchanged real TREE/work/geometry/ownership comparison. Independent
+nonauthor original-packet audit PASS checks ALL72 TSV cells and771 runtime-source
+identities (10 ckit/416 libogi/345 app) with original build/input/raw bindings.
+Final-documentation review and scoped clean-drained closure PASS; ordinal2 is
+counted ONCE, now2/10 complete under the SAME active goal.
+
+Recommended NEXT after closure, not selected/planned/started: retained cross-
+ingestion historical-root intent reconciliation/backfill, NOT another batch cap.
+Larch2 retains root intents and rebuilds attachments after later additions; simply
+retaining an owner while attaching only each new root misses old-root/new-context
+arcs. A source-backed PROPOSED tiny continuation expects17N/32E/38M with full
+backfill versus17N/30E/34M new-root-only, without incrementing old local node
+occurrences; repeated reconciliation must be idempotent. These are a prospective
+oracle, NOT an extra executed fixture, acceptance gate or completed feature.
+No persistent lifecycle/policy/source work is authorized before actual closure.
 
 ## Sixty-third campaign: direct selected-DAG context merge-back
 

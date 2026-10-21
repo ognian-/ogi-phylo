@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **1/10 complete**; the
+after completed C30/larch62. Progress is **2/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -15,8 +15,8 @@ jobs and drained finite acquisitions; retain raw/first failures externally.
 
 Campaign63's reviewed explicit-edge proper-subset DAG merge-back is COMPLETE;
 verification/evaluation/reviews and scoped clean/drained closure count1/10 ONCE.
-Campaign64 below selects bounded request-final multi-DONOR DAG ingestion;
-its concrete plan awaits independent approval/commit before source/tests.
+Campaign64's reviewed bounded request-final multi-DONOR DAG ingestion is
+COMPLETE below, counted ONCE as ordinal2,2/10; no next scope is selected.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -109,10 +109,42 @@ replay is implied by the new authorization.
 
 ## Campaign64 — request-final multi-DONOR DAG merge-back
 
-SELECTED/PLANNED as ordinal2 of the SAME active C31–40/larch63–72 run, still1/10
-complete. Campaign63's actual closure/costs support this scope, not an automatic
-ten-feature backlog. Review/commit this plan BEFORE source/tests. Root alone
-admits native jobs/max4 global compilers and drained finite acquisition.
+COMPLETE, counted ONCE as ordinal2 of the SAME active C31–40/larch63–72 run,
+now2/10 complete. Reviewed plan `1b14a91` precedes native/resident `f80e970`,
+frontend `ac696d0`, independent tests `8c3e928`/CLI `d69dc97` and evaluator
+`25c7653`; independent source reviews PASS. First changed production Release
+build passes20.224270188s/111,084KiB maximum-child RSS atj2, incremental
+nonisolated fanout, not cold/isolated TU or aggregate compiler RSS. First native
+scope5/5 passes0.73s; new actual CLI1/1 passes0.31s (five groups/37 children).
+First full affected Release scope passes48/49 in15.37s: an OLD HELP test's8192B
+capture truncates the actual8874B help. Independently reviewed TEST-only16384B
+capture repair `bf5b19d` passes fresh Release49/49; no production change.
+All five affected49/49 scopes pass: Release14.07/Debug31.16/ASan55.59/
+UBSan38.06/TSan147.48s. Current host CTest1/1 passes0.74s separately.
+Host first7/8 exposes a stale ABA negative control, corrected from still-valid
+1:1 to stale0:1 and supplemented with DONOR corruption; second8/8 passes0.449s,
+with measurement driver unchanged. Original failures remain retained.
+FIRST frozen TWO-child chain/P1 acquisition PASS without failure/retry:
+control three-singular merge pipeline261.725748ms versus final batch92.750554ms,
+whole CLI360.192183→189.317586ms and wait4 RSS45,484→37,796KiB. Actual work is
+explicitly different: BASE88.880858→31.061772ms, snapshot124.960167→40.340187ms
+(3→1), stage-validation18.954646→7.083722ms and full validation3→1. Selection
+0.442654→0.518291ms is NOT a win. Same three selections retain39897 source-node
+scans/2088 local nodes/2085 internal edges/3 attachments/39894 context scans;
+output13299N/13298E/17054M=A, current7,963,675B/peak8,888,971B and merger peak
+13,544,096B agree. Intermediate maximum current7,963,675B→0, allocation sums
+1477→531/copy sums3,824,082→1,290,822B and largest admission LIMIT1024→896MiB
+are separate scopes, not universal RSS/allocator/peak guarantees. ONE pair,
+SERIAL1, large TREE consistency rather than general-DAG/timing-distribution/
+biology proof. Independent original-packet audit PASS checks all72 TSV cells
+and771 source identities; code was committed but living documentation was dirty at
+acquisition. Evidence lives in the sibling results archive as
+`campaign64-merge-subdags-final-attempt1.tsv` plus `.tsv.manifest.json` and
+`.tsv.runs.jsonl.gz`. Independent original-packet/final-documentation reviews
+and scoped clean-drained closure PASS; count ordinal2 ONCE,2/10.
+Campaign63's actual closure/costs support this scope, not an automatic ten-
+feature backlog. Root alone admits native jobs/max4 global compilers and drained
+finite acquisition; count only after required verification/actual closure.
 
 This adds genuine missing context semantics: Campaign63 singular ingestion
 fails immediately when A lacks a BASE context, even when later selected DAG B
@@ -122,7 +154,7 @@ Larch2 `spr_pipeline.hpp` submits all fragments before materializing a result;
 the bounded within-request portion, not a persistent queue or exact wholesale
 copy of larch2's permissive UA-fallback policy.
 
-- [ ] Add native `subdag_context_request { const graph* donor; uint64_t
+- [x] Add native `subdag_context_request { const graph* donor; uint64_t
       source_edge; }` and `merge_dag::add_subdags_final_contexts(const
       subdag_context_request*, size_t count, subdag_context_final_report&,
       error&) noexcept` for1..3 copied requests. Check ALL pointers/finalized
@@ -130,7 +162,7 @@ copy of larch2's permissive UA-fallback policy.
       and seed before ANY local stage; invalid spans report count0 without
       indexing. ANY failure poisons a usable native owner. Preserve singular
       `add_subdag_contexts`, old TREE APIs, legacy fragment counters and schemas.
-- [ ] Factor concrete donor validation/selection/stage helpers, not another
+- [x] Factor concrete donor validation/selection/stage helpers, not another
       kernel copy. Stage requests in argument order, retaining only three owned
       canonical-root/source-root/weight records. Retire each donor-sized selector,
       local map and BASE-sample guard BEFORE staging the next request. Full
@@ -140,7 +172,7 @@ copy of larch2's permissive UA-fallback policy.
       call cache or inference from BASE ingestion, provenance authority or skipped per-selection projection/
       alternatives/identity/boundary eligibility. Repetition reuses validation,
       NOT scientific history: local records/edges occur once per request.
-- [ ] After ALL stages, freeze ONE final canonical prefix and attach every root
+- [x] After ALL stages, freeze ONE final canonical prefix and attach every root
       in argument order to ALL exact matching contexts; later selected DAGs may
       supply earlier missing contexts. Attachments create no nodes/partitions,
       so no fixpoint/retained orphan queue is needed. Keep proper-subset/fixed-
@@ -149,7 +181,7 @@ copy of larch2's permissive UA-fallback policy.
       multi-UA, new taxa, alias expansion or optimizer policy. Min/first-equal
       stored weights follow ALL-local-before-attach chronology; context-set
       convergence is NOT bitwise order independence of ties/history/arrival IDs.
-- [ ] Factor the existing26 copied selection fields into a small
+- [x] Factor the existing26 copied selection fields into a small
       `subdag_selection_report`, retaining old singular field access/meanings.
       New `subdag_context_final_report` owns ONE `.fragment`
       `fragment_context_batch_report`, five totals `unique_donors`,
@@ -170,7 +202,7 @@ copy of larch2's permissive UA-fallback policy.
       first attach failure can leave ALL staged/later rows unattached, and final
       statistics failure can have attached=N/complete=false. All report bytes
       are owned observations, not borrowed source/cached validation handles.
-- [ ] Add resident `resident_subdag_request { object_handle donor; uint64_t
+- [x] Add resident `resident_subdag_request { object_handle donor; uint64_t
       source_edge; }`, `resident_subdag_final_report { resident_merge_report
       common; subdag_context_final_report subdags; }`, and
       `workspace::merge_subdags_final(DEST,BASE,requests,count,result,report,error)`.
@@ -184,7 +216,7 @@ copy of larch2's permissive UA-fallback policy.
       all-input-drop output survives, failure/result/name atomicity and destroy-
       before-budget observation remain. Native execution is SERIAL1 with ordinary
       synchronous pre/post-kernel cancellation, not forced mid-kernel hooks.
-- [ ] Add described command `merge_subdags_final(DEST,BASE,DONOR0,EDGE0
+- [x] Add described command `merge_subdags_final(DEST,BASE,DONOR0,EDGE0
       [,DONOR1,EDGE1[,DONOR2,EDGE2]])`, kind30/bit29, with THREE actual whole
       productions10/14/18 atoms and separate semantic kind/count/action4 clauses.
       At most5 names+3 decimal-literal edges fit8 captures and existing two16-word
@@ -196,7 +228,7 @@ copy of larch2's permissive UA-fallback policy.
       five shared-validation totals;1+N common input7-key rows; N selection32-key
       rows (index/source+existing26+four validation fields); N fragment10-key rows.
       Keep Campaign63's103/7/10 and ALL earlier schemas exactly unchanged.
-- [ ] Independent literal DAG proof: A has no BASE context; later B introduces
+- [x] Independent literal DAG proof: A has no BASE context; later B introduces
       it, including alternatives/shared descendants. Singular A-first fails;
       final BOTH orders succeed with exact same arc/partition/genome/mutation
       sets. Test distinct/repeated donor pointers, different selected boundaries,
@@ -208,7 +240,7 @@ copy of larch2's permissive UA-fallback policy.
       statistics failures (no manufactured overflow gate), poison,
       stable maps/source-free ownership, held runs/quotas/overflow, cancellation,
       atomic publication/replay/ABA and actual grammar/CLI old-schema regressions.
-- [ ] Root admits affected five-profile checks/useful build cost/RSS/fanout, then
+- [x] Root admits affected five-profile checks/useful build cost/RSS/fanout, then
       ONE frozen TWO-child chain/P1 question: same immutable real10k DONOR and
       edge13252 repeated THREE times in one final batch versus three chained
       singular calls. Same per-request local scientific work, validation1 versus3,
@@ -219,7 +251,13 @@ copy of larch2's permissive UA-fallback policy.
       acquisition; tiny DAG oracle owns new context science, large TREE is a
       consistency/cost/ownership control. No automatic matrix, timing/biology win,
       statistics/allocator ranking, redraw/history replay/exports or20B gate.
-- [ ] Independent actual-packet/final-documentation review and scoped clean/
+- Next recommendation ONLY, not selected/planned/started: retained cross-
+  ingestion historical-root intent reconciliation/backfill, not another request-
+  cap increase. A source-backed proposed tiny continuation would need old roots
+  attached to new contexts:17N/32E/38M rather than new-root-only17N/30E/34M,
+  without re-adding old local occurrences; repeated reconciliation must be
+  idempotent. This is not an executed additional fixture or new acceptance gate.
+- [x] Independent actual-packet/final-documentation review and scoped clean/
       drained closure before counting ordinal2 ONCE at2/10. Then select ordinal3
       from ACTUAL findings under the SAME goal; do not preselect later scopes.
 
