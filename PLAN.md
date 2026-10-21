@@ -15,15 +15,52 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: Campaign52 planned — independently owned bounded clades
+## Current campaign: Campaign52 implemented — independently owned bounded clades
 
-Final run10/10 PLANNED; completed9. Clean planning baselines app `6a4babc`,
+Final run10/10 IMPLEMENTED at `56a2218`; completed9. Independent production/
+native/CLI/host reviews, first four native checks0.34s, isolated actual CLI
+three-group check0.21s, host synthetic13 groups and focused24 Debug19.02s pass.
+Full Release116/focused instrumented profiles, private costs/restoration/first
+evaluation and clean coordinated closure are pending. Root admitted Release
+attempt1 before its build drained; it was stopped and retained as a superseded
+ORCHESTRATION epoch (including early CLI attempt1), not product-failure or
+verification evidence. Build then drained; isolated CLI/full Release attempt2
+was admitted correctly. Its actual full regression result was107/116 PASS:
+nine legacy fixed-root/anchored proof checks exposed an overrestrictive export
+compatibility defect. That result is retained, NOT dismissed as orchestration
+or test-only. Focused24 ASan passed30.99s before the remaining profile loop was
+stopped during UBSan build; those pre-correction results will be rerun.
+Clean planning baselines app `6a4babc`,
 shared `e6dfbe9`, C `f2feb0d`, unchanged libogi `f0d0d5d`. C51's explicit
 validation now makes independently owned fixed-boundary fragments observable
 without reconstructing an entire source. Prefer this new resident workflow over
 another score-only Fitch variant: native anchored extraction/verification already
 exists, while a graph-only score API does not. Pair bounded scalar C `+=`/`-=`;
 no shared core/MIR/runtime framework change. Review/commit plans before source.
+
+### Evidence-driven compatibility amendment (reviewed before correction)
+
+The fixed-root test intentionally reloads its PB WITH a separately retained UA
+seed. Existing anchored proof tools likewise bind PBs to an anchor/source map
+or explicit boundary.tsv, and their independent checkers reconstruct the seed.
+Keep the new implicit owned/view save guard and workspace fragment-save ban.
+Add only an OWNED-graph `save_native_with_external_boundary` entry point: require
+a live nonnull typed seed store, validate both handles and exact sparse-state
+equality with the actual graph UA BEFORE scratch/file effects, then emit the
+unchanged wire. The seed is NOT serialized or retained; callers must preserve
+and supply it separately on reload. No unchecked switch, view overload, rebasing,
+standalone fragment persistence, new sidecar or wire-format/schema change.
+
+Migrate only proven explicit-boundary proof exports in anchored_cli and the
+three anchored_retained tool sources, using the corresponding atlas boundary.
+Grouped/session waves use active_anchor(i), not the first four roots; ordinary
+merged exports remain on normal save_native. Preserve fixed_root's existing
+dense/full-genome seeded roundtrip and all eight proof-group scientific checks.
+Independent tests retain implicit rejection and add matching cross-store seed,
+wrong/null/invalid seed, zero-effect failure/existing-file and byte-equality
+controls. Full Release and focused profiles include fixed_root and the eight
+affected proof groups after correction. Independent design review confirmed
+this bounded amendment; root commits it before any correction-source edits.
 
 - [ ] Add `extract(DEST,TREE,NODE)` and a bounded workspace extraction API/report.
       Append scientific kind20/private constant21 and candidate mask1048575;
