@@ -211,6 +211,20 @@ the same umbrella stays ACTIVE at2/5. See
 [the current results](RESULTS.md#fifty-fourth-campaign-bounded-shared-atlas-multi-extraction)
 and [multi-extraction](#shared-atlas-multi-extraction).
 
+Campaign55 implements fragment-local SPR at source `2c7a67c`, preserving the
+actual fixed UA and `anchored_fragment` PER REQUEST, including mixed, repeated,
+Fitch-assigned and re-SPR inputs. No native kernel, API, command schema, RNG or
+search policy changes. Independent source/native/CLI/host reviews pass;
+the declared Release scope passes87/87 and each focused profile passes29/29.
+The FIRST four-child workflow passes24 valid trials/27 queries EACH with
+0 accepted/2 ties/22 worse, and independent source-free survivors. Whole CLI
+time is203.50–281.51ms; nested SPR time83.62–137.81ms. These are single unmatched
+observations, not a guaranteed speedup or biological improvement. Final
+packet/summary/documentation reviews and clean closure PASS; the same
+umbrella remains ACTIVE at3/5 complete. See
+[current results](RESULTS.md#fifty-fifth-campaign-fragment-local-fixed-ua-spr)
+and [owned SPR](#owned-multi-input-retained-spr).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -713,14 +727,16 @@ intentional, not a malformed ancestor to erase or rebase.
 
 The new owner is `anchored_fragment`, even if its boundary happens to equal the
 reference. C52 originally allowed only observation/validation/release; C53 adds
-kind-preserving Fitch. Its CURRENT resident operations remain restricted:
+kind-preserving Fitch and C55 adds kind-preserving local SPR. Its CURRENT
+resident operations remain restricted:
 
 | Operation | Fragment support |
 | --- | --- |
 | `stats`, `objects`, `validate` | Observe/check the actual frozen boundary. |
 | `fitch` (C53) | Reassign ancestors with fixed UA; EVERY fragment-derived output remains a fragment. |
+| `spr` (C55) | Search locally with the actual fixed UA; EVERY fragment-derived output remains a fragment. |
 | `drop`, native `workspace::clear()`/destruction | Release the independent owner. |
-| `save`, sampling, merge, SPR, `begin`, `clades`, single/batch re-extraction | Reject before effects. |
+| `save`, both samplers, merge, `begin`, `clades`, single/batch re-extraction | Reject before effects. |
 
 Source/atlas destruction does not invalidate the fragment. No retained anchor,
 borrowed source pointer, insertion authority or reinsertion protocol survives;
@@ -822,8 +838,8 @@ SERIALLY; P4 is not a claim of parallel extraction.
 Source eligibility, actual source-PARENT UA import, local subtree+UA/leaf caps
 and fragment permissions are the SAME as single extraction. Prior/derived
 fragments cannot be inputs, including empty-UA fragments. All outputs remain
-`anchored_fragment` and can compose with kind-preserving Fitch/validation,
-not save, merge, sampling, SPR or re-extraction. All slots/names/IDs/options and
+`anchored_fragment` and can compose with kind-preserving Fitch/SPR/validation,
+not save, merge, sampling or re-extraction. All slots/names/IDs/options and
 complete admission are checked upfront: ALL workspace LIMIT reservations plus
 ONE `--controller-bytes` and COUNT distinct `--output-bytes` LIMITs. After atlas
 preparation, EVERY anchor/local bound is checked before ANY output wrapper is
@@ -1200,15 +1216,13 @@ documentation reviews and scoped coordinated closure pass, completing1/5.
 
 C54 implements C53's recommended bounded multi-extract using one transient
 atlas, upfront distinct private output LIMITs and all-or-none publication above,
-not a persistent cache. Recommended only AFTER reviewed C54 closure, NOT started:
-fragment-local SPR through the existing actual-UA kernels, preserving
-`anchored_fragment` PER REQUEST across mixed, repeated and empty-UA inputs.
-It needs strict-improvement/exact tiny oracles and independent ownership after
-input drops; all non-SPR fragment bans must remain. Current source-local caps
-are not an output-growth cap. Under this packet's LIMITs, dropping five inputs
-leaves896MiB reserved; controller32 plus three working128/output128 pairs would
-admit1696MiB below2GiB, whereas before those drops2208MiB would reject. This
-source-backed feasibility observation is not a new plan or implementation.
+not a persistent cache. C55 now implements the recommended fragment-local SPR
+below, preserving `anchored_fragment` PER REQUEST. Tiny controls prove strict
+selection, actual-UA science and independent survival after input drops; all
+eight non-SPR fragment bans remain. In the FIRST finite C55 recipe, dropping
+five earlier inputs leaves896MiB reserved; controller32 plus
+three working128/output128 pairs admits1696MiB below2GiB, whereas before those
+drops2208MiB must reject. Reservations are not allocation or process RSS.
 
 ### Assigned-tree genome access policy
 
@@ -1457,14 +1471,14 @@ these native observations without a last-operation ledger or expanded response.
 ### Owned multi-input retained-SPR
 
 `spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])` searches
-one to four independent whole-tree working owners, then assigns and verifies
+one to four independent tree/fragment working owners, then assigns and verifies
 each final topology. Prefix1..61 generates fresh `PREFIX_0`..`_3`; IDs are
 checked `START+i`, and1..8 trials means VALID proposals per trajectory, not
 random pair draws. Sources may repeat. Sample loaded/merged DAGs first; only
-sampled/Fitch kinds enter, and actual source validation still requires one UA
-edge, unique nonempty explicit leaf names, no unary internals, finite weights
-and consistent semantics. Every working owner freezes its actual source-UA
-genome, including a nonreference boundary.
+sampled/Fitch tree or `anchored_fragment` kinds enter. Actual source validation
+still requires one UA edge, unique nonempty explicit leaf names, no unary
+internals, finite weights and consistent semantics. Every working owner freezes
+its actual source-UA genome, including a nonreference boundary.
 
 The existing joined executor first runs direct-score/stream-leaf retained-SPR,
 then compact-snapshot Fitch publication on that SAME runtime. Its snapshot
@@ -1478,12 +1492,46 @@ must reproduce the retained final score/UA optimum; even accepted0 can rebuild
 ancestral states and canonical mutations. Final `reassignment.source_score`
 describes the unassigned final working projection, not the original input.
 
-All jobs join/drain before ALL independently owned `fitch_tree` outputs publish,
-or ALL are discarded, including successful siblings after exhaustion, resource
-failure or stop. Sources and existing retained-run science/views stay unchanged.
-Results survive input drops and can feed Fitch, eligible retained search, merge
-and native save under those operations' own compatibility rules. There is no
+All jobs join/drain before ALL independently owned outputs publish, or ALL are
+discarded, including successful siblings after exhaustion, resource failure or
+stop. Kind is preserved PER REQUEST: fragment inputs ALWAYS produce
+`anchored_fragment`, even with an empty/reference UA, while ordinary inputs
+produce `fitch_tree`. Sources and existing retained-run science/views stay
+unchanged. Results survive input drops. Ordinary results can feed Fitch,
+eligible retained search, merge and native save under those operations' own
+compatibility rules; fragments may feed kind-preserving Fitch/SPR and validation
+but still reject BOTH samplers, save, ordinary merge, begin/run, clades and BOTH
+re-extraction paths before effects. There is no
 implicit merge, new optimizer, background search or resumable batch owner.
+
+Local `--max-search-nodes` (including UA) and `--max-search-leaves` bound the
+ORIGINAL input, not every later topology. A nonsuppressing nonbinary move may
+grow live nodes by one; stable slots cover every valid trial, including rolled-
+back candidates. GLOBAL node/edge caps still bound queries and publication.
+Do not infer an input-sized output cap or fragment reinsertion authority.
+
+C55's independent tiny fixed-UA oracle pins a nonreference-boundary four-leaf
+fragment with raw endpoint score7/UA1 but initial optimum2/UA0. Seed2718/id12
+draws three pairs before the first valid move, strictly improving to1/UA0.
+Raw versus already-Fitch-assigned source payloads give compact endpoint counts
+6 versus2, yet the same final optimum1. A separate UA-only active site remains
+present at score0 through real successful tie/rollback trials; two-leaf and
+singleton inputs honestly exhaust. These are tiny scientific controls, not
+guaranteed improvement on arbitrary clades or independent large-data biology.
+
+The FIRST four chain/CDRA×P1/P4 observations actually complete8 trials on EACH
+of three real10k-derived fragments:24 valid trials/27 queries,0 accepted,
+2 ties/22 worse per child. Initial/final optima1057/1259/136 and UA score1
+remain unchanged; the31 inherited boundary ENTRIES are not UA score31.
+All five earlier input owners drop BEFORE SPR, and all three assigned source
+owners drop before validation of the same three independently owned SPR
+survivors. No retry/redraw or improvement threshold is imposed. Whole-process
+203.50–281.51ms includes load/sample, shared-atlas extraction, initial Fitch,
+SPR/final assignment, four validation batches, drops/output/teardown; SPR's
+83.62–137.81ms is nested inside it. This zero-export single-observation packet
+checks reported work/ownership consistency, not full-byte large-source proof,
+CPU overlap, a statistical speedup or new biology. Final reviews/closure remain
+pending; see [C55 results](RESULTS.md#fifty-fifth-campaign-fragment-local-fixed-ua-spr).
 
 `workspace::spr_trees(prefix, sources, count, seed, start, trials, outputs[4],
 report, error)` leaves the entire caller handle array unchanged on any failure.

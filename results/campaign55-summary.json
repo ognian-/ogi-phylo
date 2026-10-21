@@ -1,0 +1,84 @@
+{
+  "schema":"ogi-phylo-campaign55-summary-v1",
+  "campaign":55,
+  "title":"Bounded fixed-UA SPR on independently owned resident fragments",
+  "status":{"evaluation":"PASS","independent_packet_review":"PASS","final_summary_review":"PASS","final_documentation_review":"PASS","closure":"COMPLETE","ordinal":3,"umbrella_completed":3,"umbrella_target":5,"goal":"ACTIVE"},
+  "epoch":{
+    "base":"/home/ogi-agent/github/ogi-phylo-results/campaign55-fragment-local-spr-attempt1.tsv",
+    "started_utc":"2026-10-21T05:44:34.955601+00:00","completed_utc":"2026-10-21T05:44:36.722995+00:00","children":4,"successes":4,"retries":0,
+    "identity_columns":["bytes","sha256"],
+    "aggregate":[1052,"5957cfeadc8b77654e6df0121f0010a8ea40d61b87a2569f97c24f2fa0ace727"],
+    "manifest_json":[932280,"14ed6fe937a45156f42f63333f707edfde8ba518f0f79544a3a8aa3f8bc0da3e"],
+    "raw_runs_jsonl_gz":[36593,"6be7232ca909fc54bdf261c62f3f53aa3174619d0732babfa99e1403f7d9b6a7"],
+    "raw_records":4,"stdout_lines":428,"stdout_utf8_bytes":300223,"stdin_sha256":"7a1e064fa80ddb9df19b746db537508cf79e6ecb4cc19ce492f7f2fb7e86a1ec",
+    "requests_sha256":"80f82f6be981fa5164a2452b9dc1cc41b01ebfc16a00cc790b2f915707dfb8c6",
+    "digest_encoding":"SHA256 json.dumps(sort_keys=True,separators=(',',':'),ensure_ascii=True): ordered configuration/command/stdin_sha256 requests and complete source_sha256 maps. Full originals and all copied reports remain external."
+  },
+  "source_freeze":{
+    "columns":["commit","source_files","source_map_sha256"],
+    "ogi_phylo":["2c7a67c7d1d90880103002832ba8f6ebef0c749d",299,"f8433c5b2b055aa1f4447b85f8d99047f83a8d90721d74a6d8890775f87e58c9"],
+    "ckit":["ba3dd00d7b757015a637c3e4a7d4b4e1482657a7",7,"d241dc3b0aedf5171887cb162df5ab420de16ce79240b94f085de80477eaf508"],
+    "libogi":["f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",416,"4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"],
+    "worktrees":"Code frozen, NOT clean acquisition worktrees: app/ckit documentation edits and original verification/acquisition logs recorded; libogi clean. Coordinated closure pending."
+  },
+  "build":{
+    "directory":"/home/ogi-agent/github/ogi-phylo/build-campaign44","type":"Release","flags":"-O3 -DNDEBUG","compiler":"/home/ogi-agent/install/gcc-trunk/bin/g++-trunk","compiler_sha256":"776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cache_sha256":"81c41200ea570e266f53c84b5614c70e5679c78cc8748749c1a89626d193c178","compile_commands_sha256":"e9b7516ccde6302e04183fde80b6d29db7d2893c24c6c2a36fa4c74f01680670",
+    "executable_columns":["bytes","sha256"],"larch3":[1491568,"bbb7eec126fb1283201e15342f57d1ee05d3953e557e38854b63dd7c4706caad"],"ogi_phylo_measure":[15768,"931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"]
+  },
+  "input":{"path":"/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb","bytes":956827,"sha256":"6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8","nodes":13299,"edges":13298,"mutations":17054,"alleles":17054,"leaves":9984,"reference_bytes":29903,"source_is_tree":true,"parent_seed":1979,"parent_id":12,"parent_count":1,"clean_one_parent_binding":true},
+  "recipe":{
+    "per_child":{"commands":28,"response_lines":107,"source_atlases":1,"extractions":3,"initial_Fitch_jobs":3,"explicit_validation_jobs":12,"SPR_jobs":3,"valid_trials":24,"direct_search_queries":27,"SPR_publications":3,"drops":11},
+    "totals":{"commands":112,"response_lines":428,"source_atlases":4,"extractions":12,"initial_Fitch_jobs":12,"explicit_validation_jobs":48,"SPR_jobs":12,"valid_trials":96,"direct_search_queries":108,"SPR_publications":12},
+    "workflow":"load/sample ONE parent1979/id12; extract_many12/13/15; Fitch3/validate; drop DAG,parent,ALL3 raw fragments; validate assigned3; spr(improved,2718,12,8,assigned_0,assigned_1,assigned_2); validate new3; drop old assigned3; validate SAME survivors; drop new3/quit. Seven copied inventories8/8/3/6/6/3/0. Exact source bound by raw stdin SHA.",
+    "policy":{"genome_access":"stream-bulk","emission":"journal","tile_sites":16,"active_site_cap":1000000,"node_site_work_cap":1000000000,"journal_cap":1000000,"SPR_seed":2718,"SPR_ids":[12,13,14],"valid_trials_each":8,"attempt_limit_each":1000},
+    "clade_columns":["runtime_node","incoming_sample_edge","preorder_begin","preorder_end","input_nodes_with_UA","input_edges","leaves","mutations_and_alleles"],"clades":[[12,11,73,769,697,696,516,1057],[13,12,769,1762,994,993,756,1259],[15,14,1763,1880,118,117,86,136]],"source_parent_each":5,"inherited_boundary_entries_each":31,
+    "SPR_response_numeric_fields":{"summary":51,"job":139,"trial":66},
+    "no_extra_work":{"PB_exports":0,"state_exports":0,"script_exports":0,"warmups":0,"preparation_children":0,"history_walks":0,"redraws":0,"runs_20B":0}
+  },
+  "actual_science":{
+    "selection_signature":"18292765387683707212","u64_encoding":"Signature AND RNG states below are exact DECIMAL STRINGS, never JavaScript numbers.","parent_choice_groups":0,"parent_rng_draws":0,
+    "per_child_outcomes":{"accepted":0,"ties":2,"worse":22,"exhausted":0,"pair_proposals":25,"invalid_pair_proposals":1,"RNG_draws":50},
+    "outcomes":"All96 valid trials resolve by rollback:0 accepted/8 ties/88 worse across four children. No new redraw, score improvement, DAG enrichment or distinct retained topology is claimed. Candidate topologies do change during scoring; final retained N/E stay original in THIS packet.",
+    "role_columns":["id","initial_and_final_score","initial_and_final_UA_cost","active_sites","leaves","initial_live_N","final_live_N","final_stable_node_slots","final_stable_edge_slots","ties","worse"],
+    "roles":[[12,1057,1,836,516,697,697,705,722,1,7],[13,1259,1,1021,756,994,994,1002,1020,0,8],[14,136,1,152,86,118,118,126,142,1,7]],
+    "RNG_columns":["id","initial_state","final_state"],"RNG_states":[[12,"12148330096570671141","14366860150231356364"],[13,"15902635496106742224","2636793558075038773"],[14,"3523526627432560779","12526914592231252082"]],
+    "candidate_scores_by_role":[[1063,1063,1060,1065,1063,1057,1066,1058],[1265,1269,1267,1265,1260,1270,1275,1268],[142,136,143,139,145,140,143,140]],
+    "candidate_UA_cost_each":1,"ties_zero_based":[[12,5],[14,1]],"invalid_prefix":"ID14 trial0 needs TWO pair proposals; every other valid trial ONE. State progression includes rejected pair draws; all configurations agree.",
+    "score_binding":"Initial total AND UA optimum bind to immediately preceding verified assigned source. Canonical source endpoint1057/1259/136 and incoming cost1 were independently decoded before acquisition; inherited31-entry UA genome is NOT edge cost1. No generic mutation-pool-size/score invariant is assumed. Final compact source score/UA, assignment, retained optimum and exact verification agree here.",
+    "work":{"search_DP_passes_each_query":1,"search_node_site_cells_each_child":14550703,"search_edge_site_cells_each_child":14532622,"publication_assignment_passes":1,"publication_verification_passes":1,"active_sites_each_role":[836,1021,152],"leaf_site_lookups_each_query":[431376,771876,13072]},
+    "validation_common":{"tree_fast_path":1,"leaf_set_nodes":0,"leaf_set_index_bytes":0,"leaf_union_visits":0,"leaf_multiway_calls":0,"leaf_multiway_operands":0,"leaf_multiway_node_visits":0,"leaf_multiway_new_branches":0,"leaf_multiway_workspace_bytes":0},
+    "validation_role_columns":["nodes_checked","edges_checked","genome_branch_visits","genome_leaf_visits","genome_shared_subtrees_skipped","genome_shared_entries_skipped"],"validation_roles":[[697,696,13816,2145,4093,25969],[994,993,16987,2549,5430,33735],[118,117,1992,303,651,4231]],
+    "validation_scope":"Common9+role6 cover ALL15 native fields. Here each role matches across all four validation batches/configs, including after old assigned sources die; distinct roles are NOT equated.",
+    "kind_and_lifetime":"Every extracted, Fitch-assigned and SPR-published output stays anchored_fragment, never fitch_tree. Old assigned5:1/6:1/7:1 survive five earlier drops; SPR reuses free slots0:2/1:2/2:2. New owners survive all old assigned input drops. Read-only inventory pairs exact; load1/inspection0 throughout.",
+    "cleanup":"Final graphs/private charges/quotas0; main192B BEFORE destruction. Four exit0/empty-stderr children pass destructor shared-budget0 guard. Stable slots grow even on rollback: output live geometry is not inferred from local INPUT caps."
+  },
+  "resources":{
+    "limits_MiB":{"main":512,"parser":16,"controller":32,"each_working":128,"each_output":128,"each_validation_scratch":32,"aggregate":2048},"local_INPUT_caps":[4096,2048],"possible_live_N_ceilings_not_observed_output_sizes":[705,1002,126],"timeout_seconds":300,"address_space_bytes":274877906944,
+    "workspace_LIMIT_MiB":{"extract_batch":1056,"initial_Fitch":1440,"initial_all_owners":1408,"first_validation":1536,"SPR_inputs":896,"SPR_admission":1696,"SPR_before_five_input_drops_would_reject":2208,"six_retained_owners":1280,"new_output_validation":1408,"new_survivors":896,"survivor_validation":1024},
+    "SPR_native_search_and_publication_admission_bytes_P1_P4":{"chain":[807277898,808064330],"cdra":[809568181,810354613]},"native_admission_scope":"Native selected-source CURRENTs, private working/output LIMITs and live controller differ from COMPLETE workspace quota admission. Search/publication values happen to agree. Neither is RSS/VA; not all-process ownership.",
+    "SPR_controller_P1_P4":{"peak_bytes":[407205,1193637],"scratch_peak_bytes":[406341,1192773],"allocations":5,"current_after_return":0,"tracked_copy_bytes":0},
+    "working_peak_bytes_by_role":{"chain":[749227,994407,260547],"cdra":[2116608,2391304,1408536]},"working_allocations_by_role":{"chain":[78,82,62],"cdra":[80,84,64]},"working_tracked_copy_bytes_by_role":[96839,123307,40723],"working_current_after_return":0,
+    "SPR_output_current_bytes_by_role":{"chain":[608331,816399,139595],"cdra":[1426864,1689008,738736]},"SPR_output_peak_bytes_by_role":{"chain":[997819,1377003,205715],"cdra":[1816352,2249612,804856]},"SPR_output_allocations_by_role":{"chain":[140,141,130],"cdra":[141,142,131]},"SPR_output_tracked_copy_bytes_by_role":[222543,306035,62427],
+    "native_validation_admission_bytes_P1_P4":{"chain":[102593242,103117530],"cdra":[104883525,105407813]},"validation_admission_scope":"Same CURRENT admission in all four batches here: selected outputs once +96MiB scratch LIMITs +actual control; unselected main/old owners excluded. Workspace LIMITs instead vary1536/1024/1408/1024MiB.",
+    "after_SPR_unique_live_bytes":{"chain":3154762,"cdra":7735328},"after_old_assigned_drops_unique_live_bytes":{"chain":1577477,"cdra":3867760},"main_bytes_after_old_inputs_dropped":13152,"main_bytes_with_both_assigned_generations":26112,
+    "worker_scope":"Prepared runtime P1/P4; actual search/publication effective1/3, validator effective1/3. Capacity is NOT measured CPU or within-query overlap. No SPR lifetime-overlap counter is exported."
+  },
+  "observation_columns":["storage","workers","process_wall_seconds","peak_rss_kib","user_seconds","system_seconds","sample_batch_ns","atlas_prepare_ns","extract_batch_ns","fitch_batch_ns","spr_prepare_ns","spr_search_ns","spr_publication_ns","spr_total_ns","completed_trials","search_queries","accepted","ties","worse","validation_before_spr_ns","validation_spr_survivor_ns","spr_output_current_bytes","working_peak_sum_bytes","final_main_bytes"],
+  "observations":[
+    ["chain",1,0.272157523,27436,0.245436000,0.026533000,36231844,15654925,22950126,33904662,1325587,92300777,42636918,136737364,24,27,0,2,22,1046432,999359,1564325,2004181,192],
+    ["chain",4,0.203870763,28300,0.243425000,0.034285000,38267717,13613743,20788817,20128119,1080655,60045277,23454171,85330197,24,27,0,2,22,695409,559708,1564325,2004181,192],
+    ["cdra",1,0.281509619,30984,0.257913000,0.023446000,41082390,15205984,23182907,34395716,2411061,89931830,44550150,137808660,24,27,0,2,22,1567727,899066,3854608,5916448,192],
+    ["cdra",4,0.203501374,31520,0.235628000,0.045816000,35955271,13953660,21631452,20923960,1791499,55045618,25475237,83617200,24,27,0,2,22,656578,525835,3854608,5916448,192]
+  ],
+  "verification":{
+    "technical_review":"PASS; original packet/final summary/docs independently PASS",
+    "app":{"Release":[87,36.10],"Debug":[29,21.99],"ASan":[29,41.01],"UBSan":[29,28.46],"TSan":[29,97.30],"host_synthetic_groups":14,"scope":"Predeclared: Release78 native+8 actual CLI+NEW host; focused20 larch3 native+8 actual CLI+NEW host. NOT full historical CTest/host/sanitizer replay.","scope_record":"results/campaign55-verification-scope.md","logs":"results/campaign55-{release,debug,asan,ubsan,tsan}-attempt1.log"},
+    "shared_unchanged":{"Release":[2,0.24],"reference":"../ckit/results/campaign23-shared-release-attempt1.log"},
+    "C23":{"commit":"174c3e950bf1409c0174e9da3fdb8a97af3b0588","passed_each":2,"actual_CLI_processes_each":204,"Release_Debug_ASan_UBSan_TSan_seconds":[19.48,26.58,38.15,29.16,130.10],"restored":[2,18.97],"reference":"../ckit-c/RESULTS.md"},
+    "private_cost_columns":["seconds","max_child_RSS_KiB"],"private_costs":{"workspace":[4.032503206,91824],"C_frontend":[4.711857215,77728],"C_syntax":[3.156381853,64288]},"cost_scope":"Drained warm strict j1, workspace ONE TU/archive; each C probe ONE TU/archive/TWO links. Not clean build/aggregate RSS. Exact restoration audited PASS; app frozen/restored hash diff0B. Actual campaign55 workspace and C23 frontend/syntax metrics.tsv/logs retained.",
+    "failure_chronology":"First new native-test compile referenced initial.active_sites instead of initial.direct.active_sites; test-only field correction retained checks, production source build passed. Native attempt2/final profiles pass. C preserves initial unsupported-vs-malformed != diagnostic failure, interrupted pre-final profile chains after grouped-tail review, shared classifier repair and six grouped controls; ALL FIVE final-source profiles refreshed (C23 RESULTS). FIRST acquisition has no failure/retry."
+  },
+  "limits":"One observation/config, no timing/allocator/biology gate. Whole CLI includes load/sample/extract/Fitch/validations/SPR/drops/cleanup. Atlas preparation nests in extraction; SPR serial prepare/runtime/search/publication nest in SPR total; job queries and compact/assignment/verify nest further. Parallel job durations and summed owner peaks are NOT batch wall or simultaneous process maxima. ZERO exports support copied score/RNG/work/kind/owner/survivor consistency, NOT full graph/genome equality, independent optimum or an independent biological oracle. Tiny literal/dense/direct fragment-SPR controls own stronger science, including beneficial cases. Original no-choice source remains honest; no general fragmented/global optimizer, reinsertion or unrestricted fragment consumers. Ordinal3 COMPLETE at3/5, SAME goal ACTIVE.",
+  "reproduce":"python3 -B tools/benchmark_larch3_fragment_spr.py --workload build-campaign44/larch3 --runner build-campaign44/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/NEW-campaign55.tsv"
+}

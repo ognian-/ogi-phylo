@@ -5,8 +5,148 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [bounded shared-atlas multi-extraction](#fifty-fourth-campaign-bounded-shared-atlas-multi-extraction).
-Latest completed: [bounded shared-atlas multi-extraction](#fifty-fourth-campaign-bounded-shared-atlas-multi-extraction).
+Latest implementation: [fragment-local fixed-UA SPR](#fifty-fifth-campaign-fragment-local-fixed-ua-spr).
+Latest completed: [fragment-local fixed-UA SPR](#fifty-fifth-campaign-fragment-local-fixed-ua-spr).
+
+## Fifty-fifth campaign: fragment-local fixed-UA SPR
+
+COMPLETE at app `2c7a67c`; independent production/native/
+CLI/host source reviews pass. The SAME five-campaign umbrella remains ACTIVE
+at3/5 completed. All declared profiles, technical audit and FIRST finite
+acquisition pass; final original-packet/summary/documentation reviews and coordinated
+clean-drained closure PASS. Count ordinal3 ONCE, then select the next frontier.
+
+Existing `spr`/`workspace::spr_trees` now accept `anchored_fragment` alongside
+sampled/Fitch trees. Publication kind is captured PER REQUEST: every fragment
+stays a fragment, including mixed/repeated, empty-UA, already Fitch-assigned
+and re-SPR inputs. Actual source-owned UA/reference/leaf states remain fixed;
+the existing joined direct-score search, strict decrease/tie-worse rollback,
+compact projection and final exact assignment/validation stay unchanged.
+No native kernel, API/parser/report schema, RNG, runtime rule or optimizer is
+added. ONLY the five obsolete SPR negatives migrate; all eight remaining
+fragment-source bans retain their zero-effect guards.
+
+New independent parent/ordered-child, keyed-draw inventory and full-reference
+four-state DP controls cover chain/CDRA×P1/P4, point/two-pass and
+stream-bulk/journal. A literal nonreference-UA8N/four-leaf fragment has raw
+endpoint score7/UA1 but initial optimum2/UA0. Seed2718/id12 needs three draw
+pairs before valid src4→dst7 and strictly improves to1/UA0. Raw versus already
+Fitch-assigned inputs compact to endpoint mutation counts6 versus2, then BOTH
+assign to1. Every trial's move/RNG/score/strict decision, stable rollback
+tombstones, final canonical mutations/genomes, leaf/original payload and weight
+bits are checked independently as well as against direct native controls.
+Reference/nonreference and UA-only sites, repeated count1..4 inputs, re-Fitch/
+re-SPR and actual input destruction precede exact surviving-owner checks.
+
+The UA-only four-leaf control has active_sites1/score0 with four genuine valid
+tie trials, not a fabricated successful exhausted no-op. Two-leaf and singleton
+clades honestly exhaust. A mixed SEARCH batch reports3 successes/1 exhaustion
+but publishes none; a journal-cap-zero batch completes all4 searches, then
+reports3 successful publications/1 failed publication and discards ALL siblings.
+Caller handles, current charges, names and reservation cleanup are checked.
+An original6N nonbinary input can yield7N with local input cap6; tighter GLOBAL
+node/edge caps reject. Local search caps are NOT output-size ceilings.
+
+Tests also retain private source/run histories and held views across work,
+exactMAX/overflow/reservation/cap/ABA controls, prestop, source/output reuse,
+consumed success/failure replay, fresh submission and committed-output failure.
+Admitted shared-main wrapper history may rise. Cancellation tests exercise
+prestop; later synchronous stop gates are source-reviewed, not forced races or
+mid-kernel responsiveness. Immutable input-creation limits are respected; no
+magic tiny output/controller cap, new fault hook or source-budget scratch is
+invented. Existing ordinary resource/scientific controls remain unchanged.
+
+The [first native BUILD](results/campaign55-native-build-attempt1.log) fails on
+a NEW TEST member typo, `initial.active_sites`; the sole correction uses the
+existing `initial.direct.active_sites`. It is not a product defect and the
+original log is retained. [Native attempt2](results/campaign55-native-attempt2.log)
+passes1/1 in0.44s. [CLI/host checks](results/campaign55-cli-host-attempt1.log)
+pass2/2 in1.30s, including26 actual tiny CLI children in three groups. Those
+CLI checks exercise literal beneficial/mixed/repeated/source-free survivors,
+UA-only/exhaustion/failed-publication prefixes, all eight derived-fragment bans
+for empty/nonempty UA, and pure checking; the independent complete science
+oracle belongs to the native test, not reconstructed CLI scalars.
+
+| App verification | Actual result | Report |
+| --- | --- | --- |
+| Declared Release scope | 87/87, 36.10s | [Tests](results/campaign55-release-attempt1.log) |
+| Focused Debug | 29/29, 21.99s | [Tests](results/campaign55-debug-attempt1.log) |
+| Focused ASan | 29/29, 41.01s | [Tests](results/campaign55-asan-attempt1.log) |
+| Focused UBSan, fail-fast | 29/29, 28.46s | [Tests](results/campaign55-ubsan-attempt1.log) |
+| Focused TSan | 29/29, 97.30s | [Tests](results/campaign55-tsan-attempt1.log) |
+
+The [declared closed scope](results/campaign55-verification-scope.md), selected
+before tests, is ALL78 native +ALL8 actual CLI +the NEW host checker for
+Release; focused profiles cover20 larch3 native +8 actual CLI +that checker=29.
+Unchanged historical Python campaign acquisitions and heavy non-larch3
+sampling-view/fixed-root/genome-transfer sanitizer histories are not replayed;
+this is not an exclusion chosen from a failed result.
+
+The isolated [workspace rebuild](results/campaign55-private-workspace-build.metrics.tsv)
+takes4.032503206s /91,824KiB max-child RSS: ONE changed TU+archive ONLY,
+one job, drained/warm/configuration-excluded. It is not a clean/cold project
+build, aggregate compiler RSS, kernel or help-only build cost. Exact
+[source restoration](results/campaign55-restored-source-hashes.log) and
+[downstream relink](results/campaign55-private-workspace-restored-build.log)
+pass; all declared profiles then pass on the restored source. Independent
+technical cost/profile/restoration audit passes.
+
+### Actual fragment-local SPR evaluation
+
+The [FIRST acquisition](results/campaign55-first-acquisition.log) passes FOUR
+actual CLI children on the same canonical956827B real10k PB
+(SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8).
+One sampled parent1979/id12 feeds one extract_many of roots12/13/15, Fitch3
+and validation. ALL FIVE earlier owners (DAG, parent, three raw fragments) drop
+BEFORE SPR3 seed2718/start12/trials8. After validating new3, ALL THREE assigned
+sources drop BEFORE validation of those SAME SPR survivors. Each child passes
+28 commands/107 response lines, inventories8→8→3→6→6→3→0 and12 validation jobs.
+The whole CLI interval includes load/sample, shared-atlas extraction, initial
+Fitch, SPR/final assignment, all four validation batches, drops/output/teardown.
+Original four-row/24-column aggregate, manifest and compressed raw stay outside
+Git at `../ogi-phylo-results/campaign55-fragment-local-spr-attempt1*`.
+
+Every child resolves24 VALID trials/27 queries:0 accepted,2 ties,22 worse,
+with no exhaustion, retry, redraw or improvement gate. Each trajectory's
+initial/final scores remain1057/1259/136, with UA score1 EACH;31 inherited
+boundary ENTRIES are not ua_score31. Output N697/994/118 and E696/993/117
+remain input-sized because no candidate was accepted HERE, not because an
+input-sized output bound exists. Copied trial/RNG/strict-decision chains,
+assignment/validation scores, fragment tags and surviving-owner work agree.
+
+| Backing / workers | SPR search | SPR publication | SPR total | Whole CLI | Max-child RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chain / 1 | 92.300777ms | 42.636918ms | 136.737364ms | 0.272157523s | 27,436 |
+| Chain / 4 | 60.045277ms | 23.454171ms | 85.330197ms | 0.203870763s | 28,300 |
+| CDRA / 1 | 89.931830ms | 44.550150ms | 137.808660ms | 0.281509619s | 30,984 |
+| CDRA / 4 | 55.045618ms | 25.475237ms | 83.617200ms | 0.203501374s | 31,520 |
+
+Prepare/runtime/search/publication NEST inside SPR total; query/compact/
+assignment/verify intervals nest further. Parallel per-job times cannot be
+summed as batch wall. Prepared P4 pool versus effective THREE phase workers is
+capacity, NOT observed CPU overlap or intra-tree parallelism. These are ONE
+first observation/configuration, with no freshly paired former campaign or
+statistics; no general timing/allocator/biological win follows. Zero PB/state/
+script exports limit large proof to copied scientific-work/owner consistency,
+not full graphs/genomes or independently proved optima. Tiny tests own that
+stronger proof. There are zero extra preparation children, warmups, historical
+walks or20B runs.
+
+Working/controller current charges return0. SPR outputs retain actually
+1,564,325B chain /3,854,608B CDRA; after assigned-source drops total owned is
+1,577,477B/3,867,760B including main wrappers. Working PEAK SUMS2,004,181B /
+5,916,448B are historical owner envelopes, NOT simultaneous high-water or RSS.
+Final main192 precedes checked destructor0. Explicit working/output128MiB and
+controller32 admit1696MiB after five drops, versus2208MiB before them which must
+reject under2GiB; retained after SPR is1280MiB and after assigned drops896MiB.
+Those LIMIT reservations are not allocations, VA or process RSS. Final packet/
+summary/documentation reviews and coordinated clean closure PASS.
+
+Suggested next AFTER closure, NOT selected/planned/started: bounded checked
+anchored whole-DAG publication using the original PLUS independent clade
+substitutions. It is not destructive tree graft/reinsertion or permission for
+ordinary fragment merge. Choose ordinal4 only from the actual FIRST packet
+and final profile/review findings; no new optimizer is implied.
 
 ## Fifty-fourth campaign: bounded shared-atlas multi-extraction
 

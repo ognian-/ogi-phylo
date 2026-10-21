@@ -1,0 +1,9 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+    Start  99: test_larch3_fragment_spr_campaign
+1/2 Test  #99: test_larch3_fragment_spr_campaign ...   Passed    1.04 sec
+    Start 102: test_larch3_fragment_spr_cli
+2/2 Test #102: test_larch3_fragment_spr_cli ........   Passed    0.26 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   1.30 sec

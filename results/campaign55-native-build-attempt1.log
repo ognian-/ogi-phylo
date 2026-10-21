@@ -1,0 +1,24 @@
+[0/2] Re-checking globbed directories...
+-- GLOB mismatch!
+The following files were added:
+  +/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_spr.cpp
+[1/2] Re-running CMake...
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign44
+[0/4] Re-checking globbed directories...
+[1/5] Building CXX object CMakeFiles/test_larch3_fragment_spr.dir/tests/test_larch3_fragment_spr.cpp.o
+FAILED: [code=1] CMakeFiles/test_larch3_fragment_spr.dir/tests/test_larch3_fragment_spr.cpp.o 
+/home/ogi-agent/install/gcc-trunk/bin/g++-trunk -DOGI_CONTAINER_OBSERVABILITY=0 -DOGI_PHYLO_ZLIB=1 -DOGI_STRICT_RUNTIME=1 -D_GNU_SOURCE -I/home/ogi-agent/github/ogi-phylo/include -I/home/ogi-agent/github/libogi/common/include -I/home/ogi-agent/github/ogi-phylo/build-campaign44/libogi/generated/include -I/home/ogi-agent/github/libogi/cppmagic/include -I/home/ogi-agent/github/libogi/common/experimental/include -I/home/ogi-agent/github/ckit/include -O3 -DNDEBUG -std=c++26 -freflection -nostdinc++ -fno-exceptions -fno-rtti -MD -MT CMakeFiles/test_larch3_fragment_spr.dir/tests/test_larch3_fragment_spr.cpp.o -MF CMakeFiles/test_larch3_fragment_spr.dir/tests/test_larch3_fragment_spr.cpp.o.d -o CMakeFiles/test_larch3_fragment_spr.dir/tests/test_larch3_fragment_spr.cpp.o -c /home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_spr.cpp
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_spr.cpp: In function ‘void {anonymous}::zero_and_exhaustion(const char*, const char*, ogi_phylo::storage_backend, uint32_t)’:
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_spr.cpp:75:240: error: ‘struct ogi_phylo::retained_spr_query’ has no member named ‘active_sites’
+   75 |     for(unsigned i=0;i<4;++i){fs::model m{};CHECK(fs::replay(*input,2718,12+i,4,o.attempts,r.jobs[i],m)&&fs::exact_output(*input,m,*w.graph_view(out[i],err),0,0)&&!r.jobs[i].accepted&&r.jobs[i].ties==4&&!r.jobs[i].worse&&r.jobs[i].initial.active_sites==1&&kind(w,out[i],larch3::object_kind::anchored_fragment));}
+      |                                                                                                                                                                                                                                                ^~~~~~~~~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_spr.cpp:12:33: note: in definition of macro ‘CHECK’
+   12 | #define CHECK(value) check(bool(value),__LINE__)
+      |                                 ^~~~~
+ninja: build stopped: subcommand failed.

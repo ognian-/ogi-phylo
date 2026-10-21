@@ -3,7 +3,7 @@
 ## Autonomous continuation
 
 Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
-authorized under ONE ACTIVE umbrella,2/5 complete. The
+authorized under ONE ACTIVE umbrella,3/5 complete. The
 [shared progress table](../ckit/PLAN.md#autonomous-five-campaign-run) owns counting
 and continuation. Select each later scope from the preceding actual findings;
 do not preselect four additional features or count planning as completion.
@@ -23,23 +23,39 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Current frontier: Campaign55 planned — fragment-local fixed-UA SPR
+## Completed Campaign55 — fragment-local fixed-UA SPR
 
-New run3/5 planned;2/5 complete under the SAME ACTIVE goal. Clean baselines:
+New run ordinal3 is COMPLETE;3/5 complete under the SAME ACTIVE goal. Clean baselines:
 app `485dfd8`, shared `2157fbe`, C `741c74b`, unchanged libogi `f0d0d5d`.
 C54's first observations reduced the workflow to ONE source-wide atlas
 (12.998–13.829ms; extraction batch19.719–22.364ms). Advance scientific use of
 the resulting fragments through existing SPR, not another timing/cache campaign.
-Review/commit this plan before source/tests; pair independently planned C23.
+Reviewed/committed plan `d75c568` preceded implementation `2c7a67c`; pair
+independently planned C23. Production/native/CLI/host independent source reviews
+pass. Native attempt2 passes1/1 in0.44s; Release passes87/87 in36.10s within the
+declared78-native/8-actual-CLI/1-new-host scope. The CLI/host pair passes2/2 in
+1.30s, including26 actual tiny CLI processes. Focused Debug/ASan/UBSan/TSan
+pass29/29 in21.99/41.01/28.46/97.30s; independent technical audit passes.
+FIRST four-configuration acquisition passes28 commands/107 responses each,
+with24 valid trials/27 queries,0 accepted/2 ties/22 worse EACH; no redraw or
+improvement gate. Whole CLI0.203501374–0.281509619s includes the full load/
+sample/extract/Fitch/SPR/validation/drop workflow; SPR total83.617200–137.808660ms
+nests prepare/search/publication. Final original-packet/summary/documentation reviews
+and scoped clean-drained closure PASS; count ordinal3 ONCE. The first
+native BUILD failed on a NEW TEST member typo (`initial.active_sites`, corrected
+to `initial.direct.active_sites`); original log remains, no production fix.
+One isolated drained warm j1 workspace TU+archive rebuild takes4.032503206s /
+91,824KiB max-child RSS; exact source restoration/downstream relink pass. This
+is not a clean/cold project build or aggregate RSS.
 
-- [ ] Extend ONLY existing workspace::spr_trees source eligibility to include
+- [x] Extend ONLY existing workspace::spr_trees source eligibility to include
       anchored_fragment alongside sampled_tree/fitch_tree. Capture publication
       kind PER REQUEST: every fragment produces anchored_fragment, every
       ordinary input fitch_tree, including mixed/repeated/reference-UA/nonref-UA,
       Fitch-assigned and re-SPR inputs. No API/parser/report/native-kernel,
       shared core/MIR, RNG, search policy or new optimizer change is expected;
       narrow usage/comments explain the added permission without new grammar.
-- [ ] Preserve actual source-owned UA initialization, frozen source reference/
+- [x] Preserve actual source-owned UA initialization, frozen source reference/
       leaf/genome context and existing working_tree protections: no UA pruning,
       source-tree-root pruning or cycles. Direct fixed-UA scoring includes
       inherited UA-only sites; ONE existing executor joins search then compact
@@ -47,7 +63,7 @@ Review/commit this plan before source/tests; pair independently planned C23.
       worse roll back exactly, invalid pair draws advance RNG, exhausted valid-
       proposal search remains failure, not a fabricated successful no-op.
       Publication score AND UA score must equal the retained final optimum.
-- [ ] Keep count1..4, prefix1..61, trials1..8 VALID proposals, checked start+i,
+- [x] Keep count1..4, prefix1..61, trials1..8 VALID proposals, checked start+i,
       copied requests/names, reports/journals and natural caller output-array
       reuse unchanged; do not newly promise overlapping report/request storage.
       max_search_nodes INCLUDING UA and max_search_leaves bound ORIGINAL input,
@@ -55,7 +71,7 @@ Review/commit this plan before source/tests; pair independently planned C23.
       even on rollback; nonbinary grafts can grow live nodes by1 under GLOBAL
       graph caps, so successful output live<=input+trials. Never invent a4096
       output cap; current697/994/118 inputs at8 trials have705/1002/126 ceilings.
-- [ ] Full admission stays existing COMPLETE workspace LIMIT reservations,
+- [x] Full admission stays existing COMPLETE workspace LIMIT reservations,
       including held runs/future outputs, plus ONE controller and checked
       COUNT*(working+output). Private working covers topology/compact projection;
       output LIMIT serves released score scratch then independent publication.
@@ -65,7 +81,7 @@ Review/commit this plan before source/tests; pair independently planned C23.
       failure/cancel discards successful siblings and returns copied truthful
       partial journals/status/history with working/discarded-output current0.
       Later stop gates are synchronous, not mid-kernel interruption promises.
-- [ ] Source payload/genome/private/run histories/views and load/inspection
+- [x] Source payload/genome/private/run histories/views and load/inspection
       counters remain frozen; admitted main wrapper history may rise. Outputs
       own UA/genomes/payload and survive all input drops. Preserve leaf names/
       aliases/states/coordinates, untouched edge weight bits and surviving
@@ -75,14 +91,14 @@ Review/commit this plan before source/tests; pair independently planned C23.
       samplers, save, ordinary merge, begin/run, clades and BOTH single/batch
       re-extraction still reject before effects, including empty-UA results;
       no reinsertion, provenance authority, rebasing or kind laundering.
-- [ ] Migrate ONLY newly supported SPR negatives in FIVE current files:
+- [x] Migrate ONLY newly supported SPR negatives in FIVE current files:
       test_larch3_extract.cpp::unsupported(), test_larch3_extract_cli.py's
       fragment-consumer table, test_larch3_fragment_fitch.cpp::forbidden(),
       test_larch3_fragment_fitch_cli.py's operations (eight→seven categories),
       and test_larch3_extract_many.cpp::forbidden(). Replace with independent new
       fragment-SPR positives; preserve every other negative, sentinel, source-
       lifetime/payload/export/history/suffix assertion and original SPR control.
-- [ ] Independent tiny chain/CDRA/P1P4 tests adapt existing SPR parent/ordered-
+- [x] Independent tiny chain/CDRA/P1P4 tests adapt existing SPR parent/ordered-
       child arrays, independent keyed RNG/draw inventory and full-reference
       four-state fixed-UA DP oracle to actual extracted/assigned fragments.
       Pin literal nonref-UA8N/four-leaf mixed-cherry optimum2→1 (seed2718/id12
@@ -102,7 +118,14 @@ Review/commit this plan before source/tests; pair independently planned C23.
       Later stop gates are source-reviewed, not forced cancellation tests.
       Real tiny CLI covers committed responses, sticky replay, fresh begin and
       failed/suppressed suffixes; full fixed-UA science belongs these controls.
-- [ ] FIRST finite FOUR actual CLI children, chain/CDRA x P1/P4, SAME canonical
+      Literal raw endpoint score7/UA1 is NOT the initial optimum2/UA0. The
+      accepted raw working projection has6 mutations versus2 from the already
+      Fitch-assigned source, yet BOTH assign to final optimum1/UA0. A real
+      search3-success/1-exhaustion batch and search4-success/publication3-
+      success/1-journal-cap-failure batch both discard ALL outputs. Nonbinary
+      input6N grows to7N successfully with local input cap6; tighter GLOBAL
+      node/edge caps reject. Do not infer an input-sized result ceiling.
+- [x] FIRST finite FOUR actual CLI children, chain/CDRA x P1/P4, SAME canonical
       956827B PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8:
       one parent1979/id12, extract_many roots12/13/15, Fitch3, validate; drop DAG,
       parent AND ALL3 raw fragments and validate assigned survivors BEFORE
@@ -120,7 +143,15 @@ Review/commit this plan before source/tests; pair independently planned C23.
       zero exports/redraws/retries/preparations/history/20B. Large proof is
       actual score/UA/trial work, kinds/ownership/survivor consistency, not full
       bytes/independent biology or guaranteed score reduction/performance win.
-- [ ] Root admits Release ALL native tests, ALL actual CLI tests and the new
+      Actual source/final optima1057/1259/136 and UA1 each are unchanged;
+      accepted0 leaves outputN697/994/118 unchanged in THIS recipe, not a
+      general input-sized result bound. All five original inputs drop BEFORE
+      SPR; all three assigned sources drop BEFORE final survivor validation.
+      Inventories8→8→3→6→6→3→0, working/controller current0, final main192
+      precedes checked destructor0. Zero exports/extra preparation/redraws/
+      retries and one observation/configuration limit proof to copied scientific
+      work/ownership consistency, not full large graphs or independent biology.
+- [x] Root admits Release ALL native tests, ALL actual CLI tests and the new
       current host checker, not unchanged historical Python campaign replays.
       Focus Debug/ASan/UBSan/TSan on ALL larch3 native/actual CLI/new host tests;
       exclude unchanged heavy sampling-view/fixed-root/genome-transfer sanitized
@@ -131,6 +162,15 @@ Review/commit this plan before source/tests; pair independently planned C23.
       Independent source/test/profile/raw/summary/docs reviews, honest limits
       and clean-drained closure precede counting ordinal3 ONCE. Then choose
       ordinal4 from actual findings under SAME active5-goal; no roadmap/gate.
+      All declared native/CLI/host profiles and cost/restoration checks now
+      pass, as do final raw/summary/docs reviews and coordinated clean closure.
+
+Suggested next AFTER closure, not selected/planned/started: a bounded checked
+wrapper around existing anchored whole-DAG publication, retaining the original
+plus independent clade substitutions in one complete-universe result. This is
+NOT destructive tree graft/reinsertion and must not launder fragments into
+ordinary merge inputs. Choose the actual scope only after C55's FIRST packet
+and final profile/review findings; no new optimizer is implied.
 
 ## Completed Campaign54 — bounded shared-atlas multi-extraction
 
