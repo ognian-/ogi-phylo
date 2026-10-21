@@ -37,9 +37,10 @@ not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-
 The completed five-campaign goal remains closed. A separately authorized TEN-
 campaign continuation starts at Campaign63 below, currently9/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
-features are implemented or preselect the final scope. Campaign71 verification,
-final reviews and scoped closure PASS; it is COMPLETE, counted ONCE at9/10.
-Campaign72 remains unselected and the SAME goal ACTIVE.
+features are implemented. Campaign71 verification/final reviews/scoped closure
+PASS, counted ONCE at9/10. Campaign72 now implements bounded repeated complete
+radius-best descent; verification/evaluation is in progress, ordinal10 remains
+uncounted and the SAME goal ACTIVE.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -484,6 +485,35 @@ scoped closure PASS. Campaign71 is COMPLETE, counted ONCE at9/10; this is partia
 parity, not complete larch2 policy coverage. See the
 [Campaign71 results](RESULTS.md#seventy-first-campaign-bounded-complete-radius-best-spr).
 
+Campaign72 adds
+`spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_EPOCHS)`.
+It repeats complete radius-best epochs on ONE private working tree, selecting
+the minimum source view/initializing ONCE and assigning/validating the final
+owned graph ONCE. A complete no-improvement epoch alone establishes convergence.
+An epoch limit immediately after an improvement is successful bounded progress,
+not a local-optimum claim. A later native failure retains prior private commits
+and the current baseline; resident failure still discards ALL staged outputs.
+Explicit `baseline_scored`/`score_known` distinguish a known zero score from an
+unscored failure. The candidate journal is reused; native callers retain full
+epoch reports, while copied resident/CLI99/29/175-key rows expose aggregates
+plus LAST only, never variable epoch/candidate rows or borrowed report pointers.
+
+Six decimal uint64 literals, COUNT1..4 and positive radius/cap/epoch bounds use
+separate whole syntax/semantic descriptions and checked journal/history spans.
+The independent two-site fixture reaches4→3→2→terminal with39 queries,
+36 candidate rollbacks/two winner commits; compact stale ancestors still encode5
+records and REQUIRED final assignment produces2. A genuine alternative DAG has
+stored costs5 versus8, distinct from initial Fitch4. Source-free final outputs,
+quotas, aliases, partial failures and once-only command effects have independent
+tests. FIRST focused execution retains a TEST-only protobuf-label oracle failure;
+reviewed `b2ea03d` corrects only expected absent labels, then focused3/3 PASS.
+FIRST actual CLI four methods/23 children, FIRST host8/8, FIRST broad Release
+46/46 and focused Debug/ASan/UBSan/TSan15/15 each PASS. Scoped strict generated
+flags/configuration audit PASS; actual object/ELF audit, the frozen finite pair /
+final reviews and closure
+remain pending. This is partial optimizer parity, not full larch2 policy coverage or
+a scaling result. See [Campaign72 results](RESULTS.md#seventy-second-campaign-bounded-repeated-complete-radius-best-descent).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -515,6 +545,7 @@ sample_batch(PREFIX, DAG, SEED, START, COUNT);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP);
+spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 merge_fragment(DEST, BASE, FRAGMENT);
 merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);

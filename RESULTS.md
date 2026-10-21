@@ -5,7 +5,131 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [bounded complete radius-best SPR](#seventy-first-campaign-bounded-complete-radius-best-spr), COMPLETE as ordinal9, counted ONCE at9/10 after final reviews/scoped clean-drained closure PASS. The SAME ten-campaign goal remains ACTIVE; Campaign72 is unselected. Earlier completed counts/ledgers remain historical and are not recounted.
+Current implementation: [bounded repeated complete radius-best descent](#seventy-second-campaign-bounded-repeated-complete-radius-best-descent), implemented with verification/evaluation in progress. The SAME ten-campaign goal remains ACTIVE at9/10; ordinal10 is uncounted until actual final reviews/scoped clean-drained closure. Earlier completed counts/ledgers remain historical and are not recounted.
+
+## Seventy-second campaign: bounded repeated complete radius-best descent
+
+IMPLEMENTED; all five qualifying runtime profiles PASS. Actual object/ELF audit,
+finite evaluation and closure are PENDING.
+Ordinal10 remains UNCOUNTED at9/10 under the SAME ACTIVE goal. Reviewed plan
+`6169cef` precedes native descent/typed executor `8c249fd`, shared resident
+transaction `1392df1`, described frontend `4cb9819`, registration `8c3ea68`,
+independent native/helper tests `b5d22d7`, resident tests `5bc3bb1`, actual CLI
+tests `fa7d624` and host driver/checker `b84a6c3`. Independent production/test
+and source-coverage reviews PASS; this does not claim the pending artifact audit
+or finite-packet evidence is complete.
+
+The small compiled descent job reuses complete one-step radius-best search on
+ONE private working owner. Each epoch gets a FRESH cursor bound to its CURRENT
+active stable IDs/tree root; earlier winner grafts become candidates, inactive
+rollback history does not. ONE candidate journal is reused, with caller-owned
+per-epoch copied reports. Only a successful complete no-improvement epoch means
+`converged`. A last permitted winner is successful `epoch_limit_reached` bounded
+progress, not failure or proof of a local optimum. A later cap/error/stop keeps
+prior PRIVATE commits and the current epoch baseline, never an incomplete prefix
+winner. No fallible native operation follows a terminal accepted commit.
+
+The additive one-step `baseline_scored` observation and descent `score_known`
+separate actual scores, including ZERO, from an unscored first failure. A later
+unscored failure cannot erase a previously known endpoint. Attempted/completed /
+committed epoch counts and raw prefixes remain distinct; a complete scan can
+still fail during replay. Whole owner allocation/copy histories are observed
+ONCE, not summed again from nested query/epoch deltas. Arithmetic and all raw
+record/owner/journal aliases reject before mutation; planned stable history is
+`MAX_EPOCHS*(PAIR_CAP+1)` grafts plus up to four edges each, not merely winners.
+
+`spr_min_descent_trees` and actual described
+`spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_EPOCHS)`
+extend the SAME minimum-view/working/search/final-assignment transaction. ONE
+minimum plan/selection, serial private initialization and joined executor feed
+serial epochs per tree, parallel ACROSS trajectories. Views/DP retire before
+search; the frozen source survives every working/final-assignment borrower.
+Fresh compact Fitch assignment/full owned verification is REQUIRED before
+ALL/NONE publication. A deliberate final journal-limit failure is independently
+tested AFTER complete converged search: no stale compact output or named prefix
+publishes. Six decimal uint64 literals use exactly eight existing captures,
+kind41/bit40/action15/bindings16, with no shared cap/type/MIR change. Copied
+99-summary/29-view/175-job schemas expose aggregates plus LAST. NATIVE callers
+retain all copied epoch reports and ONE reused ordered candidate journal for the
+LATEST epoch, not a journal per epoch or additional wire rows/pointers.
+Old one-step/random/minimum APIs and wire schemas stay unchanged.
+
+Independent literal five-leaf/two-site TREE has10N/9E/5 stored records, all
+internal/UA cachedAA and leavesAA,CC,AA,AC,CC. Complete radius2 epochs are
+4→3→2→terminal, ALL UA0 under the actual subtree-optimum-mask tie policy (not a
+least-UA assumption among globally tied assignments). Each epoch emits20 pairs /
+12 valid scores/8 invalid pairs/13 queries. Lex winners are(5,6,lca3,index7) then
+(5,9,lca22,index6), replay grafts22/35; the terminal epoch has no winner. Historical
+slots10N/9E→23/61→36/113→48/161 mean39 queries/36 rollbacks/two commits, while
+live geometry stays10N/9E. Bounds1/2 succeed unconverged at3/2. Cached-ancestral
+compact remains5 records; final assigned output has2. Separate four-state
+exhaustive math, literal ordered journals, source-free resident payload oracles
+and independently encoded actual-CLI topology/genome roles own these proofs.
+The genuine11N/12E/11M source adds GG as an alternative parent of the shared
+AC/CC leaves, giving EXACTLY two embedded trees with stored costs5 versus8;
+minimum sampling uniquely selects the baseline above. This is not a claim of
+globally uniform optimal-tree sampling or full optimizer parity.
+
+FIRST focused execution retains a resident TEST failure: its in-memory literal
+carried labels, whereas actual native protobuf does NOT encode node labels.
+Read-only diagnosis and independent exact-diff review authorize TEST-only
+`b2ea03d`: clear only the oracle's expected labels and assert loaded labels are
+empty. No production, fixture wire, topology, scores, genomes, history or other
+assertion changes. Original first-attempt receipts remain retained externally
+under `../ogi-phylo-results/campaign40-larch72-verification.QjOdVq/`:
+`app-focused-build-attempt1.log`, `app-focused-ctest-attempt1.log`,
+`app-focused-attempt1-LastTest.log` and `app-focused-attempt1-LastTestsFailed.log`.
+FIRST focused build6.227861216s / test0.277504291s retains that failure; corrected
+focused attempt2 build4.730244121s / test0.265742600s then PASS3/3.
+Do not call this a first-runtime-pass campaign.
+FIRST actual CLI scope PASS four methods/23 children, including independent
+assigned roles, bounded1/2 versus converged3, known zero, source drop, incomplete
+improving prefixes, quotas, check-only/no effects and NeedInput/EPIPE once-only
+controls. FIRST actual CLI build0.030694756s / test0.239508816s PASS, receipts
+`app-descent-cli-*-attempt1.log`. FIRST pure host-checker scope PASS8/8 in
+0.746185274s, `app-host-attempt1.log`; deliberate `Campaign72 failed` synthetic
+negative packets are checker controls, not failed native acquisitions.
+
+FIRST production j2 configured incremental build PASS32.591864581s, maximum-child
+RSS124052KiB. FIRST broad Release46/46 PASS, build95.192432358s /
+test17.113858009s, receipts `app-release-*-attempt1.log`. These are nonisolated
+incremental/header-fanout observations, NOT cold builds, isolated-TU costs or
+aggregate compiler RSS. All five FIRST qualifying runtime scopes PASS:
+
+| Profile / checks | Incremental build, s | Test elapsed, s |
+|---|---:|---:|
+| Release46/46 |95.192432358|17.113858009|
+| Debug15/15 |42.707729340|6.254535838|
+| ASan15/15 |66.174599540|12.524659762|
+| fail-fast UBSan15/15 |72.277143489|7.982033988|
+| TSan15/15 |42.638339997|27.319527906|
+
+`verification-summary-before-finite.json` retains these costs, all18 coordinated
+profile `.log.json` receipts and original failures; it does not turn either
+earlier test failure into a first-runtime pass. Native/compiler jobs drained
+2026-10-21 21:27:26UTC. Source-integration and independent test-coverage audits
+PASS. The scoped exact configuration/generated-flags audit PASS covers83 Release
+and57 commands per other profile (311 total),86 link commands, eight changed
+production contexts and the new TU exactly once per profile, all strict. The
+separate actual object/ELF audit is underway, NOT yet PASS; finite acquisition is
+also pending. The
+frozen finite recipe is ONE functional chain P1/P4 pair on the literal complete
+DAG, sample1979/IDs12..14/COUNT3/radius2/cap20/MAX_EPOCHS3, with source-drop
+validators. The checker/recipe is frozen in
+`finite-recipe-before-acquisition.json` under the same external archive. Its
+354-byte literal input SHA256 is
+`82155a6af93ea8dc7e59e6321a291cd0b79f6318fc9b9136f2805fefa40e7647`;
+the planned TSV has51 columns/102 cells. It is NOT yet executed: no actual TSV
+or acquisition timings are claimed.
+The checker explicitly distinguishes native CURRENT-based admission from
+workspace LIMITs and aggregate+LAST observations from complete native journals.
+Original-packet/final-documentation reviews and scoped clean/drained closure
+remain PENDING before counting ordinal10 and completing the SAME goal.
+
+After actual closure, the recommendation ONLY is bounded optimizer orchestration
+and verified retained merge-back using these existing non-ML kernels, following
+the merging-first parity priorities. No eleventh campaign is selected, planned
+or started; novel algorithms remain deferred until non-ML parity is reached.
 
 ## Seventy-first campaign: bounded complete radius-best SPR
 

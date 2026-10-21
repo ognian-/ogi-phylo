@@ -30,8 +30,9 @@ final-documentation review and scoped clean/drained closure PASS, counted ONCE a
 Campaign70 below is COMPLETE as ordinal8 with original-packet/final-documentation
 reviews/scoped clean-drained closure PASS; counted ONCE at8/10.
 Campaign71 below is COMPLETE as ordinal9, counted ONCE at9/10 after final
-reviews/scoped clean-drained closure PASS. Campaign72 is now selected/planned
-below as the FINAL ordinal10; progress remains9/10 until its actual closure.
+reviews/scoped clean-drained closure PASS. Campaign72 is implemented below as
+the FINAL ordinal10 with verification/evaluation in progress; progress remains
+9/10 until its actual reviewed clean/drained closure.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -124,15 +125,41 @@ replay is implied by the new authorization.
 
 ## Campaign72 — bounded repeated complete radius-best descent
 
-PLANNED, ordinal10 UNCOUNTED under the SAME ten-campaign goal;9/10 complete.
-Campaign71 supplies one complete deterministic neighborhood step, not repeated
-best-improvement descent. Reuse that concrete kernel on one private working
-owner, with minimum selection/initialization ONCE and final assignment ONCE.
+IMPLEMENTED; all five qualifying runtime profiles PASS, with artifact audit /
+finite evaluation and closure PENDING. Ordinal10 is UNCOUNTED under the SAME
+ten-campaign goal;9/10 complete. Campaign71 supplies one complete
+deterministic neighborhood step; Campaign72 now reuses that concrete kernel for
+bounded repeated best-improvement descent on one private working owner, with
+minimum selection/initialization ONCE and final assignment ONCE.
 This is a bounded optimizer-policy continuation, not a generic policy framework,
 novel algorithm, convergence guarantee for a truncated neighborhood, or release
 gate. No eleventh campaign is authorized by this goal.
 
-- [ ] Add small compiled `radius_spr_descent.hpp`/`.cpp` with
+Reviewed plan `6169cef` precedes native `8c249fd`, resident `1392df1`, frontend
+`4cb9819`, registration `8c3ea68`, independent native/helper tests `b5d22d7`,
+resident tests `5bc3bb1`, actual CLI `fa7d624` and host checker `b84a6c3`.
+Independent production/test/source-coverage reviews PASS. FIRST focused execution
+retains a resident TEST-only metadata prediction failure: native protobuf does
+not encode node labels, but the independent in-memory literal did. Narrowly
+reviewed TEST-only `b2ea03d` clears ONLY those oracle labels and asserts the loaded
+source labels are empty; production, topology, genomes, scores and all other
+assertions remain unchanged. Focused attempt2 PASS3/3. FIRST actual CLI PASS
+four methods/23 child processes; FIRST pure host-checker scope PASS8/8. FIRST
+broad Release46/46 PASS17.113858009s after its95.192432358s incremental build.
+FIRST production j2 build32.591864581s/124052KiB maximum-child RSS is nonisolated
+incremental feedback, not cold time or aggregate compiler RSS. FIRST focused
+Debug/ASan/UBSan/TSan each PASS15/15; test elapsed respectively
+6.254535838/12.524659762/7.982033988/27.319527906s. All native/compiler jobs
+drained21:27:26UTC. Source-integration/test-coverage audits and scoped five-profile
+configuration/generated-strict-flags checks PASS (311 compile commands/86 link
+commands); actual object/ELF audit is pending, not inferred from flags.
+The frozen finite P1/P4 pair targets51 TSV columns /
+102 cells on a354-byte literal input; its recipe/checker is frozen but acquisition,
+original-packet/final-documentation/clean-drained reviews remain pending.
+Do not infer full verification or count ordinal10 from
+these implemented/authored checkboxes. See [current receipts](RESULTS.md#seventy-second-campaign-bounded-repeated-complete-radius-best-descent).
+
+- [x] Add small compiled `radius_spr_descent.hpp`/`.cpp` with
       `radius_spr_descent_job`, copied `radius_spr_descent_report` and
       `run_radius_spr_descent(job,stop)`. Each job borrows one exclusive usable
       nonpending working tree/frozen source and a DISTINCT private score budget.
@@ -143,7 +170,7 @@ gate. No eleventh campaign is authorized by this goal.
       owner/budget/source/record aliases BEFORE resetting journal storage or
       entering mutation/scoring. Rejected batch preflight leaves its records,
       spans and owners unchanged; do not interpret a suspect owner pointer first.
-- [ ] Reuse `run_radius_spr` serially within each trajectory. Every epoch binds
+- [x] Reuse `run_radius_spr` serially within each trajectory. Every epoch binds
       a FRESH cursor to its CURRENT active baseline/tree root/original slot bound;
       prior committed grafts become eligible, prior rollback tombstones do not.
       Preserve complete radius traversal, invalid-pair counting, strict-score/
@@ -152,7 +179,7 @@ gate. No eleventh campaign is authorized by this goal.
       Consuming MAX_EPOCHS immediately after a winner is successful BOUNDED
       PROGRESS with `epoch_limit_reached=true`, `converged=false`, not failure or
       a false local optimum. No extra replay score query or graph snapshot.
-- [ ] Copy each actual attempted epoch report before reusing the candidate
+- [x] Copy each actual attempted epoch report before reusing the candidate
       journal; expose separate attempted/completed/committed epoch counts,
       aggregate pair/query/phase work, initial/active score and UA, convergence,
       limit/cancel/failure state and the actual last complete/partial epoch.
@@ -163,7 +190,7 @@ gate. No eleventh campaign is authorized by this goal.
       explicitly report score unknown. Zero is a valid score. Existing one-step
       API behavior/metrics and wire schemas remain unchanged by this additive
       observation. No dynamic report pointers escape the resident call.
-- [ ] A later cap/error/stop preserves the CURRENT epoch baseline and all PRIOR
+- [x] A later cap/error/stop preserves the CURRENT epoch baseline and all PRIOR
       PRIVATE committed epochs, not an imaginary whole-descent rollback. No
       prefix winner commits within an incomplete epoch. Check cancellation at
       supported synchronous fences, with no forced mid-kernel hook. A terminal
@@ -171,7 +198,7 @@ gate. No eleventh campaign is authorized by this goal.
       prefixes and active/slot histories remain truthful on every failure.
       Fresh calls may use a valid retained owner again; resident failure still
       discards ALL staged outputs, including successful sibling trajectories.
-- [ ] Add ONE typed `sampling_executor::run_radius_spr_descent` dispatch using
+- [x] Add ONE typed `sampling_executor::run_radius_spr_descent` dispatch using
       the existing joined pool for DISTINCT trajectories; each trajectory stays
       serial. Preflight checked `MAX_EPOCHS*(PAIR_CAP+1)` additional node slots
       and four times that edge history, added to ACTUAL historical slot counts
@@ -181,7 +208,7 @@ gate. No eleventh campaign is authorized by this goal.
       Working stable indexes/history use each work LIMIT; direct scoring reuses
       its distinct output LIMIT. Count whole owner histories ONCE, not again by
       summing nested query deltas or cumulative per-epoch working metrics.
-- [ ] Add `workspace::spr_min_descent_trees(prefix,source,sample_seed,start,count,
+- [x] Add `workspace::spr_min_descent_trees(prefix,source,sample_seed,start,count,
       radius,pair_cap,max_epochs,outputs[4],report,error&) noexcept`. Extend the
       ONE existing explicit minimum-view/search/final-assignment transaction,
       with a concrete descent leaf and distinct aggregate-plus-last report;
@@ -195,7 +222,7 @@ gate. No eleventh campaign is authorized by this goal.
       final score/UA. Source-free ALL/NONE publication and old APIs stay exact.
       Controller/source CURRENT observations include actual co-live wrappers;
       epoch/candidate storage is counted once, not confused with workspace LIMIT.
-- [ ] Describe actual `spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,
+- [x] Describe actual `spr_min_descent_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,
       RADIUS,PAIR_CAP,MAX_EPOCHS)` via ONE18-atom whole syntax production and a
       separate exact semantic clause: kind41/bit40/action15/bindings15→16.
       Two names + six uint64 literals use EXACTLY8 existing capture slots;
@@ -208,7 +235,7 @@ gate. No eleventh campaign is authorized by this goal.
       kind41/count2/action15 dependency/P1P4 coverage plus short15 negative,
       preserving ALL old controls/short10/11/12/13/14. Resident/CLI copy aggregate
       and last-epoch observations only, no variable epoch/candidate rows/owners.
-- [ ] Independent literal two-site/five-leaf TREE:10N/9E/5 stored records,
+- [x] Independent literal two-site/five-leaf TREE:10N/9E/5 stored records,
       topology0:[1],1:[2,3],3:[4,5],4:[6,7],6:[8,9]; leaves2=AA,5=CC,7=AA,
       8=AC,9=CC, all internal/UA cachedAA. Exact fixed-UA Fitch4→3→2→terminal,
       all UA0: totals independently confirmed by four-state internal assignment,
@@ -252,6 +279,12 @@ authors after reviewed PLAN commit; root alone owns CMake/native admission.
 Native scope includes the small baseline-scored seam and typed dispatch;
 resident scope stays its header/shared workspace transaction. No source/tests
 or measurements are authorized by this document before root's source gate.
+
+After actual tenth-campaign closure, the bounded recommendation ONLY is to
+compose existing non-ML search kernels with optimizer orchestration and verified
+retained merge-back, preserving merging-first parity priorities and performance
+feedback. This is not an eleventh scope/plan or permission to start source work;
+full non-ML parity still precedes novel optimization algorithms.
 
 ## Campaign71 — bounded complete radius-best SPR
 
