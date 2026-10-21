@@ -23,6 +23,8 @@ Campaign66's OPTIONAL owner-local snapshot PLAN reuse is COMPLETE below;
 ordinal4 is counted ONCE at4/10 after reviewed scoped clean/drained closure.
 Campaign67's retained whole-DAG ingestion is COMPLETE below; ordinal5 is counted
 ONCE at5/10 after reviewed scoped clean/drained closure. The SAME goal stays ACTIVE.
+Campaign68 below selects direct retained ingestion of existing compact anchored
+SPR/Fitch TREE outputs; planning does not count ordinal6 as complete.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -112,6 +114,106 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign68 — retained compact anchored TREE handoff
+
+SELECTED/PLANNED, ordinal6 under the SAME C31–40/larch63–72 goal, still5/10
+complete. Campaign67's actual full-tree SPR/Fitch dominates its feedback workflow;
+connect our ALREADY implemented compact extract→SPR/Fitch producers to the retained
+consumer before adding private parallel preparation. This is a concrete larch3
+local-workflow gap, NOT a claim that current larch2 emits compact anchored SPR
+fragments: `overlay_spr.hpp:314–340` emits a FULL moved tree, already covered by
+ordinary whole ingestion. Review/commit this bounded plan before source/tests.
+
+- [ ] Add `merge_dag::stage_fragment_contexts(const graph&,
+      retained_fragment_stage_report&,error&) noexcept`, reusing EXACT existing
+      `stage_fragment` with no selected-DAG mask, then the existing owned root-
+      intent append/statistics path. Factor only genuinely shared bookkeeping;
+      no cloned scientific kernel, generic staging framework or new queue.
+      Retain only owned canonical-root ID, diagnostic source-root INTEGER and
+      boundary-edge weight; no graph/genome/allocator/selector/map pointer survives.
+- [ ] Preserve existing compact TREE science: finalized UA node0, one synthetic
+      attachment, no alternatives, real branching, proper subset, matching reference,
+      finite weights and unchanged existing primary identities/leaf genomes.
+      Validate the actual SMALL tree with its OWN fixed UA genome, including a
+      legitimate empty boundary; this is NOT ordinary-add stale-cache authority
+      or a whole-DONOR validation/selection pass. Import that boundary for absolute
+      local genome reconstruction, NEVER as a parent-genome matching filter or a
+      zeroed reference UA. Keep alias/unary/full-universe restrictions explicit;
+      even empty-UA tagged fragments do not gain ordinary whole-input permission.
+- [ ] Local nodes/internal edges contribute ONCE per stage; synthetic UA/outside
+      complete-input histories do not rise. Retain each successful root intent
+      separately, including repeats, under existing MERGE/uint64/global bounds,
+      not a new fixed3 cap. Existing all-root read-only preflight/WAITING, strict
+      cardinality, first-match/full-prefix versus historical backfill, min/first-
+      equal weights and idempotent reconciliation apply to mixed TREE/DAG intents
+      unchanged. Whole inputs may later supply contexts. No UA fallback/fixpoint.
+- [ ] Native report owns source_nodes/source_edges, `fragment_context_work`,
+      attempted/local_staged/retained, intent_index/count, problem/offset and
+      total time; no fake26-field selected-DONOR report. Work is current-call
+      actual setup/SMALL-tree validation/local/statistics, not waiting time.
+      attempted begins at helper entry after usable/seed checks; source N/E
+      includes UA, local nodes/internal edges exclude its attachment, while
+      projection includes that boundary edge. Helper scratch retires before append.
+      Local helper completion, successful intent append and final statistics are
+      distinct: append failure can have local_staged1/retained0; later failure can
+      have retained1 but poison. Preserve old immediate APIs/fragment_* counter
+      meanings; common canonical duplicate work remains truthful, not rolled back.
+- [ ] Add `workspace::stage_merger_fragment(handle,source,
+      resident_merger_fragment_report&,error&) noexcept`, requiring explicit
+      `anchored_fragment` category, including empty-UA outputs. Copy source/status/
+      native report/timing/cancellation values; freeze exact members/schema before
+      acquisition. Cheap handle/kind/finalization/global-shape/held-quota/prestop
+      failures precede native entry and preserve a usable builder; accepted native
+      malformed/compatibility/budget failure poisons until explicit retire. Post-
+      stage cancellation may retain the accepted prefix. Use the existing ONE
+      charged MERGE owner: no new graph slot/output/controller/atlas LIMIT or
+      allocation owner. Sources can drop immediately after success, even before
+      publish. Inspect/list/run peaks/retire already include whole MERGE once.
+- [ ] Describe `merger_stage_fragment(BUILDER,SOURCE)` as kind37/bit36/action11,
+      ONE whole six-atom syntax production/two name captures. Add the eighteenth
+      semantic clause to the existing private builder group (6→7), using the
+      actual grouped apply helper with real own-syntax/predecessor dependencies;
+      no shared cap/fact/read growth or handwritten signature/kind fallback.
+      Adapt affected `test_larch3_semantic_groups.cpp` bindings11→12 and action11
+      control, retaining all old dependency/error assertions and short-binding negative.
+      Preserve old schemas, source-predecessor/pending/stale/check/NeedInput/
+      once-only replay/sticky/output-failure behavior; WAITING stays once consumed.
+- [ ] Pin literal A: CAA→W AAT with a/c AAA,4N/3E/4M; empty-boundary variant
+      4N/3E/3M has the SAME canonical W. A waits; selected-DAG B resolves to AB
+      15N/23E/23M/intents2. Whole C gives17N/32E/38M with App67's three weight
+      changes and two historical backfills. Also cover several
+      matching contexts with DIFFERENT parent genomes, local versus attachment
+      history, repeated/min/±0 weights and source-free output/maps. Reuse existing
+      independent context-fragment models, not production-derived unions. Mix
+      TREE and selected-DAG intents plus whole ingestion: unresolved roots wait
+      without ANY attachment/cursor progress; later contexts resolve and backfill
+      old roots once. Cover dirty/prepared miss, occurrence-only hits, immutable
+      earlier outputs, both storage/genome policies/collisions, malformed boundary/
+      aliases/reference/leaf changes/full-universe and actual budget poison,
+      cheap kind/stale/caps/stop/full-slot guards, held runs/cleanup and actual CLI.
+- [ ] Exercise REAL `extract[_many]→SPR→Fitch→retained stage→prepared publish`,
+      retaining anchored kind/boundary throughout; independent tiny replay owns
+      move/score/assignment correctness. Existing joined parallel producers feed
+      a SERIAL persistent merge owner; no concurrent mutation/parallel merge claim.
+      Root admits affected five profiles and useful incremental compile/RSS/fanout
+      evidence under max4 GLOBAL compiler jobs. No agent-native side builds.
+- [ ] Freeze ONE finite canonical10k chain/P1 pair against existing one-shot
+      `merge_fragment`: both load/sample the same seed/ID, choose the same bounded
+      deterministic PROPER clade (4..2048 leaves, at most4096 runtime nodes),
+      extract, run one bounded fragment SPR trial/final Fitch. Freeze exact
+      clade rule/bounds/seeds/budgets/scripts/checker BEFORE
+      acquisition; do not hunt for an accepted move or redraw a valid unchanged
+      result. Both ingest BASE once, stage the SAME fragment projection once,
+      attach under identical context semantics, snapshot once and fully validate.
+      Retained arm drops sources before publish/retire and proves surviving output;
+      tiny mixed-intent oracles own changed scientific/backfill proof. Account
+      actual common producer/merge phases, cache payload, whole budgets and input
+      lifetimes; no compulsory speed/memory/biology win or general-DAG/allocator/
+      statistical claim. Root drains native jobs before FIRST frozen acquisition.
+- [ ] Independent source/technical/original-packet/final-documentation reviews
+      and scoped clean/drained closure precede ordinal6 counted ONCE at6/10.
+      Later scopes remain unselected; no automatic20B or new optimizer policy.
 
 ## Campaign67 — whole-DAG ingestion into a retained merger
 
