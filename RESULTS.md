@@ -5,7 +5,190 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [request-final multi-DONOR DAG merge-back](#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back), COMPLETE and counted ONCE as ordinal2 of the separately authorized TEN-campaign continuation, now2/10 complete. [Direct selected-DAG merge-back](#sixty-third-campaign-direct-selected-dag-context-merge-back) remains completed ordinal1; the earlier five-campaign umbrella is COMPLETE5/5 and is not recounted.
+Current implementation: [retained root intents and historical backfill](#sixty-fifth-campaign-retained-root-intents-and-historical-backfill), COMPLETE and counted ONCE as ordinal3 under the SAME ten-campaign goal, now3/10 complete. [Request-final multi-DONOR merging](#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back) remains completed ordinal2; earlier counts/ledgers are historical and are not recounted.
+
+## Sixty-fifth campaign: retained root intents and historical backfill
+
+COMPLETE, ordinal3 counted ONCE under the SAME C31–40/larch63–72 goal, now3/10
+complete. Reviewed plan `0143761` precedes native `cda6ca4`, resident `dbb0d67`,
+frontend `7cebff6`, registration `049df07`, CLI `5e14ac8` and host `0323775`.
+Independent production/CLI/host/test source reviews, all five affected58/58
+profiles and FIRST frozen two-child acquisition PASS. Two original TEST-only
+observation failures remain recorded below. Independent original-packet/technical
+audit, final-documentation review and scoped clean-drained closure PASS; ordinal3
+is counted ONCE at3/10.
+
+Native `stage_subdag_contexts` retains source-free canonical-root/source-root/
+weight intents plus matched/prefix progress under the merger budget. Every call
+fully validates its DONOR, including outside nonfirst paths, then uses the same
+real-parent boundary/selected-DAG eligibility/projection/partition helpers.
+Selector/local/sample-guard scratch dies before return. There is no borrowed
+graph/boundary, cross-call validation cache, lifetime3 cap or new-taxon/UA-fallback/
+alias/multi-UA/optimizer policy. Each stage contributes local scientific history
+once, including repeated selectors. Only explicit stages create retained intents;
+normal immediate/tree APIs preserve existing behavior and legacy counters.
+
+`try_reconcile_subdag_contexts` FIRST preflights ALL roots before any attachment
+or cursor mutation. Missing context returns successful WAITING with a usable
+owner, even if another root already has valid matches. Commit starts only after
+all roots can match. New roots scan the full prefix; previously matched roots
+scan only newly appended canonical contexts, adding historical attachment
+occurrences without replaying old local-node/internal-edge history. Reconcile
+without new science is idempotent. Readiness derives from CURRENT node/intent
+progress, so accepted legacy canonical growth cannot silently bypass backfill.
+Dirty/unresolved snapshot refusal is NONPOISON; native accepted stage/commit
+malformed/allocation failures remain destroy-only. All root records are owned;
+fixed universe/unchanged primary identity/genome/equal alternatives/disjoint
+branching clades/strict decrease/min-first-equal chronology remain required.
+
+ONE separately named/generation-checked resident builder supports described
+`merger_begin`, `merger_stage`, `merger_publish`, `merger_retire`. Begin seeds BASE
+once; both BASE and DONORs can then drop. Publish implicitly reconciles: WAITING
+is a successful ONCE-executed command with published0/result=none, no output
+graph/name/allocation; later staging cannot replay that old command. READY
+snapshots/full-validates one independent merged_result, retaining the builder for
+later stages/repeated publications. Old outputs survive new stages, source drops
+and builder retirement. One builder coexists with16 graph slots and the SPR run,
+with shared namespace collision checks, generation ABA/quarantine and no implicit
+replacement. Retire works despite cancellation and destroys native state BEFORE
+observing current0/destroying its separate budget descriptor.
+
+The builder holds ONE merge_bytes LIMIT, included exactly once in EVERY workspace
+admission/current/global-peak path, including held run inspection and ordinary
+graph operations. MAIN descriptors count under MAIN once; no controller/atlas
+quota. Publish additionally admits the output LIMIT. Existing13-key objects
+header/graph/run schemas remain exact, with a conditional19-key `merger` row
+showing distinct budget/status and honest global totals. The four actual whole
+grammars and separate semantic clauses use existing facts/refiners/caps; no fifth
+inspect command or handwritten signature parser. Source EDGE remains one decimal
+uint64 literal. New exact response schemas are27 begin/73 stage/74 publish/26
+retire keys; waiting publish uses that same74-key shape, not a fictitious handle.
+
+Cheap resident invalid handle/name/kind/edge/cap/quota/prestop leaves a usable
+builder untouched. Native accepted mutation failure poisons and leaves charged/
+inspectable prefix until retire. Output-only allocation/snapshot/validation
+failure leaves a ready native builder usable. Reconciliation committed before
+later output/cancel failure is NOT rolled back; post-stage cancellation can
+likewise preserve its accepted staged prefix. Graph publication remains atomic,
+prior outputs untouched. Execution is SERIAL1 with synchronous stop boundaries,
+not asynchronous scheduling/parallel preparation/merging.
+
+Executed independent tiny controls establish the new science: A stage12N/14E
+waits without attachment; B stage15N/21E reconciles15N/23E/23M; C stage17N/28E
+then historical-root backfill yields17N/32E/38M, versus new-root-only17N/30E/34M.
+Exact arcs/partitions/genomes/endpoint mutations/weights/history are independently
+derived. Reconcile/repeat publication are idempotent; old W/B local counts do not
+rise on backfill. All-root WAITING commits ZERO ready-root attachments/cursors
+until the remaining root resolves. Tests cover >3 intents, repetitions/ties,
+hash collisions/reorder/backings/genome policies, source-free stable maps/old
+snapshots, mixed legacy growth, real native limits/poison and resident
+quota/namespace/ABA/held-run/output-nonpoison/cancellation/effect/replay behavior.
+
+Keep original failures rather than calling this a first-pass native success:
+native test `3933f7f` FIRST scope6/7 fails in1.41s, assertions109/137, because
+first/final snapshot graphs share output_memory while `fitch_test::frozen` pins
+budget-global current/allocation/copy ledgers. New destination allocation changes
+those ledgers legitimately; science/payload checks pass. TEST-only exclusive
+first snapshot budget `d1c0a18` preserves ALL assertions and fresh7/7 passes1.34s
+(new native0.09s). FIRST full Release57/58 fails16.77s at resident assertion236:
+the test's OWN dense oracle materializes parent genomes and intentionally adds
+16×8=128B to source copy history before frozen comparison. TEST-only `6e27cf5`
+checks immutability BEFORE that explicit copying oracle; all assertions remain.
+Original resident test is `97e1a6e`; both repairs have independent review, no
+production change. Fresh Release58/58 passes15.89s; new CLI passes0.23s with
+five groups/29 actual children. Final58 scope is prior49 +two new native/one new
+CLI +six affected legacy direct-merge checks. All final profiles pass:
+
+| Profile | Affected checks | Seconds | Attempt |
+| --- | ---: | ---: | --- |
+| Release | 58/58 | 15.89 | 2, after TEST-only repair |
+| Debug | 58/58 | 37.97 | first |
+| ASan | 58/58 | 72.60 | first |
+| UBSan | 58/58 | 50.16 | first |
+| TSan | 58/58 | 183.50 | first |
+
+These different test scopes are verification receipts, not comparable runtime-
+performance observations. No production repair or native acquisition retry is
+hidden by the two explicitly retained test-observation failures above.
+
+First production build passes20.035830228s/111,048KiB maximum-child RSS atj2,
+incremental nonisolated changed-component fanout, not cold/isolated TU or total
+compiler RSS. External originals are in
+[`campaign33-larch65-verification.RRvgLS`](../ogi-phylo-results/campaign33-larch65-verification.RRvgLS/).
+FIRST host8/8 passes2.707s; current host CTest1/1 passes2.53s, separate host Python
+checks, not sanitizer/native scientific coverage. Companion C all five first2/2
+profiles pass R23.33/D31.45/A47.10/U39.14/T165.04s, a separate consumer scope.
+
+The FIRST frozen acquisition passes BOTH chain/P1 children without failure/retry:
+retained begin(BASE) once, THREE source/edge13252 stage/publish cycles versus
+three fresh singular bridges. BOTH arms have three snapshots/full DONOR
+validations; BASE1 versus3 is intended, while retained preflight and idle held
+MERGE LIMIT are EXTRA work/lifetime, not free. Retained drops original DONOR
+BEFORE final publish, then validates source-/builder-free output; prior snapshots
+are independently unchanged. Actual control25 commands/56 responses and retained
+33/63 total58 commands/119 responses/six validation jobs;37 TSV columns/74 cells.
+Correct +0 metadata and immutable original epochs remain. Tiny DAG science owns
+historical backfill; the large TREE recipe controls geometry/cost/lifetime only,
+not general-DAG scaling, statistics, allocator/parallel/biology improvement or
+another Campaign64 three-versus-one snapshot claim. Runtime source/executable/
+input identities were frozen and code committed; live Markdown was DIRTY at
+acquisition. Coordinated clean-drained closure is a separate pending gate.
+
+Original evidence is external:
+[`campaign65-merger-attempt1.tsv`](../ogi-phylo-results/campaign65-merger-attempt1.tsv),
+its [manifest](../ogi-phylo-results/campaign65-merger-attempt1.tsv.manifest.json)
+and [two original packets](../ogi-phylo-results/campaign65-merger-attempt1.tsv.runs.jsonl.gz).
+Durations below are milliseconds; RSS is actual process wait4 KiB. Control sums
+three fresh transactions; retained includes begin +three stage/publish cycles +
+retire. BOTH arms produce three snapshots and fully validate DONOR three times.
+
+| Chain / P1 arm | Whole CLI ms | RSS KiB | Workflow ms | BASE seeds / ms | Snapshots / ms | Stage-validation ms | Preflight ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| control | 343.192815 | 45,832 | 248.262024 | 3 / 88.013987 | 3 / 110.475643 | 18.902964 | 0 |
+| retained | 289.455253 | 45,908 | 193.102426 | 1 / 27.926736 | 3 / 118.490491 | 19.561844 | 1.673676 |
+
+Both arms do39897 source-node scans/2088 local nodes/2085 internal edges/3
+attachments/39894 actual context-commit scans. Retained adds disjoint all-root
+preflight39894 node scans/3 root visits; it is accounted work, not a hidden free
+operation or duplicated commit timer. Selection0.438184→0.494127ms and full
+stage validation18.902964→19.561844ms are not speedups. Selector/alternative/
+phase/operation/snapshot/whole-process timers remain nested observations, not
+all additive terms. The large TREE has no new general-DAG context science;
+source-free final publish/held builder retirement and exact limits are stronger
+lifetime controls, not exact ancestral occurrence-history equivalence.
+
+Final output geometry is13299N/13298E/17054M=A in BOTH arms, current7,963,675B and
+peak8,888,971B. Native merger peak13,544,184→13,547,672B is3,488B HIGHER retained;
+wait4 RSS45,832→45,908KiB is NOT a memory win. Maximum retained intermediate
+current7,963,675B and largest admission LIMIT1,073,741,824B (1GiB) are SAME in both
+arms, not a quota/removal improvement. Retained MERGE remains held across idle
+commands and some validation; input drops before final publish change lifetimes
+explicitly. End inventory is0 graph/private/run/builder charges plus192B MAIN
+bookkeeping, not zero session memory.
+
+Allocation totals1477→765 and tracked merger/output copies3,824,082→2,360,428B
+(−1,463,654B) count the retained merger's cumulative history ONCE at retirement,
+plus each independent output, never sum repeated live status snapshots. Observed
+workflow248.262024→193.102426ms and whole CLI343.192815→289.455253ms reflect
+BASE reuse3→1 with explicit extra retained preflight/lifetime work; they are ONE
+fresh chain/P1 pair, not an equal-kernel/statistical/allocator/general-DAG-scaling/
+within-merge parallelism or biology result. Independent tiny17N/32E/38M science
+proves stronger historical backfill than this unchanged large TREE comparison.
+
+Independent nonauthor original-packet/technical audit PASS:ALL74 regenerated TSV
+cells and778 runtime-source identities (10 ckit/416 libogi/352 app), original
+executable/build/input/raw bindings,58 commands/119 responses/six validators,
+25 inventories/118 manifest raw-bound scalar projections and all five58-check
+profiles. Independent final-documentation review and scoped
+clean-drained closure PASS; ordinal3 is counted ONCE, now3/10 complete.
+No redrawn acquisition, source repair or extra campaign has started.
+
+Next recommendation remains UNSELECTED after closure: prioritize a concrete
+snapshot/materialization or private-preparation/ordered-commit improvement from
+actual source/phase evidence. Snapshot118.490491ms is now the largest measured
+scoped phase; the added context preflight is only1.673676ms. Do not choose a
+context-scan micro-optimization or parallel shared canonical mutation merely from
+its existence. No fourth plan/source work or universal speed/allocator promise.
 
 ## Sixty-fourth campaign: request-final multi-DONOR DAG merge-back
 

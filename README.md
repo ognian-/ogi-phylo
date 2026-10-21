@@ -369,6 +369,18 @@ now2/10 complete. See
 [multi-DONOR final contexts](#request-final-multi-donor-dag-contexts) and
 [current verification](RESULTS.md#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back).
 
+Campaign65 implements one retained source-free merger builder and historical-
+root backfill into later contexts. Native/CLI/resident source reviews and all
+five affected58/58 profiles pass; the two original TEST observation failures/repairs remain
+recorded, with production unchanged. Exact17N/32E/38M continuation science is now
+executed, not merely proposed. FIRST frozen chain/P1 pair also passes: retained
+workflow193.102ms versus248.262ms control with three snapshots/validations in BOTH
+and BASE1 versus3; RSS is slightly HIGHER, not a memory win. Independent original-
+packet/technical audit, final-documentation review and scoped clean/drained closure
+PASS; COMPLETE, ordinal3 counted ONCE,3/10 complete. See
+[retained builders](#retained-merger-builders-and-historical-contexts) and
+[current verification](RESULTS.md#sixty-fifth-campaign-retained-root-intents-and-historical-backfill).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -405,6 +417,10 @@ merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
 merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
 merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE);
 merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]);
+merger_begin(BUILDER, BASE);
+merger_stage(BUILDER, DONOR, EDGE);
+merger_publish(DEST, BUILDER);
+merger_retire(BUILDER);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
 merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]);
@@ -2313,11 +2329,78 @@ and control's absent distinct validation timer means UNREPORTED, not zero work.
 One pair is not pure equal-work kernel/statistical/DAG-scaling/biological proof.
 Original-packet/final-documentation review and scoped clean/drained closure PASS,
 counting ordinal2 ONCE,2/10; code was frozen but living documentation was DIRTY at acquisition. Recommended
-NEXT, still unselected/unplanned: retained cross-ingestion historical-root
-backfill, not cap growth. A proposed continuation's17N/32E/38M versus new-root-
-only17N/30E/34M is an unexecuted future oracle; old local histories must not be
-re-added and repeated reconciliation must be idempotent. See
+NEXT at that closure was retained cross-ingestion historical-root backfill, not
+cap growth. Campaign65 below implements and independently executes the then-
+proposed17N/32E/38M versus new-root-only17N/30E/34M continuation without re-adding
+old local histories, with idempotent reconciliation. See
 [Campaign64 status](RESULTS.md#sixty-fourth-campaign-request-final-multi-donor-dag-merge-back).
+
+### Retained merger builders and historical contexts
+
+```text
+merger_begin(grow, base);
+merger_stage(grow, donorA, 8);
+merger_publish(first, grow);
+merger_stage(grow, donorB, 6);
+merger_publish(joined, grow);
+merger_retire(grow);
+```
+
+These edge IDs illustrate tiny literal fixtures, not arbitrary files. ONE
+separately named/generation-checked builder seeds BASE once and retains owned
+canonical-root/source-root/weight intents. Each stage FULLY validates its DONOR
+again; no cross-call source/validation authority or borrowed graph/boundary
+survives. BASE/DONORs can drop, scratch retires per stage, and intent storage
+grows under the private merge budget rather than a lifetime3 cap. Repeated stages
+contribute local history once each. Fixed BASE universe, unchanged primary
+identities/genomes, equal alternatives/disjoint branching clades/strict decrease
+and min/first-equal weights remain; no UA fallback, new taxa or alias expansion.
+
+Publish implicitly preflights ALL roots before any attachment/cursor writes.
+Missing context is successful WAITING: bounded response published0/result=none,
+no graph allocation/name, still-usable builder. That valid command executes ONCE;
+later staging does not replay it. Once ready, historical roots attach only to
+NEW canonical contexts, new roots to the full prefix; old local histories are
+not replayed, and repeated reconciliation is idempotent. Dirty/unresolved native
+snapshots reject without poisoning. Current canonical/intent counts also catch
+legacy growth. READY publish snapshots/full-validates an independent merged_result
+without consuming the builder. Prior outputs survive later stages and ALL source/
+builder destruction.
+
+One private merge LIMIT remains held and appears in every workspace reservation/
+current/global-peak path. Publish additionally admits an output LIMIT, with no
+phantom controller/atlas quota. Builder names share graph/run collision checks;
+generations reject ABA and retire is always allowed despite cancellation. Cheap
+resident preflight preserves the builder; accepted native malformed/allocation
+failure poisons until retire. Output-only failure need not poison: READY
+reconciliation may persist after later snapshot/validation/cancellation failure,
+with no fictitious rollback. Retire destroys native state before observing budget
+current0. All native execution remains SERIAL1/cooperative synchronous boundaries.
+
+The FOUR commands are actual whole described syntax with separate semantic
+clauses, using existing facts/refiners/caps. Stage EDGE stays one decimal uint64
+literal. No fifth inspect command is needed: responses and a conditional19-key
+objects `merger` row show copied status/work/budget. Existing13-key objects
+header/graph/run schemas remain unchanged with honest global totals. New response
+schemas are27 begin/73 stage/74 publish/26 retire keys, with result=none on WAITING.
+
+Independent tests execute A→WAITING, B→15N/23E/23M, then C historical backfill→
+17N/32E/38M (new-root-only would miss two arcs/four mutations). Old root histories
+stay unchanged; all-root preflight, repeated publications/source drops and
+idempotence are checked. All five affected58/58 profiles pass after retained TEST-only
+budget-sharing/dense-oracle copy-ledger observation repairs; production unchanged.
+FIRST frozen chain/P1 pair passes without acquisition retry: workflow248.262→
+193.102ms, process343.193→289.455ms. BOTH arms publish/fully validate DONOR three
+times; retained BASE1 versus fresh BASE3 saves repeated BASE ingestion while
+adding1.674ms/39894 preflight scans plus the held owner. Native peak rises3,488B,
+RSS45,832→45,908KiB is not a memory win, intermediate peak and largest LIMIT1GiB
+agree. Copies fall1,463,654B with retained cumulative work counted once, not summed
+per live report. Snapshot118.490ms is now largest; context scan alone is not the
+next assumed target. One pair proves no statistics/allocator/general-DAG/parallel/
+biology advantage. Original-packet/technical audit, final-documentation review and scoped closure
+PASS, ordinal3 counted ONCE,3/10; live Markdown was DIRTY at acquisition. No fourth campaign
+is selected/planned/started.
+See [Campaign65 status](RESULTS.md#sixty-fifth-campaign-retained-root-intents-and-historical-backfill).
 
 ### Explicit owned named-graph merge
 

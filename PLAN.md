@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **2/10 complete**; the
+after completed C30/larch62. Progress is **3/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -17,8 +17,9 @@ Campaign63's reviewed explicit-edge proper-subset DAG merge-back is COMPLETE;
 verification/evaluation/reviews and scoped clean/drained closure count1/10 ONCE.
 Campaign64's reviewed bounded request-final multi-DONOR DAG ingestion is
 COMPLETE below, counted ONCE as ordinal2,2/10; no next scope is selected.
-Campaign65 below selects one retained source-free merger lifecycle; concrete
-plan review/commit must precede its source/tests. Progress stays2/10.
+Campaign65's reviewed retained source-free merger lifecycle is COMPLETE below;
+ordinal3 is counted ONCE at3/10 after reviewed scoped clean/drained closure.
+No fourth scope is selected.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -111,10 +112,45 @@ replay is implied by the new authorization.
 
 ## Campaign65 — retained root intents and historical-context backfill
 
-SELECTED/PLANNED, ordinal3 of the SAME C31–40/larch63–72 goal, still2/10 complete.
-Campaign64 closed clean/drained with independent reviews before this selection.
-Review/commit this ONE bounded plan before source/tests. Root owns max4 global
-native jobs and drained finite acquisition; later scopes stay unselected.
+COMPLETE, ordinal3 counted ONCE under the SAME C31–40/larch63–72 goal, now3/10
+complete. Reviewed plan `0143761` precedes native `cda6ca4`, resident `dbb0d67`,
+frontend `7cebff6` and registration `049df07`; independent source/CLI/host reviews
+PASS. Original native test `3933f7f` first scope fails6/7 in1.41s because frozen
+first/final outputs shared budget-global ledgers (assertions109/137). TEST-only
+exclusive first-snapshot budget `d1c0a18` preserves all assertions and passes
+fresh7/7 in1.34s, including new native0.09s. Original resident test `97e1a6e`
+causes FIRST full Release57/58 in16.77s at assertion236: its own dense oracle
+intentionally charges128B (16×8) to source-copy history before the frozen check.
+TEST-only ordering `6e27cf5` checks immutability BEFORE that explicit oracle;
+all assertions remain. Fresh affected Release58/58 passes15.89s and actual new
+CLI0.23s (five groups/29 children). Production is unchanged by both narrow,
+independently reviewed test repairs; first logs remain retained. All final
+affected58/58 scopes pass R15.89(attempt2)/D37.97/A72.60/U50.16/T183.50s,
+with Debug/ASan/UBSan/TSan first attempts. First production changed-component build passes
+20.035830228s/111,048KiB maximum-child RSS atj2, nonisolated incremental fanout,
+not cold/isolated TU or aggregate compiler RSS. Host `0323775` FIRST8/8 passes
+2.707s; current host CTest1/1 passes2.53s, separate from native/sanitizer checks.
+Independent tiny17N/32E/38M historical-backfill science is now EXECUTED, not the
+old proposed oracle. FIRST frozen chain/P1 pair passes without acquisition
+failure/retry: workflow248.262024→193.102426ms, CLI343.192815→289.455253ms.
+Both snapshot3/full DONOR validation3; BASE3→1 costs88.013987→27.926736ms.
+Snapshot110.475643→118.490491ms is now largest; retained preflight adds1.673676ms
+and39894 scans/3 root visits, separate from39894 actual commit scans in BOTH.
+Stage validation18.902964→19.561844ms and selection0.438184→0.494127ms do NOT
+improve. Actual selected work/geometry/output currents/peaks agree; native peak
+13,544,184→13,547,672B rises3,488B and wait4 RSS45,832→45,908KiB is NOT a memory
+win. Allocation sums1477→765/copies3,824,082→2,360,428B reflect BASE reuse; do
+not sum cumulative retained-owner reports repeatedly. Intermediate current
+maximum7,963,675B and largest admitted LIMIT1GiB agree; no removed-intermediate/
+quota claim. Independent original-packet/technical audit PASS for37 columns/
+ALL74 cells,58 commands/119 responses/six validators and778 source hashes.
+Original evidence lives in
+`../ogi-phylo-results/campaign65-merger-attempt1.tsv` plus manifest/raw companions;
+code was committed but live Markdown was DIRTY at acquisition. Independent
+final-documentation review and scoped clean-drained closure PASS; ordinal3 is
+counted ONCE at3/10. Root owns native admission/max4 global compiler jobs;
+later scopes remain unselected. Evaluate actual snapshot/private-preparation
+hotspots before choosing ordinal4, not the tiny context-preflight loop alone.
 
 Larch2 retains root weights/intents across additions and rebuilds synthesized
 attachments when materializing later results (`merge.hpp` root_edge_weights /
@@ -123,7 +159,7 @@ attach to newly created matching contexts. Existing resident transactions destro
 their merge owner after publication. Add ONE concrete resident builder, not cap
 growth, another immutable wrapper or a generic job/session framework.
 
-- [ ] Add native `merge_dag::stage_subdag_contexts(DONOR,EDGE,
+- [x] Add native `merge_dag::stage_subdag_contexts(DONOR,EDGE,
       retained_subdag_stage_report&,error&)`, `try_reconcile_subdag_contexts(
       retained_subdag_reconcile_report&,error&)` and copied
       `retained_subdag_status()`. Begin with existing initialize/add(BASE).
@@ -137,7 +173,7 @@ growth, another immutable wrapper or a generic job/session framework.
       staged selections contribute local history ONCE per stage and keep separate
       intent multiplicity. Local-stage completion and successful intent retention
       are separate observations; native malformed/allocation failure poisons.
-- [ ] Retain per-intent matched state and processed canonical prefix. New roots
+- [x] Retain per-intent matched state and processed canonical prefix. New roots
       scan the full current real-node prefix; previously matched roots scan only
       NEW canonical nodes. FIRST perform read-only context/strict-cardinality
       preflight for ALL roots, without attaching ANY root or advancing ANY cursor.
@@ -150,7 +186,7 @@ growth, another immutable wrapper or a generic job/session framework.
       per intent/new context, NOT old local-node/internal-edge occurrences.
       Reconciliation without new intents/nodes is idempotent. Attachments create
       no partitions/nodes, so no fixpoint is needed.
-- [ ] Native snapshot rejects dirty/unresolved retained state WITHOUT poisoning;
+- [x] Native snapshot rejects dirty/unresolved retained state WITHOUT poisoning;
       caller explicitly reconciles first. Readiness derives from retained intent
       progress versus CURRENT canonical node/intent counts, not a flag that legacy
       ingestion can leave stale. Existing immediate APIs keep their behavior and
@@ -160,7 +196,7 @@ growth, another immutable wrapper or a generic job/session framework.
       fixed BASE universe/primary identities/leaf genomes/reference, alternative
       grouping/branching/proper subset/strict decrease/min-first-equal chronology.
       No UA fallback, new taxa, multi-UA, alias expansion or optimizer policy.
-- [ ] Define `retained_subdag_state` with intent_count, matched_intents,
+- [x] Define `retained_subdag_state` with intent_count, matched_intents,
       reconciled_prefix_nodes and dirty. Stage report composes copied `.selection`
       (existing26 fields), `.work` (existing phase/work), attempted/local_staged/
       retained, intent_index/count, problem/offset and total time. Reconcile report
@@ -171,7 +207,7 @@ growth, another immutable wrapper or a generic job/session framework.
       Stage selector time remains nested in setup, alternatives in local; actual
       rows/phases/totals are not double-added. Global observation never treats
       WAITING as poison or staged science as graph publication.
-- [ ] Expose ONE independently named/generation-checked resident builder through
+- [x] Expose ONE independently named/generation-checked resident builder through
       `merger_handle`, `begin_merger(NAME,BASE,handle,report,error)`,
       `stage_merger(handle,DONOR,EDGE,report,error)`,
       `publish_merger(DEST,handle,result,report,error)`,
@@ -185,7 +221,7 @@ growth, another immutable wrapper or a generic job/session framework.
       RESPONSE (not silence). READY snapshots/full-validates/publishes independent
       merged_result; builder stays alive for later stages/repeat publications.
       Prior outputs are immutable and survive builder/source destruction.
-- [ ] Use existing merge_bytes as the builder's ONE private LIMIT, with MAIN
+- [x] Use existing merge_bytes as the builder's ONE private LIMIT, with MAIN
       descriptor/owner allocations and no controller/atlas reservation. Every
       aggregate admission/current/peak path includes the held builder exactly
       ONCE, including ordinary operations, list_objects and held SPR-run global
@@ -201,7 +237,7 @@ growth, another immutable wrapper or a generic job/session framework.
       accepted staged prefix, reported honestly. Synchronous stop gates only;
       retire/clear always destroy safely despite cancellation. Destroy native owner
       BEFORE observing private current0/destroying its separate budget descriptor.
-- [ ] Add small resident begin/stage/publish/retire reports around copied status,
+- [x] Add small resident begin/stage/publish/retire reports around copied status,
       native phase work, budgets and source/result diagnostics. Begin reports
       BASE add/init; stage reports retained native progress; publish reports
       reconciliation/readiness, actual snapshot/validation/output work; retire
@@ -212,7 +248,7 @@ growth, another immutable wrapper or a generic job/session framework.
       budget/status (never hidden as run/private-graph bytes). Freeze exact NEW
       response schemas before finite acquisition; all no-builder old responses
       and command acceptance remain exact.
-- [ ] Describe FOUR commands with whole syntax and separate semantic clauses:
+- [x] Describe FOUR commands with whole syntax and separate semantic clauses:
       `merger_begin(BUILDER,BASE)` kind31/action5/6 atoms;
       `merger_stage(BUILDER,DONOR,EDGE)` kind32/action6/8 atoms;
       `merger_publish(DEST,BUILDER)` kind33/action7/6 atoms;
@@ -223,7 +259,7 @@ growth, another immutable wrapper or a generic job/session framework.
       predecessor/NeedInput/check-only/pending/stale/replay/error/output-failure
       behavior. Valid WAITING publish is once-executed: replay after a later stage
       does NOT silently retry it. No handwritten signature parser/full-port claim.
-- [ ] Independent literal science: A stage12N/14E waits without attachments;
+- [x] Independent literal science: A stage12N/14E waits without attachments;
       after B, stage15N/21E reconciles15N/23E/23M. Stage C17N/28E then historical
       backfill yields17N/32E/38M, versus new-root-only17N/30E/34M. Derive exact
       arcs/partitions/genomes/mutations/weights/history independently; old W/B
@@ -237,7 +273,7 @@ growth, another immutable wrapper or a generic job/session framework.
       nonpoison, namespace/ABA/quarantine, held runs/all aggregate paths, cleanup,
       supported synchronous cancellation and actual CLI/replay/old schemas.
       No manufactured overflow or timed mid-kernel oracle gate.
-- [ ] Root admits affected five-profile checks/useful build cost/RSS/fanout, then
+- [x] Root admits affected five-profile checks/useful build cost/RSS/fanout, then
       ONE frozen TWO-child chain/P1 question: retained begin(BASE) once, THREE
       stage/publish cycles of original source/edge13252 versus THREE fresh singular
       bridges. BOTH arms snapshot3/full-DONOR-validation3; BASE ingestion1 versus3
@@ -248,7 +284,7 @@ growth, another immutable wrapper or a generic job/session framework.
       metadata/original epochs. Tiny DAG continuation owns backfill science;
       unchanged large TREE controls cost/lifetime/geometry only. No timing/biology
       win, automatic matrix/20B, allocator/statistical/parallel claim or redraw.
-- [ ] Independent original-packet/final-documentation review and scoped clean/
+- [x] Independent original-packet/final-documentation review and scoped clean/
       drained closure before counting ordinal3 ONCE at3/10. Select ordinal4 only
       from actual findings under the SAME goal; do not preselect later campaigns.
 
