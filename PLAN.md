@@ -23,6 +23,145 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Current frontier: Campaign54 planned — bounded shared-atlas multi-extraction
+
+New run2/5 planned;1/5 remains complete under the SAME ACTIVE goal. Clean
+baselines are app `211d1f4`, shared `34a59b4`, C `f8db3fa`, unchanged libogi
+`f0d0d5d`. C53's FIRST four actual observations spent40.240105–42.146910ms
+preparing THREE fresh source-wide atlases, inside47.519732–49.956984ms of
+workspace extraction; whole CLI wall was139.136761–156.733692ms. Eliminate
+repeated global preparation in an explicit useful batch API, without a
+persistent cache or a new native algorithm. These are motivation observations,
+not a promised speedup, allocator win or matched-performance gate. Review and
+commit this concrete plan before source/tests; pair the separately planned C22.
+
+- [ ] Add exactly `workspace::extract_clades(const char* prefix,
+      object_handle source, const uint64_t* nodes, size_t count,
+      object_handle (&outputs)[4], resident_extraction_batch_report&, error&)
+      noexcept`. Count1..4, prefix identifier1..61, generated names PREFIX_0..3;
+      all destination slots must be distinct/available with preserved ABA
+      generations. Repeated nodes and overlapping/nested clades are allowed,
+      each with a DISTINCT independently owned graph/private budget. Preserve
+      existing extract_clade and extract(DEST,TREE,NODE), default behavior and
+      response bytes; no single-call batching or new default is implied.
+- [ ] Add `extract_many(PREFIX,TREE,NODE0[,NODE1[,NODE2[,NODE3]]])` through
+      the existing two pure syntax/semantic rules and two16-word facts. Append
+      private command kind22 after constant21; keep private constant21 outside
+      the scientific mask. Existing narrow(kind-1) requires mask
+      1048575|(1ULL<<21)=3145727, not a contiguous22-kind mask. No reordered old
+      kind IDs or fact/core/MIR growth. Two name spans
+      occupy words1..4, numeric count5, four original checked-u64 numeric
+      expression/value slots6..9 and constant environment14 fit unchanged.
+      Total arguments3..6; resolver/dispatch take the dynamic numeric count
+      from word5 so EVERY node expression resolves, never only the first.
+      Node values stay full uint64_t; no static NODE>0 assumption about the UA.
+      Expressions and source-derived numeric constants retain their existing
+      overflow/type/origin/dependency rules. --check validates grammar/numeric
+      domains, not object existence or clade eligibility. One batch success is
+      ONE committed workspace command, followed by `extract_many PREFIX`
+      summary and COUNT `extract_job PREFIX_i` response rows. Preserve sticky
+      failure, consumed replay, fresh begin and committed-output-write failure
+      semantics; never retry a committed batch after response failure.
+- [ ] Copy bounded prefix, source value and all valid1..4 node-span values
+      BEFORE report reset or output mutation, including inputs borrowed from a
+      previous report. Null/invalid counts reset reports without reading an
+      invalid span; caller output/report storage is disjoint, as in the single
+      API. Every caller output handle stays unchanged on ANY failure; success
+      writes only the first COUNT. Resolve source and preflight ALL names,
+      slots, IDs/range/non-UA, global graph caps, options and full admission
+      before owner acquisition. Source eligibility is UNCHANGED: only an
+      eligible ordinary reference-UA sampled_tree/fitch_tree, never DAG,
+      merged_result or prior/derived anchored_fragment. Existing fragment
+      allowlist and every sample/save/merge/run/clades/reextract/SPR ban stay.
+- [ ] Initialize exactly ONE fresh transient anchored_source per admitted
+      call, even if a retained run has a matching atlas. Use existing immutable
+      initialize/prepare_anchor/extract/verify, no persistent atlas/cache,
+      active-run borrowing, source mutation or borrowed anchor authority. After
+      atlas preparation, prepare/check ALL requested anchors and checked
+      subtree+UA max_search_nodes / subtree max_search_leaves before allocating
+      ANY output wrapper. The atlas remains live through every extraction and
+      exact verification, then dies before controller observations. First scope
+      executes native extraction/verification bodies SERIALLY; workers affect
+      existing downstream work only. No task pool, submitted-job/CPU-overlap
+      claim or invented parallel batch is required to amortize the atlas.
+- [ ] Admit COMPLETE workspace LIMIT reservations, including active-run and
+      future-output quotas, plus ONE controller_bytes and checked
+      COUNT*output_bytes before allocation; accept exact UINT64_MAX and reject
+      arithmetic overflow. Each independent output LIMIT covers its extraction,
+      finalization/exact-verification scratch and retained graph/imported actual
+      source-PARENT UA. No hidden per-output atlas/controller, source/main/
+      private/run scratch borrowing, score/seed/working/merge quota or source
+      ownership multiplication. Native calls complete synchronously; check
+      stop before allocation, after atlas/anchor preparation, between output
+      phases and before publication, never promise mid-kernel interruption.
+- [ ] Stage every graph privately; only after ALL exact verifications and the
+      final stop gate publish COUNT anchored_fragment owners in ONE bounded
+      nonfallible commit. Any error/stop destroys ALL staged graphs, including
+      earlier successfully verified siblings, then their budgets; no partial
+      names/handles or run retirement. Source payload/genome/private/run
+      histories/views and loads/inspections remain unchanged; admitted main
+      descriptor allocation/peak history may rise. Outputs import their own UA,
+      reference/text/payload/genomes and survive source/run destruction, with no
+      reinsertion, rebasing, parent-edit or complete-universe merge permission.
+- [ ] New copied resident_extraction_batch_report holds common source/count/
+      published/reserved_bytes, ONE anchored_source_metrics, atlas_prepared,
+      cancelled, atlas_prepare_ns/total_ns and post-cleanup controller budget.
+      Each of four job reports holds output handle (valid only if published),
+      requested node, parent/edge/preorder/subtree/boundary-entry counts, actual
+      output N/E/M/A, native anchored_extraction_metrics, anchor_prepared/
+      extracted/verified/published/cancelled flags, errc/problem_offset,
+      anchor_prepare/extract/verification current-attempt timers and distinct
+      output budget history. Stages reflect actual progress: later unattempted
+      slots are not fake successful jobs; verified-but-discarded outputs keep
+      their work/peaks but current0 and no live handle. Atlas/global failure is
+      common; per-slot failures identify the actual request. Never duplicate
+      shared atlas time/index/controller across jobs, sum nested phases as
+      disjoint, or call summed owner peaks a simultaneous process maximum.
+- [ ] Independent native tests chain/CDRA/P1P4: counts1..4 and anchors1/2/9/2
+      cover whole real-root clade, overlap, singleton and duplicate. Compare
+      full exact topology/runtime mapping/payload/weights/genomes/actual parent
+      UA against existing single extractions AND independent tiny DFS/literal
+      controls; distinct owner/budget pointers remain mandatory for duplicates.
+      Drop raw DAG, sampled/Fitch source and other outputs, then validate full
+      survivors; Fitch retains fragment kind/boundary and unsupported consumers
+      still reject. Exercise count/null/badprefix/duplicate names/free slots,
+      source/stale/foreign/UA/bad IDs, all anchors capped before output acquire,
+      quota exactMAX/overflow and a late larger-output quota failure after an
+      earlier successful small sibling, current0 cleanup/retry, phase stop,
+      natural input aliases and active-run histories/views. No timing or fault
+      injection framework. Real tiny CLI tests cover1..4/expression constants,
+      exact response identities/counts, numeric failures, --check, replay,
+      failed batch/suffix, fresh begin and committed response-write failure.
+- [ ] FIRST finite FOUR CLI children only, chain/CDRA x P1/P4, SAME canonical
+      956827B PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8,
+      sample_batch(parent,source,1979,12,1), then
+      extract_many(frag,parent_0,12,13,15). Keep C53 Fitch/validation/drop/survivor
+      work and role proofs, renaming only frag_0..2:19 commands/50 response
+      lines, inventories8→8→3→0, drop DAG+parent+ALL3 fragment inputs before
+      assigned-survivor validation, then drop outputs. ONE atlas per child,
+      three native extraction/verify bodies and three assigned outputs; frozen
+      clade metadata and31-entry NONREFERENCE boundaries remain. Explicit
+      stream-bulk+journal, tile16/active1M/work1B/journal1M; main512/parser16/
+      controller32/score32/output128MiB, aggregate2GiB, local4096N/2048L,
+      300s/256GiB. Batch extraction admits640+32+384=1056MiB; later retained
+      1408/Fitch1440/pre-drop-validation1536/survivor-validation1024MiB LIMITs
+      are unchanged. Freeze exact source/schema/budgets with host author;
+      separate ONE atlas and per-output timings, preserve source/build/input
+      identities and original raw BEFORE checking outside the repo, no retries,
+      redraw/preparation/history/20B/PB/state/script exports. Large proof remains
+      copied work/kind/ownership/survival, not full-byte/independent biology;
+      tiny controls own full science. Compare C53 only as informative unmatched
+      first observations, never a same-work speed gate or universal win.
+- [ ] Root admits full relevant Release plus focused Debug/ASan/UBSan/TSan
+      and actual CLI/legacy extraction/fragment-Fitch controls. Observe only
+      informative changed extraction/workspace and command TU compile cost/
+      fanout with exact restoration/relink; no unchanged clean/kernel/proof
+      campaign replay. Retain failures, independent nonauthor source/test/raw/
+      summary/docs reviews, updated limits/usage and clean-drained scoped
+      closure. Count ordinal2 ONCE only after real completion, then choose
+      ordinal3 from actual findings under this SAME5-campaign goal; no newly
+      implied feature roadmap or production/full-C/performance gate.
+
 ## Completed Campaign53 — fragment-local fixed-boundary Fitch
 
 New run1/5 complete at source `8223562`. Independent source/test/profile/cost/restoration audits
