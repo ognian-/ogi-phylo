@@ -239,6 +239,14 @@ struct resident_subdag_merge_report {
   resident_merge_report common{};
   subdag_context_report subdag{};
 };
+struct resident_subdag_request {
+  object_handle donor{};
+  uint64_t source_edge{};
+};
+struct resident_subdag_final_report {
+  resident_merge_report common{};
+  subdag_context_final_report subdags{};
+};
 struct resident_clade_merge_report {
   object_handle parent{}, fragment{};
   uint64_t source_node{}, source_parent{}, source_edge{}, preorder_begin{}, preorder_end{};
@@ -387,7 +395,8 @@ class workspace {
   bool merge_fragments_impl(const char*, object_handle, const object_handle*, size_t,
                             object_handle&, resident_merge_report&,
                             fragment_context_batch_report*, subdag_context_report*,
-                            uint64_t source_edge, error&) noexcept;
+                            uint64_t source_edge, const resident_subdag_request*,
+                            subdag_context_final_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -623,6 +632,15 @@ class workspace {
   bool merge_subdag(const char* destination, object_handle base, object_handle donor,
                     uint64_t source_edge, object_handle& result,
                     resident_subdag_merge_report&, error&) noexcept;
+  // Distinct bounded request-final mode: all selected local DAGs stage before
+  // any root attaches, with validation reused per immutable donor within this
+  // call only. All cheap inputs are copied/checked before one BASE/merger/output
+  // transaction. Common input rows map to requests, including repeated donors;
+  // add_ns is active stage+attach, added means fully attached root, not staged.
+  bool merge_subdags_final(const char* destination, object_handle base,
+                           const resident_subdag_request*, size_t count,
+                           object_handle& result, resident_subdag_final_report&,
+                           error&) noexcept;
   // Publish ONE owned merged_result: the complete parent PLUS its variant with
   // one clade replaced, not destructive grafting or exactly two encoded trees.
   // Parent is an eligible ordinary reference-UA sampled/Fitch tree; fragment

@@ -166,8 +166,7 @@ struct fragment_context_batch_report {
 // state survives return. Selection counters are actual visits; its scratch
 // bytes are the sum of live selector buffer capacities. Alternative work is
 // nested inside fragment.work.local_ns, not an additional disjoint phase.
-struct subdag_context_report {
-  fragment_context_batch_report fragment{};
+struct subdag_selection_report {
   uint64_t source_edge{}, source_parent{}, source_root{}, source_nodes{}, source_edges{};
   uint64_t selected_nodes{}, selected_edges{}, selected_leaves{}, boundary_entries{};
   bool source_validated{}, selection_complete{};
@@ -175,6 +174,26 @@ struct subdag_context_report {
   uint64_t selection_node_visits{}, selection_edge_visits{}, selection_incoming_scans{};
   uint64_t alternative_ns{}, alternative_scanned_edges{}, alternative_checks{};
   merge_add_projection_work alternative_projection{};
+};
+struct subdag_context_report : subdag_selection_report {
+  fragment_context_batch_report fragment{};
+};
+struct subdag_context_request {
+  const graph* donor{};
+  uint64_t source_edge{};
+};
+struct subdag_final_selection_report : subdag_selection_report {
+  // First zero-based selection sharing this immutable donor, NOT common row+1.
+  uint64_t validation_input{};
+  bool validation_attempted{}, validation_reused{};
+  uint64_t donor_validation_ns{};
+};
+struct subdag_context_final_report {
+  fragment_context_batch_report fragment{};
+  // Distinct donors is set after ALL cheap checks; other totals are actual work.
+  uint64_t unique_donors{}, donor_validation_attempts{}, donors_validated{};
+  uint64_t donor_validation_reuses{}, donor_validation_ns{};
+  subdag_final_selection_report inputs[3]{};
 };
 
 struct merge_impl;
@@ -262,6 +281,17 @@ class merge_dag {
   // Any failure poisons a usable owner, including an invalid selected edge.
   bool add_subdag_contexts(const graph& donor, uint64_t source_edge,
                            subdag_context_report&, error&) noexcept;
+  // ALL cheap request checks precede local work; stage every selected DAG before
+  // attaching any root against one final canonical prefix. Full donor validation
+  // is reused only for identical immutable pointers WITHIN this synchronous call,
+  // never inferred from BASE ingestion/prior calls. Every row contributes local
+  // science/history once, including repeated selectors. First donor row owns
+  // validation time; later reuse rows have zero actual donor-validation time.
+  // Source-sized scratch retires per stage; only owned root/weight IDs remain.
+  // Invalid spans report count0 without indexing. ANY failure poisons; reports
+  // retain staged/attached/actual-prefix distinctions, not publication success.
+  bool add_subdags_final_contexts(const subdag_context_request*, size_t count,
+                                  subdag_context_final_report&, error&) noexcept;
   // Canonical structural ordering is independent of input IDs and add order.
   // Equal-weight ties retain the first stored float, including its zero sign,
   // matching larch2. Repeated snapshots of a fixed owner are deterministic.

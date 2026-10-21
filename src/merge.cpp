@@ -1303,10 +1303,10 @@ struct subdag_selection {
 };
 
 bool select_subdag(const graph& g, uint64_t edge, subdag_selection& selected,
-                    subdag_context_report& report, error& err) noexcept {
+                    subdag_selection_report& report, error& err) noexcept {
   add_timer selection{report.selection_ns};
   struct scratch_observation {
-    const subdag_selection& selected; subdag_context_report& report;
+    const subdag_selection& selected; subdag_selection_report& report;
     ~scratch_observation() { report.selection_scratch_bytes = selected.scratch_bytes(); }
   } observation{selected, report};
   selected.edge = edge; selected.parent = g.edges[edge].parent; selected.root = g.edges[edge].child;
@@ -1379,7 +1379,7 @@ struct fragment_work_view {
 bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
                     merge_metrics& metrics, fragment_work_view work, error& err,
                     const subdag_selection* selected = nullptr,
-                    subdag_context_report* subdag = nullptr) noexcept {
+                    subdag_selection_report* subdag = nullptr) noexcept {
   add_timer setup{work.setup_ns};
   if (!metrics.graphs_added || m.universe == none)
     return fail(err, errc::invalid_graph, 0, "fragment contexts require a seeded complete merge owner");
@@ -1570,6 +1570,56 @@ bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
   return true;
 }
 
+bool check_subdag_request(merge_impl& m, const graph& donor, uint64_t source_edge,
+                          subdag_selection_report& report, error& err) noexcept {
+  report.source_edge = source_edge;
+  report.source_nodes = donor.nodes.size(); report.source_edges = donor.edges.size();
+  if (!donor.finalized || !donor.memory || donor.root >= donor.nodes.size() ||
+      donor.nodes.size() > __SIZE_MAX__ || donor.edges.size() > __SIZE_MAX__)
+    return fail(err, errc::invalid_graph, 0, "subdag contexts require a finalized ordinary donor");
+  if (donor.nodes[donor.root].genome.id || donor.nodes[donor.root].genome.count)
+    return fail(err, errc::unsupported, donor.root, "subdag donor requires an ordinary reference UA");
+  if (donor.nodes.size() > m.options.max_nodes || donor.edges.size() > m.options.max_edges)
+    return fail(err, errc::resource_limit, 0, "subdag donor exceeds global graph bounds");
+  if (source_edge >= donor.edges.size())
+    return fail(err, errc::invalid_graph, source_edge, "subdag source edge is outside the donor");
+  const auto& edge = donor.edges[source_edge];
+  if (edge.parent >= donor.nodes.size() || edge.child >= donor.nodes.size() ||
+      edge.parent == donor.root || edge.child == donor.root)
+    return fail(err, errc::unsupported, source_edge, "subdag source edge requires a real non-UA parent and child");
+  report.source_parent = edge.parent; report.source_root = edge.child;
+  return true;
+}
+
+bool validate_subdag_donor(merge_impl& m, const graph& donor, error& err) noexcept {
+  // ALL incoming paths, including NONFIRST paths outside any selected mask,
+  // must validate before cached parent genomes can supply fixed boundaries.
+  if (!validate_semantics(donor, m.options, err)) return false;
+  if (donor.reference_sequence.size != m.reference.size())
+    return fail(err, errc::invalid_graph, 0, "subdag reference sequences differ");
+  for (size_t i = 0; i < m.reference.size(); ++i)
+    if (donor.strings[donor.reference_sequence.offset + i] != m.reference[i])
+      return fail(err, errc::invalid_graph, i, "subdag reference sequences differ");
+  for (uint64_t i = 0; i < donor.edges.size(); ++i)
+    if (!finite_weight(donor.edges[i].weight))
+      return fail(err, errc::invalid_graph, i, "subdag contexts require finite donor edge weights");
+  return true;
+}
+
+bool stage_selected_subdag(merge_impl& m, const graph& donor, uint64_t edge,
+                           subdag_selection_report& report, staged_fragment& staged,
+                           merge_metrics& metrics, fragment_work_view work, error& err) noexcept {
+  report.boundary_entries = donor.nodes[report.source_parent].genome.count;
+  subdag_selection selected{m.memory};
+  {
+    add_timer setup{work.setup_ns};
+    if (!select_subdag(donor, edge, selected, report, err)) return false;
+  }
+  // All selector/local buffers retire before this helper returns. Only staged's
+  // owned canonical root/source ID/weight survive to final reconciliation.
+  return stage_fragment(m, donor, staged, metrics, work, err, &selected, &report);
+}
+
 bool attach_fragment(merge_impl& m, const staged_fragment& staged, uint64_t frozen_nodes,
                      merge_metrics& metrics, fragment_work_view work, error& err) noexcept {
   {
@@ -1710,20 +1760,7 @@ bool merge_dag::add_subdag_contexts(const graph& donor, uint64_t source_edge,
     add_timer setup{batch.work.setup_ns};
     if (!metrics.graphs_added || m.universe == none)
       return fail(err, errc::invalid_graph, 0, "subdag contexts require a seeded complete merge owner");
-    if (!donor.finalized || !donor.memory || donor.root >= donor.nodes.size() ||
-        donor.nodes.size() > __SIZE_MAX__ || donor.edges.size() > __SIZE_MAX__)
-      return fail(err, errc::invalid_graph, 0, "subdag contexts require a finalized ordinary donor");
-    if (donor.nodes[donor.root].genome.id || donor.nodes[donor.root].genome.count)
-      return fail(err, errc::unsupported, donor.root, "subdag donor requires an ordinary reference UA");
-    if (donor.nodes.size() > m.options.max_nodes || donor.edges.size() > m.options.max_edges)
-      return fail(err, errc::resource_limit, 0, "subdag donor exceeds global graph bounds");
-    if (source_edge >= donor.edges.size())
-      return fail(err, errc::invalid_graph, source_edge, "subdag source edge is outside the donor");
-    const auto& edge = donor.edges[source_edge];
-    if (edge.parent >= donor.nodes.size() || edge.child >= donor.nodes.size() ||
-        edge.parent == donor.root || edge.child == donor.root)
-      return fail(err, errc::unsupported, source_edge, "subdag source edge requires a real non-UA parent and child");
-    report.source_parent = edge.parent; report.source_root = edge.child;
+    if (!check_subdag_request(m, donor, source_edge, report, err)) return false;
   }
   const auto leaf_sets_before = m.leaf_sets.size();
   fragment_work_view work{batch.work};
@@ -1734,26 +1771,10 @@ bool merge_dag::add_subdag_contexts(const graph& donor, uint64_t source_edge,
   row.staged = [&]() noexcept {
     {
       add_timer validation{batch.work.validation_ns};
-      // In particular this checks NONFIRST incoming paths outside the selected
-      // descendant mask, before a cached parent genome is used as a boundary.
-      if (!validate_semantics(donor, m.options, err)) return false;
-      if (donor.reference_sequence.size != m.reference.size())
-        return fail(err, errc::invalid_graph, 0, "subdag reference sequences differ");
-      for (size_t i = 0; i < m.reference.size(); ++i)
-        if (donor.strings[donor.reference_sequence.offset + i] != m.reference[i])
-          return fail(err, errc::invalid_graph, i, "subdag reference sequences differ");
-      for (uint64_t i = 0; i < donor.edges.size(); ++i)
-        if (!finite_weight(donor.edges[i].weight))
-          return fail(err, errc::invalid_graph, i, "subdag contexts require finite donor edge weights");
+      if (!validate_subdag_donor(m, donor, err)) return false;
       report.source_validated = true;
     }
-    report.boundary_entries = donor.nodes[report.source_parent].genome.count;
-    subdag_selection selected{m.memory};
-    {
-      add_timer setup{batch.work.setup_ns};
-      if (!select_subdag(donor, source_edge, selected, report, err)) return false;
-    }
-    return stage_fragment(m, donor, staged, metrics, work, err, &selected, &report);
+    return stage_selected_subdag(m, donor, source_edge, report, staged, metrics, work, err);
   }();
   row.stage_ns = clock_ns() - started;
   if (!row.staged) {
@@ -1770,6 +1791,95 @@ bool merge_dag::add_subdag_contexts(const graph& donor, uint64_t source_edge,
     return false;
   }
   batch.attached = 1;
+  if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
+  m.okay = true; batch.complete = true;
+  return true;
+}
+
+bool merge_dag::add_subdags_final_contexts(const subdag_context_request* requested, size_t count,
+                                          subdag_context_final_report& report, error& err) noexcept {
+  const bool valid_span = requested && count && count <= 3;
+  subdag_context_request requests[3]{};
+  if (valid_span) for (size_t i = 0; i < count; ++i) requests[i] = requested[i];
+  report = {};
+  auto& batch = report.fragment; batch.attempted = true;
+  if (valid_span) batch.count = count;
+  final_fragment_account account{batch, err};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false;
+  {
+    add_timer setup{batch.work.setup_ns};
+    if (!valid_span)
+      return fail(err, errc::resource_limit, 0, "final subdag contexts require 1..3 requests");
+    if (!metrics.graphs_added || m.universe == none)
+      return fail(err, errc::invalid_graph, 0, "subdag contexts require a seeded complete merge owner");
+    for (size_t i = 0; i < count; ++i) {
+      if (!requests[i].donor)
+        fail(err, errc::invalid_graph, i, "final subdag contexts require nonnull donor pointers");
+      else if (check_subdag_request(m, *requests[i].donor, requests[i].source_edge, report.inputs[i], err))
+        continue;
+      batch.inputs[i].problem = err.code; batch.inputs[i].problem_offset = err.offset;
+      return false;
+    }
+    // No science or validation has occurred. Complete cheap preflight first,
+    // then describe ALL pointer groups, including later not-yet-entered rows.
+    for (size_t i = 0; i < count; ++i) {
+      auto& selection = report.inputs[i]; selection.validation_input = i;
+      for (size_t j = 0; j < i; ++j)
+        if (requests[j].donor == requests[i].donor) {
+          selection.validation_input = j; break;
+        }
+      if (selection.validation_input == i) ++report.unique_donors;
+    }
+  }
+  const auto leaf_sets_before = m.leaf_sets.size();
+  fragment_work_view work{batch.work};
+  staged_fragment staged[3]{};
+  for (size_t i = 0; i < count; ++i) {
+    auto& row = batch.inputs[i]; auto& selection = report.inputs[i];
+    row.stage_attempted = true; ++batch.stage_attempted;
+    const auto started = clock_ns();
+    row.staged = [&]() noexcept {
+      if (selection.validation_input == i) {
+        selection.validation_attempted = true; ++report.donor_validation_attempts;
+        bool validated{};
+        {
+          add_timer validation{work.validation_ns};
+          const auto validation_started = clock_ns();
+          validated = validate_subdag_donor(m, *requests[i].donor, err);
+          selection.donor_validation_ns = clock_ns() - validation_started;
+          accumulate(report.donor_validation_ns, selection.donor_validation_ns);
+        }
+        if (!validated) return false;
+        selection.source_validated = true; ++report.donors_validated;
+      } else {
+        // The earlier first occurrence completed validation before its stage;
+        // a failure there would already have returned. No BASE/prior-call cache.
+        selection.validation_reused = true; ++report.donor_validation_reuses;
+        selection.source_validated = true;
+      }
+      return stage_selected_subdag(m, *requests[i].donor, requests[i].source_edge,
+                                    selection, staged[i], metrics, work, err);
+    }();
+    row.stage_ns = clock_ns() - started;
+    if (!row.staged) {
+      row.problem = err.code; row.problem_offset = err.offset;
+      return false;
+    }
+    ++batch.staged;
+  }
+  batch.final_prefix_nodes = m.nodes.size();
+  for (size_t i = 0; i < count; ++i) {
+    auto& row = batch.inputs[i]; row.attach_attempted = true; ++batch.attach_attempted;
+    const auto started = clock_ns();
+    row.attached = attach_fragment(m, staged[i], batch.final_prefix_nodes, metrics, work, err);
+    row.attach_ns = clock_ns() - started;
+    if (!row.attached) {
+      row.problem = err.code; row.problem_offset = err.offset;
+      return false;
+    }
+    ++batch.attached;
+  }
   if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
   m.okay = true; batch.complete = true;
   return true;
