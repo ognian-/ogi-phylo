@@ -45,7 +45,9 @@ def fixed_recipe():
         workspace_effects=22,stdout_lines=48,validation_jobs=4,inventory_graph_counts=[3,2,3,1,4,3,0],joined_handle="1:2",minimum_handles=["0:2","2:2","3:1"],
         main_bytes=512*MIB,parser_bytes=16*MIB,controller_bytes=32*MIB,merge_bytes=256*MIB,output_bytes=128*MIB,aggregate_bytes=2048*MIB,
         tile_sites=16,max_active_sites=1000000,max_node_site_work=1000000000,max_fitch_journal_entries=1000000,genome_access="stream-bulk",emission="journal",
-        parent_admission_bytes=672*MIB,fitch_admission_bytes=800*MIB,merge_admission_bytes=1024*MIB,minimum_admission_bytes=1056*MIB,validation_admission_bytes=[704*MIB,1024*MIB],
+        parent_admission_bytes=672*MIB,fitch_admission_bytes=800*MIB,merge_admission_bytes=1024*MIB,minimum_admission_bytes=1056*MIB,
+        validation_scratch_default_bytes=128*MIB,validation_scratch_option="workspace_options default; frozen argv intentionally omits --score-bytes",
+        validation_admission_bytes=[(512+128+32+128)*MIB,(512+3*128+32+3*128)*MIB],
         pb_exports=0,state_exports=0,script_exports=0,spr_calls=0,warmups=0,preparation_children=0,retries=0,history_walks=0,runs_20B=0,timeout_seconds=300,address_space_bytes=256<<30,
         proof_scope="Genuine ordinary BASE+whole-Fitch union must contain alternatives. Three independently owned stored-mutation-minimum projections survive ALL source drops; P1/P4 copied records/validator work agree. Tiny exhaustive DAG models own non-greedy/tie/objective science. Stored record sum is NOT globally reoptimized Fitch score or globally uniform optimal-tree sampling",
         cost_scope="One prepared read-only DP and one three-job joined batch per child; P4 requests4 but uses3 jobs. Detailed preparation nests source_prepare_ns; Fitch has only initialization_ns/batch_ns, NOT an invented complete total. Source/controller CURRENT and private LIMITs differ from workspace quotas/validation PEAK. Runtime-owned residual is inferred from reported admission, NOT an independent runtime-byte oracle; native tests use public requirements. Whole CLI/RSS and payload/private owner/peaks remain distinct; no timing/biology/allocator-ranking gate")
@@ -76,6 +78,30 @@ def audit_parent(summary,job,config,binding):
     if not 128*MIB<required(summary,"native_aggregate_reserved_bytes")<=672*MIB or not 0<required(job,"workspace_bytes")<=required(job,"output_peak_bytes") or not 0<required(job,"payload_copied_bytes")<=required(job,"output_tracked_copy_bytes"):raise ValueError("parent native admission/charged work differs")
     if sum(required(summary,key) for key in ("source_prepare_ns","batch_prepare_ns","batch_ns"))>required(summary,"total_ns") or sum(required(job,key) for key in ("plan_ns","emit_ns","genome_ns","finalize_ns"))>required(job,"sampling_ns") or required(job,"sampling_ns")+required(job,"validation_ns")>required(summary,"batch_ns") or required(job,"semantics_ns")+required(job,"embedding_ns")>required(job,"validation_ns"):raise ValueError("parent sample nested timings differ")
     return {key:job[key] for key in sampling.SCIENCE_FIELDS}
+
+
+def validation(take,config,names,graphs,expected,held_mib):
+    # This frozen argv omits --score-bytes. workspace_options defaults to128MiB
+    # per validation scratch owner; the historical shared helper's32MiB belongs
+    # to other explicit-flag recipes. Preserve this argv and check EXACT defaults.
+    summary=take("validated");schema(summary,validator.VALIDATION_SUMMARY_FIELDS);count=len(names)
+    reservation=(held_mib+32+count*128)*MIB
+    for key,value in dict(count=count,workers_requested=config["workers"],workers_used=min(count,config["workers"]),submitted=count,succeeded=count,failed=0,cancelled=0,reserved_bytes=reservation,controller_limit_bytes=32*MIB,controller_current_bytes=0).items():required(summary,key,value)
+    budget(summary,"controller",32*MIB,True)
+    if not 1<=required(summary,"peak_active_job_lifetimes")<=min(count,config["workers"]) or not 0<required(summary,"control_bytes")<=required(summary,"controller_peak_bytes") or required(summary,"prepare_ns")+required(summary,"batch_ns")>required(summary,"total_ns"):raise ValueError("validator worker/controller/nested phases differ")
+    observed={g["handle"]:g for g in graphs};jobs=[]
+    for i,name in enumerate(names):
+        graph=expected[name];slot,generation=handle(graph["handle"]);job=take("validation_job",name);schema(job,validator.VALIDATION_JOB_FIELDS)
+        for key,value in dict(input=i,source_slot=slot,source_generation=generation,status=2,problem=0,problem_offset=0,scratch_limit_bytes=128*MIB,scratch_current_bytes=0,nodes_checked=int(graph["nodes"]),edges_checked=int(graph["edges"])).items():required(job,key,value)
+        if graph["kind"]!="merged_result":
+            required(job,"tree_fast_path",1)
+            for key in VALIDATION_FIELDS[3:11]:required(job,key,0)
+        elif required(job,"tree_fast_path") not in (0,1):raise ValueError("native tree-fast-path observation is not boolean")
+        budget(job,"scratch",128*MIB,True,"tagged_peak_bytes")
+        if required(job,"validation_ns")>required(summary,"batch_ns"):raise ValueError("one validator exceeds joined batch")
+        jobs.append(job)
+    required(summary,"native_aggregate_reserved_bytes",sum(int(observed[expected[name]["handle"]]["private_owned_bytes"]) for name in names)+count*128*MIB+required(summary,"control_bytes"))
+    return summary,jobs
 
 
 def audit_stdout(packet,config,binding):
@@ -148,7 +174,7 @@ def audit_stdout(packet,config,binding):
     if required(merged,"add_attempt_ns")>sum(required(row,"add_ns") for row in inputs) or sum(required(row,"add_ns") for row in inputs)+sum(required(merged,key) for key in ("initialize_ns","snapshot_ns","validation_ns"))>required(merged,"total_ns"):raise ValueError("ordinary union nested native times differ")
     expected["joined"]=dict(handle="1:2",kind="merged_result",nodes=dn,edges=de,mutations=dm,private_owned_bytes=merged["output_current_bytes"],private_reserved_bytes=merged["output_limit_bytes"]);live.append("joined");inventory()
     drop("source");drop("assigned_0")
-    validations=[validator.validation(take,config,("joined",),graphs[-1],expected,704)];required(validations[0][1][0],"tree_fast_path",0);inventory(True)
+    validations=[validation(take,config,("joined",),graphs[-1],expected,640)];required(validations[0][1][0],"tree_fast_path",0);inventory(True)
     minimum=take("sample_min_many","best");schema(minimum,MINIMUM_FIELDS,("source",))
     if minimum["source"]!="1:2":raise ValueError("minimum source checked ABA differs")
     for key,value in dict(seed=1979,start=12,count=3,published=3,reserved_bytes=1056*MIB,source_prepared=1,cancelled=0,workers_requested=config["workers"],workers_used=min(3,config["workers"]),submitted=3,succeeded=3,failed=0,cancelled_jobs=0,
@@ -177,7 +203,7 @@ def audit_stdout(packet,config,binding):
     # validation PEAK may exceed the runtime CURRENT; never substitute it here.
     residual=required(minimum,"native_aggregate_reserved_bytes")-source_current-controller_current-3*128*MIB
     if not 0<residual<=required(minimum,"controller_peak_bytes")-controller_current or required(minimum,"native_aggregate_reserved_bytes")>1056*MIB:raise ValueError("inferred runtime admission outside actual controller envelope")
-    inventory();drop("joined");validations.append(validator.validation(take,config,("best_0","best_1","best_2"),graphs[-1],expected,1024));inventory(True)
+    inventory();drop("joined");validations.append(validation(take,config,("best_0","best_1","best_2"),graphs[-1],expected,896));inventory(True)
     for name in ("best_0","best_1","best_2"):drop(name)
     inventory(True)
     if at!=len(rows) or len(rows)!=48 or [int(row["graphs"]) for row in inventories]!=[3,2,3,1,4,3,0]:raise ValueError("frozen commands/responses/lifecycle differs")

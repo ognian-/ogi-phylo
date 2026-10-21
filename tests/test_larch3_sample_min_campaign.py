@@ -36,10 +36,10 @@ def packet(config=None):
         if name=="source":main=20
         emit("dropped",name,handle=defs[name]["handle"],retained_graphs=len(live),loads=1,workspace_owned_bytes=current(),reserved_bytes=reserved())
     def validate(names):
-        count=len(names);summary=first("validated");summary.update(count=count,workers_requested=workers,workers_used=min(count,workers),submitted=count,succeeded=count,peak_active_job_lifetimes=min(count,workers),reserved_bytes=reserved()+(32+32*count)*campaign.MIB,native_aggregate_reserved_bytes=sum(defs[name]["private_owned_bytes"] for name in names)+count*32*campaign.MIB+int(summary["control_bytes"]))
+        count=len(names);summary=first("validated");summary.update(count=count,workers_requested=workers,workers_used=min(count,workers),submitted=count,succeeded=count,peak_active_job_lifetimes=min(count,workers),reserved_bytes=reserved()+(32+128*count)*campaign.MIB,native_aggregate_reserved_bytes=sum(defs[name]["private_owned_bytes"] for name in names)+count*128*campaign.MIB+int(summary["control_bytes"]))
         emit("validated",**summary)
         for i,name in enumerate(names):
-            job=first("validation_job");g=defs[name];slot,generation=campaign.handle(g["handle"]);job.update(input=i,source_slot=slot,source_generation=generation,nodes_checked=g["nodes"],edges_checked=g["edges"],tree_fast_path=int(name!="joined"));emit("validation_job",name,**job)
+            job=first("validation_job");g=defs[name];slot,generation=campaign.handle(g["handle"]);job.update(input=i,source_slot=slot,source_generation=generation,nodes_checked=g["nodes"],edges_checked=g["edges"],scratch_limit_bytes=128*campaign.MIB,tree_fast_path=int(name!="joined"));emit("validation_job",name,**job)
     emit("loaded","source",handle="0:1",loads=1)
     parent_batch,parent=sample_rows(config,"0:1","1:1",672);parent_batch.update(workers_used=1)
     emit("sample_batch","parent",**parent_batch);emit("sample_job","parent_0",**parent)
@@ -65,11 +65,12 @@ def packet(config=None):
     old.update(command=campaign.cli_command(Path("larch3"),config),stdin=source,stdin_sha256=hashlib.sha256(source.encode()).hexdigest(),stdout="\n".join(result)+"\n");return old
 
 
-def corrupt(config,tag,key,value,name=None):
-    raw=packet(config);lines=raw["stdout"].splitlines()
+def corrupt(config,tag,key,value,name=None,occurrence=0):
+    raw=packet(config);lines=raw["stdout"].splitlines();seen=0
     for i,text in enumerate(lines):
         t,n,d=campaign.parse_response(text)
         if t==tag and (name is None or n==name):
+            if seen<occurrence:seen+=1;continue
             if value is None:del d[key]
             else:d[key]=value
             lines[i]=line(t,n,**d);break
@@ -113,6 +114,23 @@ class MinimumSamplingCheckerTests(unittest.TestCase):
         raw=packet(config);rows=[campaign.parse_response(l) for l in raw["stdout"].splitlines()];original=next(d for t,_,d in rows if t=="sample_min_many")
         changed=corrupt(config,"sample_min_many","native_aggregate_reserved_bytes",str(int(original["native_aggregate_reserved_bytes"])+1))
         proof=campaign.audit_stdout(changed,config,BINDING);self.assertEqual(proof["inferred_runtime_owned_bytes"],300001)
+
+    def test_exact_default128_validation_scratch_and_source_scoped_admissions(self):
+        config=dict(storage="chain",workers=4);recipe=campaign.fixed_recipe()
+        self.assertEqual(recipe["validation_scratch_default_bytes"],128*campaign.MIB)
+        self.assertEqual(recipe["validation_admission_bytes"],[(640+32+128)*campaign.MIB,(896+32+3*128)*campaign.MIB])
+        for configuration in campaign.CONFIGURATIONS:self.assertNotIn("--score-bytes",campaign.cli_command(Path("larch3"),configuration))
+        proof=campaign.audit_stdout(packet(config),config,BINDING)
+        for index,(summary,jobs) in enumerate(proof["validations"]):
+            count=len(jobs);self.assertEqual(int(summary["reserved_bytes"]),recipe["validation_admission_bytes"][index])
+            self.assertTrue(all(int(job["scratch_limit_bytes"])==128*campaign.MIB for job in jobs))
+            for key in ("reserved_bytes","native_aggregate_reserved_bytes"):
+                for wrong in (int(summary[key])-1,int(summary[key])+1):
+                    with self.subTest(batch=index,key=key,wrong=wrong),self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,"validated",key,str(wrong),occurrence=index),config,BINDING)
+        for name in ("joined","best_0","best_1","best_2"):
+            for wrong in (32*campaign.MIB,128*campaign.MIB-1,128*campaign.MIB+1):
+                with self.subTest(name=name,wrong=wrong),self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,"validation_job","scratch_limit_bytes",str(wrong),name),config,BINDING)
+            with self.subTest(name=name,current=1),self.assertRaises(ValueError):campaign.audit_stdout(corrupt(config,"validation_job","scratch_current_bytes","1",name),config,BINDING)
 
     def test_DP_minimum_scope_genuine_union_and_private_selected_record_sums(self):
         config=dict(storage="chain",workers=1)
