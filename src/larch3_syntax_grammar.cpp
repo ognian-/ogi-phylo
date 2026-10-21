@@ -29,6 +29,7 @@ constexpr syntax_description declaration{alternatives, 3, true};
 constexpr atom fragment_keyword{atom_kind::literal, {"merge_fragment", 14}};
 constexpr atom fragments_keyword{atom_kind::literal, {"merge_fragments", 15}};
 constexpr atom final_keyword{atom_kind::literal, {"merge_fragments_final", 21}};
+constexpr atom subdag_keyword{atom_kind::literal, {"merge_subdag", 12}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -36,6 +37,7 @@ constexpr atom base_name{atom_kind::token_kind, {}, ckit::token_kind::identifier
 constexpr atom fragment_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 2};
 constexpr atom second_fragment_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 3};
 constexpr atom third_fragment_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 4};
+constexpr atom edge_literal{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 3};
 constexpr atom fragment_production[]{fragment_keyword, opening, name, comma,
                                     base_name, comma, fragment_name, closing};
 constexpr atom fragments_one_production[]{fragments_keyword, opening, name,
@@ -52,6 +54,8 @@ constexpr atom final_two_production[]{final_keyword, opening, name,
 constexpr atom final_three_production[]{final_keyword, opening, name,
   comma, base_name, comma, fragment_name, comma, second_fragment_name,
   comma, third_fragment_name, closing};
+constexpr atom subdag_production[]{subdag_keyword, opening, name, comma,
+  base_name, comma, fragment_name, comma, edge_literal, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -72,12 +76,17 @@ constexpr production final_alternatives[]{
   {uint32_t(merge_fragments_final_kind), uint64_t{1} << (merge_fragments_final_kind - 1),
    final_three_production, 12}
 };
+constexpr production subdag_alternatives[]{
+  {uint32_t(merge_subdag_kind), uint64_t{1} << (merge_subdag_kind - 1),
+   subdag_production, 10}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
   char const* signature;
+  uint8_t name_captures{5}, edge_capture{no_capture};
 };
-// Each operation's whole description is independently bounded (8/30/30 atoms).
+// Each operation's whole description is independently bounded (8/30/30/10 atoms).
 // Keyword matching routes only to grammar data; it never parses arguments or
 // chooses an arity. Do not grow the shared atom cap for unrelated operations.
 constexpr resident_operation resident_operations[]{
@@ -86,14 +95,17 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merge_fragments_kind), {fragments_alternatives, 3, true},
    "expected merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]])"},
   {uint32_t(merge_fragments_final_kind), {final_alternatives, 3, true},
-   "expected merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]])"}
+   "expected merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]])"},
+  {uint32_t(merge_subdag_kind), {subdag_alternatives, 1, true},
+   "expected merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE); SOURCE_EDGE must be one decimal uint64 literal", 3, 3}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
   {uint32_t(merge_fragments_kind), 0, fragments_one_production, 1},
-  {uint32_t(merge_fragments_final_kind), 0, final_one_production, 1}
+  {uint32_t(merge_fragments_final_kind), 0, final_one_production, 1},
+  {uint32_t(merge_subdag_kind), 0, subdag_production, 1}
 };
-constexpr syntax_description resident_prefix{fragment_prefix, 3, false};
+constexpr syntax_description resident_prefix{fragment_prefix, 4, false};
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
 // Stable syntax IDs are deliberately independent of native arithmetic IDs.
@@ -183,7 +195,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     prepared.kind = selected.id;
     prepared.candidates = selected.candidates;
     bool gap{};
-    for (size_t i = 0; i < 5; ++i) {
+    for (size_t i = 0; i < operation->name_captures; ++i) {
       auto const& captured = selected.captures[i];
       if (!captured.present) { gap = true; continue; }
       if (gap || captured.begin >= captured.end) return status::invalid;
@@ -192,6 +204,11 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
       ++prepared.name_count;
     }
     if (prepared.name_count < 3) return status::invalid;
+    if (operation->edge_capture != no_capture) {
+      auto const& edge = selected.captures[operation->edge_capture];
+      if (!edge.present || edge.end != edge.begin + 1) return status::invalid;
+      prepared.source_edge = {input.raw(edge.begin), input.raw(edge.end - 1) + 1, true};
+    }
     output = prepared;
     return status::matched;
   }

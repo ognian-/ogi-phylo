@@ -18,11 +18,12 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
 static_assert(uint64_t(command_kind::merge_fragments_final) == grammar_detail::merge_fragments_final_kind);
+static_assert(uint64_t(command_kind::merge_subdag) == grammar_detail::merge_subdag_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -44,9 +45,10 @@ constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
-bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final; }
+bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag; }
 size_t first_number_word(command_kind kind) noexcept {
-  return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into ? 11 : kind == command_kind::merge_clade ? 7 : numeric_word;
+  return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into ? 11
+    : kind == command_kind::merge_clade || kind == command_kind::merge_subdag ? 7 : numeric_word;
 }
 struct command_shape { const char* signature; uint8_t arguments, names, numbers; bool path; };
 command_shape shape(command_kind kind) noexcept {
@@ -73,6 +75,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merge_clade: return {"expected merge_clade(DEST, PARENT, NODE, FRAGMENT)", 4, 3, 1, false};
     case command_kind::merge_clades: return {"expected merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]])", 4, 3, 1, false};
     case command_kind::merge_clades_into: return {"expected merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1])", 5, 4, 1, false};
+    case command_kind::merge_subdag: return {"expected merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE)", 4, 3, 1, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
     default: return {"help and quit take no arguments", 0, 0, 0, false};
   }
@@ -424,6 +427,13 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       syntax.words[2 + 2 * i] = token.source.end - origin;
     }
     syntax.words[list_name_count_word] = described.name_count;
+    if (described.source_edge.present) {
+      if (described.source_edge.begin > __UINT32_MAX__ || described.source_edge.end > __UINT32_MAX__) {
+        delta.fail("SOURCE_EDGE token range exceeds uint32", context.subject().source); return;
+      }
+      syntax.words[grammar_detail::source_edge_word] = uint64_t(described.source_edge.begin)
+        | (uint64_t(described.source_edge.end) << 32);
+    }
     delta.narrow(described.candidates);
     if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
@@ -667,7 +677,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 2 || names < 3 || names > 5)
+  if (!opaque || !inputs || count != 2 || action > 3 || names < 3 || names > 5)
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -682,6 +692,17 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     memcpy(name, source.data + size_t(begin), size_t(end - begin));
     if (!valid_name(name)) return fail_names("invalid object identifier",
       {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
+  }
+  if (action == 3) {
+    const auto packed = value.words[grammar_detail::source_edge_word];
+    const auto begin = size_t(uint32_t(packed)), end = size_t(uint32_t(packed >> 32));
+    if (begin >= context.token_count() || end != begin + 1)
+      return fail_names("invalid SOURCE_EDGE literal token range", context.subject().source);
+    const auto token = context.token_at(begin);
+    uint64_t edge{};
+    if (token.kind != ckit::token_kind::integer || !unsigned_decimal(context.text(token), edge))
+      return fail_names("SOURCE_EDGE must be one decimal uint64 literal", token.source);
+    value.words[grammar_detail::source_edge_word] = edge;
   }
   return native_result::ready;
 }
@@ -698,7 +719,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 3
+    inputs, 2, {}, prepare_resident_command, &native, 4
   };
   const auto status = ckit::grammar::apply(grammar_detail::resident_command_semantics(), bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -713,7 +734,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
-  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final) { resolve_resident_command(context, delta); return; }
+  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag) { resolve_resident_command(context, delta); return; }
   uint64_t environment{};
   if (!preceding_environment(context, delta, environment)) return;
   value.words[environment_word] = environment;
@@ -799,8 +820,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and request-final merging kinds22..28 use bits21..27.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27);
+  // and request-final/sub-DAG merging kinds22..29 use bits21..28.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -817,6 +838,56 @@ bool response_numbers(FILE* output, const response_number* fields, size_t count,
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].key, (unsigned long long)fields[i].value) < 0) return false;
   return !newline || fputc('\n', output) != EOF;
+}
+int merge_response_summary(FILE* output, char const* label, char const* name,
+    object_handle handle, resident_merge_report const& report, bool continued) noexcept {
+  const auto& merge = report.merge; const auto& merger = report.merger; const auto& budget = report.output;
+  return fprintf(output,
+    "%s %s handle=%u:%llu count=%llu added=%llu published=%llu output_nodes=%llu output_edges=%llu output_mutations=%llu output_alleles=%llu reserved_bytes=%llu workers_requested=%u workers_used=%u snapshot_attempted=%u snapshot_complete=%u validated=%u cancelled=%u graphs_added=%llu source_nodes=%llu source_edges=%llu duplicate_nodes=%llu duplicate_edges=%llu add_calls=%llu add_successes=%llu add_failures=%llu projection_edges=%llu projection_mutations=%llu projection_alleles=%llu projection_shared_updates=%llu alternative_scanned_edges=%llu alternative_checks=%llu snapshot_clade_assignments=%llu validated_nodes=%llu validated_edges=%llu initialize_ns=%llu add_attempt_ns=%llu snapshot_ns=%llu validation_ns=%llu total_ns=%llu merger_limit_bytes=%llu merger_current_bytes=%llu merger_peak_bytes=%llu merger_scratch_peak_bytes=%llu merger_allocations=%llu merger_tracked_copy_bytes=%llu output_limit_bytes=%llu output_current_bytes=%llu output_peak_bytes=%llu output_scratch_peak_bytes=%llu output_allocations=%llu output_tracked_copy_bytes=%llu%s",
+    label, name, handle.slot, (unsigned long long)handle.generation, (unsigned long long)report.count,
+    (unsigned long long)report.added, (unsigned long long)report.published,
+    (unsigned long long)report.output_nodes, (unsigned long long)report.output_edges,
+    (unsigned long long)report.output_mutations, (unsigned long long)report.output_alleles, (unsigned long long)report.reserved_bytes,
+    report.workers_requested, report.workers_used, unsigned(report.snapshot_attempted), unsigned(report.snapshot_complete),
+    unsigned(report.validated), unsigned(report.cancelled), (unsigned long long)merge.graphs_added,
+    (unsigned long long)merge.source_nodes, (unsigned long long)merge.source_edges,
+    (unsigned long long)merge.duplicate_nodes, (unsigned long long)merge.duplicate_edges,
+    (unsigned long long)merge.add_calls, (unsigned long long)merge.add_successes, (unsigned long long)merge.add_failures,
+    (unsigned long long)merge.add_projection_work.edges, (unsigned long long)merge.add_projection_work.mutation_records,
+    (unsigned long long)merge.add_projection_work.allele_values, (unsigned long long)merge.add_projection_work.shared_updates,
+    (unsigned long long)merge.add_alternative_scanned_edges, (unsigned long long)merge.add_alternative_checks,
+    (unsigned long long)merge.snapshot_clade_assignments, (unsigned long long)report.validation.nodes_checked,
+    (unsigned long long)report.validation.edges_checked, (unsigned long long)report.initialize_ns,
+    (unsigned long long)merge.add_attempt_ns, (unsigned long long)merge.snapshot_ns, (unsigned long long)report.validation_ns,
+    (unsigned long long)report.total_ns, (unsigned long long)merger.limit_bytes, (unsigned long long)merger.current_bytes,
+    (unsigned long long)merger.peak_bytes, (unsigned long long)merger.scratch_peak_bytes,
+    (unsigned long long)merger.allocations, (unsigned long long)merger.tracked_copy_bytes,
+    (unsigned long long)budget.limit_bytes, (unsigned long long)budget.current_bytes,
+    (unsigned long long)budget.peak_bytes, (unsigned long long)budget.scratch_peak_bytes,
+    (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes, continued ? "" : "\n");
+}
+bool fragment_response_work(FILE* output, fragment_context_batch_report const& fragments,
+    bool newline = true) noexcept {
+  const auto& work = fragments.work;
+  const auto& projection = work.projection;
+  // These copied observations are not legacy merge.fragment_* counters.
+  const response_number fields[]{
+    {"batch_attempted",fragments.attempted},{"batch_complete",fragments.complete},{"batch_count",fragments.count},
+    {"batch_stage_attempted",fragments.stage_attempted},{"batch_staged",fragments.staged},
+    {"batch_attach_attempted",fragments.attach_attempted},{"batch_attached",fragments.attached},
+    {"batch_final_prefix_nodes",fragments.final_prefix_nodes},{"batch_total_ns",fragments.total_ns},
+    {"batch_problem",uint64_t(fragments.problem)},{"batch_problem_offset",fragments.problem_offset},
+    {"batch_setup_ns",work.setup_ns},{"batch_validation_ns",work.validation_ns},
+    {"batch_local_ns",work.local_ns},{"batch_context_ns",work.context_ns},{"batch_statistics_ns",work.statistics_ns},
+    {"batch_local_nodes",work.local_nodes},{"batch_internal_edges",work.internal_edges},
+    {"batch_context_attachments",work.context_attachments},{"batch_context_node_scans",work.context_node_scans},
+    {"batch_context_partition_probes",work.context_partition_probes},{"batch_statistics_leaf_sets",work.statistics_leaf_sets},
+    {"batch_projection_edges",projection.edges},{"batch_projection_mutations",projection.mutation_records},
+    {"batch_projection_alleles",projection.allele_values},{"batch_projection_shared_updates",projection.shared_updates},
+    {"batch_projection_copied_materializations",projection.copied_materializations},
+    {"batch_projection_copied_builds",projection.copied_builds}
+  };
+  return response_numbers(output, fields, sizeof(fields) / sizeof(*fields), newline);
 }
 const char* phase_name(run_phase phase) noexcept {
   switch (phase) {
@@ -1339,6 +1410,59 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes);
         }
       }
+    } else if (kind == command_kind::merge_subdag) {
+      object_handle sources[2]{};
+      resident_subdag_merge_report report{};
+      for (size_t i = 0; i < 2; ++i)
+        if (!workspace.lookup(names[i + 1], sources[i], err)) return failed();
+      if (!workspace.merge_subdag(names[0], sources[0], sources[1], numbers[0], handle, report, err)) return failed();
+      ++impl_->committed; // The independently owned result precedes all output.
+      if (output) {
+        const auto& common = report.common;
+        const auto& subdag = report.subdag;
+        written = merge_response_summary(output, "merge_subdag", names[0], handle, common, true);
+        if (written >= 0 && !fragment_response_work(output, subdag.fragment, false)) written=-1;
+        if (written >= 0) {
+          const auto& alternative = subdag.alternative_projection;
+          const response_number fields[]{
+            {"subdag_source_edge",subdag.source_edge},{"subdag_source_parent",subdag.source_parent},
+            {"subdag_source_root",subdag.source_root},{"subdag_source_nodes",subdag.source_nodes},
+            {"subdag_source_edges",subdag.source_edges},{"subdag_selected_nodes",subdag.selected_nodes},
+            {"subdag_selected_edges",subdag.selected_edges},{"subdag_selected_leaves",subdag.selected_leaves},
+            {"subdag_boundary_entries",subdag.boundary_entries},{"subdag_source_validated",subdag.source_validated},
+            {"subdag_selection_complete",subdag.selection_complete},{"subdag_selection_ns",subdag.selection_ns},
+            {"subdag_selection_scratch_bytes",subdag.selection_scratch_bytes},{"subdag_source_node_scans",subdag.source_node_scans},
+            {"subdag_selection_node_visits",subdag.selection_node_visits},{"subdag_selection_edge_visits",subdag.selection_edge_visits},
+            {"subdag_selection_incoming_scans",subdag.selection_incoming_scans},{"subdag_alternative_ns",subdag.alternative_ns},
+            {"subdag_alternative_scanned_edges",subdag.alternative_scanned_edges},{"subdag_alternative_checks",subdag.alternative_checks},
+            {"subdag_alternative_projection_edges",alternative.edges},
+            {"subdag_alternative_projection_mutations",alternative.mutation_records},
+            {"subdag_alternative_projection_alleles",alternative.allele_values},
+            {"subdag_alternative_projection_shared_updates",alternative.shared_updates},
+            {"subdag_alternative_projection_copied_materializations",alternative.copied_materializations},
+            {"subdag_alternative_projection_copied_builds",alternative.copied_builds}
+          };
+          if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields))) written=-1;
+        }
+        for (size_t i = 0; written >= 0 && i < 2; ++i) {
+          const auto& input = common.inputs[i];
+          written = fprintf(output,
+            "merge_subdag_input %s index=%u source=%u:%llu attempted=%u added=%u problem=%u problem_offset=%llu add_ns=%llu\n",
+            names[0], unsigned(i), input.source.slot, (unsigned long long)input.source.generation,
+            unsigned(input.attempted), unsigned(input.added), unsigned(input.problem),
+            (unsigned long long)input.problem_offset, (unsigned long long)input.add_ns);
+        }
+        if (written >= 0) {
+          const auto& input = subdag.fragment.inputs[0];
+          const auto source = common.inputs[1].source;
+          written = fprintf(output,
+            "merge_subdag_fragment %s index=0 source=%u:%llu stage_attempted=%u staged=%u attach_attempted=%u attached=%u problem=%u problem_offset=%llu stage_ns=%llu attach_ns=%llu\n",
+            names[0], source.slot, (unsigned long long)source.generation,
+            unsigned(input.stage_attempted), unsigned(input.staged), unsigned(input.attach_attempted), unsigned(input.attached),
+            unsigned(input.problem), (unsigned long long)input.problem_offset,
+            (unsigned long long)input.stage_ns, (unsigned long long)input.attach_ns);
+        }
+      }
     } else if (kind == command_kind::merge || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final) {
       const bool final_context = kind == command_kind::merge_fragments_final;
       const bool batch = kind == command_kind::merge_fragments;
@@ -1357,30 +1481,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (!merged) return failed();
       ++impl_->committed; // One fully owned result is published before response output.
       if (output) {
-        const auto& merge = report.merge; const auto& merger = report.merger; const auto& budget = report.output;
-        written = fprintf(output,
-          "%s %s handle=%u:%llu count=%llu added=%llu published=%llu output_nodes=%llu output_edges=%llu output_mutations=%llu output_alleles=%llu reserved_bytes=%llu workers_requested=%u workers_used=%u snapshot_attempted=%u snapshot_complete=%u validated=%u cancelled=%u graphs_added=%llu source_nodes=%llu source_edges=%llu duplicate_nodes=%llu duplicate_edges=%llu add_calls=%llu add_successes=%llu add_failures=%llu projection_edges=%llu projection_mutations=%llu projection_alleles=%llu projection_shared_updates=%llu alternative_scanned_edges=%llu alternative_checks=%llu snapshot_clade_assignments=%llu validated_nodes=%llu validated_edges=%llu initialize_ns=%llu add_attempt_ns=%llu snapshot_ns=%llu validation_ns=%llu total_ns=%llu merger_limit_bytes=%llu merger_current_bytes=%llu merger_peak_bytes=%llu merger_scratch_peak_bytes=%llu merger_allocations=%llu merger_tracked_copy_bytes=%llu output_limit_bytes=%llu output_current_bytes=%llu output_peak_bytes=%llu output_scratch_peak_bytes=%llu output_allocations=%llu output_tracked_copy_bytes=%llu%s",
-          final_context ? "merge_fragments_final" : batch ? "merge_fragments" : legacy_fragment ? "merge_fragment" : "merged", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)report.count,
-          (unsigned long long)report.added, (unsigned long long)report.published,
-          (unsigned long long)report.output_nodes, (unsigned long long)report.output_edges,
-          (unsigned long long)report.output_mutations, (unsigned long long)report.output_alleles, (unsigned long long)report.reserved_bytes,
-          report.workers_requested, report.workers_used, unsigned(report.snapshot_attempted), unsigned(report.snapshot_complete),
-          unsigned(report.validated), unsigned(report.cancelled), (unsigned long long)merge.graphs_added,
-          (unsigned long long)merge.source_nodes, (unsigned long long)merge.source_edges,
-          (unsigned long long)merge.duplicate_nodes, (unsigned long long)merge.duplicate_edges,
-          (unsigned long long)merge.add_calls, (unsigned long long)merge.add_successes, (unsigned long long)merge.add_failures,
-          (unsigned long long)merge.add_projection_work.edges, (unsigned long long)merge.add_projection_work.mutation_records,
-          (unsigned long long)merge.add_projection_work.allele_values, (unsigned long long)merge.add_projection_work.shared_updates,
-          (unsigned long long)merge.add_alternative_scanned_edges, (unsigned long long)merge.add_alternative_checks,
-          (unsigned long long)merge.snapshot_clade_assignments, (unsigned long long)report.validation.nodes_checked,
-          (unsigned long long)report.validation.edges_checked, (unsigned long long)report.initialize_ns,
-          (unsigned long long)merge.add_attempt_ns, (unsigned long long)merge.snapshot_ns, (unsigned long long)report.validation_ns,
-          (unsigned long long)report.total_ns, (unsigned long long)merger.limit_bytes, (unsigned long long)merger.current_bytes,
-          (unsigned long long)merger.peak_bytes, (unsigned long long)merger.scratch_peak_bytes,
-          (unsigned long long)merger.allocations, (unsigned long long)merger.tracked_copy_bytes,
-          (unsigned long long)budget.limit_bytes, (unsigned long long)budget.current_bytes,
-          (unsigned long long)budget.peak_bytes, (unsigned long long)budget.scratch_peak_bytes,
-          (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes, fragment ? "" : "\n");
+        const auto& merge = report.merge;
+        written = merge_response_summary(output,
+          final_context ? "merge_fragments_final" : batch ? "merge_fragments" : legacy_fragment ? "merge_fragment" : "merged",
+          names[0], handle, report, fragment);
         if (legacy_fragment && written >= 0) {
           const auto& projection = merge.fragment_projection_work;
           const response_number fields[]{
@@ -1404,30 +1508,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           };
           if (!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
         }
-        if (final_context && written >= 0) {
-          const auto& fragments = final_report.fragments;
-          const auto& work = fragments.work;
-          const auto& projection = work.projection;
-          // Distinct final-context observations: the native operation does NOT
-          // increment the legacy merge.fragment_* metrics used above.
-          const response_number fields[]{
-            {"batch_attempted",fragments.attempted},{"batch_complete",fragments.complete},{"batch_count",fragments.count},
-            {"batch_stage_attempted",fragments.stage_attempted},{"batch_staged",fragments.staged},
-            {"batch_attach_attempted",fragments.attach_attempted},{"batch_attached",fragments.attached},
-            {"batch_final_prefix_nodes",fragments.final_prefix_nodes},{"batch_total_ns",fragments.total_ns},
-            {"batch_problem",uint64_t(fragments.problem)},{"batch_problem_offset",fragments.problem_offset},
-            {"batch_setup_ns",work.setup_ns},{"batch_validation_ns",work.validation_ns},
-            {"batch_local_ns",work.local_ns},{"batch_context_ns",work.context_ns},{"batch_statistics_ns",work.statistics_ns},
-            {"batch_local_nodes",work.local_nodes},{"batch_internal_edges",work.internal_edges},
-            {"batch_context_attachments",work.context_attachments},{"batch_context_node_scans",work.context_node_scans},
-            {"batch_context_partition_probes",work.context_partition_probes},{"batch_statistics_leaf_sets",work.statistics_leaf_sets},
-            {"batch_projection_edges",projection.edges},{"batch_projection_mutations",projection.mutation_records},
-            {"batch_projection_alleles",projection.allele_values},{"batch_projection_shared_updates",projection.shared_updates},
-            {"batch_projection_copied_materializations",projection.copied_materializations},
-            {"batch_projection_copied_builds",projection.copied_builds}
-          };
-          if (!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
-        }
+        if (final_context && written >= 0 && !fragment_response_work(output, final_report.fragments)) written=-1;
         for (size_t i = 0; written >= 0 && i < count; ++i) {
           const auto& input = report.inputs[i];
           written = fprintf(output,
@@ -1693,6 +1774,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge_fragment(DEST, BASE, FRAGMENT); enriches all existing matching child-clade contexts.\n"
         "merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]); adds 1..3 fragments in order.\n"
         "merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]); reconciles 1..3 fragments against request-final contexts.\n"
+        "merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE); merges the closed descendant DAG selected by a donor runtime edge.\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "validate(NAME0[, NAME1[, NAME2[, NAME3]]]); checks 1..4 immutable graphs with independent jobs.\n"
@@ -1704,6 +1786,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
         "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
         "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
+        "Exception: merge_subdag SOURCE_EDGE is ONE decimal uint64 literal, not an expression or constant.\n"
         "Names are identifiers; expression limits32 tokens/depth8. WAVES=1..4, TRIALS=1..8.\n"
         "Clades use sampled-runtime cursors, MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES, SCAN>0, LIMIT=1..64.\n"
         "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
@@ -1733,6 +1816,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "The final context set does not promise bitwise input-order independence for ties, occurrence history or IDs.\n"
         "Staged is not attached or published: explicit batch/fragment rows separate these phases and their active times.\n"
         "One serial seed/merger/snapshot/validation/output and one merge+output LIMIT each, with unchanged compatibility checks.\n"
+        "Merge_subdag takes ordinary complete BASE and DONOR graphs; SOURCE_EDGE is DONOR's CURRENT RUNTIME edge index.\n"
+        "Its parent must be real/non-UA; its child selects ALL reachable nodes/edges/alternatives/shared descendants once.\n"
+        "The selected parent's absolute genome and edge weight define the boundary and context-attachment weight.\n"
+        "Full DONOR validation and source-sized selection scratch/scans precede local projection and exact context matching.\n"
+        "The selected DAG must be a branching proper subset with unchanged existing leaf identities/genomes.\n"
+        "No temporary fragment, controller/atlas or intermediate output; one merge+output LIMIT and one serial owned publication.\n"
+        "Source IDs, sampled BFS IDs and other outside incoming edges are not substitute attachment selectors.\n"
         "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n"
         "Drop releases one graph/name without cascading; a retained run's source is protected until retire.\n"
         "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"
