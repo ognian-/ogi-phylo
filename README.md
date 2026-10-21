@@ -410,6 +410,15 @@ independent original-packet/final-documentation reviews and scoped clean-drained
 closure PASS. COMPLETE, ordinal5 counted ONCE at5/10. See [whole-DAG ingestion](#whole-dag-ingestion-in-a-retained-builder)
 and [current verification](RESULTS.md#sixty-seventh-campaign-retained-whole-dag-ingestion).
 
+Campaign68 implements explicit retained staging of compact anchored TREE outputs
+through `merger_stage_fragment`. All five FIRST72/72 profiles, the FIRST finite
+pair and independent technical/original-packet audits PASS. Source-free handoff
+works; retained merge is slightly slower here, not an ingestion speedup.
+Final nine-document review/scoped clean-drained closure PASS; ordinal6 counted
+ONCE at6/10 complete under the SAME active goal.
+See [usage](#retained-compact-anchored-tree-handoff) and the authoritative
+[Campaign68 results](RESULTS.md#sixty-eighth-campaign-retained-compact-anchored-tree-handoff).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -448,6 +457,7 @@ merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE);
 merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]);
 merger_begin(BUILDER, BASE);
 merger_stage(BUILDER, DONOR, EDGE);
+merger_stage_fragment(BUILDER, SOURCE);
 merger_add(BUILDER, SOURCE);
 merger_publish(DEST, BUILDER);
 merger_publish_prepared(DEST, BUILDER);
@@ -2559,6 +2569,27 @@ not a missing literal compact-fragment reference port.
 The completed feedback evaluation requires no accepted-move, timing or biology
 win; its rejection is a valid search result. Compact handoff is the next
 UNSELECTED recommendation; no sixth campaign is selected or started.
+
+### Retained compact anchored TREE handoff
+
+```text
+merger_begin(grow, base);
+merger_stage_fragment(grow, fragment);
+drop(fragment);
+merger_publish_prepared(joined, grow);
+merger_retire(grow);
+```
+
+SOURCE must be an explicit `anchored_fragment`, including legitimate empty-UA
+results from extract→SPR/Fitch; ordinary graphs and full-universe fragments do
+not gain this permission. Native `stage_fragment_contexts` strictly validates
+the SMALL tree using its OWN fixed UA, then retains only owned root/weight IDs.
+The boundary reconstructs absolute genomes, not a parent-context filter. Existing
+WAITING/backfill, budget/poison, fresh publication and old-output ownership rules
+apply to mixed TREE/DAG intents. No output/slot/new LIMIT is acquired by staging.
+The new response has49 keys; old schemas remain unchanged. Execution is SERIAL
+at the merger, with no whole-tree expansion or borrowed source state. Detailed
+verification and measurement status live in [RESULTS.md](RESULTS.md#sixty-eighth-campaign-retained-compact-anchored-tree-handoff).
 
 ### Explicit owned named-graph merge
 

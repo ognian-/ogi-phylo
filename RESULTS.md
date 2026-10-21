@@ -5,7 +5,138 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [retained whole-DAG ingestion](#sixty-seventh-campaign-retained-whole-dag-ingestion), COMPLETE and counted ONCE as ordinal5 under the SAME ten-campaign goal, now5/10 complete. [Prepared snapshot plans](#sixty-sixth-campaign-optional-owner-local-prepared-snapshots) remains completed ordinal4; earlier counts/ledgers are historical and are not recounted.
+Current implementation: [retained compact anchored TREE handoff](#sixty-eighth-campaign-retained-compact-anchored-tree-handoff), COMPLETE as ordinal6 counted ONCE under the SAME active ten-campaign goal, now6/10 complete. [Whole-DAG ingestion](#sixty-seventh-campaign-retained-whole-dag-ingestion) remains completed ordinal5; earlier counts/ledgers are historical and are not recounted.
+
+## Sixty-eighth campaign: retained compact anchored TREE handoff
+
+COMPLETE; ordinal6 counted ONCE at6/10 under the SAME ACTIVE
+C31–40/larch63–72 goal. Independently reviewed plan `52ae560` precedes native
+`cb9327d`, resident `a3bffc8`, frontend `b922052`, actual CLI `597c7fa`, registration
+`e896293`, affected semantic-helper port `e4e0f1e`, native tests `fee1015`,
+resident tests `c4ce639` and frozen host `55865c6`. ALL production/test/host source
+reviews PASS. FIRST focused native1/1 PASS0.06s, resident1/1 PASS0.04s, semantic
+helper1/1 PASS0.01s and actual CLI1/1 PASS0.20s (four groups/15 children); FIRST
+host8/8 PASS1.290s. Host synthetic expected-failure messages are negative controls,
+NOT native failures. ALL five FIRST72/72 affected profiles PASS
+R19.32/D41.83/A77.29/U51.10/T195.95s (53 build targets); independent technical
+review PASS. FIRST finite pair and author-side plus independent nonauthor
+original-packet audits PASS. Final nine-document review/scoped clean-drained
+closure PASS. No app runtime/test/host/
+acquisition failure/repair occurred: whitespace was fixed BEFORE first host
+invocation, and one wrong-filename preflight launched NO native child.
+
+New native `stage_fragment_contexts` reuses the EXACT existing unselected TREE
+staging kernel, then shared owned-intent append/statistics. It accepts a compact
+proper-subset finalized TREE with UA node0/one attachment, branching real inners,
+matching reference/finite weights and unchanged existing primary leaf identities/
+genomes. Strict SMALL-tree semantics use the source's OWN valid fixed UA, empty
+or nonempty. This is not ordinary whole add's ignored-cache policy or a whole-
+DONOR selection/validation pass. Boundary import reconstructs absolute local
+genomes; it NEVER filters matching parent genomes or becomes reference zero.
+No aliases/unary/full-universe promotion/UA fallback or cloned scientific kernel.
+
+Each stage contributes real local nodes/internal edges ONCE, not synthetic-UA/
+outside complete-input occurrences. Helper scratch retires BEFORE an intent is
+appended; only owned canonical-root ID/diagnostic source-root integer/weight
+survive. Mixed TREE/DAG roots share existing all-root read-only preflight,
+successful WAITING, first-match/historical-backfill/idempotence/min-first-equal
+rules. Whole inputs can supply future contexts; existing prepared N/E stamps
+still distinguish growth from occurrence/weight-only hits. Native report has
+source N/E (including UA), actual fragment work, attempted/local_staged/retained,
+intent index/count/error/time, NO fake selected-DONOR fields. Projection includes
+the boundary edge; local nodes/internal edges exclude synthetic UA/attachment.
+Local completion, intent append and final statistics are distinct: append may
+fail after local success; later failure may retain an intent in a poisoned owner.
+Old immediate APIs/legacy fragment_* meanings stay unchanged.
+
+Resident `stage_merger_fragment` and described
+`merger_stage_fragment(BUILDER,SOURCE)` require the explicit anchored_fragment
+category, including empty-UA outputs. Cheap generation/kind/shape/global-cap/
+held-quota/prestop failures precede native entry without poisoning; accepted
+native malformed/compatibility/budget failure poisons until retire. Post-stage
+stop may retain its accepted prefix. No graph slot/new output/controller/atlas
+LIMIT/owner/source pin is acquired. Existing global/current/peak accounting owns
+MERGE once; inputs can drop before publish and old outputs remain independent.
+The new49-key response composes status/source/cancel/time and the actual compact
+stage/work report, preserving old schemas. Kind37/action11 has whole six-atom
+syntax and a separate clause in builder group6→7 (context group11 unchanged),
+using actual predecessor reads/grouped apply without shared-cap/fact/read growth.
+Existing joined parallel producers feed a SERIAL retained consumer, not parallel
+merge/concurrent mutation or full-tree expansion.
+
+Independent executed tiny controls distinguish CAA→W AAT with a/c AAA4N/3E/4M
+from empty-UA4N/3E/3M, both the SAME canonical W; A waits, selected B resolves AB,
+then WHOLE C backfills using Campaign67's distinct outer weights/history. These
+new native/resident checks PASS, including source-free mixed intents, strict
+malformed/budget/late-prefix controls. Resident test ownership transferred explicitly
+from apptest60 to ctest29 before authorship/review. The existing helper port adds
+action11/binding count12 and passes while retaining all prior dependency/error/
+short-binding controls. Frozen host driver SHA
+`0902298d456b8d03fae1a22dfe6c6eea7ec58ba6e2f48cf559dd19688a908126`, test SHA
+`193f6cfb3d2be41b99975de50c6374b0a33c91c7028b412f399f30c27fffdc42`.
+
+First configured incrementalj2 production build PASS24.035315338s/114,136KiB
+maximum-child RSS, nonisolated18 steps including CMake configure/native+resident
+libraries, NOT cold/isolated TU or aggregate compiler RSS. Debug/ASan/UBSan/TSan
+production-only prebuilds PASS; these are NOT executed test profiles. Companion
+C36 all FIRST2/2 profiles plus240 CLI cases each PASS R24.61/D33.46/A50.63/
+U39.40/T165.83s without failures; independent technical review PASS, separate
+from app science/runtime checks.
+
+FIRST frozen finite pair PASS: ONE canonical10k chain/P1 pair versus existing
+one-shot merge_fragment. Both sample1979/id12, choose the same proper bounded
+4..2048-leaf/≤4096-node clade, extract, DROP the full sampled parent immediately,
+then perform one existing fragment SPR trial/final Fitch. This deliberately
+checks independent fragment survival before any merge. Actual identities:
+source0:1/fragment2:1/feedback1:2;25 versus31 commands/51 versus61 responses,
+six external validators and48 columns/96 cells. Common SPR admission928MiB;
+merge-phase fresh1024MiB/retained896MiB. Retained drops sources BEFORE prepared
+publication/retirement. Both BASE1/local fragment1/attachment1/snapshot1/full
+output validation. Scripts/checker/budgets were frozen before root's drained
+acquisition; originals are `../ogi-phylo-results/campaign68-merger-fragment-attempt1.tsv`,
+`campaign68-merger-fragment-attempt1.tsv.manifest.json` and
+`campaign68-merger-fragment-attempt1.tsv.runs.jsonl.gz`. Runtime source HEADs
+app `c4ce639`/shared `8f5169f`/libogi `cd0b04f` are committed; living Markdown is
+DIRTY at acquisition, not a clean-worktree measurement claim. Both original
+children exit0 without retry. Independent audits bind ALL96 cells/794 runtime
+source hashes (368 app/10 ckit/416 libogi),56 commands112 responses/six validators
+and all21 inventories, exact producer/scientific/timer/quota/source-free proofs.
+
+| Observed quantity | One-shot | Retained |
+|---|---:|---:|
+| Whole CLI, s |0.250829599|0.257210021|
+| wait4 peak RSS, KiB |39,004|30,968|
+| Merge workflow, ms |77.589129|79.633453|
+| Snapshot, ms |38.983311|41.631762|
+| Allocations, MERGE+output |487|489|
+| Tracked copies, B |1,266,630|1,266,630|
+
+Compact feedback stays697N/696E/516 leaves/31-entry boundary,836 active sites.
+SPR proposes a worse score1063 versus1057 and rolls back (accepted0); final Fitch
+returns1057, including UA score1. Both final graphs remain TREE13299N/13298E/
+17054M/17054A. Tiny changed mixed-intent controls, NOT this unchanged large TREE,
+prove new DAG/backfill science. Native owner peak13,514,280B/output current
+7,963,675B/peak8,888,971B agree. Prepared build1/hits0 holds531,928B PAYLOAD,
+not whole owner/RSS; this recipe does not measure cache reuse.
+
+Do NOT compare old fragment-ingest2.495499ms with new stage2.089512ms as a speedup:
+old includes attachment, new EXCLUDES reconcile1.052718ms. Reconcile INCLUDES
+preflight0.572279ms plus commit0.472825ms; do NOT add those again. The actual
+local-only phase is1.344794→1.445365ms, not a local speedup. Retained adds13298
+preflight scans; actual commit scans13298/one attachment agree in BOTH.
+Old/new snapshots38.983311→41.631762ms dominate merge; whole merge is~2.63%
+slower and tracked copies unchanged. One RSS/lifetime pair is not an allocator,
+statistical, universal memory/peak, general-DAG-scaling or parallel-merge ranking.
+
+Native fragment-SPR admission is608,331B source-current +268,435,456B private
+LIMITs +359,829B controller =269,403,616B, distinct from workspace928MiB. Maximum
+MERGE LIMIT1024→896MiB follows retained source-free publication; whole-workflow
+maximum is1024→928MiB because common SPR exceeds retained merge. Early parent
+death, input-free publication/builder retirement, surviving validation/sample,
+once-counted owner history and finalMAIN192B all PASS. The result is a working
+compact handoff/lifetime, not a speed/copy/memory win or accepted-move/biology
+gate. No automatic20B/matrix/history redraw. Final nine-document review/scoped
+clean-drained closure PASS, ordinal6 counted ONCE at6/10; next follows findings.
 
 ## Sixty-seventh campaign: retained whole-DAG ingestion
 
