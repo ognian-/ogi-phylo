@@ -376,6 +376,18 @@ bool workspace::sample(const char* name, object_handle source_handle, uint64_t s
 bool workspace::sample_trees(const char* prefix, object_handle source_handle, uint64_t seed,
                              uint64_t start, size_t count, object_handle (&outputs)[4],
                              resident_sample_report& report, error& err) noexcept {
+  return sample_trees_impl(prefix, source_handle, seed, start, count, outputs, report, nullptr, err);
+}
+bool workspace::sample_min_trees(const char* prefix, object_handle source_handle, uint64_t seed,
+                                 uint64_t start, size_t count, object_handle (&outputs)[4],
+                                 resident_minimum_sample_report& report, error& err) noexcept {
+  report = {};
+  return sample_trees_impl(prefix, source_handle, seed, start, count, outputs, report.common, &report, err);
+}
+bool workspace::sample_trees_impl(const char* prefix, object_handle source_handle, uint64_t seed,
+                                  uint64_t start, size_t count, object_handle (&outputs)[4],
+                                  resident_sample_report& report, resident_minimum_sample_report* minimum,
+                                  error& err) noexcept {
   report = {};
   resident_sample_timer elapsed{report.total_ns};
   report.source = source_handle; report.seed = seed; report.start = start; report.count = count;
@@ -435,15 +447,23 @@ bool workspace::sample_trees(const char* prefix, object_handle source_handle, ui
 
   memory_budget controller{options_.controller_bytes};
   memory_budget* private_memory[4]{}; graph* values[4]{}; sampling_job jobs[4]{};
-  tree_sampler sampler{};
   const bool succeeded = [&]() noexcept {
-    // The sampler retains only its frozen source, not initialization options.
+    // Minimum samplers also borrow this controller-owned immutable cost plan.
+    // It survives every query/verification and retires before the controller
+    // observation below. Uniform mode leaves this owner entirely unallocated.
+    minimum_mutation_plan minimum_plan{};
+    tree_sampler sampler{};
+    // The sampler retains its frozen source, not initialization options.
     // The ACTUAL boundary must therefore be explicit here AND in each job.
     load_options prepare_options{.memory=&controller, .storage=options_.storage, .workers=1,
       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
       .root_boundary={&source->genome_storage, source->nodes[source->root].genome}};
     const auto prepare_start = clock_ns();
-    report.source_prepared = sampler.initialize(*source, prepare_options, err);
+    if (minimum) {
+      report.source_prepared = minimum_plan.initialize(*source, prepare_options,
+        minimum->preparation, err, options_.cancellation) && sampler.initialize(minimum_plan, err);
+      if (minimum->preparation.cancelled) report.cancelled = true;
+    } else report.source_prepared = sampler.initialize(*source, prepare_options, err);
     report.source_prepare_ns = clock_ns() - prepare_start;
     if (!report.source_prepared || cancelled()) return false;
     // Initialization scratch is gone. One reused controller now acquires the
@@ -463,6 +483,10 @@ bool workspace::sample_trees(const char* prefix, object_handle source_handle, ui
     if (cancelled()) return false;
     sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
       .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+    if (minimum) {
+      minimum->native_source_current_bytes = source->memory->current();
+      minimum->native_controller_current_bytes = controller.current();
+    }
     const bool completed = ogi_phylo::sample_batch(sampler, seed, jobs, count, batch_options, report.batch, err);
     for (size_t i = 0; i < count; ++i) {
       auto& observed = report.jobs[i]; const auto& job = jobs[i];

@@ -172,6 +172,14 @@ struct resident_sample_report {
   resident_sample_budget controller{};
   resident_sample_job_report jobs[4]{};
 };
+struct resident_minimum_sample_report {
+  resident_sample_report common{};
+  minimum_mutation_report preparation{};
+  // Exact CURRENT charges immediately before native sample_batch, after output
+  // wrapper acquisition. The prepared table is already included ONCE in the
+  // controller charge; these are not peaks or whole workspace LIMITs.
+  uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
+};
 struct resident_validation_budget {
   uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
   uint64_t allocations{}, tracked_copy_bytes{};
@@ -475,6 +483,9 @@ class workspace {
                             subdag_context_final_report*, error&) noexcept;
   bool publish_merger_impl(const char*, merger_handle, object_handle&,
                            resident_merger_publish_report&, snapshot_plan_report*, error&) noexcept;
+  bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
+                         size_t count, object_handle (&outputs)[4], resident_sample_report&,
+                         resident_minimum_sample_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -595,6 +606,18 @@ class workspace {
   bool sample_trees(const char* prefix, object_handle source, uint64_t seed,
                     uint64_t start, size_t count, object_handle (&outputs)[4],
                     resident_sample_report&, error&) noexcept;
+  // Explicit minimum STORED mutation-record sampling, including UA edge
+  // records; not float weights or a new Fitch optimum. Each reached clade
+  // chooses locally uniformly among optimal edges, not among whole optimal
+  // trees. One immutable cost plan is validated/prepared under the existing
+  // controller LIMIT and read through the joined owned-output batch. Actual
+  // source UA boundary, fresh output transfer/full verification, atomic
+  // publication, quota/cancellation/ABA and independent ownership match
+  // sample_trees. The plan retires before the controller observation/return.
+  // preparation timers are nested in common.source_prepare_ns, not additive.
+  bool sample_min_trees(const char* prefix, object_handle source, uint64_t seed,
+                        uint64_t start, size_t count, object_handle (&outputs)[4],
+                        resident_minimum_sample_report&, error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including
