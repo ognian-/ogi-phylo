@@ -5,18 +5,20 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current frontier: [bounded complete radius-best SPR](#seventy-first-campaign-bounded-complete-radius-best-spr), implemented and UNDER VERIFICATION as ordinal9, NOT counted. The SAME ten-campaign goal remains ACTIVE at8/10; earlier completed counts/ledgers remain historical and are not recounted.
+Current implementation: [bounded complete radius-best SPR](#seventy-first-campaign-bounded-complete-radius-best-spr), COMPLETE as ordinal9, counted ONCE at9/10 after final reviews/scoped clean-drained closure PASS. The SAME ten-campaign goal remains ACTIVE; Campaign72 is unselected. Earlier completed counts/ledgers remain historical and are not recounted.
 
 ## Seventy-first campaign: bounded complete radius-best SPR
 
-IMPLEMENTED/UNDER VERIFICATION, ordinal9 NOT complete; progress remains8/10.
+COMPLETE, ordinal9 counted ONCE at9/10 under the SAME ACTIVE goal.
 Reviewed plan `f5ffb26` precedes native kernel/typed executor `bf4c2f0`, shared
 resident transaction `566cf00`, described frontend `c1d49bb`, CMake `4fcdffb`,
 independent native/helper tests `691ce74` and resident/actual-CLI tests `f0541bd`.
-Independent source/test reviews PASS before execution. Broader five-profile
-43-check/36-target verification is IN PROGRESS; the finite tiny P1/P4 acquisition,
-technical/original-packet/final
-documentation reviews and scoped clean/drained closure are PENDING.
+Independent source/test reviews PASS before execution. All five FIRST broader
+43/43-check scopes and the FIRST frozen tiny P1/P4 acquisition PASS. Independent
+technical flags/objects/ELF audit PASS all five profiles,80 TUs/36 targets.
+Author/nonauthor original-packet audits, final documentation review and scoped
+clean/drained closure PASS. Campaign72 remains unselected. These runtime passes
+do not erase the earlier focused failure below.
 
 The new compiled radius job walks original active source IDs and ordered lateral
 sibling subtrees, scoring/rolling back every native-valid pair on ONE baseline.
@@ -45,8 +47,9 @@ without improvement. R2 enumerates eight pairs/four valid scores2,1,2,1, chooses
 lex winner(3,5), makes five queries with no replay query, and ends with stable
 11N/25E history but live6N/5E. Frozen-ancestral compact mutations2 must become
 fresh assigned mutations1; cap4's improving prefix is incomplete, active baseline
-intact with8N/13E history and no published outputs. These are authored independent
-oracles, NOT yet a claim that every resident/profile check passes.
+intact with8N/13E history and no published outputs. Native tests own the full
+ordered candidate-journal oracle; resident/CLI checks prove aggregate/winner/
+history and independently assigned scientific outputs, not wire candidate rows.
 
 FIRST configured incremental j2 production build PASS39.602028934s, maximum-child
 RSS123952KiB. This is nonisolated incremental/header-fanout feedback, NOT cold
@@ -68,12 +71,76 @@ those test literals to change: baselineUA1, R1 final/validationUA1, R2 winnerUA0
 unchanged. No production, fixture, topology, total-score, cap, winner or ownership
 assertion changes. Independent review of the exact two-line TEST-only repair
 `02976e5` PASS; focused attempt2 then PASS4/4, outer0.306838959s, with production
-unchanged. Do not call this a first-runtime-pass campaign or count ordinal9 yet.
+unchanged. Do not call this a first-runtime-pass campaign.
 
 Host driver/checker epoch `ece1519` passes independent source review. FIRST host
 9/9 PASS0.479s unittest/0.639622419s outer; deliberately printed fake-failure
-messages are negative controls, not failed native acquisitions. Broader profiles
-remain in progress and no finite acquisition has run at this checkpoint.
+messages are negative controls, not failed native acquisitions. All five FIRST
+broader scopes then PASS43/43 with explicit profile settings and36 affected
+targets: R18.694550057/D79.350576504/A218.203458336/U118.874258950/
+T450.720294732s process elapsed. Independent flags/objects/ELF technical audit
+PASS all five profiles,80 TUs/36 targets, including the final UBSan receipts.
+
+FIRST frozen finite pair PASS after all four repositories are clean and native
+jobs/source-test-host writers drained at20:36:14UTC: app `3b5241f`, shared ckit
+`7accc3c`, ckit-c `d7472b5`, libogi `cd0b04f`. Original packet:
+`../ogi-phylo-results/campaign39-larch71-verification.XuK2bJ/` contains
+`campaign71-spr-min-best-attempt1.tsv`, its `.manifest.json` and
+`.runs.jsonl.gz`. No failed finite child, repair, retry, redraw, warmup,
+preparation child, export, historical replay or20B run. The TSV has46 columns/
+92 cells across exactly two chain P1/P4 children; original scripts issue24
+commands/56 response rows with six post-source-drop validators. Author and
+nonauthor original-packet audits PASS ALL92 cells/815 identities, eight
+inventories/104 scalar bindings/16 stable graph observations; neither finds an
+issue or requires a packet repair/replay.
+
+Each child uses the literal7N/8E/4M DAG, minimum stored-record cost2 versus3,
+seed1979/IDs12..14/radius2/cap8 and three complete trajectories. Each trajectory
+has baseline2/UA1,8 pairs/4 invalid/4 scored/5 queries/4 rollbacks, complete
+lex winner3→5, one replay/commit without another query, historical11N/25E and
+live6N/5E. Per child:24 pairs/12 invalid/12 scored/15 queries/3 commits, compact6
+records versus assigned3. All three final graphs are6N/5E/1M/UA0, survive source
+drop, then validate independently. Inventory graph counts1→4→3→0; final MAIN
+current192B and private current/reservations0. The finite wire does NOT expose
+the full ordered candidate journal or independently rederive every genome;
+those stronger checks belong to the separate native/resident scientific oracles.
+
+| Actual tiny observation | chain/P1 | chain/P4 |
+|---|---:|---:|
+| Operation total, ms |2.261252|1.287455|
+| Whole CLI process, ms |7.121297|6.096306|
+| wait4 peak RSS, KiB |8468|7908|
+| Temporary views current, B |50112|50112|
+| Working peak sum, B |463788|463788|
+| Final output current, B |127104|127104|
+| Tracked copies, B |3714|3714|
+| Controller peak, B |368877|1155309|
+
+These are ONE tiny functional P1/P4 pair, NOT a throughput/scaling, allocator,
+biological or timing-win rank. P4 sampling acquires4 workers for3 jobs; search,
+publication and survivor validators use3, versus1 in P1. Timers are nested;
+working/output peak sums are not simultaneous process high-water measures.
+Tracked owner histories count once, not query allocation deltas again.
+
+Explicit limits are MAIN512MiB/controller32MiB/work-output-score128MiB,
+aggregate2048MiB. Workspace admission is1375731712B in BOTH children, not actual
+owned bytes. Native phase admission separately uses OBSERVED whole-MAIN current,
+including co-live wrappers, plus controller CURRENT and private LIMITs:
+
+| Phase | MAIN current, B | Controller current P1/P4, B | Native admitted P1/P4, B |
+|---|---:|---:|---:|
+| Selection |46808|368877 /1155309|403068869 /403855301|
+| Search |48920|368805 /1155237|805724093 /806510525|
+| Final publication |74408|368805 /1155237|805749581 /806536013|
+
+Selection adds3×128MiB private work LIMITs; search/publication add
+3×(128MiB work+128MiB output). No opaque residual/sizeof guess is a host oracle.
+Controller final current is0. Final output private current127104B and held
+LIMIT402653184B remain unchanged across source drop, before all three retire.
+Survivor validation borrows that PRIVATE output CURRENT127104B, not MAIN's
+13152B co-live wrappers; it is distinct from the whole-MAIN phase formulas above.
+The MAIN phase-current increase is descriptor/borrower bookkeeping, NOT a copy
+of the source payload or a failure to retire the minimum plan/views.
 
 ## Seventieth campaign: minimum source views into retained SPR
 

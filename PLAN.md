@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **8/10 complete**; the
+after completed C30/larch62. Progress is **9/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -29,8 +29,8 @@ Campaign69 minimum-mutation sampling is COMPLETE below; original-packet audits,
 final-documentation review and scoped clean/drained closure PASS, counted ONCE at7/10.
 Campaign70 below is COMPLETE as ordinal8 with original-packet/final-documentation
 reviews/scoped clean-drained closure PASS; counted ONCE at8/10.
-Campaign71 below is IMPLEMENTED/UNDER VERIFICATION as ordinal9, still8/10.
-Its reviewed plan preceded source/tests; Campaign72 remains unselected.
+Campaign71 below is COMPLETE as ordinal9, counted ONCE at9/10 after final
+reviews/scoped clean-drained closure PASS. Campaign72 remains unselected.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -123,11 +123,11 @@ replay is implied by the new authorization.
 
 ## Campaign71 — bounded complete radius-best SPR
 
-IMPLEMENTED/UNDER VERIFICATION, ordinal9 under the SAME C31–40/larch63–72
-goal, still8/10. Reviewed plan `f5ffb26` precedes native `bf4c2f0`, resident
+COMPLETE, ordinal9 counted ONCE at9/10 under the SAME ACTIVE C31–40/larch63–72
+goal. Reviewed plan `f5ffb26` precedes native `bf4c2f0`, resident
 `566cf00`, frontend `c1d49bb`, registration `4fcdffb`, independent native tests
 `691ce74` and resident/actual-CLI tests `f0541bd`. Source reviews PASS; checked
-implementation items below do NOT claim successful runtime qualification.
+items below do NOT claim production/release qualification.
 FIRST incremental j2 production build PASS39.602028934s/123952KiB maximum-child
 RSS is nonisolated feedback, not a cold build or aggregate compiler-memory
 measurement. FIRST focused build PASS5.711242572s, then2/4 checks PASS: native
@@ -139,9 +139,16 @@ R1 retains UA1 and the R2 winner has UA0. Independently reviewed TEST-only
 focused attempt2 PASS4/4, outer0.306838959s. Host `ece1519` has independent
 review and FIRST9/9 PASS0.479s unittest/0.639622419s outer; fake-failure printouts
 are negative controls, not acquisition failures. Original failed receipts are
-retained. Broader five-profile43-check/36-target verification is in progress;
-finite P1/P4 acquisition and final reviews remain pending. See
-[Campaign71 checkpoint](RESULTS.md#seventy-first-campaign-bounded-complete-radius-best-spr).
+retained. All five FIRST broader43/43-check scopes PASS:
+R18.694550057/D79.350576504/A218.203458336/U118.874258950/T450.720294732s
+process elapsed. Independent technical flags/objects/ELF audit PASS all five
+profiles,80 TUs/36 targets. FIRST frozen finite P1/P4 pair PASS
+without redraw/repair: three complete trajectories per child,24 pairs/12 scored/
+15 queries/3 commits, final3×6N/5E/1M/UA0 versus compact6 mutation records.
+Source-free validators PASS before full release to MAIN192B. Original-packet
+author/nonauthor audits PASS all92 cells/815 identities; final documentation/
+scoped clean-drained closure PASS, counting ordinal9 ONCE at9/10. See
+[Campaign71 results](RESULTS.md#seventy-first-campaign-bounded-complete-radius-best-spr).
 
 Campaign70 establishes minimum-view→private-working→assigned publication, but
 its search still draws random proposals. Native larch2 `native_optimize.hpp:
@@ -237,7 +244,7 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       Add neutral all-A/no-improvement, worse candidate, suppression/polytomy,
       exact radius boundary, stop/real byte failure rollback, immutable source/
       old outputs, phase/pair logs/P1P4, actual CLI/once-only/check-only/ABA tests.
-- [ ] Root freezes proportional explicit-profile named checks before five-profile
+- [x] Root freezes proportional explicit-profile named checks before five-profile
       builds, max4 compiler jobs; record incremental compiler time/RSS/fanout.
       ONE finite P1/P4 two-child pair uses SMALL complete genuine DAG7N/8E/4M:
       add XB6=C alternative to XA2=A, same a/b identities, records root→c,
@@ -251,6 +258,10 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       No truncated10k neighborhood called best, redraw, timing/peak/biology/20B
       gate or already-expressible orchestration campaign. No ordinal10 selection
       until actual findings, final reviews and ordinal9 scoped clean closure.
+- [x] Original-packet author/nonauthor audits, technical/final documentation
+      reviews and scoped clean/drained closure PASS. Root counts ordinal9 ONCE
+      in the shared ledger at9/10, with Campaign72 unselected and the SAME goal
+      ACTIVE.
 
 After root gate: shared28 owns native header/kernel/typed executor; native60
 resident header/shared transaction; c28 frontend; apptest60 native/affected

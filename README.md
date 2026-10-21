@@ -35,10 +35,11 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
 The completed five-campaign goal remains closed. A separately authorized TEN-
-campaign continuation starts at Campaign63 below, currently8/10 complete; the
+campaign continuation starts at Campaign63 below, currently9/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
-features are implemented or preselect the final scope. Campaign71 is under
-verification, not counted as complete.
+features are implemented or preselect the final scope. Campaign71 verification,
+final reviews and scoped closure PASS; it is COMPLETE, counted ONCE at9/10.
+Campaign72 remains unselected and the SAME goal ACTIVE.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -473,11 +474,15 @@ Source/test reviews and first production build PASS, but FIRST focused execution
 finds a TEST-only baseline-UA prediction error: deterministic Fitch chooses
 total2/UA1, not the planned2/UA0; the actual winner remains1/UA0. First failure
 receipts are preserved; reviewed TEST-only `02976e5` then focused4/4 and FIRST
-host9/9 PASS without production changes. Broader five-profile43-check
-verification is in progress; finite P1/P4 acquisition is pending. Progress
-remains8/10; this is partial optimizer
+host9/9 PASS without production changes. All five FIRST broader43/43-check
+scopes PASS, then the FIRST frozen tiny P1/P4 pair completes three trajectories
+per child with24 pairs/12 scored/15 queries/3 commits. Compact6 mutation records
+become3 independently assigned records; source-free validators PASS before
+full release to MAIN192B. This is a tiny functional observation, not a scaling
+rank. Original-packet author/nonauthor audits, final documentation review and
+scoped closure PASS. Campaign71 is COMPLETE, counted ONCE at9/10; this is partial optimizer
 parity, not complete larch2 policy coverage. See the
-[Campaign71 checkpoint](RESULTS.md#seventy-first-campaign-bounded-complete-radius-best-spr).
+[Campaign71 results](RESULTS.md#seventy-first-campaign-bounded-complete-radius-best-spr).
 
 ## Larch3 resident workspace
 
