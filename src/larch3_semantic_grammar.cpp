@@ -29,6 +29,18 @@ constexpr clause clauses[]{
 constexpr semantic_description declaration{
   inputs, 2, clauses, 3, command_key, ckit::fact_domain::semantic
 };
+constexpr predicate resident_kind[]{
+  {0, 0, __UINT64_MAX__, merge_fragment_kind}
+};
+// Own syntax and the real immediate source predecessor must both be captured
+// before the staging-only name/environment leaf runs. This grammar, not that
+// native leaf, selects the command kind and publishes its semantic output.
+constexpr clause resident_clauses[]{
+  {resident_kind, 1, 0, 0, {}, false, true, 0}
+};
+constexpr semantic_description resident_command{
+  inputs, 2, resident_clauses, 1, command_key, ckit::fact_domain::semantic
+};
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},
   {2, uint16_t(arithmetic_action::subtract)},
@@ -39,6 +51,10 @@ constexpr binary_semantic_description numeric_arithmetic{arithmetic, 3};
 
 ckit::grammar::semantic_description const& constant_semantics() noexcept {
   return declaration;
+}
+
+ckit::grammar::semantic_description const& resident_command_semantics() noexcept {
+  return resident_command;
 }
 
 ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept {

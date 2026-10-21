@@ -18,8 +18,9 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
+static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -41,7 +42,7 @@ constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
-bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into; }
+bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment; }
 size_t first_number_word(command_kind kind) noexcept {
   return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into ? 11 : kind == command_kind::merge_clade ? 7 : numeric_word;
 }
@@ -403,6 +404,28 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::resident_command_syntax described{};
+  const auto recognized = grammar_detail::recognize_resident_command(context, begin, end, described);
+  if (recognized != ckit::grammar::status::no_match) {
+    if (recognized != ckit::grammar::status::matched) {
+      delta.fail(recognized == ckit::grammar::status::native_error
+        ? grammar_detail::resident_command_signature()
+        : "resident command syntax grammar configuration failure", context.subject().source);
+      return;
+    }
+    ckit::fact_value syntax{};
+    syntax.words[0] = described.kind;
+    const auto origin = context.subject().source.begin;
+    for (size_t i = 0; i < 3; ++i) {
+      const auto token = context.token_at(described.names[i].begin);
+      syntax.words[1 + 2 * i] = token.source.begin - origin;
+      syntax.words[2 + 2 * i] = token.source.end - origin;
+    }
+    syntax.words[list_name_count_word] = 3;
+    delta.narrow(described.candidates);
+    if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   const auto verb_token = context.token_at(begin);
   const auto verb = context.text(verb_token); command_kind kind{};
   if (text_is(verb, "const")) {
@@ -539,7 +562,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   }
   if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
 }
-struct constant_semantic_input { ckit::region_handle predecessor{}; };
+struct predecessor_semantic_input { ckit::region_handle predecessor{}; };
 ckit::grammar::native_result prepare_constant(ckit::context& context, void* opaque,
     uint16_t action, const ckit::fact_value* inputs, size_t count,
     ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
@@ -553,7 +576,7 @@ ckit::grammar::native_result prepare_constant(ckit::context& context, void* opaq
     diagnostics.fail("invalid constant native grammar binding", context.subject().source);
     return failed();
   }
-  const auto predecessor = static_cast<constant_semantic_input*>(opaque)->predecessor;
+  const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   const uint64_t environment = !predecessor ? 0
     : command_kind(inputs[1].words[0]) == command_kind::constant
       ? pack_owner(predecessor) : inputs[1].words[environment_word];
@@ -613,7 +636,7 @@ ckit::grammar::native_result prepare_constant(ckit::context& context, void* opaq
   return native_result::ready;
 }
 void resolve_constant(ckit::context& context, ckit::delta& delta) noexcept {
-  constant_semantic_input native{};
+  predecessor_semantic_input native{};
   bool located{};
   for (size_t i = 0; i < context.owner().region_count(); ++i) {
     const auto owner = context.owner().region(i).handle;
@@ -632,6 +655,53 @@ void resolve_constant(ckit::context& context, ckit::delta& delta) noexcept {
       status != ckit::grammar::status::native_error)
     delta.fail("constant semantic grammar configuration failure", context.subject().source);
 }
+ckit::grammar::native_result prepare_resident_command(ckit::context& context,
+    void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
+    ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
+  using native_result = ckit::grammar::native_result;
+  const auto fail_names = [&](const char* message, ckit::span source) noexcept {
+    problem.source = source;
+    snprintf(problem.message, sizeof(problem.message), "%s", message);
+    return native_result::error;
+  };
+  if (!opaque || !inputs || count != 2 || action || value.words[list_name_count_word] != 3)
+    return fail_names("invalid resident command native grammar binding", context.subject().source);
+  const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  value.words[environment_word] = !predecessor ? 0
+    : command_kind(inputs[1].words[0]) == command_kind::constant
+      ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  const auto source = context.bytes();
+  for (size_t i = 0; i < 3; ++i) {
+    const auto begin = value.words[1 + 2 * i], end = value.words[2 + 2 * i];
+    if (begin > end || end > source.size || end - begin > 63)
+      return fail_names("object name exceeds 63 bytes", context.subject().source);
+    char name[64]{};
+    memcpy(name, source.data + size_t(begin), size_t(end - begin));
+    if (!valid_name(name)) return fail_names("invalid object identifier",
+      {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
+  }
+  return native_result::ready;
+}
+void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
+  predecessor_semantic_input native{};
+  bool located{};
+  for (size_t i = 0; i < context.owner().region_count(); ++i) {
+    const auto owner = context.owner().region(i).handle;
+    if (owner == context.subject().handle) { located = true; break; }
+    native.predecessor = owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order", context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{
+    {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
+  };
+  const ckit::grammar::semantic_bindings bindings{
+    inputs, 2, {}, prepare_resident_command, &native, 1
+  };
+  const auto status = ckit::grammar::apply(grammar_detail::resident_command_semantics(), bindings, context, delta);
+  if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
+      status != ckit::grammar::status::native_error)
+    delta.fail("resident command semantic grammar configuration failure", context.subject().source);
+}
 void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
   semantic_diagnostics diagnostics{};
   forward_diagnostics forward{diagnostics, delta};
@@ -640,6 +710,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
+  if (kind == command_kind::merge_fragment) { resolve_resident_command(context, delta); return; }
   uint64_t environment{};
   if (!preceding_environment(context, delta, environment)) return;
   value.words[environment_word] = environment;
@@ -724,8 +795,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
 ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
-  // extract_many/merge_clade/merge_clades/merge_clades_into kinds22..25 use bits21..24.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24);
+  // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment
+  // kinds22..26 use bits21..25.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -1264,18 +1336,22 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes);
         }
       }
-    } else if (kind == command_kind::merge) {
+    } else if (kind == command_kind::merge || kind == command_kind::merge_fragment) {
+      const bool fragment = kind == command_kind::merge_fragment;
       object_handle sources[4]{}; resident_merge_report report{};
       const auto count = size_t(expected.names - 1);
       for (size_t i = 0; i < count; ++i)
         if (!workspace.lookup(names[i + 1], sources[i], err)) return failed();
-      if (!workspace.merge_graphs(names[0], sources, count, handle, report, err)) return failed();
+      const bool merged = fragment
+        ? workspace.merge_fragment(names[0], sources[0], sources[1], handle, report, err)
+        : workspace.merge_graphs(names[0], sources, count, handle, report, err);
+      if (!merged) return failed();
       ++impl_->committed; // One fully owned result is published before response output.
       if (output) {
         const auto& merge = report.merge; const auto& merger = report.merger; const auto& budget = report.output;
         written = fprintf(output,
-          "merged %s handle=%u:%llu count=%llu added=%llu published=%llu output_nodes=%llu output_edges=%llu output_mutations=%llu output_alleles=%llu reserved_bytes=%llu workers_requested=%u workers_used=%u snapshot_attempted=%u snapshot_complete=%u validated=%u cancelled=%u graphs_added=%llu source_nodes=%llu source_edges=%llu duplicate_nodes=%llu duplicate_edges=%llu add_calls=%llu add_successes=%llu add_failures=%llu projection_edges=%llu projection_mutations=%llu projection_alleles=%llu projection_shared_updates=%llu alternative_scanned_edges=%llu alternative_checks=%llu snapshot_clade_assignments=%llu validated_nodes=%llu validated_edges=%llu initialize_ns=%llu add_attempt_ns=%llu snapshot_ns=%llu validation_ns=%llu total_ns=%llu merger_limit_bytes=%llu merger_current_bytes=%llu merger_peak_bytes=%llu merger_scratch_peak_bytes=%llu merger_allocations=%llu merger_tracked_copy_bytes=%llu output_limit_bytes=%llu output_current_bytes=%llu output_peak_bytes=%llu output_scratch_peak_bytes=%llu output_allocations=%llu output_tracked_copy_bytes=%llu\n",
-          names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)report.count,
+          "%s %s handle=%u:%llu count=%llu added=%llu published=%llu output_nodes=%llu output_edges=%llu output_mutations=%llu output_alleles=%llu reserved_bytes=%llu workers_requested=%u workers_used=%u snapshot_attempted=%u snapshot_complete=%u validated=%u cancelled=%u graphs_added=%llu source_nodes=%llu source_edges=%llu duplicate_nodes=%llu duplicate_edges=%llu add_calls=%llu add_successes=%llu add_failures=%llu projection_edges=%llu projection_mutations=%llu projection_alleles=%llu projection_shared_updates=%llu alternative_scanned_edges=%llu alternative_checks=%llu snapshot_clade_assignments=%llu validated_nodes=%llu validated_edges=%llu initialize_ns=%llu add_attempt_ns=%llu snapshot_ns=%llu validation_ns=%llu total_ns=%llu merger_limit_bytes=%llu merger_current_bytes=%llu merger_peak_bytes=%llu merger_scratch_peak_bytes=%llu merger_allocations=%llu merger_tracked_copy_bytes=%llu output_limit_bytes=%llu output_current_bytes=%llu output_peak_bytes=%llu output_scratch_peak_bytes=%llu output_allocations=%llu output_tracked_copy_bytes=%llu%s",
+          fragment ? "merge_fragment" : "merged", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)report.count,
           (unsigned long long)report.added, (unsigned long long)report.published,
           (unsigned long long)report.output_nodes, (unsigned long long)report.output_edges,
           (unsigned long long)report.output_mutations, (unsigned long long)report.output_alleles, (unsigned long long)report.reserved_bytes,
@@ -1295,12 +1371,35 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           (unsigned long long)merger.allocations, (unsigned long long)merger.tracked_copy_bytes,
           (unsigned long long)budget.limit_bytes, (unsigned long long)budget.current_bytes,
           (unsigned long long)budget.peak_bytes, (unsigned long long)budget.scratch_peak_bytes,
-          (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes);
+          (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes, fragment ? "" : "\n");
+        if (fragment && written >= 0) {
+          const auto& projection = merge.fragment_projection_work;
+          const response_number fields[]{
+            {"fragment_calls",merge.fragment_calls},{"fragment_successes",merge.fragment_successes},{"fragment_failures",merge.fragment_failures},
+            {"fragment_attempt_ns",merge.fragment_attempt_ns},{"fragment_setup_ns",merge.fragment_setup_ns},
+            {"fragment_validation_ns",merge.fragment_validation_ns},{"fragment_local_ns",merge.fragment_local_ns},
+            {"fragment_context_ns",merge.fragment_context_ns},{"fragment_statistics_ns",merge.fragment_statistics_ns},
+            {"fragment_local_nodes",merge.fragment_local_nodes},{"fragment_internal_edges",merge.fragment_internal_edges},
+            {"fragment_context_attachments",merge.fragment_context_attachments},
+            {"fragment_context_node_scans",merge.fragment_context_node_scans},
+            {"fragment_context_partition_probes",merge.fragment_context_partition_probes},
+            {"fragment_statistics_leaf_sets",merge.fragment_statistics_leaf_sets},
+            {"fragment_projection_edges",projection.edges},{"fragment_projection_mutations",projection.mutation_records},
+            {"fragment_projection_alleles",projection.allele_values},{"fragment_projection_shared_updates",projection.shared_updates},
+            {"fragment_projection_copied_materializations",projection.copied_materializations},
+            {"fragment_projection_copied_builds",projection.copied_builds},
+            {"snapshot_calls",merge.snapshot_calls},{"snapshot_failures",merge.snapshot_failures},
+            {"anchored_calls",merge.anchored_calls},{"anchored_successes",merge.anchored_successes},
+            {"anchored_outside_node_scans",merge.anchored_outside_node_scans},
+            {"anchored_outside_edge_scans",merge.anchored_outside_edge_scans}
+          };
+          if (!response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
+        }
         for (size_t i = 0; written >= 0 && i < count; ++i) {
           const auto& input = report.inputs[i];
           written = fprintf(output,
-            "merge_input %s index=%u source=%u:%llu attempted=%u added=%u problem=%u problem_offset=%llu add_ns=%llu\n",
-            names[0], unsigned(i), input.source.slot, (unsigned long long)input.source.generation,
+            "%s %s index=%u source=%u:%llu attempted=%u added=%u problem=%u problem_offset=%llu add_ns=%llu\n",
+            fragment ? "merge_fragment_input" : "merge_input", names[0], unsigned(i), input.source.slot, (unsigned long long)input.source.generation,
             unsigned(input.attempted), unsigned(input.added), unsigned(input.problem),
             (unsigned long long)input.problem_offset, (unsigned long long)input.add_ns);
         }
@@ -1546,6 +1645,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
+        "merge_fragment(DEST, BASE, FRAGMENT); enriches all existing matching child-clade contexts.\n"
         "begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED); advance(RUN); inspect(RUN); finish(RESULT, RUN); help; quit;\n"
         "clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT); retire(RUN); drop(NAME); objects;\n"
         "validate(NAME0[, NAME1[, NAME2[, NAME3]]]); checks 1..4 immutable graphs with independent jobs.\n"
@@ -1571,6 +1671,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Each verified output owns a private output budget; independent jobs use workers, not one tree's DP.\n"
         "Merge ingests 1..4 ordered compatible reference-UA graphs serially into one new owned merged_result.\n"
         "Repeated inputs add current-projection multiplicity, not archival ancestry. Failed merge publishes nothing.\n"
+        "Merge_fragment seeds one complete BASE then adds one anchored_fragment's proper-subset tree locally.\n"
+        "All call-entry matching child-clade contexts receive it, regardless of parent genome; no match is an error.\n"
+        "Native fragment identity/genome/reference/branching checks apply; no new samples or UA fallback.\n"
+        "One serial merger/snapshot/validation/output; merge+output LIMITs, no controller/atlas or intermediate graph.\n"
+        "Its counts are local occurrence history, not a complete variant, novelty or optimizer-policy claim.\n"
         "Finish finalizes a successful prefix; retirement discards private work without creating a result. Occupied names are rejected.\n"
         "Drop releases one graph/name without cascading; a retained run's source is protected until retire.\n"
         "Objects lists copied graph/run metadata and workspace accounting once without advancing or inspecting.\n"
@@ -1579,7 +1684,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Extract prepares a fresh full-source controller-budget atlas; fragment+verification use a private output budget.\n"
         "Extract_many shares only that one atlas, checks every anchor first and publishes PREFIX_0.._3 together or none.\n"
         "Repeated/overlapping nodes are allowed; PREFIX<=61, one output LIMIT per result, serial extraction/verification.\n"
-        "Its anchored_fragment owns the source-parent UA boundary and supports validate/stats/objects/fitch/spr/drop plus checked merge_clade/merge_clades/merge_clades_into.\n"
+        "Its anchored_fragment owns the source-parent UA boundary and supports validate/stats/objects/fitch/spr/drop plus merge_fragment and checked merge_clade/merge_clades/merge_clades_into.\n"
         "Merge_clade requires an eligible ordinary-reference-UA sampled/Fitch parent and an exactly compatible fragment at parent NODE.\n"
         "It owns the original parent PLUS a substituted variant, not a destructive graft or exactly-two-tree guarantee.\n"
         "Fresh atlas/controller, merger and output LIMITs are reserved; native execution is serial, added is not novelty or improvement.\n"

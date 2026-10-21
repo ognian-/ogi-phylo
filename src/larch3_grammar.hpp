@@ -7,6 +7,7 @@ namespace ogi_phylo::larch3::grammar_detail {
 inline constexpr uint64_t syntax_key = 0x6c61726368330001ULL;
 inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
 inline constexpr uint64_t constant_kind = 21;
+inline constexpr uint64_t merge_fragment_kind = 26;
 inline constexpr size_t initializer_word = 13;
 enum class initializer : uint64_t { quoted_path = 1, alias = 2, numeric = 3 };
 enum class arithmetic_action : uint16_t { add, subtract, multiply };
@@ -15,13 +16,26 @@ struct constant_syntax {
   size_t name_begin{}, name_end{}, initializer_begin{}, initializer_end{};
   initializer kind{};
 };
+struct resident_command_syntax {
+  uint64_t kind{}, candidates{};
+  ckit::grammar::token_range names[3]{};
+};
 
 // Declaration composition and numeric binary precedence are grammar-authored.
-// Numeric primaries, checked arithmetic and ordinary commands remain bounded
-// compiled leaves; syntax and semantic descriptions are authored separately.
+// Numeric primaries, checked arithmetic and older ordinary commands remain
+// bounded compiled leaves. The resident fragment command is composed by a
+// whole syntax description, separately from its semantic prerequisite rules.
 bool recognize_constant(ckit::context&, ckit::delta&, size_t begin, size_t end,
                         constant_syntax&) noexcept;
+// no_match leaves an unrelated command to the older bootstrap parser. A
+// recognized keyword with a malformed whole production returns native_error;
+// the coarse command graph, not this completed-production helper, owns input
+// continuation. Captured ranges retain raw token indices, including newlines.
+ckit::grammar::status recognize_resident_command(ckit::context&, size_t begin,
+    size_t end, resident_command_syntax&) noexcept;
+char const* resident_command_signature() noexcept;
 ckit::grammar::semantic_description const& constant_semantics() noexcept;
+ckit::grammar::semantic_description const& resident_command_semantics() noexcept;
 ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept;
 ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept;
 

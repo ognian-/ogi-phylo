@@ -22,6 +22,28 @@ constexpr production alternatives[]{
 };
 constexpr syntax_description declaration{alternatives, 3, true};
 
+// The new command's complete signature, spelling and capture order live here,
+// rather than in the bootstrap verb/signature switch. The one-atom prefix
+// table shares its keyword and only distinguishes malformed targeted input
+// from an unrelated command; it cannot accept a partial command as complete.
+constexpr atom fragment_keyword{atom_kind::literal, {"merge_fragment", 14}};
+constexpr atom opening{atom_kind::literal, {"(", 1}};
+constexpr atom comma{atom_kind::literal, {",", 1}};
+constexpr atom closing{atom_kind::literal, {")", 1}};
+constexpr atom base_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 1};
+constexpr atom fragment_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 2};
+constexpr atom fragment_production[]{fragment_keyword, opening, name, comma,
+                                    base_name, comma, fragment_name, closing};
+constexpr production fragment_alternative[]{
+  {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
+   fragment_production, 8}
+};
+constexpr syntax_description resident_command{fragment_alternative, 1, true};
+constexpr production fragment_prefix[]{
+  {uint32_t(merge_fragment_kind), 0, fragment_production, 1}
+};
+constexpr syntax_description resident_prefix{fragment_prefix, 1, false};
+
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
 // Stable syntax IDs are deliberately independent of native arithmetic IDs.
 constexpr atom plus[]{ {atom_kind::literal, {"+", 1}} };
@@ -82,6 +104,39 @@ bool recognize_constant(ckit::context& context, ckit::delta& delta,
             input.raw(initialized.begin), input.raw(initialized.end - 1) + 1,
             initializer(selected.id)};
   return true;
+}
+
+ckit::grammar::status recognize_resident_command(ckit::context& context,
+    size_t begin, size_t end, resident_command_syntax& output) noexcept {
+  lexical_input input{&context, begin, end};
+  size_t count{};
+  for (size_t i = begin; i < end; ++i)
+    if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
+  const token_stream stream{&input, count, token_at};
+  syntax_matches matches{};
+  const auto outcome = match(resident_command, stream, 0, count, matches);
+  if (outcome == status::matched && matches.count == 1) {
+    auto const& selected = matches.matches[0];
+    resident_command_syntax prepared{};
+    prepared.kind = selected.id;
+    prepared.candidates = selected.candidates;
+    for (size_t i = 0; i < 3; ++i) {
+      auto const& captured = selected.captures[i];
+      if (!captured.present || captured.begin >= captured.end) return status::invalid;
+      prepared.names[i] = {input.raw(captured.begin),
+                           input.raw(captured.end - 1) + 1, true};
+    }
+    output = prepared;
+    return status::matched;
+  }
+  if (outcome == status::invalid || outcome == status::exhausted) return outcome;
+  syntax_matches prefix{};
+  const auto targeted = match(resident_prefix, stream, 0, count, prefix);
+  return targeted == status::matched ? status::native_error : status::no_match;
+}
+
+char const* resident_command_signature() noexcept {
+  return "expected merge_fragment(DEST, BASE, FRAGMENT)";
 }
 
 ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept {
