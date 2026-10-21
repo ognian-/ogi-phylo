@@ -1,0 +1,77 @@
+{
+  "schema":"ogi-phylo-campaign54-summary-v1",
+  "campaign":54,
+  "title":"Three independently owned fragments from ONE transient source atlas",
+  "status":{"evaluation":"PASS","independent_packet_review":"PASS","final_summary_review":"PASS","final_documentation_review":"PASS","closure":"COMPLETE","ordinal":2,"umbrella_completed":2,"umbrella_target":5,"goal":"ACTIVE"},
+  "epoch":{
+    "base":"/home/ogi-agent/github/ogi-phylo-results/campaign54-extract-many-attempt1.tsv",
+    "started_utc":"2026-10-21T04:58:09.953066+00:00","completed_utc":"2026-10-21T04:58:11.191058+00:00","children":4,"successes":4,"retries":0,
+    "identity_columns":["bytes","sha256"],
+    "aggregate":[973,"0078a5de19b104d36bf8aae40dfe40a195bb4f76d3e610ea8436d8477545bac6"],
+    "manifest_json":[232597,"fe06ba37085cd1d896bc0d73cbe8af784738231b021e82bef46de36fe50f5092"],
+    "raw_runs_jsonl_gz":[5791,"db798964f4db0da68f76a17489e15a04134208e966e2366dfbf840c83abe1da5"],
+    "raw_records":4,"stdout_lines":200,"stdout_utf8_bytes":67135,"stdin_sha256":"496769548b79d01637809ecf741aeea97e62aa2e025389a4da022bede5babd6e",
+    "requests_sha256":"81d7f68ba4ff8cbc9c3eac0a08f32388a263f8749c6874fac9d2ca19ea78c75c",
+    "digest_encoding":"SHA256 compact sorted ensure_ascii JSON: ordered configuration/command/stdin_sha256 requests; complete source_sha256 maps. Full originals/reports remain external."
+  },
+  "source_freeze":{
+    "columns":["commit","source_files","source_map_sha256"],
+    "ogi_phylo":["ebc988be8960ee0710568a280f0f9f76efd51be5",294,"1f9468b481df54543d0ea0c07f4bc04eb40e2f06811c43cb98863b012577365f"],
+    "ckit":["51544ef5b0dfdeb53ada3d2b51118528712f6495",7,"d241dc3b0aedf5171887cb162df5ab420de16ce79240b94f085de80477eaf508"],
+    "libogi":["f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e",416,"4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"],
+    "worktrees":"Source-frozen, NOT clean acquisition worktrees: app/ckit documentation edits and retained logs recorded; libogi clean. Closure pending."
+  },
+  "build":{
+    "directory":"/home/ogi-agent/github/ogi-phylo/build-campaign44","type":"Release","flags":"-O3 -DNDEBUG","compiler":"/home/ogi-agent/install/gcc-trunk/bin/g++-trunk","compiler_sha256":"776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cache_sha256":"81c41200ea570e266f53c84b5614c70e5679c78cc8748749c1a89626d193c178","compile_commands_sha256":"4069c1aaf4e28692cf4340190e62900b1d33de319d2a7de1a4cd09a1dfe3d395",
+    "executable_columns":["bytes","sha256"],"larch3":[1491568,"69eeffc6b84c6c9cac5133b1872fbbe4440f0764daa0bfecb7d2ecf89c88f505"],"ogi_phylo_measure":[15768,"931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"]
+  },
+  "input":{"path":"/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb","bytes":956827,"sha256":"6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8","nodes":13299,"edges":13298,"mutations":17054,"alleles":17054,"leaves":9984,"reference_bytes":29903,"source_is_tree":true,"parent_seed":1979,"parent_id":12,"parent_count":1,"clean_binding_no_donor_four_ID_metadata":true},
+  "recipe":{
+    "per_child":{"commands":19,"response_lines":50,"samples":1,"shared_atlas_preparations":1,"extract_many_calls":1,"extraction_and_verification_jobs":3,"Fitch_jobs":3,"validation_jobs":6},
+    "totals":{"commands":76,"response_lines":200,"shared_atlases":4,"extraction_and_verification_jobs":12,"Fitch_jobs":12,"validation_jobs":24},
+    "workflow":"load/sample ONE parent1979/id12; extract_many(frag,parent_0,12,13,15); Fitch3; objects/validate3/objects; drop ALL5 inputs; validate SAME survivors/objects; drop outputs/objects/quit. Exact19 commands bound by raw stdin SHA.",
+    "policy":{"genome_access":"stream-bulk","emission":"journal","tile_sites":16,"active_site_cap":1000000,"node_site_work_cap":1000000000,"journal_cap":1000000},
+    "clade_columns":["runtime_node","incoming_sample_edge","preorder_begin","preorder_end","nodes_with_UA","edges","leaves","mutations_and_alleles"],"clades":[[12,11,73,769,697,696,516,1057],[13,12,769,1762,994,993,756,1259],[15,14,1763,1880,118,117,86,136]],"source_parent_each":5,"boundary_entries_each":31,
+    "response_schema":{"shared_summary_numeric_fields":22,"per_output_numeric_fields":38,"shared_atlas_and_controller":"ONLY summary, never duplicated into job records"},
+    "no_extra_work":{"PB_exports":0,"state_exports":0,"script_exports":0,"warmups":0,"preparation_children":0,"history_walks":0,"redraws":0,"runs_20B":0}
+  },
+  "actual_science":{
+    "selection_signature":"18292765387683707212","signature_encoding":"Exact u64 DECIMAL STRING, never a JavaScript number.","sample_choice_groups":0,"sample_rng_draws":0,
+    "shared_atlas":{"nodes":13299,"edges":13298,"leaves":9984,"index_bytes":425568,"prepared_each":1,"published_fragments_each":3,"cancelled":0},
+    "extractions":"All12 anchor/extract/verify/publish succeed, problem/offset0; N/E/L/M/A match clades. Native workspace_bytes0 is unused, NOT allocation-free.",
+    "Fitch_columns":["source_score","score","source_ua_score","ua_score","active_sites","tiles","node_site_cells","edge_site_cells","leaf_lookups"],
+    "Fitch_roles":[[1057,1057,1,1,836,53,582692,581856,431376],[1259,1259,1,1,1021,64,1014874,1013853,771876],[136,136,1,1,152,10,17936,17784,13072]],
+    "endpoint_binding":"Independent canonical PB/BFS binds source scores1057/1259/136 and incoming cost1 each. Equality with mutation counts is benchmark-specific, NOT a generic invariant. Boundary31 is inherited state, NOT UA cost1.",
+    "Fitch_common":"All12 succeed, dp_passes1, M/A=score; native verify score/UA/cells match. No score/topology gain; kinds stay anchored_fragment.",
+    "validation_common":{"tree_fast_path":1,"leaf_set_nodes":0,"leaf_set_index_bytes":0,"leaf_union_visits":0,"leaf_multiway_calls":0,"leaf_multiway_operands":0,"leaf_multiway_node_visits":0,"leaf_multiway_new_branches":0,"leaf_multiway_workspace_bytes":0},
+    "validation_role_columns":["nodes_checked","edges_checked","genome_branch_visits","genome_leaf_visits","genome_shared_subtrees_skipped","genome_shared_entries_skipped"],"validation_roles":[[697,696,13816,2145,4093,25969],[994,993,16987,2549,5430,33735],[118,117,1992,303,651,4231]],
+    "role_checks":"All15 counters agree per role across configs and source drops; distinct roles are NOT equated.",
+    "inventories":[8,8,3,0],"loads_each":1,"inspections_each":0,"input_handles":["0:1","1:1","2:1","3:1","4:1"],"assigned_handles":["5:1","6:1","7:1"],"cleanup":"Read-only snapshots identical; same assigned owners survive ALL5 input drops. Final graphs/private charges/quotas0, main192B before destruction. Four exit0/empty-stderr children pass destructor shared-budget0 guard."
+  },
+  "resources":{
+    "limits_MiB":{"main":512,"parser":16,"controller":32,"each_validation_scratch":32,"each_output":128,"aggregate":2048},"local_fragment_caps":[4096,2048],"timeout_seconds":300,"address_space_bytes":274877906944,
+    "workspace_LIMIT_MiB":{"batch_extract_admission":1056,"Fitch_admission":1440,"all_owners_retained":1408,"validation_before_drops":1536,"survivors":896,"validation_after_drops":1024},
+    "shared_atlas_controller_each":{"current_after_return":0,"peak_bytes":532296,"scratch_peak_bytes":196640,"allocations":21,"tracked_copy_bytes":130944},
+    "extraction_output_peak_bytes":{"chain":[626243,866671,146827],"cdra":[1444776,1714720,745968]},"extraction_output_tracked_copy_bytes":[277507,371503,69499],"extraction_payload_copied_bytes":[277059,371487,69259],
+    "fragment_and_assigned_current_bytes":{"chain":[608331,816399,139595],"cdra":[1426864,1689008,738736]},"assigned_output_peak_bytes":{"chain":[997819,1377003,205715],"cdra":[1816352,2249612,804856]},"assigned_tracked_copy_bytes":[222543,306035,62427],
+    "native_validation_CURRENT_admission_bytes_P1_P4":{"chain":[102593242,103117530],"cdra":[104883525,105407813]},"admission_scope":"Unchanged after drops: selected assigned CURRENTs +96MiB scratch LIMITs +control; unselected main/inputs excluded. NOT workspace LIMITs; unprinted Fitch native totals not claimed.",
+    "Fitch_controller_current_after_join":0,"Fitch_controller_allocations":27,"Fitch_controller_tracked_copy_bytes":0
+  },
+  "observation_columns":["storage","workers","process_wall_seconds","peak_rss_kib","user_seconds","system_seconds","sample_batch_ns","atlas_prepare_ns","extract_batch_ns","fitch_initialization_ns","fitch_batch_ns","validation_before_ns","validation_survivor_ns","fitch_peak_active","validation_peak_active","fitch_controller_peak_bytes","assigned_output_peak_sum_bytes","assigned_current_bytes","owned_after_input_drops_bytes","final_main_bytes"],
+  "observations":[
+    ["chain",1,0.126904689,27456,0.116851000,0.010015000,35716624,12998022,19719128,724952,33362204,1190235,1125702,1,1,365621,2580537,1564325,1577477,192],
+    ["chain",4,0.112751003,27996,0.108889000,0.021075000,37631253,13356866,20037814,752261,20279604,584991,578635,3,3,1152053,2580537,1564325,1577477,192],
+    ["cdra",1,0.127608480,30748,0.104638000,0.022889000,36606402,13643704,21268348,739061,32377651,1048318,996915,1,1,365621,4870820,3854608,3867760,192],
+    ["cdra",4,0.116157582,31508,0.119480000,0.016594000,34689887,13828994,22364018,774540,22476113,642679,572210,3,3,1152053,4870820,3854608,3867760,192]
+  ],
+  "verification":{
+    "app":{"Release":[122,137.72],"Debug":[30,42.75],"ASan":[30,113.73],"UBSan":[30,63.86],"TSan":[30,225.87],"restored":[30,12.59],"host_synthetic_groups":14,"logs":"results/campaign54-{release,debug,asan,ubsan,tsan}-attempt1.log; campaign54-restored-release.log"},
+    "shared_unchanged":{"Release":[2,0.24],"reference":"../ckit/results/campaign22-shared-release-attempt1.log"},
+    "C22":{"commit":"81813c9040b60570b48837b46ad438023a56be90","passed_each":2,"actual_CLI_processes_each":188,"Release_Debug_ASan_UBSan_TSan_seconds":[19.11,24.03,34.67,28.15,128.70],"restored":[2,17.81],"fixed_owned_bytes":49387112,"requested_live_peak_bytes":39719792,"each_delta_from_C21":1152,"not_RSS":true,"reference":"../ckit-c/RESULTS.md"},
+    "private_cost_columns":["seconds","max_child_RSS_KiB"],"private_costs":{"extraction":[2.192148243,86180],"command":[2.798950845,93120],"C_frontend":[4.596780008,78192]},"cost_scope":"j1/drained/warm/strict; ONE TU+archive, command adds larch3 link, C TWO links. Not clean/aggregate RSS. Exact restoration/restored checks PASS; campaign54 extraction/command and campaign22 frontend metrics.tsv retained.",
+    "failure_chronology":"New CLI test split const scope across completed REPL submissions:16 subtests failed, native passed. Test-only same-submission repair preserves multiline coverage. CLI2 overlapped build:INELIGIBLE, retained; CLI3/final profiles eligible. C retains brace compile failure/pre-test race repair/two bad-range test failures/Debug GCC17 reset-temporary ICE, then bounded-reset fix and FIVE refreshed profiles; see C22 RESULTS. FIRST finite packet has no failure/retry."
+  },
+  "limits":"Single whole-CLI observations; no timing/allocator/biology gate. ONE fresh FULL-source atlas, not cached; extraction/verification SERIAL at P4. Outer atlas_prepare_ns nests in extract_batch_ns, native atlas_total_ns/job phases further nested. C53 history is NOT new paired/statistical control. Fitch prepared4/observed3/validation effective3 do not prove CPU/intra-query parallelism. Zero exports prove copied anchors/work/kind/owners/survival, NOT full payload/genome equality/independent optimum (tiny literal/dense/direct tests own stronger proof). No-choice tree is not DAG enrichment. Current/peaks/LIMIT/VA/RSS differ; ordinal2 complete at2/5, same goal ACTIVE.",
+  "reproduce":"python3 -B tools/benchmark_larch3_extract_many.py --workload build-campaign44/larch3 --runner build-campaign44/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/NEW-campaign54.tsv"
+}

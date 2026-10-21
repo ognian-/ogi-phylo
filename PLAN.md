@@ -3,7 +3,7 @@
 ## Autonomous continuation
 
 Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
-authorized under ONE ACTIVE umbrella,1/5 complete. The
+authorized under ONE ACTIVE umbrella,2/5 complete. The
 [shared progress table](../ckit/PLAN.md#autonomous-five-campaign-run) owns counting
 and continuation. Select each later scope from the preceding actual findings;
 do not preselect four additional features or count planning as completion.
@@ -23,9 +23,9 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Current frontier: Campaign54 planned — bounded shared-atlas multi-extraction
+## Completed Campaign54 — bounded shared-atlas multi-extraction
 
-New run2/5 planned;1/5 remains complete under the SAME ACTIVE goal. Clean
+New run2/5 complete;2/5 complete under the SAME ACTIVE goal. Clean
 baselines are app `211d1f4`, shared `34a59b4`, C `f8db3fa`, unchanged libogi
 `f0d0d5d`. C53's FIRST four actual observations spent40.240105–42.146910ms
 preparing THREE fresh source-wide atlases, inside47.519732–49.956984ms of
@@ -33,9 +33,29 @@ workspace extraction; whole CLI wall was139.136761–156.733692ms. Eliminate
 repeated global preparation in an explicit useful batch API, without a
 persistent cache or a new native algorithm. These are motivation observations,
 not a promised speedup, allocator win or matched-performance gate. Review and
-commit this concrete plan before source/tests; pair the separately planned C22.
+commit this concrete plan before source/tests; reviewed a1f9cac preceded source
+ebc988b. Independent production/native/CLI/host/profile/cost reviews pass.
+Full Release122/122137.72s and focused30 Debug/ASan/UBSan/TSan42.75/113.73/
+63.86/225.87s pass. Two drained warm j1 private costs: extraction2.192148243s/
+86,180KiB one TU/archive and command2.798950845s/93,120KiB one TU/archive/CLI
+link. Exact frozen-source restoration/full relink and restored30/30 12.59s pass.
+FIRST four-child evaluation passes19 commands/50 responses each, four atlases,
+12 extracts/verify,12 Fitch and24 validation jobs with all five input drops,
+inventories8→8→3→0. Atlas12.998–13.829ms/extract batch19.719–22.364ms and
+whole112.75–127.61ms are unmatched first observations, not a general speedup.
+Independent final packet/summary/docs reviews and scoped coordinated closure pass.
+The original CLI submission-scope test failure and ineligible overlapped CLI
+epoch are retained; correctly admitted corrected CLI1/1 passes0.27s.
+Pair the separately planned C22. Recommended next, NOT started: fragment-local
+SPR through existing fixed-UA kernels, preserving anchored_fragment PER INPUT
+for mixed/repeated/empty-UA outputs and proving strict-selection/tiny science/
+ownership before any broader permissions. After dropping five earlier inputs,
+three assigned sources reserve896MiB; explicit working128/output128/controller32
+adds800MiB for1696MiB admission within2GiB. Before those drops2208MiB must
+reject. Existing local caps bound INPUT, not possible SPR output growth. No next
+plan, implementation, new optimizer or cache is implied before this closure.
 
-- [ ] Add exactly `workspace::extract_clades(const char* prefix,
+- [x] Add exactly `workspace::extract_clades(const char* prefix,
       object_handle source, const uint64_t* nodes, size_t count,
       object_handle (&outputs)[4], resident_extraction_batch_report&, error&)
       noexcept`. Count1..4, prefix identifier1..61, generated names PREFIX_0..3;
@@ -44,7 +64,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       each with a DISTINCT independently owned graph/private budget. Preserve
       existing extract_clade and extract(DEST,TREE,NODE), default behavior and
       response bytes; no single-call batching or new default is implied.
-- [ ] Add `extract_many(PREFIX,TREE,NODE0[,NODE1[,NODE2[,NODE3]]])` through
+- [x] Add `extract_many(PREFIX,TREE,NODE0[,NODE1[,NODE2[,NODE3]]])` through
       the existing two pure syntax/semantic rules and two16-word facts. Append
       private command kind22 after constant21; keep private constant21 outside
       the scientific mask. Existing narrow(kind-1) requires mask
@@ -62,7 +82,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       summary and COUNT `extract_job PREFIX_i` response rows. Preserve sticky
       failure, consumed replay, fresh begin and committed-output-write failure
       semantics; never retry a committed batch after response failure.
-- [ ] Copy bounded prefix, source value and all valid1..4 node-span values
+- [x] Copy bounded prefix, source value and all valid1..4 node-span values
       BEFORE report reset or output mutation, including inputs borrowed from a
       previous report. Null/invalid counts reset reports without reading an
       invalid span; caller output/report storage is disjoint, as in the single
@@ -73,7 +93,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       eligible ordinary reference-UA sampled_tree/fitch_tree, never DAG,
       merged_result or prior/derived anchored_fragment. Existing fragment
       allowlist and every sample/save/merge/run/clades/reextract/SPR ban stay.
-- [ ] Initialize exactly ONE fresh transient anchored_source per admitted
+- [x] Initialize exactly ONE fresh transient anchored_source per admitted
       call, even if a retained run has a matching atlas. Use existing immutable
       initialize/prepare_anchor/extract/verify, no persistent atlas/cache,
       active-run borrowing, source mutation or borrowed anchor authority. After
@@ -84,7 +104,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       executes native extraction/verification bodies SERIALLY; workers affect
       existing downstream work only. No task pool, submitted-job/CPU-overlap
       claim or invented parallel batch is required to amortize the atlas.
-- [ ] Admit COMPLETE workspace LIMIT reservations, including active-run and
+- [x] Admit COMPLETE workspace LIMIT reservations, including active-run and
       future-output quotas, plus ONE controller_bytes and checked
       COUNT*output_bytes before allocation; accept exact UINT64_MAX and reject
       arithmetic overflow. Each independent output LIMIT covers its extraction,
@@ -94,7 +114,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       ownership multiplication. Native calls complete synchronously; check
       stop before allocation, after atlas/anchor preparation, between output
       phases and before publication, never promise mid-kernel interruption.
-- [ ] Stage every graph privately; only after ALL exact verifications and the
+- [x] Stage every graph privately; only after ALL exact verifications and the
       final stop gate publish COUNT anchored_fragment owners in ONE bounded
       nonfallible commit. Any error/stop destroys ALL staged graphs, including
       earlier successfully verified siblings, then their budgets; no partial
@@ -103,7 +123,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       descriptor allocation/peak history may rise. Outputs import their own UA,
       reference/text/payload/genomes and survive source/run destruction, with no
       reinsertion, rebasing, parent-edit or complete-universe merge permission.
-- [ ] New copied resident_extraction_batch_report holds common source/count/
+- [x] New copied resident_extraction_batch_report holds common source/count/
       published/reserved_bytes, ONE anchored_source_metrics, atlas_prepared,
       cancelled, atlas_prepare_ns/total_ns and post-cleanup controller budget.
       Each of four job reports holds output handle (valid only if published),
@@ -117,7 +137,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       common; per-slot failures identify the actual request. Never duplicate
       shared atlas time/index/controller across jobs, sum nested phases as
       disjoint, or call summed owner peaks a simultaneous process maximum.
-- [ ] Independent native tests chain/CDRA/P1P4: counts1..4 and anchors1/2/9/2
+- [x] Independent native tests chain/CDRA/P1P4: counts1..4 and anchors1/2/9/2
       cover whole real-root clade, overlap, singleton and duplicate. Compare
       full exact topology/runtime mapping/payload/weights/genomes/actual parent
       UA against existing single extractions AND independent tiny DFS/literal
@@ -127,12 +147,13 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       still reject. Exercise count/null/badprefix/duplicate names/free slots,
       source/stale/foreign/UA/bad IDs, all anchors capped before output acquire,
       quota exactMAX/overflow and a late larger-output quota failure after an
-      earlier successful small sibling, current0 cleanup/retry, phase stop,
+      earlier successful small sibling, current0 cleanup/retry and prestop.
+      Later synchronous stop gates are source-reviewed, not forced tests. Cover
       natural input aliases and active-run histories/views. No timing or fault
       injection framework. Real tiny CLI tests cover1..4/expression constants,
       exact response identities/counts, numeric failures, --check, replay,
       failed batch/suffix, fresh begin and committed response-write failure.
-- [ ] FIRST finite FOUR CLI children only, chain/CDRA x P1/P4, SAME canonical
+- [x] FIRST finite FOUR CLI children only, chain/CDRA x P1/P4, SAME canonical
       956827B PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8,
       sample_batch(parent,source,1979,12,1), then
       extract_many(frag,parent_0,12,13,15). Keep C53 Fitch/validation/drop/survivor
@@ -152,7 +173,7 @@ commit this concrete plan before source/tests; pair the separately planned C22.
       copied work/kind/ownership/survival, not full-byte/independent biology;
       tiny controls own full science. Compare C53 only as informative unmatched
       first observations, never a same-work speed gate or universal win.
-- [ ] Root admits full relevant Release plus focused Debug/ASan/UBSan/TSan
+- [x] Root admits full relevant Release plus focused Debug/ASan/UBSan/TSan
       and actual CLI/legacy extraction/fragment-Fitch controls. Observe only
       informative changed extraction/workspace and command TU compile cost/
       fanout with exact restoration/relink; no unchanged clean/kernel/proof

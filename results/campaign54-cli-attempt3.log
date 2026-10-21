@@ -1,0 +1,28 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 99
+    Start 99: test_larch3_extract_many_cli
+
+99: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+99: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+99: Test timeout computed to be: 180
+99: ...
+99: ----------------------------------------------------------------------
+99: Ran 3 tests in 0.190s
+99: 
+99: OK
+1/1 Test #99: test_larch3_extract_many_cli .....   Passed    0.27 sec
+
+The following tests passed:
+	test_larch3_extract_many_cli
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.27 sec

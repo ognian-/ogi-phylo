@@ -1,0 +1,398 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 28
+    Start 28: test_larch3_extract_many
+
+28: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_extract_many
+28: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+28: Test timeout computed to be: 180
+28: extract_many quota backing=chain workers=1 leaf_peak=85464 root_peak=85776 late_discard=1
+28: extract_many quota backing=chain workers=4 leaf_peak=85464 root_peak=85776 late_discard=1
+28: extract_many quota backing=cdra workers=1 leaf_peak=673880 root_peak=674192 late_discard=1
+28: extract_many quota backing=cdra workers=4 leaf_peak=673880 root_peak=674192 late_discard=1
+28: shared-atlas multi-extraction exact science/atomicity/lifetimes tests passed
+1/2 Test #28: test_larch3_extract_many .........   Passed    0.16 sec
+test 99
+    Start 99: test_larch3_extract_many_cli
+
+99: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+99: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+99: Test timeout computed to be: 180
+99: FFFFFFFFFFFFFFFF..
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='1', count=1)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='1', count=2)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='1', count=3)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='1', count=4)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='4', count=1)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='4', count=2)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='4', count=3)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='chain', workers='4', count=4)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='1', count=1)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='1', count=2)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='1', count=3)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='1', count=4)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='4', count=1)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='4', count=2)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='4', count=3)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ======================================================================
+99: FAIL: test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors (__main__.ExtractManyCli.test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors) (storage='cdra', workers='4', count=4)
+99: ----------------------------------------------------------------------
+99: Traceback (most recent call last):
+99:   File "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py", line 52, in test_counts_expressions_duplicate_owners_fitch_and_source_free_survivors
+99:     self.assertEqual((actual.returncode, actual.stderr), (0, ""), actual.stderr)
+99:     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+99: AssertionError: Tuples differ: (1, 'larch3: stopped after committed_comma[170 chars])\n') != (0, '')
+99: 
+99: First differing element 0:
+99: 1
+99: 0
+99: 
+99: + (0, '')
+99: - (1,
+99: -  'larch3: stopped after committed_commands=2; unknown constant name (only '
+99: -  'earlier declarations are visible) (offset 26)\n'
+99: -  'larch3: unknown constant name (only earlier declarations are visible) (code '
+99: -  '2, offset 26)\n') : larch3: stopped after committed_commands=2; unknown constant name (only earlier declarations are visible) (offset 26)
+99: larch3: unknown constant name (only earlier declarations are visible) (code 2, offset 26)
+99: 
+99: 
+99: ----------------------------------------------------------------------
+99: Ran 3 tests in 0.156s
+99: 
+99: FAILED (failures=16)
+2/2 Test #99: test_larch3_extract_many_cli .....***Failed    0.24 sec
+
+The following tests passed:
+	test_larch3_extract_many
+
+50% tests passed, 1 tests failed out of 2
+
+Total Test time (real) =   0.40 sec
+
+The following tests FAILED:
+	 99 - test_larch3_extract_many_cli (Failed)
+Errors while running CTest
+Output from these tests are in: /home/ogi-agent/github/ogi-phylo/build-campaign44/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

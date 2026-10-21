@@ -1,0 +1,472 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 22
+      Start 22: test_fixed_root
+
+22: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_fixed_root
+22: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+22: Test timeout computed to be: 60
+22: Fixed-root independent boundary/Fitch/SPR/native tests passed
+ 1/30 Test #22: test_fixed_root .....................   Passed    0.30 sec
+test 23
+      Start 23: test_genome_transfer
+
+23: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_genome_transfer
+23: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+23: Test timeout computed to be: 60
+23: genome-transfer tests passed
+ 2/30 Test #23: test_genome_transfer ................   Passed    0.08 sec
+test 24
+      Start 24: test_larch3
+
+24: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3
+24: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+24: Test timeout computed to be: 60
+24: larch3 backing=chain workers=1 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=chain workers=4 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=cdra workers=1 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+24: larch3 backing=cdra workers=4 append_rule_runs=2 fresh_rule_runs=5 reused_regions=1 parser_live_bytes=8041540 parser_peak_bytes=8041540
+ 3/30 Test #24: test_larch3 .........................   Passed    2.61 sec
+test 25
+      Start 25: test_larch3_constants
+
+25: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_constants
+25: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+25: Test timeout computed to be: 180
+25: constant command cascade/manual-values/names/24reads/lifetime/replay tests passed
+ 4/30 Test #25: test_larch3_constants ...............   Passed    0.64 sec
+test 26
+      Start 26: test_larch3_drop
+
+26: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_drop
+26: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+26: Test timeout computed to be: 180
+26: resident_drop backing=chain workers=1 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=1 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=1 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=1 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=1 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=4 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=4 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=4 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=4 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=chain workers=4 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=1 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=1 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=1 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=1 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=1 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=4 phase=0 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=4 phase=1 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=4 phase=2 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=4 phase=3 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+26: resident_drop backing=cdra workers=4 phase=4 source_protected=1 independent_parent=1 exact_payload_genomes=1 slot_reuse=1 zero_owned=1
+ 5/30 Test #26: test_larch3_drop ....................   Passed    1.32 sec
+test 27
+      Start 27: test_larch3_extract
+
+27: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_extract
+27: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+27: Test timeout computed to be: 180
+27: resident extraction literal-DFS/payload/UA/ownership/guards/limits/replay tests passed
+ 6/30 Test #27: test_larch3_extract .................   Passed    0.45 sec
+test 28
+      Start 28: test_larch3_extract_many
+
+28: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_extract_many
+28: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+28: Test timeout computed to be: 180
+28: extract_many quota backing=chain workers=1 leaf_peak=85464 root_peak=85776 late_discard=1
+28: extract_many quota backing=chain workers=4 leaf_peak=85464 root_peak=85776 late_discard=1
+28: extract_many quota backing=cdra workers=1 leaf_peak=673880 root_peak=674192 late_discard=1
+28: extract_many quota backing=cdra workers=4 leaf_peak=673880 root_peak=674192 late_discard=1
+28: shared-atlas multi-extraction exact science/atomicity/lifetimes tests passed
+ 7/30 Test #28: test_larch3_extract_many ............   Passed    0.78 sec
+test 29
+      Start 29: test_larch3_feedback
+
+29: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_feedback
+29: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+29: Test timeout computed to be: 180
+29: resident_feedback storage=chain workers=1 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=point emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=point emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream-events emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream-events emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream-bulk emission=two-pass numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=literals rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=expressions rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=1 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=chain workers=4 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=1 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+29: resident_feedback storage=cdra workers=4 access=stream-bulk emission=journal numeric=path-constants rounds=2 typed_rounds=2 peak_graph_slots=8 independent_choices_rng_dense=1 serial_full_records=1
+ 8/30 Test #29: test_larch3_feedback ................   Passed    8.36 sec
+test 30
+      Start 30: test_larch3_fitch
+
+30: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_fitch
+30: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+30: Test timeout computed to be: 180
+30: resident_fitch backing=chain workers=1 diverse_inputs=2 all_or_none=1 exact_oracle=1
+30: resident_fitch backing=chain workers=4 diverse_inputs=2 all_or_none=1 exact_oracle=1
+30: resident_fitch backing=cdra workers=1 diverse_inputs=2 all_or_none=1 exact_oracle=1
+30: resident_fitch backing=cdra workers=4 diverse_inputs=2 all_or_none=1 exact_oracle=1
+ 9/30 Test #30: test_larch3_fitch ...................   Passed    2.42 sec
+test 31
+      Start 31: test_larch3_fragment_fitch
+
+31: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_fragment_fitch
+31: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+31: Test timeout computed to be: 60
+31: fragment-local fixed-UA Fitch exact science/kinds/lifetimes/cleanup tests passed
+10/30 Test #31: test_larch3_fragment_fitch ..........   Passed    1.49 sec
+test 32
+      Start 32: test_larch3_lifecycle
+
+32: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_lifecycle
+32: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+32: Test timeout computed to be: 180
+32: resident_inventory backing=chain workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+32: resident_retirement backing=chain workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_inventory backing=chain workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+32: resident_retirement backing=chain workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=chain workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_inventory backing=cdra workers=1 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+32: resident_retirement backing=cdra workers=1 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=1 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=1 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=1 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=1 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_inventory backing=cdra workers=4 independent_topology=1 raw_pagination=1 local_caps=1 temporary_retry=1 atlas_reuse=1
+32: resident_retirement backing=cdra workers=4 phase=0 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=4 phase=1 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=4 phase=2 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=4 phase=3 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+32: resident_retirement backing=cdra workers=4 phase=4 source_loaded_once=1 stale_run=1 recovered_exact=1 zero_cleanup=1
+11/30 Test #32: test_larch3_lifecycle ...............   Passed    1.43 sec
+test 33
+      Start 33: test_larch3_merge
+
+33: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_merge
+33: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+33: Test timeout computed to be: 180
+33: resident_merge backing=chain requested_workers=1 actual_workers=1 independent_union=8N10E choices=2
+33: resident_merge backing=chain requested_workers=4 actual_workers=1 independent_union=8N10E choices=2
+33: resident_merge backing=cdra requested_workers=1 actual_workers=1 independent_union=8N10E choices=2
+33: resident_merge backing=cdra requested_workers=4 actual_workers=1 independent_union=8N10E choices=2
+12/30 Test #33: test_larch3_merge ...................   Passed    1.21 sec
+test 34
+      Start 34: test_larch3_numeric
+
+34: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_numeric
+34: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+34: Test timeout computed to be: 180
+34: numeric command manual-values/diagnostics/bounds/pure-refinement/lifetime/replay tests passed
+13/30 Test #34: test_larch3_numeric .................   Passed    0.68 sec
+test 35
+      Start 35: test_larch3_objects
+
+35: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_objects
+35: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+35: Test timeout computed to be: 180
+35: resident_objects backing=chain workers=1 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=1 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=1 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=1 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=1 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=4 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=4 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=4 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=4 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=chain workers=4 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=1 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=1 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=1 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=1 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=1 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=4 phase=0 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=4 phase=1 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=4 phase=2 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=4 phase=3 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+35: resident_objects backing=cdra workers=4 phase=4 independent_owners=1 zero_effects=1 exact_science_views_genomes=1
+14/30 Test #35: test_larch3_objects .................   Passed    0.95 sec
+test 36
+      Start 36: test_larch3_paths
+
+36: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_paths
+36: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+36: Test timeout computed to be: 180
+36: path command types/aliases/24reads/escaped-files/ownership/replay tests passed
+15/30 Test #36: test_larch3_paths ...................   Passed    0.26 sec
+test 37
+      Start 37: test_larch3_sample_batch
+
+37: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_sample_batch
+37: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+37: Test timeout computed to be: 180
+37: resident_sample_batch backing=chain workers=1 small_peak=43704 large_peak=43792 discarded_native_success=1
+37: resident_sample_batch backing=chain workers=4 small_peak=43704 large_peak=43792 discarded_native_success=1
+37: resident_sample_batch backing=cdra workers=1 small_peak=607560 large_peak=607648 discarded_native_success=1
+37: resident_sample_batch backing=cdra workers=4 small_peak=607560 large_peak=607648 discarded_native_success=1
+16/30 Test #37: test_larch3_sample_batch ............   Passed    1.21 sec
+test 38
+      Start 38: test_larch3_save
+
+38: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_save
+38: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+38: Test timeout computed to be: 180
+38: resident_save backing=chain workers=1 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=1 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=1 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=1 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=1 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=4 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=4 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=4 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=4 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=chain workers=4 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=1 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=1 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=1 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=1 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=1 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=4 phase=0 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=4 phase=1 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=4 phase=2 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=4 phase=3 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+38: resident_save backing=cdra workers=4 phase=4 exact_unchanged=1 direct_wire_bytes=1 projected_reload=1 zero_writer_live=1
+17/30 Test #38: test_larch3_save ....................   Passed    1.50 sec
+test 39
+      Start 39: test_larch3_science
+
+39: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_science
+39: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+39: Test timeout computed to be: 180
+39: resident_science backing=chain workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+39: resident_science backing=chain workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+39: resident_science backing=cdra workers=1 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+39: resident_science backing=cdra workers=4 sample_nodes=16 trials=32 queries=40 publications=8 occurrences=9 exact_direct=1 exact_sampler=1 independent_assignments=8
+18/30 Test #39: test_larch3_science .................   Passed    0.61 sec
+test 40
+      Start 40: test_larch3_spr_batch
+
+40: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_spr_batch
+40: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+40: Test timeout computed to be: 180
+40: resident_spr_publication backing=chain workers=1 small_search=309 small_whole=34288 big_search=479 big_whole=34528
+40: resident_spr_publication backing=chain workers=4 small_search=309 small_whole=34288 big_search=479 big_whole=34528
+40: resident_spr_publication backing=cdra workers=1 small_search=309 small_whole=590112 big_search=479 big_whole=590352
+40: resident_spr_publication backing=cdra workers=4 small_search=309 small_whole=590112 big_search=479 big_whole=590352
+19/30 Test #40: test_larch3_spr_batch ...............   Passed    1.92 sec
+test 41
+      Start 41: test_larch3_stay
+
+41: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_stay
+41: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+41: Test timeout computed to be: 180
+41: resident stream default/cumulative/overflow/binding-retirement/science tests passed
+20/30 Test #41: test_larch3_stay ....................   Passed    0.16 sec
+test 42
+      Start 42: test_larch3_validate
+
+42: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_larch3_validate
+42: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+42: Test timeout computed to be: 180
+42: resident validation exact-work/dense/read-only/retained/typed/failure tests passed
+21/30 Test #42: test_larch3_validate ................   Passed    1.16 sec
+test 57
+      Start 57: test_sampling_view
+
+57: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan/test_sampling_view
+57: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+57: Test timeout computed to be: 180
+57: sampling view exact projection/borrow/consumer/materialization tests passed
+22/30 Test #57: test_sampling_view ..................   Passed   75.66 sec
+test 88
+      Start 88: test_larch3_genome_access_cli
+
+88: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_genome_access_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/larch3"
+88: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+88: Test timeout computed to be: 180
+88: .......
+88: ----------------------------------------------------------------------
+88: Ran 7 tests in 2.117s
+88: 
+88: OK
+23/30 Test #88: test_larch3_genome_access_cli .......   Passed    2.20 sec
+test 89
+      Start 89: test_larch3_submission_cli
+
+89: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_submission_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/larch3"
+89: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+89: Test timeout computed to be: 180
+89: .............
+89: ----------------------------------------------------------------------
+89: Ran 13 tests in 2.151s
+89: 
+89: OK
+24/30 Test #89: test_larch3_submission_cli ..........   Passed    2.24 sec
+test 90
+      Start 90: test_larch3_stay_cli
+
+90: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_stay_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/larch3"
+90: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+90: Test timeout computed to be: 180
+90: .......
+90: ----------------------------------------------------------------------
+90: Ran 7 tests in 0.734s
+90: 
+90: OK
+25/30 Test #90: test_larch3_stay_cli ................   Passed    0.82 sec
+test 92
+      Start 92: test_larch3_validate_cli
+
+92: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/larch3"
+92: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+92: Test timeout computed to be: 180
+92: ...
+92: ----------------------------------------------------------------------
+92: Ran 3 tests in 0.212s
+92: 
+92: OK
+26/30 Test #92: test_larch3_validate_cli ............   Passed    0.29 sec
+test 94
+      Start 94: test_larch3_extract_cli
+
+94: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/larch3"
+94: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+94: Test timeout computed to be: 180
+94: ...
+94: ----------------------------------------------------------------------
+94: Ran 3 tests in 0.632s
+94: 
+94: OK
+27/30 Test #94: test_larch3_extract_cli .............   Passed    0.72 sec
+test 97
+      Start 97: test_larch3_extract_many_campaign
+
+97: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_campaign.py"
+97: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+97: Test timeout computed to be: 180
+97: ...verified chain-P1
+97: verified chain-P4
+97: verified cdra-P1
+97: verified cdra-P4
+97: Campaign54 failed: epoch exists; preserve original attempts and choose fresh paths
+97: ..Campaign54 failed: original extract-many CLI failed: preserved original synthetic failure
+97: Campaign54 failed: epoch exists; preserve original attempts and choose fresh paths
+97: Campaign54 failed: native integer absent/different: atlas_prepared=0, expected 1
+97: Campaign54 failed: epoch exists; preserve original attempts and choose fresh paths
+97: .........
+97: ----------------------------------------------------------------------
+97: Ran 14 tests in 0.422s
+97: 
+97: OK
+97: complete: /tmp/tmpevogyz9h/epoch.tsv
+28/30 Test #97: test_larch3_extract_many_campaign ...   Passed    0.57 sec
+test 98
+      Start 98: test_larch3_fragment_fitch_cli
+
+98: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_fragment_fitch_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/larch3"
+98: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+98: Test timeout computed to be: 180
+98: ...
+98: ----------------------------------------------------------------------
+98: Ran 3 tests in 0.620s
+98: 
+98: OK
+29/30 Test #98: test_larch3_fragment_fitch_cli ......   Passed    0.70 sec
+test 99
+      Start 99: test_larch3_extract_many_cli
+
+99: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_extract_many_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign33-asan/larch3"
+99: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign33-asan
+99: Test timeout computed to be: 180
+99: ...
+99: ----------------------------------------------------------------------
+99: Ran 3 tests in 0.894s
+99: 
+99: OK
+30/30 Test #99: test_larch3_extract_many_cli ........   Passed    0.98 sec
+
+The following tests passed:
+	test_fixed_root
+	test_genome_transfer
+	test_larch3
+	test_larch3_constants
+	test_larch3_drop
+	test_larch3_extract
+	test_larch3_extract_many
+	test_larch3_feedback
+	test_larch3_fitch
+	test_larch3_fragment_fitch
+	test_larch3_lifecycle
+	test_larch3_merge
+	test_larch3_numeric
+	test_larch3_objects
+	test_larch3_paths
+	test_larch3_sample_batch
+	test_larch3_save
+	test_larch3_science
+	test_larch3_spr_batch
+	test_larch3_stay
+	test_larch3_validate
+	test_sampling_view
+	test_larch3_genome_access_cli
+	test_larch3_submission_cli
+	test_larch3_stay_cli
+	test_larch3_validate_cli
+	test_larch3_extract_cli
+	test_larch3_extract_many_campaign
+	test_larch3_fragment_fitch_cli
+	test_larch3_extract_many_cli
+
+100% tests passed, 0 tests failed out of 30
+
+Total Test time (real) = 113.73 sec

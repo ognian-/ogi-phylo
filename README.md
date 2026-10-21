@@ -199,6 +199,18 @@ documentation reviews and scoped coordinated closure pass, completing1/5.
 C21's five compiler profiles pass separately, not as application science proof.
 See [the current plan](PLAN.md) and [resident Fitch](#owned-resident-fitch-batches).
 
+Campaign54 implements explicit shared-atlas multi-extraction at source
+`ebc988b`. Independent production/native-source-ABA/CLI/host reviews pass, as
+do full Release122/122, thirty focused checks in each Debug/sanitizer profile
+and isolated costs/exact-restoration audits. The corrected eligible CLI run
+passes three groups/33 tiny children, of which16 are the success matrix. The
+FIRST four-child packet passes19 commands/50 response lines per child, with
+one atlas and independent survivors after all five input drops. Independent
+packet/summary/final-documentation reviews and scoped coordinated closure pass;
+the same umbrella stays ACTIVE at2/5. See
+[the current results](RESULTS.md#fifty-fourth-campaign-bounded-shared-atlas-multi-extraction)
+and [multi-extraction](#shared-atlas-multi-extraction).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -232,6 +244,7 @@ spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 validate(NAME0[, NAME1[, NAME2[, NAME3]]]);
 extract(DEST, TREE, NODE);
+extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]]);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
 inspect(RUN);
@@ -329,7 +342,7 @@ submission/command/parse-memory limits still apply. There is no extra global
 command-token cap, copied command-token array, AST owner or arithmetic API.
 
 The same two pure live refiners still produce sixteen-word, pointer-free facts
-for the twenty scientific verbs. Syntax splits at most the existing nine top-level
+for the twenty-one scientific verbs. Syntax splits at most the existing nine top-level
 arguments and checks expression structure WITHOUT conversion or folding. Each
 existing numeric syntax word packs a checked-u32 begin/end raw-token range;
 semantic refinement reads that source-dependent fact, evaluates it and replaces
@@ -652,7 +665,7 @@ joined diagnostic reports. Full success commits ONE observation before output;
 the first row-write/flush failure preserves that prefix and stops later effects.
 Consumed success/failure replay never reruns or reprints after source drop/name
 reuse; an explicit fresh submission performs a new check. The same two pure
-rules/two16-word facts now carry twenty scientific verbs: validation uses name
+rules/two16-word facts now carry twenty-one scientific verbs: validation uses name
 spans1..8/count15 and forwards constant environment14. `--check` checks its
 syntax/identifier bounds only, not graph existence/semantics, and starts no jobs.
 
@@ -707,7 +720,7 @@ kind-preserving Fitch. Its CURRENT resident operations remain restricted:
 | `stats`, `objects`, `validate` | Observe/check the actual frozen boundary. |
 | `fitch` (C53) | Reassign ancestors with fixed UA; EVERY fragment-derived output remains a fragment. |
 | `drop`, native `workspace::clear()`/destruction | Release the independent owner. |
-| `save`, sampling, merge, SPR, `begin`, `clades`, re-extraction | Reject before effects. |
+| `save`, sampling, merge, SPR, `begin`, `clades`, single/batch re-extraction | Reject before effects. |
 
 Source/atlas destruction does not invalidate the fragment. No retained anchor,
 borrowed source pointer, insertion authority or reinsertion protocol survives;
@@ -785,6 +798,86 @@ That post-C52 recommendation is now implemented as C53 under its separately
 authorized five-campaign run: fragment-local Fitch uses the already actual-UA-
 aware native kernel and preserves the fragment kind. It is not an eleventh
 campaign under the completed prior authorization.
+
+### Shared-atlas multi-extraction
+
+`extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]]);` extracts1..4
+clades from ONE fresh transient full-source atlas. `PREFIX` is an identifier of
+1..61 bytes; outputs are distinct `PREFIX_0` through `_3` as needed. Repeated
+nodes and nested/overlapping clades are allowed, but every result owns a DISTINCT
+private graph/budget. For an eligible tree with these current runtime indices:
+
+```text
+extract_many(parts, tree, 1, 2, 9, 2);
+validate(parts_0, parts_1, parts_2, parts_3);
+```
+
+IDs are full checked u64 expressions/constants, not truncated u32 or original
+source IDs; negatives remain unsupported and source-dependent UA/range checks
+stay runtime checks. The original single `extract` API/54-field response and
+behavior are unchanged. There is no automatic batching, active-run atlas
+borrowing or persistent cache. Native extraction/verification bodies execute
+SERIALLY; P4 is not a claim of parallel extraction.
+
+Source eligibility, actual source-PARENT UA import, local subtree+UA/leaf caps
+and fragment permissions are the SAME as single extraction. Prior/derived
+fragments cannot be inputs, including empty-UA fragments. All outputs remain
+`anchored_fragment` and can compose with kind-preserving Fitch/validation,
+not save, merge, sampling, SPR or re-extraction. All slots/names/IDs/options and
+complete admission are checked upfront: ALL workspace LIMIT reservations plus
+ONE `--controller-bytes` and COUNT distinct `--output-bytes` LIMITs. After atlas
+preparation, EVERY anchor/local bound is checked before ANY output wrapper is
+allocated. No extra source/main/private/run scratch or hidden per-output atlas
+is acquired; admitted main descriptor history may still increase.
+
+`workspace::extract_clades(prefix, source, nodes, count, outputs[4], report, error)`
+copies prefix/node inputs before report reset. Valid inputs may borrow an older
+report; caller output storage is disjoint from the report. Failure leaves the
+ENTIRE caller handle array unchanged and destroys ALL staged graphs, including
+earlier verified siblings. Source/run views, private histories and counters stay
+unchanged. Outputs publish together only after every exact verification and the
+final synchronous stop gate; source-drop independence and boundaries remain.
+
+Success commits ONE command before a22-field `extract_many PREFIX` summary and
+COUNT38-field `extract_job PREFIX_i` rows. Shared source/atlas/controller metrics
+appear ONCE; each job reports its actual attachment/DFS/boundary/counts,
+extraction/verification stages and private budget. Unattempted/failed native
+report slots are not invented successful jobs. Failure reports retain partial
+work/peaks but discarded current0/no live handle. Nested phase timers are not
+additive. First write/flush failure retains ALL published outputs and the exact
+command prefix; consumed success/failure replay cannot rerun against replacement
+names. Fresh submission is a new attempt.
+
+The same two pure rules/two16-word facts carry two name spans1..4, dynamic numeric
+count5, four checked range/value words6..9 and constant environment14. Every
+numeric expression folds; private constant kind21 stays fixed while appended
+command22 uses sparse candidate mask3145727. No parser/core/storage cap grows.
+`--check` checks grammar/numeric domains, not objects or clade eligibility.
+
+The initial CLI fixture wrongly kept constants across a completed physical
+line; the corrected fixture keeps declarations and unfinished grouped use in
+ONE submission, without a production change. Build-overlap attempt2 is retained
+as INELIGIBLE orchestration evidence, not a product result; eligible attempt3
+passes3 groups in0.27s. At `ebc988b`, full Release passes122/122 in137.72s;
+focused Debug/ASan/UBSan/TSan each pass30/30 in42.75/113.73/63.86/225.87s.
+Restored30/30 checks pass12.59s. Independent profile/cost/exact-restoration
+audits pass. The private extraction probe takes2.192148243s/86,180KiB for ONE
+TU+archive; command takes2.798950845s/93,120KiB for ONE TU+archive+CLI link.
+Each uses one drained/warm job with exact restoration, not a cold build or
+aggregate-RSS measurement. See
+[C54 results and cost evidence](RESULTS.md#fifty-fourth-campaign-bounded-shared-atlas-multi-extraction).
+
+The FIRST four-child packet passes19 commands/50 response lines EACH (200
+total): four atlases, twelve extraction/verification bodies, twelve Fitch jobs
+and24 validation jobs. All FIVE inputs drop before the three assigned survivors
+are revalidated; inventories are8→8→3→0. Ordinary scientific/work/ownership
+checks agree. Zero large exports still mean no full-payload preservation or
+independent optimum proof. Whole-process observations span112.75–127.61ms;
+ONE atlas takes12.998–13.829ms inside19.719–22.364ms of batch extraction.
+Historical C53 used THREE atlas preparations totaling~40–42ms inside~47.5–50ms
+of extraction. This is not a fresh paired comparison, statistical result or
+universal win; nested timers are not additive. Independent final packet/summary/
+documentation reviews and scoped coordinated closure pass, completing2/5.
 
 ### Copied workspace inventory
 
@@ -1105,10 +1198,17 @@ reported work/ownership consistency, not large full-byte preservation; tiny
 native tests own the independent scientific/payload proof. Packet/summary/final-
 documentation reviews and scoped coordinated closure pass, completing1/5.
 
-Recommended next, NOT implemented: bounded multi-extract of1..4 clades using
-ONE transient atlas, upfront distinct private output LIMITs and all-or-none
-publication, rather than a persistent atlas cache. Fragment-local SPR remains
-guarded/deferred; exact next scope follows C53's reviewed closure.
+C54 implements C53's recommended bounded multi-extract using one transient
+atlas, upfront distinct private output LIMITs and all-or-none publication above,
+not a persistent cache. Recommended only AFTER reviewed C54 closure, NOT started:
+fragment-local SPR through the existing actual-UA kernels, preserving
+`anchored_fragment` PER REQUEST across mixed, repeated and empty-UA inputs.
+It needs strict-improvement/exact tiny oracles and independent ownership after
+input drops; all non-SPR fragment bans must remain. Current source-local caps
+are not an output-growth cap. Under this packet's LIMITs, dropping five inputs
+leaves896MiB reserved; controller32 plus three working128/output128 pairs would
+admit1696MiB below2GiB, whereas before those drops2208MiB would reject. This
+source-backed feasibility observation is not a new plan or implementation.
 
 ### Assigned-tree genome access policy
 

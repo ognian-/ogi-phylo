@@ -1,0 +1,46 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 27
+    Start 27: test_larch3_extract
+
+27: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_extract
+27: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+27: Test timeout computed to be: 180
+27: resident extraction literal-DFS/payload/UA/ownership/guards/limits/replay tests passed
+1/3 Test #27: test_larch3_extract ..............   Passed    0.10 sec
+test 28
+    Start 28: test_larch3_extract_many
+
+28: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_extract_many
+28: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+28: Test timeout computed to be: 180
+28: extract_many quota backing=chain workers=1 leaf_peak=85464 root_peak=85776 late_discard=1
+28: extract_many quota backing=chain workers=4 leaf_peak=85464 root_peak=85776 late_discard=1
+28: extract_many quota backing=cdra workers=1 leaf_peak=673880 root_peak=674192 late_discard=1
+28: extract_many quota backing=cdra workers=4 leaf_peak=673880 root_peak=674192 late_discard=1
+28: shared-atlas multi-extraction exact science/atomicity/lifetimes tests passed
+2/3 Test #28: test_larch3_extract_many .........   Passed    0.16 sec
+test 31
+    Start 31: test_larch3_fragment_fitch
+
+31: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_fragment_fitch
+31: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+31: Test timeout computed to be: 60
+31: fragment-local fixed-UA Fitch exact science/kinds/lifetimes/cleanup tests passed
+3/3 Test #31: test_larch3_fragment_fitch .......   Passed    0.33 sec
+
+The following tests passed:
+	test_larch3_extract
+	test_larch3_extract_many
+	test_larch3_fragment_fitch
+
+100% tests passed, 0 tests failed out of 3
+
+Total Test time (real) =   0.58 sec

@@ -5,8 +5,119 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [fragment-local fixed-boundary Fitch](#fifty-third-campaign-fragment-local-fixed-boundary-fitch).
-Latest completed: [fragment-local fixed-boundary Fitch](#fifty-third-campaign-fragment-local-fixed-boundary-fitch).
+Latest implementation: [bounded shared-atlas multi-extraction](#fifty-fourth-campaign-bounded-shared-atlas-multi-extraction).
+Latest completed: [bounded shared-atlas multi-extraction](#fifty-fourth-campaign-bounded-shared-atlas-multi-extraction).
+
+## Fifty-fourth campaign: bounded shared-atlas multi-extraction
+
+COMPLETE at app `ebc988b`; independent production/native/CLI/host reviews
+pass. All app profiles, cost/restoration audits and the FIRST finite packet pass;
+independent packet/summary/documentation reviews and scoped coordinated closure
+pass. The SAME five-campaign umbrella is ACTIVE at 2/5 completed.
+
+`extract_many(PREFIX,TREE,NODE0[,NODE1[,NODE2[,NODE3]]])` and the bounded
+`extract_clades` API prepare ONE fresh transient FULL-SOURCE atlas for one to
+four requests. Repeated, nested and overlapping roots produce distinct owned
+graphs/private budgets. All anchors/local bounds pass before any output wrapper
+acquires; complete workspace LIMITs plus one controller and COUNT output LIMITs
+admit upfront. Native extract/verify bodies remain SERIAL; this is explicit
+amortization, not a cache, pool or CPU-parallel extraction. Only all-verified
+success publishes all owners; failure discards earlier verified siblings too,
+leaving every caller handle unchanged with honest partial work/peak reports.
+Actual parent-UA import, fragment kinds/bans, source/private/run histories and
+held views remain; main wrapper history may rise. Old single extraction APIs
+and response bytes are unchanged.
+
+The [first three native checks](results/campaign54-native-attempt1.log) pass
+3/3 in 0.58s, with the new test in 0.16s. Independent tiny/literal and single-call
+controls cover counts1..4, duplicate/overlap/singleton ownership, input aliases,
+stronger source/name/slot ABA, exact caps/MAX, retained views and cleanup. Real
+late-quota calibration measures leaf/root private high-water marks 85,464 /
+85,776B chain and 673,880 / 674,192B CDRA, at BOTH P1/P4. A leaf-sized cap permits
+one verified sibling then rejects the larger root: ALL outputs are discarded,
+current0/no handles, with no fault hook. These fixture budget peaks are not RSS
+or allocator-performance measurements.
+
+[CLI attempt1](results/campaign54-cli-attempt1.log) fails sixteen NEW success
+cases because its TEST usage declared constants in one completed line and used
+them in another. The test-only correction joins constants with the command
+opener while retaining multiline `NeedInput`; no production grammar changes.
+Attempt2 passed but overlapped an undrained same-directory build and is
+INELIGIBLE verification, not a product failure; its original log and
+[orchestration note](results/campaign54-orchestration-note.md) remain.
+Correctly drained [attempt3](results/campaign54-cli-attempt3.log) passes 1/1 in
+0.27s: three groups/33 actual tiny CLI processes.
+
+| App verification | Actual result | Report |
+| --- | --- | --- |
+| Full Release | 122/122, 137.72s | [Tests](results/campaign54-release-attempt1.log) |
+| Focused Debug | 30/30, 42.75s | [Tests](results/campaign54-debug-attempt1.log) |
+| Focused ASan | 30/30, 113.73s | [Tests](results/campaign54-asan-attempt1.log) |
+| Focused UBSan, fail-fast | 30/30, 63.86s | [Tests](results/campaign54-ubsan-attempt1.log) |
+| Focused TSan | 30/30, 225.87s | [Tests](results/campaign54-tsan-attempt1.log) |
+
+Focused scope is thirty checks: 22 native, seven actual CLI and one host checker
+with fourteen synthetic groups. Companion C `81813c9` now passes all five
+profiles (Release19.11/Debug24.03/ASan34.67/UBSan28.15/TSan128.70s), each with
+188 CLI cases, and restored2 checks/17.81s. Its retained compile error, reviewed
+counter race, two bad-range test failures and Debug-ICE/reset correction remain
+separate history; the earlier checkpoint `b379` was not final verification.
+
+| Isolated private rebuild | Wall time | Max-child RSS KiB | Scope |
+| --- | ---: | ---: | --- |
+| [Extraction](results/campaign54-private-extraction-build.metrics.tsv) | 2.192148243s | 86,180 | ONE TU + archive ONLY |
+| [Command](results/campaign54-private-command-build.metrics.tsv) | 2.798950845s | 93,120 | ONE TU + archive + CLI link |
+
+Both use one job, drained/warm/configuration-excluded, not clean/cold builds or
+aggregate RSS. [Exact restoration](results/campaign54-restored-source-hashes.log)
+precedes [30 restored checks](results/campaign54-restored-release.log), passing
+12.59s. Companion C private TU+archive+TWO links is4.596780008s/78,192KiB;
+independent cost/restoration audits pass without merging those distinct scopes.
+
+### Actual shared-atlas extraction evaluation
+
+The [first acquisition](results/campaign54-acquisition-attempt1.log) passes FOUR
+actual canonical real10k CLI children: nineteen commands/fifty response lines
+EACH, 76 commands/200 lines total. FOUR single-atlas batches perform twelve
+extract/verify jobs, twelve Fitch and 24 validation jobs. All five input owners
+drop before assigned-survivor validation; inventories are 8 → 8 → 3 → 0. Actual
+roots12/13/15 retain parent5/boundary31 and N697/994/118, E696/993/117,
+M=A1057/1259/136. Fitch source/final scores stay1057/1259/136 with UA score1
+each: boundary ENTRIES are not outgoing score, and this is not optimum gain.
+Zero PB/state/script exports limit large proof to copied work/ownership/survivor
+consistency, not full-byte immutability or independent biology. Original four-row,
+20-column aggregate/raw/manifest remain outside Git in
+`../ogi-phylo-results/campaign54-extract-many-attempt1*`.
+
+| Backing / workers | Extraction batch | Fitch batch | Whole CLI process | Max-child RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Chain / 1 | 0.019719128s | 0.033362204s | 0.126904689s | 27,456 |
+| Chain / 4 | 0.020037814s | 0.020279604s | 0.112751003s | 27,996 |
+| CDRA / 1 | 0.021268348s | 0.032377651s | 0.127608480s | 30,748 |
+| CDRA / 4 | 0.022364018s | 0.022476113s | 0.116157582s | 31,508 |
+
+ONE fresh serial atlas takes 12.998–13.829ms inside the 19.719–22.364ms extraction
+batch. Historical C53 used THREE atlas preparations (~40–42ms inside47.5–50ms),
+but was NOT reacquired as a fresh paired control: no matched/statistical speed
+win follows. Atlas/native extraction timers nest inside extraction-batch time;
+the native Fitch batch nests inside its own workspace call, not the extraction.
+Do not add enclosing/subphase timers. Extraction is not CPU-parallel. Assigned
+private CURRENT is actually
+1,564,325B chain/3,854,608B CDRA; all owned after input drops is
+1,577,477B/3,867,760B, ending at main192 before destruction. These are not summed
+peaks, LIMITs, VA or RSS. Batch admission1056MiB and maximum later1536MiB remain
+reservations. Independent packet/summary/final-doc reviews and scoped coordinated
+closure pass, completing2/5.
+
+Recommended after closure, NOT started: fragment-local SPR using the existing
+fixed-UA kernel with PER-REQUEST fragment-kind guards, exact scientific/lifetime
+proof and strict-improvement/tie/worse selection controls. After five inputs
+drop, main+three fragments896MiB plus controller32 and
+THREE × (128MiB working + 128MiB output) gives1696MiB under2GiB;
+before those drops2208MiB must reject.
+An input4096-node bound does NOT cap live SPR output growth for up to8 trials;
+global output/slot/work budgets must remain explicit. This is a compact next
+recommendation, not a new plan, cache or another atlas fine-tuning campaign.
 
 ## Fifty-third campaign: fragment-local fixed-boundary Fitch
 
