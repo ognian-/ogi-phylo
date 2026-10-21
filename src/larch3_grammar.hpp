@@ -17,6 +17,7 @@ inline constexpr uint64_t merger_stage_kind = 32;
 inline constexpr uint64_t merger_publish_kind = 33;
 inline constexpr uint64_t merger_retire_kind = 34;
 inline constexpr uint64_t merger_publish_prepared_kind = 35;
+inline constexpr uint64_t merger_add_kind = 36;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -49,7 +50,10 @@ ckit::grammar::status recognize_resident_command(ckit::context&, size_t begin,
     size_t end, resident_command_syntax&) noexcept;
 char const* resident_command_signature(uint64_t kind) noexcept;
 ckit::grammar::semantic_description const& constant_semantics() noexcept;
-ckit::grammar::semantic_description const& resident_command_semantics() noexcept;
+// Consumer-authored groups share real prerequisites. Only no_match advances;
+// pending/native/configuration failures never fall through to another group.
+ckit::grammar::status apply_resident_command_semantics(
+    ckit::grammar::semantic_bindings const&, ckit::context&, ckit::delta&) noexcept;
 ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept;
 ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept;
 

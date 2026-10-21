@@ -88,11 +88,14 @@ constexpr predicate resident_merger_retire[]{
 constexpr predicate resident_merger_prepared[]{
   {0, 0, __UINT64_MAX__, merger_publish_prepared_kind}, {0, 15, __UINT64_MAX__, 2}
 };
+constexpr predicate resident_merger_add[]{
+  {0, 0, __UINT64_MAX__, merger_add_kind}, {0, 15, __UINT64_MAX__, 2}
+};
 // Own syntax and the real immediate source predecessor must both be captured
 // before the staging-only name/environment/literal leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
 // output. The plural action preserves the capture-authored name count.
-constexpr clause resident_clauses[]{
+constexpr clause context_clauses[]{
   {resident_kind, 2, 0, 0, {}, false, true, 0},
   {resident_one_fragment, 2, 1, 0, {}, false, true, 0},
   {resident_two_fragments, 2, 1, 0, {}, false, true, 0},
@@ -103,15 +106,22 @@ constexpr clause resident_clauses[]{
   {resident_subdag, 2, 3, 0, {}, false, true, 0},
   {resident_subdags_one, 2, 4, 0, {}, false, true, 0},
   {resident_subdags_two, 2, 4, 0, {}, false, true, 0},
-  {resident_subdags_three, 2, 4, 0, {}, false, true, 0},
+  {resident_subdags_three, 2, 4, 0, {}, false, true, 0}
+};
+constexpr clause builder_clauses[]{
   {resident_merger_begin, 2, 5, 0, {}, false, true, 0},
   {resident_merger_stage, 2, 6, 0, {}, false, true, 0},
   {resident_merger_publish, 2, 7, 0, {}, false, true, 0},
   {resident_merger_retire, 2, 8, 0, {}, false, true, 0},
-  {resident_merger_prepared, 2, 9, 0, {}, false, true, 0}
+  {resident_merger_prepared, 2, 9, 0, {}, false, true, 0},
+  {resident_merger_add, 2, 10, 0, {}, false, true, 0}
 };
-constexpr semantic_description resident_command{
-  inputs, 2, resident_clauses, 16, command_key, ckit::fact_domain::semantic
+// Both independently authored groups require the same own syntax and actual
+// predecessor. Their exact kind predicates are disjoint; this is ordered
+// consumer composition, not a flattened global-table validation mechanism.
+constexpr semantic_description resident_groups[]{
+  {inputs, 2, context_clauses, 11, command_key, ckit::fact_domain::semantic},
+  {inputs, 2, builder_clauses, 6, command_key, ckit::fact_domain::semantic}
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},
@@ -125,8 +135,14 @@ ckit::grammar::semantic_description const& constant_semantics() noexcept {
   return declaration;
 }
 
-ckit::grammar::semantic_description const& resident_command_semantics() noexcept {
-  return resident_command;
+ckit::grammar::status apply_resident_command_semantics(
+    ckit::grammar::semantic_bindings const& bindings, ckit::context& context,
+    ckit::delta& output) noexcept {
+  for (auto const& group : resident_groups) {
+    const auto outcome = ckit::grammar::apply(group, bindings, context, output);
+    if (outcome != ckit::grammar::status::no_match) return outcome;
+  }
+  return ckit::grammar::status::no_match;
 }
 
 ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept {
