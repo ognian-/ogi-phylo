@@ -5,7 +5,120 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [retained compact anchored TREE handoff](#sixty-eighth-campaign-retained-compact-anchored-tree-handoff), COMPLETE as ordinal6 counted ONCE under the SAME active ten-campaign goal, now6/10 complete. [Whole-DAG ingestion](#sixty-seventh-campaign-retained-whole-dag-ingestion) remains completed ordinal5; earlier counts/ledgers are historical and are not recounted.
+Current implementation: [explicit minimum-mutation sampling](#sixty-ninth-campaign-explicit-minimum-mutation-dag-sampling), COMPLETE as ordinal7 with original-packet audits/final-documentation review/scoped clean-drained closure PASS, counted ONCE at7/10 under the SAME active ten-campaign goal. Earlier completed counts/ledgers remain historical and are not recounted.
+
+## Sixty-ninth campaign: explicit minimum-mutation DAG sampling
+
+COMPLETE, ordinal7 counted ONCE at7/10 under the SAME ACTIVE goal.
+Reviewed plan `23809b5` preceded native `03c3bc4`, resident `9823381`, frontend
+`3f505bd`, registration `4321438`, CLI `cb64e1d`, fixture/helper `4b399d9`, native
+tests `b42590d`, resident tests `e69fafa` and evaluator `a6e96b1`. Independent
+source/test/technical/original-packet audits, final nine-document review
+and scoped clean/drained closure PASS; no ordinal8 selected at this closure.
+
+`minimum_mutation_plan` owns one reverse-topological uint64[N] table, borrowing
+the exactly validated frozen source through all sampler copies/joins. Cost sums
+clade minima(edge MUTATION RECORDS + child cost), INCLUDING UA records: not
+float weights/alleles/net differences or globally reoptimized Fitch. Additions
+are checked; UINT64_MAX is not a sentinel. Eligible optimal edges tie locally
+uniformly, NOT uniformly over whole optimal trees; singletons draw no RNG.
+Minimum views reject; old uniform initialization/RNG/views remain unchanged.
+Owned verification additionally rejects embedded nonminimum trees.
+
+`sample_min_trees`/described `sample_min_many(PREFIX,SOURCE,SEED,START,COUNT)` reuse
+ONE transaction/executor, actual UA boundary and full verification. The three
+new numbers are decimal uint64 literals; old sample_batch keeps expressions.
+Kind38/action12 uses whole12-atom syntax/separate semantics; predecessor/versioned
+reads/once-only and caps remain. Old35/34 schemas stay exact; new54 summary is
+common35 + preparation17 + two pre-runtime CURRENT fields, with34-key jobs.
+Plan budget is source OR controller, counted ONCE, never output/hidden third
+storage. Workspace controller costs survive joins, retire before final current0;
+independent outputs publish ALL/NONE with existing quotas/stop/lifetime/ABA rules.
+
+Tiny exhaustive tests prove the incoming0-cost trap(total3) versus tied1-cost
+branches(total2), shared descendants, opposite float weights, nonminimum rejection,
+and UA no-op records changing minimum2→4 without genome changes. A separate
+three-world fixture proves local1/2,1/4,1/4 rather than global1/3 each by exact
+stream replay. Real quotas/partial failures/cancellation/copies/P1/P4 and old
+uniform contracts pass; impossible tiny physical uint64-overflow tables are not
+fabricated. The actual semantic fixture ports12→13 bindings, retaining old tests.
+
+FIRST focused test BUILD fails on explicit memory_budget construction at line88
+BEFORE any CTest/native execution; narrow TEST-only `1577c30` preserves assertions.
+Distinct focused attempt2 then passes3/3; actual CLI FIRST1/1 PASS0.17s, four
+groups/16 children. Qualifying31/31 profiles PASS R-attempt1 15.44/D-attempt2
+73.56/A-attempt2 203.79/U-attempt2 109.83/T-attempt2 415.80s. ROOT's first NEW
+Debug/sanitizer directories had empty build type/sanitizer=none: their31 passes
+are retained NONQUALIFYING, not sanitizer evidence. Corrected explicit profiles
+use build-campaign32 directories, without source/test repair. Technical audit
+checks69 selected TUs/instrumentation/nonrecover flags and26 Release ELF
+dependencies (libc/allowed zlib). First configured incrementalj2 production build
+31.576512040s/121,080KiB maximum-child RSS has broad sampling-header fanout,
+not cold/isolated TU cost or aggregate compiler RSS; original receipts remain.
+
+Finite chronology is explicit. Attempt1's P1 native child completes22 commands/
+48 responses, but CHECKER assumes32MiB validation scratch instead of actual
+128MiB default. HOST-only `0660d74` fixes exact128 without argv changes; host8/8
+PASS0.447s and original P1 offline proof PASS, original attempt still FAILED.
+Attempt2 BOTH native children complete44/96, but CHECKER conflates pool workers
+with clamped validation concurrency. HOST-only `dd08cac` fixes THREE guards/
+metadata and adds a role control; host9/9 PASS0.463s, both original children
+offline full-proof PASS with all six packet hashes unchanged. Attempt3 is the
+FIRST CHECKER-COMPLETE pair/PASS, NOT first frozen success. All native argv,
+input/binaries/scripts/seeds/science are unchanged; no redraw/warmup/repair of
+original packets, no production correction. Failed manifests/raw/failure records
+for attempts1/2 remain immutable; neither failed attempt has a TSV.
+
+The actual recipe samples1979/id12, whole-Fitch assigns, DROPS parent before
+ordinary source+assigned merge, drops producer inputs, samples THREE minimum
+IDs12..14 P1/P4, then drops the genuine DAG before validating three survivors.
+Originals in `../ogi-phylo-results`: `campaign69-sample-min-attempt3.tsv`,
+`campaign69-sample-min-attempt3.tsv.manifest.json` and
+`campaign69-sample-min-attempt3.tsv.runs.jsonl.gz`.
+Manifest records47 columns/94 cells,44 commands96 responses/eight external
+validators/14 inventories and801 runtime files (375 app/10 ckit/416 libogi),
+with author-side and independent nonauthor audits PASS, including32 graph
+observations/182 manifest scalars and all six failed-original hashes unchanged.
+Runtime HEADs app `dd08cac`/ckit `7052784`/
+libogi `cd0b04f` are committed and clean at acquisition; root also confirms
+ckit-c `7f3bc6e` clean. Documentation edits happen AFTER this clean acquisition.
+
+| Observed quantity | P1 | P4 pool |
+|---|---:|---:|
+| Whole CLI, s |1.557902906|1.469348137|
+| wait4 peak RSS, KiB |47,916|47,580|
+| Whole minimum operation, ms |129.524645|54.674482|
+| Joined batch, ms |118.491398|43.601356|
+| Source preparation, ms |10.833431|10.733488|
+
+TSV `minimum_total_ns` means the WHOLE resident operation (raw summary `total_ns`).
+The RAW renderer's identically named `minimum_total_ns` instead means preparation
+ONLY (~10.83/10.73ms), nested in `source_prepare_ns`; do not confuse/add these.
+The genuine DAG is13300N/13301E/17090M; DP minimum17051 is its STORED-record
+objective, not a claim of global Fitch optimality. Each output13299N/13298E/
+17051M attains it, with unique eligible minima/ZERO draws here; tiny fixtures
+own greedy/tie science. P4 means FOUR pool threads for THREE jobs, not measured
+four-way activity or three reported pool workers. Validators clamp1/3; merge
+is serial1 and the one Fitch job has peak_active1. Detailed preparation
+validation10.515583→10.405374ms plus DP0.307720→0.319943ms are NESTED, not extra
+command time. Fitch initialization6.006351→5.151214ms and batch1223.606195→
+1226.389929ms are PARTIAL views, not complete Fitch total; reassignment515.214764→
+511.307564ms nests batch. One pair is not statistics/allocator/universal ranking.
+
+Plan PAYLOAD106,400B/current106,416B is distinct from controller peak2,217,168B.
+Source current7,965,907B, output-current SUM23,890,557B/peak SUM26,313,357B,
+306 allocations/12,402,501 copied bytes agree. Native admission411,091,992→
+411,878,424B differs from workspace minimum LIMIT1056MiB; inferred runtime
+residual366,485→1,152,917B is NOT an independent opaque-ABI oracle (native tests
+use public requirements). Late validator LIMIT1312MiB is the workflow maximum,
+not1056; default scratch128MiB gives validator admissions800/1312MiB. Parent
+early death, three source-free owners, cleanup/finalMAIN192B all pass.
+
+Recommended next, UNSELECTED: bounded systematic radius/best SPR enumeration,
+not another already-expressible optimizer wrapper. Existing begin/score/rollback
+can score a frozen neighborhood before choosing; all trial tombstones need real
+budgeting. Full all-move/top-K/novelty/condensation and incremental delta scoring
+remain distinct gaps. No eighth plan/source or mandatory biological/timing win.
 
 ## Sixty-eighth campaign: retained compact anchored TREE handoff
 

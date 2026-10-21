@@ -35,9 +35,9 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
 The completed five-campaign goal remains closed. A separately authorized TEN-
-campaign continuation starts at Campaign63 below, currently5/10 complete; the
+campaign continuation starts at Campaign63 below, currently7/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
-features are implemented or preselect the remaining five scopes.
+features are implemented or preselect the remaining three scopes.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -418,6 +418,23 @@ Final nine-document review/scoped clean-drained closure PASS; ordinal6 counted
 ONCE at6/10 complete under the SAME active goal.
 See [usage](#retained-compact-anchored-tree-handoff) and the authoritative
 [Campaign68 results](RESULTS.md#sixty-eighth-campaign-retained-compact-anchored-tree-handoff).
+
+Campaign69 adds `sample_min_many(PREFIX,SOURCE,SEED,START,COUNT)` and native
+`minimum_mutation_plan`/resident `sample_min_trees`. It minimizes STORED mutation
+records, including UA edges, not float weights, allele counts or a new Fitch
+optimum. Equal optimal edges tie locally uniformly, not uniformly over whole
+optimal trees. The new three numbers are decimal uint64 literals; existing
+`sample`/`sample_batch` syntax, uniform RNG and response schemas stay unchanged.
+One controller-owned cost table serves1..4 joined private output owners; actual
+source boundary/full verification/atomic publication/source-free ownership remain.
+Qualifying five31/31 profiles and technical review PASS; early uninstrumented
+profile runs are explicitly nonqualifying. Finite attempt3 is the FIRST checker-
+complete P1/P4 pair after two preserved checker-only failures, not a first-run
+claim. The genuine DAG minimum17051 is attained by all three outputs; command
+129.525→54.674ms is one observation, not a universal speed/allocator ranking.
+Original-packet audits, final-documentation review and scoped clean/drained
+closure PASS; ordinal7 counted ONCE,7/10.
+See [authoritative results](RESULTS.md#sixty-ninth-campaign-explicit-minimum-mutation-dag-sampling).
 
 ## Larch3 resident workspace
 

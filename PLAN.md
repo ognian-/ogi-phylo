@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **6/10 complete**; the
+after completed C30/larch62. Progress is **7/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -25,6 +25,8 @@ Campaign67's retained whole-DAG ingestion is COMPLETE below; ordinal5 is counted
 ONCE at5/10 after reviewed scoped clean/drained closure. The SAME goal stays ACTIVE.
 Campaign68 below implements direct retained ingestion of existing compact anchored
 SPR/Fitch TREE outputs; final reviewed clean/drained closure counts ordinal6 ONCE at6/10.
+Campaign69 minimum-mutation sampling is COMPLETE below; original-packet audits,
+final-documentation review and scoped clean/drained closure PASS, counted ONCE at7/10.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -117,18 +119,39 @@ replay is implied by the new authorization.
 
 ## Campaign69 — explicit minimum-mutation DAG sampling
 
-SELECTED/PLANNED, ordinal7 under the SAME C31–40/larch63–72 goal, still6/10
-complete. This is a concrete optimizer-round dependency, not a priority bypass:
+COMPLETE, ordinal7 counted ONCE at7/10 under the SAME C31–40/larch63–72 goal.
+Final reviews/scoped clean-drained closure PASS. This is a concrete optimizer-round dependency:
 larch2 `spr_pipeline.hpp:68–78` and `random_optimize.hpp:69–79` sample minimum-
 parsimony trees before search; `weight_ops.hpp:40–55` counts edge MUTATION RECORDS.
-Our sampling is locally uniform. Existing scripts already compose multiple waves;
+The old uniform policy remains unchanged. Existing scripts already compose multiple waves;
 do not add a redundant optimizer wrapper or tune~2ms local ingestion first.
 Reference `subtree_weight.hpp:348–355` chooses uniformly among local minimum
 edges; globally uniform optimal-tree sampling is its DIFFERENT method at358+.
 Retained-session context-commit and parallel ordinary preparation stay unselected.
-Review/commit this concrete plan before source/tests; root owns native admission.
+Reviewed plan `23809b5` preceded source/tests; root owns native admission.
 
-- [ ] Add concrete `minimum_mutation_plan`, owning ONE libogi uint64[N] cost
+Native `03c3bc4`, resident `9823381`, frontend `3f505bd`, CLI `cb64e1d`,
+fixture/helper `4b399d9`, native tests `b42590d`, resident tests `e69fafa` and
+registration `4321438` are implemented and independently reviewed. Actual CLI
+FIRST1/1 PASS0.17s (four groups/16 children); first focused test compilation
+failed before CTest, then narrow TEST-only `1577c30` permits3/3 PASS. Qualifying
+31/31 profiles PASS R-attempt1 15.44/D-attempt2 73.56/A-attempt2 203.79/
+U-attempt2 109.83/T-attempt2 415.80s, with independent technical review PASS.
+Earlier default-empty-type/uninstrumented D/A/U/T receipts are NONQUALIFYING,
+retained separately, not claimed as sanitizer passes. FIRST checker-complete
+finite pair is attempt3 after TWO checker-only failures; all executed native
+children completed successfully, original failed packets remain immutable.
+The genuine DAG13300N/13301E/17090M has stored-record minimum17051; all three
+independent outputs attain it. P1→P4 minimum command129.525→54.674ms is one
+observation, not a ranking; FOUR pool threads for THREE jobs do not prove four
+active jobs. Exact failure chronology, scopes and original artifacts belong to
+[Campaign69 results](RESULTS.md#sixty-ninth-campaign-explicit-minimum-mutation-dag-sampling).
+Author-side and independent nonauthor original-packet audits PASS. Final-
+documentation review and clean/drained closure are PENDING;
+no ordinal7 count or ordinal8 selection yet. Systematic radius-best search is a
+source-backed recommendation only, not a selected/planned eighth campaign.
+
+- [x] Add concrete `minimum_mutation_plan`, owning ONE libogi uint64[N] cost
       buffer under an explicit memory_budget and borrowing an exactly validated,
       immutable graph. Compiled `initialize(source,load_options,report,error,
       stop_token={}) noexcept` prepares once; copy/move disabled. Source AND plan
@@ -136,7 +159,7 @@ Review/commit this concrete plan before source/tests; root owns native admission
       publishing source/table only after full success. Failed validation/quota/
       overflow/cancellation releases partial storage and leaves a fresh plan
       unusable/retryable. No bool-validated authority or count-only mutation cache.
-- [ ] Preserve existing copyable, source-borrowing tree_sampler API and uniform
+- [x] Preserve existing copyable, source-borrowing tree_sampler API and uniform
       initialization/RNG/output behavior. Add `initialize(const minimum_mutation_plan&,
       error&) noexcept`, borrowing the prepared plan; expose a narrow policy/
       preparation-budget observation for native admission. Existing one-shot
@@ -144,7 +167,7 @@ Review/commit this concrete plan before source/tests; root owns native admission
       fresh bind publishes no source/plan pointer. Uniform initialization of a
       fresh sampler never retains a minimum-plan pointer. No hidden owned-buffer
       copy semantics or generic refcount/cache framework.
-- [ ] After exact source semantics/topological validation, scan reverse topology:
+- [x] After exact source semantics/topological validation, scan reverse topology:
       leaf cost0; each clade takes min(edge.mutation_count + child cost); a node
       sums its clade minima, INCLUDING UA edges. Checked uint64 addition rejects
       any unrepresentable candidate or sum, never saturation/sentinel-overload:
@@ -153,7 +176,7 @@ Review/commit this concrete plan before source/tests; root owns native admission
       weight or globally reoptimized Fitch score. No recursion/bigint/full leaf
       matrix. Stop checks surround preparation phases and reverse-topological
       nodes, not rollback/interruption inside synchronous source validation.
-- [ ] Reuse the ONE private BFS choice/emission/fresh-transfer kernel with an
+- [x] Reuse the ONE private BFS choice/emission/fresh-transfer kernel with an
       optional prepared cost view. At reached clades inspect all source edges,
       identify exact minima, count ties, use existing rejection-sampled SplitMix
       choice on the number of ELIGIBLE minima, then choose its runtime-order kth.
@@ -166,7 +189,7 @@ Review/commit this concrete plan before source/tests; root owns native admission
       nonminimum trees. Minimum-policy source views/verify_view/materialize_view
       explicitly return unsupported before work; old uniform view replay stays
       unchanged. Do not silently feed minimum selections to uniform replay.
-- [ ] Charge plan payload/headers under the initializer's budget, never outputs.
+- [x] Charge plan payload/headers under the initializer's budget, never outputs.
       Native batch preflight requires that plan budget equal its controller OR
       source budget, and rejects output alias/unsupported view jobs BEFORE job
       mutation/dispatch; no hidden third owner. Existing unique-budget source/
@@ -177,7 +200,7 @@ Review/commit this concrete plan before source/tests; root owns native admission
       clades, retained PAYLOAD, validation/DP/total time/problem and owning-budget
       current/peak, not payload-as-whole-charge. Freeze exact report/header keys
       early after source gate, before test/driver schemas or FIRST acquisition.
-- [ ] Add checked resident `sample_min_trees(prefix,source,seed,start,count,
+- [x] Add checked resident `sample_min_trees(prefix,source,seed,start,count,
       outputs[4],resident_minimum_sample_report&,error&)` and actual
       `sample_min_many(PREFIX,SOURCE,SEED,START,COUNT)`. Reuse existing bounded
       sample_trees transaction/runtime/slots/admission/publication with ONE small
@@ -193,7 +216,7 @@ Review/commit this concrete plan before source/tests; root owns native admission
       and COUNT distinct output LIMITs, global/held-run/builder caps, cancellation,
       atomic all-output publication/source-free survivors and ABA rules. Old
       sample/sample_batch API/schema/full-expression syntax stay unchanged.
-- [ ] New command is kind38/bit37/action12, ONE whole12-atom description with
+- [x] New command is kind38/bit37/action12, ONE whole12-atom description with
       two name/three integer captures and separate kind/count2 semantic clause;
       explicitly literal-only SEED/START/COUNT, no new expression-list parser.
       Existing facts fit names1..4/values6..8/environment14/namecount15; numeric
@@ -203,7 +226,7 @@ Review/commit this concrete plan before source/tests; root owns native admission
       keep merger_command kinds31..37 unchanged. Real predecessor/pending/stale/
       check-only/NeedInput/once-only/output-failure behavior and all old keys remain.
       No shared grammar API/cap/fact/read growth or handwritten signature branch.
-- [ ] Independent tiny exhaustive controls: non-greedy8N/11E shared-descendant
+- [x] Independent tiny exhaustive controls: non-greedy8N/11E shared-descendant
       fixture has incoming0-cost trap(total3) versus tied1-cost branches(total2);
       opposite float weights must NOT choose the trap. Include UA no-op mutation
       RECORDS raising minimum2→4 without changed genomes, not allele/netdiff cost.
@@ -216,10 +239,10 @@ Review/commit this concrete plan before source/tests; root owns native admission
       full slots/held owners/ABA/replay and actual CLI. Audit checked-add source
       and independent arithmetic boundaries; do not manufacture invalid huge
       record tables as a fake naturally reachable overflow fixture.
-- [ ] Apptest60 narrowly ports the ACTUAL test_larch3_semantic_groups.cpp fixture:
+- [x] Apptest60 narrowly ports the ACTUAL test_larch3_semantic_groups.cpp fixture:
       binding count/bound12→13, kind38/count2/action12 dependency coverage and new
       short12 rejection; retain ALL old assertions and short10/short11 controls.
-- [ ] Root freezes proportional affected named tests before five-profile runs:
+- [x] Root freezes proportional affected named tests before five-profile runs:
       new native/resident/CLI plus relevant old sampling/batch/view/session/export/
       SPR-boundary and resident sample/semantic/command checks, NOT automatically
       every prior merging test. Root max4 global compiler jobs, drained runtime
@@ -235,8 +258,8 @@ Review/commit this concrete plan before source/tests; root owns native admission
       Existing Fitch reports no complete total_ns; do not invent it from partial
       initialization/batch timers. Freeze scripts/budgets/checker before FIRST;
       no SPR/accepted-move hunt, exports/history/20B or timing/biology win gate.
-- [ ] Independent technical/original-packet/final-documentation reviews and
-      scoped clean/drained closure before counting ordinal7 ONCE at7/10.
+- [x] Independent technical/original-packet/final-documentation reviews and
+      scoped clean/drained closure PASS; ordinal7 counted ONCE at7/10.
       Choose ordinal8 only from actual findings under the SAME goal.
 
 ## Campaign68 — retained compact anchored TREE handoff
