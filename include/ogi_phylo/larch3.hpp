@@ -252,6 +252,38 @@ struct resident_clade_merge_report {
   // current0 on discard or independently retained on publication.
   resident_merge_budget controller{}, merger{}, output{};
 };
+struct resident_clade_merge_request {
+  uint64_t node{};
+  object_handle fragment{};
+};
+struct resident_clade_merge_request_report {
+  object_handle fragment{};
+  uint64_t source_node{}, source_parent{}, source_edge{}, preorder_begin{}, preorder_end{};
+  uint64_t subtree_nodes{}, subtree_leaves{}, boundary_entries{};
+  // attempted means native addition was entered, not anchor preparation.
+  bool anchor_prepared{}, attempted{}, added{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, anchor_prepare_ns{}, add_ns{};
+};
+struct resident_clade_merge_batch_report {
+  object_handle parent{};
+  // added counts successful native ingestions, NOT novelty or publication.
+  uint64_t count{}, added{}, reserved_bytes{};
+  // Actual sizes after one complete snapshot, even if later work fails.
+  uint64_t output_nodes{}, output_edges{}, output_mutations{}, output_alleles{};
+  uint32_t workers_requested{}, workers_used{};
+  bool atlas_prepared{}, merger_initialized{}, source_bound{};
+  bool snapshot_attempted{}, snapshot_complete{}, validated{}, published{}, cancelled{};
+  anchored_source_metrics atlas{};
+  merge_metrics merge{};
+  validation_metrics validation{};
+  // Anchor/add intervals belong to each request; native merge.snapshot_ns owns
+  // snapshot timing. Native mapping and ordinary-add intervals may overlap.
+  uint64_t atlas_prepare_ns{}, initialize_ns{}, bind_ns{}, validation_ns{}, total_ns{};
+  // Copied after temporary owners retire; discarded output current is zero.
+  resident_merge_budget controller{}, merger{}, output{};
+  resident_clade_merge_request_report requests[3]{};
+};
 struct resident_spr_budget {
   uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
   uint64_t allocations{}, tracked_copy_bytes{};
@@ -543,6 +575,25 @@ class workspace {
   bool merge_clade(const char* destination, object_handle parent, uint64_t node,
                    object_handle fragment, object_handle& result,
                    resident_clade_merge_report&, error&) noexcept;
+  // Ingest 1..3 ordered independent parent[NODE := fragment] variants against
+  // ONE frozen original parent, then publish original PLUS those variants as
+  // one owned merged_result. Not cumulative grafts or a unique-tree promise.
+  // Eligibility, compatibility, global caps and permissions match merge_clade.
+  // Repeated/nested/disjoint anchors are legal when native checks succeed.
+  // Cheap-preflight/copy ALL requests, admit one controller/merger/output LIMIT
+  // in addition to full workspace reservations, then prepare ALL merger-bound
+  // anchors before the first serial addition. One atlas/bind/snapshot/validation
+  // serves the transaction; each addition still scans the complete source.
+  // No partial publication: ANY failure discards every temporary variant and
+  // preserves result, with copied native prefix metrics and request problems.
+  // Sources/run history stay frozen; admitted main wrapper history may rise.
+  // Stop gates are synchronous, not mid-kernel interruption. Output owns its
+  // data independently of every input. Inputs/result/report/name storage is
+  // otherwise distinct; by-value parent permits natural result-variable reuse.
+  bool merge_clades(const char* destination, object_handle parent,
+                    const resident_clade_merge_request*, size_t count,
+                    object_handle& result, resident_clade_merge_batch_report&,
+                    error&) noexcept;
   // Cheap invalid preflight preserves finalized state. Accepted replacement
   // retires it BEFORE acquiring a new run: even failed new initialization makes
   // old run handles/views stale, but never retires previous graph/result owners.
