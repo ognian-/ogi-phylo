@@ -48,7 +48,7 @@ struct fixture {
   uint64_t calls[16]{}, native_calls[16]{}, selected_action[16]{};
   grammar::status outcomes[16]{};
   grammar::native_result native_mode{grammar::native_result::ready};
-  size_t extra_reads{}, prefill_outputs{}, action_count{15};
+  size_t extra_reads{}, prefill_outputs{}, action_count{16};
   bool invalid_optional_owner{};
 };
 
@@ -57,7 +57,7 @@ grammar::native_result leaf(ckit::context& context, void* opaque, uint16_t actio
     ckit::diagnostic& diagnostic) noexcept {
   auto& state = *static_cast<fixture*>(opaque);
   const auto slot = context.subject().handle.slot;
-  CHECK(slot < 16 && action < 15 && count == 2 && inputs);
+  CHECK(slot < 16 && action < 16 && count == 2 && inputs);
   ++state.native_calls[slot]; state.selected_action[slot] = action;
   // A zero-valued present predecessor is accepted support, not unknown. These
   // values only exercise the compiled leaf contract; no native publication.
@@ -114,7 +114,7 @@ void all_authored_clauses() noexcept {
   constexpr example cases[]{
     {26,3,0}, {27,3,1}, {27,4,1}, {27,5,1}, {28,3,2}, {28,4,2}, {28,5,2},
     {29,3,3}, {30,3,4}, {30,4,4}, {30,5,4},
-    {31,2,5}, {32,2,6}, {33,2,7}, {34,1,8}, {35,2,9}, {36,2,10}, {37,2,11}, {38,2,12}, {39,2,13}, {40,2,14}
+    {31,2,5}, {32,2,6}, {33,2,7}, {34,1,8}, {35,2,9}, {36,2,10}, {37,2,11}, {38,2,12}, {39,2,13}, {40,2,14}, {41,2,15}
   };
   for (const auto& expected : cases) {
     fixture state{}; ckit::graph graph{options()};
@@ -156,7 +156,7 @@ void dependency_versions(size_t workers, uint64_t kind = 36) noexcept {
   CHECK(graph.commit(missing) == ckit::result::stale); // absence was a real read
   commit(graph, rule, owner);
   CHECK(state.outcomes[owner.slot] == grammar::status::matched && state.native_calls[owner.slot] == 1);
-  CHECK(state.selected_action[owner.slot] == (kind == 40 ? 14 : kind == 39 ? 13 : kind == 38 ? 12 : kind == 37 ? 11 : 10));
+  CHECK(state.selected_action[owner.slot] == (kind == 41 ? 15 : kind == 40 ? 14 : kind == 39 ? 13 : kind == 38 ? 12 : kind == 37 ? 11 : 10));
   CHECK(graph.fact(owner, language::command_key).value.words[14] == 7); // present ZERO
   ckit::delta negative;
   CHECK(graph.prepare(rule, owner, negative) == ckit::result::ok);
@@ -191,19 +191,19 @@ void dependency_versions(size_t workers, uint64_t kind = 36) noexcept {
 
 void no_fallthrough_and_atomicity() noexcept {
   constexpr grammar::native_result modes[]{grammar::native_result::blocked, grammar::native_result::error};
-  constexpr uint64_t kinds[]{26,36,37,38,39,40};
+  constexpr uint64_t kinds[]{26,36,37,38,39,40,41};
   for (auto mode : modes) {
     for (uint64_t kind : kinds) {
       fixture state{}; state.native_mode = mode; ckit::graph graph{options()};
       const auto rule = install(graph, state, "use;"); const auto owner = find(graph, "use");
       publish_syntax(graph, owner, kind, kind == 26 ? 3 : 2); commit(graph, rule, owner);
-      CHECK(state.native_calls[owner.slot] == 1 && state.selected_action[owner.slot] == (kind == 26 ? 0 : kind == 36 ? 10 : kind == 37 ? 11 : kind == 38 ? 12 : kind == 39 ? 13 : 14));
+      CHECK(state.native_calls[owner.slot] == 1 && state.selected_action[owner.slot] == (kind == 26 ? 0 : kind == 36 ? 10 : kind == 37 ? 11 : kind == 38 ? 12 : kind == 39 ? 13 : kind == 40 ? 14 : 15));
       CHECK(state.outcomes[owner.slot] == (mode == grammar::native_result::blocked ? grammar::status::blocked : grammar::status::native_error));
       CHECK(graph.inspect(owner).state == (mode == grammar::native_result::blocked ? ckit::availability::blocked : ckit::availability::error));
       absent(graph, owner);
     }
   }
-  for (unsigned variant = 0; variant < 9; ++variant) {
+  for (unsigned variant = 0; variant < 10; ++variant) {
     fixture state{}; ckit::graph graph{options()}; const auto rule = install(graph, state, "use;");
     const auto owner = find(graph, "use");
     publish_syntax(graph, owner, variant == 0 ? 99 : 36, variant == 1 ? 3 : 2);
@@ -214,6 +214,7 @@ void no_fallthrough_and_atomicity() noexcept {
     if (variant == 6) state.action_count = 12; // minimum sampling requires action12
     if (variant == 7) state.action_count = 13; // fused minimum SPR requires action13
     if (variant == 8) state.action_count = 14; // radius-best requires action14
+    if (variant == 9) state.action_count = 15; // descent requires action15
     commit(graph, rule, owner); absent(graph, owner);
     const auto expected = variant < 2 ? grammar::status::no_match : variant == 4 ? grammar::status::exhausted : grammar::status::invalid;
     CHECK(state.outcomes[owner.slot] == expected && state.native_calls[owner.slot] == (variant == 4 ? 1 : 0));
@@ -247,6 +248,7 @@ int main() {
   dependency_versions(1,38); dependency_versions(4,38);
   dependency_versions(1,39); dependency_versions(4,39);
   dependency_versions(1,40); dependency_versions(4,40);
+  dependency_versions(1,41); dependency_versions(4,41);
   no_fallthrough_and_atomicity(); exact_two_read_budget();
   puts("resident semantic groups: actual helper selection/dependencies/atomicity/read-budget tests passed");
 }
