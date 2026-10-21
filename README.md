@@ -238,6 +238,19 @@ umbrella stays ACTIVE at4/5 complete. See
 [checked clade publication](#checked-clade-to-whole-dag-publication) and
 [current evidence](RESULTS.md#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
 
+Campaign57 implements bounded `merge_clades`: one original parent plus one to
+three INDEPENDENT complete variants share one atlas/bound merger/snapshot.
+Source `9a05773`, grammar `707c6d7` and tests/host `7bb283b` pass independent
+reviews; new native checks,27 tiny CLI processes, Release91/91 and each
+focused33/33 profile pass. FIRST four-child packet passes35 commands/134
+responses each, with three independent additions but ONE atlas/bind/snapshot.
+Serial batch97.58–109.67ms nests inside326.67–391.68ms whole CLI. Independent
+original-packet, final summary/docs reviews and scoped clean-drained closure
+PASS; the five-campaign umbrella is5/5 complete, with no sixth campaign
+authorized. See
+[shared-owner transactions](#shared-owner-clade-merge-transactions) and
+[current evidence](RESULTS.md#fifty-seventh-campaign-bounded-shared-owner-clade-merge-transaction).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -270,6 +283,7 @@ fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
+merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
 validate(NAME0[, NAME1[, NAME2[, NAME3]]]);
 extract(DEST, TREE, NODE);
 extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]]);
@@ -749,14 +763,14 @@ resident operations remain restricted:
 | `stats`, `objects`, `validate` | Observe/check the actual frozen boundary. |
 | `fitch` (C53) | Reassign ancestors with fixed UA; EVERY fragment-derived output remains a fragment. |
 | `spr` (C55) | Search locally with the actual fixed UA; EVERY fragment-derived output remains a fragment. |
-| `merge_clade` (C56) | Check against an explicit eligible parent/current clade and publish a separate complete DAG. |
+| `merge_clade` / `merge_clades` (C56/57) | Check against an explicit eligible parent/current clade(s) and publish one separate complete DAG. |
 | `drop`, native `workspace::clear()`/destruction | Release the independent owner. |
 | `save`, both samplers, merge, `begin`, `clades`, single/batch re-extraction | Reject before effects. |
 
 Source/atlas destruction does not invalidate the fragment. No retained anchor,
 borrowed source pointer, insertion authority or reinsertion protocol survives;
 independent lifetime does not make a fixed-boundary subset a complete merge or
-sampling input. The checked `merge_clade` bridge recomputes compatibility
+sampling input. The checked clade-publication bridges recompute compatibility
 against its explicit current parent; the fragment itself carries no anchor or
 historical reinsertion authority.
 
@@ -1548,8 +1562,8 @@ survivors. No retry/redraw or improvement threshold is imposed. Whole-process
 SPR/final assignment, four validation batches, drops/output/teardown; SPR's
 83.62–137.81ms is nested inside it. This zero-export single-observation packet
 checks reported work/ownership consistency, not full-byte large-source proof,
-CPU overlap, a statistical speedup or new biology. Final reviews/closure remain
-pending; see [C55 results](RESULTS.md#fifty-fifth-campaign-fragment-local-fixed-ua-spr).
+CPU overlap, a statistical speedup or new biology. Final C55 reviews and closure
+PASS; see [C55 results](RESULTS.md#fifty-fifth-campaign-fragment-local-fixed-ua-spr).
 
 `workspace::spr_trees(prefix, sources, count, seed, start, trials, outputs[4],
 report, error)` leaves the entire caller handle array unchanged on any failure.
@@ -1649,7 +1663,65 @@ beside the explicitly fresh corrected attempt2, with no production timer
 change, overwritten run or score redraw. Zero exports/single observations
 limit large proof to copied work/ownership consistency, not full-byte graphs,
 independent optima, within-merge scaling or a statistical/allocator win.
-Final reviews/closure remain pending; see [C56 evidence](RESULTS.md#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
+Final C56 reviews and closure PASS; see [C56 evidence](RESULTS.md#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
+
+### Shared-owner clade merge transactions
+
+`merge_clades(DEST,PARENT,NODE0,FRAGMENT0[,NODE1,FRAGMENT1[,NODE2,FRAGMENT2]]);`
+accepts ONE to THREE ordered pairs: exactly4/6/8 arguments, destination1..63
+bytes. Each pair independently describes PARENT[NODE := FRAGMENT] against the
+SAME original parent. Repeated, nested and disjoint compatible clades are legal;
+they do NOT form a cumulative multi-graft tree. The result contains original
+PLUS those independent complete variants; canonical sharing may encode
+recombinations, so neither exactly count+1 unique trees nor novelty is promised.
+Native compatibility, kinds/global caps and scientific projection stay C56's;
+old `merge_clade` API,117-field response and behavior remain unchanged.
+
+The checked `workspace::merge_clades(destination,parent,requests,count,result,
+report,error)` copies1..3 request values after span/count checking. ALL handles/
+kinds/current IDs/names and complete admission pass before allocation. ONE
+fresh atlas/merger bind prepares ALL merger-bound anchors BEFORE add1, adds in
+request order, snapshots/fully validates ONCE and publishes ONE independent
+merged_result. A bad third after two successes poisons/destroys the private
+transaction: copied successful prefixes remain diagnostic, but no result/name
+or partial variant escapes and the caller handle stays unchanged.
+
+Admission adds ONE controller +ONE merger +ONE output LIMIT to all retained
+workspace reservations, NOT one output per pair. Accumulated native state can
+still reach its private/global bounds. Each addition still scans the ORIGINAL
+whole parent for outside occurrence counts; only atlas/bind/snapshot are shared.
+Everything is SERIAL1, including at requestedP4. Controller/merger current
+returns0, discarded output current0; an owned result survives EVERY input drop.
+MAIN wrapper history may rise; source graph/store/private/run science and held
+views do not. Prestop is exercised; later gates remain synchronous boundaries.
+
+Copied common work/budgets are printed ONCE in a105-field `merge_clades DEST`
+summary, followed by COUNT18-field `merge_clades_request DEST` rows. `added`
+counts successful ingestion, not novelty or output count; publication is0/1.
+Success commits ONE command before output, and consumed success/failure/output-
+failure replay never re-adds/relooks up reused names. Existing constants/u64
+expressions/NeedInput/check-only semantics fit the same two16-word refiners.
+
+Independent tiny tests reconstruct each whole variant from original ancestry,
+full-reference states/leaf identities and a canonical union oracle, with
+ordinary multi-add only secondary. They distinguish frozen from cumulative
+nested boundaries, prove count1 science/native-wire equivalence with the old
+single API, all-anchor-before-add, real third-add/late-output atomic cleanup,
+exact limits, five held-run phases and source-free whole-result consumers.
+The FIRST real10k four-configuration packet passes140 commands/536 responses,
+one shared transaction and three real additions EACH, graphs_added4/add1/
+anchored3/snapshot1. Actual output remains13299N/13298E/17054M=A and validates
+after ALL original inputs drop. Three outside scans still examine39897N/39894E
+versus1806N/1806E local visits; serial batch97.58–109.67ms is not fragment-sized
+or CPU-parallel work. No failed run/retry/redraw, novelty/improvement threshold
+or matched allocator/speedup claim follows; zero exports limit large proof to
+copied science/work/ownership consistency. Original-packet review passes;
+final summary/docs reviews and scoped clean-drained closure PASS, completing5/5.
+
+Recommendation only, not a sixth campaign: expose existing retained kernels
+for1..3 explicit clades and caller-selected checkpoint cadence, reusing owned
+working trees/RNG. Cadence is scientific recipe, not just performance; native
+failure is terminal with no rollback promise. Named optimized seeds stay deferred.
 
 ### Explicit owned named-graph merge
 

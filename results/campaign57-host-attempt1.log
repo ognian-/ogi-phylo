@@ -1,0 +1,15 @@
+......verified chain-P1
+verified chain-P4
+verified cdra-P1
+verified cdra-P4
+Campaign57 failed: epoch exists; preserve original attempts and choose fresh paths
+Campaign57 failed: original clade-merges CLI failed: preserved original synthetic failure
+Campaign57 failed: epoch exists; preserve original attempts and choose fresh paths
+Campaign57 failed: native integer absent/different: graphs_added=3, expected 4
+Campaign57 failed: epoch exists; preserve original attempts and choose fresh paths
+.......
+----------------------------------------------------------------------
+Ran 13 tests in 3.141s
+
+OK
+complete: /tmp/tmppu2f9285/epoch.tsv

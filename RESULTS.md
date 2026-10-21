@@ -5,8 +5,144 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [checked clade-to-whole-DAG publication](#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
-Latest completed: [checked clade-to-whole-DAG publication](#fifty-sixth-campaign-checked-clade-to-whole-dag-publication).
+Latest implementation: [bounded shared-owner clade merge transaction](#fifty-seventh-campaign-bounded-shared-owner-clade-merge-transaction).
+Latest completed: [bounded shared-owner clade merge transaction](#fifty-seventh-campaign-bounded-shared-owner-clade-merge-transaction).
+
+## Fifty-seventh campaign: bounded shared-owner clade merge transaction
+
+COMPLETE: bridge `9a05773`, grammar `707c6d7`, tests/CMake/host
+`7bb283b`, preceded by reviewed plan `403307f`. Independent source/native/CLI/
+host reviews pass. The SAME umbrella is5/5 complete. All declared
+profiles, independently audited technical evidence and FIRST finite packet pass;
+independent original-packet/final-summary/docs reviews and scoped clean-drained
+closure PASS, counting ordinal5 ONCE. No sixth campaign is selected or authorized.
+
+New `merge_clades` accepts1..3 ordered NODE/FRAGMENT pairs against ONE original
+eligible parent. It publishes original PLUS each INDEPENDENT complete variant,
+not a cumulative/destructive multi-graft tree or exactly count+1 unique trees;
+canonical sharing may encode recombinations. The existing single API/report/
+117-field response and native kernels remain unchanged. All cheap request
+checks precede allocation; ONE fresh atlas/bind prepares ALL anchors before
+the first serial addition, then ONE snapshot/full validation/publication. Common
+budgets/work are copied once; request rows hold only attachment/phase/prefix
+details. New response is105 common fields plus COUNT18-field request rows,
+committing ONE command before output, with existing sticky replay/suffix rules.
+
+ONE controller/merger/output LIMIT coexist atop complete retained reservations;
+count does NOT multiply these quotas. Actual merged state remains bounded.
+Each add still scans original N/E outside the clade: this shares atlas/bind/
+snapshot, not all global work or a parallel merge kernel. Failure after a native
+successful prefix poisons/destroys the private transaction and leaves no output/
+name/caller-handle mutation. Source/private/run science/views remain frozen,
+with the shared-MAIN descriptor history exception; temporary current returns0.
+
+Independent chain/CDRA×P1/P4 tests reuse C56's bounded helpers WITHOUT invoking
+its old runner or editing its source. Fresh original-parent whole variants
+feed an explicit genome/leaf-partition/canonical-edge/minimum-weight union
+oracle; ordinary multi-add is secondary. Cases include count1..3 repeats,
+disjoint/nested and genuinely beneficial fixed-UA2→1 SPR, with a nested boundary
+that would be wrong under cumulative grafting. Actual graph/store histories and
+exact ordered sparse source caches are frozen (parent MAIN budget history
+excluded); selected private fragments have full budget checks. Count1 agrees
+with the unchanged single API and CLI native PB bytes.
+
+Bad FIRST with ALL three anchors prepared proves preparation-before-add;
+bad THIRD after two successes retains truthful prefix but publishes NONE.
+Cheap third foreign/stale/wrong-kind/invalid-node errors allocate nothing.
+ExactMAX/overflow/aggregate/held quota, private merger failure, real singleton-
+admitting output cap failure AFTER all three additions, prestop, all five held-
+run phases, ABA/replay/output errors and actual input destruction/whole-result
+sampling/ordinary-merge/save are checked without new hooks or a dense fallback.
+Later stop gates are source-reviewed, not forced mid-kernel cancellation.
+
+[Initial native](results/campaign57-native-attempt1.log) and the
+[review-strengthened native](results/campaign57-native-attempt2.log) both pass
+1/1 in0.35s; the second adds source-cache/history observations without changing
+the oracle. There is no failed native epoch. The
+[13-group host check](results/campaign57-host-attempt1.log) passes3.141s;
+[actual CLI/current host](results/campaign57-cli-host-attempt1.log) passes2/2 in
+3.51s, with27 actual tiny CLI children across three groups.
+
+The [declared proportionate scope](results/campaign57-verification-scope.md),
+selected before outcomes, is Release91 checks (ALL80 native+ALL10 actual CLI+
+ONLY current host) and33 focused checks (22 larch3 native+10 CLI+that host)
+in each Debug/ASan/UBSan/TSan. All pass below. Historical host epochs/
+heavy non-larch3 sanitizer histories are not replayed; no new failure is excluded.
+
+| App verification | Actual result | Report |
+| --- | --- | --- |
+| Declared Release | 91/91, 38.66s | [Tests](results/campaign57-release-attempt1.log) |
+| Focused Debug | 33/33, 27.15s | [Tests](results/campaign57-debug-attempt1.log) |
+| Focused ASan | 33/33, 45.52s | [Tests](results/campaign57-asan-attempt1.log) |
+| Focused UBSan, fail-fast | 33/33, 32.70s | [Tests](results/campaign57-ubsan-attempt1.log) |
+| Focused TSan | 33/33, 111.44s | [Tests](results/campaign57-tsan-attempt1.log) |
+
+| Drained warm j1 private rebuild | Wall time | Max-child RSS KiB | Exact scope |
+| --- | ---: | ---: | --- |
+| [Changed bridge](results/campaign57-private-merge-build.metrics.tsv) | 2.122109167s | 87,052 | ONE TU + archive |
+| [Changed command](results/campaign57-private-command-build.metrics.tsv) | 3.389967010s | 93,220 | ONE TU + archive + CLI link |
+
+Exact four-source hash restoration/rebuild BETWEEN probes and
+[final restoration](results/campaign57-restored-source-hashes.log)/relink pass.
+Configuration is excluded; no clean/cold-project, unchanged-kernel/workspace/
+libogi/MIR cost or aggregate compiler-RSS claim follows. Native/profile checks
+use the restored frozen sources, not an instrumentation variant.
+
+### Actual shared-owner transaction evaluation
+
+The [FIRST packet](results/campaign57-first-acquisition.log) passes FOUR actual
+CLI configurations at source `7bb283b`, with no failures/retries. C56's SAME
+canonical real10k source/retained parent1979/id12 feeds extraction/Fitch/SPR,
+then three independent pairs at nodes12/13/15. EACH child passes35 commands/
+134 responses (140/536 total), inventories8→8→4→7→7→4→5→5→1→0,
+14 external validation jobs and24 valid trials/27 queries (0 accepted/2 ties/
+22 worse). Original aggregate/manifest/compressed raw remain outside Git at
+`../ogi-phylo-results/campaign57-clade-merges-attempt1*` (four rows/26 columns).
+
+Every transaction reports count/added3, graphs_added4, ordinary add_calls1,
+anchored_calls/successes3 and snapshot_calls1. Source_nodes53196/source_edges
+53192 describe original PLUS three logical full variants. Actual output is
+13299N/13298E/17054M=A, tree_fast_path1; equal counts are observed, not inferred
+from accepted0 or required by a novelty gate. ALL original parent/replacement
+owners drop before the SAME complete survivor validates; copied source/private/
+scientific and survivor-semantic work agrees across configurations.
+
+| Backing / workers | SERIAL batch total | Whole CLI process | Max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Chain / 1 | 97.915667ms | 0.386991333s | 39,880 |
+| Chain / 4 | 109.668349ms | 0.334572863s | 39,984 |
+| CDRA / 1 | 97.575120ms | 0.391684596s | 41,660 |
+| CDRA / 4 | 99.555820ms | 0.326669903s | 41,956 |
+
+Atlas13.327–16.981ms, bind28.581–33.988ms, three local adds4.708–6.031ms,
+snapshot38.584–45.137ms and validation5.259–7.131ms nest inside batch time.
+Mapping/ordinary-add intervals partly overlap and are NOT summed. Whole CLI
+also includes load/sample, extraction, initial Fitch, SPR/final assignment,
+external validations, drops/output/teardown. Shared atlas/bind/snapshot do NOT
+eliminate per-add full scans:39897N/39894E scanned,38091N/38088E inherited
+outside records versus1806N/1806E local visits. Serial1/P4 capacity is not CPU
+overlap, and historical C56 is not a fresh matched performance control.
+
+Output CURRENT is7,963,675B chain/11,540,016B CDRA; merger PEAK is13,726,872B/
+17,450,680B and controller PEAK532,296B. Temporary current returns0 and final
+main192 precedes checked destructor0. Historical owner peaks, actual CURRENT,
+LIMIT/VA and process RSS are distinct. ONE1440MiB admission reserves controller/
+merger/output once, not three output quotas; input-drop survivor validation
+admits704MiB. Zero exports/preparation/redraw/history/20B and one observation/
+configuration limit proof to copied scientific-work/ownership consistency,
+not full graphs/genomes, independent optimum/biology, archival multiplicity or
+statistical/allocator speedup. Tiny tests own independent scientific proof.
+Independent original-packet review passes:731 source-file identities,104
+regenerated table cells, exact105+3×18 response fields,140 commands/536 lines,
+12 ordered anchored additions,56 external validators,96 valid trials/108
+queries and all owner/drop/timer scopes. Final summary/docs reviews and scoped
+closure must still precede5/5.
+
+Recommendation ONLY after closure: expose existing retained kernels for1..3
+explicit clades and caller-chosen checkpoint cadence, reusing working owners/
+RNG. Cadence is scientific recipe, not a transparent timing knob; native
+failure is terminal and not rollback. Named optimized seeds remain deferred.
+This is not a sixth plan, implementation or authorization.
 
 ## Fifty-sixth campaign: checked clade-to-whole-DAG publication
 

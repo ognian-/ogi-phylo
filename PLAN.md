@@ -3,7 +3,7 @@
 ## Autonomous continuation
 
 Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
-authorized under ONE ACTIVE umbrella,4/5 complete. The
+authorized under ONE umbrella, now5/5 complete. The
 [shared progress table](../ckit/PLAN.md#autonomous-five-campaign-run) owns counting
 and continuation. Select each later scope from the preceding actual findings;
 do not preselect four additional features or count planning as completion.
@@ -23,19 +23,36 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Current Campaign57 — bounded shared-owner clade merge transaction
+## Completed Campaign57 — bounded shared-owner clade merge transaction
 
-Final new run ordinal5 is PLANNED, not implemented or complete;4/5 remain
-complete under the SAME ACTIVE goal. Clean baselines: app `c95b912`, shared
+Final new run ordinal5 is COMPLETE;5/5 complete under the SAME goal.
+Clean baselines: app `c95b912`, shared
 `51535fe` (closure `7cbacea`), C `9ebb3e3`, unchanged libogi `f0d0d5d`.
 C56's actual serial bridge spent13.173–14.803ms preparing its atlas,
 27.488–28.466ms binding and36.652–41.632ms snapshotting, versus1.971–2.760ms
 in one local addition. Extend scientific composition to the THREE already
 computed fragments with ONE preparation/publication, not a cache, parallel
-merge kernel or new optimizer. Review/commit this concrete plan with shared/C25
-before source/test changes; root owns all native admission and acquisition.
+merge kernel or new optimizer. Reviewed plan `403307f` preceded source:
+bridge `9a05773`, grammar `707c6d7`, tests/CMake/host `7bb283b`; pair shared/C25.
+Independent production/native/CLI/host source reviews pass. Initial and
+preservation-strengthened native checks both pass0.35s; host13-group check
+passes3.141s and actual CLI/host2/2 passes3.51s (27 tiny CLI processes).
+Declared Release91/91 passes38.66s; focused Debug/ASan/UBSan/TSan33/33 pass
+27.15/45.52/32.70/111.44s, with independent technical audit. FIRST four-child
+packet passes35 commands/134 responses EACH (140/536 total), one atlas/bind/
+snapshot and three actual additions; SERIAL total97.575120–109.668349ms sits
+inside whole CLI0.326669903–0.391684596s. Output counts13299N/13298E/17054M=A
+and input-drop survivor checks agree; no failure/retry or novelty gate.
+Independent original-packet review passes all regenerated table/schema/source/
+budget/drop/timer checks. Final summary/docs reviews and scoped clean-drained
+closure PASS, counting ordinal5 ONCE and completing the SAME five-campaign
+goal. Root owns admission/acquisition; no sixth campaign starts.
+Two drained warm j1 private costs are bridge TU+archive2.122109167s/87,052KiB
+and command TU+archive+CLI link3.389967010s/93,220KiB max-child RSS. Exact four-
+source-hash restoration/rebuild BETWEEN probes and final restoration/relink
+pass; these are distinct scopes, not clean/cold project builds or aggregate RSS.
 
-- [ ] Add `resident_clade_merge_request { uint64_t node; object_handle fragment; }`
+- [x] Add `resident_clade_merge_request { uint64_t node; object_handle fragment; }`
       and checked `workspace::merge_clades(const char* destination,
       object_handle parent, const resident_clade_merge_request*, size_t count,
       object_handle& result, resident_clade_merge_batch_report&, error&) noexcept`,
@@ -46,7 +63,7 @@ before source/test changes; root owns all native admission and acquisition.
       source-parent boundary, exact named-leaf universe/genomes and compact
       native attachment rules. GLOBAL graph caps apply, not original-search
       local caps; no fragment permission, authority or source-origin laundering.
-- [ ] Each ordered request independently contributes PARENT[NODE_i := FRAGMENT_i]
+- [x] Each ordered request independently contributes PARENT[NODE_i := FRAGMENT_i]
       against the SAME immutable original parent. Result is original PLUS all
       those independent complete variants, NOT a cumulative multi-graft tree,
       destructive replacement, exactly count+1 unique trees or a biological/
@@ -55,7 +72,7 @@ before source/test changes; root owns all native admission and acquisition.
       still count successful ingestion. Preserve native occurrence/minimum-
       weight/first-equal-bit order and scientific, not archival, projection;
       canonical DAG sharing can encode recombinations.
-- [ ] Before allocation, validate count/span, copy at most THREE request values,
+- [x] Before allocation, validate count/span, copy at most THREE request values,
       destination1..63/free slot and ALL checked handles/kinds/current node IDs,
       finalized inputs/global bounds and positive worker/controller/merge/output
       options. No read through null/oversized spans. Normal report/result/input
@@ -67,7 +84,7 @@ before source/test changes; root owns all native admission and acquisition.
       Count does NOT multiply these LIMITs; actual accumulated merger state can
       grow or fail within its private/global limits. Keep slot-generation/ABA
       saturation, graph/run names and existing owners unchanged on failure.
-- [ ] Prepare ONE fresh atlas, initialize/bind ONE empty merger once, and prepare
+- [x] Prepare ONE fresh atlas, initialize/bind ONE empty merger once, and prepare
       ALL destination-merger-bound anchors before the first addition. Add
       fragments serially in request order, snapshot ONCE, fully validate ONCE,
       then final-stop-check and publish ONE owned merged_result nonfallibly.
@@ -79,7 +96,7 @@ before source/test changes; root owns all native admission and acquisition.
       outside occurrence counts; share atlas/bind/snapshot, not those scans.
       Successful count K reports graphs_added=1+K, add_calls/successes1,
       anchored_calls/successesK, snapshot_calls1, irrespective of novelty.
-- [ ] Reuse C56 lifetimes/cancellation: private controller owns atlas, private
+- [x] Reuse C56 lifetimes/cancellation: private controller owns atlas, private
       merger owns maps/state/per-add scratch, private output owns snapshot and
       exact validation. Source graph/budgets outlive atlas/merger; destroy merger
       before atlas, partial graph before its budget. Final controller/merger
@@ -90,7 +107,7 @@ before source/test changes; root owns all native admission and acquisition.
       back. Prestop proves zero allocation; later synchronous gates between
       preparation/each add/snapshot/validation/publication are not mid-kernel
       interruption. No persistent owner/capability/cache or implicit retirement.
-- [ ] Keep ONE copied common report: parent/count/added successful-prefix count,
+- [x] Keep ONE copied common report: parent/count/added successful-prefix count,
       reserved_bytes, outputN/E/M/A after complete snapshot, requested/used
       workers, common preparation/snapshot/validation/publication/cancel flags,
       atlas/merge/validation native records, common attempted phase times and
@@ -102,7 +119,7 @@ before source/test changes; root owns all native admission and acquisition.
       not successful-add count; later failed request preserves earlier successes
       as diagnostic work only. Timers may overlap/nest: in particular mapping
       and ordinary-add intervals EACH fit bind, but their SUM need not fit.
-- [ ] Add exact `merge_clades(DEST,PARENT,NODE0,FRAGMENT0[,NODE1,FRAGMENT1[,NODE2,FRAGMENT2]])`.
+- [x] Add exact `merge_clades(DEST,PARENT,NODE0,FRAGMENT0[,NODE1,FRAGMENT1[,NODE2,FRAGMENT2]])`.
       Only4/6/8 arguments: normalized names DEST/PARENT/FRAGMENT0..2 occupy
       words1..10; packed numeric token ranges then checked-u64 NODEs11..13;
       existing environment14 and normalized name count3..5 in15, deriving
@@ -116,7 +133,7 @@ before source/test changes; root owns all native admission and acquisition.
       copied request rows. --check remains pure syntax/numeric checking.
       Preserve NeedInput, suppressed suffix, sticky failed/output-failed replay,
       no relookup/re-add/reprint after ABA and explicit fresh-begin effects.
-- [ ] Implement alongside C56 in larch3_merge_clade.cpp/header; existing single
+- [x] Implement alongside C56 in larch3_merge_clade.cpp/header; existing single
       body/API/report/schema and native kernels remain unchanged. Grammar/help,
       independent native/actual CLI tests, current host/checker and root CMake/
       docs have disjoint owners. Tiny chain/CDRA/P1P4 controls independently
@@ -135,7 +152,16 @@ before source/test changes; root owns all native admission and acquisition.
       construction for resource controls; no option mutation, const-cast graphs,
       fake tiny-controller trick or asynchronous stop hook. Actual CLI covers
       count/syntax/const/check-only/NeedInput/output/replay/fresh begin.
-- [ ] FIRST finite FOUR actual CLI children use C56's SAME retained-parent
+      The frozen independent test reuses C56 helper definitions WITHOUT invoking
+      its old runner or changing its bytes. Every expected whole variant starts
+      from the ORIGINAL parent; fresh models avoid double initialization. After
+      review, actual parent graph/store histories and exact ordered sparse cache
+      entries are additionally frozen, except legitimate shared-MAIN wrapper
+      budget history; selected fragments retain full private-budget checks.
+      Bad FIRST still has all three anchors prepared; bad THIRD reports two
+      successful ingestions but no publication. Real singleton-admitting output
+      cap fails after all three additions, with all temporary current0.
+- [x] FIRST finite FOUR actual CLI children use C56's SAME retained-parent
       real10k recipe/input/SHA/budgets/seed/IDs/SPR/trials and ALL its drop/
       validation checks, replacing ONLY its one scientific call with
       `merge_clades(joined,parent_0,12,improved_0,13,improved_1,15,improved_2)`.
@@ -157,7 +183,19 @@ before source/test changes; root owns all native admission and acquisition.
       scientific work and owner/survivor consistency, not full large bytes or
       independent biology. No timing/allocator/within-merge parallelism gate or
       fresh paired performance claim against historical C56.
-- [ ] Root freezes proportionate selectors before runs: ALL native/ALL actual
+      Actual graphs_added4/add_calls1/anchored_successes3/snapshot_calls1
+      confirm shared preparation/publication, not three fresh transactions.
+      Source_nodes53196/source_edges53192 and outside SCANS39897N/39894E
+      include three original-parent traversals; local visits1806N/1806E.
+      All24 valid SPR trials/27 queries resolve0 accepted/2 ties/22 worse EACH;
+      observed tree_fast_path1/equal output counts are not inferred from
+      accepted0. Every original input drops before whole-survivor validation.
+      Temporary controller/merger current0; final main192 precedes destructor0.
+      Independent original-packet audit passes104 regenerated table cells,
+      exact105+3×18-key responses,140 commands/536 lines,12 ordered adds,
+      56 external validators,96 valid trials and108 queries. Final summary/docs
+      reviews and coordinated closure still precede counting5/5.
+- [x] Root freezes proportionate selectors before runs: ALL native/ALL actual
       CLI/current new host checker for Release; ALL larch3 native/actual CLI/
       current checker for focused Debug/ASan/UBSan/TSan. C56's89/31 scopes gain
       new native/CLI targets and replace, not replay, the historical host checker;
@@ -169,6 +207,12 @@ before source/test changes; root owns all native admission and acquisition.
       Independent source/test/profile/cost/FIRST raw/summary/docs reviews and
       coordinated clean-drained closure count ordinal5 ONCE, completing5/5 and
       this goal. No sixth campaign is selected or authorized by this plan.
+
+Recommendation ONLY after this five-campaign goal closes: expose the existing
+retained-kernel path for1..3 explicit clades and caller-selected checkpoint
+cadence, reusing working owners/RNG. Cadence is part of the scientific recipe,
+not a transparent timing knob; native failure is terminal, not rollback.
+Defer named optimized seeds. This is NOT a sixth plan or authorization.
 
 ## Completed Campaign56 — checked clade-to-whole-DAG publication
 

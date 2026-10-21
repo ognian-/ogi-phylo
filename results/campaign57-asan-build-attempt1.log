@@ -1,0 +1,309 @@
+-- GLOB mismatch!
+The following files were added:
+  +/home/ogi-agent/github/ogi-phylo/tests/test_larch3_merge_clades.cpp
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Configuring done (0.2s)
+-- Generating done (0.2s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign32-asan
+[  0%] Built target ckit_core
+[ 12%] Built target ogi_phylo
+[ 13%] Built target ogi_phylo_measure
+[ 13%] Building CXX object CMakeFiles/ogi-phylo.dir/tools/anchored_cli.cpp.o
+[ 13%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[ 14%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[ 15%] Building CXX object CMakeFiles/ogi-phylo.dir/tools/fitch_cli.cpp.o
+[ 15%] Building CXX object CMakeFiles/ogi-phylo.dir/tools/ogi_phylo.cpp.o
+[ 15%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_extract.cpp.o
+[ 15%] Building CXX object CMakeFiles/ogi-phylo.dir/tools/sampling_cli.cpp.o
+[ 15%] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_merge_clade.cpp.o
+[ 16%] Linking CXX static library libogi_larch3.a
+[ 16%] Built target ogi_larch3
+[ 16%] Building CXX object CMakeFiles/ogi_phylo_fitch_journal.dir/tools/fitch_journal.cpp.o
+[ 16%] Building CXX object CMakeFiles/ogi-phylo.dir/tools/scored_spr_cli.cpp.o
+[ 16%] Linking CXX executable ogi_phylo_fitch_journal
+[ 16%] Built target ogi_phylo_fitch_journal
+[ 16%] Building CXX object CMakeFiles/ogi_phylo_spr_merge.dir/tools/spr_merge.cpp.o
+[ 17%] Building CXX object CMakeFiles/ogi-phylo.dir/tools/spr_cli.cpp.o
+[ 17%] Linking CXX executable ogi_phylo_spr_merge
+[ 18%] Linking CXX executable ogi-phylo
+[ 18%] Built target ogi_phylo_spr_merge
+[ 18%] Building CXX object CMakeFiles/ogi_phylo_working_fitch.dir/tools/working_fitch.cpp.o
+[ 18%] Built target ogi-phylo
+[ 18%] Building CXX object CMakeFiles/ogi_phylo_retained_spr.dir/tools/retained_spr.cpp.o
+[ 18%] Linking CXX executable ogi_phylo_working_fitch
+[ 18%] Built target ogi_phylo_working_fitch
+[ 19%] Building CXX object CMakeFiles/ogi_phylo_anchored_retained.dir/tools/anchored_retained_spr.cpp.o
+[ 20%] Linking CXX executable ogi_phylo_retained_spr
+[ 20%] Built target ogi_phylo_retained_spr
+[ 20%] Building CXX object CMakeFiles/ogi_phylo_anchored_retained_session.dir/tools/anchored_retained_session.cpp.o
+[ 20%] Linking CXX executable ogi_phylo_anchored_retained
+[ 20%] Built target ogi_phylo_anchored_retained
+[ 20%] Building CXX object CMakeFiles/ogi_phylo_anchored_retained_groups.dir/tools/anchored_retained_groups.cpp.o
+[ 21%] Linking CXX executable ogi_phylo_anchored_retained_session
+[ 21%] Built target ogi_phylo_anchored_retained_session
+[ 22%] Linking CXX executable ogi_phylo_verify_sampling
+[ 22%] Built target ogi_phylo_verify_sampling
+[ 22%] Linking CXX executable ogi_phylo_verify_fitch
+[ 23%] Built target ogi_phylo_verify_fitch
+[ 23%] Linking CXX executable ogi_phylo_verify_anchor
+[ 24%] Built target ogi_phylo_verify_anchor
+[ 24%] Linking CXX executable test_genome
+[ 25%] Built target test_genome
+[ 25%] Linking CXX executable test_graph
+[ 25%] Built target test_graph
+[ 25%] Linking CXX executable test_input
+[ 26%] Built target test_input
+[ 27%] Linking CXX executable test_merge
+[ 27%] Built target test_merge
+[ 27%] Linking CXX executable test_native
+[ 27%] Built target test_native
+[ 28%] Linking CXX executable test_usher
+[ 28%] Built target test_usher
+[ 28%] Linking CXX executable test_wire
+[ 29%] Built target test_wire
+[ 30%] Building CXX object CMakeFiles/test_anchored.dir/tests/test_anchored.cpp.o
+[ 31%] Linking CXX executable ogi_phylo_anchored_retained_groups
+[ 31%] Built target ogi_phylo_anchored_retained_groups
+[ 32%] Building CXX object CMakeFiles/test_anchored_merge.dir/tests/test_anchored_merge.cpp.o
+[ 32%] Linking CXX executable test_anchored
+[ 32%] Built target test_anchored
+[ 32%] Building CXX object CMakeFiles/test_anchored_retained.dir/tests/test_anchored_retained.cpp.o
+[ 32%] Linking CXX executable test_anchored_merge
+[ 32%] Built target test_anchored_merge
+[ 32%] Building CXX object CMakeFiles/test_anchored_retained_checkpoints.dir/tests/test_anchored_retained_checkpoints.cpp.o
+[ 34%] Linking CXX executable test_anchored_retained
+[ 34%] Built target test_anchored_retained
+[ 34%] Building CXX object CMakeFiles/test_anchored_retained_groups.dir/tests/test_anchored_retained_groups.cpp.o
+[ 35%] Linking CXX executable test_anchored_retained_checkpoints
+[ 35%] Built target test_anchored_retained_checkpoints
+[ 36%] Building CXX object CMakeFiles/test_anchored_retained_session.dir/tests/test_anchored_retained_session.cpp.o
+[ 36%] Linking CXX executable test_anchored_retained_groups
+[ 36%] Built target test_anchored_retained_groups
+[ 37%] Building CXX object CMakeFiles/test_anchored_session.dir/tests/test_anchored_session.cpp.o
+[ 37%] Linking CXX executable test_anchored_retained_session
+[ 37%] Built target test_anchored_retained_session
+[ 37%] Building CXX object CMakeFiles/test_compact_snapshot.dir/tests/test_compact_snapshot.cpp.o
+[ 37%] Linking CXX executable test_anchored_session
+[ 37%] Built target test_anchored_session
+[ 37%] Building CXX object CMakeFiles/test_fitch.dir/tests/test_fitch.cpp.o
+[ 38%] Linking CXX executable test_compact_snapshot
+[ 38%] Built target test_compact_snapshot
+[ 39%] Building CXX object CMakeFiles/test_fitch_batch.dir/tests/test_fitch_batch.cpp.o
+[ 39%] Linking CXX executable test_fitch
+[ 39%] Built target test_fitch
+[ 40%] Building CXX object CMakeFiles/test_fitch_bulk.dir/tests/test_fitch_bulk.cpp.o
+[ 40%] Linking CXX executable test_fitch_batch
+[ 40%] Built target test_fitch_batch
+[ 40%] Building CXX object CMakeFiles/test_fitch_events.dir/tests/test_fitch_events.cpp.o
+[ 40%] Linking CXX executable test_fitch_bulk
+[ 40%] Built target test_fitch_bulk
+[ 40%] Building CXX object CMakeFiles/test_fitch_journal.dir/tests/test_fitch_journal.cpp.o
+[ 41%] Linking CXX executable test_fitch_events
+[ 41%] Built target test_fitch_events
+[ 41%] Building CXX object CMakeFiles/test_fitch_stream.dir/tests/test_fitch_stream.cpp.o
+[ 42%] Linking CXX executable test_fitch_journal
+[ 42%] Built target test_fitch_journal
+[ 43%] Building CXX object CMakeFiles/test_fixed_root.dir/tests/test_fixed_root.cpp.o
+[ 43%] Linking CXX executable test_fitch_stream
+[ 43%] Built target test_fitch_stream
+[ 44%] Linking CXX executable test_genome_transfer
+[ 44%] Built target test_genome_transfer
+[ 45%] Building CXX object CMakeFiles/test_larch3.dir/tests/test_larch3.cpp.o
+[ 45%] Linking CXX executable test_fixed_root
+[ 45%] Built target test_fixed_root
+[ 45%] Building CXX object CMakeFiles/test_larch3_constants.dir/tests/test_larch3_constants.cpp.o
+[ 45%] Linking CXX executable test_larch3
+[ 45%] Built target test_larch3
+[ 45%] Building CXX object CMakeFiles/test_larch3_drop.dir/tests/test_larch3_drop.cpp.o
+[ 46%] Linking CXX executable test_larch3_constants
+[ 46%] Built target test_larch3_constants
+[ 46%] Building CXX object CMakeFiles/test_larch3_extract.dir/tests/test_larch3_extract.cpp.o
+[ 47%] Linking CXX executable test_larch3_drop
+[ 47%] Built target test_larch3_drop
+[ 48%] Building CXX object CMakeFiles/test_larch3_extract_many.dir/tests/test_larch3_extract_many.cpp.o
+[ 48%] Linking CXX executable test_larch3_extract
+[ 48%] Built target test_larch3_extract
+[ 48%] Building CXX object CMakeFiles/test_larch3_feedback.dir/tests/test_larch3_feedback.cpp.o
+[ 48%] Linking CXX executable test_larch3_extract_many
+[ 48%] Built target test_larch3_extract_many
+[ 48%] Building CXX object CMakeFiles/test_larch3_fitch.dir/tests/test_larch3_fitch.cpp.o
+[ 49%] Linking CXX executable test_larch3_feedback
+[ 49%] Built target test_larch3_feedback
+[ 49%] Building CXX object CMakeFiles/test_larch3_fragment_fitch.dir/tests/test_larch3_fragment_fitch.cpp.o
+[ 50%] Linking CXX executable test_larch3_fitch
+[ 50%] Built target test_larch3_fitch
+[ 51%] Building CXX object CMakeFiles/test_larch3_fragment_spr.dir/tests/test_larch3_fragment_spr.cpp.o
+[ 51%] Linking CXX executable test_larch3_fragment_fitch
+[ 51%] Built target test_larch3_fragment_fitch
+[ 52%] Building CXX object CMakeFiles/test_larch3_lifecycle.dir/tests/test_larch3_lifecycle.cpp.o
+[ 52%] Linking CXX executable test_larch3_fragment_spr
+[ 52%] Built target test_larch3_fragment_spr
+[ 52%] Building CXX object CMakeFiles/test_larch3_merge.dir/tests/test_larch3_merge.cpp.o
+[ 52%] Linking CXX executable test_larch3_lifecycle
+[ 52%] Built target test_larch3_lifecycle
+[ 52%] Building CXX object CMakeFiles/test_larch3_merge_clade.dir/tests/test_larch3_merge_clade.cpp.o
+[ 53%] Linking CXX executable test_larch3_merge
+[ 53%] Built target test_larch3_merge
+[ 53%] Building CXX object CMakeFiles/test_larch3_merge_clades.dir/tests/test_larch3_merge_clades.cpp.o
+[ 54%] Linking CXX executable test_larch3_merge_clade
+[ 54%] Built target test_larch3_merge_clade
+[ 55%] Building CXX object CMakeFiles/test_larch3_numeric.dir/tests/test_larch3_numeric.cpp.o
+[ 55%] Linking CXX executable test_larch3_numeric
+[ 55%] Built target test_larch3_numeric
+[ 55%] Building CXX object CMakeFiles/test_larch3_objects.dir/tests/test_larch3_objects.cpp.o
+[ 55%] Linking CXX executable test_larch3_merge_clades
+[ 55%] Built target test_larch3_merge_clades
+[ 55%] Building CXX object CMakeFiles/test_larch3_paths.dir/tests/test_larch3_paths.cpp.o
+[ 56%] Linking CXX executable test_larch3_objects
+[ 57%] Linking CXX executable test_larch3_paths
+[ 57%] Built target test_larch3_objects
+[ 57%] Building CXX object CMakeFiles/test_larch3_sample_batch.dir/tests/test_larch3_sample_batch.cpp.o
+[ 57%] Built target test_larch3_paths
+[ 58%] Building CXX object CMakeFiles/test_larch3_save.dir/tests/test_larch3_save.cpp.o
+[ 58%] Linking CXX executable test_larch3_save
+[ 58%] Linking CXX executable test_larch3_sample_batch
+[ 58%] Built target test_larch3_save
+[ 59%] Building CXX object CMakeFiles/test_larch3_science.dir/tests/test_larch3_science.cpp.o
+[ 59%] Built target test_larch3_sample_batch
+[ 59%] Building CXX object CMakeFiles/test_larch3_spr_batch.dir/tests/test_larch3_spr_batch.cpp.o
+[ 59%] Linking CXX executable test_larch3_science
+[ 59%] Built target test_larch3_science
+[ 59%] Building CXX object CMakeFiles/test_larch3_stay.dir/tests/test_larch3_stay.cpp.o
+[ 60%] Linking CXX executable test_larch3_spr_batch
+[ 60%] Built target test_larch3_spr_batch
+[ 61%] Building CXX object CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o
+[ 61%] Linking CXX executable test_larch3_stay
+[ 61%] Built target test_larch3_stay
+[ 61%] Linking CXX executable test_leaf_set
+[ 62%] Built target test_leaf_set
+[ 62%] Building CXX object CMakeFiles/test_merge_ingestion.dir/tests/test_merge_ingestion.cpp.o
+[ 62%] Linking CXX executable test_larch3_validate
+[ 62%] Built target test_larch3_validate
+[ 62%] Building CXX object CMakeFiles/test_merge_leaf_reuse.dir/tests/test_merge_leaf_reuse.cpp.o
+[ 63%] Linking CXX executable test_merge_ingestion
+[ 63%] Built target test_merge_ingestion
+[ 64%] Building CXX object CMakeFiles/test_merge_rank_order.dir/tests/test_merge_rank_order.cpp.o
+[ 64%] Linking CXX executable test_merge_leaf_reuse
+[ 64%] Built target test_merge_leaf_reuse
+[ 65%] Building CXX object CMakeFiles/test_merge_spr.dir/tests/test_merge_spr.cpp.o
+[ 65%] Linking CXX executable test_merge_rank_order
+[ 65%] Built target test_merge_rank_order
+[ 67%] Linking CXX executable test_multiway_integration
+[ 67%] Built target test_multiway_integration
+[ 68%] Building CXX object CMakeFiles/test_retained_spr.dir/tests/test_retained_spr.cpp.o
+[ 68%] Linking CXX executable test_merge_spr
+[ 68%] Built target test_merge_spr
+[ 69%] Building CXX object CMakeFiles/test_retained_spr_resume.dir/tests/test_retained_spr_resume.cpp.o
+[ 69%] Linking CXX executable test_retained_spr
+[ 69%] Built target test_retained_spr
+[ 70%] Linking CXX executable test_sampling
+[ 70%] Built target test_sampling
+[ 71%] Linking CXX executable test_sampling_batch
+[ 71%] Built target test_sampling_batch
+[ 71%] Building CXX object CMakeFiles/test_sampling_export.dir/tests/test_sampling_export.cpp.o
+[ 71%] Linking CXX executable test_retained_spr_resume
+[ 71%] Built target test_retained_spr_resume
+[ 72%] Building CXX object CMakeFiles/test_sampling_session.dir/tests/test_sampling_session.cpp.o
+[ 72%] Linking CXX executable test_sampling_export
+[ 72%] Built target test_sampling_export
+[ 73%] Building CXX object CMakeFiles/test_sampling_spr.dir/tests/test_sampling_spr.cpp.o
+[ 73%] Linking CXX executable test_sampling_session
+[ 73%] Built target test_sampling_session
+[ 74%] Linking CXX executable test_sampling_spr_boundary
+[ 74%] Built target test_sampling_spr_boundary
+[ 74%] Building CXX object CMakeFiles/test_sampling_view.dir/tests/test_sampling_view.cpp.o
+[ 74%] Linking CXX executable test_sampling_spr
+[ 74%] Built target test_sampling_spr
+[ 75%] Building CXX object CMakeFiles/test_save_native.dir/tests/test_save_native.cpp.o
+[ 75%] Linking CXX executable test_sampling_view
+[ 75%] Built target test_sampling_view
+[ 76%] Building CXX object CMakeFiles/test_save_native_view.dir/tests/test_save_native_view.cpp.o
+[ 76%] Linking CXX executable test_save_native
+[ 76%] Built target test_save_native
+[ 76%] Building CXX object CMakeFiles/test_scored_spr.dir/tests/test_scored_spr.cpp.o
+[ 76%] Linking CXX executable test_save_native_view
+[ 76%] Built target test_save_native_view
+[ 76%] Building CXX object CMakeFiles/test_scored_spr_batch.dir/tests/test_scored_spr_batch.cpp.o
+[ 77%] Linking CXX executable test_scored_spr
+[ 77%] Built target test_scored_spr
+[ 77%] Building CXX object CMakeFiles/test_scored_spr_session.dir/tests/test_scored_spr_session.cpp.o
+[ 78%] Linking CXX executable test_scored_spr_batch
+[ 78%] Built target test_scored_spr_batch
+[ 78%] Linking CXX executable test_snapshot_keys
+[ 79%] Built target test_snapshot_keys
+[ 79%] Building CXX object CMakeFiles/test_snapshot_keys_integration.dir/tests/test_snapshot_keys_integration.cpp.o
+[ 79%] Linking CXX executable test_scored_spr_session
+[ 79%] Built target test_scored_spr_session
+[ 80%] Linking CXX executable test_snapshot_order
+[ 80%] Built target test_snapshot_order
+[ 80%] Building CXX object CMakeFiles/test_snapshot_transfer.dir/tests/test_snapshot_transfer.cpp.o
+[ 81%] Linking CXX executable test_snapshot_keys_integration
+[ 81%] Built target test_snapshot_keys_integration
+[ 81%] Linking CXX executable test_spr
+[ 82%] Built target test_spr
+[ 83%] Building CXX object CMakeFiles/test_spr_anchored.dir/tests/test_spr_anchored.cpp.o
+[ 83%] Linking CXX executable test_snapshot_transfer
+[ 83%] Built target test_snapshot_transfer
+[ 84%] Linking CXX executable test_spr_merge
+[ 84%] Built target test_spr_merge
+[ 84%] Building CXX object CMakeFiles/test_spr_snapshot_transfer.dir/tests/test_spr_snapshot_transfer.cpp.o
+[ 84%] Linking CXX executable test_spr_anchored
+[ 84%] Built target test_spr_anchored
+[ 84%] Building CXX object CMakeFiles/test_spr_trial.dir/tests/test_spr_trial.cpp.o
+[ 85%] Linking CXX executable test_spr_snapshot_transfer
+[ 85%] Built target test_spr_snapshot_transfer
+[ 86%] Building CXX object CMakeFiles/test_spr_view.dir/tests/test_spr_view.cpp.o
+[ 86%] Linking CXX executable test_spr_trial
+[ 86%] Built target test_spr_trial
+[ 87%] Linking CXX executable test_validation
+[ 87%] Built target test_validation
+[ 87%] Building CXX object CMakeFiles/test_validation_batch.dir/tests/test_validation_batch.cpp.o
+[ 87%] Linking CXX executable test_spr_view
+[ 87%] Built target test_spr_view
+[ 88%] Building CXX object CMakeFiles/test_working_fitch.dir/tests/test_working_fitch.cpp.o
+[ 88%] Linking CXX executable test_validation_batch
+[ 88%] Built target test_validation_batch
+[ 88%] Building CXX object CMakeFiles/test_working_fitch_batch.dir/tests/test_working_fitch_batch.cpp.o
+[ 88%] Linking CXX executable test_working_fitch
+[ 88%] Built target test_working_fitch
+[ 88%] Building CXX object CMakeFiles/test_working_fitch_stream.dir/tests/test_working_fitch_stream.cpp.o
+[ 89%] Linking CXX executable test_working_fitch_batch
+[ 89%] Built target test_working_fitch_batch
+[ 90%] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[ 90%] Linking CXX executable larch3
+[ 90%] Built target larch3
+[ 90%] Building CXX object CMakeFiles/ogi_phylo_larch3_science.dir/tools/larch3_science.cpp.o
+[ 91%] Linking CXX executable test_working_fitch_stream
+[ 91%] Built target test_working_fitch_stream
+[ 91%] Building CXX object CMakeFiles/ogi_phylo_larch3_lifecycle.dir/tools/larch3_lifecycle.cpp.o
+[ 92%] Linking CXX executable ogi_phylo_larch3_science
+[ 92%] Built target ogi_phylo_larch3_science
+[ 92%] Building CXX object CMakeFiles/ogi_phylo_larch3_graph_drop.dir/tools/larch3_graph_drop.cpp.o
+[ 92%] Linking CXX executable ogi_phylo_larch3_lifecycle
+[ 92%] Built target ogi_phylo_larch3_lifecycle
+[ 93%] Building CXX object CMakeFiles/ogi_phylo_larch3_workspace_inventory.dir/tools/larch3_workspace_inventory.cpp.o
+[ 94%] Linking CXX executable ogi_phylo_larch3_graph_drop
+[ 94%] Built target ogi_phylo_larch3_graph_drop
+[ 94%] Building CXX object CMakeFiles/ogi_phylo_larch3_save_reload.dir/tools/larch3_save_reload.cpp.o
+[ 94%] Linking CXX executable ogi_phylo_larch3_workspace_inventory
+[ 94%] Built target ogi_phylo_larch3_workspace_inventory
+[ 95%] Building CXX object CMakeFiles/ogi_phylo_larch3_fitch_batch.dir/tools/larch3_fitch_batch.cpp.o
+[ 96%] Linking CXX executable ogi_phylo_larch3_save_reload
+[ 96%] Built target ogi_phylo_larch3_save_reload
+[ 97%] Building CXX object CMakeFiles/ogi_phylo_larch3_named_merge.dir/tools/larch3_named_merge.cpp.o
+[ 97%] Linking CXX executable ogi_phylo_larch3_fitch_batch
+[ 97%] Built target ogi_phylo_larch3_fitch_batch
+[ 98%] Building CXX object CMakeFiles/ogi_phylo_larch3_sample_batch.dir/tools/larch3_sample_batch.cpp.o
+[ 98%] Linking CXX executable ogi_phylo_larch3_named_merge
+[ 98%] Built target ogi_phylo_larch3_named_merge
+[ 98%] Building CXX object CMakeFiles/ogi_phylo_larch3_spr_batch.dir/tools/larch3_spr_batch.cpp.o
+[ 98%] Linking CXX executable ogi_phylo_larch3_sample_batch
+[ 98%] Built target ogi_phylo_larch3_sample_batch
+[ 98%] Building CXX object CMakeFiles/ogi_phylo_larch3_fitch_stream.dir/tools/larch3_fitch_stream.cpp.o
+[ 98%] Linking CXX executable ogi_phylo_larch3_spr_batch
+[ 98%] Built target ogi_phylo_larch3_spr_batch
+[100%] Linking CXX executable ogi_phylo_larch3_fitch_stream
+[100%] Built target ogi_phylo_larch3_fitch_stream
