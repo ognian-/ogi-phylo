@@ -171,6 +171,20 @@ summary/final-documentation reviews and scoped closure pass. Run9 is complete;
 the umbrella remains ACTIVE for its final campaign. See [the current plan](PLAN.md) and
 [semantic validation](#explicit-semantic-validation).
 
+Campaign52 implements independently owned bounded clade extraction with an
+explicit `anchored_fragment` kind. Initial source `56a2218` passes four native
+checks; compatibility correction `b3560ed` adds explicit external-boundary
+payload export without weakening default guards or fragment restrictions.
+Targeted12 compatibility checks and the final two native checks pass, as do
+source/test reviews. Corrected source passes all116 Release tests,33 unique
+Debug checks across two executions and25 focused checks in each sanitizer
+profile. Three private cost probes, exact restoration/restored26 checks and the
+FIRST four-child clade workflow pass. Independent actual-packet/summary/final
+documentation reviews and scoped clean closure pass. The authorized umbrella
+is complete at10/10; no eleventh campaign starts. See [the current plan](PLAN.md) and
+[clade extraction](#independently-owned-clade-extraction). Companion C20 compiler
+checks are separate evidence, not validation of this phylogenetic feature.
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -203,6 +217,7 @@ fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 validate(NAME0[, NAME1[, NAME2[, NAME3]]]);
+extract(DEST, TREE, NODE);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
 inspect(RUN);
@@ -300,7 +315,7 @@ submission/command/parse-memory limits still apply. There is no extra global
 command-token cap, copied command-token array, AST owner or arithmetic API.
 
 The same two pure live refiners still produce sixteen-word, pointer-free facts
-for the nineteen scientific verbs. Syntax splits at most the existing nine top-level
+for the twenty scientific verbs. Syntax splits at most the existing nine top-level
 arguments and checks expression structure WITHOUT conversion or folding. Each
 existing numeric syntax word packs a checked-u32 begin/end raw-token range;
 semantic refinement reads that source-dependent fact, evaluates it and replaces
@@ -565,7 +580,7 @@ recommended next explicit bounded resident semantic validation below.
 ### Explicit semantic validation
 
 `validate(NAME0[, NAME1[, NAME2[, NAME3]]]);` checks1..4 existing graphs without
-reloading, sampling or creating a result. All four graph kinds and repeated
+reloading, sampling or creating a result. All five graph kinds and repeated
 inputs are allowed; names remain workspace identifiers, not numeric/path
 constant substitutions. For example:
 
@@ -623,7 +638,7 @@ joined diagnostic reports. Full success commits ONE observation before output;
 the first row-write/flush failure preserves that prefix and stops later effects.
 Consumed success/failure replay never reruns or reprints after source drop/name
 reuse; an explicit fresh submission performs a new check. The same two pure
-rules/two16-word facts now carry nineteen scientific verbs: validation uses name
+rules/two16-word facts now carry twenty scientific verbs: validation uses name
 spans1..8/count15 and forwards constant environment14. `--check` checks its
 syntax/identifier bounds only, not graph existence/semantics, and starts no jobs.
 
@@ -639,16 +654,129 @@ independent biology or a speedup. Tiny tests own the stronger payload/science
 proofs. Independent packet/summary/final-documentation reviews and scoped closure
 pass; the shared ledger owns completed9. No production-readiness guarantee is claimed.
 
-Recommended next, NOT started: bounded first-class clade extraction with an
-explicit fragment kind and actual-UA boundary. Export/merge limitations must be
-reviewed rather than treating a nonreference-UA fragment as an ordinary complete
-graph; concrete scope follows C51 closure.
+Campaign52 implements the recommended first-class clade extraction below, with
+an explicit fragment kind and deliberately restricted boundary/export policy.
+
+### Independently owned clade extraction
+
+`extract(DEST, TREE, NODE);` publishes one exactly verified, unchanged complete
+clade from an eligible `sampled_tree` or `fitch_tree`. `NODE` is a CURRENT
+sampled-runtime index, not original `source_id`, preorder rank or leaf number;
+choose it from that tree's current topology/clade inventory. Existing checked
+u64 expressions/constants are accepted, but range/non-UA/eligibility checks are
+runtime checks, not a static `NODE>0` rule. Singleton leaves are valid anchors.
+For an eligible small tree whose real root is runtime1 and fits the local caps:
+
+```text
+extract(part, tree, 1);
+validate(part);
+drop(tree);
+validate(part);
+drop(part);
+```
+
+The source must be an ordinary reference-UA tree with one UA child, no unary
+real internals, unique explicit primary sample names, finite weights and exact
+semantics. Loaded/merged DAG kinds, prior fragments and nonreference-UA atlas
+sources reject. Extraction preserves original reference coordinates and copied
+real payloads. Output node0 is a synthetic UA owning the exact SOURCE-PARENT
+genome; real nodes follow the complete source-clade DFS interval. The incoming
+source edge becomes its sole UA clade0. An inherited nonreference boundary is
+intentional, not a malformed ancestor to erase or rebase.
+
+The new owner is `anchored_fragment`, even if its boundary happens to equal the
+reference. Its resident operations are deliberately restricted:
+
+| Operation | Fragment support |
+| --- | --- |
+| `stats`, `objects`, `validate` | Observe/check the actual frozen boundary. |
+| `drop`, native `workspace::clear()`/destruction | Release the independent owner. |
+| `save`, sampling, merge, Fitch/SPR, `begin`, `clades`, re-extraction | Reject before effects. |
+
+Source/atlas destruction does not invalidate the fragment. No retained anchor,
+borrowed source pointer, insertion authority or reinsertion protocol survives;
+independent lifetime does not make a fixed-boundary subset a complete merge or
+sampling input.
+
+EVERY extraction prepares a FRESH, FULL-SOURCE atlas under
+`--controller-bytes`, even when a retained run already has a matching atlas.
+This foreground preparation/extraction stays serial; P4 is not parallel clade
+extraction. `--output-bytes` independently bounds the fragment, finalization
+and exact verification scratch. Admission adds BOTH LIMITS to complete existing
+workspace reservations, including held results and retained-run/future-output
+quotas, with checked overflow/exactMAX handling. No extra seed/score/working/
+merge quota is used and no source/private/run budget is borrowed. The source
+obeys global workspace node/edge bounds; subtree+synthetic-UA must fit
+`--max-search-nodes`, and subtree leaves must fit `--max-search-leaves`.
+A small fragment therefore does NOT imply fragment-sized atlas setup cost.
+
+`workspace::extract_clade(destination, source, node, output, report, error)`
+copies borrowed destination/value inputs before resetting the report. Caller
+output storage must be separate from the report and changes only on success.
+The copied report carries attachment/DFS/count/boundary observations, native
+atlas/extraction metrics, whole-attempt phase timings, verification status and
+controller/output budget histories after cleanup. These are observations, not
+borrowed anchors. Full atlas-attempt timing differs from native atlas timers;
+full extraction phase timing differs from native extraction subphase timers.
+Source payload, actual private source/run budgets, search counters and held
+views, loads and inspections stay unchanged. Shared MAIN allocation/peak/copy
+history may rise for owner wrappers, even after an admitted failure; run
+aggregates that include that main budget may consequently change too.
+
+Prestop rejects before allocation; later cancellation is checked at synchronous
+phase/prepublication boundaries, never interrupts a kernel. Failure publishes
+no name/owner and destroys partial output without retiring an existing run.
+Success publishes ONE independent graph before ONE command commit and the first
+response write. Its single `extracted DEST` line has54 copied numeric fields,
+including actual output mutation/allele counts and distinct atlas/native versus
+whole-attempt timing. First write/flush failure preserves the published graph
+and exact committed prefix; sticky consumed replay never re-extracts against a
+dropped/reused source or destination. Fresh submission is a new attempt.
+The same two rules/two16-word facts use two name spans and one checked numeric
+word; `--check` checks syntax/numeric domains only, not objects or clade fitness.
+The implementation is isolated in `src/larch3_extract.cpp`, not an enlarged
+runtime framework or new parser.
+
+Initial four native checks pass0.34s, with earlier24-check Debug/ASan passes
+(19.02/30.99s). The subsequent Release attempt reports107/116 with NINE legacy
+proof-export compatibility failures: those fixed-root/anchored callers retain
+their UA boundary externally. Correction `b3560ed` introduces the explicit owned
+payload API below and migrates four proof callers using their actual active
+anchors; old scientific assertions, maps/sidecars and PB bytes remain unchanged.
+Targeted12 compatibility checks pass84.60s, and final same-count/different-content
+seed plus native checks pass2/2 in0.15s. Final corrected source `b3560ed` passes
+all116 Release tests in161.01s. Debug coverage is33 UNIQUE checks:29 initially,
+then four omitted helpers in a separate7.37s rerun, NOT one33-test execution.
+Focused ASan/UBSan/TSan each pass25/25 in35.07/21.98/81.26s. Source/test reviews
+pass. Three private one-TU+archive cost probes use one drained/warm job each;
+exact `b3560ed` source restoration, all relinks and restored26/26 checks pass
+in8.14s. See [C52 results and scoped cost evidence](RESULTS.md#fifty-second-campaign-independently-owned-bounded-clades).
+
+The FIRST four-child chain/CDRA×P1P4 workflow passes17 committed commands/37 response lines
+per child: twelve total extracts and28 validation jobs, with5→5→3→0 graphs.
+Both the loaded source AND sampled parent drop before surviving fragments are
+revalidated. Fixed runtime anchors12/13/15 on this canonical dataset yield
+697/994/118-node fragments with1057/1259/136 mutations and31-entry inherited
+boundaries each; those IDs are not universal clade identifiers. Retained fragment
+CURRENT charges total1,564,325B for chain and3,854,608B for CDRA, not quota/RSS.
+Three fresh global-atlas preparations take~41–42ms versus~4.2–5.1ms for three
+serial extraction calls; nested phase timers are NOT additive. These are single
+workflow observations, not a timing winner, independent biology or large full-
+byte source-immutability proof. Independent actual-packet/summary/final
+documentation reviews and scoped clean closure pass, completing10/10.
+
+After final closure, recommended next and NOT started: fragment-local Fitch
+using the already actual-UA-aware native kernel. Every fragment-derived output
+must remain `anchored_fragment`, including mixed/repeated-input batches, rather
+than laundering a fixed-boundary subset into `fitch_tree`. Preserve independent
+ownership/source-drop behavior and existing restricted operations. This is a
+future recommendation, not authorization to start an eleventh umbrella campaign.
 
 ### Copied workspace inventory
 
 `objects;` and `objects()` take no arguments and list at most 16 graph rows plus
 one optional retained run. Graph rows appear in physical-slot order and contain
-copied names, checked handles, loaded-DAG/sampled-tree/merged-result/Fitch-tree kind,
+copied names, checked handles, loaded-DAG/sampled-tree/merged-result/Fitch-tree/fragment kind,
 node/edge/mutation counts and load number. The run row gives its copied
 name/handle, phase and source graph handle; it does not advance the run or repeat
 its scientific work.
@@ -832,8 +960,9 @@ snapshot, source evolution or new optimizer algorithm in this slice.
 and runs1..4 independent sampling/verification jobs on the existing bounded
 worker pool. IDs are checked contiguous `START+i`; seed/ID/source order determine
 choices independently of scheduling. Prefix1..61 bytes generates fresh names
-`PREFIX_0` through `_3`, with no prefix-owned collection. All graph kinds may
-enter subject to native sampler validation; an accepted kind alone is not
+`PREFIX_0` through `_3`, with no prefix-owned collection. Complete graph kinds
+may enter subject to native sampler validation; fragments explicitly reject.
+An accepted kind alone is not
 anchored-SPR eligibility. Existing serial `sample` remains unchanged.
 
 Every result is an independently owned `sampled_tree`, survives source drop and
@@ -1258,7 +1387,8 @@ including after input/output names are dropped and reused.
 ### Explicit native save
 
 `save(NAME, "PATH")` exclusively creates a new plain native protobuf from any
-loaded, sampled, merged or Fitch graph. The path must not already exist; existing files,
+loaded, sampled, merged or Fitch graph with a reference-UA boundary; fragments
+always reject, including reference-UA fragments. The path must not already exist; existing files,
 symlinks, FIFOs, devices and stream aliases are not overwritten. Saving leaves
 graph ownership, handles, load/inspection counters, scientific state and run
 views unchanged, including when a run is failed or finalized. It is synchronous,
@@ -1270,6 +1400,26 @@ dense IDs/topology, primary sample identities, mutations/weights and reference
 are written. Full aliases, annotations, labels, original provenance/MAT metadata
 and genome handles are not preserved. Reload with `load(NEW_NAME, "PATH")`;
 do not expect archival equality with the original graph or a resumable session.
+The wire has NO UA-genome field. Both native owned-graph and sampled-view
+writers now reject an invalid actual UA/handle or a nonempty fixed-UA genome
+BEFORE writer scratch allocation or file creation, rather than silently losing
+inherited states on reload. Views must map dense node0 to the source's actual
+UA; no reference root is assumed. Rejected boundaries have zero encoded/written/
+work counters (the timed overload still records elapsed time). Ordinary
+reference-UA bytes and exclusive/partial-file failure behavior are unchanged;
+there is no rebasing, implicit boundary edge or complete-fragment export.
+
+An explicit OWNED-payload native API supports proof callers that preserve the
+boundary OUTSIDE the protobuf:
+`save_native_with_external_boundary(graph, seed, path, memory, error[, metrics])`.
+Its nonnull valid `root_genome_boundary` must exactly match the actual UA genome
+by CONTENT, not merely handle/count, before writer scratch allocation or file
+creation. Missing/invalid/mismatching seeds reject. The seed is NOT serialized
+or retained; the caller must separately preserve it and supply it through
+load/finalize/validation on reload. The PB alone is not a complete fixed-boundary
+graph. This is not an unchecked escape or new resident command: default owned/
+view save guards and the workspace's ban on ALL fragment saves remain intact.
+Ordinary wire bytes, exclusivity and partial-file behavior are unchanged.
 
 The const typed API is
 `workspace::save_graph(handle, path, writer_budget, error, native_save_metrics)`.

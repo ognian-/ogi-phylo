@@ -1,0 +1,13 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign38-debug
+    Start 113: test_anchored_campaign
+1/4 Test #113: test_anchored_campaign ..............   Passed    0.52 sec
+    Start 114: test_anchored_session_campaign
+2/4 Test #114: test_anchored_session_campaign ......   Passed    2.19 sec
+    Start 115: test_anchored_collection_campaign
+3/4 Test #115: test_anchored_collection_campaign ...   Passed    2.27 sec
+    Start 116: test_anchored_schedule_campaign
+4/4 Test #116: test_anchored_schedule_campaign .....   Passed    2.39 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =   7.37 sec

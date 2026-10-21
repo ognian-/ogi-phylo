@@ -1,0 +1,7 @@
+[0/2] Re-checking globbed directories...
+[1/7] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[2/7] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[3/7] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_extract.cpp.o
+[4/7] Linking CXX static library libogi_larch3.a
+[5/7] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[6/7] Linking CXX executable larch3

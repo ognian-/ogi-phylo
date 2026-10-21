@@ -1,0 +1,8 @@
+[0/2] Re-checking globbed directories...
+[1/8] Building CXX object CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o
+[2/8] Building CXX object CMakeFiles/test_larch3_extract.dir/tests/test_larch3_extract.cpp.o
+[3/8] Linking CXX executable test_larch3_extract
+[4/8] Linking CXX executable test_larch3_validate
+[5/8] Linking CXX executable test_validation_batch
+[6/8] Building CXX object CMakeFiles/test_save_native.dir/tests/test_save_native.cpp.o
+[7/8] Linking CXX executable test_save_native

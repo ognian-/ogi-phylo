@@ -1,0 +1,31 @@
+[0/2] Re-checking globbed directories...
+[1/31] Building CXX object CMakeFiles/ogi_phylo.dir/src/save_native.cpp.o
+[2/31] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_session.cpp.o
+[3/31] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_export.cpp.o
+[4/31] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_batch.cpp.o
+[5/31] Linking CXX static library libogi_phylo.a
+[6/31] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3.cpp.o
+[7/31] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_extract.cpp.o
+[8/31] Building CXX object CMakeFiles/ogi_larch3.dir/src/larch3_workspace.cpp.o
+[9/31] Building CXX object CMakeFiles/ogi-phylo.dir/tools/spr_cli.cpp.o
+[10/31] Building CXX object CMakeFiles/ogi-phylo.dir/tools/ogi_phylo.cpp.o
+[11/31] Building CXX object CMakeFiles/ogi-phylo.dir/tools/sampling_cli.cpp.o
+[12/31] Building CXX object CMakeFiles/ogi-phylo.dir/tools/fitch_cli.cpp.o
+[13/31] Building CXX object CMakeFiles/ogi-phylo.dir/tools/scored_spr_cli.cpp.o
+[14/31] Linking CXX static library libogi_larch3.a
+[15/31] Building CXX object CMakeFiles/ogi-phylo.dir/tools/anchored_cli.cpp.o
+[16/31] Building CXX object CMakeFiles/larch3.dir/tools/larch3.cpp.o
+[17/31] Building CXX object CMakeFiles/ogi_phylo_anchored_retained.dir/tools/anchored_retained_spr.cpp.o
+[18/31] Building CXX object CMakeFiles/ogi_phylo_anchored_retained_session.dir/tools/anchored_retained_session.cpp.o
+[19/31] Building CXX object CMakeFiles/ogi_phylo_anchored_retained_groups.dir/tools/anchored_retained_groups.cpp.o
+[20/31] Building CXX object CMakeFiles/test_fixed_root.dir/tests/test_fixed_root.cpp.o
+[21/31] Building CXX object CMakeFiles/test_larch3_extract.dir/tests/test_larch3_extract.cpp.o
+[22/31] Linking CXX executable ogi-phylo
+[23/31] Linking CXX executable larch3
+[24/31] Linking CXX executable ogi_phylo_anchored_retained
+[25/31] Linking CXX executable ogi_phylo_anchored_retained_session
+[26/31] Linking CXX executable ogi_phylo_anchored_retained_groups
+[27/31] Linking CXX executable test_fixed_root
+[28/31] Linking CXX executable test_larch3_extract
+[29/31] Building CXX object CMakeFiles/test_save_native.dir/tests/test_save_native.cpp.o
+[30/31] Linking CXX executable test_save_native

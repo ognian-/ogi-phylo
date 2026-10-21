@@ -1,0 +1,334 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign38-debug
+      Start  22: test_fixed_root
+ 1/33 Test  #22: test_fixed_root ...............................   Passed    0.18 sec
+      Start  24: test_larch3
+ 2/33 Test  #24: test_larch3 ...................................   Passed    1.71 sec
+      Start  25: test_larch3_constants
+ 3/33 Test  #25: test_larch3_constants .........................   Passed    0.37 sec
+      Start  26: test_larch3_drop
+ 4/33 Test  #26: test_larch3_drop ..............................   Passed    0.77 sec
+      Start  27: test_larch3_extract
+ 5/33 Test  #27: test_larch3_extract ...........................   Passed    0.26 sec
+      Start  28: test_larch3_feedback
+ 6/33 Test  #28: test_larch3_feedback ..........................   Passed    4.93 sec
+      Start  29: test_larch3_fitch
+ 7/33 Test  #29: test_larch3_fitch .............................   Passed    1.15 sec
+      Start  30: test_larch3_lifecycle
+ 8/33 Test  #30: test_larch3_lifecycle .........................   Passed    0.82 sec
+      Start  31: test_larch3_merge
+ 9/33 Test  #31: test_larch3_merge .............................   Passed    0.74 sec
+      Start  32: test_larch3_numeric
+10/33 Test  #32: test_larch3_numeric ...........................   Passed    0.39 sec
+      Start  33: test_larch3_objects
+11/33 Test  #33: test_larch3_objects ...........................   Passed    0.53 sec
+      Start  34: test_larch3_paths
+12/33 Test  #34: test_larch3_paths .............................   Passed    0.14 sec
+      Start  35: test_larch3_sample_batch
+13/33 Test  #35: test_larch3_sample_batch ......................   Passed    0.70 sec
+      Start  36: test_larch3_save
+14/33 Test  #36: test_larch3_save ..............................   Passed    0.88 sec
+      Start  37: test_larch3_science
+15/33 Test  #37: test_larch3_science ...........................   Passed    0.35 sec
+      Start  38: test_larch3_spr_batch
+16/33 Test  #38: test_larch3_spr_batch .........................   Passed    1.12 sec
+      Start  39: test_larch3_stay
+17/33 Test  #39: test_larch3_stay ..............................   Passed    0.10 sec
+      Start  40: test_larch3_validate
+18/33 Test  #40: test_larch3_validate ..........................   Passed    0.64 sec
+      Start  56: test_save_native
+19/33 Test  #56: test_save_native ..............................   Passed    0.01 sec
+      Start  72: test_validation_batch
+20/33 Test  #72: test_validation_batch .........................   Passed    0.09 sec
+      Start  86: test_larch3_genome_access_cli
+21/33 Test  #86: test_larch3_genome_access_cli .................   Passed    0.97 sec
+      Start  87: test_larch3_submission_cli
+22/33 Test  #87: test_larch3_submission_cli ....................   Passed    0.90 sec
+      Start  88: test_larch3_stay_cli
+23/33 Test  #88: test_larch3_stay_cli ..........................   Passed    0.36 sec
+      Start  90: test_larch3_validate_cli
+24/33 Test  #90: test_larch3_validate_cli ......................   Passed    0.17 sec
+      Start  92: test_larch3_extract_cli
+25/33 Test  #92: test_larch3_extract_cli .......................   Passed    0.33 sec
+      Start 106: test_anchored_retained_campaign
+26/33 Test #106: test_anchored_retained_campaign ...............   Passed    4.15 sec
+      Start 107: test_anchored_retained_session_campaign
+27/33 Test #107: test_anchored_retained_session_campaign .......   Passed   17.91 sec
+      Start 108: test_anchored_retained_groups_campaign
+28/33 Test #108: test_anchored_retained_groups_campaign ........   Passed   36.06 sec
+      Start 109: test_anchored_retained_checkpoints_campaign
+29/33 Test #109: test_anchored_retained_checkpoints_campaign ...   Passed   45.19 sec
+      Start 113: test_anchored_campaign
+30/33 Test #113: test_anchored_campaign ........................***Failed    0.17 sec
+EEEE
+======================================================================
+ERROR: test_actual_bytes_science_and_full_variant_merge (__main__.AnchoredCampaign.test_actual_bytes_science_and_full_variant_merge)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 120, in test_actual_bytes_science_and_full_variant_merge
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 94, in verify_native
+    return self.invoke(args, success)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 79, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=90)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+======================================================================
+ERROR: test_boundary_trap_fixed_exterior_and_incoming_cost (__main__.AnchoredCampaign.test_boundary_trap_fixed_exterior_and_incoming_cost)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 162, in test_boundary_trap_fixed_exterior_and_incoming_cost
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 94, in verify_native
+    return self.invoke(args, success)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 79, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=90)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+======================================================================
+ERROR: test_changed_fragment_root_and_neutral_selection (__main__.AnchoredCampaign.test_changed_fragment_root_and_neutral_selection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 199, in test_changed_fragment_root_and_neutral_selection
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 94, in verify_native
+    return self.invoke(args, success)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 79, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=90)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+======================================================================
+ERROR: test_no_improvement_exhaustion_and_no_export (__main__.AnchoredCampaign.test_no_improvement_exhaustion_and_no_export)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 211, in test_no_improvement_exhaustion_and_no_export
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 94, in verify_native
+    return self.invoke(args, success)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_campaign.py", line 79, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=90)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.055s
+
+FAILED (errors=4)
+
+      Start 114: test_anchored_session_campaign
+31/33 Test #114: test_anchored_session_campaign ................***Failed    0.31 sec
+EE.
+======================================================================
+ERROR: test_four_winning_waves_equal_independent_full_variants (__main__.AnchoredSessionCampaign.test_four_winning_waves_equal_independent_full_variants)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_session_campaign.py", line 160, in test_four_winning_waves_equal_independent_full_variants
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_session_campaign.py", line 109, in verify_native
+    self.invoke(args)
+    ~~~~~~~~~~~^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_session_campaign.py", line 93, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+======================================================================
+ERROR: test_nonzero_global_ids_neutral_waves_and_limits (__main__.AnchoredSessionCampaign.test_nonzero_global_ids_neutral_waves_and_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_session_campaign.py", line 195, in test_nonzero_global_ids_neutral_waves_and_limits
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_session_campaign.py", line 109, in verify_native
+    self.invoke(args)
+    ~~~~~~~~~~~^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_session_campaign.py", line 93, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.195s
+
+FAILED (errors=2)
+
+      Start 115: test_anchored_collection_campaign
+32/33 Test #115: test_anchored_collection_campaign .............***Failed    0.26 sec
+.E.
+======================================================================
+ERROR: test_every_published_candidate_matches_independent_full_variants (__main__.AnchoredCollectionCampaign.test_every_published_candidate_matches_independent_full_variants)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_collection_campaign.py", line 88, in test_every_published_candidate_matches_independent_full_variants
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_collection_campaign.py", line 51, in verify_native
+    self.invoke(args)
+    ~~~~~~~~~~~^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_collection_campaign.py", line 38, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.145s
+
+FAILED (errors=1)
+
+      Start 116: test_anchored_schedule_campaign
+33/33 Test #116: test_anchored_schedule_campaign ...............***Failed    0.44 sec
+E..
+======================================================================
+ERROR: test_actual_scheduled_candidates_equal_independent_full_variants (__main__.AnchoredScheduleCampaign.test_actual_scheduled_candidates_equal_independent_full_variants)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_schedule_campaign.py", line 77, in test_actual_scheduled_candidates_equal_independent_full_variants
+    self.verify_native(source, prefix, row)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_collection_campaign.py", line 51, in verify_native
+    self.invoke(args)
+    ~~~~~~~~~~~^^^^^^
+  File "/home/ogi-agent/github/ogi-phylo/tests/test_anchored_collection_campaign.py", line 38, in invoke
+    result = subprocess.run(args, capture_output=True, text=True, timeout=120)
+  File "/usr/lib/python3.14/subprocess.py", line 555, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1039, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        pass_fds, cwd, env,
+                        ^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+                        gid, gids, uid, umask,
+                        ^^^^^^^^^^^^^^^^^^^^^^
+                        start_new_session, process_group)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/subprocess.py", line 1990, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/ogi-agent/github/ogi-phylo/build-campaign38-debug/ogi_phylo_verify_anchor'
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.326s
+
+FAILED (errors=1)
+
+
+88% tests passed, 4 tests failed out of 33
+
+Total Test time (real) = 123.17 sec
+
+The following tests FAILED:
+	113 - test_anchored_campaign (Failed)
+	114 - test_anchored_session_campaign (Failed)
+	115 - test_anchored_collection_campaign (Failed)
+	116 - test_anchored_schedule_campaign (Failed)
+Errors while running CTest

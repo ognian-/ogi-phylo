@@ -1,0 +1,4 @@
+[100%] Built target ogi_phylo
+[100%] Building CXX object CMakeFiles/ogi_phylo_verify_anchor.dir/tools/verify_anchor.cpp.o
+[100%] Linking CXX executable ogi_phylo_verify_anchor
+[100%] Built target ogi_phylo_verify_anchor

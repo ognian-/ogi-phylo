@@ -1,0 +1,6 @@
+[0/2] Re-checking globbed directories...
+[1/6] Building CXX object CMakeFiles/ogi_phylo.dir/src/save_native.cpp.o
+[2/6] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_session.cpp.o
+[3/6] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_export.cpp.o
+[4/6] Building CXX object CMakeFiles/ogi_phylo.dir/src/sampling_batch.cpp.o
+[5/6] Linking CXX static library libogi_phylo.a

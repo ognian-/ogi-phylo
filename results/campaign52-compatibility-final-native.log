@@ -1,0 +1,9 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+    Start 22: test_fixed_root
+1/2 Test #22: test_fixed_root ..................   Passed    0.06 sec
+    Start 27: test_larch3_extract
+2/2 Test #27: test_larch3_extract ..............   Passed    0.09 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.15 sec

@@ -1,0 +1,15 @@
+.....verified chain-P1
+verified chain-P4
+verified cdra-P1
+verified cdra-P4
+Campaign52 failed: epoch exists; preserve originals and choose fresh paths
+...Campaign52 failed: original extraction child failed: preserved original synthetic failure
+Campaign52 failed: epoch exists; preserve originals and choose fresh paths
+Campaign52 failed: native integer absent/different: boundary_entries=0, expected 31
+Campaign52 failed: epoch exists; preserve originals and choose fresh paths
+.....
+----------------------------------------------------------------------
+Ran 13 tests in 0.231s
+
+OK
+complete: /tmp/tmpwoss63sg/epoch.tsv

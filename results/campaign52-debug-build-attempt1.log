@@ -1,0 +1,6 @@
+[  0%] Built target ckit_core
+[ 86%] Built target ogi_phylo
+[100%] Built target ogi_larch3
+[100%] Building CXX object CMakeFiles/test_larch3_extract.dir/tests/test_larch3_extract.cpp.o
+[100%] Linking CXX executable test_larch3_extract
+[100%] Built target test_larch3_extract

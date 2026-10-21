@@ -2,8 +2,8 @@
 
 ## Autonomous continuation
 
-Ten NEW coordinated campaigns, larch43–52 / shared-C11–20, are authorized under
-ONE active umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
+Ten consecutive coordinated campaigns, larch43–52 / shared-C11–20, are complete
+under ONE umbrella goal. The [shared progress table](../ckit/PLAN.md#autonomous-ten-campaign-run)
 owns counting/continuation. Campaign43's streamed
 assigned-tree Fitch/verification and tiny feedback campaign is complete.
 Campaign44's optional one-pass sparse-journal Fitch emission and C12 signed
@@ -15,13 +15,19 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: Campaign52 implemented — independently owned bounded clades
+## Current campaign: Campaign52 complete — independently owned bounded clades
 
-Final run10/10 IMPLEMENTED at `56a2218`; completed9. Independent production/
-native/CLI/host reviews, first four native checks0.34s, isolated actual CLI
-three-group check0.21s, host synthetic13 groups and focused24 Debug19.02s pass.
-Full Release116/focused instrumented profiles, private costs/restoration/first
-evaluation and clean coordinated closure are pending. Root admitted Release
+Final run10/10 COMPLETE at initial `56a2218` and corrected
+`b3560ed`; the shared ledger owns final counting. Independent
+production/native/CLI/host reviews pass. Final Release116/116161.01s; Debug33
+UNIQUE checks verified across29 initial passes plus four missing-helper reruns
+4/4 in7.37s, NOT one33/33 epoch. ASan/UBSan/TSan each25/25 pass in35.07/21.98/
+81.26s. Three private-TU costs and exact frozen-source restoration/relink pass;
+restored26 checks pass8.14s. The FIRST four-child extraction evaluation passes
+chain/CDRA x P1/P4:12 extracts,28 validation jobs, inventories5→5→3→0 and
+survivors validated after BOTH source DAG and sampled parent drop. Final
+independent packet/summary/docs reviews and scoped clean coordinated closure pass.
+Root admitted Release
 attempt1 before its build drained; it was stopped and retained as a superseded
 ORCHESTRATION epoch (including early CLI attempt1), not product-failure or
 verification evidence. Build then drained; isolated CLI/full Release attempt2
@@ -29,7 +35,7 @@ was admitted correctly. Its actual full regression result was107/116 PASS:
 nine legacy fixed-root/anchored proof checks exposed an overrestrictive export
 compatibility defect. That result is retained, NOT dismissed as orchestration
 or test-only. Focused24 ASan passed30.99s before the remaining profile loop was
-stopped during UBSan build; those pre-correction results will be rerun.
+stopped during UBSan build; the corrected final profiles above supersede them.
 Clean planning baselines app `6a4babc`,
 shared `e6dfbe9`, C `f2feb0d`, unchanged libogi `f0d0d5d`. C51's explicit
 validation now makes independently owned fixed-boundary fragments observable
@@ -58,18 +64,24 @@ merged exports remain on normal save_native. Preserve fixed_root's existing
 dense/full-genome seeded roundtrip and all eight proof-group scientific checks.
 Independent tests retain implicit rejection and add matching cross-store seed,
 wrong/null/invalid seed, zero-effect failure/existing-file and byte-equality
-controls. Full Release and focused profiles include fixed_root and the eight
-affected proof groups after correction. Independent design review confirmed
+controls. Full Release and focused Debug include fixed_root and all eight
+affected proof groups after correction. The corrected targeted12 run passes
+84.60s before the final same-count seed strengthening; these legacy proof
+groups are not replayed under every sanitizer. ASan/UBSan/TSan focus includes
+fixed_root, new explicit/implicit seed controls and affected resident native/
+CLI paths, covering the new writer branches without multiplying the unchanged
+scientific campaigns. Final full/focused runs rebuild the strengthened test.
+Independent design review confirmed
 this bounded amendment; root commits it before any correction-source edits.
 
-- [ ] Add `extract(DEST,TREE,NODE)` and a bounded workspace extraction API/report.
+- [x] Add `extract(DEST,TREE,NODE)` and a bounded workspace extraction API/report.
       Append scientific kind20/private constant21 and candidate mask1048575;
       keep two pure rules/two16-word facts, two name spans and one existing
       checked-u64 numeric expression. NODE is a sampled-runtime node ID, NOT
       source_id, rank, leaf number or persistent anchor. Resolve names/handle,
       destination availability, node range/non-UA and plan/options before work;
       --check checks syntax/numeric domains, not objects or clade eligibility.
-- [ ] Use unchanged anchored_source initialize/prepare_anchor/extract/verify.
+- [x] Use unchanged anchored_source initialize/prepare_anchor/extract/verify.
       Source must be sampled_tree/fitch_tree and an eligible ordinary reference-
       UA tree: one UA child, no unary real internals, unique explicit primary
       sample names, finite weights and exact semantics. SINGLETON leaves are
@@ -77,7 +89,7 @@ this bounded amendment; root commits it before any correction-source edits.
       when an active run has a matching atlas; no cache/reuse/lifetime branch.
       Preserve the original reference/coordinates and copied source payload;
       synthetic output UA0 owns the exact source-PARENT boundary genome.
-- [ ] Append object_kind::anchored_fragment; publish ONE independently owned
+- [x] Append object_kind::anchored_fragment; publish ONE independently owned
       private graph only after exact extract+verify and final stop gate. No
       borrowed atlas/anchor/source pointer or reinsertion/provenance authority
       survives. Allowed fragment operations are validate/stats/objects/drop/
@@ -85,14 +97,14 @@ this bounded amendment; root commits it before any correction-source edits.
       batch, merge, save, begin, clades, re-extract, Fitch and SPR, including
       reference-UA fragments. Do not launder a subset/fixed boundary through
       sampled_tree/fitch_tree tags or reinterpret it as a complete merge input.
-- [ ] Add generic owned-graph AND sampled-view save_native guards for nonempty
+- [x] Add generic owned-graph AND sampled-view save_native guards for nonempty
       actual UA BEFORE private writer scratch or exclusive file creation. The
       current native wire stores no UA genome; reject unsupported boundaries
       instead of silently losing inherited states on reload. Preserve ordinary
       reference-UA bytes, old exclusive/partial-file/error semantics and view
       lifetimes. No wire-format redesign, rebasing, implicit boundary edge,
       complete-fragment export, persistence or anchored reinsertion promise.
-- [ ] Dedicated controller_bytes LIMIT owns the transient atlas, separate
+- [x] Dedicated controller_bytes LIMIT owns the transient atlas, separate
       output_bytes LIMIT owns extraction/finalization/exact-verification scratch
       and retained graph. Check COMPLETE list_objects LIMIT reservations plus
       controller+output, including active-run/future-output quotas, overflow and
@@ -101,7 +113,7 @@ this bounded amendment; root commits it before any correction-source edits.
       seed/working/merge quota, main/source/private/run scratch borrowing or
       native graph-owner allocation until admission. Whole-source atlas cost is
       visible, not described as fragment-sized or parallel extraction.
-- [ ] Copy borrowed destination and source handle BEFORE resetting report or
+- [x] Copy borrowed destination and source handle BEFORE resetting report or
       caller aliases; reset report on every invalid exit. Caller output stays
       unchanged on failure; no name/owner publication or old-run retirement.
       Prestop precedes allocation, later stop only at synchronous phase/prepub
@@ -117,7 +129,7 @@ this bounded amendment; root commits it before any correction-source edits.
       Successful dispatch commits ONE command before response I/O; output/flush
       failure preserves published fragment and exact committed prefix. Sticky
       success/failure replay cannot rerun against dropped/reused source names.
-- [ ] Independent tiny chain/CDRA/P1P4 tests: full literal DFS/topology/payload/
+- [x] Independent tiny chain/CDRA/P1P4 tests: full literal DFS/topology/payload/
       text/aliases/annotations/float bits/genomes/reference/attachment checks,
       direct native extraction controls and bounded dense+C51 actual-UA checks.
       Pin inherited nonreference UA and independent survival after atlas/source
@@ -129,7 +141,7 @@ this bounded amendment; root commits it before any correction-source edits.
       preserve source/private histories and check only permitted main history.
       Typed/actual CLI success/error/check-only/NeedInput/output-failure/replay/
       source-drop/name-ABA controls retain all old scientific suites.
-- [ ] Finite FOUR actual CLI children, chain/CDRA x P1/P4: load(source,PB),
+- [x] Finite FOUR actual CLI children, chain/CDRA x P1/P4: load(source,PB),
       sample_batch(parent,source,1979,12,1), THREE extracts from parent_0 at
       FIXED sampled-runtime nodes12/13/15, validate(parent_0,fragments0..2),
       copied inventory, drop source AND parent_0, validate(fragments0..2),
@@ -155,7 +167,7 @@ this bounded amendment; root commits it before any correction-source edits.
       Native tiny tests own full exact/independent science; this zero-export CLI
       packet proves reported work/ownership/survivor consistency, NOT large full-
       byte immutability, independent biology or performance/allocator ranking.
-- [ ] Root max4 global jobs/no same-build overlap; full app Release/relevant
+- [x] Root max4 global jobs/no same-build overlap; full app Release/relevant
       focused Debug/ASan/UBSan/TSan and profile-local actual CLI. Meaningful
       private changed extraction-workspace/command/save TU observations and exact
       restoration, no unchanged clean/core/validator/CLI replay. Retain original
@@ -164,6 +176,17 @@ this bounded amendment; root commits it before any correction-source edits.
       recommendation and scoped clean-drained closure, count10 ONCE in shared
       ledger and complete SAME umbrella only after all repositories/agents/jobs
       are clean/drained. Recommend later work but start NO eleventh campaign.
+
+Next recommendation, NOT started: fragment-local Fitch. Native kernels already
+accept each graph's actual fixed UA; extend only checked wrapper eligibility
+and per-input output kind, preserving `anchored_fragment` through mixed/repeated
+batches to prevent kind laundering. Keep independent owner/drop behavior and
+all unsupported sample/save/merge/run/re-extract/SPR paths blocked. Tiny literal
+fixed-boundary/UA-only-site and lazy/failure/quotas controls precede a finite
+same-clade evaluation. C52's three fresh global preparations dominate its small
+extraction work; a future bounded multi-extract sharing ONE transient atlas is
+simpler to evaluate before persistent caching. No new reinsertion authority is
+implied by either recommendation. See [current results](results/campaign52-summary.json).
 
 ## Previous campaign: Campaign51 complete — explicit parallel resident validation
 

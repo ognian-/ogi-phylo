@@ -5,8 +5,157 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [explicit parallel resident validation](#fifty-first-campaign-explicit-parallel-resident-validation).
-Latest completed: [explicit parallel resident validation](#fifty-first-campaign-explicit-parallel-resident-validation).
+Latest implementation: [independently owned bounded clades](#fifty-second-campaign-independently-owned-bounded-clades).
+Latest completed: [independently owned bounded clades](#fifty-second-campaign-independently-owned-bounded-clades).
+
+## Fifty-second campaign: independently owned bounded clades
+
+COMPLETE: initial code `56a2218`, reviewed compatibility correction
+`b3560ed` (eight files). Independent production/test reviews pass. Final
+corrected Release and focused profiles, private costs/restoration and first
+four-child acquisition are verified, with Debug's split helper rerun detailed
+below. Independent final packet/summary/documentation reviews and scoped clean
+closure pass. The authorized umbrella is complete at10/10; no eleventh starts.
+Companion C20 `6f49e87` now passes its technical profiles/costs and restored
+TWO checks in 15.00s separately; those do not verify the application.
+
+`extract(DEST,TREE,NODE)` uses the existing exact anchored initialize/prepare/
+extract/verify path. NODE is a sampled-runtime node ID, not a source ID or
+persistent anchor. Sources must be eligible ordinary reference-UA sampled/Fitch
+trees; UA is excluded, singleton leaves are allowed. Every call prepares a FRESH
+transient FULL-SOURCE atlas, even beside a matching retained run. The independent
+output owns its reference, payload/genomes and synthetic UA0 carrying the exact
+source-PARENT boundary. No source/atlas/anchor pointer or reinsertion authority
+survives publication. Atlas preparation is global source work, not fragment-sized
+total cost or parallel extraction.
+
+The new `anchored_fragment` kind allows ONLY validate/stats/objects/drop/clear.
+It rejects single/batch sampling, merge, save, begin, clades, re-extraction,
+Fitch and SPR, including for reference-UA fragments. Separately, generic owned
+graph AND sampled-view native writers reject an actual nonempty UA BEFORE
+writer scratch or exclusive file creation: the current wire has no UA-genome
+field. Reviewed amendment `b9bff7a` preceded the bounded compatibility correction:
+OWNED-only `save_native_with_external_boundary` requires a nonnull live seed
+store, valid handles and exact sparse-state equality with the actual UA BEFORE
+scratch/file effects. The seed is NOT serialized or retained; callers must keep
+and reapply it on reload. Only four existing anchored proof tools migrate local
+exports using the correct ACTIVE anchor boundary; full merged exports stay on
+normal save. Default owned/view guards and the workspace fragment-save ban are
+unchanged. No view bypass, boundary-losing export, new wire/sidecar, rebasing or
+standalone fragment persistence is promised.
+
+Controller and output LIMITs cover the fresh atlas and independent graph plus
+exact verification, respectively; complete workspace reservations include all
+live run/future-output quotas. Global source caps and local subtree-plus-UA/
+leaf caps stay distinct. Failed work publishes no owner/name, preserves caller
+output and releases partial graph before budget. Source payload, private/run
+histories and held views stay unchanged; admitted wrapper allocation CAN change
+main history, including run aggregates borrowing that shared main budget.
+Reports contain copied phase/budget observations, not borrowed provenance.
+Cancellation gates synchronous phases/publication, not kernel interruption;
+publication precedes response I/O and consumed replay never re-extracts aliases.
+
+The [first production build](results/campaign52-source-build-attempt1.log) and
+[synthetic host checker](results/campaign52-host-attempt1.log) pass (13 groups,
+0.236s); intentional negative-packet diagnostics are not native acquisition.
+The initial [four native checks](results/campaign52-native-attempt1.log) pass
+0.34s. Release/CLI attempt1 overlapped an undrained build and was stopped and
+retained as SUPERSEDED orchestration, not product evidence. The isolated
+[CLI attempt2](results/campaign52-cli-attempt2.log) then passes in 0.21s. Actual
+full [Release attempt2](results/campaign52-release-attempt2.log) passes 107/116:
+NINE REAL compatibility failures, fixed-root plus eight anchored proof groups.
+The original guard rejected legitimate exports whose callers already preserve
+an external boundary; this is a production compatibility defect, NOT dismissed
+as test-only or orchestration.
+
+Compatibility build [attempt1](results/campaign52-compatibility-build-attempt1.log)
+used an unknown target spelling: no compilation/test ran. Correct build2 and
+[twelve targeted checks](results/campaign52-compatibility-attempt2.log) pass
+84.60s, including ALL nine previous failures. Existing fixed-root seeded reload,
+dense/full-genome assertions and legacy scientific checks are unchanged. Added
+cross-store/null/invalid/mismatched-seed controls include SAME-count wrong-base
+rejection with zero writer effects. After that final strengthening, the
+[two native checks](results/campaign52-compatibility-final-native.log) pass
+0.15s. Original failure/superseded logs remain retained.
+
+Pre-correction Debug24/24 (19.02s) and ASan24/24 (30.99s) are valid OLD-code/scope
+observations, SUPERSEDED for final verification. The old UBSan build was
+INTERRUPTED when its loop was stopped after the compatibility finding; no old
+C52 TSan pass exists.
+
+| Final corrected verification | Actual result | Report |
+| --- | --- | --- |
+| Full Release | 116/116, 161.01s | [Attempt3](results/campaign52-release-attempt3.log) |
+| Debug | 33 UNIQUE verified: 29 PASS/33 in 123.17s, then exact missing four 4/4 in 7.37s | [Attempt2](results/campaign52-debug-attempt2.log), [helper rerun](results/campaign52-debug-helper-attempt3.log) |
+| Focused ASan | 25/25, 35.07s | [Attempt2](results/campaign52-asan-attempt2.log) |
+| Focused UBSan, fail-fast | 25/25, 21.98s | [Attempt2](results/campaign52-ubsan-attempt2.log) |
+| Focused TSan | 25/25, 81.26s | [Attempt2](results/campaign52-tsan-attempt2.log) |
+
+Debug attempt2's four failures were `FileNotFoundError` for the unchanged
+`ogi_phylo_verify_anchor` helper, NOT the earlier writer-compatibility defect.
+After that helper was built, EXACTLY those four checks passed; no source or
+assertion change was needed. This is split verification, NOT one 33/33 pass or
+a single 33-test elapsed time. Release116 and Debug33 include all eight heavy
+legacy proof groups. The reviewed 25-check sanitizer scope includes fixed-root,
+new seed/native/CLI paths without replaying those eight heavy unchanged groups
+under every instrument.
+
+| Isolated private rebuild | Wall time | Max-child RSS KiB |
+| --- | ---: | ---: |
+| [Extraction TU](results/campaign52-private-extract-build.metrics.tsv) | 1.803362130s | 86,228 |
+| [Command TU](results/campaign52-private-command-build.metrics.tsv) | 2.626166087s | 94,884 |
+| [Native-save TU](results/campaign52-private-save-build.metrics.tsv) | 3.064255819s | 85,076 |
+
+Each is ONE TU plus archive ONLY, one admitted job, drained/warm and
+configuration-excluded, not an executable link, clean/cold build or aggregate
+RSS. All probes were removed, [exact source hashes](results/campaign52-restored-source-hashes.log)
+match frozen `b3560ed`, and restored targets were relinked before the
+[restored 26 checks](results/campaign52-restored-release.log), which pass in 8.14s.
+
+### Actual owned-clade evaluation
+
+The [first acquisition](results/campaign52-acquisition-attempt1.log) passes four
+actual CLI children, chain/CDRA × P1/P4, with17 commands and37 response lines each
+and SAME canonical real10k input. Twelve successful extracts use runtime nodes
+12/13/15, all parent 5 with actual inherited boundary 31 entries. Per-config
+fragments have 697/994/118 nodes, 696/993/117 edges, 516/756/86 leaves and
+1057/1259/136 mutation/allele records. These are the frozen canonical roots,
+NOT older strict-merged roots 8/9/10. Twenty-eight validation jobs succeed;
+inventory is 5 → 5 → 3 → 0, with both inputs dropped before survivor validation.
+Original aggregate/manifest/raw records stay outside Git in
+`../ogi-phylo-results/campaign52-resident-clade-extract-attempt1*`; NO PB/state/
+script exports were added. Large proof is reported work/ownership/survivor
+consistency, NOT full-byte immutability or independent biology; tiny controls
+own the stronger direct/literal/dense science proof.
+
+The reused input-binding metadata retains C51's donor `batch_samples=4` and
+`logical_ids=12..15`; those are NOT C52 executed counts. C52's authoritative
+recipe, exact recorded stdin and actual sample-job response each show ONE
+parent, logical ID12. Original metadata/raw records are preserved, not rewritten.
+
+| Backing / workers | Whole CLI process | Max-child RSS KiB |
+| --- | ---: | ---: |
+| Chain / 1 | 0.127781337s | 25,452 |
+| Chain / 4 | 0.128293204s | 25,576 |
+| CDRA / 1 | 0.132605763s | 27,608 |
+| CDRA / 4 | 0.130228715s | 27,600 |
+
+Each child performs THREE fresh SERIAL source-wide atlas preparations: summed
+outer atlas time is 41.246–41.968ms, extraction phase 4.215–5.090ms. Native and
+outer phase timers are nested, NOT additive; tiny-fragment work does not erase
+global atlas cost. These single ordered observations establish no statistical,
+timing, allocator, biology or overlap win. Retained fragment CURRENT is
+1,564,325B chain / 3,854,608B CDRA across three owners, each with a 128MiB quota:
+not RSS, total process ownership or a pointer-stability measurement. Final
+objects0 retains 192B main-wrapper charge until the destructor zero guard.
+
+Recommended later, NOT started: fragment-local Fitch preserving the fragment
+tag and fixed UA rather than laundering a subset into an ordinary tree. Atlas
+amortization is secondary: consider one explicitly bounded multi-extract call
+before introducing any cache. The [compact summary](results/campaign52-summary.json)
+is available; independent packet/summary/final-documentation reviews and
+scoped clean-drained coordinated closure pass, completing10/10. No eleventh
+campaign is started.
 
 ## Fifty-first campaign: explicit parallel resident validation
 

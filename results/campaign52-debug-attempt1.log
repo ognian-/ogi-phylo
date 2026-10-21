@@ -1,0 +1,53 @@
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign38-debug
+      Start 24: test_larch3
+ 1/24 Test #24: test_larch3 ......................   Passed    1.72 sec
+      Start 25: test_larch3_constants
+ 2/24 Test #25: test_larch3_constants ............   Passed    0.37 sec
+      Start 26: test_larch3_drop
+ 3/24 Test #26: test_larch3_drop .................   Passed    0.77 sec
+      Start 27: test_larch3_extract
+ 4/24 Test #27: test_larch3_extract ..............   Passed    0.25 sec
+      Start 28: test_larch3_feedback
+ 5/24 Test #28: test_larch3_feedback .............   Passed    5.11 sec
+      Start 29: test_larch3_fitch
+ 6/24 Test #29: test_larch3_fitch ................   Passed    1.21 sec
+      Start 30: test_larch3_lifecycle
+ 7/24 Test #30: test_larch3_lifecycle ............   Passed    0.87 sec
+      Start 31: test_larch3_merge
+ 8/24 Test #31: test_larch3_merge ................   Passed    0.77 sec
+      Start 32: test_larch3_numeric
+ 9/24 Test #32: test_larch3_numeric ..............   Passed    0.42 sec
+      Start 33: test_larch3_objects
+10/24 Test #33: test_larch3_objects ..............   Passed    0.57 sec
+      Start 34: test_larch3_paths
+11/24 Test #34: test_larch3_paths ................   Passed    0.15 sec
+      Start 35: test_larch3_sample_batch
+12/24 Test #35: test_larch3_sample_batch .........   Passed    0.71 sec
+      Start 36: test_larch3_save
+13/24 Test #36: test_larch3_save .................   Passed    0.92 sec
+      Start 37: test_larch3_science
+14/24 Test #37: test_larch3_science ..............   Passed    0.38 sec
+      Start 38: test_larch3_spr_batch
+15/24 Test #38: test_larch3_spr_batch ............   Passed    1.16 sec
+      Start 39: test_larch3_stay
+16/24 Test #39: test_larch3_stay .................   Passed    0.11 sec
+      Start 40: test_larch3_validate
+17/24 Test #40: test_larch3_validate .............   Passed    0.66 sec
+      Start 56: test_save_native
+18/24 Test #56: test_save_native .................   Passed    0.01 sec
+      Start 72: test_validation_batch
+19/24 Test #72: test_validation_batch ............   Passed    0.10 sec
+      Start 86: test_larch3_genome_access_cli
+20/24 Test #86: test_larch3_genome_access_cli ....   Passed    0.96 sec
+      Start 87: test_larch3_submission_cli
+21/24 Test #87: test_larch3_submission_cli .......   Passed    0.87 sec
+      Start 88: test_larch3_stay_cli
+22/24 Test #88: test_larch3_stay_cli .............   Passed    0.36 sec
+      Start 90: test_larch3_validate_cli
+23/24 Test #90: test_larch3_validate_cli .........   Passed    0.16 sec
+      Start 92: test_larch3_extract_cli
+24/24 Test #92: test_larch3_extract_cli ..........   Passed    0.31 sec
+
+100% tests passed, 0 tests failed out of 24
+
+Total Test time (real) =  19.02 sec
