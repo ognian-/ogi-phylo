@@ -23,6 +23,115 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Current frontier: Campaign55 planned — fragment-local fixed-UA SPR
+
+New run3/5 planned;2/5 complete under the SAME ACTIVE goal. Clean baselines:
+app `485dfd8`, shared `2157fbe`, C `741c74b`, unchanged libogi `f0d0d5d`.
+C54's first observations reduced the workflow to ONE source-wide atlas
+(12.998–13.829ms; extraction batch19.719–22.364ms). Advance scientific use of
+the resulting fragments through existing SPR, not another timing/cache campaign.
+Review/commit this plan before source/tests; pair independently planned C23.
+
+- [ ] Extend ONLY existing workspace::spr_trees source eligibility to include
+      anchored_fragment alongside sampled_tree/fitch_tree. Capture publication
+      kind PER REQUEST: every fragment produces anchored_fragment, every
+      ordinary input fitch_tree, including mixed/repeated/reference-UA/nonref-UA,
+      Fitch-assigned and re-SPR inputs. No API/parser/report/native-kernel,
+      shared core/MIR, RNG, search policy or new optimizer change is expected;
+      narrow usage/comments explain the added permission without new grammar.
+- [ ] Preserve actual source-owned UA initialization, frozen source reference/
+      leaf/genome context and existing working_tree protections: no UA pruning,
+      source-tree-root pruning or cycles. Direct fixed-UA scoring includes
+      inherited UA-only sites; ONE existing executor joins search then compact
+      snapshot/assigned publication. Accept STRICT score decreases only; ties/
+      worse roll back exactly, invalid pair draws advance RNG, exhausted valid-
+      proposal search remains failure, not a fabricated successful no-op.
+      Publication score AND UA score must equal the retained final optimum.
+- [ ] Keep count1..4, prefix1..61, trials1..8 VALID proposals, checked start+i,
+      copied requests/names, reports/journals and natural caller output-array
+      reuse unchanged; do not newly promise overlapping report/request storage.
+      max_search_nodes INCLUDING UA and max_search_leaves bound ORIGINAL input,
+      not all future topology. Each valid trial appends one stable node slot
+      even on rollback; nonbinary grafts can grow live nodes by1 under GLOBAL
+      graph caps, so successful output live<=input+trials. Never invent a4096
+      output cap; current697/994/118 inputs at8 trials have705/1002/126 ceilings.
+- [ ] Full admission stays existing COMPLETE workspace LIMIT reservations,
+      including held runs/future outputs, plus ONE controller and checked
+      COUNT*(working+output). Private working covers topology/compact projection;
+      output LIMIT serves released score scratch then independent publication.
+      No new atlas/seed/score/merge quota. Preserve exactMAX/overflow, all-name/
+      handle/cap admission and prestop before allocation. Join/drain all native
+      phases and final stop gate before one nonfallible all-output commit;
+      failure/cancel discards successful siblings and returns copied truthful
+      partial journals/status/history with working/discarded-output current0.
+      Later stop gates are synchronous, not mid-kernel interruption promises.
+- [ ] Source payload/genome/private/run histories/views and load/inspection
+      counters remain frozen; admitted main wrapper history may rise. Outputs
+      own UA/genomes/payload and survive all input drops. Preserve leaf names/
+      aliases/states/coordinates, untouched edge weight bits and surviving
+      original payload; suppressed inner payload may retire and new grafts have
+      empty payload/unit new-edge weights under existing SPR semantics. Fragment
+      allowlist becomes stats/objects/validate/Fitch/SPR/drop/clear ONLY. Both
+      samplers, save, ordinary merge, begin/run, clades and BOTH single/batch
+      re-extraction still reject before effects, including empty-UA results;
+      no reinsertion, provenance authority, rebasing or kind laundering.
+- [ ] Migrate ONLY newly supported SPR negatives in FIVE current files:
+      test_larch3_extract.cpp::unsupported(), test_larch3_extract_cli.py's
+      fragment-consumer table, test_larch3_fragment_fitch.cpp::forbidden(),
+      test_larch3_fragment_fitch_cli.py's operations (eight→seven categories),
+      and test_larch3_extract_many.cpp::forbidden(). Replace with independent new
+      fragment-SPR positives; preserve every other negative, sentinel, source-
+      lifetime/payload/export/history/suffix assertion and original SPR control.
+- [ ] Independent tiny chain/CDRA/P1P4 tests adapt existing SPR parent/ordered-
+      child arrays, independent keyed RNG/draw inventory and full-reference
+      four-state fixed-UA DP oracle to actual extracted/assigned fragments.
+      Pin literal nonref-UA8N/four-leaf mixed-cherry optimum2→1 (seed2718/id12
+      first valid proposal after3 pair attempts), strict accepted/tie/worse
+      decisions, every attempt/state/trial topology/stable tombstone/rollback,
+      final canonical endpoint mutations/genomes/payload/weights and direct
+      serial controls, not native replay alone. Include an eligible four-leaf
+      UA-only zero-score case (the old two-leaf fragment honestly exhausts),
+      reference/nonref roots, honest singleton/exhaustion, mixed/repeated kinds,
+      counts1..4, re-Fitch/re-SPR, source-drop survival, held-run views/histories,
+      local-input/global-growth caps, exactMAX/overflow/ABA/quotas/work/journal,
+      prestop and search/late-publication sibling failure with no partial owner.
+      Use journal0 with zero-score versus positive-score siblings for a
+      deterministic late-publication control. Output/controller quota tests must
+      admit actual fragment-input construction; calibrate whole-operation peaks
+      only when separable, never mutate immutable options or invent hooks.
+      Later stop gates are source-reviewed, not forced cancellation tests.
+      Real tiny CLI covers committed responses, sticky replay, fresh begin and
+      failed/suppressed suffixes; full fixed-UA science belongs these controls.
+- [ ] FIRST finite FOUR actual CLI children, chain/CDRA x P1/P4, SAME canonical
+      956827B PB/SHA2566a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8:
+      one parent1979/id12, extract_many roots12/13/15, Fitch3, validate; drop DAG,
+      parent AND ALL3 raw fragments and validate assigned survivors BEFORE
+      spr(improved,2718,12,8,assigned_0,assigned_1,assigned_2). Validate new3,
+      drop oldassigned3, validate SAME SPR survivors, drop/cleanup. Freeze exact
+      command/response/inventory counts with host author before acquisition;
+      agreed28 commands/107 lines, inventories8→8→3→6→6→3→0,12 validation
+      jobs and24 valid trials/child. Keep existing stream-bulk/journal, tile16/
+      active1M/work1B/journal1M, local4096N/2048L,300s/256GiB; explicitly set
+      working128 as well as main512/parser16/controller32/score32/output128MiB,
+      aggregate2GiB. After the FIVE input drops retained LIMIT896 +32+3*256 =
+      1696MiB; before drops2208MiB must reject. After SPR retain1280MiB,
+      validate new3 at1408MiB; after oldassigned drops retain896/validate1024.
+      Preserve actual input/build/source freeze and external raw before checks,
+      zero exports/redraws/retries/preparations/history/20B. Large proof is
+      actual score/UA/trial work, kinds/ownership/survivor consistency, not full
+      bytes/independent biology or guaranteed score reduction/performance win.
+- [ ] Root admits Release ALL native tests, ALL actual CLI tests and the new
+      current host checker, not unchanged historical Python campaign replays.
+      Focus Debug/ASan/UBSan/TSan on ALL larch3 native/actual CLI/new host tests;
+      exclude unchanged heavy sampling-view/fixed-root/genome-transfer sanitized
+      histories, since new tiny fragment tests independently own fixed-UA proof.
+      Declare this proportionate CLOSED scope before tests; exclude no new
+      failure. Measure meaningful changed workspace TU/archive cost ONLY, not
+      help-only command/core/kernel history; exact restoration/relevant relink.
+      Independent source/test/profile/raw/summary/docs reviews, honest limits
+      and clean-drained closure precede counting ordinal3 ONCE. Then choose
+      ordinal4 from actual findings under SAME active5-goal; no roadmap/gate.
+
 ## Completed Campaign54 — bounded shared-atlas multi-extraction
 
 New run2/5 complete;2/5 complete under the SAME ACTIVE goal. Clean
