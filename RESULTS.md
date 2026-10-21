@@ -5,7 +5,175 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest completed implementation: [ordered fragment batching](#sixty-first-campaign-ordered-fragment-context-batching), ordinal4/5 under the active continuation.
+Latest completed implementation: [request-final-context reconciliation](#sixty-second-campaign-request-final-context-reconciliation), ordinal5/5; the SAME five-campaign umbrella is COMPLETE.
+
+## Sixty-second campaign: request-final-context reconciliation
+
+COMPLETE; ordinal5 is counted ONCE, completing the SAME five-campaign umbrella
+at5/5. Reviewed plan `2d81c3a` precedes native/resident `d695785`, grammar
+`9ff087c`, independently authored tests `0f6f9fc` and frozen host/checker `55c4e74`.
+Independent production/test/host source review, all five affected native/CLI
+profiles and the FIRST frozen eight-child acquisition pass. Formal independent
+original-packet/final-documentation reviews and scoped clean-drained closure
+PASS. No sixth campaign is planned or started.
+
+The new native `add_fragments_final_contexts` stages ALL1..3 fragments' validated
+local nodes/internal edges before matching ANY root against ONE final prefix.
+The checked resident `merge_fragments_final` uses ONE BASE/temporary owner/
+snapshot/full validation/owned result, sharing the old concrete transaction
+implementation. Existing ordered `merge_fragments` keeps its per-call prefix and
+different scientific semantics; every old command schema stays unchanged.
+Attachments add no node/leaf-set/partition records, so a single reconciliation
+pass suffices without fixpoint or persistent orphan queue. Strict cardinality
+and unchanged reference/boundary/one-identity/leaf-genome/proper-subset/branching
+checks exclude cycles and UA fallback. This is not future-input persistence,
+alias expansion, parallel merging or bitwise order independence for tie bits/
+history/arrival IDs.
+ALL internal edges are interned before ANY root attachment in final mode, so
+first-equal chronology is stage-then-attach, NOT argument-level ordered ingestion.
+A source-backed OPTIONAL future illustration has an earlier -0 root attachment
+and a later argument's equal +0 internal edge to the same endpoints: final mode
+stores that internal +0 first, while earlier-first ordered ingestion can retain
+-0. This is an intended chronology caveat, NOT an additional executed fixture,
+source repair, workload redraw or acceptance gate. Existing general minimum/
+signed-zero/ordered regression checks stay frozen.
+
+New per-call batch/work/three-input reports distinguish stage-attempt/staged from
+attach-attempt/attached and global complete. A fully staged but first-unmatched
+failure reports staged=N/attach_attempted1/attached0/common added1, later inputs
+still stage-only. Attached means one ROOT's full reconciliation, not publication;
+late global statistics failure may retain attached=N/complete=false. Common row
+add_ns sums disjoint ACTIVE stage+attach work, not the elapsed wait between them.
+Five native phases and row durations overlap as observations of the same active
+work, so do not SUM both families. Outer batch total includes cleanup. Actual
+partial work/projection/occurrence prefixes survive failure; new native calls
+leave legacy fragment_* counters/timers/work EXACTLY untouched while generic
+duplicate/storage/global statistics reflect actual interning. Old calls retain
+the same legacy routes through factored helpers. New CLI77 summary/7 common row/
+10 explicit fragment-row schemas expose this difference honestly, using real
+whole syntax descriptions and separate semantic kind/count/action clauses with
+bounded pure-keyword grammar routing; not a full language grammar port.
+
+Cheap handle/kind/arity/name/cap/quota checks precede resident initialization.
+Admission is MAIN once +EVERY graph/run LIMIT +ONE merger/output LIMIT, with no
+phantom controller/atlas/intermediate quota. All failure/cancellation discards
+staged owners and leaves result/name/source science/private/run views unchanged;
+successful output survives all inputs. Native work stays SERIAL1 with synchronous
+pre/post-kernel stop gates. Factoring retires staging scratch BEFORE attachment
+in BOTH modes (old function retained it through attachment/statistics). This
+INTENTIONAL lifetime change can alter peaks even for old ordered calls; it does
+not change old scientific results or counter meanings. Current affected strict
+tests are required; historical memory/timing observations are not relabelled.
+
+First changed production build passes19.353081794s with109,880KiB maximum-child
+RSS atj2: four native-library TUs, eight resident TUs, CLI, two archives and link.
+This is incremental changed-component fanout, not an isolated TU, cold build,
+aggregate compiler RSS or compulsory peak-tuning probe. The existing strict native
+context Release preflight passes1/1 in0.20s. First new native/resident Release
+checks pass2/2 in0.44s. The final affected43-check scope (29 native+14 actual CLI
+suites) includes strict old context checks affected by factoring and the new
+actual36-child CLI suite. All five profiles pass, with NO native failures:
+
+| Profile | Final affected checks | Seconds |
+| --- | ---: | ---: |
+| Release | 43/43 | 14.71 |
+| Debug | 43/43 | 29.31 |
+| ASan | 43/43 | 53.31 |
+| UBSan | 43/43 | 38.08 |
+| TSan | 43/43 | 134.05 |
+
+Original logs are external in
+[`campaign30-larch62-verification.f4xl1N`](../ogi-phylo-results/campaign30-larch62-verification.f4xl1N/).
+Shared all five focused profiles pass; companion C Release22.98/Debug28.61/
+ASan45.58/UBSan35.99s each pass2/2 plus the actual240-case CLI, with no C failures;
+C TSan also passes. These are separate consumer scopes, not app profile results.
+
+The FIRST host synthetic suite passes6/8 and exposes TWO TEST-only assertion
+mistakes: comparing parsed string `39894` to integer39894, and expecting a
+synthetic total-time mutation to fail when it still satisfies the real envelope.
+Test-only correction passes8/8 with the measurement driver/checker UNCHANGED; originals
+remain. Its deliberate mocked failure/timeout/archive-retention cases are not
+native workload acquisitions. Current host CTest passes1/1 in0.63s (eight groups);
+Python host checks are not sanitizer coverage.
+
+The FIRST reviewed frozen EIGHT-child real10k final-versus-ordered acquisition
+passes ALL8 after competing native jobs drain, with zero failure/retry.
+Chain/CDRA ×P1/P4 ×final/
+ordered reuse SAME sample1979/id12/node12 fragment three times. BOTH arms use one
+BASE/owner/snapshot and equal lifetime/limit plans; final has48 response rows,
+ordered45, for21 commands EACH: actual168 commands/372 responses and24 external
+validation jobs. Compare explicit phase/work/geometry/copy/ownership scopes,
+not Campaign61's three-versus-one materialization result or occurrence-schema
+identity. Tiny independent reverse-prerequisite/both-success literal controls
+own stronger new scientific proof than the unchanged large fragment. No retry/
+redraw/warmup/preparation/export/history/20B or biology/timing-win gate occurred.
+Manifest records docs-only dirty PLAN/README/RESULTS in shared/application repos,
+with native/source/build/input identities frozen; do not call acquisition clean.
+Later scoped clean-drained closure is a separate gate and passes.
+
+Original evidence is external:
+[`campaign62-merge-fragments-final-attempt1.tsv`](../ogi-phylo-results/campaign62-merge-fragments-final-attempt1.tsv),
+its [manifest](../ogi-phylo-results/campaign62-merge-fragments-final-attempt1.tsv.manifest.json)
+and [eight original packets](../ogi-phylo-results/campaign62-merge-fragments-final-attempt1.tsv.runs.jsonl.gz).
+Durations below are milliseconds; process RSS is actual wait4 KiB. Native final
+batch contains active stage/attach totals and cleanup/statistics; these nested
+observations are NOT added again to merge or whole CLI totals. Ordered attempt
+time is the SUM of its three native legacy calls, a different reporting contract.
+
+| Storage / workers / arm | Whole CLI ms | RSS KiB | Merge ms | Ordered attempt ms | Final batch ms | Stage active ms | Attach active ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| chain / P1 / ordered | 247.659713 | 46,648 | 83.553644 | 6.310440 | 0 | 0 | 0 |
+| chain / P1 / final | 244.749078 | 46,452 | 82.410133 | 0 | 5.921004 | 4.454128 | 1.451163 |
+| chain / P4 / ordered | 247.230958 | 46,500 | 84.416673 | 8.341982 | 0 | 0 | 0 |
+| chain / P4 / final | 241.836835 | 46,560 | 84.837118 | 0 | 5.656027 | 4.207589 | 1.433352 |
+| CDRA / P1 / ordered | 244.911668 | 47,740 | 84.295778 | 5.659240 | 0 | 0 | 0 |
+| CDRA / P1 / final | 247.770482 | 47,712 | 85.659708 | 0 | 5.495321 | 4.065251 | 1.415473 |
+| CDRA / P4 / ordered | 243.714658 | 47,960 | 85.305613 | 5.525981 | 0 | 0 | 0 |
+| CDRA / P4 / final | 243.076170 | 47,740 | 83.620622 | 0 | 6.648332 | 5.109519 | 1.523936 |
+
+Both modes report SAME actual2088 local nodes/2085 internal edges/3 attachments/
+39894 context-node scans/22302 partition probes, final geometry13299N/13298E/
+17054M=A, one snapshot/owner and1152MiB merge admission. Final reports all3
+staged/all3 attached/complete1/frozen prefix13299; legacy fragment_* remain
+untouched by final mode. Ordered reports three legacy successful calls instead.
+Tracked merger+output copies are1,266,630B and allocations515 chain/517 CDRA in
+BOTH arms. Owner merger peaks13,514,064B chain/17,237,872B CDRA, output peaks
+8,888,971B/12,465,312B and final output currents7,963,675B/11,540,016B also match
+within each backing, not between allocator strategies. These are owner charges,
+not aggregate RSS or a universal peak claim. Common MAIN512/parser16/controller32/
+score32/merge256/output128/aggregate2048MiB,300s/256GiB VA limits and source-free
+validation/sample/drop lifetimes are preserved. End inventory has0 graphs/
+private/run charges plus192B MAIN bookkeeping, not zero session memory.
+
+Ordered merge83.554–85.306ms versus final82.410–85.660ms is ONE fresh pair per
+configuration, NOT statistics, a speed win, allocator ranking or within-merge
+parallelism; native merge remains SERIAL1 even at requestedP4. Final native batch
+5.495–6.648ms contains active stage4.065–5.110ms/attach1.415–1.524ms. Both arms
+already share one owner/snapshot: this is NOT another three-versus-one copying
+campaign. Tiny independent exact prerequisite/order-convergence/partition/arc/
+genome/endpoint-mutation/occurrence tests prove stronger semantics than this
+unchanged zero-export large graph/work/geometry/ownership check; no new trees or
+biological improvement follows. Formal independent original-packet audit PASS:
+759 runtime-source identities (10 ckit/416 libogi/333 app), exact executable/
+build/input/raw bindings, ALL280 regenerated TSV cells,168 commands/372 responses/
+24 validation jobs and equal work/geometry/charges/lifetimes. Native/test profiles
+also pass independent audit. Independent final-documentation review/scoped clean-
+drained closure PASS; ordinal5 is counted ONCE,5/5. No reacquisition/source repair
+was required.
+
+All five campaigns' implementation, required verification/evidence, independent
+final reviews and scoped clean-drained closure are achieved; the SAME goal is
+COMPLETE at5/5. No sixth campaign is authorized, planned or started.
+Remaining genuine parity/performance tasks may be recommended after findings;
+distinct-alias expansion remains NEW preservation semantics, not native-larch2
+feature parity accidentally left unimplemented.
+Recommendations only: proper-subset DAG fragments beyond the compact-tree
+restriction; persistent cross-ingestion reconciliation; broader optimizer merge-
+back workflows; deterministic parallel preparation with exact reconciliation;
+and continued genuine syntax/semantic grammar coverage beyond the current
+slices. Retain performance/lifetime measurements and priority order merging →
+optimizer → sampling → analysis → FASTA/Newick/VCF. These are NOT a sixth plan,
+new goal or implementation authorization.
 
 ## Sixty-first campaign: ordered fragment-context batching
 

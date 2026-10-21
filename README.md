@@ -322,6 +322,19 @@ Campaign61 is COMPLETE; ordinal4 is counted ONCE,4/5 under the SAME active goal.
 See [ordered fragment batches](#ordered-fragment-context-batches) and
 [current status](RESULTS.md#sixty-first-campaign-ordered-fragment-context-batching).
 
+Campaign62 implements distinct `merge_fragments_final`: all1..3 local fragments
+stage before any root matches one final context prefix. Independent native/
+resident/grammar/test/host source reviews, all five affected43/43 profiles and
+the FIRST frozen eight-child comparison pass without native failure/retry.
+BOTH arms have one owner/snapshot/equal quotas/copies/allocations/peaks; observed
+ordered83.55–85.31ms versus final82.41–85.66ms is one pair/configuration, not a
+statistical speed/allocator/parallelism claim. Independent original-packet/final-
+documentation reviews and scoped clean-drained closure PASS. Campaign62 is
+COMPLETE; ordinal5 is counted ONCE, completing the SAME five-campaign umbrella
+at5/5. No sixth campaign is planned or started. See
+[request-final contexts](#request-final-context-fragment-reconciliation) and
+[current status](RESULTS.md#sixty-second-campaign-request-final-context-reconciliation).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -355,6 +368,7 @@ spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 merge_fragment(DEST, BASE, FRAGMENT);
 merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
+merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
 merge_clade(DEST, PARENT, NODE, FRAGMENT);
 merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]]);
 merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]);
@@ -2023,14 +2037,90 @@ literal order/mutation/genome oracle. Independent original-packet/final reviews
 and scoped clean-drained closure PASS; see
 [Campaign61 status](RESULTS.md#sixty-first-campaign-ordered-fragment-context-batching).
 
-The next recommended, NOT selected, candidate is a distinct native request-final-
-context batch: stage all local records first, then match every root against one
-final prefix. Edge attachment does not add clade partitions, so one pass needs
-no fixpoint/persistent orphan queue. Preserve current ordered semantics and
-truthful stage-versus-attachment reports; context-set independence would not
-promise bitwise order independence for ties/history/IDs. Distinct-alias expansion
-needs an explicit new identity-preservation policy, not silent compatibility-name
-dropping. UShER condensed samples already expand into separate runtime leaves.
+Campaign62 implements the then-recommended distinct request-final-context mode
+below, preserving this ordered mode. Distinct-alias expansion needs an explicit
+NEW identity-preservation policy, not silent compatibility-name dropping or a
+claim of native-larch2 parity. UShER condensed samples already expand into separate
+runtime leaves.
+
+### Request-final-context fragment reconciliation
+
+```text
+merge_fragments_final(joined, accumulated, fragment0, fragment1, fragment2);
+```
+
+Native `merge_dag::add_fragments_final_contexts` and checked resident
+`workspace::merge_fragments_final` support1..3 explicitly tagged compact proper-
+subset fragments. One complete BASE seed precedes ALL local validation/boundary
+import/canonical nodes/internal edges. Only then does every root match against
+ONE final canonical prefix. A later fragment can supply an earlier root's context,
+unlike ordered `merge_fragments`; the old ordered API/command remains unchanged.
+Attachments add edges, not new leaf sets/partitions, so one reconciliation pass
+needs no fixpoint or persistent orphan queue. No-match remains a checked failure,
+never a UA fallback. Strict cardinality/branching rules and exact reference/
+identity/genome/boundary compatibility remain; no distinct-alias expansion occurs.
+Context sets may converge across input orders, but first-equal signed-zero bits,
+occurrence history, canonical arrival IDs and resource use are not promised
+bitwise order-independent.
+In final mode, ALL internal edges are interned before ANY root attachment.
+First-equal signed-zero chronology therefore follows stage-then-attach, not
+argument-level ordered ingestion. A later argument's +0 internal edge can be
+stored before an earlier argument's equal -0 attachment. This source-backed
+illustration is NOT an extra executed fixture or a new acceptance gate.
+
+`resident_fragment_final_report` composes ONE common resident report and ONE
+native batch report. Rows distinguish stage_attempted/staged from attach_attempted/
+attached. Stage success is NOT successful root reconciliation, and attached is
+not whole-batch/snapshot/publication success. All-staged/first-unmatched leaves
+ALL fragment inputs attempted, staged=N, attach_attempted1/attached0 and common
+added1 (BASE only); later rows visibly remain stage-only. Statistics failure can
+have all roots attached but batch complete=false. Row stage_ns/attach_ns measure
+disjoint active work with NO intervening waiting; common add_ns is their sum.
+The outer batch total contains phase work and cleanup; do not double-add nested
+phase/row durations. New work reports own actual partial prefixes. Legacy
+`merge_metrics.fragment_*` fields stay literally unchanged by the NEW native
+operation; the original ordered operation still feeds them through shared helpers.
+
+One resident transaction implementation handles both modes. Cheap checks/copies
+precede initialization; full MAIN/held graph/run plus ONE merge/output admission
+requires no controller/atlas/intermediate quota. Native failure poisons destroy-
+only state; any resident failure/cancellation retires staged owners and publishes
+nothing. Successful output independently survives ALL inputs. Actual execution
+is SERIAL1 with synchronous boundaries before/after the native batch, not
+mid-kernel interruption. Factoring now retires staging scratch BEFORE attachment
+even for old ordered callers: lifetime/possible peaks change, not scientific
+behavior or the old counter meanings.
+
+The final command has three whole described productions and separate semantic
+kind/count/action clauses. Pure keyword-prefix grammar routing selects bounded
+whole-description groups, not a handwritten signature parser or larger grammar
+cap. Existing facts/refiners/caps/actual predecessor dependencies and replay/error/
+NeedInput/check-only behavior remain. New output uses77 summary keys,1+N common
+seven-key input rows and N explicit ten-key stage/attach fragment rows; ALL old
+49/76-key schemas stay unchanged. This is not a completed scripting grammar port.
+
+Source reviews, strict old context preflight, first new native/resident2/2,
+actual36-child CLI and all five affected43/43 profiles pass with NO native failures.
+The FIRST eight-child real10k comparison passes168 commands/372 responses and24
+external validation jobs, preserving source-free output/sample lifetimes. Both
+arms have one owner/snapshot/equal quotas/copies/allocations/owner peaks; observed
+ordered83.55–85.31ms versus final82.41–85.66ms is one fresh pair/configuration,
+not a speed/statistical/allocator/within-merge scaling or biology result. New
+final native batch5.495–6.648ms contains active stage4.065–5.110ms and attach
+1.415–1.524ms; phase/row/outer timers are nested observations, not additive sums.
+Tiny independent exact arc/partition/genome/mutation controls remain stronger
+science than this unchanged large-fragment consistency/geometry/ownership check.
+Independent original-packet/final-documentation reviews and scoped clean-drained
+closure PASS; fifth ordinal and SAME five-campaign umbrella are COMPLETE at5/5.
+See [Campaign62 status](RESULTS.md#sixty-second-campaign-request-final-context-reconciliation).
+
+This is the fifth/final authorized campaign. Further parity/performance work can
+be recommended after its findings, not started as an automatic sixth campaign.
+Genuine remaining directions include proper-subset DAG (rather than tree-only)
+fragments, persistent cross-ingestion reconciliation, broader optimizer merge-
+back and deterministic parallel preparation/reconciliation, plus continued
+decoupled grammar coverage. No new alias-preservation policy or sixth scope is
+silently authorized by those recommendations.
 
 ### Explicit owned named-graph merge
 
