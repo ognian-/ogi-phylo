@@ -1,0 +1,65 @@
+[0/2] Re-checking globbed directories...
+-- GLOB mismatch!
+The following files were added:
+  +/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp
+[1/2] Re-running CMake...
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign44
+[0/4] Re-checking globbed directories...
+[1/5] Building CXX object CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o
+FAILED: [code=1] CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o 
+/home/ogi-agent/install/gcc-trunk/bin/g++-trunk -DOGI_CONTAINER_OBSERVABILITY=0 -DOGI_PHYLO_ZLIB=1 -DOGI_STRICT_RUNTIME=1 -D_GNU_SOURCE -I/home/ogi-agent/github/ogi-phylo/include -I/home/ogi-agent/github/libogi/common/include -I/home/ogi-agent/github/ogi-phylo/build-campaign44/libogi/generated/include -I/home/ogi-agent/github/libogi/cppmagic/include -I/home/ogi-agent/github/libogi/common/experimental/include -I/home/ogi-agent/github/ckit/include -O3 -DNDEBUG -std=c++26 -freflection -nostdinc++ -fno-exceptions -fno-rtti -MD -MT CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o -MF CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o.d -o CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o -c /home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp: In function ‘bool {anonymous}::tiny_semantics(const ogi_phylo::graph&)’:
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp:33:31: error: ‘begin’ was not declared in this scope
+   33 |   for(const auto& edge:source.edges)for(int32_t position=1;uint64_t(position)<=source.reference_sequence.size;++position){
+      |                               ^~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp:33:31: note: suggested alternatives:
+In file included from /home/ogi-agent/github/libogi/cppmagic/include/meta:33,
+                 from /home/ogi-agent/github/libogi/common/include/ogi/concepts.hpp:3,
+                 from /home/ogi-agent/github/libogi/common/include/ogi/comparison.hpp:5,
+                 from /home/ogi-agent/github/libogi/common/include/ogi/interval.hpp:3,
+                 from /home/ogi-agent/github/libogi/common/include/ogi/memory.hpp:3,
+                 from /home/ogi-agent/github/libogi/common/include/ogi/chain.hpp:6,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/storage.hpp:4,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/genome.hpp:3,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/graph.hpp:3,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/fitch.hpp:3,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/scored_spr.hpp:3,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/anchored.hpp:3,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/anchored_retained.hpp:3,
+                 from /home/ogi-agent/github/ogi-phylo/include/ogi_phylo/anchored_retained_session.hpp:3,
+                 from /home/ogi-agent/github/ogi-phylo/tests/larch3_science_fixture.hpp:6,
+                 from /home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp:1:
+/home/ogi-agent/github/libogi/cppmagic/include/initializer_list:35:20: note:   ‘std::begin’
+   35 | constexpr const E* begin(initializer_list<E> il) noexcept {
+      |                    ^~~~~
+In file included from /home/ogi-agent/github/libogi/cppmagic/include/meta:37:
+/home/ogi-agent/github/libogi/cppmagic/include/ranges:59:32: note:   ‘std::ranges::begin’
+   59 | inline constexpr __cpo::_Begin begin{};
+      |                                ^~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp:33:31: error: ‘end’ was not declared in this scope
+   33 |   for(const auto& edge:source.edges)for(int32_t position=1;uint64_t(position)<=source.reference_sequence.size;++position){
+      |                               ^~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp:33:31: note: suggested alternatives:
+/home/ogi-agent/github/libogi/cppmagic/include/initializer_list:40:20: note:   ‘std::end’
+   40 | constexpr const E* end(initializer_list<E> il) noexcept {
+      |                    ^~~
+/home/ogi-agent/github/libogi/cppmagic/include/ranges:60:30: note:   ‘std::ranges::end’
+   60 | inline constexpr __cpo::_End end{};
+      |                              ^~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp: At global scope:
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp:66:58: error: declaration of ‘ogi_phylo::graph_metrics {anonymous}::graph_stamp::graph’ changes meaning of ‘graph’ [-Wchanges-meaning]
+   66 | struct graph_stamp {const graph* pointer{};graph_metrics graph{},pool{};genome_metrics genome{};uint64_t index{},nodes{},entries{};};
+      |                                                          ^~~~~
+/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate.cpp:66:27: note: used here to mean ‘struct ogi_phylo::graph’
+   66 | struct graph_stamp {const graph* pointer{};graph_metrics graph{},pool{};genome_metrics genome{};uint64_t index{},nodes{},entries{};};
+      |                           ^~~~~
+/home/ogi-agent/github/ogi-phylo/include/ogi_phylo/graph.hpp:59:8: note: declared here
+   59 | struct graph {
+      |        ^~~~~
+ninja: build stopped: subcommand failed.

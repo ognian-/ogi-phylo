@@ -1,0 +1,17 @@
+[0/2] Re-checking globbed directories...
+-- GLOB mismatch!
+The following files were added:
+  +/home/ogi-agent/github/ogi-phylo/tests/test_validation_batch.cpp
+[1/2] Re-running CMake...
+-- libogi compiler check: GNU 17.0.0 compiled the in-tree C++26 reflection probe
+-- libogi platform: Linux x86_64-pc-linux-musl; libc=musl
+-- libogi pthread capabilities: attr_stack=1; attr_stackaddr=; attr_affinity=; thread_affinity=1/1; naming=1/
+-- libogi sanitizer: none
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/ogi-agent/github/ogi-phylo/build-campaign44
+[0/4] Re-checking globbed directories...
+[1/7] Building CXX object CMakeFiles/test_validation_batch.dir/tests/test_validation_batch.cpp.o
+[2/7] Linking CXX executable test_validation_batch
+[3/7] Building CXX object CMakeFiles/test_larch3_validate.dir/tests/test_larch3_validate.cpp.o
+[4/7] Linking CXX executable test_larch3_validate

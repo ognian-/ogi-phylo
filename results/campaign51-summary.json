@@ -1,0 +1,77 @@
+{
+  "schema": "ogi-phylo-campaign51-summary-v1",
+  "campaign": 51,
+  "title": "Explicit exact resident validation across independent graphs",
+  "status": {"evaluation": "PASS", "independent_packet_review": "PASS", "final_summary_review": "PASS", "final_documentation_review": "PASS", "closure": "COMPLETE", "umbrella_completed": 9, "umbrella_target": 10, "ordinal": 9},
+  "epoch": {
+    "attempt": 1, "children": 4, "successful_children": 4, "timeouts": 0, "retries": 0,
+    "started_utc": "2026-10-21T00:04:03.223813+00:00", "completed_utc": "2026-10-21T00:04:04.616987+00:00",
+    "manifest": "/home/ogi-agent/github/ogi-phylo-results/campaign51-resident-validation-attempt1.tsv.manifest.json",
+    "manifest_bytes": 188204, "manifest_sha256": "265b48f85d74b6cfb58d7bec04aa431b43ac2131887999e94343b5871eb47d04",
+    "aggregate": {"path": "/home/ogi-agent/github/ogi-phylo-results/campaign51-resident-validation-attempt1.tsv", "rows": 4, "columns": 20, "bytes": 1038, "sha256": "d939eae6392fd9a34fabc62b90f854bdb401f6b719f2cd43fa1b063848976e30"},
+    "raw": {"path": "/home/ogi-agent/github/ogi-phylo-results/campaign51-resident-validation-attempt1.tsv.runs.jsonl.gz", "records": 4, "bytes": 4116, "sha256": "510b614329136d6a298d995b502920eaab4bd0ca3e4873f1fc56bed8fcb92555", "stdout_lines": 152, "stdout_utf8_bytes": 52118},
+    "request_identities_sha256": "e105b33948008448f3e1d162234f078ae2417a2c16a30fd3a91fc09c89fc21e5",
+    "stdin_sha256": "07e07f6cc149259a1be5230458e992d4b2b929eca4ca03269d207d68b9988543",
+    "digest_encoding": "SHA256 UTF-8 json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=True); source maps are complete source_sha256 objects; request list in original raw order contains configuration/command/stdin_sha256. Full maps/build/argv/stdin/stdout remain in the original external manifest/raw."
+  },
+  "source_freeze": {
+    "ogi_phylo": {"commit": "68a7d7f81a262045f7d8d32f1e126c323d9e46d7", "source_files": 281, "source_map_sha256": "d2d49095911ef7d9df29431ad8dddbe9daf7059fe975358a744483fb9df8488e"},
+    "ckit": {"commit": "51da641cf5a104497a8b800ca6b3e010fdb19a73", "source_files": 7, "source_map_sha256": "6d8d8d4cf4edc3e5bec230fdc50db7849826a4b70ad89d5df2fae59b96057d9e"},
+    "libogi": {"commit": "f0d0d5d2df93a39c73ee8d2a982ffff6f3c5125e", "source_files": 416, "source_map_sha256": "4fb99a2e79471d28c8b14ce81ee510ba3630456a5258c28963e4c982637d0630"},
+    "worktrees": "Code commits/source maps frozen, NOT clean acquisition worktrees: app/ckit truthfully record PLAN/README/RESULTS edits and untracked logs; libogi clean. Final coordinated clean-drained closure is complete; acquisition metadata remains unchanged."
+  },
+  "build": {
+    "type": "Release", "flags": "-O3 -DNDEBUG", "compiler": "/home/ogi-agent/install/gcc-trunk/bin/g++-trunk", "compiler_version": "GCC 17.0.0 20260530 (experimental)",
+    "compiler_sha256": "776a974a2559ed75f973d8f9ec4de789763c897a34950b4651875c9c0d57a404",
+    "cmake_cache_sha256": "81c41200ea570e266f53c84b5614c70e5679c78cc8748749c1a89626d193c178", "compile_commands_sha256": "ac5f796fe705d84b3e428bab07a4116ce9a1a28a734fe02affd56b7133d38e85",
+    "workload": {"path": "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3", "bytes": 1465712, "sha256": "ccb391d7f4de213ce17f07e760410a7a09583ced835d8c2705ad464c4a14a229"},
+    "runner": {"path": "/home/ogi-agent/github/ogi-phylo/build-campaign44/ogi_phylo_measure", "bytes": 15768, "sha256": "931763d1e237c6258b9e21eeed401ef1b8a9675a334fee5ece9b3c1ba3c25d13"}
+  },
+  "input": {"path": "/home/ogi-agent/github/ogi-phylo/build/workloads/campaign4/real-10k.native.pb", "bytes": 956827, "sha256": "6a6dcf1723af523d406a11b048ecb144993e88938c1bc9d28861351483fef9a8", "nodes": 13299, "edges": 13298, "mutations": 17054, "alleles": 17054, "leaves": 9984, "reference_bytes": 29903, "source_is_tree": true},
+  "recipe": {
+    "schema": "ogi-phylo-larch3-validate-measurement-v1", "configurations": ["chain/P1", "chain/P4", "cdra/P1", "cdra/P4"],
+    "stdin_workflow": "load(source,canonical_PB); sample_batch(out,source,1979,12,4); objects; validate(source,out_0,out_1,out_2); validate(out_3); objects; drop(source); validate(out_3); objects; drop(out_0); drop(out_1); drop(out_2); drop(out_3); objects; quit;",
+    "per_child": {"loads": 1, "seed": 1979, "logical_ids": [12,13,14,15], "independent_samples": 4, "effects": 15, "validation_batches": 3, "validation_counts": [4,1,1], "validation_jobs": 6, "stdout_lines": 38},
+    "no_extra_work": {"new_native_binaries": 0, "PB_exports": 0, "state_exports": 0, "script_exports": 0, "warmups": 0, "preparation_children": 0, "history_walks": 0, "runs_20B": 0}
+  },
+  "actual_reports_and_workflow": {
+    "sample_jobs": 16, "sample_choice_groups_each": 0, "sample_rng_draws_each": 0, "selection_signature": "18292765387683707212", "signature_encoding": "Exact u64 decimal STRING; never converted through JavaScript floating point.",
+    "validation_batches": 12, "validation_jobs": 24, "successful_jobs": 24, "failed_jobs": 0, "cancelled_jobs": 0, "nodes_checked_total": 319176, "edges_checked_total": 319152,
+    "source_class": {"jobs": 4, "actual_metrics_equal": "metrics_each"}, "sample_class": {"jobs": 20, "actual_metrics_equal": "metrics_each"},
+    "metrics_each": {"tree_fast_path": 1, "nodes_checked": 13299, "edges_checked": 13298, "leaf_set_nodes": 0, "leaf_set_index_bytes": 0, "leaf_union_visits": 0, "leaf_multiway_calls": 0, "leaf_multiway_operands": 0, "leaf_multiway_node_visits": 0, "leaf_multiway_new_branches": 0, "leaf_multiway_workspace_bytes": 0, "genome_branch_visits": 225650, "genome_leaf_visits": 34121, "genome_shared_subtrees_skipped": 71843, "genome_shared_entries_skipped": 464191},
+    "class_comparison": "Source/sample representation classes are audited separately; all FIFTEEN native metrics happen to be equal in this actual packet. Sample work stays equal across independent copies, configurations and the out_3 validations before/after loaded-parent drop.",
+    "inventory_graph_counts": [5,5,4,0], "inventory_loads": [1,1,1,1], "inventory_inspections": [0,0,0,0], "source_handle": "0:1", "sample_handles": ["1:1","2:1","3:1","4:1"],
+    "ownership": "Before/after the first two validations ALL copied inventory/graph rows are unchanged. Actual source drop preserves four private owners; out_3 validates afterward. All four samples then drop, final inventory graphs/private ownership/private reservations0 but main192B/LIMIT512MiB remain. Each exit0/empty stderr also passes the reviewed CLI shared-budget0 guard AFTER workspace/frontend destruction."
+  },
+  "budgets_and_admission": {
+    "limits_bytes": {"main": 536870912, "parser": 16777216, "controller": 33554432, "each_validation_scratch": 33554432, "each_sample_output": 134217728, "aggregate": 2147483648}, "timeout_seconds": 300, "address_space_bytes": 274877906944,
+    "workspace_LIMIT_reservations_bytes": {"sampling": 1107296256, "validation_four": 1241513984, "validation_single": 1140850688, "retained_samples_and_main": 1073741824, "final_main": 536870912},
+    "native_CURRENT_admission": "Initially empty controller CURRENT + unique SELECTED source.memory CURRENT once + EACH job32MiB scratch LIMIT + exact control_bytes. Four-input selection counts main current once (including wrappers) and out_0..2 private current; single out_3 excludes unselected main/other samples, even before source drop. This is NOT full workspace LIMIT admission.",
+    "per_backing": {"chain": {"main_before_source_drop": 8564691, "private_each": 7963675, "private_total": 31854700, "owned_before_source_drop": 40419391, "owned_after_source_drop": 31872172, "native_four_admission_P1_P4": [167043249,167829681], "native_single_before_after_drop": [41875360,41875360]}, "cdra": {"main_before_source_drop": 12484872, "private_each": 11540016, "private_total": 46160064, "owned_before_source_drop": 58644936, "owned_after_source_drop": 46177536, "native_four_admission_P1_P4": [181692453,182478885], "native_single_before_after_drop": [45451701,45451701]}},
+    "validation_private_each": {"current_after_join": 0, "total_peak": 119722, "scratch_tagged_peak": 119722, "allocations": 4, "tracked_copy_bytes": 0},
+    "validation_controller": {"current_after_join": 0, "four_job_peak_and_control_P1_P4": [369805,1156237], "single_job_peak_and_control": 357253, "allocations_each_batch": 3, "tracked_copy_bytes_each_batch": 0},
+    "sampling_native_lifetime_scope": {"owner_peak_upper_bounds_P1_P4": {"chain": [44795092,45581524], "cdra": [63020637,63807069]}, "tracked_copy_bytes_P1_P4": [17071660,17075500], "acquired_virtual_bytes": {"chain": 16384, "cdra": 21474852864}, "not_validation_or_whole_process_peaks": true}
+  },
+  "observations": [
+    {"storage":"chain","workers":1,"process_wall_seconds":0.216141179,"peak_rss_kib":48152,"user_seconds":0.187798000,"system_seconds":0.025903000,"sample_batch_ns":144961595,"validation_four_ns":22330285,"validation_single_ns":5898237,"validation_survivor_ns":5991055,"validation_entered":6,"validation_nodes_checked":79794,"validation_edges_checked":79788,"validation_peak_active_four":1,"validation_native_reserved_max_bytes":167043249,"validation_workspace_reserved_max_bytes":1241513984,"validation_scratch_peak_max_bytes":119722,"validation_controller_peak_max_bytes":369805,"retained_output_bytes":31854700,"final_main_bytes":192},
+    {"storage":"chain","workers":4,"process_wall_seconds":0.097188339,"peak_rss_kib":50720,"user_seconds":0.192223000,"system_seconds":0.043084000,"sample_batch_ns":41217743,"validation_four_ns":7335290,"validation_single_ns":5877913,"validation_survivor_ns":5491481,"validation_entered":6,"validation_nodes_checked":79794,"validation_edges_checked":79788,"validation_peak_active_four":4,"validation_native_reserved_max_bytes":167829681,"validation_workspace_reserved_max_bytes":1241513984,"validation_scratch_peak_max_bytes":119722,"validation_controller_peak_max_bytes":1156237,"retained_output_bytes":31854700,"final_main_bytes":192},
+    {"storage":"cdra","workers":1,"process_wall_seconds":0.221201809,"peak_rss_kib":50052,"user_seconds":0.201270000,"system_seconds":0.019797000,"sample_batch_ns":148466649,"validation_four_ns":22751078,"validation_single_ns":6289208,"validation_survivor_ns":6236408,"validation_entered":6,"validation_nodes_checked":79794,"validation_edges_checked":79788,"validation_peak_active_four":1,"validation_native_reserved_max_bytes":181692453,"validation_workspace_reserved_max_bytes":1241513984,"validation_scratch_peak_max_bytes":119722,"validation_controller_peak_max_bytes":369805,"retained_output_bytes":46160064,"final_main_bytes":192},
+    {"storage":"cdra","workers":4,"process_wall_seconds":0.098012816,"peak_rss_kib":52260,"user_seconds":0.214545000,"system_seconds":0.024874000,"sample_batch_ns":41111374,"validation_four_ns":6768948,"validation_single_ns":5989449,"validation_survivor_ns":6259595,"validation_entered":6,"validation_nodes_checked":79794,"validation_edges_checked":79788,"validation_peak_active_four":4,"validation_native_reserved_max_bytes":182478885,"validation_workspace_reserved_max_bytes":1241513984,"validation_scratch_peak_max_bytes":119722,"validation_controller_peak_max_bytes":1156237,"retained_output_bytes":46160064,"final_main_bytes":192}
+  ],
+  "verification": {
+    "full_Release": {"passed": 113, "seconds": 134.98, "log": "results/campaign51-release-attempt1.log"},
+    "focused_profiles": {"passed_each": 21, "strict_Debug_seconds": 17.48, "ASan_seconds": 29.68, "UBSan_seconds": 21.49, "TSan_seconds": 77.41, "logs": "results/campaign51-{debug,asan,ubsan,tsan}-attempt1.log"},
+    "restored": {"passed": 22, "seconds": 7.97, "log": "results/campaign51-restored-release.log", "exact_source_restoration": "PASS"}, "host_synthetic_checker": {"groups": 13, "status": "PASS", "not_native_or_science_oracles": true},
+    "private_build_costs": {"scope": "One changed private TU plus static archive, not clean rebuild/consumer fanout", "validation_batch": {"seconds": 4.535107918, "peak_rss_kib": 106396}, "workspace": {"seconds": 4.184794296, "peak_rss_kib": 92520}, "command": {"seconds": 2.753149628, "peak_rss_kib": 93068}, "metrics": "results/campaign51-private-{validation,workspace,command}-build.metrics.tsv"},
+    "preserved_prior_tests": "Original test-helper compile failures and dense TEST-oracle source-history mutation failure remain in native attempts1/2 logs. Test-only correction moved the independent dense oracle before the frozen history baseline; no relaxed production assertions or acquisition retry. Separate C/shared profiles/costs remain in their own RESULTS.md."
+  },
+  "limits": [
+    "FOUR single whole actual CLI observations; wall/maxRSS include load, sampling, refinement/dispatch/output, validation, drops and cleanup. Native batch_ns excludes runtime prepare; workspace total_ns includes it. These nested intervals are not additive. No statistics, host tiebreaker or timing/allocator/biology win gate.",
+    "Four-input observed job-body lifetimes are1 atP1/4 atP4; singleton calls use1 even if4 requested. This is not CPU overlap or within-validator parallelism. Existing per-graph exact semantics stay SERIAL; cancellation is pre-entry, not synchronous interruption.",
+    "Current ownership, conservative sums of owner peaks, scratch-tagged peaks, full LIMIT reservations, acquired CDRA virtual spans and whole-process maxRSS are different. The new validation response does not export all native backing/VA/peak fields; no invented full validation/process allocator footprint. Main includes frontend implementation; ckit parser arena is separate.",
+    "Zero graph exports: actual large proof is copied15-field work, counts/handles/owners/quotas and survivor consistency, NOT full-byte payload/genome preservation or an independent large biological oracle. Tiny native direct-serial/all15 comparisons, bounded dense oracle and frozen full graph/genome/history tests own stronger proofs, including nonreference-UA; this actual packet uses ordinary reference-UA.",
+    "Real source is a no-choice tree; four samples are independently owned copies, not topology diversity or DAG enrichment. validate_semantics does not establish sample-name uniqueness/merge compatibility. Zero tracked-copy counters are narrow instrumentation, not hardware/process-wide zero copying.",
+    "Original argv/stdin/stdout/stderr/wait4 records were retained before validation; no replay acquisition, historical manifest walk, automatic retry or extra PB/state/script artifacts. Acquisition docs/log worktree dirtiness is explicit, separately from completed independent reviews and final clean-drained coordinated closure."
+  ],
+  "reproduce": "python3 -B tools/benchmark_larch3_validate.py --workload build-campaign44/larch3 --runner build-campaign44/ogi_phylo_measure --output /home/ogi-agent/github/ogi-phylo-results/NEW-campaign51.tsv"
+}

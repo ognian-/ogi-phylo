@@ -1,0 +1,28 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 89
+    Start 89: test_larch3_validate_cli
+
+89: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+89: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+89: Test timeout computed to be: 180
+89: ...
+89: ----------------------------------------------------------------------
+89: Ran 3 tests in 0.048s
+89: 
+89: OK
+1/1 Test #89: test_larch3_validate_cli .........   Passed    0.12 sec
+
+The following tests passed:
+	test_larch3_validate_cli
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.12 sec

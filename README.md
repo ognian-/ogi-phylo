@@ -162,6 +162,15 @@ scoped clean-drained closure are complete. The umbrella remains ACTIVE at8/10. S
 [the current plan](PLAN.md)
 and [resident continuation](#setup-script-to-resident-stdin).
 
+Campaign51 implements explicit exact validation of1..4 resident graphs at source
+`68a7d7f`, parallel ACROSS graph jobs while each existing validator stays serial.
+All113 Release tests and twenty-one focused checks in each Debug/ASan/UBSan/TSan
+profile pass, as do restored22/22 checks and source/cost/restoration reviews.
+The first four-child resident-validation packet, independent packet/
+summary/final-documentation reviews and scoped closure pass. Run9 is complete;
+the umbrella remains ACTIVE for its final campaign. See [the current plan](PLAN.md) and
+[semantic validation](#explicit-semantic-validation).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -193,6 +202,7 @@ sample_batch(PREFIX, DAG, SEED, START, COUNT);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
+validate(NAME0[, NAME1[, NAME2[, NAME3]]]);
 begin(RUN, TREE, ROOT0, ROOT1, ROOT2, ROOT3, WAVES, TRIALS, SEED);
 advance(RUN);
 inspect(RUN);
@@ -290,7 +300,7 @@ submission/command/parse-memory limits still apply. There is no extra global
 command-token cap, copied command-token array, AST owner or arithmetic API.
 
 The same two pure live refiners still produce sixteen-word, pointer-free facts
-for the same eighteen verbs. Syntax splits at most the existing nine top-level
+for the nineteen scientific verbs. Syntax splits at most the existing nine top-level
 arguments and checks expression structure WITHOUT conversion or folding. Each
 existing numeric syntax word packs a checked-u32 begin/end raw-token range;
 semantic refinement reads that source-dependent fact, evaluates it and replaces
@@ -549,8 +559,90 @@ unchanged, each workflow loads once and cleanup passes. This is actual file→st
 workflow evidence, not a new scientific kernel, independent biological oracle
 or performance/production-readiness claim. See [Campaign50 results](RESULTS.md#fiftieth-campaign-setup-file-to-resident-stdin-continuation).
 Independent packet/summary/final-documentation reviews pass; Campaign50 and
-scoped clean-drained closure are complete at8/10. Recommended next, NOT started: explicit bounded resident semantic
-validation; exact API/scratch/parallelism scope follows C50 closure.
+scoped clean-drained closure are complete at8/10. Campaign51 implements the
+recommended next explicit bounded resident semantic validation below.
+
+### Explicit semantic validation
+
+`validate(NAME0[, NAME1[, NAME2[, NAME3]]]);` checks1..4 existing graphs without
+reloading, sampling or creating a result. All four graph kinds and repeated
+inputs are allowed; names remain workspace identifiers, not numeric/path
+constant substitutions. For example:
+
+```text
+validate(main);
+sample_batch(trees, main, 1979, 12, 4);
+validate(main, trees_0, trees_1, trees_2);
+```
+
+The existing exact `validate_semantics` checks payload, adjacency/topological
+integrity, all-edge genome consistency and DAG clade leaf-set relationships.
+Trees take its no-descendant-set fast path; DAGs use persistent sparse sets,
+never an automatic dense fallback. Each job uses its source's ACTUAL frozen UA
+genome boundary, including a nonreference assigned UA. This does not establish
+merge/sample-name policy, SPR eligibility or biological optimality.
+`--workers 1|4` runs independent immutable graphs across planned libogi jobs;
+effective workers are bounded by input count. A SINGLE graph's validator stays
+SERIAL. Repeats are new jobs, not cached observations. Worker/body-lifetime
+counts do not guarantee simultaneous CPU execution, overlap or a speedup.
+
+Validation reuses `--controller-bytes` for one transient runtime and
+`--score-bytes` for EACH job's distinct private scratch budget, including repeats.
+Workspace admission adds those LIMITS to ALL existing workspace reservations,
+including held results and retained-run/future-output quotas. Native admission
+instead counts unique source/controller CURRENT charges once, every private
+LIMIT and exact aligned runtime control charges. Both use checked arithmetic
+and the aggregate cap; their reported reservation values need not match and
+are not RSS/address space. The resident wrapper checks workspace node/edge
+bounds before work; the unchanged native validator does not newly enforce
+`load_options.max_nodes/max_edges`. No source/main/private-result/run budget is
+borrowed for scratch.
+
+The const `workspace::validate_graphs` API returns a copied
+`resident_validation_report`; native `validation_batch` accepts explicit caller
+budgets/options. Both join/drain before returning, with scratch/controller
+current charges zero. Source payload, handles, budget histories,
+loads/inspections, active runs/views and object quotas stay unchanged.
+Cancellation prevents pending job entry, never interrupts a started synchronous
+validator or overwrites its outcome. Reports preserve completed siblings and
+actual partial metrics; outer errors select the first failed request slot,
+otherwise the first cancelled slot. There is no rollback/cache/result owner.
+
+Success prints one nameless `validated` summary, then one `validation_job NAME`
+row per input: copied handle/status/problem/time, six private-budget observations
+and ALL15 native validation fields, AS RETURNED. These cover tree/node/edge
+checks, sparse leaf-set/multiway work and genome branch/leaf/shared-subtree
+skips, not reconstructed work. Total private peak differs from scratch-tagged
+peak. `reserved_bytes` is the conservative workspace LIMIT plan;
+`native_aggregate_reserved_bytes` and `control_bytes` expose native admission
+and runtime charges.
+
+All names resolve before any job starts. Failed batches emit no success rows,
+commit no validation command and stop the suffix; native APIs still retain
+joined diagnostic reports. Full success commits ONE observation before output;
+the first row-write/flush failure preserves that prefix and stops later effects.
+Consumed success/failure replay never reruns or reprints after source drop/name
+reuse; an explicit fresh submission performs a new check. The same two pure
+rules/two16-word facts now carry nineteen scientific verbs: validation uses name
+spans1..8/count15 and forwards constant environment14. `--check` checks its
+syntax/identifier bounds only, not graph existence/semantics, and starts no jobs.
+
+At source `68a7d7f`, all113 Release tests pass134.98s; twenty-one focused checks
+pass in each Debug/ASan/UBSan/TSan profile (17.48/29.68/21.49/77.41s), and restored
+checks pass22/22 in7.97s. Source/build-cost/exact-restoration reviews pass;
+see [results and cost evidence](RESULTS.md#fifty-first-campaign-explicit-parallel-resident-validation).
+The first four-child real10k packet passes all fifteen native-metric comparisons,
+distinct CURRENT-versus-LIMIT admission checks and the5→5→4→0 graph lifecycle,
+including validation after source drop. It exports no graphs: this establishes
+reported work/ownership consistency, NOT full-byte large-source immutability,
+independent biology or a speedup. Tiny tests own the stronger payload/science
+proofs. Independent packet/summary/final-documentation reviews and scoped closure
+pass; the shared ledger owns completed9. No production-readiness guarantee is claimed.
+
+Recommended next, NOT started: bounded first-class clade extraction with an
+explicit fragment kind and actual-UA boundary. Export/merge limitations must be
+reviewed rather than treating a nonreference-UA fragment as an ordinary complete
+graph; concrete scope follows C51 closure.
 
 ### Copied workspace inventory
 
@@ -839,7 +931,7 @@ construction; this adds no policy-changing command or setter.
 This is independent of `working_fitch_leaf_access`: retained direct-score
 queries keep their stream-leaf policy, while the compact-snapshot control's
 leaf-access guard stays point. Neither guard chooses the assigned-tree genome
-projection policy. Existing eighteen verbs, two effect-free refinement rules,
+projection policy. Existing command shapes, two effect-free refinement rules,
 facts, response fields, publication boundaries and replay behavior are unchanged.
 The existing native metrics embedded in resident reports carry the new counters;
 the command response is not expanded into a metric ledger.
@@ -926,7 +1018,7 @@ caps and cleanup. Zero-site queries allocate no projection cursors and still
 perform semantic/canonical/extra-site checks. The new scalar observation grows
 public metric/job metadata; neither zero whole-library overhead nor a timing
 improvement is promised. Point and two-pass defaults, retained direct scores,
-all three forwarding seams, eighteen verbs, two refinement rules and command
+all three forwarding seams, existing command shapes, two refinement rules and command
 response schemas remain unchanged.
 
 C45 CLI coverage includes eight real `stream-events` configurations: two emissions,

@@ -1,0 +1,69 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 39
+    Start 39: test_larch3_validate
+
+39: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_validate
+39: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+39: Test timeout computed to be: 180
+39: resident validation exact-work/dense/read-only/retained/typed/failure tests passed
+1/4 Test #39: test_larch3_validate .............   Passed    0.24 sec
+test 71
+    Start 71: test_validation_batch
+
+71: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_validation_batch
+71: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+71: Test timeout computed to be: 180
+71: validation batches: exact metrics, independent admission, joined failures and read-only budgets passed
+2/4 Test #71: test_validation_batch ............   Passed    0.01 sec
+test 89
+    Start 89: test_larch3_validate_cli
+
+89: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate_cli.py" "--larch3" "/home/ogi-agent/github/ogi-phylo/build-campaign44/larch3"
+89: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+89: Test timeout computed to be: 180
+89: ...
+89: ----------------------------------------------------------------------
+89: Ran 3 tests in 0.048s
+89: 
+89: OK
+3/4 Test #89: test_larch3_validate_cli .........   Passed    0.12 sec
+test 90
+    Start 90: test_larch3_validate_campaign
+
+90: Test command: /usr/bin/python3.14 "/home/ogi-agent/github/ogi-phylo/tests/test_larch3_validate_campaign.py"
+90: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+90: Test timeout computed to be: 180
+90: ...verified chain-P1
+90: verified chain-P4
+90: verified cdra-P1
+90: verified cdra-P4
+90: Campaign51 failed: epoch exists; preserve originals and choose fresh paths
+90: .Campaign51 failed: original validation CLI child failed: preserved original synthetic failure
+90: Campaign51 failed: epoch exists; preserve originals and choose fresh paths
+90: Campaign51 failed: native integer absent/different: tree_fast_path=0, expected 1
+90: Campaign51 failed: epoch exists; preserve originals and choose fresh paths
+90: .........
+90: ----------------------------------------------------------------------
+90: Ran 13 tests in 0.119s
+90: 
+90: OK
+90: complete: /tmp/tmpf3skb5q4/epoch.tsv
+4/4 Test #90: test_larch3_validate_campaign ....   Passed    0.24 sec
+
+The following tests passed:
+	test_larch3_validate
+	test_validation_batch
+	test_larch3_validate_cli
+	test_larch3_validate_campaign
+
+100% tests passed, 0 tests failed out of 4
+
+Total Test time (real) =   0.68 sec

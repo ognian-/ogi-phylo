@@ -5,8 +5,112 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Latest implementation: [setup-file to resident-stdin continuation](#fiftieth-campaign-setup-file-to-resident-stdin-continuation).
-Latest completed: [setup-file to resident-stdin continuation](#fiftieth-campaign-setup-file-to-resident-stdin-continuation).
+Latest implementation: [explicit parallel resident validation](#fifty-first-campaign-explicit-parallel-resident-validation).
+Latest completed: [explicit parallel resident validation](#fifty-first-campaign-explicit-parallel-resident-validation).
+
+## Fifty-first campaign: explicit parallel resident validation
+
+Implementation `68a7d7f`. Independent source and updated native/CLI test reviews
+pass. Corrected smoke, actual CLI, all application profiles, restored checks and
+the first finite acquisition pass; costs are recorded below. Independent final
+packet/summary/documentation reviews and scoped closure pass. Run9 is complete;
+the shared ledger owns its clean-drained count checkpoint. The umbrella stays ACTIVE.
+
+`validate(NAME0[,NAME1[,NAME2[,NAME3]]])` adds one explicit read-only scientific
+observation over one to four finalized resident graphs. All four kinds and
+repeated inputs are allowed; each uses its actual frozen root genome, including
+nonreference UA. The native batch parallelizes INDEPENDENT graphs through
+libogi planned roots/pool; the existing exact per-graph validator stays SERIAL.
+Reports copy status/problem, all fifteen native work metrics and private-budget
+observations, with no result graph, cache or borrowed report views. Sources,
+budget histories, loads/inspections, retained runs/views and quotas remain intact.
+Distinct empty scratch budgets and a separate controller are explicit; workspace
+admission reserves the existing complete workspace LIMITs plus controller and
+one `score_bytes` LIMIT per job. Cancellation gates only synchronous entry, not
+mid-validator work. All started jobs join; failed batches retain honest sibling
+reports but commit zero command rows. Full success commits one observation
+before output; consumed/output-error replay cannot revalidate replacement names.
+CLI `--check` still checks syntax/names, not runtime graph semantics.
+
+Independent tiny controls compare serial metrics and dense descendant-leaf sets,
+including a structurally finalized but semantically contradictory loaded DAG,
+actual UA, all kinds/phases, partial scratch failures and strict immutable-owner/
+view histories. A report-alias correction preceded native execution. Build
+[attempt1](results/campaign51-native-build-attempt1.log) then failed on TWO
+TEST-ONLY helpers: range-for over an indexed table and a type-shadowing field.
+Native [attempt2](results/campaign51-native-attempt2.log) passed the native batch
+kernel but failed strict workspace history checks because the legacy dense TEST
+oracle materialized genomes and recorded copies in the subject's source budget.
+TEST-ONLY attempt3 moved that oracle BEFORE the frozen baseline. No assertions
+were relaxed and no production change was made for those history failures.
+The corrected [four-check smoke](results/campaign51-native-attempt3.log) passes
+4/4 in 0.68s; the [actual CLI check](results/campaign51-cli-attempt1.log) passes
+three groups in 0.12s. Original failure logs are retained.
+
+| Application verification | Result | Report |
+| --- | --- | --- |
+| Full strict Release | 113/113, 134.98s | [Tests](results/campaign51-release-attempt1.log) |
+| Focused strict Debug | 21/21, 17.48s | [Tests](results/campaign51-debug-attempt1.log) |
+| Focused Debug ASan | 21/21, 29.68s | [Tests](results/campaign51-asan-attempt1.log) |
+| Focused Debug UBSan, fail-fast | 21/21, 21.49s | [Tests](results/campaign51-ubsan-attempt1.log) |
+| Focused Debug TSan | 21/21, 77.41s | [Tests](results/campaign51-tsan-attempt1.log) |
+
+| Isolated private rebuild | Wall time | Max-child RSS KiB |
+| --- | ---: | ---: |
+| [New validation TU](results/campaign51-private-validation-build.metrics.tsv) | 4.535107918s | 106,396 |
+| [Workspace TU](results/campaign51-private-workspace-build.metrics.tsv) | 4.184794296s | 92,520 |
+| [Command TU](results/campaign51-private-command-build.metrics.tsv) | 2.753149628s | 93,068 |
+
+Each is ONE TU plus its archive ONLY, one admitted job, drained/warm and
+configuration-excluded; no executable link, clean/cold build or aggregate RSS.
+Probes were removed and [exact source hashes](results/campaign51-restored-source-hashes.log)
+restored before the [restored 22 checks](results/campaign51-restored-release.log),
+which pass in 7.97s.
+
+### Actual resident validation evaluation
+
+The [first acquisition](results/campaign51-acquisition-attempt1.log) passes four
+actual real10k CLI children, chain/CDRA × P1/P4: load, sample four, validate four
+selected sources, validate the remaining sample before/after dropping its source,
+then cleanup. Three batches/six jobs per child observe 5 → 5 → 4 → 0 graphs,
+one load and zero inspections. All original packets remain outside Git in
+`../ogi-phylo-results/campaign51-resident-validation-attempt1*`; there are NO PB,
+state or script exports. Large proof is reported-work/ownership consistency,
+NOT full-byte large-source immutability or independent large scientific proof;
+tiny native tests own those stronger payload, DAG and nonreference-UA controls.
+
+| Backing / workers | Four-job validation batch | Whole CLI process | Max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Chain / 1 | 0.022330285s | 0.216141179s | 48,152 |
+| Chain / 4 | 0.007335290s | 0.097188339s | 50,720 |
+| CDRA / 1 | 0.022751078s | 0.221201809s | 50,052 |
+| CDRA / 4 | 0.006768948s | 0.098012816s | 52,260 |
+
+Every job uses the TREE fast path, checking 13,299 nodes/13,298 edges, with
+225,650 genome branches, 34,121 leaves, 71,843 shared subtrees and 464,191 shared
+entries; all eight set-work fields are zero. Source and sample classes are
+checked separately and happen to agree in ALL fifteen metrics here. Survivor
+before/after-drop and cross-configuration metrics also agree. Twenty-four jobs
+total 319,176 checked nodes/319,152 edges. This does not exercise large DAG leaf
+sets or large nonreference UA. Observed job-body lifetime overlap is 1/4 for
+P1/P4, not CPU or internal-validator parallelism. Whole CLI includes sampling,
+three validation batches, reporting/drop/cleanup; phase intervals are nested,
+not additive or a statistical/scaling/biology/allocator result.
+
+Observed maximum workspace reservation is 1,241,513,984B, versus native
+current-based admission maxima 167,043,249–182,478,885B. Per-job scratch peaks
+at 119,722B; these quantities are not each other or RSS. Single-job native
+reservation stays 41,875,360B chain/45,451,701B CDRA before/after source drop.
+Old explicit limits remain; no overlap minimum, timing gate, history or 20B
+replay was added. Independent final packet/summary/document review and scoped
+closure pass; see [the concise summary](results/campaign51-summary.json).
+
+Recommended next, not started: bounded `extract(DEST,TREE,NODE)` using existing
+exact anchored extraction into an independently owned, explicitly tagged
+fragment. Review the operation support matrix and nonreference-UA native-save
+guard before implementation. Source-wide atlas preparation must remain visible
+in total cost even for a tiny fragment; no fragment-only total-cost claim or
+new general framework. Concrete plans follow C51 closure.
 
 ## Fiftieth campaign: setup-file to resident-stdin continuation
 

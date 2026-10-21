@@ -15,15 +15,21 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B replay or eleventh
 campaign is authorized by this run.
 
-## Current campaign: Campaign51 planned — explicit parallel resident validation
+## Current campaign: Campaign51 complete — explicit parallel resident validation
 
-Run9/10; completed8. Planning baselines app `8764cc6`, shared `97690f1`,
+Run9/10 complete at `68a7d7f`; the shared ledger owns counting. Independent source/test/host
+reviews, corrected4-check smoke, actual CLI, full113 Release134.98s and
+focused21 Debug17.48s pass. All three instrumented21-test profiles, private
+costs/exact restoration/restored22 checks and first four-child evaluation pass
+independent audits. Final summary/docs reviews and scoped closure pass. Preserve
+the test-only compile/history-oracle failed epochs in results; no weakened
+source-history assertions. Planning baselines app `8764cc6`, shared `97690f1`,
 C `7f1932f`, libogi `f0d0d5d`. C50 makes resident setup useful; users now need
 an explicit exact semantic check without reload/sampling merely to validate.
 Use the existing SERIAL validate_semantics unchanged; parallelize independent
 graphs, not one graph's validator. Review/commit these plans before edits.
 
-- [ ] Thin compiled native validation_batch header/source, count1..4 immutable
+- [x] Thin compiled native validation_batch header/source, count1..4 immutable
       graph jobs/workers1..4 (effective min), caller load_options/boundary,
       copied status/problem/native15metrics/time/private-budget observations.
       Existing libogi planned task_scope/thread_pool roots, no generic runtime
@@ -31,14 +37,14 @@ graphs, not one graph's validator. Review/commit these plans before edits.
       distinct from ALL source/private budgets. Reject all invalid source/
       alias/state/plan inputs BEFORE allocation. Repeated graphs may validate
       concurrently. No source-budget allocation/history/cache/graph writes.
-- [ ] Checked native admission counts each unique source/controller CURRENT
+- [x] Checked native admission counts each unique source/controller CURRENT
       once, every private LIMIT, exact aligned control-root charges. Workspace
       admission separately reserves complete list_objects.reserved_bytes plus
       controller_bytes plus count*score_bytes; include active-run/future-output
       reservations, checked overflow and exactMAX, no dedup repeated-job scratch.
       Reuse existing controller knob for runtime, score knob for EACH validation
       scratch. Stack descriptors/reports avoid main allocations; document knobs.
-- [ ] Cooperative cancellation only BEFORE synchronous validator entry; prestop
+- [x] Cooperative cancellation only BEFORE synchronous validator entry; prestop
       all-cancelled/0entered/noalloc. Preserve started success/failure, cancel
       remaining pending work, join/drain/unregister safely before any roots or
       scratch die. Return useful completed sibling reports on failure; stable
@@ -46,14 +52,14 @@ graphs, not one graph's validator. Review/commit these plans before edits.
       rollback/interrupt/guaranteed overlap. Observed active job-body lifetimes
       are not CPU concurrency. Report exact native counters AS RETURNED, also
       on partial failures; total budget peak differs from scratch-tagged peak.
-- [ ] Const workspace::validate_graphs(handles,count,report,error), report reset
+- [x] Const workspace::validate_graphs(handles,count,report,error), report reset
       on entry. Resolve ALL workspace-local finalized handles/caps before work;
       duplicates/all4 kinds allowed. Each job uses its ACTUAL frozen root genome
       as load_options boundary (assigned nonreference-UA outputs stay valid).
       Preserve all source payload/owners/handles/budget histories, loads,
       inspections, active runs/views and object quotas. No validation cache,
       result objects, new persistent allocations or source views in reports.
-- [ ] Typed validate(NAME0[,NAME1[,NAME2[,NAME3]]]) is scientific kind19;
+- [x] Typed validate(NAME0[,NAME1[,NAME2[,NAME3]]]) is scientific kind19;
       private constant kind moves20, candidate mask524287. SAME two rules/two
       16-word facts: four name spans1..8/count15/environment14. Distinct1..4
       arity branch, no destination or numbers; constants and workspace names
@@ -62,7 +68,7 @@ graphs, not one graph's validator. Review/commit these plans before edits.
       rows/commands and suppresses suffix; full success commits ONE observation
       before summary/job writes. Output failure/sticky replay/freshbegin remain
       exact, including source drop/name ABA after consumption.
-- [ ] Independent native batch/workspace/typed tests on chain/CDRA/P1P4:
+- [x] Independent native batch/workspace/typed tests on chain/CDRA/P1P4:
       direct serial all15-metric comparisons plus bounded tiny dense oracle;
       loaded finalized contradictory-clade DAG and actual-root/nonreference-UA
       controls, all4 kinds/repeats/stale/foreign/count/caps/alias/resource/
@@ -70,7 +76,7 @@ graphs, not one graph's validator. Review/commit these plans before edits.
       source/main/private/run histories/views before/after. No racey status
       polling, test-only barriers/fault framework or required overlap4. Actual
       tiny CLI new-verb success/failure/check-only smoke; retain old tests.
-- [ ] Finite canonical real10k FOUR actual CLI children chain/CDRA×P1P4:
+- [x] Finite canonical real10k FOUR actual CLI children chain/CDRA×P1P4:
       load; sample_batch4 IDs12..15; objects; validate(source,out_0,out_1,out_2);
       validate(out_3); objects; drop(source); validate(out_3); objects; drop all
       four outputs; objects; quit. 15effects/3validation batches/6jobs per child,
@@ -82,12 +88,18 @@ graphs, not one graph's validator. Review/commit these plans before edits.
       max4-job validation transient1184MiB and1-job1088MiB reservations;300s/
       256GiB cap. Fresh external4row aggregate/raw/manifest, NO PB/state/script/
       extra native binaries/history/20B exports or C50 protocol changes.
-- [ ] Root max4 global jobs/full app Release/relevant focused Debug/ASan/
+- [x] Root max4 global jobs/full app Release/relevant focused Debug/ASan/
       UBSan/TSan and profile-local actualCLI, meaningful private new-validator/
       workspace/command TU costs and exact restoration (no unchanged clean/
       CLI cost replay). Independent source/test/actual packet/summary/docs
       reviews, updated usage/limitations/next recommendation, scoped clean-
       drained closure/count9 ONCE then final10; no performance/biology/host gate.
+
+Recommend bounded extract(DEST,TREE,NODE) using existing exact anchored
+extraction into an independently owned explicit fragment. Review actual-UA,
+eligible ordinary-source atlas, support matrix/export safeguards and visible
+source-wide preparation cost before implementation; no implicit reinsertion.
+Pair scalar C +=/-=; concrete final-campaign plans follow this closure.
 
 ## Previous campaign: Campaign50 complete — setup script to resident workspace
 

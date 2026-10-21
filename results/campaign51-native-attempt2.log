@@ -1,0 +1,164 @@
+UpdateCTestConfiguration  from :/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Parse Config file:/home/ogi-agent/github/ogi-phylo/build-campaign44/DartConfiguration.tcl
+Test project /home/ogi-agent/github/ogi-phylo/build-campaign44
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 39
+    Start 39: test_larch3_validate
+
+39: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_larch3_validate
+39: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+39: Test timeout computed to be: 180
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 136
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 146
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 151
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 136
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 146
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 151
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 136
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 146
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 151
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 136
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 126
+39: resident validation assertion failed at 129
+39: resident validation assertion failed at 146
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 149
+39: resident validation assertion failed at 151
+1/2 Test #39: test_larch3_validate .............***Failed    0.24 sec
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 136
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 146
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 151
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 136
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 146
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 151
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 136
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 146
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 151
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 136
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 126
+resident validation assertion failed at 129
+resident validation assertion failed at 146
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 149
+resident validation assertion failed at 151
+
+test 71
+    Start 71: test_validation_batch
+
+71: Test command: /home/ogi-agent/github/ogi-phylo/build-campaign44/test_validation_batch
+71: Working Directory: /home/ogi-agent/github/ogi-phylo/build-campaign44
+71: Test timeout computed to be: 180
+71: validation batches: exact metrics, independent admission, joined failures and read-only budgets passed
+2/2 Test #71: test_validation_batch ............   Passed    0.01 sec
+
+The following tests passed:
+	test_validation_batch
+
+50% tests passed, 1 tests failed out of 2
+
+Total Test time (real) =   0.25 sec
+
+The following tests FAILED:
+	 39 - test_larch3_validate (Failed)
+Errors while running CTest

@@ -1,0 +1,3 @@
+[0/2] Re-checking globbed directories...
+[1/3] Building CXX object CMakeFiles/ogi_phylo.dir/src/validation_batch.cpp.o
+[2/3] Linking CXX static library libogi_phylo.a
