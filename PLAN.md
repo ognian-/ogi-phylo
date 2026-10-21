@@ -1,5 +1,50 @@
 # ogi-phylo / larch3 development plan
 
+## Current direction — full non-ML larch2 feature parity
+
+Larch3 targets **full larch2 feature parity except all ML and NN features**,
+which will NOT be ported. This exclusion includes ML/NN model-based scoring,
+sampling objectives, edge penalties, models, training and inference, including
+larch2's `ml`/`thrifty` negative-log-likelihood modes and their aliases. Use
+larch2 as the behavioral reference, not as a mandate to reproduce its implementation,
+dependencies or exact CLI. Existing bounded kernels and similarly named commands
+are building blocks, not evidence of full scientific/workflow parity.
+
+Advance the remaining work in this priority order:
+
+1. **Merging:** complete whole-DAG/fragment composition and optimizer merge-back
+   behavior, including deterministic parallel preparation/reconciliation where
+   useful; existing serial merge owners and bounded bridges are not the final
+   performance target.
+2. **Optimizer:** close non-ML search-policy gaps, including systematic
+   radius-based enumeration, best/all-moves policies, novelty/global penalties,
+   subtree switching and patience/drift orchestration. Preserve exact scoring,
+   deterministic policies and bounded retained-owner execution.
+3. **Sampling:** add non-ML objective selection (including minimum-parsimony,
+   RF and stored-edge-weight modes), globally uniform tree-count-weighted
+   sampling and diverse optimal extraction, with explicit
+   probability/counting, overflow and resource contracts.
+4. **Analysis:** represented/optimal-tree counts, score/RF distributions,
+   objective-based trimming and the other non-ML larch2 analysis workflows.
+5. **FASTA/Newick/VCF:** complete construction/import and variant-application
+   workflows beyond the existing native/UShER protobuf loaders; reference FASTA
+   support alone does not constitute these workflows.
+
+Dependencies can require bounded supporting work, but must not silently invert
+this order or reduce full parity to the examples above. Track behavior and
+remaining gaps against larch2 as each workstream advances. Continue targeting
+performance throughout: libogi-backed ownership/storage, explicit allocation
+and lifetime planning, useful parallelism, reduced copying, honest equivalent-
+work runtime/memory measurements and scaling toward 20B and beyond. No mandatory
+timing win, biological improvement or production qualification is introduced.
+
+**Novel optimization algorithms remain deferred until non-ML parity is reached,
+not cancelled.** Then proceed with the separately developed algorithms through
+concrete adapters. The prior five-campaign goal is complete; this roadmap is
+future direction, not a new goal, selected campaign or implementation claim.
+It supersedes earlier future-priority recommendations below while preserving
+their historical results and architectural contracts.
+
 ## Autonomous continuation
 
 Exactly FIVE NEW coordinated campaigns, larch53–57 / shared-C21–25, are now
@@ -208,11 +253,13 @@ pass; these are distinct scopes, not clean/cold project builds or aggregate RSS.
       coordinated clean-drained closure count ordinal5 ONCE, completing5/5 and
       this goal. No sixth campaign is selected or authorized by this plan.
 
-Recommendation ONLY after this five-campaign goal closes: expose the existing
+Prior recommendation after this five-campaign goal: expose the existing
 retained-kernel path for1..3 explicit clades and caller-selected checkpoint
-cadence, reusing working owners/RNG. Cadence is part of the scientific recipe,
-not a transparent timing knob; native failure is terminal, not rollback.
-Defer named optimized seeds. This is NOT a sixth plan or authorization.
+cadence, reusing working owners/RNG. It remains a possible optimizer work item,
+but the current merging-first parity roadmap above governs the next selection.
+Cadence is part of the scientific recipe, not a transparent timing knob; native
+failure is terminal, not rollback. Defer named optimized seeds. This is NOT a
+sixth plan or authorization.
 
 ## Completed Campaign56 — checked clade-to-whole-DAG publication
 
@@ -2832,8 +2879,9 @@ complete: resident larch3, the shared ckit kernel, executable C/MIR consumer and
 explicit scientific checkpoints. Independent code/evidence/documentation reviews
 pass; scoped commits and retained results close the campaign. The shared living campaign is in
 [ckit/PLAN.md](../ckit/PLAN.md), with the independent C frontend consumer in
-[ckit-c/PLAN.md](../ckit-c/PLAN.md). This section governs the current direction;
-the completed-campaign record and measurements below remain historical evidence.
+[ckit-c/PLAN.md](../ckit-c/PLAN.md). This section records the established
+architecture; the current non-ML parity roadmap above governs future priority
+and algorithm sequencing. Completed-campaign measurements remain historical.
 
 Evolve this application into **larch3**: a libogi-based phylogenetic workbench
 for 20B and larger datasets, retaining its current scientific/SPR frontier while
@@ -2915,8 +2963,9 @@ exact committed prefix; do not promise generic rollback for arbitrary commands.
 Later add responsive jobs/status/wait and cooperative cancellation at safe
 boundaries using existing libogi executor/scope facilities, not a second task
 runtime or forced kernel preemption. Keep one mutating coordinator for serial
-publication. Then integrate the externally defined optimization algorithms through
-concrete workload-driven adapters, without inventing their interfaces or behavior
+publication. After full non-ML larch2 parity, integrate the externally defined
+optimization algorithms through concrete workload-driven adapters, without
+inventing their interfaces or behavior
 before they are available. Dagbin, bounded caching and larger-than-RAM work remain
 important longer-term directions, not prerequisites for the first resident slice.
 
@@ -4922,8 +4971,9 @@ Relevant starting files include:
 
 ## Next-campaign direction: graph workloads and planned parallel execution
 
-Direction agreed after campaign12, 2026-10-18. This section governs future
-campaign selection; completed campaign exclusions below remain historical.
+Direction agreed after campaign12, 2026-10-18. This section records that earlier
+workload/parallelism direction; the current non-ML parity roadmap above now
+governs priority. Completed campaign exclusions below remain historical.
 Campaign13 now delivers the first sampling/independent-validation batch slice
 below; subsequent features and intra-graph parallel paths remain planned.
 This direction does not itself start another implementation goal. Private

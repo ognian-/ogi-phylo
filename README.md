@@ -15,6 +15,28 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
+## Development target
+
+Larch3 targets **full larch2 feature parity except all ML and NN features**.
+ML/NN model-based scoring, sampling modes, edge penalties, models, training and
+inference, including larch2's `ml`/`thrifty` negative-log-likelihood modes and
+aliases, will NOT be ported. Parity means scientific behavior and
+usable workflows, not copying larch2's implementation, dependencies or exact CLI;
+today's bounded SPR/Fitch/merge kernels do not yet establish that parity.
+
+The ordered priorities are **merging → optimizer → sampling → analysis →
+FASTA/Newick/VCF**. Remaining scope includes systematic non-ML optimizer
+policies, objective-based and globally uniform/diverse sampling, represented/
+optimal-tree counts and score/RF distributions/trimming, and complete input/
+variant-application workflows. Performance remains a development target
+throughout, using libogi, explicit lifetimes/budgets, useful parallelism and
+equivalent-work runtime/memory measurements toward 20B and larger datasets.
+
+Novel optimization algorithms are deferred **until non-ML parity is reached**,
+not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
+The completed five-campaign goal remains closed; this direction starts no new
+goal or campaign and does not claim these missing features are implemented.
+
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
 and [checksum index](results/ARCHIVE.tsv); small summaries/test logs remain tracked.
@@ -1718,10 +1740,12 @@ or matched allocator/speedup claim follows; zero exports limit large proof to
 copied science/work/ownership consistency. Original-packet review passes;
 final summary/docs reviews and scoped clean-drained closure PASS, completing5/5.
 
-Recommendation only, not a sixth campaign: expose existing retained kernels
+Prior recommendation, not a sixth campaign: expose existing retained kernels
 for1..3 explicit clades and caller-selected checkpoint cadence, reusing owned
-working trees/RNG. Cadence is scientific recipe, not just performance; native
-failure is terminal with no rollback promise. Named optimized seeds stay deferred.
+working trees/RNG. This remains an optimizer candidate; the merging-first
+non-ML parity roadmap above now governs next-work selection. Cadence is
+scientific recipe, not just performance; native failure is terminal with no
+rollback promise. Named optimized seeds stay deferred.
 
 ### Explicit owned named-graph merge
 
@@ -1893,7 +1917,7 @@ CPU/RSS and CDRA's larger owned reservations remain explicit in
 [the results](RESULTS.md#thirteenth-campaign-deterministic-sampling-and-planned-parallel-batches).
 This is parallel independent-tree work, not intra-DAG parallel validation or
 concurrent mutation of a merge owner. The
-[current direction](PLAN.md#next-campaign-direction-graph-workloads-and-planned-parallel-execution)
+[earlier parallel-work direction](PLAN.md#next-campaign-direction-graph-workloads-and-planned-parallel-execution)
 now has a separate bounded fixed-topology Fitch/scoring mode, described below.
 Campaign14 evaluates four retained 9,984-leaf sample-ID jobs (three distinct
 selections): four-worker reassignment plus
