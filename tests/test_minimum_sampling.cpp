@@ -85,7 +85,7 @@ void batch(storage_backend pool,genome_mode mode,uint32_t workers,bool source_pl
   memory_budget source_memory{32*mt::mib},controller{16*mt::mib}; graph source{}; error err{}; REQUIRE(mt::emit(mt::trap(),source,options(source_memory,pool,mode),err,true));
   minimum_mutation_plan plan{}; minimum_mutation_report prepared{}; REQUIRE(plan.initialize(source,options(source_plan ? source_memory : controller,pool,mode),prepared,err));
   fitch_test::frozen frozen{source}; tree_sampler sampler{}; REQUIRE(sampler.initialize(plan,err)); mt::worlds all{}; REQUIRE(all.enumerate(source));
-  memory_budget memories[4]{{16*mt::mib},{16*mt::mib},{16*mt::mib},{16*mt::mib}}; graph outputs[4]{}; sampling_job jobs[4]{}; constexpr uint64_t ids[]{15,12,14,13};
+  memory_budget memories[4]{memory_budget{16*mt::mib},memory_budget{16*mt::mib},memory_budget{16*mt::mib},memory_budget{16*mt::mib}}; graph outputs[4]{}; sampling_job jobs[4]{}; constexpr uint64_t ids[]{15,12,14,13};
   for (unsigned i=0;i<4;++i) { jobs[i].id=ids[i]; jobs[i].output=&outputs[i]; jobs[i].options=options(memories[i],pool,mode); }
   sampling_batch_options b{.memory=&controller,.workers=workers,.aggregate_owned_bytes=uint64_t{1}<<30}; sampling_executor_plan geometry{};
   REQUIRE(sampling_executor::requirements(4,b,geometry,err)); const uint64_t expected=source_memory.current()+controller.current()+64*mt::mib+geometry.owned_bytes; b.aggregate_owned_bytes=expected;
