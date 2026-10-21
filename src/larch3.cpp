@@ -1,6 +1,7 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/radius_spr.hpp>
+#include <ogi_phylo/radius_spr_descent.hpp>
 #include <ckit/core.hpp>
 #include "larch3_grammar.hpp"
 
@@ -19,7 +20,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
@@ -36,6 +37,7 @@ static_assert(uint64_t(command_kind::merger_stage_fragment) == grammar_detail::m
 static_assert(uint64_t(command_kind::sample_min_many) == grammar_detail::sample_min_many_kind);
 static_assert(uint64_t(command_kind::spr_min_many) == grammar_detail::spr_min_many_kind);
 static_assert(uint64_t(command_kind::spr_min_best_many) == grammar_detail::spr_min_best_many_kind);
+static_assert(uint64_t(command_kind::spr_min_descent_many) == grammar_detail::spr_min_descent_many_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -73,6 +75,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::sample_min_many: return {"expected sample_min_many(PREFIX, SOURCE, SEED, START, COUNT)", 5, 2, 3, false};
     case command_kind::spr_min_many: return {"expected spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS)", 7, 2, 5, false};
     case command_kind::spr_min_best_many: return {"expected spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP)", 7, 2, 5, false};
+    case command_kind::spr_min_descent_many: return {"expected spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS)", 8, 2, 6, false};
     case command_kind::spr: return {"expected spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])", 5, 2, 3, false};
     case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
@@ -455,7 +458,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     // occupy that word and must never be overwritten by a common assignment.
     if (command_kind(described.kind) == command_kind::sample_min_many ||
         command_kind(described.kind) == command_kind::spr_min_many ||
-        command_kind(described.kind) == command_kind::spr_min_best_many)
+        command_kind(described.kind) == command_kind::spr_min_best_many ||
+        command_kind(described.kind) == command_kind::spr_min_descent_many)
       syntax.words[numeric_count_word] = described.edge_count;
     for (size_t i = 0; i < described.edge_count; ++i) {
       const auto edge = described.source_edges[i];
@@ -708,7 +712,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 14 || names < 1 || names > 5)
+  if (!opaque || !inputs || count != 2 || action > 15 || names < 1 || names > 5)
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -723,7 +727,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     memcpy(name, source.data + size_t(begin), size_t(end - begin));
     if (!valid_name(name)) return fail_names("invalid object identifier",
       {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
-    if ((action == 12 || action == 13 || action == 14) && !i && end - begin > 61)
+    if ((action == 12 || action == 13 || action == 14 || action == 15) && !i && end - begin > 61)
       return fail_names("PREFIX exceeds 61 bytes",
         {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
   }
@@ -743,14 +747,15 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       value.words[word + i] = edge;
     }
   }
-  if (action == 12 || action == 13 || action == 14) {
+  if (action == 12 || action == 13 || action == 14 || action == 15) {
     const bool spr = action == 13;
     const bool best = action == 14;
-    const size_t numbers = spr || best ? 5 : 3;
+    const bool descent = action == 15;
+    const size_t numbers = descent ? 6 : spr || best ? 5 : 3;
     const size_t start_index = spr ? 2 : 1, count_index = spr ? 3 : 2;
     if (value.words[numeric_count_word] != numbers)
       return fail_names("invalid minimum sampling numeric layout", context.subject().source);
-    ckit::span count_source{}, trials_source{}, radius_source{};
+    ckit::span count_source{}, trials_source{}, radius_source{}, epochs_source{};
     const char* literal_errors[]{"SEED must be one decimal uint64 literal",
       "START must be one decimal uint64 literal", "COUNT must be one decimal uint64 literal"};
     const char* spr_literal_errors[]{"SAMPLE_SEED must be one decimal uint64 literal",
@@ -759,6 +764,10 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     const char* best_literal_errors[]{"SAMPLE_SEED must be one decimal uint64 literal",
       "START must be one decimal uint64 literal", "COUNT must be one decimal uint64 literal",
       "RADIUS must be one decimal uint64 literal", "PAIR_CAP must be one decimal uint64 literal"};
+    const char* descent_literal_errors[]{"SAMPLE_SEED must be one decimal uint64 literal",
+      "START must be one decimal uint64 literal", "COUNT must be one decimal uint64 literal",
+      "RADIUS must be one decimal uint64 literal", "PAIR_CAP must be one decimal uint64 literal",
+      "MAX_EPOCHS must be one decimal uint64 literal"};
     for (size_t i = 0; i < numbers; ++i) {
       const auto packed = value.words[numeric_word + i];
       const auto begin = size_t(uint32_t(packed)), end = size_t(uint32_t(packed >> 32));
@@ -767,11 +776,12 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       const auto token = context.token_at(begin);
       uint64_t number{};
       if (token.kind != ckit::token_kind::integer || !unsigned_decimal(context.text(token), number))
-        return fail_names(best ? best_literal_errors[i] : spr ? spr_literal_errors[i] : literal_errors[i], token.source);
+        return fail_names(descent ? descent_literal_errors[i] : best ? best_literal_errors[i] : spr ? spr_literal_errors[i] : literal_errors[i], token.source);
       value.words[numeric_word + i] = number;
       if (i == count_index) count_source = token.source;
-      if ((spr || best) && i == 4) trials_source = token.source;
-      if (best && i == 3) radius_source = token.source;
+      if ((spr || best || descent) && i == 4) trials_source = token.source;
+      if ((best || descent) && i == 3) radius_source = token.source;
+      if (descent && i == 5) epochs_source = token.source;
     }
     const auto count = value.words[numeric_word + count_index];
     if (count < 1 || count > 4) return fail_names("COUNT must be 1..4", count_source);
@@ -779,8 +789,9 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       return fail_names("START + COUNT - 1 exceeds uint64 range", count_source);
     if (spr && (value.words[numeric_word + 4] < 1 || value.words[numeric_word + 4] > 8))
       return fail_names("TRIALS must be 1..8", trials_source);
-    if (best && !value.words[numeric_word + 3]) return fail_names("RADIUS must be positive", radius_source);
-    if (best && !value.words[numeric_word + 4]) return fail_names("PAIR_CAP must be positive", trials_source);
+    if ((best || descent) && !value.words[numeric_word + 3]) return fail_names("RADIUS must be positive", radius_source);
+    if ((best || descent) && !value.words[numeric_word + 4]) return fail_names("PAIR_CAP must be positive", trials_source);
+    if (descent && !value.words[numeric_word + 5]) return fail_names("MAX_EPOCHS must be positive", epochs_source);
     if (best) {
       const auto cap = value.words[numeric_word + 4];
       // Only cap-alone arithmetic belongs to syntax staging. Selected working
@@ -789,6 +800,21 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
           cap + 1 > uint64_t(__INT64_MAX__) / 4 ||
           cap + 1 > __SIZE_MAX__ / (2 * sizeof(uint64_t)))
         return fail_names("PAIR_CAP + 1 or candidate/slot span exceeds supported range", trials_source);
+    }
+    if (descent) {
+      const auto cap = value.words[numeric_word + 4], epochs = value.words[numeric_word + 5];
+      // Full history is retained across epochs; journals are ONE reused pair
+      // span plus one copied report per epoch. Real initial slots are resident facts.
+      if (cap == __UINT64_MAX__ || cap > __SIZE_MAX__ / sizeof(radius_spr_candidate) / count)
+        return fail_names("PAIR_CAP + 1 or candidate span exceeds supported range", trials_source);
+      if (epochs > __SIZE_MAX__ / sizeof(radius_spr_report) / count ||
+          epochs > (uint64_t(__INT64_MAX__) / 4) / (cap + 1) ||
+          epochs > (__SIZE_MAX__ / (2 * sizeof(uint64_t))) / (cap + 1))
+        return fail_names("MAX_EPOCHS journal/history span exceeds supported range", epochs_source);
+      const auto candidate_bytes = cap * count * sizeof(radius_spr_candidate);
+      const auto epoch_bytes = epochs * count * sizeof(radius_spr_report);
+      if (candidate_bytes > __SIZE_MAX__ - epoch_bytes)
+        return fail_names("combined candidate/epoch journal span exceeds supported range", epochs_source);
     }
   }
   return native_result::ready;
@@ -806,7 +832,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 15
+    inputs, 2, {}, prepare_resident_command, &native, 16
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -821,7 +847,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
-  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind) || kind == command_kind::sample_min_many || kind == command_kind::spr_min_many || kind == command_kind::spr_min_best_many) { resolve_resident_command(context, delta); return; }
+  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind) || kind == command_kind::sample_min_many || kind == command_kind::spr_min_many || kind == command_kind::spr_min_best_many || kind == command_kind::spr_min_descent_many) { resolve_resident_command(context, delta); return; }
   uint64_t environment{};
   if (!preceding_environment(context, delta, environment)) return;
   value.words[environment_word] = environment;
@@ -907,8 +933,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and described scientific commands kinds22..40 use bits21..39.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39);
+  // and described scientific commands kinds22..41 use bits21..40.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -1148,6 +1174,119 @@ bool best_response(FILE* output, const char* prefix, const object_handle* output
       {"prepare_ns",job.prepare_ns},{"search_ns",job.search_ns},{"publication_ns",job.publication_ns}
     };
     if (fprintf(output,"spr_min_best_job %s_%u id=%llu source=%u:%llu handle=%u:%llu",prefix,unsigned(i),
+        (unsigned long long)job.id,job.source.slot,(unsigned long long)job.source.generation,
+        outputs[i].slot,(unsigned long long)outputs[i].generation) < 0 ||
+        !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  return true;
+}
+bool descent_response(FILE* output, const char* prefix, const object_handle* outputs,
+    resident_minimum_descent_spr_report const& report) noexcept {
+  const auto& runtime = report.runtime; const auto& search = report.search;
+  const auto& publication = report.publication; const auto& control = report.controller;
+  const response_number summary[]{
+    {"start",report.start},{"count",report.count},{"radius",report.radius},{"pair_cap",report.pair_cap},
+    {"max_epochs",report.max_epochs},{"published",report.published},{"reserved_bytes",report.reserved_bytes},{"cancelled",report.cancelled},
+    {"runtime_workers_requested",runtime.workers_requested},{"runtime_workers_prepared",runtime.workers_used},
+    {"runtime_queue_bytes",runtime.queue_bytes},{"runtime_stack_bytes",runtime.stack_bytes},{"runtime_frame_bytes",runtime.frame_bytes},
+    {"runtime_scope_bytes",runtime.scope_bytes},{"runtime_control_bytes",runtime.control_bytes},
+    {"runtime_aggregate_reserved_bytes",runtime.aggregate_reserved_bytes},{"runtime_owned_live_bytes",runtime.owned_live_bytes},
+    {"runtime_owned_peak_upper_bound_bytes",runtime.owned_peak_upper_bound_bytes},{"runtime_allocations",runtime.allocation_count},
+    {"runtime_tracked_copy_bytes",runtime.tracked_copy_bytes},{"runtime_planned_bytes",runtime.planned_bytes},
+    {"runtime_reserved_bytes",runtime.reserved_bytes},{"runtime_metadata_bytes",runtime.metadata_bytes},
+    {"runtime_index_bytes",runtime.index_bytes},{"runtime_virtual_bytes",runtime.virtual_bytes},{"runtime_prepare_ns",runtime.prepare_ns},
+    {"search_started",search.started},{"search_workers_requested",search.workers_requested},{"search_workers_used",search.workers_used},
+    {"search_submitted",search.submitted},{"search_succeeded",search.succeeded},{"search_failed",search.failed},{"search_cancelled",search.cancelled},
+    {"search_reserved_bytes",search.aggregate_reserved_bytes},{"search_ns",search.total_ns},
+    {"publication_started",publication.started},{"publication_workers_requested",publication.workers_requested},{"publication_workers_used",publication.workers_used},
+    {"publication_submitted",publication.submitted},{"publication_succeeded",publication.succeeded},{"publication_failed",publication.failed},{"publication_cancelled",publication.cancelled},
+    {"publication_reserved_bytes",publication.aggregate_reserved_bytes},{"publication_ns",publication.total_ns},
+    {"prepare_ns",report.prepare_ns},{"total_ns",report.total_ns},{"controller_limit_bytes",control.limit_bytes},
+    {"controller_current_bytes",control.current_bytes},{"controller_peak_bytes",control.peak_bytes},
+    {"controller_scratch_peak_bytes",control.scratch_peak_bytes},{"controller_allocations",control.allocations},{"controller_tracked_copy_bytes",control.tracked_copy_bytes}
+  };
+  if (fprintf(output,"spr_min_descent_many %s",prefix) < 0 ||
+      !response_numbers(output,summary,sizeof(summary)/sizeof(*summary),false) ||
+      !spr_response_minimum(output,report,report.jobs[0].source) ||
+      !spr_response_views(output,"spr_min_descent_view",prefix,report,report.jobs,report.count)) return false;
+  for (size_t i = 0; i < report.count; ++i) {
+    const auto& job = report.jobs[i]; const auto& descent = job.search;
+    const auto& last = descent.last; const auto& move = last.move;
+    const auto& working = job.working; const auto& compact = job.compact;
+    const auto& assigned = job.reassignment; const auto& validation = job.validation;
+    const auto& work_budget = job.working_budget; const auto& budget = job.output_budget;
+    const response_number fields[]{
+      {"initialized",job.initialized},{"status",uint64_t(job.status)},{"search_status",uint64_t(job.search_status)},
+      {"publication_status",uint64_t(job.publication_status)},{"problem",uint64_t(job.problem)},{"problem_offset",job.problem_offset},
+      {"descent_attempted",descent.attempted},{"converged",descent.converged},{"epoch_limit_reached",descent.epoch_limit_reached},
+      {"cancelled",descent.cancelled},{"score_known",descent.score_known},
+      {"attempted_epochs",descent.attempted_epochs},{"completed_epochs",descent.completed_epochs},{"committed_epochs",descent.committed_epochs},
+      {"initial_score",descent.initial_score},{"initial_ua_score",descent.initial_ua_score},
+      {"final_score",descent.score},{"final_ua_score",descent.ua_score},
+      {"pairs",descent.pairs},{"invalid_pairs",descent.invalid_pairs},{"scored_pairs",descent.scored_pairs},
+      {"improving",descent.improving},{"ties",descent.ties},{"worse",descent.worse},{"query_count",descent.query_count},
+      {"initial_nodes",descent.initial_nodes},{"initial_edges",descent.initial_edges},
+      {"initial_node_slots",descent.initial_node_slots},{"initial_edge_slots",descent.initial_edge_slots},
+      {"live_nodes",descent.live_nodes},{"live_edges",descent.live_edges},{"node_slots",descent.node_slots},{"edge_slots",descent.edge_slots},
+      {"baseline_ns",descent.baseline_ns},{"scan_ns",descent.scan_ns},{"replay_ns",descent.replay_ns},
+      {"topology_validation_ns",descent.validation_ns},{"query_ns",descent.query_ns},{"descent_total_ns",descent.total_ns},
+      {"descent_allocations",descent.allocation_delta},{"descent_tracked_copy_bytes",descent.copy_delta},
+      {"last_attempted",last.attempted},{"last_baseline_scored",last.baseline_scored},
+      {"last_complete",last.complete},{"last_incomplete",last.incomplete},{"last_selected",last.selected},
+      {"last_committed",last.committed},{"last_cancelled",last.cancelled},
+      {"last_baseline_score",last.baseline_score},{"last_baseline_ua_score",last.baseline_ua_score},
+      {"last_score",last.score},{"last_ua_score",last.ua_score},{"last_best_score",last.best_score},
+      {"last_best_ua_score",last.best_ua_score},{"last_best_index",last.best_index},
+      {"last_src",last.src},{"last_dst",last.dst},{"last_lca",last.lca},
+      {"last_pairs",last.pairs},{"last_invalid_pairs",last.invalid_pairs},{"last_scored_pairs",last.scored_pairs},
+      {"last_improving",last.improving},{"last_ties",last.ties},{"last_worse",last.worse},{"last_query_count",last.query_count},
+      {"last_initial_nodes",last.initial_nodes},{"last_initial_edges",last.initial_edges},
+      {"last_initial_node_slots",last.initial_node_slots},{"last_initial_edge_slots",last.initial_edge_slots},
+      {"last_live_nodes",last.live_nodes},{"last_live_edges",last.live_edges},{"last_node_slots",last.node_slots},{"last_edge_slots",last.edge_slots},
+      {"last_baseline_ns",last.baseline_ns},{"last_scan_ns",last.scan_ns},{"last_replay_ns",last.replay_ns},
+      {"last_topology_validation_ns",last.validation_ns},{"last_query_ns",last.query_ns},{"last_total_ns",last.total_ns},
+      {"last_allocations",last.allocation_delta},{"last_tracked_copy_bytes",last.copy_delta},
+      {"last_winner_old_parent",move.old_parent},{"last_winner_old_destination_parent",move.old_destination_parent},
+      {"last_winner_new_parent",move.new_parent},{"last_winner_bridge_child",move.bridge_child},
+      {"last_winner_removed_count",move.removed_count},{"last_winner_new_count",move.new_count},{"last_winner_suppressed",move.suppressed},
+      {"last_winner_removed_edge0",move.removed_edges[0]},{"last_winner_removed_edge1",move.removed_edges[1]},
+      {"last_winner_removed_edge2",move.removed_edges[2]},{"last_winner_removed_edge3",move.removed_edges[3]},
+      {"last_winner_new_edge0",move.new_edges[0]},{"last_winner_new_edge1",move.new_edges[1]},
+      {"last_winner_new_edge2",move.new_edges[2]},{"last_winner_new_edge3",move.new_edges[3]},
+      {"working_attempted",working.attempted},{"working_applied",working.accepted},{"working_rejected",working.rejected},
+      {"working_budget_failures",working.budget_failures},{"working_local_checks",working.local_checks},{"working_ancestor_steps",working.ancestor_steps},
+      {"working_live_nodes",working.live_nodes},{"working_live_edges",working.live_edges},
+      {"working_node_slots",working.node_slots},{"working_edge_slots",working.edge_slots},
+      {"working_planned_additional_node_slots",working.planned_additional_node_slots},
+      {"working_inventory_growths",working.inventory_growths},{"working_inventory_copied_bytes",working.inventory_copied_bytes},
+      {"working_trial_started",working.trial_started},{"working_trial_committed",working.trial_committed},
+      {"working_trial_rolled_back",working.trial_rolled_back},{"working_planned_bytes",working.planned_bytes},
+      {"working_reserved_bytes",working.reserved_bytes},{"working_metadata_bytes",working.metadata_bytes},
+      {"working_virtual_bytes",working.virtual_bytes},{"working_index_bytes",working.working_index_bytes},
+      {"compact_nodes",compact.nodes},{"compact_edges",compact.edges},{"compact_mutations",compact.mutations},
+      {"compact_remap_bytes",compact.remap_bytes},{"compact_payload_copied_bytes",compact.payload_copied_bytes},
+      {"compact_count_edges",compact.count_edges},{"compact_write_edges",compact.write_edges},{"compact_ns",compact.total_ns},
+      {"compact_strings",compact.strings},{"compact_samples",compact.samples},{"compact_annotations",compact.annotations},
+      {"assigned_nodes",assigned.nodes},{"assigned_edges",assigned.edges},{"assigned_leaves",assigned.leaves},
+      {"assigned_active_sites",assigned.active_sites},{"publication_source_score",assigned.source_score},
+      {"publication_source_ua_score",assigned.source_ua_score},{"assigned_score",assigned.score},{"assigned_ua_score",assigned.ua_score},
+      {"assigned_mutations",assigned.mutations},{"assigned_alleles",assigned.alleles},{"assigned_tiles",assigned.tiles},
+      {"assigned_dp_passes",assigned.dp_passes},{"assigned_node_site_cells",assigned.node_site_cells},
+      {"assigned_edge_site_cells",assigned.edge_site_cells},{"assigned_leaf_lookups",assigned.leaf_lookups},
+      {"assigned_workspace_bytes",assigned.workspace_bytes},{"assigned_payload_copied_bytes",assigned.payload_copied_bytes},
+      {"assigned_ns",assigned.total_ns},{"validation_nodes",validation.nodes},{"validation_edges",validation.edges},
+      {"validation_leaves",validation.leaves},{"validation_active_sites",validation.active_sites},
+      {"validation_score",validation.score},{"validation_ua_score",validation.ua_score},
+      {"validation_node_site_cells",validation.node_site_cells},{"validation_edge_site_cells",validation.edge_site_cells},
+      {"validation_ns",validation.total_ns},{"validation_tiles",validation.tiles},{"validation_workspace_bytes",validation.workspace_bytes},
+      {"working_limit_bytes",work_budget.limit_bytes},{"working_current_bytes",work_budget.current_bytes},
+      {"working_peak_bytes",work_budget.peak_bytes},{"working_scratch_peak_bytes",work_budget.scratch_peak_bytes},
+      {"working_allocations",work_budget.allocations},{"working_tracked_copy_bytes",work_budget.tracked_copy_bytes},
+      {"output_limit_bytes",budget.limit_bytes},{"output_current_bytes",budget.current_bytes},{"output_peak_bytes",budget.peak_bytes},
+      {"output_scratch_peak_bytes",budget.scratch_peak_bytes},{"output_allocations",budget.allocations},{"output_tracked_copy_bytes",budget.tracked_copy_bytes},
+      {"prepare_ns",job.prepare_ns},{"search_ns",job.search_ns},{"publication_ns",job.publication_ns}
+    };
+    if (fprintf(output,"spr_min_descent_job %s_%u id=%llu source=%u:%llu handle=%u:%llu",prefix,unsigned(i),
         (unsigned long long)job.id,job.source.slot,(unsigned long long)job.source.generation,
         outputs[i].slot,(unsigned long long)outputs[i].generation) < 0 ||
         !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) return false;
@@ -2093,6 +2232,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           }
         }
       }
+    } else if (kind == command_kind::spr_min_descent_many) {
+      object_handle outputs[4]{}; resident_minimum_descent_spr_report report{};
+      if (!workspace.lookup(names[1],source_handle,err) ||
+          !workspace.spr_min_descent_trees(names[0],source_handle,numbers[0],numbers[1],size_t(numbers[2]),
+            numbers[3],numbers[4],numbers[5],outputs,report,err)) return failed();
+      ++impl_->committed; // Every trajectory and exact assigned owner precedes any response write.
+      if (output && !descent_response(output,names[0],outputs,report)) written=-1;
     } else if (kind == command_kind::spr_min_best_many) {
       object_handle outputs[4]{}; resident_minimum_best_spr_report report{};
       if (!workspace.lookup(names[1],source_handle,err) ||
@@ -2357,6 +2503,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); explicitly samples stored-mutation minimum trees.\n"
         "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views directly into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
+        "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
@@ -2398,6 +2545,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "spr_min_best_many uses five literal uint64s; COUNT=1..4, RADIUS/PAIR_CAP positive, checked candidate spans.\n"
         "Scan ALL lateral pairs against one baseline; cap truncation fails without publication, even after an improving prefix.\n"
         "Only a complete scan commits the strict best winner, ties by (src,dst), then exact Fitch assignment is required.\n"
+        "spr_min_descent_many takes six literal uint64s; positive RADIUS/PAIR_CAP/MAX_EPOCHS, checked full history and journals.\n"
+        "Complete no-improvement converges; a last allowed winner is successful bounded progress, not convergence.\n"
+        "One selected view/working owner per trajectory, reused candidates, one final assignment; later failure publishes nothing.\n"
         "native_source/controller_current_bytes describe pre-runtime CURRENT charges with the table once; final controller is retired.\n"
         "SPR publishes 1..4 assigned trees/fragments together; PREFIX<=61, TRIALS=1..8, checked IDs START+i.\n"
         "Inputs need genuine sampled/Fitch-tree or fragment SPR eligibility; each fragment keeps its kind and fixed UA.\n"
