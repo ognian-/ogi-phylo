@@ -53,7 +53,7 @@ struct resident_sample_timer {
   uint64_t started{clock_ns()};
   ~resident_sample_timer() { total = clock_ns() - started; }
 };
-// The two concrete search policies share staging/publication, not report
+// Concrete search policies share staging/publication, not report
 // meanings. These TU-local references expose only their identical neutral
 // observations; random journals/RNG and radius completeness stay in their
 // respective leaf reports. No second report or owner is allocated.
@@ -602,7 +602,7 @@ bool workspace::spr_trees(const char* prefix, const object_handle* requested, si
                          object_handle (&outputs)[4], resident_spr_report& report, error& err) noexcept {
   report = {};
   report.seed = seed; report.start = start; report.trials = trials; report.count = count;
-  return spr_trees_impl(prefix, requested, count, seed, start, trials, outputs, &report, nullptr, nullptr, err);
+  return spr_trees_impl(prefix, requested, count, seed, start, trials, outputs, &report, nullptr, nullptr, nullptr, err);
 }
 bool workspace::spr_min_trees(const char* prefix, object_handle source, uint64_t sample_seed,
                              uint64_t spr_seed, uint64_t start, size_t count, uint64_t trials,
@@ -612,7 +612,7 @@ bool workspace::spr_min_trees(const char* prefix, object_handle source, uint64_t
   report.common.seed = spr_seed; report.common.start = start;
   report.common.trials = trials; report.common.count = count;
   const object_handle sources[4]{source, source, source, source};
-  return spr_trees_impl(prefix, sources, count, spr_seed, start, trials, outputs, &report.common, &report, nullptr, err);
+  return spr_trees_impl(prefix, sources, count, spr_seed, start, trials, outputs, &report.common, &report, nullptr, nullptr, err);
 }
 bool workspace::spr_min_best_trees(const char* prefix, object_handle source, uint64_t sample_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
@@ -621,32 +621,61 @@ bool workspace::spr_min_best_trees(const char* prefix, object_handle source, uin
   report = {}; report.sample_seed = sample_seed; report.start = start; report.count = count;
   report.radius = radius; report.pair_cap = pair_cap;
   const object_handle sources[4]{source, source, source, source};
-  return spr_trees_impl(prefix, sources, count, 0, start, 0, outputs, nullptr, nullptr, &report, err);
+  return spr_trees_impl(prefix, sources, count, 0, start, 0, outputs, nullptr, nullptr, &report, nullptr, err);
+}
+bool workspace::spr_min_descent_trees(const char* prefix, object_handle source, uint64_t sample_seed,
+                                     uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
+                                     uint64_t max_epochs, object_handle (&outputs)[4],
+                                     resident_minimum_descent_spr_report& report, error& err) noexcept {
+  report = {}; report.sample_seed = sample_seed; report.start = start; report.count = count;
+  report.radius = radius; report.pair_cap = pair_cap; report.max_epochs = max_epochs;
+  const object_handle sources[4]{source, source, source, source};
+  return spr_trees_impl(prefix, sources, count, 0, start, 0, outputs, nullptr, nullptr, nullptr, &report, err);
 }
 bool workspace::spr_trees_impl(const char* prefix, const object_handle* requested, size_t count,
                               uint64_t seed, uint64_t start, uint64_t trials,
                               object_handle (&outputs)[4], resident_spr_report* random,
                               resident_minimum_spr_report* minimum,
-                              resident_minimum_best_spr_report* best, error& err) noexcept {
-  auto report = best ? spr_flow_observation{*best} : spr_flow_observation{*random};
-  const bool minimum_mode = minimum || best;
+                              resident_minimum_best_spr_report* best,
+                              resident_minimum_descent_spr_report* descent, error& err) noexcept {
+  auto report = descent ? spr_flow_observation{*descent}
+                       : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
+  const bool radius_mode = best || descent;
+  const bool minimum_mode = minimum || radius_mode;
+  const auto minimum_observation = [&]() noexcept {
+    if (descent) return spr_minimum_observation{*descent};
+    if (best) return spr_minimum_observation{*best};
+    return spr_minimum_observation{*minimum};
+  };
   resident_sample_timer elapsed{report.total_ns};
   if (!valid_genome_access(options_.genome_access))
     return fail(err, errc::invalid_graph, 0, "invalid Fitch genome access policy");
   if (!valid_emission(options_.emission))
     return fail(err, errc::invalid_graph, 0, "invalid Fitch emission policy");
-  if (!requested || !count || count > 4 || (!best && (!trials || trials > 8)))
+  if (!requested || !count || count > 4 || (!radius_mode && (!trials || trials > 8)))
     return fail(err, errc::resource_limit, 0, "resident SPR needs 1..4 sources and 1..8 valid trials each");
-  uint64_t additional_slots = trials, journal_count{}, journal_bytes{}, planned_edges{};
-  if (best) {
-    if (!best->radius || !best->pair_cap)
-      return fail(err, errc::resource_limit, 0, "radius SPR needs positive radius and pair cap");
-    if (!checked_add(best->pair_cap, 1, additional_slots) ||
+  uint64_t additional_slots = trials, journal_count{}, journal_bytes{}, epoch_count{}, planned_edges{};
+  const uint64_t radius = descent ? descent->radius : best ? best->radius : 0;
+  const uint64_t pair_cap = descent ? descent->pair_cap : best ? best->pair_cap : 0;
+  const uint64_t max_epochs = descent ? descent->max_epochs : 1;
+  if (radius_mode) {
+    if (!radius || !pair_cap || !max_epochs)
+      return fail(err, errc::resource_limit, 0, descent
+        ? "SPR descent needs positive radius, pair cap and max epochs"
+        : "radius SPR needs positive radius and pair cap");
+    if (!checked_add(pair_cap, 1, additional_slots) ||
+        !checked_mul(additional_slots, max_epochs, additional_slots) ||
         !checked_mul(additional_slots, 4, planned_edges) ||
-        !checked_mul(count, best->pair_cap, journal_count) ||
+        !checked_mul(count, pair_cap, journal_count) ||
         !checked_mul(journal_count, sizeof(radius_spr_candidate), journal_bytes) ||
-        journal_count > __SIZE_MAX__ / sizeof(radius_spr_candidate))
+        journal_count > __SIZE_MAX__ / sizeof(radius_spr_candidate) ||
+        additional_slots > uint64_t(__INT64_MAX__) || planned_edges > uint64_t(__INT64_MAX__) ||
+        additional_slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)))
       return fail(err, errc::overflow, 0, "radius SPR all-pair journal/stable history plan overflows");
+    if (descent && (!checked_mul(count, max_epochs, epoch_count) ||
+        !checked_mul(epoch_count, sizeof(radius_spr_report), journal_bytes) ||
+        epoch_count > __SIZE_MAX__ / sizeof(radius_spr_report)))
+      return fail(err, errc::overflow, 0, "radius SPR epoch report plan overflows");
   }
   if (!valid_name(prefix) || strlen(prefix) > 61)
     return fail(err, errc::malformed, 0, "invalid SPR prefix (identifier, at most 61 bytes)");
@@ -659,7 +688,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     return fail(err, errc::overflow, 0, "SPR logical ID range overflows");
   if (!options_.workers || options_.workers > 64 || !options_.controller_bytes ||
       !options_.working_bytes || !options_.output_bytes || !options_.max_search_nodes ||
-      !options_.max_search_leaves || (!best && !options_.attempts) || !options_.tile_sites)
+      !options_.max_search_leaves || (!radius_mode && !options_.attempts) || !options_.tile_sites)
     return fail(err, errc::resource_limit, 0, "invalid resident SPR worker/controller/working/output/search plan");
 
   char names[4][64]{}; uint32_t slots[4]{}; bool reserved_slots[16]{};
@@ -734,6 +763,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   graph* projections[4]{}; graph* values[4]{};
   retained_spr_job search_jobs[4]{};
   radius_spr_job best_jobs[4]{};
+  radius_spr_descent_job descent_jobs[4]{};
   working_fitch_job publication_jobs[4]{};
   bool succeeded{};
   {
@@ -741,6 +771,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     // worker-stack journals. They survive BOTH joined phases and report copies.
     buffer<retained_spr_trial> journal{controller, true};
     buffer<radius_spr_candidate> candidates{controller, true};
+    buffer<radius_spr_report> epochs{controller, true};
     succeeded = [&]() noexcept {
       sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
         .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
@@ -767,7 +798,17 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             algorithm.genome_access = options_.genome_access;
             algorithm.emission = options_.emission;
             algorithm.max_journal_entries = options_.max_journal_entries;
-            if (best) {
+            if (descent) {
+              auto& job = descent_jobs[i];
+              job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
+              job.options = options; job.algorithm = algorithm;
+              job.operation = {radius, pair_cap, max_epochs};
+              job.leaf_access = working_fitch_leaf_access::stream;
+              job.candidates = candidates.data() + i * size_t(pair_cap);
+              job.candidate_capacity = size_t(pair_cap);
+              job.epochs = epochs.data() + i * size_t(max_epochs);
+              job.epoch_capacity = size_t(max_epochs);
+            } else if (best) {
               auto& job = best_jobs[i];
               job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
               job.options = options; job.algorithm = algorithm;
@@ -798,11 +839,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       };
       const auto prepare_start = clock_ns();
       const bool prepared = [&]() noexcept {
-        if (best) {
+        if (radius_mode) {
           if (!candidates.resize(size_t(journal_count), err)) return false;
+          if (descent && !epochs.resize(size_t(epoch_count), err)) return false;
         } else if (!journal.resize(count * size_t(trials), err)) return false;
         if (!minimum_mode) return initialize_working(nullptr);
-        auto observed_minimum = best ? spr_minimum_observation{*best} : spr_minimum_observation{*minimum};
+        auto observed_minimum = minimum_observation();
 
         // These are LOCAL borrowed selections, never workspace graph owners.
         // The sampler dies before its plan; views/records die before search.
@@ -860,7 +902,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           if (!checked_add(views[i].node_count(), additional_slots, planned_slots) ||
               planned_slots > uint64_t(__INT64_MAX__) || planned_slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)))
             return failed_selection(errc::overflow, "minimum SPR all-trial stable index plan overflows");
-          if (best) {
+          if (radius_mode) {
             uint64_t edge_slots{};
             if (!checked_add(views[i].edge_count(), planned_edges, edge_slots) || edge_slots > uint64_t(__INT64_MAX__))
               return failed_selection(errc::overflow, "radius SPR all-pair edge history plan overflows");
@@ -876,15 +918,21 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         report.runtime = executor.metrics();
         if (!ready || cancelled()) return false;
       } else {
-        auto observed_minimum = best ? spr_minimum_observation{*best} : spr_minimum_observation{*minimum};
+        auto observed_minimum = minimum_observation();
         observed_minimum.search_source_current_bytes = sources[0]->memory->current();
         observed_minimum.search_controller_current_bytes = controller.current();
       }
-      const bool searched = best ? executor.run_radius_spr(best_jobs, count, report.search, err)
+      const bool searched = descent ? executor.run_radius_spr_descent(descent_jobs, count, report.search, err)
+                          : best ? executor.run_radius_spr(best_jobs, count, report.search, err)
                                  : executor.run_retained_spr(search_jobs, count, report.search, err);
       for (size_t i = 0; i < count; ++i) {
         auto& observed = report.jobs[i];
-        if (best) {
+        if (descent) {
+          const auto& job = descent_jobs[i];
+          observed.status = observed.search_status = job.status;
+          observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
+          descent->jobs[i].search = job.report; observed.search_ns = job.report.total_ns;
+        } else if (best) {
           const auto& job = best_jobs[i];
           observed.status = observed.search_status = job.status;
           observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
@@ -904,6 +952,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       }
       report.cancelled = report.search.cancelled != 0;
       if (!searched || cancelled()) return false;
+      if (descent) for (size_t i = 0; i < count; ++i)
+        if (!descent_jobs[i].report.score_known) {
+          auto& observed = report.jobs[i]; observed.status = sampling_job_status::failed;
+          observed.problem = errc::invalid_graph; observed.problem_offset = i;
+          return fail(err, errc::invalid_graph, i, "successful SPR descent has no scored endpoint");
+        }
 
       // Fresh control owners are staged only after every search succeeds. The
       // compact projection shares private working storage; output uses exactly
@@ -923,14 +977,14 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         values[i] = ::new (allocation) graph{};
         auto& job = publication_jobs[i];
         job.id = start + i; job.input = working[i]; job.memory = output_memory[i];
-        job.options = best ? best_jobs[i].options : search_jobs[i].options;
-        job.algorithm = best ? best_jobs[i].algorithm : search_jobs[i].algorithm;
+        job.options = descent ? descent_jobs[i].options : best ? best_jobs[i].options : search_jobs[i].options;
+        job.algorithm = descent ? descent_jobs[i].algorithm : best ? best_jobs[i].algorithm : search_jobs[i].algorithm;
         job.mode = working_fitch_mode::compact_snapshot; job.leaf_access = working_fitch_leaf_access::point;
         job.projection = projections[i]; job.output = values[i];
       }
       if (cancelled()) return false;
       if (minimum_mode) {
-        auto observed_minimum = best ? spr_minimum_observation{*best} : spr_minimum_observation{*minimum};
+        auto observed_minimum = minimum_observation();
         observed_minimum.publication_source_current_bytes = sources[0]->memory->current();
         observed_minimum.publication_controller_current_bytes = controller.current();
       }
@@ -945,8 +999,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       report.cancelled = report.cancelled || report.publication.cancelled != 0;
       if (!assigned || cancelled()) return false;
       for (size_t i = 0; i < count; ++i)
-        if (publication_jobs[i].score != (best ? best_jobs[i].report.score : search_jobs[i].final_score) ||
-            publication_jobs[i].ua_score != (best ? best_jobs[i].report.ua_score : search_jobs[i].final_ua_score)) {
+        if (publication_jobs[i].score != (descent ? descent_jobs[i].report.score :
+                                       best ? best_jobs[i].report.score : search_jobs[i].final_score) ||
+            publication_jobs[i].ua_score != (descent ? descent_jobs[i].report.ua_score :
+                                          best ? best_jobs[i].report.ua_score : search_jobs[i].final_ua_score)) {
           auto& observed = report.jobs[i]; observed.status = sampling_job_status::failed;
           observed.problem = errc::invalid_graph; observed.problem_offset = i;
           return fail(err, errc::invalid_graph, i, "assigned SPR output disagrees with retained fixed-UA optimum");
@@ -971,7 +1027,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     }();
     // The radius journal is native-only; its aggregates were copied above.
     // Preserve every old random slot, including partial failed attempts.
-    if (!best) for (size_t i = 0; i < count; ++i) if (search_jobs[i].trials)
+    if (!radius_mode) for (size_t i = 0; i < count; ++i) if (search_jobs[i].trials)
       for (size_t j = 0; j < trials; ++j) random->jobs[i].trials[j] = search_jobs[i].trials[j];
   }
   // Executor and deferred jobs are gone. Destroy every source-borrowing
