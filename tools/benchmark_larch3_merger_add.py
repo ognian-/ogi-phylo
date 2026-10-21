@@ -49,7 +49,11 @@ def fixed_recipe():
 
 def input_binding(path):
     # Both helpers verify only the direct canonical input, never old packets.
-    return previous.input_binding(path)|dict(active_sites=native.input_binding(path)["active_sites"])
+    # Selection/extraction descriptors from earlier campaigns are NOT part of
+    # this ordinary whole-input feedback recipe.
+    base=previous.input_binding(path)
+    common=("source","nodes","edges","leaves","mutations","source_alleles","reference_bytes","source_is_tree","raw_identity_preflight")
+    return {key:base[key] for key in common}|dict(active_sites=native.input_binding(path)["active_sites"])
 
 
 def cli_command(workload,config):

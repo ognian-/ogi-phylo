@@ -110,6 +110,19 @@ def corrupt(config,tag,key,value,name=None):
 
 
 class WholeMergerCheckerTests(unittest.TestCase):
+    def test_whole_input_binding_keeps_exact_common_identity_not_false_selections(self):
+        path=Path("canonical.pb")
+        common=dict(source=dict(path="canonical.pb",bytes=956827,sha256="canonical"),nodes=13299,edges=13298,leaves=9984,
+            mutations=17054,source_alleles=17054,reference_bytes=29903,source_is_tree=True,raw_identity_preflight="canonical whole input has unique nonempty leaf identities")
+        inherited=common|dict(selected_requests=[dict(donor="source",edge=13252)]*3,source_edge=13252,source_parent=5,source_root=12,
+            extract_node=12,fragment_nodes=697,fragment_edges=696,fragment_leaves=516,boundary_entries=31,
+            sample_runtime_node=12,sample_runtime_edge=11,raw_mapping="unused old selected-edge mapping",donor_is_original_source=True)
+        with patch.object(campaign.previous,"input_binding",return_value=inherited) as previous,patch.object(campaign.native,"input_binding",return_value=dict(active_sites=7150)) as native:
+            actual=campaign.input_binding(path)
+        previous.assert_called_once_with(path);native.assert_called_once_with(path)
+        self.assertEqual(actual,common|dict(active_sites=7150))
+        self.assertTrue(set(actual).isdisjoint(set(inherited)-set(common)))
+
     def test_exact_frozen_pair_caps_and_real_feedback_not_selected_DAG(self):
         recipe=campaign.fixed_recipe();self.assertEqual((len(campaign.ADD_FIELDS),len(campaign.ORDINARY_FIELDS),len(campaign.INPUT_FIELDS)),(29,49,7))
         self.assertEqual(recipe["workspace_effects"],dict(fresh=22,retained=28));self.assertEqual(recipe["stdout_lines"],dict(fresh=44,retained=54))
