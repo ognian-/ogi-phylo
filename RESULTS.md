@@ -5,7 +5,121 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [explicit minimum-mutation sampling](#sixty-ninth-campaign-explicit-minimum-mutation-dag-sampling), COMPLETE as ordinal7 with original-packet audits/final-documentation review/scoped clean-drained closure PASS, counted ONCE at7/10 under the SAME active ten-campaign goal. Earlier completed counts/ledgers remain historical and are not recounted.
+Current implementation: [minimum source views into retained SPR](#seventieth-campaign-minimum-source-views-into-retained-spr), COMPLETE as ordinal8 with original-packet/final-documentation reviews/scoped clean-drained closure PASS, counted ONCE at8/10 under the SAME active ten-campaign goal. Earlier completed counts/ledgers remain historical and are not recounted.
+
+## Seventieth campaign: minimum source views into retained SPR
+
+COMPLETE; ordinal8 counted ONCE at8/10 under the SAME ACTIVE goal.
+Reviewed plans `c0a8849`/`cfa02d4` precede native `c83165f`, resident `64739c4`,
+frontend `20b9a76`, native/affected helper tests `3c41ddd`, resident tests
+`fb0a052`, CLI `7bbff92`, registration `92b5afc` and frozen host `a1cbf6c`.
+Independent production/test/technical and author/nonauthor original-packet audits
+PASS. Final nine-document review/scoped clean-drained closure PASS; no ordinal9
+selected at this closure. Radius-best is an UNSELECTED next search-policy recommendation.
+
+Minimum-policy source views now use existing cost-aware selection plus INDEPENDENT
+eligible-tie RNG replay/root record-cost verification. A bounded policy marker,
+NOT a plan pointer, rejects cross-policy verification/materialization, even for
+coincident choices. Materialization uses stored choices without redraw and fresh
+owned verification. Old uniform and owned-minimum paths/schemas remain unchanged.
+Unrelated typed export/random-SPR/retained-prepare consumers keep their explicit
+minimum-view rejection; this is not a blanket migration of every consumer.
+
+`spr_min_trees`/described `spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS)`
+reuse ONE existing SPR helper/executor. The five numeric arguments are literal
+uint64 values; COUNT1..4/TRIALS1..8 and contiguous IDs are checked. Kind39/bit38/
+action13 uses whole16-atom syntax/separate semantics, private integer range5
+without shared-cap growth. New98-key summary/29-key view rows compose copied
+phase observations;142-key jobs/68-key trials preserve old keys/order under new
+labels. Old SPR syntax/RNG/schema stay exact; source-global caps differ from
+SELECTED-tree search caps, and anchored_fragment sources reject explicitly.
+
+Joined selection owns temporary views in private working budgets; working
+initialization copies selected topology SERIALLY. Source IDs/genomes remain
+borrowed from the frozen DAG, never from the view/plan. Copy observations, then
+retire views, sample records, sampler and DP BEFORE retained search. SAME executor
+then scores trials and performs REQUIRED final compact/Fitch assignment/full
+verification; no stale working ancestral-genome publication. Source/budget outlive
+working trees and final assignment/cleanup, final outputs independently survive
+all source drops. All cheap quota/slot/name/stop checks precede allocation;
+native failure/stop joins/drains and discards ALL outputs without fictitious
+rollback of earlier private work. No initial named sample graph/persistent view
+owner, extra pool/controller or plan-authority framework.
+
+Independent tiny view controls retain greedy/tie/UA-record/cross-policy proofs.
+The genuine11N/12E SPR fixture has minimum RECORD cost8 but initial Fitch3/UA1;
+fixed seed1979/SPR2718 and ID14's four-trial independent replay accepts a step
+to2/UA1. Owned-min→old-SPR and fused transcripts/topology/final assigned science
+agree; raw source-ID domains/physical genome sharing need not. Lifecycle/quota/
+partial-failure/cancellation/ABA/source-free output tests and P1/P4 pass.
+The affected semantic fixture ports13→14 actions with all prior negatives intact.
+
+Pre-build source review caught missing initial candidate bit38; its narrow fix
+preceded ANY app build/native execution, not a runtime failure/measurement repair.
+FIRST focused test BUILD then fails missing concrete sampling_view include BEFORE
+CTest; TEST-only `c61edf7` adds ONE include, preserving assertions. FIRST actual
+execution after that build fix passes5/5 in0.72s. All five FIRST qualifying39/39
+scopes PASS R17.66/D82.23/A212.98/U116.42/T446.32s with EXPLICIT verified configs;
+technical audit PASS all76 affected TUs/profile and33 Release ELF dependencies.
+FIRST host9/9 PASS2.513s; synthetic failure messages are negative controls. First
+configured incrementalj2 production build34.222868265s/121,800KiB maximum-child
+RSS is nonisolated/header fanout, NOT cold/isolated TU or aggregate compiler RSS.
+No app native runtime failure or acquisition repair/retry occurred.
+
+FIRST frozen pair PASS: ONE chain/P4 owned-min→SPR versus fused comparison on
+Campaign69's genuine13300N/13301E/17090M DAG. Both use sample1979/SPR2718,
+IDs12..14/ONE valid trial, same held DAG lifetime, caps32768 nodes/16384 leaves,
+explicit score scratch128MiB. Original packet lives under
+`../ogi-phylo-results/campaign38-larch70-verification.UtMzxE/`:
+`campaign70-spr-min-attempt1.tsv`, `campaign70-spr-min-attempt1.tsv.manifest.json`,
+`campaign70-spr-min-attempt1.tsv.runs.jsonl.gz`. Independent original audits PASS
+ALL120 cells/60 columns,807 runtime identities,49 commands120 responses/eight
+validators/15 inventories/195 scalar bindings/39 graph observations. Epochs app
+`a1cbf6c`/ckit `00d929a`/libogi `cd0b04f` are committed and clean at acquisition;
+root also confirms ckit-c `22d2886` clean and native/compiler jobs drained.
+
+| Observed quantity | Owned minimum→SPR | Fused |
+|---|---:|---:|
+| Compared workflow, s |2.676168676|2.664579773|
+| Whole CLI, s |4.142191460|4.146863703|
+| wait4 peak RSS, KiB |120,456|96,636|
+| Initial owned samples current, B |23,890,557|none|
+| Initial sample tracked copies, B |12,402,501|none|
+| Temporary views current, B |none|1,279,104|
+| Workspace peak admitted LIMIT, MiB |1824|1440|
+
+This demonstrates an initial ownership/copy reduction, NOT a speed win:
+workflow/whole CLI are essentially flat in ONE pair; RSS is not an allocator or
+universal memory ranking. Reported private-owner/controller budget totals,
+excluding the common producer and counting each owner once, are tracked copy
+bytes27,659,463→15,256,962 and allocations1315→1005. This is not a process-wide
+malloc count. Three large proposals score17064/17060/17054 versus
+17051 and ALL roll back. Each final assigned output has17051/UA32; tiny ID14,
+not unchanged large output, owns accepted-change science. Working peak SUM
+32,906,073B/copies3,992,757B and final output-current SUM27,128,985B/
+copies11,259,981B agree; final peak SUM49,408,401B is not simultaneous RSS.
+Final Fitch/output work and upstream whole-tree Fitch batch_ns views1.257/1.286s
+remain; these are not a complete Fitch total.
+
+Controller_peak_sum3,375,189→2,222,272B compares TWO DISJOINT baseline budget
+peaks to ONE fused budget, NOT measured high-water savings. Actual baseline
+MAX2,217,168→fused2,222,272B slightly GROWS5,104B because journal overlaps DP.
+Native search/publication admission830,354,946→814,430,296B (15,924,650B lower)
+uses borrowed source
+CURRENT plus runtime/journal CURRENT/private LIMITs. This differs from workspace
+1824→1440MiB and from global owner savings: the held DAG is unused by baseline
+native SPR, but still reserved/owned globally. Survivor validation is1312MiB;
+all inputs drop before it, finalMAIN192B. Cost table payload106,400B is not its
+whole budget. Selection/source/working/query/output phase observations have
+different lifetimes; do not sum them as simultaneous owners.
+
+Runtime initialization is copied into sampling_prepare_ns BEFORE sampling_ns;
+only sampling_batch_ns nests sampling_ns. Source preparation, runtime preparation,
+selection and serial working initialization are within spr_prepare_ns. One pool
+serves all phases here versus TWO baseline runtime preparations; four sampling
+pool threads for three jobs do not prove four active jobs; search/publication/
+validators clamp to three. This is a compound equal-logical-work comparison, not
+a pure view/DP kernel speedup. No accepted-move/biology/20B gate or repeat hunt.
 
 ## Sixty-ninth campaign: explicit minimum-mutation DAG sampling
 
@@ -22,7 +136,7 @@ clade minima(edge MUTATION RECORDS + child cost), INCLUDING UA records: not
 float weights/alleles/net differences or globally reoptimized Fitch. Additions
 are checked; UINT64_MAX is not a sentinel. Eligible optimal edges tie locally
 uniformly, NOT uniformly over whole optimal trees; singletons draw no RNG.
-Minimum views reject; old uniform initialization/RNG/views remain unchanged.
+Minimum views rejected at this campaign's handoff; old uniform behavior remains.
 Owned verification additionally rejects embedded nonminimum trees.
 
 `sample_min_trees`/described `sample_min_many(PREFIX,SOURCE,SEED,START,COUNT)` reuse

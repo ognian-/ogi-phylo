@@ -3,7 +3,7 @@
 ## Current authorization — ten new coordinated campaigns
 
 The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
-after completed C30/larch62. Progress is **7/10 complete**; the
+after completed C30/larch62. Progress is **8/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
 Select each bounded scope from preceding ACTUAL findings, preserving the
@@ -27,8 +27,8 @@ Campaign68 below implements direct retained ingestion of existing compact anchor
 SPR/Fitch TREE outputs; final reviewed clean/drained closure counts ordinal6 ONCE at6/10.
 Campaign69 minimum-mutation sampling is COMPLETE below; original-packet audits,
 final-documentation review and scoped clean/drained closure PASS, counted ONCE at7/10.
-Campaign70 below is SELECTED/PLANNED as ordinal8; no source/tests are authorized
-until its independently reviewed concrete plan is committed by root. Still7/10.
+Campaign70 below is COMPLETE as ordinal8 with original-packet/final-documentation
+reviews/scoped clean-drained closure PASS; counted ONCE at8/10.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -121,17 +121,33 @@ replay is implied by the new authorization.
 
 ## Campaign70 — minimum source views into retained SPR
 
-SELECTED/PLANNED, ordinal8 under the SAME C31–40/larch63–72 goal, still7/10.
+COMPLETE, ordinal8 counted ONCE at8/10 under the SAME C31–40/larch63–72 goal.
 Campaign69's DP is~0.31ms; its three owned samples copy12.4MB/retain23.9MB.
-Minimum views currently reject, so this is a real optimizer-input capability/
+Minimum views rejected at Campaign69's handoff, a real optimizer-input capability/
 ownership gap, not a wrapper around an already available script composition.
 Enable minimum source views and fuse selection→existing retained SPR→assigned
 publication, removing INITIAL owned sample graphs, not final Fitch/output work.
 The earlier~1.224s whole-tree Fitch batch is NOT eliminated by this change.
-Radius-best search remains the next strong UNSELECTED policy gap. Review/commit
-this plan BEFORE source/tests; no new named workspace plan/view or framework.
+Radius-best search remains the next strong UNSELECTED policy gap. Reviewed plans
+`c0a8849`/`cfa02d4` preceded source/tests; no named workspace plan/view or framework.
 
-- [ ] Extend the existing sampled_tree_view path with a bounded policy marker,
+Native `c83165f`, resident `64739c4`, frontend `20b9a76`, native/helper tests
+`3c41ddd`, resident tests `fb0a052`, actual CLI `7bbff92` and host `a1cbf6c` are
+implemented/reviewed. A missing candidate bit38 was corrected in source review
+BEFORE any app build, not after a runtime failure. First focused test BUILD
+fails missing include BEFORE CTest; one-line TEST-only `c61edf7` then FIRST
+actual5/5 PASS0.72s. All five FIRST qualifying39/39 scopes PASS
+R17.66/D82.23/A212.98/U116.42/T446.32s; technical audit PASS. FIRST host9/9
+PASS2.513s and FIRST frozen real pair/original-packet audits PASS.
+The real workflow is essentially flat; intermediate samples23,890,557B/
+12,402,501 copied bytes are replaced by temporary views1,279,104B, NOT final
+output/Fitch copies. Sum-of-two baseline controller peaks is not a high-water
+comparison; the actual largest controller peak slightly grows. See authoritative
+[Campaign70 results](RESULTS.md#seventieth-campaign-minimum-source-views-into-retained-spr).
+Final-documentation review/scoped clean-drained closure PASS;
+ordinal8 counted ONCE at8/10, no ordinal9 selected at this closure.
+
+- [x] Extend the existing sampled_tree_view path with a bounded policy marker,
       never a stored minimum-plan pointer/authority. Minimum sample_view uses
       the SAME production selection kernel with prepared costs. verify_view
       independently replays eligible min-cost choices/rejection RNG, checks
@@ -141,7 +157,7 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       STORED choices/fresh genomes without redraw, then requires existing owned
       verification before publication. Old uniform choices/metrics/view contracts
       and owned-min APIs/schemas remain exact. No new source validation per job.
-- [ ] Replace ONLY required source-view/materialized-view sampling batch guards
+- [x] Replace ONLY required source-view/materialized-view sampling batch guards
       with actual supported-mode/binding checks; unrelated export/random-SPR/
       retained-prepare consumers may keep explicit unsupported guards unless
       independently supported/tested in this scope. Retain source/controller-
@@ -149,7 +165,7 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       before job mutation, full join/drain and cancellation boundaries. The DP
       remains immutable/read-only and counted ONCE. Do not add another scheduler,
       plan owner, graph conversion, payload cache or destination genome handles.
-- [ ] Add `workspace::spr_min_trees(prefix,source,sample_seed,spr_seed,start,
+- [x] Add `workspace::spr_min_trees(prefix,source,sample_seed,spr_seed,start,
       count,trials,outputs[4],resident_minimum_spr_report&,error&) noexcept`.
       Factor ONE small explicit mode helper from existing spr_trees; preserve
       old random command/report/RNG/defaults. New input is one ordinary complete
@@ -158,7 +174,7 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       alternative nodes. Check every cheap count/name/slot/handle/kind/ID/global/
       held-run/builder quota/prestop condition before allocation; count1..4,
       trials1..8, PREFIX≤61, checked START+COUNT−1. No eligibility resampling.
-- [ ] Prepare ONE minimum plan/controller and ONE executor. Joined source-view
+- [x] Prepare ONE minimum plan/controller and ONE executor. Joined source-view
       sampling runs on distinct private working budgets. Check selected search
       caps, then initialize working_tree DIRECTLY from each view, SERIALLY as in
       old resident SPR; no warmup moves or owned initial sample/projection.
@@ -177,7 +193,7 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
 | Controller/executor/journal | Through every typed join/drain; destroy executor/records before controller |
 | Published graphs/private budgets | Independently own all final bytes; survive every temporary/source drop |
 
-- [ ] Compose `resident_minimum_spr_report` from ONE old resident_spr_report,
+- [x] Compose `resident_minimum_spr_report` from ONE old resident_spr_report,
       actual minimum preparation, joined view sampling and per-view selection/
       verification observations, two seeds and copied phase/budget facts. Old
       common.seed means SPR seed; new sample_seed is explicit. Distinguish view
@@ -185,7 +201,7 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       LIMITs; do not sum nested/runtime views or call pool threads active jobs.
       Freeze exact new header/response keys early after gate, BEFORE tests/host
       acquisition; old schemas unchanged. No borrowed pointer escapes reports.
-- [ ] Actual `spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS)`
+- [x] Actual `spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS)`
       is kind39/bit38/action13: one whole16-atom production, two names/five decimal
       uint64 literals (seven captures≤8), separate kind/count2 semantic clause.
       Private integer range array3→5 only; new layout names1..4/count5/values6..10/
@@ -193,7 +209,7 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       group8→9/bindings13→14, no shared cap/API growth or expression-list parser.
       Preserve actual predecessor/check-only/pending/stale/NeedInput/replay/
       once-only/output-failure behavior; old uniform/min-owned syntax unchanged.
-- [ ] Independent tests use Campaign69's greedy/tie/UA-record fixtures for views,
+- [x] Independent tests use Campaign69's greedy/tie/UA-record fixtures for views,
       not as the ONLY SPR proof. A literal11N/12E genuine alternative DAG has
       minimum-record8 but initial Fitch3/UA1; prescribed independent stream
       replay includes a genuine accepted step to2/UA1, without hunting real data.
@@ -206,7 +222,7 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       unsupported assertions to supported cost-aware proof/cross-policy failures;
       retain third-plan-owner/output-alias/one-byte-under and ALL prior owned
       objective/RNG/quotas, uniform checks and unrelated consumer guards.
-- [ ] Root freezes proportional affected named tests and EXPLICIT qualifying
+- [x] Root freezes proportional affected named tests and EXPLICIT qualifying
       Debug/sanitizer configs before five-profile admission, max4 compiler jobs.
       Record useful incremental compiler time/RSS/fanout separately. Freeze ONE
       chain/P4 TWO-child pair on Campaign69's genuine canonical10k-derived DAG:
@@ -225,19 +241,19 @@ this plan BEFORE source/tests; no new named workspace plan/view or framework.
       may differ legitimately between copied samples and borrowed DAG. Use runtime
       pool/candidate/validator roles correctly; no speed/biology/20B gate. Final
       copies/Fitch work remain; compare compound workflows, not a pure DP win.
-- [ ] Ownership after gate: shared28 native view/batch support; native60 resident
+- [x] Ownership after gate: shared28 native view/batch support; native60 resident
       header/workspace helper; c28 frontend; apptest60 native oracle/affected
       tests; ctest29 resident oracle; evidence60 finite host; root CMake/native
       admission. Independent review30 technical/original-packet/final-doc review
-      and scoped clean/drained closure precede ordinal8 counted ONCE at8/10.
+      and scoped clean/drained closure PASS; ordinal8 counted ONCE at8/10.
       Do not preselect ordinal9 or start source before root's explicit gate.
 
-The actual-language independent oracle also narrowly updates
+The implemented actual-language independent oracle also narrowly updates
 `tests/test_larch3_semantic_groups.cpp`: full action_count13→14, new kind39 /
 count2 / action13 dependency and real binding checks, plus a new short13
 negative. Preserve ALL old assertions and short10/11/12 controls. Apptest60 owns
 this existing affected test beside native tests; this is required command
-integration, not a broader grammar rewrite. Review/commit before app edits.
+integration, not a broader grammar rewrite; both plans preceded app edits.
 
 ## Campaign69 — explicit minimum-mutation DAG sampling
 

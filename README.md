@@ -35,9 +35,9 @@ equivalent-work runtime/memory measurements toward 20B and larger datasets.
 Novel optimization algorithms are deferred **until non-ML parity is reached**,
 not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-larch2-feature-parity).
 The completed five-campaign goal remains closed. A separately authorized TEN-
-campaign continuation starts at Campaign63 below, currently7/10 complete; the
+campaign continuation starts at Campaign63 below, currently8/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
-features are implemented or preselect the remaining three scopes.
+features are implemented or preselect the remaining two scopes.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -435,6 +435,21 @@ claim. The genuine DAG minimum17051 is attained by all three outputs; command
 Original-packet audits, final-documentation review and scoped clean/drained
 closure PASS; ordinal7 counted ONCE,7/10.
 See [authoritative results](RESULTS.md#sixty-ninth-campaign-explicit-minimum-mutation-dag-sampling).
+
+Campaign70 supports native minimum-policy source views and fused
+`spr_min_many(PREFIX,SOURCE,SAMPLE_SEED,SPR_SEED,START,COUNT,TRIALS)`.
+The five numbers are decimal uint64 literals; COUNT1..4/TRIALS1..8, with distinct
+selection/search seeds. One executor selects verified views, initializes private
+working topologies, retires views/DP, then performs existing retained random SPR
+and REQUIRED final Fitch assignment/full owned verification. The source DAG
+outlives working borrowers; final outputs survive its drop. No named view owner
+or intermediate owned sample graph; old commands/schemas stay unchanged.
+All five FIRST39/39 scopes, technical review/FIRST finite pair/packet audits PASS;
+final-documentation review/scoped clean-drained closure PASS, counted ONCE8/10.
+Intermediate23.9MB owners/12.4MB copies become1.28MB temporary views here; final
+Fitch/copies remain and measured whole-workflow time is essentially flat.
+Controller peak sums are not high-water comparisons; see the authoritative
+[Campaign70 results](RESULTS.md#seventieth-campaign-minimum-source-views-into-retained-spr).
 
 ## Larch3 resident workspace
 
