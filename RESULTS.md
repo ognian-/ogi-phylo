@@ -5,7 +5,75 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [minimum source views into retained SPR](#seventieth-campaign-minimum-source-views-into-retained-spr), COMPLETE as ordinal8 with original-packet/final-documentation reviews/scoped clean-drained closure PASS, counted ONCE at8/10 under the SAME active ten-campaign goal. Earlier completed counts/ledgers remain historical and are not recounted.
+Current frontier: [bounded complete radius-best SPR](#seventy-first-campaign-bounded-complete-radius-best-spr), implemented and UNDER VERIFICATION as ordinal9, NOT counted. The SAME ten-campaign goal remains ACTIVE at8/10; earlier completed counts/ledgers remain historical and are not recounted.
+
+## Seventy-first campaign: bounded complete radius-best SPR
+
+IMPLEMENTED/UNDER VERIFICATION, ordinal9 NOT complete; progress remains8/10.
+Reviewed plan `f5ffb26` precedes native kernel/typed executor `bf4c2f0`, shared
+resident transaction `566cf00`, described frontend `c1d49bb`, CMake `4fcdffb`,
+independent native/helper tests `691ce74` and resident/actual-CLI tests `f0541bd`.
+Independent source/test reviews PASS before execution. Broader five-profile
+43-check/36-target verification is IN PROGRESS; the finite tiny P1/P4 acquisition,
+technical/original-packet/final
+documentation reviews and scoped clean/drained closure are PENDING.
+
+The new compiled radius job walks original active source IDs and ordered lateral
+sibling subtrees, scoring/rolling back every native-valid pair on ONE baseline.
+Invalid/no-op pairs still consume the cap. Only a COMPLETE scan can select a
+strictly better score, tie by `(src,dst)`, replay once and commit without another
+score query. Incomplete/cancelled/failed work publishes no winner or partial
+batch. Native inactive slot histories remain honest after rollback. Stable
+capacity/journals cover pair_cap+1 replay slots and checked candidate spans;
+no random RNG/trial fields or new scheduler/cache/plan owner is introduced.
+
+`spr_min_best_trees` and described
+`spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP)` reuse
+the minimum-view/private-working/final-assignment transaction. Selection minimizes
+STORED mutation records; search minimizes fixed-UA unit-cost Fitch. The source
+outlives every borrower and final assignment; verified independently owned
+outputs publish ALL/NONE and survive source drop. Five literal uint64s use the
+existing whole syntax/separate semantic descriptions, kind40/bit39/action14,
+with no shared cap growth. Copied schemas are98 summary/29 view/139 job keys.
+Full ordered candidate journals stay caller-owned in the NATIVE API; resident /
+CLI return aggregate counts/completion/winner/geometry, not candidate rows or
+borrowed pointers. Old random/min-SPR/owned-min schemas remain unchanged.
+
+Independent literal TREE/DAG oracles distinguish minimum source-record cost2
+from final Fitch assignment. R1 enumerates four invalid/no-op pairs and completes
+without improvement. R2 enumerates eight pairs/four valid scores2,1,2,1, chooses
+lex winner(3,5), makes five queries with no replay query, and ends with stable
+11N/25E history but live6N/5E. Frozen-ancestral compact mutations2 must become
+fresh assigned mutations1; cap4's improving prefix is incomplete, active baseline
+intact with8N/13E history and no published outputs. These are authored independent
+oracles, NOT yet a claim that every resident/profile check passes.
+
+FIRST configured incremental j2 production build PASS39.602028934s, maximum-child
+RSS123952KiB. This is nonisolated incremental/header-fanout feedback, NOT cold
+build time, isolated-TU cost or aggregate compiler RSS. FIRST focused test build
+PASS5.711242572s. FIRST actual four-check scope then fails2/4: native radius and
+semantic helper PASS, resident reports assertion24 in three science scenarios,
+and actual CLI reports baseline_ua_score1 versus expected0 in both P1/P4 cases.
+Original `app-focused-ctest-attempt1.log` and its LastTest receipt remain immutable
+under `../ogi-phylo-results/campaign39-larch71-verification.XuK2bJ/`.
+
+Read-only diagnosis independently agrees: with UA=A and baseline((aA,bC),cC),
+X has minimum mask{A,C}, tree-root has unconditional costsA2/C1 and hence maskC.
+Existing deterministic Fitch tie-breaking selects rootC: total2/UA1. The native
+independent model ALREADY computesUA1 and its tests pass; the reviewed plan/scout
+and new hardcoded resident/CLI predictionUA0 were wrong. Initial independent
+source reviews also missed that fixed boundary does not imply zero UA charge.
+Root authorized ONLY
+those test literals to change: baselineUA1, R1 final/validationUA1, R2 winnerUA0
+unchanged. No production, fixture, topology, total-score, cap, winner or ownership
+assertion changes. Independent review of the exact two-line TEST-only repair
+`02976e5` PASS; focused attempt2 then PASS4/4, outer0.306838959s, with production
+unchanged. Do not call this a first-runtime-pass campaign or count ordinal9 yet.
+
+Host driver/checker epoch `ece1519` passes independent source review. FIRST host
+9/9 PASS0.479s unittest/0.639622419s outer; deliberately printed fake-failure
+messages are negative controls, not failed native acquisitions. Broader profiles
+remain in progress and no finite acquisition has run at this checkpoint.
 
 ## Seventieth campaign: minimum source views into retained SPR
 

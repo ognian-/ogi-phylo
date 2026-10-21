@@ -29,8 +29,8 @@ Campaign69 minimum-mutation sampling is COMPLETE below; original-packet audits,
 final-documentation review and scoped clean/drained closure PASS, counted ONCE at7/10.
 Campaign70 below is COMPLETE as ordinal8 with original-packet/final-documentation
 reviews/scoped clean-drained closure PASS; counted ONCE at8/10.
-Campaign71 below is SELECTED/PLANNED ordinal9, still8/10. Review/commit its
-concrete plan before source/tests; Campaign72 remains unselected.
+Campaign71 below is IMPLEMENTED/UNDER VERIFICATION as ordinal9, still8/10.
+Its reviewed plan preceded source/tests; Campaign72 remains unselected.
 
 ## Current direction — full non-ML larch2 feature parity
 
@@ -123,7 +123,26 @@ replay is implied by the new authorization.
 
 ## Campaign71 — bounded complete radius-best SPR
 
-SELECTED/PLANNED, ordinal9 under the SAME C31–40/larch63–72 goal, still8/10.
+IMPLEMENTED/UNDER VERIFICATION, ordinal9 under the SAME C31–40/larch63–72
+goal, still8/10. Reviewed plan `f5ffb26` precedes native `bf4c2f0`, resident
+`566cf00`, frontend `c1d49bb`, registration `4fcdffb`, independent native tests
+`691ce74` and resident/actual-CLI tests `f0541bd`. Source reviews PASS; checked
+implementation items below do NOT claim successful runtime qualification.
+FIRST incremental j2 production build PASS39.602028934s/123952KiB maximum-child
+RSS is nonisolated feedback, not a cold build or aggregate compiler-memory
+measurement. FIRST focused build PASS5.711242572s, then2/4 checks PASS: native
+kernel/helper pass, but resident/CLI reject their own incorrect hardcoded
+baseline UA0 prediction. Existing deterministic Fitch tie-breaking instead gives
+fixed UA A→tree-root C, total2/UA1. The independent model already computes1;
+R1 retains UA1 and the R2 winner has UA0. Independently reviewed TEST-only
+`02976e5` corrects those literals without production/fixture/science-total change;
+focused attempt2 PASS4/4, outer0.306838959s. Host `ece1519` has independent
+review and FIRST9/9 PASS0.479s unittest/0.639622419s outer; fake-failure printouts
+are negative controls, not acquisition failures. Original failed receipts are
+retained. Broader five-profile43-check/36-target verification is in progress;
+finite P1/P4 acquisition and final reviews remain pending. See
+[Campaign71 checkpoint](RESULTS.md#seventy-first-campaign-bounded-complete-radius-best-spr).
+
 Campaign70 establishes minimum-view→private-working→assigned publication, but
 its search still draws random proposals. Native larch2 `native_optimize.hpp:
 1624–1718,1943–1968` systematically visits lateral radius neighborhoods and ranks
@@ -133,7 +152,7 @@ This is partial optimizer parity, NOT full all-move/top-K, source condensation,
 canonical novelty, incremental delta scoring or a novel algorithm. Preserve
 every source identity; do not claim identical larch2 condensed candidate IDs.
 
-- [ ] Add compiled `radius_spr_job`/`run_radius_spr` in a small radius_spr.hpp/.cpp
+- [x] Add compiled `radius_spr_job`/`run_radius_spr` in a small radius_spr.hpp/.cpp
       interface and ONE typed sampling_executor::run_radius_spr dispatch on the
       existing libogi runtime. Job borrows exclusive usable/nonpending working,
       its frozen source and a DISTINCT private scoring/output budget; uses
@@ -141,7 +160,7 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       with capacity≥pair_cap and copied operation observations. Validate ALL
       spans/aliases/options/resources before resetting records/dispatching.
       No random RNG/trial fields or generic policy/job framework.
-- [ ] Source IDs ascend ORIGINAL active IDs below the frozen initial slot bound,
+- [x] Source IDs ascend ORIGINAL active IDs below the frozen initial slot bound,
       excluding UA/tree root. For each source ascend a=1..RADIUS, stopping at
       tree root, never UA. Visit ordered sibling subtrees excluding the previous
       source branch, preorder to depth RADIUS−a from each sibling root. This is
@@ -150,7 +169,7 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       not enumeration order. A constant-state iterator can use stable parent/
       next-child links ONLY between fully rolled-back trials; no recursion,
       persistent index/cache, fresh graft candidates or ancestor destinations.
-- [ ] Score baseline EXACTLY with existing direct working Fitch/frozen actual
+- [x] Score baseline EXACTLY with existing direct working Fitch/frozen actual
       UA and unchanged leaves; objective is total unit-cost Fitch, not incoming
       edge weights/mutation-record cost used to choose the minimum input tree.
       For EVERY emitted lateral pair, log the attempt, begin_trial, score any
@@ -158,14 +177,14 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       proposal rejection counts as a visited invalid/no-op pair; other errors
       fail after pending rollback. Existing ancestor/shape validity stays native.
       No graph snapshot/Fitch assignment or ancestral-genome mutation per query.
-- [ ] PAIR_CAP includes ALL enumerated pairs, including invalid/no-op pairs.
+- [x] PAIR_CAP includes ALL enumerated pairs, including invalid/no-op pairs.
       Exact exhaustion at the cap is complete; discovering one more pair means
       INCOMPLETE failure with no winner/publication, even if the recorded prefix
       improves. Cancellation/query/resource failure also leaves BASELINE active,
       never a pending edit or committed prefix; real metrics/charged inactive
       slots remain. Advance/check stop only at synchronous iterator/query gates.
       complete, scored, selected and committed are distinct report facts.
-- [ ] Only a COMPLETE scan chooses lowest absolute score STRICTLY below baseline,
+- [x] Only a COMPLETE scan chooses lowest absolute score STRICTLY below baseline,
       ties by(src,dst). No improvement is successful completed work, not random
       exhaustion. Replay known winner once against unchanged baseline, validate
       topology and commit after the last stop fence; NO extra score query on
@@ -173,7 +192,7 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       commit. Final assigned publication must independently equal selected
       score/UA. Any earlier native error rolls back the replay, preserving
       baseline. Report actual winner/scored/invalid/cap/slot/phase work, not RNG.
-- [ ] Plan ALL stable tentative slots: checked pair_cap+1 node hint includes
+- [x] Plan ALL stable tentative slots: checked pair_cap+1 node hint includes
       possible winner replay, not accepted count; edge history can append up to
       4*(pair_cap+1). Check ID arithmetic and candidate-span bytes; charge
       pair_cap*sizeof(record) journals to the controller before worker entry,
@@ -181,7 +200,7 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       output LIMIT. Existing native allocation failures may retain inactive
       prefixes, never an altered active baseline. All jobs join/drain; failures
       block final batch publication even when independent siblings succeeded.
-- [ ] Add workspace::spr_min_best_trees(prefix,source,sample_seed,start,count,
+- [x] Add workspace::spr_min_best_trees(prefix,source,sample_seed,start,count,
       radius,pair_cap,outputs[4],resident_minimum_best_spr_report&,error&) noexcept.
       Reuse ONE concrete minimum-view factory/final-assignment transaction with
       explicit random-versus-best leaves, not copied workspace pipelines or a
@@ -192,7 +211,7 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       full held-owner quotas, early view/plan retirement and source through final
       assignment remain. Final compact/Fitch/full owned verification REQUIRED;
       outputs independently survive source drop, or ALL are discarded on failure.
-- [ ] Actual `spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP)`
+- [x] Actual `spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP)`
       uses whole16-atom syntax/two names/five literal uint64s, kind40/bit39/
       action14, bindings14→15 and operation group9→10. RADIUS/PAIR_CAP positive;
       check cap+1/span arithmetic, count and ID range in staging-only semantics.
@@ -200,9 +219,14 @@ every source identity; do not claim identical larch2 condensed candidate IDs.
       signature parser. Explicitly add/test initial candidate bit39 BEFORE build.
       Port ACTUAL semantic fixture15 actions/newkind40/count2/action14 and new
       short14 negative while retaining ALL old short10/11/12/13 controls.
-      New copied schemas freeze early before native tests/host acquisition.
-- [ ] Independent literal oracle: UA0/root1/X2/a4=A, c3/b5=C, baseline6N/5E,
-      Fitch2/UA0. R1 order(2,3),(3,2),(4,5),(5,4) is four invalid binary no-ops,
+      Copied wire schemas are98-key summary/29-key views/139-key jobs. Full
+      ordered candidate journals remain caller-owned NATIVE API storage;
+      resident/CLI copy only aggregate/winner/geometry facts, never candidate
+      arrays/pointers or fabricated random trial/RNG rows.
+- [x] Independent literal oracle: UA0/root1/X2/a4=A, c3/b5=C, baseline6N/5E,
+      Fitch2/UA1 under existing tie-breaking (the initial plan incorrectly said
+      UA0; see first-failure checkpoint above). R1 order(2,3),(3,2),(4,5),(5,4)
+      is four invalid binary no-ops,
       complete no-improvement. R2 order(2,3),(3,2),(3,4),(3,5),(4,5),(4,3),(5,4),
       (5,3); four valid scores2,1,2,1, lex winner(3,5), final(a,(b,c))1/UA0.
       Cap4 sees that improving prefix but MUST fail incomplete/baseline intact;

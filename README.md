@@ -37,7 +37,8 @@ not abandoned. See the [current roadmap](PLAN.md#current-direction--full-non-ml-
 The completed five-campaign goal remains closed. A separately authorized TEN-
 campaign continuation starts at Campaign63 below, currently8/10 complete; the
 shared ckit ledger owns counting. The roadmap does not claim these missing
-features are implemented or preselect the remaining two scopes.
+features are implemented or preselect the final scope. Campaign71 is under
+verification, not counted as complete.
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -451,6 +452,33 @@ Fitch/copies remain and measured whole-workflow time is essentially flat.
 Controller peak sums are not high-water comparisons; see the authoritative
 [Campaign70 results](RESULTS.md#seventieth-campaign-minimum-source-views-into-retained-spr).
 
+Campaign71 implements bounded complete radius-best search through
+`spr_min_best_many(PREFIX,SOURCE,SAMPLE_SEED,START,COUNT,RADIUS,PAIR_CAP)`.
+Minimum STORED-record selection feeds private working trees; search then ranks
+unit-cost Fitch scores, not edge weights or stored mutation counts. It scans
+the entire prescribed lateral neighborhood, rolls back each candidate, and
+only then replays a strict best move, ties by `(src,dst)`. `PAIR_CAP` includes
+invalid/no-op pairs; an improving but incomplete prefix is FAILURE, never a
+published best result. Complete no-improvement is successful work. REQUIRED
+fresh Fitch assignment/full verification precedes all-or-none publication;
+final independent outputs survive source drop.
+
+The five numbers are decimal uint64 literals, COUNT1..4 and positive radius/cap
+with checked ID/journal/history arithmetic. Ordinary complete DAG/tree sources
+are accepted; explicit anchored fragments are not. Search caps apply to selected
+views, not all alternative DAG nodes. Reports expose aggregate scan/winner facts
+and98/29/139-key summary/view/job schemas, no random RNG/trials or resident
+candidate journal. Native callers retain the full ordered candidate span.
+Source/test reviews and first production build PASS, but FIRST focused execution
+finds a TEST-only baseline-UA prediction error: deterministic Fitch chooses
+total2/UA1, not the planned2/UA0; the actual winner remains1/UA0. First failure
+receipts are preserved; reviewed TEST-only `02976e5` then focused4/4 and FIRST
+host9/9 PASS without production changes. Broader five-profile43-check
+verification is in progress; finite P1/P4 acquisition is pending. Progress
+remains8/10; this is partial optimizer
+parity, not complete larch2 policy coverage. See the
+[Campaign71 checkpoint](RESULTS.md#seventy-first-campaign-bounded-complete-radius-best-spr).
+
 ## Larch3 resident workspace
 
 Load a native DAG once, then inspect it repeatedly without reloading:
@@ -481,6 +509,7 @@ sample(TREE, DAG, SEED, ID);
 sample_batch(PREFIX, DAG, SEED, START, COUNT);
 fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);
 spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);
+spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP);
 merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);
 merge_fragment(DEST, BASE, FRAGMENT);
 merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]);
