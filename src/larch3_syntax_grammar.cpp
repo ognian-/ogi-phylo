@@ -39,6 +39,7 @@ constexpr atom merger_prepared_keyword{atom_kind::literal, {"merger_publish_prep
 constexpr atom merger_add_keyword{atom_kind::literal, {"merger_add", 10}};
 constexpr atom merger_stage_fragment_keyword{atom_kind::literal, {"merger_stage_fragment", 21}};
 constexpr atom sample_min_many_keyword{atom_kind::literal, {"sample_min_many", 15}};
+constexpr atom spr_min_many_keyword{atom_kind::literal, {"spr_min_many", 12}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -54,6 +55,10 @@ constexpr atom stage_edge_literal{atom_kind::token_kind, {}, ckit::token_kind::i
 constexpr atom minimum_seed{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 2};
 constexpr atom minimum_start{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 3};
 constexpr atom minimum_count{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 4};
+constexpr atom minimum_spr_seed{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 3};
+constexpr atom minimum_spr_start{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 4};
+constexpr atom minimum_spr_count{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 5};
+constexpr atom minimum_spr_trials{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
 constexpr atom fragment_production[]{fragment_keyword, opening, name, comma,
                                     base_name, comma, fragment_name, closing};
 constexpr atom fragments_one_production[]{fragments_keyword, opening, name,
@@ -91,6 +96,9 @@ constexpr atom merger_add_production[]{merger_add_keyword, opening, name, comma,
 constexpr atom merger_stage_fragment_production[]{merger_stage_fragment_keyword, opening, name, comma, base_name, closing};
 constexpr atom sample_min_many_production[]{sample_min_many_keyword, opening, name, comma,
   base_name, comma, minimum_seed, comma, minimum_start, comma, minimum_count, closing};
+constexpr atom spr_min_many_production[]{spr_min_many_keyword, opening, name, comma,
+  base_name, comma, minimum_seed, comma, minimum_spr_seed, comma, minimum_spr_start,
+  comma, minimum_spr_count, comma, minimum_spr_trials, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -147,6 +155,9 @@ constexpr production merger_stage_fragment_alternatives[]{
 constexpr production sample_min_many_alternatives[]{
   {uint32_t(sample_min_many_kind), uint64_t{1} << (sample_min_many_kind - 1), sample_min_many_production, 12}
 };
+constexpr production spr_min_many_alternatives[]{
+  {uint32_t(spr_min_many_kind), uint64_t{1} << (spr_min_many_kind - 1), spr_min_many_production, 16}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -182,7 +193,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merger_stage_fragment_kind), {merger_stage_fragment_alternatives, 1, true},
    "expected merger_stage_fragment(BUILDER, SOURCE)", 2},
   {uint32_t(sample_min_many_kind), {sample_min_many_alternatives, 1, true},
-   "expected sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); SEED, START and COUNT must be single decimal uint64 literals", 2, 2, 3}
+   "expected sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); SEED, START and COUNT must be single decimal uint64 literals", 2, 2, 3},
+  {uint32_t(spr_min_many_kind), {spr_min_many_alternatives, 1, true},
+   "expected spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); numeric arguments must be single decimal uint64 literals", 2, 2, 5}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -197,9 +210,10 @@ constexpr production fragment_prefix[]{
   {uint32_t(merger_publish_prepared_kind), 0, merger_prepared_production, 1},
   {uint32_t(merger_add_kind), 0, merger_add_production, 1},
   {uint32_t(merger_stage_fragment_kind), 0, merger_stage_fragment_production, 1},
-  {uint32_t(sample_min_many_kind), 0, sample_min_many_production, 1}
+  {uint32_t(sample_min_many_kind), 0, sample_min_many_production, 1},
+  {uint32_t(spr_min_many_kind), 0, spr_min_many_production, 1}
 };
-constexpr syntax_description resident_prefix{fragment_prefix, 13, false};
+constexpr syntax_description resident_prefix{fragment_prefix, 14, false};
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
 // Stable syntax IDs are deliberately independent of native arithmetic IDs.

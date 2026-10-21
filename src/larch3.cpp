@@ -18,7 +18,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
@@ -33,6 +33,7 @@ static_assert(uint64_t(command_kind::merger_publish_prepared) == grammar_detail:
 static_assert(uint64_t(command_kind::merger_add) == grammar_detail::merger_add_kind);
 static_assert(uint64_t(command_kind::merger_stage_fragment) == grammar_detail::merger_stage_fragment_kind);
 static_assert(uint64_t(command_kind::sample_min_many) == grammar_detail::sample_min_many_kind);
+static_assert(uint64_t(command_kind::spr_min_many) == grammar_detail::spr_min_many_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -68,6 +69,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::sample: return {"expected sample(TREE, DAG, SEED, ID)", 4, 2, 2, false};
     case command_kind::sample_batch: return {"expected sample_batch(PREFIX, DAG, SEED, START, COUNT)", 5, 2, 3, false};
     case command_kind::sample_min_many: return {"expected sample_min_many(PREFIX, SOURCE, SEED, START, COUNT)", 5, 2, 3, false};
+    case command_kind::spr_min_many: return {"expected spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS)", 7, 2, 5, false};
     case command_kind::spr: return {"expected spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])", 5, 2, 3, false};
     case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
@@ -448,7 +450,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     syntax.words[list_name_count_word] = described.name_count;
     // This two-name layout alone has numeric count at5; old wide-name spans
     // occupy that word and must never be overwritten by a common assignment.
-    if (command_kind(described.kind) == command_kind::sample_min_many)
+    if (command_kind(described.kind) == command_kind::sample_min_many ||
+        command_kind(described.kind) == command_kind::spr_min_many)
       syntax.words[numeric_count_word] = described.edge_count;
     for (size_t i = 0; i < described.edge_count; ++i) {
       const auto edge = described.source_edges[i];
@@ -701,7 +704,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 12 || names < 1 || names > 5)
+  if (!opaque || !inputs || count != 2 || action > 13 || names < 1 || names > 5)
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -716,7 +719,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     memcpy(name, source.data + size_t(begin), size_t(end - begin));
     if (!valid_name(name)) return fail_names("invalid object identifier",
       {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
-    if (action == 12 && !i && end - begin > 61)
+    if ((action == 12 || action == 13) && !i && end - begin > 61)
       return fail_names("PREFIX exceeds 61 bytes",
         {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)});
   }
@@ -736,13 +739,19 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       value.words[word + i] = edge;
     }
   }
-  if (action == 12) {
-    if (value.words[numeric_count_word] != 3)
+  if (action == 12 || action == 13) {
+    const bool spr = action == 13;
+    const size_t numbers = spr ? 5 : 3;
+    const size_t start_index = spr ? 2 : 1, count_index = spr ? 3 : 2;
+    if (value.words[numeric_count_word] != numbers)
       return fail_names("invalid minimum sampling numeric layout", context.subject().source);
-    ckit::span count_source{};
+    ckit::span count_source{}, trials_source{};
     const char* literal_errors[]{"SEED must be one decimal uint64 literal",
       "START must be one decimal uint64 literal", "COUNT must be one decimal uint64 literal"};
-    for (size_t i = 0; i < 3; ++i) {
+    const char* spr_literal_errors[]{"SAMPLE_SEED must be one decimal uint64 literal",
+      "SPR_SEED must be one decimal uint64 literal", "START must be one decimal uint64 literal",
+      "COUNT must be one decimal uint64 literal", "TRIALS must be one decimal uint64 literal"};
+    for (size_t i = 0; i < numbers; ++i) {
       const auto packed = value.words[numeric_word + i];
       const auto begin = size_t(uint32_t(packed)), end = size_t(uint32_t(packed >> 32));
       if (begin >= context.token_count() || end != begin + 1)
@@ -750,14 +759,17 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       const auto token = context.token_at(begin);
       uint64_t number{};
       if (token.kind != ckit::token_kind::integer || !unsigned_decimal(context.text(token), number))
-        return fail_names(literal_errors[i], token.source);
+        return fail_names(spr ? spr_literal_errors[i] : literal_errors[i], token.source);
       value.words[numeric_word + i] = number;
-      if (i == 2) count_source = token.source;
+      if (i == count_index) count_source = token.source;
+      if (spr && i == 4) trials_source = token.source;
     }
-    const auto count = value.words[numeric_word + 2];
+    const auto count = value.words[numeric_word + count_index];
     if (count < 1 || count > 4) return fail_names("COUNT must be 1..4", count_source);
-    if (value.words[numeric_word + 1] > __UINT64_MAX__ - (count - 1))
+    if (value.words[numeric_word + start_index] > __UINT64_MAX__ - (count - 1))
       return fail_names("START + COUNT - 1 exceeds uint64 range", count_source);
+    if (spr && (value.words[numeric_word + 4] < 1 || value.words[numeric_word + 4] > 8))
+      return fail_names("TRIALS must be 1..8", trials_source);
   }
   return native_result::ready;
 }
@@ -774,7 +786,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 13
+    inputs, 2, {}, prepare_resident_command, &native, 14
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -789,7 +801,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
-  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind) || kind == command_kind::sample_min_many) { resolve_resident_command(context, delta); return; }
+  if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind) || kind == command_kind::sample_min_many || kind == command_kind::spr_min_many) { resolve_resident_command(context, delta); return; }
   uint64_t environment{};
   if (!preceding_environment(context, delta, environment)) return;
   value.words[environment_word] = environment;
@@ -875,8 +887,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and described scientific commands kinds22..38 use bits21..37.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37);
+  // and described scientific commands kinds22..39 use bits21..38.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -962,6 +974,66 @@ bool sample_response_minimum(FILE* output, resident_minimum_sample_report const&
     {"native_controller_current_bytes",report.native_controller_current_bytes}
   };
   return response_numbers(output, fields, sizeof(fields) / sizeof(*fields));
+}
+bool spr_response_minimum(FILE* output, resident_minimum_spr_report const& report) noexcept {
+  const auto& preparation = report.preparation; const auto& sampling = report.sampling;
+  const auto source = report.common.jobs[0].source;
+  const response_number fields[]{
+    {"source_slot",source.slot},{"source_generation",source.generation},{"sample_seed",report.sample_seed},
+    {"minimum_attempted",preparation.attempted},{"minimum_prepared",preparation.prepared},
+    {"minimum_cancelled",preparation.cancelled},{"minimum_source_nodes",preparation.source_nodes},
+    {"minimum_source_edges",preparation.source_edges},{"minimum_mutations",preparation.minimum_mutations},
+    {"minimum_dp_nodes",preparation.dp_nodes},{"minimum_dp_edges",preparation.dp_edges},
+    {"minimum_dp_clades",preparation.dp_clades},{"minimum_payload_bytes",preparation.payload_bytes},
+    {"minimum_validation_ns",preparation.validation_ns},{"minimum_dp_ns",preparation.dp_ns},
+    {"minimum_total_ns",preparation.total_ns},{"minimum_budget_current_bytes",preparation.budget_current_bytes},
+    {"minimum_budget_peak_bytes",preparation.budget_peak_bytes},{"minimum_problem",uint64_t(preparation.problem)},
+    {"minimum_problem_offset",preparation.problem_offset},
+    {"source_prepare_ns",report.source_prepare_ns},{"sampling_ns",report.sampling_ns},
+    {"native_source_current_bytes",report.native_source_current_bytes},
+    {"native_controller_current_bytes",report.native_controller_current_bytes},
+    {"search_source_current_bytes",report.search_source_current_bytes},
+    {"search_controller_current_bytes",report.search_controller_current_bytes},
+    {"publication_source_current_bytes",report.publication_source_current_bytes},
+    {"publication_controller_current_bytes",report.publication_controller_current_bytes},
+    {"sampling_workers_requested",sampling.workers_requested},{"sampling_workers_used",sampling.workers_used},
+    {"sampling_submitted",sampling.submitted},{"sampling_succeeded",sampling.succeeded},
+    {"sampling_failed",sampling.failed},{"sampling_cancelled",sampling.cancelled},
+    {"sampling_reserved_bytes",sampling.aggregate_reserved_bytes},{"sampling_owned_live_bytes",sampling.owned_live_bytes},
+    {"sampling_owned_peak_upper_bound_bytes",sampling.owned_peak_upper_bound_bytes},
+    {"sampling_scratch_peak_upper_bound_bytes",sampling.scratch_peak_upper_bound_bytes},
+    {"sampling_allocations",sampling.allocation_count},{"sampling_tracked_copy_bytes",sampling.tracked_copy_bytes},
+    {"sampling_planned_bytes",sampling.planned_bytes},{"sampling_runtime_reserved_bytes",sampling.reserved_bytes},
+    {"sampling_metadata_bytes",sampling.metadata_bytes},{"sampling_index_bytes",sampling.index_bytes},
+    {"sampling_virtual_bytes",sampling.virtual_bytes},{"sampling_prepare_ns",sampling.prepare_ns},
+    {"sampling_batch_ns",sampling.batch_ns}
+  };
+  return response_numbers(output, fields, sizeof(fields) / sizeof(*fields));
+}
+bool spr_response_views(FILE* output, const char* prefix,
+    resident_minimum_spr_report const& report) noexcept {
+  for (size_t i = 0; i < report.common.count; ++i) {
+    const auto& job = report.common.jobs[i]; const auto& view = report.views[i];
+    const auto& selected = view.selection; const auto& validation = view.validation;
+    const response_number fields[]{
+      {"status",uint64_t(view.status)},{"problem",uint64_t(view.problem)},{"problem_offset",view.problem_offset},
+      {"selected_nodes",selected.selected_nodes},{"selected_edges",selected.selected_edges},
+      {"selected_mutations",selected.selected_mutations},{"selected_alleles",selected.selected_alleles},
+      {"clades",selected.clades},{"choice_groups",selected.choice_groups},{"rng_draws",selected.rng_draws},
+      {"source_edges_examined",selected.source_edges_examined},{"selection_signature",selected.selection_signature},
+      {"workspace_bytes",selected.workspace_bytes},{"payload_copied_bytes",selected.payload_copied_bytes},
+      {"plan_ns",selected.plan_ns},{"emit_ns",selected.emit_ns},{"genome_ns",selected.genome_ns},
+      {"finalize_ns",selected.finalize_ns},{"sampling_ns",selected.total_ns},
+      {"validation_nodes",validation.nodes},{"validation_edges",validation.edges},
+      {"validation_clades",validation.clades},{"validation_leaves",validation.leaves},
+      {"semantics_ns",validation.semantics_ns},{"embedding_ns",validation.embedding_ns},
+      {"validation_ns",validation.total_ns},{"retained_bytes",view.retained_bytes}
+    };
+    if (fprintf(output,"spr_min_view %s_%u id=%llu source=%u:%llu",prefix,unsigned(i),
+        (unsigned long long)job.id,job.source.slot,(unsigned long long)job.source.generation) < 0 ||
+        !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  return true;
 }
 int merge_response_summary(FILE* output, char const* label, char const* name,
     object_handle handle, resident_merge_report const& report, bool continued) noexcept {
@@ -1902,12 +1974,21 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           }
         }
       }
-    } else if (kind == command_kind::spr) {
-      object_handle sources[4]{}, outputs[4]{}; resident_spr_report report{};
-      const auto count = size_t(expected.names - 1);
-      for (size_t i = 0; i < count; ++i)
-        if (!workspace.lookup(names[i + 1], sources[i], err)) return failed();
-      if (!workspace.spr_trees(names[0], sources, count, numbers[0], numbers[1], numbers[2], outputs, report, err)) return failed();
+    } else if (kind == command_kind::spr || kind == command_kind::spr_min_many) {
+      const bool minimum = kind == command_kind::spr_min_many;
+      object_handle sources[4]{}, outputs[4]{};
+      resident_spr_report ordinary{}; resident_minimum_spr_report minimum_report{};
+      auto& report = minimum ? minimum_report.common : ordinary;
+      const auto count = minimum ? size_t(numbers[3]) : size_t(expected.names - 1);
+      if (minimum) {
+        if (!workspace.lookup(names[1], source_handle, err) ||
+            !workspace.spr_min_trees(names[0], source_handle, numbers[0], numbers[1], numbers[2],
+              count, numbers[4], outputs, minimum_report, err)) return failed();
+      } else {
+        for (size_t i = 0; i < count; ++i)
+          if (!workspace.lookup(names[i + 1], sources[i], err)) return failed();
+        if (!workspace.spr_trees(names[0], sources, count, numbers[0], numbers[1], numbers[2], outputs, report, err)) return failed();
+      }
       ++impl_->committed; // All exact-assigned owners precede the one response boundary.
       if (output) {
         const auto& runtime = report.runtime; const auto& search = report.search; const auto& publication = report.publication;
@@ -1933,7 +2014,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           {"controller_current_bytes",control.current_bytes},{"controller_peak_bytes",control.peak_bytes},
           {"controller_scratch_peak_bytes",control.scratch_peak_bytes},{"controller_allocations",control.allocations},{"controller_tracked_copy_bytes",control.tracked_copy_bytes}
         };
-        if (fprintf(output,"spr %s",names[0]) < 0 || !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) written=-1;
+        if (fprintf(output,"%s %s",minimum ? "spr_min_many" : "spr",names[0]) < 0 ||
+            !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),!minimum)) written=-1;
+        if (minimum && written >= 0 && (!spr_response_minimum(output,minimum_report) ||
+            !spr_response_views(output,names[0],minimum_report))) written=-1;
         const auto prefix_size = strlen(names[0]);
         char destinations[4][64]{};
         for (size_t i=0;i<count;++i) {
@@ -1992,7 +2076,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             {"output_scratch_peak_bytes",budget.scratch_peak_bytes},{"output_allocations",budget.allocations},{"output_tracked_copy_bytes",budget.tracked_copy_bytes},
             {"prepare_ns",job.prepare_ns},{"search_ns",job.search_ns},{"publication_ns",job.publication_ns}
           };
-          if (fprintf(output,"spr_job %s id=%llu source=%u:%llu handle=%u:%llu",destinations[i],(unsigned long long)job.id,
+          if (fprintf(output,"%s %s id=%llu source=%u:%llu handle=%u:%llu",minimum ? "spr_min_job" : "spr_job",destinations[i],(unsigned long long)job.id,
               job.source.slot,(unsigned long long)job.source.generation,outputs[i].slot,(unsigned long long)outputs[i].generation)<0 ||
               !response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
         }
@@ -2018,7 +2102,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             {"query_leaf_projection_shared_subtrees_skipped",query.leaf_projection_genome.shared_subtrees_skipped},{"query_leaf_projection_shared_entries_skipped",query.leaf_projection_genome.shared_entries_skipped},
             {"proposal_ns",trial.proposal_ns},{"decision_ns",trial.decision_ns},{"query_ns",trial.query.total_ns},{"query_allocations",trial.query.allocation_delta},{"query_tracked_copy_bytes",trial.query.copy_delta}
           };
-          if (fprintf(output,"spr_trial %s id=%llu trial=%llu",destinations[i],(unsigned long long)report.jobs[i].id,(unsigned long long)t)<0 ||
+          if (fprintf(output,"%s %s id=%llu trial=%llu",minimum ? "spr_min_trial" : "spr_trial",destinations[i],(unsigned long long)report.jobs[i].id,(unsigned long long)t)<0 ||
               !response_numbers(output,row,sizeof(row)/sizeof(*row))) written=-1;
         }
       }
@@ -2145,6 +2229,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
         "sample_batch(PREFIX, DAG, SEED, START, COUNT);\n"
         "sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); explicitly samples stored-mutation minimum trees.\n"
+        "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views directly into retained SPR.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
@@ -2180,6 +2265,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Eligible minimum edges tie locally uniformly; this is NOT uniform sampling over complete optimal trees.\n"
         "PREFIX<=61, COUNT=1..4 and checked contiguous IDs apply; old sample/sample_batch stay uniform with unchanged syntax.\n"
         "minimum_* preparation timers nest source_prepare_ns; retained payload is not whole controller charge.\n"
+        "spr_min_many takes five single decimal uint64 literals: COUNT=1..4, TRIALS=1..8, checked START+COUNT-1.\n"
+        "One minimum plan selects views, then retires before retained search/final exact Fitch assignment; no initial owned samples.\n"
+        "SOURCE must be a complete DAG/tree, not an anchored fragment; selected views obey search caps.\n"
         "native_source/controller_current_bytes describe pre-runtime CURRENT charges with the table once; final controller is retired.\n"
         "SPR publishes 1..4 assigned trees/fragments together; PREFIX<=61, TRIALS=1..8, checked IDs START+i.\n"
         "Inputs need genuine sampled/Fitch-tree or fragment SPR eligibility; each fragment keeps its kind and fixed UA.\n"
