@@ -82,7 +82,8 @@ void staged(const retained_subdag_stage_report& report,uint64_t index,uint64_t l
     report.work.internal_edges==internal && !report.work.context_attachments && rt::stage_timing(report));
 }
 void successful(storage_backend pool,genome_mode mode,bool reverse,bool reorder,bool legacy) {
-  memory_budget output_memory{64*sd::mib},scratch{32*sd::mib}; graph first{},last{}; error err{};
+  // frozen observes the whole budget, so the first snapshot owns it exclusively.
+  memory_budget first_output_memory{32*sd::mib},output_memory{64*sd::mib},scratch{32*sd::mib}; graph first{},last{}; error err{};
   {
     memory_budget state{64*sd::mib}; auto options=plan(state,pool,mode); options.force_hash_collisions=true; merge_dag owner{}; REQUIRE(seed(owner,options,err)); prefix saved{}; REQUIRE(capture(owner,saved)); const auto metrics=owner.metrics;
     retained_subdag_stage_report sr{}; retained_subdag_reconcile_report rr{};
@@ -96,7 +97,7 @@ void successful(storage_backend pool,genome_mode mode,bool reverse,bool reorder,
     CHECK(owner.node_count()==15 && owner.edge_count()==21); REQUIRE(owner.try_reconcile_subdag_contexts(rr,err));
     CHECK(rr.ready && !rr.waiting && rr.intent_count==2 && !rr.waiting_intents && rr.work.context_attachments==2 && rt::reconcile_timing(rr));
     auto status=owner.retained_subdag_status(); CHECK(status.intent_count==2 && status.matched_intents==2 && status.reconciled_prefix_nodes==15 && !status.dirty);
-    REQUIRE(owner.snapshot(first,plan(output_memory,pool,mode),err)); CHECK(sd::science(first,rt::ab(),scratch,err) && first.mutations.size()==23); occurrences(owner,saved,1,false);
+    REQUIRE(owner.snapshot(first,plan(first_output_memory,pool,mode),err)); CHECK(sd::science(first,rt::ab(),scratch,err) && first.mutations.size()==23); occurrences(owner,saved,1,false);
     fitch_test::frozen frozen{first};
     if (legacy) {
       memory_budget source{32*sd::mib}; graph c{}; REQUIRE(sd::tiny::emit(rt::third(),c,plan(source,pool,mode),err)); subdag_context_report immediate{}; REQUIRE(owner.add_subdag_contexts(c,1,immediate,err));
@@ -126,13 +127,14 @@ void all_root_waiting(storage_backend pool,genome_mode mode,bool reverse) {
   graph output{}; REQUIRE(owner.snapshot(output,plan(output_memory,pool,mode),err)); CHECK(sd::science(output,rt::with_old_root(),scratch,err) && output.mutations.size()==37);
 }
 void weights_and_multiplicity(storage_backend pool,genome_mode mode,bool positive_first) {
-  memory_budget state{64*sd::mib},output_memory{64*sd::mib},scratch{32*sd::mib}; error err{}; merge_dag owner{}; const auto options=plan(state,pool,mode); REQUIRE(seed(owner,options,err)); prefix saved{}; REQUIRE(capture(owner,saved));
+  // Keep the frozen first snapshot's budget independent of later destinations.
+  memory_budget state{64*sd::mib},first_output_memory{32*sd::mib},output_memory{64*sd::mib},scratch{32*sd::mib}; error err{}; merge_dag owner{}; const auto options=plan(state,pool,mode); REQUIRE(seed(owner,options,err)); prefix saved{}; REQUIRE(capture(owner,saved));
   auto a=sf::first(); a.arcs[8].weight=positive_first ? 0.0f : -0.0f; retained_subdag_stage_report sr{}; retained_subdag_reconcile_report rr{};
   REQUIRE(stage(owner,a,8,options,sr,err) && stage(owner,sf::second(),6,options,sr,err) && owner.try_reconcile_subdag_contexts(rr,err));
   a.arcs[8].weight=positive_first ? -0.0f : 0.0f; REQUIRE(stage(owner,a,8,options,sr,err)); staged(sr,2,3,2);
   REQUIRE(owner.try_reconcile_subdag_contexts(rr,err)); CHECK(rr.work.context_attachments==1); occurrences(owner,saved,2,false);
   REQUIRE(stage(owner,rt::third(),1,options,sr,err)); staged(sr,3,8,9); REQUIRE(owner.try_reconcile_subdag_contexts(rr,err)); CHECK(rr.work.context_attachments==5 && owner.retained_subdag_status().intent_count==4);
-  occurrences(owner,saved,2,true); graph first{}; REQUIRE(owner.snapshot(first,plan(output_memory,pool,mode),err)); CHECK(sd::science(first,rt::abc(positive_first ? 0.0f : -0.0f),scratch,err)); fitch_test::frozen frozen{first};
+  occurrences(owner,saved,2,true); graph first{}; REQUIRE(owner.snapshot(first,plan(first_output_memory,pool,mode),err)); CHECK(sd::science(first,rt::abc(positive_first ? 0.0f : -0.0f),scratch,err)); fitch_test::frozen frozen{first};
   a.arcs[8].weight=-3.5f; REQUIRE(stage(owner,a,8,options,sr,err)); staged(sr,4,3,2); REQUIRE(owner.try_reconcile_subdag_contexts(rr,err)); CHECK(rr.work.context_attachments==2 && owner.retained_subdag_status().intent_count==5);
   occurrences(owner,saved,3,true); graph last{}; REQUIRE(owner.snapshot(last,plan(output_memory,pool,mode),err)); CHECK(sd::science(last,rt::abc(-3.5f),scratch,err) && frozen.unchanged(first));
   history done{}; REQUIRE(done.capture(owner)); REQUIRE(owner.try_reconcile_subdag_contexts(rr,err)); CHECK(!rr.work.context_attachments && done.unchanged(owner));
