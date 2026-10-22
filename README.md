@@ -15,12 +15,28 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Current App80 implements opt-in `merger_add_prepared(M,INPUT0..3)` through the
+Current App81 implements an API-first SPR walk policy with explicit per-move
+acceptance threshold and cumulative committed-worsening budget, both default0.
+Uniform selection precedes the remaining-budget check; a blocked draw stops
+successfully without committing or claiming convergence. No new resident
+command/flag exposes this policy yet, and enlarged native report records may
+change physical allocation-byte observations.
+
+`sample`, `sample_batch`, `extract` and `extract_many` now compose ORIGINAL
+argument ranges using real closed grammarlets, whole role productions and
+separate meaning rules. Full checked expressions, constants, old actions/wires
+remain; SIX richer command families still use bootstrap fallback. Release43/43
+passes after two preserved TEST-only fixes; FIRST Debug/ASan/UBSan/TSan34/34
+each PASS and native jobs are drained. Native four-job functional checks agree
+across P1/P4, not a timing-win claim. Ordinal4 awaits final review/scoped closure
+at ACTIVE3/5. See [App81 results](RESULTS.md#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars).
+
+App80 implements opt-in `merger_add_prepared(M,INPUT0..3)` through the
 existing retained merger: prepare unique immutable handles, join the complete
 batch, then import EVERY occurrence in order. It creates no implicit output or
 snapshot; donors may be dropped after the call and explicit publication remains
 separate. Seven nonnumeric control families now use whole syntax and separate
-semantic rules, leaving ten active numeric/rich bootstrap families. Existing
+semantic rules, leaving ten active numeric/rich bootstrap families at that closure. Existing
 serial defaults and old actions/wires stay unchanged.
 
 FIRST Release34/34 and Debug/ASan/UBSan/TSan25/25 each pass without failure/retry;

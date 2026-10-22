@@ -5,7 +5,70 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [retained prepared ingestion and control grammars](#eightieth-campaign-retained-prepared-ingestion-and-control-grammars), COMPLETE with FIRST all-five affected runtime scopes, FIRST finite pair, independent source/test/packet/current-document reviews and scoped clean/drained closure PASS. Ordinal3 counts once at3/5 under the SAME ACTIVE C46–50/larch78–82 goal. App78/79 are COMPLETE as ordinals1/2. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+Current implementation: [budgeted worsening and original-range command grammars](#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars), implemented/source-reviewed with Release43/43 retry and FIRST Debug/ASan/UBSan/TSan34/34 each PASS; native jobs are drained. Ordinal4 awaits final review/scoped closure under the SAME ACTIVE C46–50/larch78–82 goal,3/5. App78/79/80 are COMPLETE as ordinals1/2/3. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+
+## Eighty-first campaign: budgeted worsening and original-range command grammars
+
+Reviewed plan `76a85ed` preceded source/tests. Native `05d5bc7` extends the
+existing radius walk API with `accept_threshold` and `worsening_budget`, both
+default0, through the SAME typed executor/scanner. Every complete CURRENT scan
+uniformly selects among all valid scored directed records within the per-move
+threshold FIRST; only then may the selected positive delta exhaust the remaining
+budget. A blocked draw is a completed successful stop with consumed RNG prefix,
+known unchanged endpoint and no replay/commit, NOT no-eligible convergence or a
+step-limit event. Spending sums COMMITTED positive deltas; later improvements
+and neutral moves never refund it. Finite UINT64_MAX is a value, not an unlimited
+sentinel. Existing default0 nonworsening/RNG science and old command keys stay
+unchanged; enlarged step/job/report records correctly change physical sizeof-
+based admission. This is API-first, with no new resident command, flag, owner,
+extra score query, temperature/cooling/patience policy or escape guarantee.
+Fresh final assigned Fitch still must match BOTH total and UA before merge-back.
+
+Frontend `9f7104c` drives a neutral original-token argument transducer using
+independently authored lexical boundary descriptions and depth/separator rules.
+Ranges preserve actual wrapper/parent grammarlet identities and original comma/
+token indices, not synthesized token metadata or78's error-only view. Seven
+WHOLE role productions in30-/44-atom groups and seven independent meaning clauses
+now own `sample`, `sample_batch`, `extract`, `extract_many`. Whole roles precede
+the existing no-fold binary syntax check on every numeric capture; only complete
+syntax can publish a fact. Actual predecessor/environment dependencies then
+support semantic folding, preserving all uint64 expressions/constants,32-token/
+depth8/name63/PREFIX61 and COUNT/START diagnostics. Source review retained old
+first-fault priority for empty/suffix/ninth-range errors BEFORE execution.
+SIX active fallback families remain: `spr`, `begin`, `clades`, `merge_clade`,
+`merge_clades`, `merge_clades_into`. This is genuine partial grammar migration,
+not complete conversion; existing scientific runtime actions/wires are unchanged.
+
+Initial independent native/CLI tests `1d8f5fa` and real-context private argument/
+meaning fixtures `05b747d` were source-reviewed. The FIRST affected Release
+build failed after40.424s on a NEW test's range-for over `output.edges`, which
+has no ADL begin/end; TEST-only indexed-loop repair `55813fe` produced build2
+PASS in5.016s. FIRST affected Release runtime was42/43 in7.868s, with29 new CLI
+children, failing only the new positive whole-file invocation: default line mode
+correctly resets constants between submissions. Existing submission-mode tests
+already pin that contract. TEST-only `87f1348` selects whole-file submission mode
+for that positive case, without removing assertions or changing production;
+retry passes43/43 in7.760s with all30 new CLI children. Both original failures
+remain preserved; the compile failure executed no runtime. Costs are configured
+incremental/nonisolated j4 wall observations, not cold/RSS measurements.
+FIRST Debug/ASan/fail-fast UBSan/TSan each pass34/34 in15.997/34.285/22.074/
+81.929s (TSan CTest reports81.92s; shell wall81.929s). D/A/U/T configure costs
+are0.506/0.521/0.523/0.534s, builds50.375/78.109/95.449/64.051s, in the same
+configured incremental/nonisolated scope. All native/compiler jobs are drained.
+
+Qualifying Release retry's native functional P1/chain and P4/CDRA four-job checks complete with
+359 queries, seven commits and two cumulative committed-worsening units.
+Job-report allocation deltas sum3252 and tracked-copy deltas0, covering walk-time
+working/score allocations rather than source setup, controller, caller journals
+or final assignment. Batch times16.367934/6.278243ms are FUNCTIONAL, nonisolated
+test observations with DIFFERENT backends, not a worker-speedup/allocator win.
+The separate mixed P4/chain batch has354 queries/six commits,3204 allocations/
+0 copy bytes in the same job-delta scope, and retains honest partial failure.
+Full assignment/UA/source immutability and budget-stop behavior are verified by
+independent literal neighborhood/Fitch/RNG oracles, not a biological escape claim.
+Actual receipts are external in `campaign49-larch81.S7n2Se`. Ordinal4 remains
+uncounted at ACTIVE3/5 pending final profile-document review and scoped
+coordinated closure. App82 is unselected.
 
 ## Eightieth campaign: retained prepared ingestion and control grammars
 
