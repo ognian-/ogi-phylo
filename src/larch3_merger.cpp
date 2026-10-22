@@ -297,10 +297,23 @@ bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t sta
                                size_t count, uint64_t radius, uint64_t pair_cap,
                                uint64_t max_moves, resident_merger_collect_report& report,
                                error& err) noexcept {
+  return collect_merger(handle, seed, start, count, radius, pair_cap, max_moves,
+    radius_spr_collect_acceptance::strict_profitable, report, err);
+}
+bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t start,
+                               size_t count, uint64_t radius, uint64_t pair_cap,
+                               uint64_t max_moves, radius_spr_collect_acceptance acceptance,
+                               resident_merger_collect_report& report, error& err) noexcept {
   report = {};
   report.sample_seed = seed; report.start = start; report.count = count;
   report.radius = radius; report.pair_cap = pair_cap; report.max_moves = max_moves;
   operation_timer elapsed{report.total_ns};
+  if (acceptance != radius_spr_collect_acceptance::strict_profitable &&
+      acceptance != radius_spr_collect_acceptance::nonworsening) {
+    fail(err, errc::invalid_graph, 0, "invalid retained collection acceptance policy");
+    report.problem = err.code; report.problem_offset = err.offset;
+    return false;
+  }
   if (!valid_merger(handle, err)) {
     report.problem = err.code; report.problem_offset = err.offset;
     return false;
@@ -319,7 +332,7 @@ bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t sta
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
     return collect_merger_impl(owner.native, seed, start, count, radius, pair_cap,
-                               max_moves, report, err);
+                               max_moves, acceptance, report, err);
   }();
   if (!owner.native.usable()) {
     owner.phase = merger_phase::failed;

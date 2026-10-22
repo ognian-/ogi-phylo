@@ -724,6 +724,7 @@ class workspace {
                          resident_minimum_collect_report*, error&) noexcept;
   bool collect_merger_impl(merge_dag&, uint64_t seed, uint64_t start, size_t count,
                            uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
+                           radius_spr_collect_acceptance,
                            resident_merger_collect_report&, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
@@ -1068,6 +1069,12 @@ class workspace {
   // or reconcile afterwards. No BASE/source handle or graph slot is acquired.
   bool collect_merger(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
                        uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
+                       resident_merger_collect_report&, error&) noexcept;
+  // Explicit acceptance applies to THIS call only. The overload above remains
+  // strict-profitable; nonworsening additionally retains equal-score records.
+  bool collect_merger(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
+                       uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
+                       radius_spr_collect_acceptance,
                        resident_merger_collect_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each

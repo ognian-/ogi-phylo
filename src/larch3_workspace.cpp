@@ -196,6 +196,7 @@ struct workspace::feedback_step {
   collect_step_observation* collect{};
   uint64_t reservation{};
   size_t rank{};
+  radius_spr_collect_acceptance acceptance{radius_spr_collect_acceptance::strict_profitable};
   resident_feedback_assignment& assignment(bool baseline, size_t i) noexcept {
     if (collect) return baseline ? collect->baseline[i] : collect->rank[rank].jobs[i].assignment;
     return baseline ? descent->baseline[i] : descent->endpoint[i];
@@ -909,7 +910,8 @@ bool workspace::spr_feedback_impl(const char* destination, object_handle base_ha
 }
 bool workspace::collect_merger_impl(merge_dag& merger, uint64_t sample_seed, uint64_t start,
                                     size_t count, uint64_t radius, uint64_t pair_cap,
-                                    uint64_t max_moves, resident_merger_collect_report& report,
+                                    uint64_t max_moves, radius_spr_collect_acceptance acceptance,
+                                    resident_merger_collect_report& report,
                                     error& err) noexcept {
   // The owner TU already established usable READY state. Do every scalar,
   // history/journal and held-LIMIT check before the first native snapshot.
@@ -988,6 +990,7 @@ bool workspace::collect_merger_impl(merge_dag& merger, uint64_t sample_seed, uin
       collect_step_observation collection{report};
       feedback_step step{source, merger, controller, working_memory, assigned_memory,
                          executor, candidates, unused_epochs, ranks, nullptr, &collection, reservation};
+      step.acceptance = acceptance;
       object_handle unused[4]{};
       const bool collected = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
         nullptr, nullptr, nullptr, nullptr, err, &step, &phase);
@@ -1200,7 +1203,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               auto& job = collect_jobs[i];
               job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
               job.options = options; job.algorithm = algorithm;
-              job.operation = {radius, pair_cap, max_moves};
+              job.operation = {radius, pair_cap, max_moves, feedback->acceptance};
               job.leaf_access = working_fitch_leaf_access::stream;
               job.candidates = candidates.data() + i * size_t(pair_cap);
               job.candidate_capacity = size_t(pair_cap);
