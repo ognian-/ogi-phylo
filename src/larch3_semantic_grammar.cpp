@@ -54,6 +54,14 @@ constexpr clause checkpoints_clauses[]{ {checkpoints_matches,3,1,0,{},false,true
 constexpr semantic_description checkpoints_meaning{
   inputs,2,checkpoints_clauses,1,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate fanout_matches[]{
+  {0,0,__UINT64_MAX__,merger_walk_fanout_kind},
+  {0,5,__UINT64_MAX__,10}, {0,15,__UINT64_MAX__,1}
+};
+constexpr clause fanout_clauses[]{ {fanout_matches,3,2,0,{},false,true,0} };
+constexpr semantic_description fanout_meaning{
+  inputs,2,fanout_clauses,1,command_key,ckit::fact_domain::semantic
+};
 constexpr semantic_description no_nested_walk_meaning{};
 // Independent outer and inner recipes own source-order word mapping and the
 // point at which bounded scientific constraints precede later numeric folds.
@@ -63,6 +71,10 @@ constexpr budgeted_number_rule budgeted_outer_rules[]{
 };
 constexpr budgeted_number_rule budgeted_inner_rules[]{
   {12,budgeted_guard::steps}, {3,budgeted_guard::none}, {4,budgeted_guard::none}
+};
+constexpr budgeted_number_rule fanout_inner_rules[]{
+  {12,budgeted_guard::steps}, {3,budgeted_guard::none},
+  {4,budgeted_guard::none}, {13,budgeted_guard::moves}
 };
 constexpr predicate remaining_matches[][2]{
   {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,2}},
@@ -413,12 +425,18 @@ ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept
 
 ckit::grammar::semantic_description const& budgeted_command_semantics(uint64_t kind) noexcept {
   return kind == merger_walk_budgeted_kind ? budgeted_meaning
-       : kind == merger_walk_checkpoints_kind ? checkpoints_meaning : no_nested_walk_meaning;
+       : kind == merger_walk_checkpoints_kind ? checkpoints_meaning
+       : kind == merger_walk_fanout_kind ? fanout_meaning : no_nested_walk_meaning;
 }
 
 budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {
   if (number < 6) return budgeted_outer_rules[number];
   return number < 9 ? budgeted_inner_rules[number-6] : budgeted_number_rule{};
+}
+budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcept {
+  if (kind != merger_walk_fanout_kind) return budgeted_numeric_rule(number);
+  if (number < 6) return budgeted_outer_rules[number];
+  return number < 10 ? fanout_inner_rules[number-6] : budgeted_number_rule{};
 }
 
 ckit::grammar::semantic_description const& object_command_semantics() noexcept {
