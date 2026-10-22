@@ -253,7 +253,10 @@ class CheckpointCommandCli(unittest.TestCase):
                         if logical == 4:
                             numbers(self,j,pairs=(44,40,50)[level],scored_pairs=(42,34,40)[level],query_count=(43,35,41)[level])
                     if packing:
-                        for f,rng in zip(self.rows(actual,TAG+'_final'),(12224184915364444987,11771112188583078403,
+                        # ID3 draws once before its budget block; the other rows
+                        # draw twice. The former wrong literal used ID7's key.
+                        self.assertEqual((keyed(2718,3)+0x9e3779b97f4a7c15)&((1 << 64)-1),12663080967970484290)
+                        for f,rng in zip(self.rows(actual,TAG+'_final'),(12663080967970484290,11771112188583078403,
                                                                      15158969853591599956,14799636331492907461)):
                             numbers(self,f,stopped=1,rng_state=rng,worsening_spent=0)
                     else:
@@ -297,23 +300,11 @@ class CheckpointCommandCli(unittest.TestCase):
             for label,count,cap,steps,extra,committed,diagnostic in (
                 ('guard',0,64,3,(),3,'COUNT must be 1..4'),
                 ('quota',1,64,3,('--aggregate-bytes',str(200*MIB-1)),3,'held/private LIMITs'),
-                ('zero-added',1,64,3,('--max-nodes','10'),4,'merge node limit exceeded'),
                 ('late-level',2,44,3,(),4,'radius SPR pair cap')):
                 path,never = root/f'{label}.pb',root/f'{label}-never.pb'
-                if label == 'zero-added':
-                    # Mutating only the literal root makes baseline Fitch create
-                    # a NEW canonical role; maxN10 rejects its first native add.
-                    from test_larch3_budgeted_command_cli import STATES, LINKS, NAMES
-                    states = dict(STATES); states[1] = (1,1,0)
-                    data = message(3,b'biased-checkpoint')+message(4,b'AAA')
-                    for i,(p,c,k,w) in enumerate(LINKS):
-                        edge = integer(1,i)+integer(2,p)+integer(3,k)+integer(4,c)
-                        for pos,(a,b) in enumerate(zip(states[p],states[c]),1):
-                            if a != b: edge += message(5,integer(1,pos)+integer(2,a)+message(3,varint(b)))
-                        data += message(1,edge+varint(6 << 3 | 5)+struct.pack('<f',w))
-                    for n in states: data += message(2,integer(1,n)+(message(2,NAMES[n]) if n in NAMES else b''))
-                else: data = six_fixture()
-                path.write_bytes(data)
+                # Canonical max_nodes is API-only; the command C++ test owns
+                # zero-added native-attempt coverage without inventing a flag.
+                path.write_bytes(six_fixture())
                 source = (f'load(source,"{path}");\nmerger_begin(grow,source);\ndrop(source);\n'
                     f'merger_walk_checkpoints(grow,1979,2718,4,{count},3,{cap},budget({steps},1,1));\n'
                     f'merger_publish_prepared(out,grow); save(out,"{never}");\n')
