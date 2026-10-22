@@ -23,6 +23,11 @@ bool valid_name(const char* name) noexcept {
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
 enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral };
+static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
+static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
+static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
+static_assert(uint64_t(command_kind::save) == grammar_detail::save_kind);
+static_assert(uint64_t(command_kind::validate) == grammar_detail::validate_kind);
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
@@ -55,6 +60,8 @@ constexpr size_t environment_word = 14;
 // borrows its original quoted literal by full owner generation, never by pointer.
 constexpr size_t path_owner_word = 7, constant_type_word = 15;
 enum class constant_type : uint64_t { number = 0, path = 1, path_name = 2 };
+static_assert(uint64_t(grammar_detail::object_path::quoted) == uint64_t(constant_type::path));
+static_assert(uint64_t(grammar_detail::object_path::named) == uint64_t(constant_type::path_name));
 struct constant_value {
   constant_type type{};
   uint64_t number{}, begin{}, end{}, owner{};
@@ -452,6 +459,37 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::object_command_syntax object{};
+  const auto object_status = grammar_detail::recognize_object_command(context, begin, end, object);
+  if (object_status != ckit::grammar::status::no_match) {
+    if (object_status != ckit::grammar::status::matched) {
+      delta.fail(object_status == ckit::grammar::status::native_error
+        ? grammar_detail::object_command_signature(object.kind)
+        : "object command syntax grammar configuration failure", object.problem);
+      return;
+    }
+    ckit::fact_value syntax{};
+    syntax.words[0] = object.kind;
+    const auto origin = context.subject().source.begin;
+    for (size_t i = 0; i < object.name_count; ++i) {
+      const auto token = context.token_at(object.names[i].begin);
+      syntax.words[1 + 2 * i] = token.source.begin - origin;
+      syntax.words[2 + 2 * i] = token.source.end - origin;
+    }
+    if (object.kind == grammar_detail::validate_kind)
+      syntax.words[list_name_count_word] = object.name_count;
+    if (object.path_form != grammar_detail::object_path::none) {
+      const auto token = context.token_at(object.path.begin);
+      syntax.words[path_begin_word] = token.source.begin - origin;
+      syntax.words[path_end_word] = token.source.end - origin;
+      syntax.words[constant_type_word] = uint64_t(object.path_form);
+      if (object.path_form == grammar_detail::object_path::quoted)
+        syntax.words[path_owner_word] = pack_owner(context.subject().handle);
+    }
+    delta.narrow(object.candidates);
+    if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::resident_command_syntax described{};
   const auto recognized = grammar_detail::recognize_resident_command(context, begin, end, described);
   if (recognized != ckit::grammar::status::no_match) {
@@ -525,9 +563,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
-  if (text_is(verb, "load")) kind = command_kind::load;
-  else if (text_is(verb, "stats")) kind = command_kind::stats;
-  else if (text_is(verb, "help")) kind = command_kind::help;
+  if (text_is(verb, "help")) kind = command_kind::help;
   else if (text_is(verb, "quit")) kind = command_kind::quit;
   else if (text_is(verb, "sample")) kind = command_kind::sample;
   else if (text_is(verb, "sample_batch")) kind = command_kind::sample_batch;
@@ -538,12 +574,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "finish")) kind = command_kind::finish;
   else if (text_is(verb, "clades")) kind = command_kind::clades;
   else if (text_is(verb, "retire")) kind = command_kind::retire;
-  else if (text_is(verb, "drop")) kind = command_kind::drop;
   else if (text_is(verb, "objects")) kind = command_kind::objects;
-  else if (text_is(verb, "save")) kind = command_kind::save;
   else if (text_is(verb, "fitch")) kind = command_kind::fitch;
   else if (text_is(verb, "merge")) kind = command_kind::merge;
-  else if (text_is(verb, "validate")) kind = command_kind::validate;
   else if (text_is(verb, "extract")) kind = command_kind::extract;
   else if (text_is(verb, "extract_many")) kind = command_kind::extract_many;
   else if (text_is(verb, "merge_clade")) kind = command_kind::merge_clade;
@@ -560,9 +593,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     if (!split_arguments(context, {after_verb + 1, end - 1}, arguments, count, delta, expected.signature)) return;
   }
-  if (kind == command_kind::validate) {
-    if (count >= 1 && count <= 4) expected.arguments = expected.names = uint8_t(count);
-  } else if (name_list(kind) && count >= 2 && count <= 5) expected.arguments = expected.names = uint8_t(count);
+  if (name_list(kind) && count >= 2 && count <= 5) expected.arguments = expected.names = uint8_t(count);
   if (kind == command_kind::extract_many && count >= 3 && count <= 6) {
     expected.arguments = uint8_t(count); expected.numbers = uint8_t(count - 2);
   }
@@ -584,10 +615,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       : kind == command_kind::merge_clade ? i != 2
       : kind == command_kind::merge_clades ? i < 2 || i % 2
       : kind == command_kind::merge_clades_into ? i < 3 || !(i % 2) : i < expected.names;
-    if (identifier || expected.path) {
-      const bool accepted = identifier ? token.kind == ckit::token_kind::identifier
-        : token.kind == ckit::token_kind::quoted || token.kind == ckit::token_kind::identifier;
-      if (!accepted || next_meaningful(context, range.begin + 1, range.end) != range.end) {
+    if (identifier) {
+      if (token.kind != ckit::token_kind::identifier || next_meaningful(context, range.begin + 1, range.end) != range.end) {
         delta.fail(expected.signature, range_source(context, range)); return;
       }
     } else {
@@ -620,17 +649,94 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     syntax.words[first_number_word(kind) + i] = uint64_t(range.begin) | (uint64_t(range.end) << 32);
   }
-  if (expected.path) {
-    const auto token = context.token_at(arguments[1].begin);
-    syntax.words[path_begin_word] = token.source.begin - origin;
-    syntax.words[path_end_word] = token.source.end - origin;
-    syntax.words[constant_type_word] = uint64_t(token.kind == ckit::token_kind::quoted
-      ? constant_type::path : constant_type::path_name);
-    if (token.kind == ckit::token_kind::quoted) syntax.words[path_owner_word] = pack_owner(context.subject().handle);
-  }
   if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
 }
 struct predecessor_semantic_input { ckit::region_handle predecessor{}; };
+ckit::grammar::native_result prepare_object_command(ckit::context& context,
+    void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
+    ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
+  using native_result = ckit::grammar::native_result;
+  using object_action = grammar_detail::object_action;
+  semantic_diagnostics diagnostics{};
+  const auto failed = [&]() noexcept {
+    problem = diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::output_named)) {
+    diagnostics.fail("invalid object command native grammar binding", context.subject().source);
+    return failed();
+  }
+  const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  const auto environment = !predecessor ? 0
+    : command_kind(inputs[1].words[0]) == command_kind::constant
+      ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  value.words[environment_word] = environment;
+  const auto mode = object_action(action);
+  const auto names = mode == object_action::name_list ? value.words[list_name_count_word] : 1;
+  if (!names || names > 4) {
+    diagnostics.fail("invalid object command name count", context.subject().source); return failed();
+  }
+  const auto source = context.bytes();
+  for (size_t i = 0; i < size_t(names); ++i) {
+    const auto begin = value.words[1 + 2 * i], end = value.words[2 + 2 * i];
+    if (begin > end || end > source.size || end - begin > 63) {
+      diagnostics.fail("object name exceeds 63 bytes"); return failed();
+    }
+    char name[64]{}; memcpy(name, source.data + size_t(begin), size_t(end - begin));
+    if (!valid_name(name)) {
+      diagnostics.fail("invalid object identifier", {context.subject().source.begin + size_t(begin),
+        context.subject().source.begin + size_t(end)}); return failed();
+    }
+  }
+  if (mode == object_action::one_name || mode == object_action::name_list)
+    return native_result::ready;
+  const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
+  const ckit::span use{context.subject().source.begin + size_t(begin),
+                       context.subject().source.begin + size_t(end)};
+  if (begin > end || end > source.size) {
+    diagnostics.fail("invalid path span", use); return failed();
+  }
+  constant_value path{};
+  if (mode == object_action::input_named || mode == object_action::output_named) {
+    if (!named_constant(context, diagnostics, environment,
+          {source.data + size_t(begin), size_t(end - begin)}, use, path)) return failed();
+    if (path.type != constant_type::path) {
+      diagnostics.fail("path argument requires a path constant", use); return failed();
+    }
+  } else path = {constant_type::path,0,begin,end,value.words[path_owner_word]};
+  ckit::text_view text{}; error err{};
+  if (!anchored_path(context, diagnostics, path, use, text)) return failed();
+  const bool allow_dash = mode == object_action::input_quoted || mode == object_action::input_named;
+  if (!decode_path(text, nullptr, err, allow_dash)) {
+    diagnostics.fail(err.message, use); return failed();
+  }
+  value.words[path_begin_word] = path.begin;
+  value.words[path_end_word] = path.end;
+  value.words[path_owner_word] = path.owner;
+  value.words[constant_type_word] = uint64_t(constant_type::path);
+  value.words[numeric_count_word] = value.words[numeric_word] = 0;
+  return native_result::ready;
+}
+void resolve_object_command(ckit::context& context, ckit::delta& delta) noexcept {
+  predecessor_semantic_input native{};
+  bool located{};
+  for (size_t i = 0; i < context.owner().region_count(); ++i) {
+    const auto owner = context.owner().region(i).handle;
+    if (owner == context.subject().handle) { located = true; break; }
+    native.predecessor = owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order", context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{
+    {context.subject().handle,true}, {native.predecessor,bool(native.predecessor)}
+  };
+  const ckit::grammar::semantic_bindings bindings{
+    inputs,2,{},prepare_object_command,&native,6
+  };
+  const auto result = ckit::grammar::apply(grammar_detail::object_command_semantics(),bindings,context,delta);
+  if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
+      result != ckit::grammar::status::native_error)
+    delta.fail("object command semantic grammar configuration failure", context.subject().source);
+}
 ckit::grammar::native_result prepare_constant(ckit::context& context, void* opaque,
     uint16_t action, const ckit::fact_value* inputs, size_t count,
     ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
@@ -1028,6 +1134,10 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value; const auto source = context.bytes();
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
+  if (kind == command_kind::load || kind == command_kind::stats || kind == command_kind::save ||
+      kind == command_kind::drop || kind == command_kind::validate) {
+    resolve_object_command(context, delta); return;
+  }
   if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind) || kind == command_kind::sample_min_many || kind == command_kind::spr_min_many || kind == command_kind::spr_min_best_many || kind == command_kind::spr_min_descent_many || kind == command_kind::spr_min_feedback || kind == command_kind::spr_min_collect) { resolve_resident_command(context, delta); return; }
   uint64_t environment{};
   if (!preceding_environment(context, delta, environment)) return;
@@ -1052,30 +1162,6 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     if ((kind == command_kind::fitch || kind == command_kind::sample_batch || kind == command_kind::spr || kind == command_kind::extract_many) && !i && end - begin > 61) {
       delta.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
     }
-  }
-  constant_value path{}; ckit::span path_use{}; bool has_path{};
-  if (expected.path) {
-    const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
-    path_use = {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)};
-    if (begin > end || end > source.size) { delta.fail("invalid path span", path_use); return; }
-    if (constant_type(value.words[constant_type_word]) == constant_type::path_name) {
-      if (!named_constant(context, diagnostics, environment, {source.data + size_t(begin), size_t(end - begin)}, path_use, path)) return;
-      if (path.type != constant_type::path) { delta.fail("path argument requires a path constant", path_use); return; }
-    } else {
-      path = {constant_type::path, 0, begin, end, value.words[path_owner_word]};
-    }
-    has_path = true;
-  }
-  if (has_path) {
-    ckit::text_view text{}; error err{};
-    if (!anchored_path(context, diagnostics, path, path_use, text)) return;
-    if (!decode_path(text, nullptr, err, kind != command_kind::save)) { delta.fail(err.message, path_use); return; }
-    value.words[path_begin_word] = path.begin;
-    value.words[path_end_word] = path.end;
-    value.words[path_owner_word] = path.owner;
-    value.words[constant_type_word] = uint64_t(constant_type::path);
-    value.words[numeric_count_word] = value.words[numeric_word] = 0;
-    expected.numbers = 0;
   }
   for (size_t i = 0; i < expected.numbers; ++i) {
     const auto packed = value.words[first_number_word(kind) + i];

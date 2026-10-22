@@ -54,6 +54,74 @@ constexpr atom base_name{atom_kind::token_kind, {}, ckit::token_kind::identifier
 constexpr atom fragment_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 2};
 constexpr atom second_fragment_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 3};
 constexpr atom third_fragment_name{atom_kind::token_kind, {}, ckit::token_kind::identifier, 0, 4};
+constexpr atom load_keyword{atom_kind::literal, {"load", 4}};
+constexpr atom stats_keyword{atom_kind::literal, {"stats", 5}};
+constexpr atom save_keyword{atom_kind::literal, {"save", 4}};
+constexpr atom drop_keyword{atom_kind::literal, {"drop", 4}};
+constexpr atom validate_keyword{atom_kind::literal, {"validate", 8}};
+constexpr atom load_quoted[]{load_keyword, opening, name, comma, quoted, closing};
+constexpr atom load_named[]{load_keyword, opening, name, comma, alias_name, closing};
+constexpr atom stats_named[]{stats_keyword, opening, name, closing};
+constexpr atom drop_named[]{drop_keyword, opening, name, closing};
+constexpr atom save_quoted[]{save_keyword, opening, name, comma, quoted, closing};
+constexpr atom save_named[]{save_keyword, opening, name, comma, alias_name, closing};
+constexpr atom validate_one[]{validate_keyword, opening, name, closing};
+constexpr atom validate_two[]{validate_keyword, opening, name, comma, base_name, closing};
+constexpr atom validate_three[]{validate_keyword, opening, name, comma, base_name,
+  comma, fragment_name, closing};
+constexpr atom validate_four[]{validate_keyword, opening, name, comma, base_name,
+  comma, fragment_name, comma, second_fragment_name, closing};
+// Ten whole signatures / sixty atoms. Path kind and name-list arity are actual
+// syntax alternatives, not a subsequent split_arguments/verb acceptance switch.
+constexpr production object_alternatives[]{
+  {1, uint64_t{1} << (load_kind - 1), load_quoted, 6},
+  {2, uint64_t{1} << (load_kind - 1), load_named, 6},
+  {3, uint64_t{1} << (stats_kind - 1), stats_named, 4},
+  {4, uint64_t{1} << (drop_kind - 1), drop_named, 4},
+  {5, uint64_t{1} << (save_kind - 1), save_quoted, 6},
+  {6, uint64_t{1} << (save_kind - 1), save_named, 6},
+  {7, uint64_t{1} << (validate_kind - 1), validate_one, 4},
+  {8, uint64_t{1} << (validate_kind - 1), validate_two, 6},
+  {9, uint64_t{1} << (validate_kind - 1), validate_three, 8},
+  {10, uint64_t{1} << (validate_kind - 1), validate_four, 10}
+};
+constexpr syntax_description object_syntax{object_alternatives, 10, true};
+struct object_signature { uint64_t kind; uint8_t names; object_path path; };
+constexpr object_signature object_signatures[]{
+  {load_kind,1,object_path::quoted}, {load_kind,1,object_path::named},
+  {stats_kind,1,object_path::none}, {drop_kind,1,object_path::none},
+  {save_kind,1,object_path::quoted}, {save_kind,1,object_path::named},
+  {validate_kind,1,object_path::none}, {validate_kind,2,object_path::none},
+  {validate_kind,3,object_path::none}, {validate_kind,4,object_path::none}
+};
+constexpr production object_prefix[]{
+  {uint32_t(load_kind),0,load_quoted,1}, {uint32_t(stats_kind),0,stats_named,1},
+  {uint32_t(save_kind),0,save_quoted,1}, {uint32_t(drop_kind),0,drop_named,1},
+  {uint32_t(validate_kind),0,validate_one,1}
+};
+constexpr syntax_description object_keywords{object_prefix,5,false};
+// Error-only probes retain wrong-kind argument spans. They can NEVER
+// publish syntax or accept a command: the exact whole grammar above has failed.
+// A native diagnostic view collapses argument ranges using existing token-tree
+// boundaries; these productions alone select the required arity and roles.
+constexpr atom role0{atom_kind::native_terminal, {}, {}, 0, 0};
+constexpr atom role1{atom_kind::native_terminal, {}, {}, 0, 1};
+constexpr atom role2{atom_kind::native_terminal, {}, {}, 0, 2};
+constexpr atom role3{atom_kind::native_terminal, {}, {}, 0, 3};
+constexpr atom load_bad[]{load_keyword,opening,role0,comma,role1,closing};
+constexpr atom save_bad[]{save_keyword,opening,role0,comma,role1,closing};
+constexpr atom stats_bad[]{stats_keyword,opening,role0,closing};
+constexpr atom drop_bad[]{drop_keyword,opening,role0,closing};
+constexpr atom validate_bad1[]{validate_keyword,opening,role0,closing};
+constexpr atom validate_bad2[]{validate_keyword,opening,role0,comma,role1,closing};
+constexpr atom validate_bad3[]{validate_keyword,opening,role0,comma,role1,comma,role2,closing};
+constexpr atom validate_bad4[]{validate_keyword,opening,role0,comma,role1,comma,role2,comma,role3,closing};
+constexpr production object_probes[]{
+  {0,0,load_bad,6}, {4,0,save_bad,6}, {2,0,stats_bad,4}, {3,0,drop_bad,4},
+  {6,0,validate_bad1,4}, {7,0,validate_bad2,6},
+  {8,0,validate_bad3,8}, {9,0,validate_bad4,10}
+};
+constexpr syntax_description object_diagnostics{object_probes,8,true};
 constexpr atom edge_literal{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 3};
 constexpr atom first_selected_edge{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 5};
 constexpr atom second_selected_edge{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
@@ -336,6 +404,147 @@ bool numeric_token(void const*, uint16_t terminal, token_stream const& stream,
   return terminal == 0 && ordinal < stream.count &&
     stream.at(stream.user, ordinal).kind != ckit::token_kind::quoted;
 }
+bool any_role_token(void const*, uint16_t terminal, token_stream const& stream,
+                    size_t ordinal) noexcept {
+  return terminal == 0 && ordinal < stream.count;
+}
+struct object_diagnostic_input {
+  token_view cells[10]{};
+  token_range arguments[4]{};
+  size_t count{};
+};
+token_view diagnostic_token(void const* opaque, size_t ordinal) noexcept {
+  return static_cast<object_diagnostic_input const*>(opaque)->cells[ordinal];
+}
+// Read-only ERROR LOCATION only, after complete syntax rejection. Reuse coarse
+// parentheses to skip nested ranges; do not validate argument types, choose a
+// signature, emit facts or fall back to the bootstrap acceptance parser.
+bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
+                       object_diagnostic_input& output) noexcept {
+  if (stream.count < 3) return false;
+  const auto open = stream.at(stream.user,1), close = stream.at(stream.user,stream.count-1);
+  if (open.kind != ckit::token_kind::punctuation || !ckit::equal(open.text,ckit::literal("(")) ||
+      close.kind != ckit::token_kind::punctuation || !ckit::equal(close.text,ckit::literal(")"))) return false;
+  const auto owner = input.context->subject().handle;
+  const auto groups = input.context->owner().grammarlet_count(owner);
+  const auto group_end = [&](size_t first) noexcept {
+    for (size_t i = 0; i < groups; ++i) {
+      const auto group = input.context->owner().grammarlet(owner,i);
+      if (group.kind == ckit::grammarlet_kind::parentheses && group.closed && group.first_token == first)
+        return group.first_token + group.token_count;
+    }
+    return size_t{};
+  };
+  // A trailing second call/group must not masquerade as the first wrapper.
+  if (group_end(input.raw(1)) != input.raw(stream.count-1)+1) return false;
+  size_t first = 2, names{};
+  output.cells[output.count++] = stream.at(stream.user,0);
+  output.cells[output.count++] = open;
+  const auto append = [&](size_t end) noexcept {
+    if (first == end || names == 4) return false;
+    output.arguments[names++] = {input.raw(first),input.raw(end-1)+1,true};
+    // Multi-token roles cannot be identifiers/quoted paths, but their complete
+    // source range must survive as the eventual wrong-role diagnostic anchor.
+    output.cells[output.count++] = end == first+1
+      ? stream.at(stream.user,first) : token_view{ckit::token_kind::punctuation,{}};
+    return true;
+  };
+  for (size_t cursor = first; cursor < stream.count-1; ++cursor) {
+    const auto token = stream.at(stream.user,cursor);
+    if (token.kind != ckit::token_kind::punctuation) continue;
+    if (ckit::equal(token.text,ckit::literal("("))) {
+      const auto after = group_end(input.raw(cursor));
+      if (!after) return false;
+      while (cursor+1 < stream.count-1 && input.raw(cursor+1) < after) ++cursor;
+    } else if (ckit::equal(token.text,ckit::literal(","))) {
+      if (!append(cursor)) return false;
+      output.cells[output.count++] = token;
+      first = cursor+1;
+    }
+  }
+  if (!append(stream.count-1)) return false;
+  output.cells[output.count++] = close;
+  return true;
+}
+}
+
+ckit::grammar::status recognize_object_command(ckit::context& context,
+    size_t begin, size_t end, object_command_syntax& output) noexcept {
+  lexical_input input{&context,begin,end};
+  size_t count{};
+  for (size_t i = begin; i < end; ++i)
+    if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
+  const token_stream stream{&input,count,token_at};
+  syntax_matches prefixes{};
+  const auto prefix = match(object_keywords,stream,0,count,prefixes);
+  if (prefix != status::matched) return prefix;
+  if (prefixes.count != 1) return status::invalid;
+  output = {};
+  output.kind = prefixes.matches[0].id;
+  output.problem = context.subject().source;
+  syntax_matches matches{};
+  const auto result = match(object_syntax,stream,0,count,matches);
+  if (result == status::matched) {
+    if (matches.count != 1) return status::invalid;
+    const auto& selected = matches.matches[0];
+    if (!selected.id || selected.id > sizeof(object_signatures)/sizeof(*object_signatures))
+      return status::invalid;
+    const auto& signature = object_signatures[selected.id - 1];
+    object_command_syntax prepared{};
+    prepared.kind = signature.kind;
+    prepared.candidates = selected.candidates;
+    prepared.name_count = signature.names;
+    prepared.path_form = signature.path;
+    for (size_t i = 0; i < signature.names; ++i) {
+      const auto& capture = selected.captures[i];
+      if (!capture.present || capture.end != capture.begin + 1) return status::invalid;
+      prepared.names[i] = {input.raw(capture.begin),input.raw(capture.end - 1) + 1,true};
+    }
+    if (signature.path != object_path::none) {
+      const auto& capture = selected.captures[1];
+      if (!capture.present || capture.end != capture.begin + 1) return status::invalid;
+      prepared.path = {input.raw(capture.begin),input.raw(capture.end - 1) + 1,true};
+    }
+    output = prepared;
+    return status::matched;
+  }
+  if (result == status::invalid || result == status::exhausted) return result;
+  object_diagnostic_input locations{};
+  if (!diagnostic_ranges(input,stream,locations)) return status::native_error;
+  const token_stream diagnostic_stream{&locations,locations.count,diagnostic_token};
+  syntax_matches probes{};
+  const auto diagnostic = match(object_diagnostics,diagnostic_stream,0,locations.count,probes,{any_role_token,nullptr,1});
+  if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
+  if (diagnostic == status::matched && probes.count == 1) {
+    const auto& probe = probes.matches[0];
+    if (probe.id >= sizeof(object_signatures)/sizeof(*object_signatures)) return status::invalid;
+    const auto& signature = object_signatures[probe.id];
+    const auto roles = size_t(signature.names) + size_t(signature.path != object_path::none);
+    for (size_t i = 0; i < roles; ++i) {
+      const auto& capture = probe.captures[i];
+      if (!capture.present || capture.end != capture.begin + 1) return status::invalid;
+      const auto token = diagnostic_stream.at(diagnostic_stream.user,capture.begin);
+      if (token.kind != ckit::token_kind::identifier &&
+          (i < signature.names || token.kind != ckit::token_kind::quoted)) {
+        const auto& range = locations.arguments[i];
+        output.problem = {context.token_at(range.begin).source.begin,
+                          context.token_at(range.end-1).source.end};
+        break;
+      }
+    }
+  }
+  return status::native_error;
+}
+
+char const* object_command_signature(uint64_t kind) noexcept {
+  switch (kind) {
+    case load_kind: return "expected load(NAME, \"PATH\")";
+    case stats_kind: return "expected stats(NAME)";
+    case save_kind: return "expected save(NAME, \"PATH\")";
+    case drop_kind: return "expected drop(NAME)";
+    case validate_kind: return "expected validate(NAME0[, NAME1[, NAME2[, NAME3]]])";
+    default: return "unknown object command grammar operation";
+  }
 }
 
 bool recognize_constant(ckit::context& context, ckit::delta& delta,

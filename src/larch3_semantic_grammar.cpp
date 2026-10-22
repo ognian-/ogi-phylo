@@ -29,6 +29,53 @@ constexpr clause clauses[]{
 constexpr semantic_description declaration{
   inputs, 2, clauses, 3, command_key, ckit::fact_domain::semantic
 };
+constexpr predicate object_load_quoted[]{
+  {0,0,__UINT64_MAX__,load_kind}, {0,15,__UINT64_MAX__,uint64_t(object_path::quoted)}
+};
+constexpr predicate object_load_named[]{
+  {0,0,__UINT64_MAX__,load_kind}, {0,15,__UINT64_MAX__,uint64_t(object_path::named)}
+};
+constexpr predicate object_stats[]{
+  {0,0,__UINT64_MAX__,stats_kind}, {0,15,__UINT64_MAX__,0}
+};
+constexpr predicate object_drop[]{
+  {0,0,__UINT64_MAX__,drop_kind}, {0,15,__UINT64_MAX__,0}
+};
+constexpr predicate object_save_quoted[]{
+  {0,0,__UINT64_MAX__,save_kind}, {0,15,__UINT64_MAX__,uint64_t(object_path::quoted)}
+};
+constexpr predicate object_save_named[]{
+  {0,0,__UINT64_MAX__,save_kind}, {0,15,__UINT64_MAX__,uint64_t(object_path::named)}
+};
+constexpr predicate object_validate_one[]{
+  {0,0,__UINT64_MAX__,validate_kind}, {0,15,__UINT64_MAX__,1}
+};
+constexpr predicate object_validate_two[]{
+  {0,0,__UINT64_MAX__,validate_kind}, {0,15,__UINT64_MAX__,2}
+};
+constexpr predicate object_validate_three[]{
+  {0,0,__UINT64_MAX__,validate_kind}, {0,15,__UINT64_MAX__,3}
+};
+constexpr predicate object_validate_four[]{
+  {0,0,__UINT64_MAX__,validate_kind}, {0,15,__UINT64_MAX__,4}
+};
+constexpr clause object_clauses[]{
+  {object_load_quoted,2,uint16_t(object_action::input_quoted),0,{},false,true,0},
+  {object_load_named,2,uint16_t(object_action::input_named),0,{},false,true,0},
+  {object_stats,2,uint16_t(object_action::one_name),0,{},false,true,0},
+  {object_drop,2,uint16_t(object_action::one_name),0,{},false,true,0},
+  {object_save_quoted,2,uint16_t(object_action::output_quoted),0,{},false,true,0},
+  {object_save_named,2,uint16_t(object_action::output_named),0,{},false,true,0},
+  {object_validate_one,2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {object_validate_two,2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {object_validate_three,2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {object_validate_four,2,uint16_t(object_action::name_list),0,{},false,true,0}
+};
+// Grammar owns kind, exact arity/path tag, input/output path policy and emit.
+// Six native leaves only prepare names/environment/anchored decoded paths.
+constexpr semantic_description object_meaning{
+  inputs,2,object_clauses,10,command_key,ckit::fact_domain::semantic
+};
 constexpr predicate resident_kind[]{
   {0, 0, __UINT64_MAX__, merge_fragment_kind},
   {0, 15, __UINT64_MAX__, 3}
@@ -173,6 +220,10 @@ constexpr binary_semantic_description numeric_arithmetic{arithmetic, 3};
 
 ckit::grammar::semantic_description const& constant_semantics() noexcept {
   return declaration;
+}
+
+ckit::grammar::semantic_description const& object_command_semantics() noexcept {
+  return object_meaning;
 }
 
 ckit::grammar::status apply_resident_command_semantics(

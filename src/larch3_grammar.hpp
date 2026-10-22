@@ -6,6 +6,8 @@ namespace ogi_phylo::larch3::grammar_detail {
 
 inline constexpr uint64_t syntax_key = 0x6c61726368330001ULL;
 inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
+inline constexpr uint64_t load_kind = 1, stats_kind = 2, drop_kind = 12,
+                                 save_kind = 14, validate_kind = 19;
 inline constexpr uint64_t constant_kind = 21;
 inline constexpr uint64_t merge_fragment_kind = 26;
 inline constexpr uint64_t merge_fragments_kind = 27;
@@ -46,13 +48,29 @@ struct resident_command_syntax {
   // Bounded integer captures: source edges or explicit minimum-operation IDs.
   ckit::grammar::token_range source_edges[7]{};
 };
+enum class object_path : uint64_t { none, quoted, named };
+enum class object_action : uint16_t {
+  one_name, name_list, input_quoted, input_named, output_quoted, output_named
+};
+struct object_command_syntax {
+  uint64_t kind{}, candidates{}, name_count{};
+  ckit::grammar::token_range names[4]{}, path{};
+  object_path path_form{};
+  ckit::span problem{};
+};
 
-// Declaration composition and numeric binary precedence are grammar-authored.
-// Numeric primaries, checked arithmetic and older ordinary commands remain
-// bounded compiled leaves. Described resident commands are composed by whole
-// syntax descriptions, separately from their semantic prerequisite rules.
+// Declarations, object-command signatures and numeric binary precedence are
+// grammar-authored. Numeric primaries/arithmetic remain bounded native leaves;
+// unrelated older commands retain their bootstrap parser. Described commands
+// use whole syntax separately from their semantic prerequisite rules.
 bool recognize_constant(ckit::context&, ckit::delta&, size_t begin, size_t end,
                         constant_syntax&) noexcept;
+// Selected object keywords never fall back to the bootstrap argument parser.
+// A malformed role may carry a precise diagnostic span, never an accepted fact.
+ckit::grammar::status recognize_object_command(ckit::context&, size_t begin,
+    size_t end, object_command_syntax&) noexcept;
+char const* object_command_signature(uint64_t kind) noexcept;
+ckit::grammar::semantic_description const& object_command_semantics() noexcept;
 // no_match leaves an unrelated command to the older bootstrap parser. A
 // recognized keyword with a malformed whole production returns native_error;
 // the coarse command graph, not this completed-production helper, owns input
