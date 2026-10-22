@@ -514,6 +514,48 @@ struct resident_minimum_descent_spr_report {
   resident_minimum_spr_view_report views[4]{};
   resident_descent_spr_job_report jobs[4]{};
 };
+// Private feedback has no numbered public candidate handles. phase.start is
+// round*count and phase.jobs[].source remains the invalid/default handle;
+// generation identifies the actual frozen canonical source instead.
+struct resident_feedback_assignment {
+  sampling_job_status status{sampling_job_status::pending};
+  bool attempted{}, verified{}, add_attempted{}, added{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, score{}, ua_score{}, compact_mutations{};
+  uint64_t nodes{}, edges{}, mutations{}, alleles{}, assignment_ns{}, add_ns{};
+};
+struct resident_feedback_snapshot {
+  bool attempted{}, complete{}, validated{};
+  uint64_t nodes{}, edges{}, mutations{}, alleles{}, snapshot_ns{}, validation_ns{};
+  snapshot_plan_report plan{};
+  validation_metrics validation{};
+};
+struct resident_feedback_round_report {
+  uint64_t round{}, generation{}, baseline_added{}, endpoint_eligible{}, endpoint_added{};
+  bool attempted{}, completed{};
+  // ONE actual phase report per round, not a second transaction. published is
+  // always zero: only the outer final result can enter the public registry.
+  resident_minimum_descent_spr_report phase{};
+  sampling_spr_batch_metrics baseline_batch{};
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  resident_feedback_assignment baseline[4]{}, endpoint[4]{};
+  resident_feedback_snapshot snapshot{};
+  uint64_t total_ns{};
+};
+struct resident_minimum_feedback_report {
+  object_handle source{}, result{};
+  uint64_t sample_seed{}, count{}, radius{}, pair_cap{}, max_epochs{}, rounds{};
+  uint64_t attempted_rounds{}, completed_rounds{}, reserved_bytes{};
+  bool initialized{}, base_attempted{}, base_added{}, published{}, cancelled{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, initialize_ns{}, base_add_ns{}, total_ns{};
+  resident_feedback_snapshot initial{};
+  resident_feedback_round_report round[2]{};
+  merge_metrics merge{};
+  // Whole lifetime observations, counted ONCE. Per-round phase budget fields
+  // are cumulative prefix observations and must not be summed across rounds.
+  resident_spr_budget controller{}, working[4]{}, assigned[4]{}, merger{}, output{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -551,6 +593,7 @@ class workspace {
   };
   struct run_owner;
   struct merger_owner;
+  struct feedback_step;
   memory_budget* memory_{};
   workspace_options options_{};
   entry objects_[16]{};
@@ -583,7 +626,7 @@ class workspace {
                       uint64_t start, uint64_t trials, object_handle (&outputs)[4],
                       resident_spr_report*, resident_minimum_spr_report*,
                       resident_minimum_best_spr_report*,
-                      resident_minimum_descent_spr_report*, error&) noexcept;
+                      resident_minimum_descent_spr_report*, error&, feedback_step* = nullptr) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -783,6 +826,19 @@ class workspace {
                              uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                              uint64_t max_epochs, object_handle (&outputs)[4],
                              resident_minimum_descent_spr_report&, error&) noexcept;
+  // One private seeded-once accumulator, 1..2 frozen canonical generations.
+  // Each round uses IDs round*count+i, assigns/verifies ALL baselines before
+  // ordered ingestion, then reuses the SAME output budgets for descent and
+  // assigned strict endpoints only. Baseline-first differs from reference
+  // alternative-first chronology. Initial and post-round snapshots are fresh
+  // fully validated graphs; no raw-BASE/cached normalization authority exists.
+  // All private borrowers retire before the one generation budget is reused.
+  // Only the final merged_result enters ONE public slot; every failure destroys
+  // the real private accepted prefix and preserves result/public science.
+  bool spr_min_feedback(const char* destination, object_handle base, uint64_t sample_seed,
+                         size_t count, uint64_t radius, uint64_t pair_cap,
+                         uint64_t max_epochs, uint64_t rounds, object_handle& result,
+                         resident_minimum_feedback_report&, error&) noexcept;
   // Joined 1..4 independently owned assigned outputs from sampled/Fitch trees
   // or anchored fragments. Each fragment output preserves anchored_fragment,
   // including empty-UA fragments; every ordinary output is fitch_tree. Mixed
