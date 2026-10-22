@@ -16,7 +16,8 @@ and the FIRST COMPLETE finite pair, author/nonauthor packet audits, final-docume
 review and scoped clean/drained closure PASS. Campaign74 below implements/evaluates
 bounded complete profitable-move collection/private merge-back; technical/original-
 packet/final-document reviews and scoped clean/drained closure PASS, ordinal2 counted ONCE at2/5.
-The remaining scopes follow actual findings, not a preselected list.
+Campaign75 below selects direct retained-merger collection from those actual
+findings. The remaining scopes follow actual findings, not a preselected list.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
 admits native builds/tests and frozen acquisition, max4 GLOBAL compiler jobs,
@@ -152,6 +153,89 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Planned Campaign75 — ranked collection into the retained merger
+
+Selected AFTER actual C42/larch74 clean/drained closure2026-10-22 07:34:55UTC:
+shared `597eb12`, C `f9a6ee4`, app `f89505d`, libogi `cd0b04f`. SAME goal ACTIVE
+at2/5; ordinal3 uncounted. App74 proves complete ranked producers, but each
+private call reseeds BASE and owns a new MERGE budget. Reference larch2 keeps
+one merger across optimizer iterations (`random_optimize.hpp:56–86`,
+`spr_pipeline.hpp:62–114`). Close this MERGING-first retained-workflow gap.
+
+- [ ] Add typed `workspace::collect_merger(M,seed,start,count,radius,pair_cap,
+      max_moves,report,error)` and actual `merger_collect(M,SEED,START,COUNT,
+      RADIUS,PAIR_CAP,MAX_MOVES);` on the existing retained-merger handle.
+      ONE synchronous bounded batch/call: count1..4/K1..4, positive radius/cap,
+      checked START-derived logical IDs. No ROUNDS argument or hidden cursor/RNG.
+      Require an existing usable READY full-DAG builder, rejecting foreign/stale/
+      wrong-kind, dirty staged/waiting or poisoned owners before native work.
+      Source comes from the CURRENT builder, not a public BASE graph/name.
+- [ ] Snapshot/validate that builder into ONE temporary owned canonical generation
+      before sampling. Reuse the real App74 factory and scan/rank assignment /
+      rollback/order logic, NOT a duplicated pipeline or public-command wrapper.
+      ALL baseline assignments verify before baseline-FIRST ingestion; ALL scans
+      finish before any rank, and every rank joins total+UA verification then
+      rolls back ALL begun trials before serial logical-order ingestion.
+      Same strict `(score,src,dst)` record ranking/no topology dedup/no commits.
+- [ ] Do NOT initialize/reseed another merge_dag or acquire another MERGE limit.
+      No new public graph/result slot and no implicit final publication: all16
+      graph slots may already be held. A caller separately inspects/publishes
+      the builder and may call again after dropping BASE. Do not force a second
+      temporary snapshot at the end merely to discard it; existing native add
+      validation/usability remains, explicit publish owns full output validation.
+      Current-generation borrowers, trial scopes and assigned owners must all
+      retire before temporary source/controller budgets disappear on EVERY exit.
+- [ ] Charge ALL held graph/search/merger LIMITs ONCE plus one generation OUTPUT,
+      controller and count*(WORKING+assigned OUTPUT); no hidden MERGE or K graph
+      multiplication. Native CURRENT admission is separate. Preserve cap+K/four-
+      times history and combined-journal checked arithmetic before private work.
+      Use libogi executor/owners, compiled concrete helpers and current bounded
+      reports, not generic callbacks, policy hierarchy or a session framework.
+- [ ] This mutates the PUBLIC retained merger: report actual accepted baseline /
+      rank prefixes on failure/stop, never claim ALL/NONE canonical rollback.
+      Zero-ingestion rejection preserves builder science; failed add may poison
+      it under existing rules, while successful earlier adds remain real. Mark
+      owner phase/problem truthfully and retain separately published snapshots
+      unchanged. Recompute usable/dirty state on EVERY return: snapshot/cache or
+      preparation failure alone is not poison, and accepted adds with historical
+      intents may require explicit publish/reconcile before another READY-only
+      collection. Zero-ingestion science preservation is not cache/history rollback.
+      Stale handles/ABA, pre-stop, budget errors, incomplete caps and
+      late-rank failure need bounded independent controls. No injected test hooks.
+- [ ] Copy concise per-call before/after status, initial snapshot, genuine scan /
+      rank/assignment/rollback/add work and cleanup observations. Clearly separate
+      per-call work/temporary histories from CUMULATIVE retained merger histories;
+      no fake BASE ingestion, initialized/new-publication flag or double-charged
+      merger allocations. Reuse concrete formatter groups where unchanged,
+      preserving ALL old command wire bytes. Grammar has independently authored
+      syntax and semantic routing on the existing seam; no shared API/cap growth.
+- [ ] Independent native and separately encoded CLI oracles: begin once, DROP
+      BASE, seed1979/start0/count3/R3/cap28/K2 yields19N/31E/20M and worlds
+      2/3/4/5/8 after explicit publish. A second start3 call samples CURRENT
+      minimum2 and adds baselines ONLY; BASE was seeded ONCE, native graphs_added
+      becomes13, union unchanged, caller-published earlier graph byte-stable.
+      Compare scientific result/occurrences with App74's two-round control,
+      not reference chronology or a timing win. Pin original weighted rank0
+      weight6, K availability/duplicate records, resource/ownership/token failures,
+      full public slots, explicit publish/cache behavior and sticky dispatch.
+- [ ] ROOT freezes proportional actual tests/contexts and ONE tiny P1/P4 finite
+      retained lifecycle recipe/checker before FIRST acquisition. Native/sanitizer
+      tests own broader failures; host mocked tests may be explicitly admitted.
+      Preserve original packets/failures externally, no automatic20B/history.
+      Observe compile/runtime/memory/copy costs without forced scaling/biology/
+      allocator wins, strict-host qualification or production gates.
+- [ ] Independent review and ROOT-committed plan BEFORE source/tests; disjoint
+      authors/tests, nonauthor source/evidence reviews, ROOT-only native admission
+      at max4 compiler jobs and drained finite runs. Close with accurate living
+      docs/scoped clean commits; count ordinal3 ONCE at3/5 only after actual
+      success. Select75's successor from actual findings; no sixth campaign.
+
+App74's private final-only operation and old retained-merger commands remain
+unchanged. No neutral/worsening moves, novelty/global penalties, condensation,
+patience/background optimizer, new algorithms or full optimizer-parity claim.
+Production ownership will be disjoint: resident shared helper/header, existing
+retained-owner TU wrapper, and command grammar/renderer; ROOT owns CMake.
 
 ## Campaign74 — complete ranked profitable-move merge-back
 
