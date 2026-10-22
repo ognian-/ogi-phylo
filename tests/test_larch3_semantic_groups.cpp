@@ -50,6 +50,8 @@ struct fixture {
   grammar::native_result native_mode{grammar::native_result::ready};
   size_t extra_reads{}, prefill_outputs{}, action_count{21};
   bool invalid_optional_owner{};
+  bool objects{}, parse_objects{};
+  language::object_command_syntax parsed[16]{};
 };
 
 grammar::native_result leaf(ckit::context& context, void* opaque, uint16_t action,
@@ -72,6 +74,14 @@ void semantic_rule(ckit::context& context, ckit::delta& output, void* opaque) no
   auto& state = *static_cast<fixture*>(opaque);
   const auto owner = context.subject().handle;
   CHECK(owner.slot < 16); ++state.calls[owner.slot];
+  if (state.parse_objects) {
+    size_t begin{}, end = context.token_count();
+    while (begin < end && context.token_at(begin).kind == ckit::token_kind::newline) ++begin;
+    while (end > begin && context.token_at(end-1).kind == ckit::token_kind::newline) --end;
+    if (end > begin && ckit::equal(context.text(context.token_at(end-1)), ckit::literal(";"))) --end;
+    state.outcomes[owner.slot] = language::recognize_object_command(context, begin, end, state.parsed[owner.slot]);
+    return;
+  }
   if (named(context, "predecessor")) return;
   if (named(context, "stable")) { CHECK(output.emit(stable_key, number(91))); return; }
   for (size_t i = 0; i < state.extra_reads; ++i) context.read({}, read_key + i);
@@ -82,7 +92,9 @@ void semantic_rule(ckit::context& context, ckit::delta& output, void* opaque) no
   const grammar::semantic_bindings bindings{
     inputs, 2, {}, leaf, &state, state.action_count
   };
-  state.outcomes[owner.slot] = language::apply_resident_command_semantics(bindings, context, output);
+  state.outcomes[owner.slot] = state.objects
+    ? grammar::apply(language::object_command_semantics(), bindings, context, output)
+    : language::apply_resident_command_semantics(bindings, context, output);
 }
 ckit::options options() noexcept {
   ckit::options out{};
@@ -228,13 +240,13 @@ void no_fallthrough_and_atomicity() noexcept {
   }
 }
 
-void exact_two_read_budget() noexcept {
+void exact_two_read_budget(bool objects = false) noexcept {
   constexpr size_t counts[]{22,23};
   for (size_t extras : counts) {
-    fixture state{}; state.extra_reads = extras; ckit::graph graph{options()};
+    fixture state{}; state.objects = objects; state.extra_reads = extras; ckit::graph graph{options()};
     const auto rule = install(graph, state, "predecessor; builder;");
     const auto prior = find(graph, "predecessor"), owner = find(graph, "builder");
-    publish_syntax(graph, owner, 36, 2); CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+    publish_syntax(graph, owner, objects ? 1 : 36, objects ? 1 : 2); CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
     ckit::delta prepared;
     CHECK(graph.prepare(rule, owner, prepared) == (extras == 22 ? ckit::result::ok : ckit::result::exhausted));
     CHECK(state.outcomes[owner.slot] == grammar::status::matched && state.native_calls[owner.slot] == 1);
@@ -242,6 +254,119 @@ void exact_two_read_budget() noexcept {
     CHECK(result == (extras == 22 ? ckit::result::ok : ckit::result::exhausted));
     CHECK(graph.fact(owner, language::command_key).present == (extras == 22));
   }
+}
+
+// These helper inputs deliberately isolate independently authored clause policy;
+// the public CLI tests separately prove the actual syntax->semantic pipeline.
+void object_clauses() noexcept {
+  struct example { uint64_t kind, tag; uint16_t action; };
+  constexpr example cases[]{
+    {1,1,2}, {1,2,3}, {14,1,4}, {14,2,5}, {2,0,0}, {12,0,0},
+    {19,1,1}, {19,2,1}, {19,3,1}, {19,4,1}
+  };
+  for (const auto& expected : cases) {
+    fixture state{}; state.objects = true; state.action_count = 6;
+    ckit::graph graph{options()}; const auto rule = install(graph, state, "use;");
+    const auto owner = find(graph, "use");
+    publish_syntax(graph, owner, expected.kind, expected.tag); commit(graph, rule, owner);
+    const auto out = graph.fact(owner, language::command_key);
+    CHECK(state.outcomes[owner.slot] == grammar::status::matched && out.present);
+    CHECK(state.native_calls[owner.slot] == 1 && state.selected_action[owner.slot] == expected.action);
+    CHECK(out.value.words[0] == expected.kind && out.value.words[15] == expected.tag);
+    CHECK(out.value.words[13] == expected.action && out.value.words[14] == 7);
+  }
+  constexpr example rejected[]{ {1,0,0}, {1,3,0}, {14,0,0}, {14,3,0},
+    {19,0,0}, {19,5,0}, {5,1,0} };
+  for (const auto& input : rejected) {
+    fixture state{}; state.objects = true; state.action_count = 6;
+    ckit::graph graph{options()}; const auto rule = install(graph, state, "use;");
+    const auto owner = find(graph, "use");
+    publish_syntax(graph, owner, input.kind, input.tag); commit(graph, rule, owner);
+    CHECK(state.outcomes[owner.slot] == grammar::status::no_match && !state.native_calls[owner.slot]);
+    absent(graph, owner);
+  }
+}
+
+void object_dependencies(size_t workers) noexcept {
+  fixture state{}; state.objects = true; state.action_count = 6;
+  ckit::graph graph{options()}; const auto rule = install(graph, state, "predecessor; use; stable;");
+  const auto prior = find(graph, "predecessor"), owner = find(graph, "use");
+  commit(graph, rule, owner); // own syntax is genuinely unknown
+  CHECK(state.outcomes[owner.slot] == grammar::status::blocked && !state.native_calls[owner.slot]);
+  publish_syntax(graph, owner, 1, 1); commit(graph, rule, owner);
+  CHECK(state.outcomes[owner.slot] == grammar::status::blocked && !state.native_calls[owner.slot]);
+  ckit::delta pending;
+  CHECK(graph.prepare(rule, owner, pending) == ckit::result::ok);
+  CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+  CHECK(graph.commit(pending) == ckit::result::stale);
+  commit(graph, rule, owner);
+  CHECK(state.outcomes[owner.slot] == grammar::status::matched && state.native_calls[owner.slot] == 1);
+  CHECK(graph.fact(owner, language::command_key).value.words[14] == 7); // present zero is support
+  ckit::delta old;
+  CHECK(graph.prepare(rule, owner, old) == ckit::result::ok);
+  auto changed = number(91); changed.words[14] = 40;
+  CHECK(graph.publish_fact(prior, language::command_key, changed) == ckit::result::ok);
+  CHECK(graph.commit(old) == ckit::result::stale); absent(graph, owner);
+  CHECK(graph.run(workers).status == ckit::result::ok);
+  CHECK(graph.fact(owner, language::command_key).value.words[14] == 47);
+  const auto runs = graph.counters().rule_calls;
+  CHECK(graph.run(workers).status == ckit::result::ok && graph.counters().rule_calls == runs);
+  CHECK(graph.erase_fact(prior, language::command_key) == ckit::result::ok);
+  commit(graph, rule, owner);
+  CHECK(state.outcomes[owner.slot] == grammar::status::blocked); absent(graph, owner);
+  CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+  CHECK(graph.run(workers).status == ckit::result::ok && graph.fact(owner, language::command_key).present);
+  constexpr grammar::native_result modes[]{grammar::native_result::blocked, grammar::native_result::error};
+  for (auto mode : modes) {
+    state.native_mode = mode;
+    CHECK(graph.erase_fact(owner, language::command_key) == ckit::result::ok);
+    commit(graph, rule, owner); absent(graph, owner);
+    CHECK(state.outcomes[owner.slot] == (mode == grammar::native_result::blocked
+      ? grammar::status::blocked : grammar::status::native_error));
+  }
+}
+
+void object_productions() noexcept {
+  struct example { const char* source; uint64_t kind, names; language::object_path path; };
+  constexpr example cases[]{
+    {"load(a,\"file.pb\");",1,1,language::object_path::quoted},
+    {"load(a,path);",1,1,language::object_path::named},
+    {"save(a,\"file.pb\");",14,1,language::object_path::quoted},
+    {"save(a,path);",14,1,language::object_path::named},
+    {"stats(a);",2,1,language::object_path::none},
+    {"drop(a);",12,1,language::object_path::none},
+    {"validate(a);",19,1,language::object_path::none},
+    {"validate(a,b);",19,2,language::object_path::none},
+    {"validate(a,b,c);",19,3,language::object_path::none},
+    {"validate(\na,\nb,\nc,\nd\n);",19,4,language::object_path::none}
+  };
+  for (const auto& expected : cases) {
+    fixture state{}; state.parse_objects = true; ckit::graph graph{options()};
+    const auto rule = install(graph, state, expected.source); const auto owner = graph.region(0).handle;
+    commit(graph, rule, owner); const auto& parsed = state.parsed[owner.slot];
+    CHECK(state.outcomes[owner.slot] == grammar::status::matched && parsed.kind == expected.kind);
+    CHECK(parsed.name_count == expected.names && parsed.path_form == expected.path);
+    CHECK(parsed.candidates == (uint64_t{1} << (expected.kind-1)));
+    for (size_t i = 0; i < expected.names; ++i) {
+      CHECK(parsed.names[i].end == parsed.names[i].begin+1);
+      const auto spelling = graph.token_text(graph.region_token(owner, parsed.names[i].begin));
+      CHECK(spelling.size == 1 && spelling.data[0] == char('a'+i));
+    }
+    if (expected.path != language::object_path::none) CHECK(parsed.path.end == parsed.path.begin+1);
+    CHECK(!graph.fact(owner, language::command_key).present && !state.native_calls[owner.slot]);
+  }
+  const char* invalid[]{"load(a,17);","load(17,\"p\");","save(a,\"p\",b);",
+    "stats(a,b);","stats a;","drop();","validate(a,b,c,d,e);","validate(1);"};
+  for (auto source : invalid) {
+    fixture state{}; state.parse_objects = true; ckit::graph graph{options()};
+    const auto rule = install(graph, state, source); const auto owner = graph.region(0).handle;
+    commit(graph, rule, owner);
+    CHECK(state.outcomes[owner.slot] == grammar::status::native_error && state.parsed[owner.slot].kind);
+    CHECK(!state.native_calls[owner.slot] && !graph.fact(owner, language::syntax_key).present);
+  }
+  fixture unrelated{}; unrelated.parse_objects = true; ckit::graph graph{options()};
+  const auto rule = install(graph, unrelated, "merge(out,a,b);"); const auto owner = graph.region(0).handle;
+  commit(graph, rule, owner); CHECK(unrelated.outcomes[owner.slot] == grammar::status::no_match);
 }
 } // namespace
 
@@ -260,5 +385,6 @@ int main() {
   dependency_versions(1,45); dependency_versions(4,45);
   dependency_versions(1,46); dependency_versions(4,46);
   no_fallthrough_and_atomicity(); exact_two_read_budget();
+  object_clauses(); object_dependencies(1); object_dependencies(4); object_productions(); exact_two_read_budget(true);
   puts("resident semantic groups: actual helper selection/dependencies/atomicity/read-budget tests passed");
 }
