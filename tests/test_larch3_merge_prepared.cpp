@@ -65,7 +65,7 @@ fc::model united(float first = -0.0f) {
 }
 // Canonical roles include the PARTITION, not only genome+leaf set: the two
 // CAA roots cover the same three leaves but have different AB|C / AC|B clades.
-bool science(const graph& g, const fc::model& m, memory_budget& scratch, error& err) {
+bool prepared_union_science(const graph& g, const fc::model& m, memory_budget& scratch, error& err) {
   if (!g.finalized || g.nodes.size() != m.nodes || g.edges.size() != m.edges || g.reference_sequence.size != 3)
     return false;
   for (unsigned p = 0; p < 3; ++p) if (g.strings[g.reference_sequence.offset + p] != 'A') return false;
@@ -157,7 +157,7 @@ void science_and_order(const char* const* paths, const char* saved, storage_back
     const larch3::object_handle input[]{a, twin, b, a};
     larch3::resident_merge_report old{}; REQUIRE(w.merge_graphs("serial", input, 4, serial, old, err));
     CHECK(old.workers_used == 1 && old.merge.source_nodes == 24 && old.merge.source_edges == 20);
-    CHECK(science(*w.graph_view(serial, err), united(), scratch, err));
+    CHECK(prepared_union_science(*w.graph_view(serial, err), united(), scratch, err));
     fitch_test::frozen fa{*w.graph_view(a, err)}, ft{*w.graph_view(twin, err)}, fb{*w.graph_view(b, err)}, fs{*w.graph_view(serial, err)};
     const auto current = main.current(), held = w.reserved_bytes();
     larch3::resident_prepared_merge_report r{};
@@ -172,28 +172,28 @@ void science_and_order(const char* const* paths, const char* saved, storage_back
     // not MAIN's whole-call allocation history. Private serial output stays exact.
     CHECK(payload_unchanged(*w.graph_view(a, err), fa) && payload_unchanged(*w.graph_view(twin, err), ft) &&
       payload_unchanged(*w.graph_view(b, err), fb) && fs.unchanged(*w.graph_view(serial, err)));
-    CHECK(science(*w.graph_view(output, err), united(), scratch, err));
+    CHECK(prepared_union_science(*w.graph_view(output, err), united(), scratch, err));
     const larch3::object_handle reversed[]{twin, a, b}; larch3::object_handle positive{};
     REQUIRE(w.merge_graphs_prepared("positive", reversed, 3, positive, r, err));
-    CHECK(science(*w.graph_view(positive, err), united(0.0f), scratch, err));
+    CHECK(prepared_union_science(*w.graph_view(positive, err), united(0.0f), scratch, err));
     REQUIRE(w.drop_graph(positive, err));
     larch3::object_handle higher{}, minimum{}; REQUIRE(w.load("higher", paths[3], higher, err));
     const larch3::object_handle descending[]{higher, twin, a, b};
     REQUIRE(w.merge_graphs_prepared("minimum", descending, 4, minimum, r, err));
-    CHECK(science(*w.graph_view(minimum, err), united(0.0f), scratch, err));
+    CHECK(prepared_union_science(*w.graph_view(minimum, err), united(0.0f), scratch, err));
     REQUIRE(w.drop_graph(minimum, err) && w.drop_graph(higher, err));
     const auto old_a = a;
     const larch3::object_handle drops[]{a, twin, b, serial};
     for (auto h : drops) REQUIRE(w.drop_graph(h, err));
-    CHECK(science(*w.graph_view(output, err), united(), scratch, err));
+    CHECK(prepared_union_science(*w.graph_view(output, err), united(), scratch, err));
     larch3::object_handle sample{}; REQUIRE(w.sample("sample", output, 1979, 12, sample, err));
-    CHECK(science(*w.graph_view(sample, err), tree(0), scratch, err) ||
-      science(*w.graph_view(sample, err), tree(2), scratch, err));
+    CHECK(prepared_union_science(*w.graph_view(sample, err), tree(0), scratch, err) ||
+      prepared_union_science(*w.graph_view(sample, err), tree(2), scratch, err));
     REQUIRE(w.drop_graph(sample, err));
     memory_budget writer{128 * 1024}, reload{16 * fc::mib}; native_save_metrics written{}; input_source source{}; graph loaded{};
     REQUIRE(w.save_graph(output, saved, writer, err, written) && source.open(saved, {}, reload, err) &&
       load_native(source.view(), {.memory=&reload}, loaded, err) && finalize_graph(loaded, {.memory=&reload}, err));
-    CHECK(science(loaded, united(), scratch, err)); REQUIRE(!unlink(saved));
+    CHECK(prepared_union_science(loaded, united(), scratch, err)); REQUIRE(!unlink(saved));
     const auto stale = output; REQUIRE(w.drop_graph(output, err));
     REQUIRE(w.load("replacement", paths[0], a, err));
     CHECK(a.slot == old_a.slot && a.generation > old_a.generation && !w.graph_view(old_a, err) && !w.graph_view(stale, err));
