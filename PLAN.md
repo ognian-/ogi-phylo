@@ -242,8 +242,11 @@ three production files larch3.hpp/larch3_merger.cpp/larch3_workspace.cpp only.
 
 Independent science/guard authors establish a multi-step case with BOTH real
 intermediate checkpoints AND positive strict final-endpoint ranks (not merely
-one-step or optimal endpoint/no ranks). Existing id7/S3 paid+neutral+blocked
-trajectory is a candidate to confirm with pure model before native execution.
+one-step or optimal endpoint/no ranks). Pure model CONFIRMS id12/S2: paid5→7,
+neutral5→9, checkpoints14/19/5→16/25/7; sole strict final rank5→2 gives17/28/7,
+five occurrences53 source nodes/48edges. IDs12/13 S2 jointly give21/38/11,
+eight occurrences85N77E, with only id12 having a strict rank. The earlier id7/S3
+candidate has NO strict R3 profit and is not the decisive positive oracle.
 Prove exact unions/occurrences/witness order/UA/RNG/spend; checkpoint reports
 stay equal to old85 (except explicit whole lifecycle/histories) while rank
 reports match same endpoint, no final duplicate. Include heterogeneous ended
