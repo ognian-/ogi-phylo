@@ -144,6 +144,13 @@ bool preflight(radius_spr_walk_job* jobs, size_t count, memory_budget* controlle
   admission = controller ? controller->current() : 0;
   for (size_t i = 0; i < count; ++i) {
     const auto& job = jobs[i]; const auto& working = *job.working;
+    const auto& progress = job.continuation;
+    if (progress.enabled && progress.initialized &&
+        (progress.owner != job.working || progress.source != working.source() ||
+         progress.id != job.id || progress.move_seed != job.operation.move_seed ||
+         progress.worsening_budget != job.operation.worsening_budget ||
+         progress.worsening_spent > progress.worsening_budget))
+      return fail(err, errc::invalid_graph, i, "radius walk continuation does not match its trajectory");
     if (working.live_node_count() > job.options.max_nodes || working.live_edge_count() > job.options.max_edges)
       return fail(err, errc::resource_limit, i, "radius walk input exceeds graph bounds");
     uint64_t per_step{}, nodes{}, edges{}, node_bound{}, edge_bound{};
@@ -178,6 +185,13 @@ struct observation {
     out.allocation_delta = job.memory->allocation_count() + working.memory()->allocation_count() - allocations;
     out.copy_delta = job.memory->tracked_copy_bytes() + working.memory()->tracked_copy_bytes() - copies;
     out.total_ns = clock_ns() - started;
+    if (job.continuation.enabled) {
+      auto& progress = job.continuation;
+      progress.rng_state = out.final_rng_state;
+      progress.worsening_spent = out.trajectory_spent_after;
+      progress.score_known = out.score_known;
+      progress.score = out.score; progress.ua_score = out.ua_score;
+    }
   }
 };
 void accumulate(radius_spr_walk_report& out, const radius_spr_walk_step& step) noexcept {
@@ -233,14 +247,28 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
   report.attempted = true;
   report.initial_nodes = working.live_node_count(); report.initial_edges = working.live_edge_count();
   report.initial_node_slots = working.node_slots(); report.initial_edge_slots = working.edge_slots();
-  report.initial_rng_state = report.final_rng_state = scored_spr_seed(job.operation.move_seed, job.id);
+  if (job.continuation.enabled) {
+    auto& progress = job.continuation;
+    if (!progress.initialized) {
+      progress = {.enabled=true, .initialized=true, .owner=job.working, .source=working.source(),
+                  .id=job.id, .move_seed=job.operation.move_seed, .worsening_budget=job.operation.worsening_budget,
+                  .rng_state=scored_spr_seed(job.operation.move_seed, job.id)};
+    }
+    report.initial_rng_state = report.final_rng_state = progress.rng_state;
+    report.trajectory_spent_before = report.trajectory_spent_after = progress.worsening_spent;
+    report.score_known = progress.score_known;
+    if (progress.score_known) {
+      report.initial_score = report.score = progress.score;
+      report.initial_ua_score = report.ua_score = progress.ua_score;
+    }
+  } else report.initial_rng_state = report.final_rng_state = scored_spr_seed(job.operation.move_seed, job.id);
   observation observed{job, job.memory->allocation_count() + working.memory()->allocation_count(),
                         job.memory->tracked_copy_bytes() + working.memory()->tracked_copy_bytes(), started};
   for (uint64_t i = 0; i < job.operation.max_steps; ++i) {
     auto& step = job.steps[i];
     step.attempted = true;
     step.initial_rng_state = step.final_rng_state = report.final_rng_state;
-    step.worsening_spent_before = step.worsening_spent_after = report.worsening_spent;
+    step.worsening_spent_before = step.worsening_spent_after = report.trajectory_spent_after;
     const auto step_started = clock_ns();
     ++report.attempted_steps;
     const bool okay = [&]() noexcept {
@@ -297,9 +325,9 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
         step.completed = true; report.no_eligible = true;
         return true;
       }
-      // Spending starts at zero and only advances after this checked bound,
-      // so subtraction and the later committed sum cannot overflow.
-      if (step.worsening_delta > job.operation.worsening_budget - report.worsening_spent) {
+      // Preflight bounds carried spending, and only this checked bound permits
+      // an advance. Neither remaining budget nor committed sums can overflow.
+      if (step.worsening_delta > job.operation.worsening_budget - report.trajectory_spent_after) {
         step.budget_blocked = step.completed = true;
         report.worsening_budget_exhausted = true;
         report.blocked_worsening = step.worsening_delta;
@@ -322,7 +350,8 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       else if (step.worsening_delta) {
         ++report.worsening_commits;
         report.worsening_spent += step.worsening_delta;
-        step.worsening_spent_after = report.worsening_spent;
+        report.trajectory_spent_after += step.worsening_delta;
+        step.worsening_spent_after = report.trajectory_spent_after;
       } else ++report.neutral_commits;
       return true;
     }();

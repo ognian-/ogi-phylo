@@ -36,6 +36,19 @@ struct radius_spr_walk_report {
   radius_spr_walk_step last{};
   bool worsening_budget_exhausted{};
   uint64_t worsening_commits{}, worsening_spent{}, blocked_worsening{};
+  // Work/counts/draws and worsening_spent above belong to THIS segment.
+  uint64_t trajectory_spent_before{}, trajectory_spent_after{};
+};
+// Optional caller-owned progress, embedded in one job; no additional owner or
+// journal. Saved pointers are binding comparisons, never dereferenced. Once
+// initialized, preserve these fields between calls; explicitly reset the value
+// to start a NEW trajectory. Enable it before the first accepted execution.
+struct radius_spr_walk_continuation {
+  bool enabled{}, initialized{}, score_known{};
+  const working_tree* owner{};
+  const graph* source{};
+  uint64_t id{}, move_seed{}, worsening_budget{};
+  uint64_t rng_state{}, worsening_spent{}, score{}, ua_score{};
 };
 // Exclusive/nonpending working and its frozen source survive the call/join.
 // Score memory differs from working/source. Caller owns the COMPLETE declared
@@ -57,6 +70,7 @@ struct radius_spr_walk_job {
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
   radius_spr_walk_report report{};
+  radius_spr_walk_continuation continuation{};
 };
 
 // Each COMPLETE CURRENT-baseline scan chooses uniformly among ALL scored
@@ -76,6 +90,16 @@ struct radius_spr_walk_job {
 // no_eligible/step_limit_reached remain false, and actual RNG advance is retained.
 // blocked_worsening is that chosen cost, not spending or global impossibility.
 // Improvements/neutral moves do not refund accumulated committed spending.
+// With continuation enabled, calls/joins are sequential on the SAME working
+// owner/source/id/move_seed/fixed budget and unchanged scoring objective. Only
+// these segments may mutate the working topology; frozen source and owners
+// survive all segments. Reset job.status to pending before the next call/join.
+// Radius/pair_cap/threshold/max_steps may change between joins. Reserve history
+// for ALL advertised segments, not just one segment or the accepted commits.
+// Entry/exit RNG and known scores are segment observations; an accepted resume
+// retains known score/UA even if cancellation prevents a new baseline query.
+// Step spend fields use trajectory totals. Preflight failure or queued-before-
+// kernel cancellation leaves continuation unchanged. Disabled is the old path.
 bool run_radius_spr_walk(radius_spr_walk_job&, ogi::stop_token = {}) noexcept;
 
 namespace radius_spr_walk_detail {
