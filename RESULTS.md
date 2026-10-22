@@ -5,7 +5,55 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [checkpoint retained-walk scripting](#eighty-sixth-campaign-checkpoint-retained-walk-scripting), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal4 counts ONCE at ACTIVE4/10. Preceding completed histories are not recounted.
+Current implementation: [same walked-endpoint strict fanout](#eighty-seventh-campaign-same-walked-endpoint-strict-fanout), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal5 counts ONCE at ACTIVE5/10. Preceding completed histories are not recounted.
+
+## Eighty-seventh campaign: same walked-endpoint strict fanout
+
+Reviewed plan `d659e05` precedes production `b0a8d91` (+216/-83, three files),
+independent science `2d71fc5` and guards `a0f47d2`. Typed `walk_merger_fanout`
+copies both options before report reset, rejects non-strict collection before
+work, and reuses the retained factory/existing kernels. Snapshot/minimum-sample /
+initialize/baseline ONCE, all-successful joined walk→fresh total+UA-verified
+endpoint imports, then strict scans on THOSE working owners/source/IDs. No
+resampling/reseeding or K output owners. All scans must complete before ranks;
+the one factored old/new rank loop assigns/verifies all eligible rows, drains
+queries/projections and rolls ALL trials back BEFORE serial public imports.
+Earlier public prefixes/late poison remain honest. Old APIs/scripts unchanged;
+this typed slice does not also retain every intermediate walk checkpoint.
+
+Independent ordered/Sankoff math and native checks pin seed2718/id12 paid5→7
+score3/UA1, then the SAME endpoint's sole strict rank5→2(index17,LCA1)2/UA1:
+final15N/22E/5M. Old actual walk→collect resamples minimum2/UA1 and has no
+profitable record. ID13 yields four lexicographic strict2/UA1 alternatives;
+the first two share canonical geometry but both directed records add occurrences.
+Two-row rank unions19/32/9→19/32/9→21/37/10→23/42/11, exact witnesses/genomes /
+weights/leaf identities/RNG/spending, heterogeneous count4, K>available and
+noaccepted-endpoint/noeligible cases pass P1/P4. Common WALK/endpoint work stays
+distinct from fanout scans/ranks and whole-operation working history/budgets /
+CUMULATIVE MERGE. Explicit source-free publication/old immutable survivors pass.
+
+Guards exercise ALL-walk failure(cap44), explicit journal2 ENDPOINT-assignment
+failure, mixed complete/incomplete ALL-fanout-scan failure(cap45), and canonical
+node14/18 zero/partial rank-add poison AFTER every rank assignment+rollback.
+They do NOT claim journal2 causes a rank-assignment failure. Scalar/strict /
+overflow/prestop/options-alias/noeffects, controller rejection, full16 slots and
+exact272MiB versus272MiB-1 admission prove held quotas once and ONE assigned
+OUTPUT per row even K4. Postcleanup CURRENT is zero, not reserved quota/RSS.
+
+ALL FIRST checks PASS with NO build/runtime failures, repairs or retries:
+Release14/14 in3.032s; D/A/U/T9/9 in1.903/3.399/2.598/7.784s. Changed shared
+rank-loop consumers include old standalone/retained strict/neutral collect and
+final/checkpoint walks. First production-only R/D/A/U/T builds15.462/6.839/
+11.892/14.565/9.388s (j2, overlapped test authoring); final scoped native relinks /
+test builds17.092/18.662/28.152/36.310/23.764s (exclusive j4). Configured,
+incremental, nonisolated shell walls are development costs, NOT cold/isolated
+compile times, compiler RSS, scaling or library-performance comparisons.
+Original logs/LastTests external `campaign55-larch87.KEaIVA`; all jobs drained.
+
+Independent reviews/paired scoped clean-drained closure count ordinal5 ONCE at
+ACTIVE5/10. Scripting exposure can fit existing captures/facts/read limits by
+explicitly sharing radius/cap; typed independent options remain available. This
+candidate is UNSELECTED. No timing/biology/full-non-ML-parity claim is made.
 
 ## Eighty-sixth campaign: checkpoint retained-walk scripting
 

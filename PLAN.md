@@ -3,14 +3,14 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **4/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **5/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
 continuation; ordinal2 also counts ONCE after reviewed clean/drained closure.
 App85 implements every-accepted-checkpoint merge-back on those continued rows;
 final qualification/review/scoped clean closure PASS; ordinal3 counts ONCE at3/10.
-App86 completes scripting exposure of this verified checkpoint API. App87 selects
+App86 completes scripting exposure of this verified checkpoint API. App87 completes
 typed strict fanout directly from the same walked endpoints. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
@@ -200,7 +200,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign87 — same walked-endpoint strict fanout: planned
+## Campaign87 — same walked-endpoint strict fanout: complete,5/10
 
 Selected from verified App86 after actual paired clean/drained closure at4/10.
 Reference larch2 collects profitable alternatives from its actual drifted tree;
@@ -246,8 +246,14 @@ duplicate records, noaccepted-endpoint duplication, heterogeneous P1/P4, genuine
 joined/scan/rank/assignment/add failure barriers, caps/overflow/quotas/options
 aliasing, cancellation, full slots/source-free explicit publication and unchanged
 old paths. Affected Release/focused D/A/U/T, no automatic large dataset/timing
-gate. Originals `campaign55-larch87.KEaIVA`; ordinal5 uncounted until actual
-reviewed/committed clean-drained closure. Later scopes remain UNSELECTED.
+gate. Originals `campaign55-larch87.KEaIVA`. FIRST Release14/14 and FIRST
+D/A/U/T9/9 each PASS with no compile/runtime failure or repair. Old standalone /
+retained collection and final/checkpoint walk paths pass the changed concrete
+rank-loop regression scope. Independent math proves same-endpoint identity and
+duplicate records; guard tests/source review establish verification/rollback /
+public-prefix/lifetime contracts, without inventing an unexercised rank-assignment
+failure. Independent reviews/scoped clean-drained closure count ordinal5 ONCE
+at5/10. Bounded scripting exposure is next candidate; later scopes UNSELECTED.
 
 ## Campaign86 — checkpoint retained-walk scripting: complete,4/10
 
