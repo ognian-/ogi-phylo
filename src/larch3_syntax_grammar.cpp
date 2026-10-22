@@ -252,8 +252,10 @@ constexpr atom budgeted_keyword{atom_kind::literal,{"merger_walk_budgeted",20}};
 constexpr atom checkpoints_keyword{atom_kind::literal,{"merger_walk_checkpoints",23}};
 constexpr atom fanout_keyword{atom_kind::literal,{"merger_walk_fanout",18}};
 constexpr atom checkpoints_fanout_keyword{atom_kind::literal,{"merger_walk_checkpoints_fanout",30}};
+constexpr atom weighted_keyword{atom_kind::literal,{"merger_walk_weighted",20}};
 constexpr atom budget_keyword{atom_kind::literal,{"budget",6}};
 constexpr atom search_keyword{atom_kind::literal,{"search",6}};
+constexpr atom anneal_keyword{atom_kind::literal,{"anneal",6}};
 // The last outer capture is an original RANGE, not acceptance of a nested
 // literal. Its independent whole stage runs after six outer NO-FOLD checks.
 constexpr atom budgeted_outer[]{budgeted_keyword,opening,rn0,comma,re1,comma,re2,
@@ -269,26 +271,33 @@ constexpr production budgeted_outer_alternatives[]{
 };
 constexpr syntax_description budgeted_outer_syntax{budgeted_outer_alternatives,3,true};
 // max_atoms64 is per description: retain the old54 atoms exactly, and put
-// the independently authored fourth command in a separate bounded18 group.
+// the independently authored later commands in a separate bounded36 group.
 constexpr atom checkpoints_fanout_outer[]{checkpoints_fanout_keyword,opening,rn0,comma,re1,comma,re2,
   comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
+constexpr atom weighted_outer[]{weighted_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
 constexpr production checkpoints_fanout_alternatives[]{
-  {uint32_t(merger_walk_checkpoints_fanout_kind),uint64_t{1}<<(merger_walk_checkpoints_fanout_kind-1),checkpoints_fanout_outer,18}
+  {uint32_t(merger_walk_checkpoints_fanout_kind),uint64_t{1}<<(merger_walk_checkpoints_fanout_kind-1),checkpoints_fanout_outer,18},
+  {uint32_t(merger_walk_weighted_kind),uint64_t{1}<<(merger_walk_weighted_kind-1),weighted_outer,18}
 };
-constexpr syntax_description checkpoints_fanout_outer_syntax{checkpoints_fanout_alternatives,1,true};
+constexpr syntax_description checkpoints_fanout_outer_syntax{checkpoints_fanout_alternatives,2,true};
 constexpr production budgeted_prefix[]{
   {uint32_t(merger_walk_budgeted_kind),0,budgeted_outer,1},
   {uint32_t(merger_walk_checkpoints_kind),0,checkpoints_outer,1},
   {uint32_t(merger_walk_fanout_kind),0,fanout_outer,1},
-  {uint32_t(merger_walk_checkpoints_fanout_kind),0,checkpoints_fanout_outer,1}
+  {uint32_t(merger_walk_checkpoints_fanout_kind),0,checkpoints_fanout_outer,1},
+  {uint32_t(merger_walk_weighted_kind),0,weighted_outer,1}
 };
-constexpr syntax_description budgeted_keywords{budgeted_prefix,4,false};
+constexpr syntax_description budgeted_keywords{budgeted_prefix,5,false};
 constexpr atom budget_inner[]{budget_keyword,opening,re0,comma,re1,comma,re2,closing};
 constexpr production budget_inner_alternatives[]{ {1,0,budget_inner,8} };
 constexpr syntax_description budget_inner_syntax{budget_inner_alternatives,1,true};
 constexpr atom search_inner[]{search_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
 constexpr production search_inner_alternatives[]{ {1,0,search_inner,10} };
 constexpr syntax_description search_inner_syntax{search_inner_alternatives,1,true};
+constexpr atom anneal_inner[]{anneal_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
+constexpr production anneal_inner_alternatives[]{ {1,0,anneal_inner,12} };
+constexpr syntax_description anneal_inner_syntax{anneal_inner_alternatives,1,true};
 constexpr atom spr_one[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,closing};
 constexpr atom spr_two[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,comma,rn5,closing};
 constexpr atom spr_three[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,comma,rn5,comma,rn6,closing};
@@ -1032,6 +1041,36 @@ ckit::grammar::status recognize_search_literal(ckit::context& context,
   output = prepared; return status::matched;
 }
 
+ckit::grammar::status recognize_anneal_literal(ckit::context& context,
+    token_range range, ckit::grammarlet_handle expected_parent,
+    anneal_literal_syntax& output) noexcept {
+  output = {}; output.problem = context.subject().source;
+  if (!range.present || range.begin >= range.end || range.end > context.token_count())
+    return status::native_error;
+  output.problem = {context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  if (!expected_parent) return status::native_error;
+  original_arguments arguments{};
+  const auto composed = compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if (composed != status::matched) { output.problem = arguments.problem; return composed; }
+  const auto wrapper = context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,
+                       wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};
+  syntax_matches matches{};
+  const auto result = match(anneal_inner_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (result == status::invalid || result == status::exhausted) return result;
+  if (result != status::matched) return status::native_error;
+  if (matches.count != 1) return status::invalid;
+  anneal_literal_syntax prepared{}; prepared.inner = arguments;
+  for (size_t i = 0; i < 5; ++i) {
+    const auto& capture = matches.matches[0].captures[i];
+    if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)
+      return status::invalid;
+    prepared.expressions[i] = arguments.ranges[(capture.begin-2)/2];
+  }
+  output = prepared; return status::matched;
+}
+
 char const* budgeted_command_signature() noexcept {
   return "expected merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET))";
 }
@@ -1043,6 +1082,8 @@ char const* budgeted_command_signature(uint64_t kind) noexcept {
     return "expected merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,K))";
   if (kind == merger_walk_checkpoints_fanout_kind)
     return "expected merger_walk_checkpoints_fanout(M,SEED,MOVE,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,K))";
+  if (kind == merger_walk_weighted_kind)
+    return "expected merger_walk_weighted(M,SEED,MOVE,START,COUNT,RADIUS,CAP,anneal(STEPS,THRESHOLD,BUDGET,TEMP,COOL))";
   return "unknown nested walk command grammar operation";
 }
 char const* budget_literal_signature() noexcept {
@@ -1050,6 +1091,9 @@ char const* budget_literal_signature() noexcept {
 }
 char const* search_literal_signature() noexcept {
   return "expected search(STEPS,THRESHOLD,BUDGET,MOVES)";
+}
+char const* anneal_literal_signature() noexcept {
+  return "expected anneal(STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM)";
 }
 
 ckit::grammar::status recognize_expression_command(ckit::context& context,

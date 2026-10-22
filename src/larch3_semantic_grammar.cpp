@@ -70,6 +70,15 @@ constexpr clause checkpoints_fanout_clauses[]{ {checkpoints_fanout_matches,3,3,0
 constexpr semantic_description checkpoints_fanout_meaning{
   inputs,2,checkpoints_fanout_clauses,1,command_key,ckit::fact_domain::semantic
 };
+// This independently described kind has eleven FIXED roles. Its word5 is an
+// original TEMP_MILLI range/value, never the older numeric-count metadata.
+constexpr predicate weighted_matches[]{
+  {0,0,__UINT64_MAX__,merger_walk_weighted_kind}, {0,15,__UINT64_MAX__,1}
+};
+constexpr clause weighted_clauses[]{ {weighted_matches,2,4,0,{},false,true,0} };
+constexpr semantic_description weighted_meaning{
+  inputs,2,weighted_clauses,1,command_key,ckit::fact_domain::semantic
+};
 constexpr semantic_description no_nested_walk_meaning{};
 // Independent outer and inner recipes own source-order word mapping and the
 // point at which bounded scientific constraints precede later numeric folds.
@@ -83,6 +92,10 @@ constexpr budgeted_number_rule budgeted_inner_rules[]{
 constexpr budgeted_number_rule fanout_inner_rules[]{
   {12,budgeted_guard::steps}, {3,budgeted_guard::none},
   {4,budgeted_guard::none}, {13,budgeted_guard::moves}
+};
+constexpr budgeted_number_rule weighted_inner_rules[]{
+  {12,budgeted_guard::steps}, {3,budgeted_guard::none}, {4,budgeted_guard::none},
+  {5,budgeted_guard::none}, {13,budgeted_guard::cooling}
 };
 constexpr predicate remaining_matches[][2]{
   {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,2}},
@@ -435,7 +448,8 @@ ckit::grammar::semantic_description const& budgeted_command_semantics(uint64_t k
   return kind == merger_walk_budgeted_kind ? budgeted_meaning
        : kind == merger_walk_checkpoints_kind ? checkpoints_meaning
        : kind == merger_walk_fanout_kind ? fanout_meaning
-       : kind == merger_walk_checkpoints_fanout_kind ? checkpoints_fanout_meaning : no_nested_walk_meaning;
+       : kind == merger_walk_checkpoints_fanout_kind ? checkpoints_fanout_meaning
+       : kind == merger_walk_weighted_kind ? weighted_meaning : no_nested_walk_meaning;
 }
 
 budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {
@@ -443,6 +457,10 @@ budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {
   return number < 9 ? budgeted_inner_rules[number-6] : budgeted_number_rule{};
 }
 budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcept {
+  if (kind == merger_walk_weighted_kind) {
+    if (number < 6) return budgeted_outer_rules[number];
+    return number < 11 ? weighted_inner_rules[number-6] : budgeted_number_rule{};
+  }
   if (kind != merger_walk_fanout_kind && kind != merger_walk_checkpoints_fanout_kind)
     return budgeted_numeric_rule(number);
   if (number < 6) return budgeted_outer_rules[number];

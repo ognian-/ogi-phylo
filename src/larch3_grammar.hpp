@@ -42,6 +42,7 @@ inline constexpr uint64_t merger_walk_budgeted_kind = 49;
 inline constexpr uint64_t merger_walk_checkpoints_kind = 50;
 inline constexpr uint64_t merger_walk_fanout_kind = 51;
 inline constexpr uint64_t merger_walk_checkpoints_fanout_kind = 52;
+inline constexpr uint64_t merger_walk_weighted_kind = 53;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -84,7 +85,7 @@ struct original_arguments {
   size_t separators[8]{}, count{};
   ckit::span problem{};
 };
-// Outer roles are a completed coarse stage, not proof of the budget/search
+// Outer roles are a completed coarse stage, not proof of budget/search/anneal
 // literal or numeric syntax. The caller checks six NO-FOLD ranges first.
 struct budgeted_command_syntax {
   uint64_t kind{}, candidates{};
@@ -102,7 +103,12 @@ struct fanout_literal_syntax {
   ckit::grammar::token_range expressions[4]{};
   ckit::span problem{};
 };
-enum class budgeted_guard : uint8_t { none, count, radius, cap, steps, moves };
+struct anneal_literal_syntax {
+  original_arguments inner{};
+  ckit::grammar::token_range expressions[5]{};
+  ckit::span problem{};
+};
+enum class budgeted_guard : uint8_t { none, count, radius, cap, steps, moves, cooling };
 struct budgeted_number_rule {
   uint8_t word{ckit::grammar::no_input};
   budgeted_guard guard{};
@@ -115,15 +121,21 @@ ckit::grammar::status recognize_budget_literal(ckit::context&,
 ckit::grammar::status recognize_search_literal(ckit::context&,
     ckit::grammar::token_range, ckit::grammarlet_handle expected_parent,
     fanout_literal_syntax&) noexcept;
+ckit::grammar::status recognize_anneal_literal(ckit::context&,
+    ckit::grammar::token_range, ckit::grammarlet_handle expected_parent,
+    anneal_literal_syntax&) noexcept;
 char const* budgeted_command_signature() noexcept;
 char const* budgeted_command_signature(uint64_t kind) noexcept;
 char const* budget_literal_signature() noexcept;
 char const* search_literal_signature() noexcept;
+char const* anneal_literal_signature() noexcept;
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept;
 ckit::grammar::semantic_description const& budgeted_command_semantics(uint64_t kind) noexcept;
 // Source-order outer6 then inner3, with independent authored policy tables.
 budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept;
 // Kinds51/52 use the fourth search role, MOVES at word13.
+// Kind53 has eleven fixed roles: word5 is TEMP_MILLI, NOT count metadata;
+// word13 is COOL_PPM. Constant environment14 and namecount15 stay unchanged.
 budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcept;
 struct expression_command_syntax {
   uint64_t kind{}, candidates{}, number_count{};
