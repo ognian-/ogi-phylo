@@ -73,7 +73,11 @@ class SamplingExtractionGrammarCli(unittest.TestCase):
                            'drop(parent); validate(single,parts_0,parts_1,parts_2); validate(parts_3);\n')
                 source += ''.join(f'drop(batch_{i});' for i in range(4))
                 source += 'drop(single);' + ''.join(f'drop(parts_{i});' for i in range(4)) + 'objects; quit;\n'
-                actual = self.invoke(source, ("--storage",storage,"--workers",str(workers)))
+                # Constants are submission-local, not persistent REPL bindings.
+                script = root / "pipeline.l3"
+                script.write_text(source,encoding="ascii")
+                actual = self.invoke(flags=("--storage",storage,"--workers",str(workers),
+                                            "--script",str(script),"--script-mode","submission"))
                 self.okay(actual)
                 sampled = self.rows(actual,"sampled")
                 self.assertEqual(len(sampled),1)
