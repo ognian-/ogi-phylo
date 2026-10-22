@@ -6,6 +6,38 @@ using namespace ckit::grammar;
 constexpr requirement inputs[]{
   {syntax_key, false}, {command_key, true}
 };
+struct boundary_rule { argument_component component; bool nested; argument_action action; };
+constexpr boundary_rule boundary_rules[]{
+  {argument_component::opening,false,argument_action::enter},
+  {argument_component::opening,true,argument_action::enter},
+  {argument_component::closing,false,argument_action::reject},
+  {argument_component::closing,true,argument_action::leave},
+  {argument_component::separator,false,argument_action::separate},
+  {argument_component::separator,true,argument_action::keep},
+  {argument_component::other,false,argument_action::keep},
+  {argument_component::other,true,argument_action::keep}
+};
+constexpr predicate expression_matches[][2]{
+  {{0,0,__UINT64_MAX__,sample_kind},{0,5,__UINT64_MAX__,2}},
+  {{0,0,__UINT64_MAX__,sample_batch_kind},{0,5,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,extract_kind},{0,5,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,extract_many_kind},{0,5,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,extract_many_kind},{0,5,__UINT64_MAX__,2}},
+  {{0,0,__UINT64_MAX__,extract_many_kind},{0,5,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,extract_many_kind},{0,5,__UINT64_MAX__,4}}
+};
+constexpr clause expression_clauses[]{
+  {expression_matches[0],2,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {expression_matches[1],2,uint16_t(expression_action::sample_batch),0,{},false,true,0},
+  {expression_matches[2],2,uint16_t(expression_action::plain_names),0,{},false,true,0},
+  {expression_matches[3],2,uint16_t(expression_action::prefixed_names),0,{},false,true,0},
+  {expression_matches[4],2,uint16_t(expression_action::prefixed_names),0,{},false,true,0},
+  {expression_matches[5],2,uint16_t(expression_action::prefixed_names),0,{},false,true,0},
+  {expression_matches[6],2,uint16_t(expression_action::prefixed_names),0,{},false,true,0}
+};
+constexpr semantic_description expression_meaning{
+  inputs,2,expression_clauses,7,command_key,ckit::fact_domain::semantic
+};
 constexpr predicate quoted[]{
   {0, 0, __UINT64_MAX__, constant_kind},
   {0, initializer_word, __UINT64_MAX__, uint64_t(initializer::quoted_path)}
@@ -281,6 +313,16 @@ constexpr binary_semantic_description numeric_arithmetic{arithmetic, 3};
 
 ckit::grammar::semantic_description const& constant_semantics() noexcept {
   return declaration;
+}
+
+argument_action argument_boundary_semantics(uint32_t component, bool nested) noexcept {
+  for (const auto& rule : boundary_rules)
+    if (uint32_t(rule.component) == component && rule.nested == nested) return rule.action;
+  return argument_action::reject;
+}
+
+ckit::grammar::semantic_description const& expression_command_semantics() noexcept {
+  return expression_meaning;
 }
 
 ckit::grammar::semantic_description const& object_command_semantics() noexcept {

@@ -178,6 +178,62 @@ constexpr production control_probes[]{
   {uint32_t(retire_kind),0,retire_bad,4}, {uint32_t(finish_kind),0,finish_bad,6}
 };
 constexpr syntax_description control_diagnostics{control_probes,4,true};
+constexpr atom boundary_open[]{ {atom_kind::native_terminal,{}, {},1} };
+constexpr atom boundary_close[]{ {atom_kind::native_terminal,{}, {},2} };
+constexpr atom boundary_comma[]{ {atom_kind::native_terminal,{}, {},3} };
+constexpr atom boundary_other[]{ {atom_kind::native_terminal,{}, {},0} };
+constexpr production boundary_components[]{
+  {uint32_t(argument_component::opening),0,boundary_open,1},
+  {uint32_t(argument_component::closing),0,boundary_close,1},
+  {uint32_t(argument_component::separator),0,boundary_comma,1},
+  {uint32_t(argument_component::other),0,boundary_other,1}
+};
+constexpr syntax_description boundary_syntax{boundary_components,4,false};
+constexpr atom sample_keyword{atom_kind::literal,{"sample",6}};
+constexpr atom sample_batch_keyword{atom_kind::literal,{"sample_batch",12}};
+constexpr atom extract_keyword{atom_kind::literal,{"extract",7}};
+constexpr atom extract_many_keyword{atom_kind::literal,{"extract_many",12}};
+constexpr atom range_name0{atom_kind::native_terminal,{}, {},0,0};
+constexpr atom range_name1{atom_kind::native_terminal,{}, {},0,1};
+constexpr atom expression0{atom_kind::native_terminal,{}, {},1,2};
+constexpr atom expression1{atom_kind::native_terminal,{}, {},1,3};
+constexpr atom expression2{atom_kind::native_terminal,{}, {},1,4};
+constexpr atom expression3{atom_kind::native_terminal,{}, {},1,5};
+constexpr atom sample_arguments[]{sample_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,closing};
+constexpr atom sample_batch_arguments[]{sample_batch_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,closing};
+constexpr atom extract_arguments[]{extract_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
+constexpr atom extract_many_one[]{extract_many_keyword,opening,range_name0,comma,range_name1,comma,expression0,closing};
+constexpr atom extract_many_two[]{extract_many_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,closing};
+constexpr atom extract_many_three[]{extract_many_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,closing};
+constexpr atom extract_many_four[]{extract_many_keyword,opening,range_name0,comma,range_name1,
+  comma,expression0,comma,expression1,comma,expression2,comma,expression3,closing};
+constexpr production fixed_expression_alternatives[]{
+  {uint32_t(sample_kind),uint64_t{1}<<(sample_kind-1),sample_arguments,10},
+  {uint32_t(sample_batch_kind),uint64_t{1}<<(sample_batch_kind-1),sample_batch_arguments,12},
+  {uint32_t(extract_kind),uint64_t{1}<<(extract_kind-1),extract_arguments,8}
+};
+constexpr production extract_many_alternatives[]{
+  {uint32_t(extract_many_kind),uint64_t{1}<<(extract_many_kind-1),extract_many_one,8},
+  {uint32_t(extract_many_kind),uint64_t{1}<<(extract_many_kind-1),extract_many_two,10},
+  {uint32_t(extract_many_kind),uint64_t{1}<<(extract_many_kind-1),extract_many_three,12},
+  {uint32_t(extract_many_kind),uint64_t{1}<<(extract_many_kind-1),extract_many_four,14}
+};
+struct expression_operation { uint64_t kind; syntax_description syntax; char const* signature; };
+constexpr expression_operation expression_operations[]{
+  {sample_kind,{fixed_expression_alternatives,3,true},"expected sample(TREE, DAG, SEED, ID)"},
+  {sample_batch_kind,{fixed_expression_alternatives,3,true},"expected sample_batch(PREFIX, DAG, SEED, START, COUNT)"},
+  {extract_kind,{fixed_expression_alternatives,3,true},"expected extract(DEST, TREE, NODE)"},
+  {extract_many_kind,{extract_many_alternatives,4,true},"expected extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]])"}
+};
+constexpr production expression_prefix[]{
+  {uint32_t(sample_kind),0,sample_arguments,1}, {uint32_t(sample_batch_kind),0,sample_batch_arguments,1},
+  {uint32_t(extract_kind),0,extract_arguments,1}, {uint32_t(extract_many_kind),0,extract_many_one,1}
+};
+constexpr syntax_description expression_keywords{expression_prefix,4,false};
 constexpr atom merge_keyword{atom_kind::literal, {"merge",5}};
 constexpr atom fitch_keyword{atom_kind::literal, {"fitch",5}};
 constexpr atom prepared_keyword{atom_kind::literal, {"merge_prepared",14}};
@@ -543,6 +599,48 @@ bool any_role_token(void const*, uint16_t terminal, token_stream const& stream,
                     size_t ordinal) noexcept {
   return terminal == 0 && ordinal < stream.count;
 }
+bool boundary_token(void const*, uint16_t terminal, token_stream const& stream,
+                    size_t ordinal) noexcept {
+  if (ordinal >= stream.count) return false;
+  if (!terminal) return true;
+  const auto token = stream.at(stream.user,ordinal);
+  if (token.kind != ckit::token_kind::punctuation) return false;
+  return terminal == 1 ? ckit::equal(token.text,ckit::literal("("))
+    : terminal == 2 ? ckit::equal(token.text,ckit::literal(")"))
+    : terminal == 3 && ckit::equal(token.text,ckit::literal(","));
+}
+token_view raw_argument_token(void const* opaque, size_t ordinal) noexcept {
+  const auto& context = *static_cast<ckit::context const*>(opaque);
+  const auto token = context.token_at(ordinal);
+  return {token.kind,context.text(token)};
+}
+struct argument_input {
+  ckit::context* context{};
+  original_arguments const* arguments{};
+  size_t first{}, opening{}, closing{};
+  bool diagnostic{};
+  size_t count() const noexcept { return arguments->count ? 2*arguments->count+2 : 3; }
+  size_t raw(size_t ordinal) const noexcept {
+    if (!ordinal) return first;
+    if (ordinal == 1) return opening;
+    if (ordinal+1 == count()) return closing;
+    return ordinal % 2 ? arguments->separators[(ordinal-3)/2]
+      : arguments->ranges[(ordinal-2)/2].begin;
+  }
+};
+token_view argument_token(void const* opaque, size_t ordinal) noexcept {
+  const auto& input = *static_cast<argument_input const*>(opaque);
+  return raw_argument_token(input.context,input.raw(ordinal));
+}
+bool argument_role(void const* opaque, uint16_t terminal, token_stream const& stream,
+                   size_t ordinal) noexcept {
+  const auto& input = *static_cast<argument_input const*>(opaque);
+  if (ordinal < 2 || ordinal+1 >= stream.count || ordinal%2) return false;
+  const auto& range = input.arguments->ranges[(ordinal-2)/2];
+  if (!range.present || range.begin >= range.end) return false;
+  return terminal == 1 || (terminal == 0 && (input.diagnostic ||
+    (range.end == range.begin+1 && input.context->token_at(range.begin).kind == ckit::token_kind::identifier)));
+}
 struct object_diagnostic_input {
   token_view cells[12]{};
   token_range arguments[5]{};
@@ -601,6 +699,172 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
   output.cells[output.count++] = close;
   return true;
 }
+}
+
+ckit::grammar::syntax_description const& argument_boundary_syntax() noexcept {
+  return boundary_syntax;
+}
+
+ckit::grammar::status recognize_argument_component(token_stream const& stream,
+    size_t first, uint32_t& component) noexcept {
+  syntax_matches matches{};
+  const auto result = match(boundary_syntax,stream,first,stream.count,matches,
+                            {boundary_token,nullptr,4});
+  if (result != status::matched) return result;
+  if (!matches.count) return status::invalid;
+  component = matches.matches[0].id; // Authored punctuation precedes OTHER.
+  return status::matched;
+}
+
+ckit::grammar::status compose_original_arguments(ckit::context& context,
+    size_t begin, size_t end, original_arguments& output) noexcept {
+  output = {}; output.problem = context.subject().source;
+  if (begin >= end || end > context.token_count()) return status::native_error;
+  const auto meaningful = [&](size_t first, size_t last) noexcept {
+    while (first < last && context.token_at(first).kind == ckit::token_kind::newline) ++first;
+    return first;
+  };
+  begin = meaningful(begin,end);
+  if (begin == end) return status::native_error;
+  while (end > begin && context.token_at(end-1).kind == ckit::token_kind::newline) --end;
+  const auto opening_at = meaningful(begin+1,end);
+  if (opening_at == end) return status::native_error;
+  const auto owner = context.subject().handle;
+  const auto group_count = context.owner().grammarlet_count(owner);
+  const auto group_at = [&](size_t token) noexcept {
+    for (size_t i = 0; i < group_count; ++i) {
+      const auto group = context.owner().grammarlet(owner,i);
+      if (group.kind == ckit::grammarlet_kind::parentheses && group.first_token == token) return group;
+    }
+    return ckit::grammarlet_view{};
+  };
+  const auto parenthesis_parent = [&](ckit::grammarlet_handle parent) noexcept {
+    while (parent) {
+      const auto group = context.owner().grammarlet(owner,parent.index);
+      if (group.kind == ckit::grammarlet_kind::parentheses) return parent;
+      parent = group.parent;
+    }
+    return ckit::grammarlet_handle{};
+  };
+  const auto wrapper = group_at(opening_at);
+  if (!wrapper.handle || !wrapper.closed ||
+      !wrapper.parent || context.owner().grammarlet(owner,wrapper.parent.index).kind != ckit::grammarlet_kind::region)
+    return status::native_error;
+  if (wrapper.first_token+wrapper.token_count != end) {
+    if (wrapper.first_token+wrapper.token_count > end ||
+        !boundary_token(nullptr,2,{&context,context.token_count(),raw_argument_token},end-1))
+      return status::native_error;
+    // A sibling suffix is NEVER accepted: the SAME traversal below encounters
+    // this wrapper's depth-zero close. Earlier empty/cap failures keep their
+    // original priority; no separate error walker or fabricated wrapper exists.
+  }
+  original_arguments prepared{}; prepared.wrapper = wrapper.handle;
+  const token_stream stream{&context,context.token_count(),raw_argument_token};
+  const auto closing_at = end-1;
+  size_t first = opening_at+1, depth{};
+  auto current = wrapper.handle;
+  const auto append = [&](size_t last) noexcept {
+    const auto start = meaningful(first,last);
+    while (last > start && context.token_at(last-1).kind == ckit::token_kind::newline) --last;
+    if (start == last || prepared.count == 9) return false;
+    prepared.ranges[prepared.count++] = {start,last,true};
+    return true;
+  };
+  for (size_t cursor = first; cursor < closing_at; ++cursor) {
+    uint32_t component{};
+    const auto classified = recognize_argument_component(stream,cursor,component);
+    if (classified != status::matched) return classified;
+    switch (argument_boundary_semantics(component,depth != 0)) {
+      case argument_action::keep: break;
+      case argument_action::enter: {
+        const auto group = group_at(cursor);
+        if (!group.handle || !group.closed || group.first_token+group.token_count > closing_at ||
+            !(parenthesis_parent(group.parent) == current)) return status::native_error;
+        current = group.handle; ++depth; break;
+      }
+      case argument_action::leave: {
+        const auto group = context.owner().grammarlet(owner,current.index);
+        if (group.first_token+group.token_count != cursor+1) return status::native_error;
+        current = parenthesis_parent(group.parent); --depth; break;
+      }
+      case argument_action::separate:
+        if (!append(cursor)) return status::native_error;
+        if (prepared.count < 9) prepared.separators[prepared.count-1] = cursor;
+        first = cursor+1; break;
+      case argument_action::reject:
+        output.problem = context.token_at(cursor).source; return status::native_error;
+    }
+  }
+  if (depth || !(current == wrapper.handle)) return status::native_error;
+  if (meaningful(first,closing_at) != closing_at && !append(closing_at)) return status::native_error;
+  // A separator followed only by whitespace is not an empty argument list.
+  if (prepared.count && meaningful(first,closing_at) == closing_at) return status::native_error;
+  output = prepared;
+  return status::matched;
+}
+
+ckit::grammar::status recognize_expression_command(ckit::context& context,
+    size_t begin, size_t end, expression_command_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end};
+  size_t count{};
+  for (size_t i = begin; i < end; ++i)
+    if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
+  const token_stream words{&lexical,count,token_at};
+  syntax_matches prefix{};
+  const auto targeted = match(expression_keywords,words,0,count,prefix);
+  if (targeted != status::matched) return targeted;
+  if (prefix.count != 1) return status::invalid;
+  const expression_operation* operation{};
+  for (const auto& candidate : expression_operations)
+    if (candidate.kind == prefix.matches[0].id) { operation = &candidate; break; }
+  if (!operation) return status::invalid;
+  output = {}; output.kind = operation->kind; output.problem = context.subject().source;
+  original_arguments arguments{};
+  const auto composed = compose_original_arguments(context,begin,end,arguments);
+  if (composed != status::matched) { output.problem = arguments.problem; return composed; }
+  const auto wrapper = context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+                       wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};
+  syntax_matches matches{};
+  const auto result = match(operation->syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (result == status::matched) {
+    if (matches.count != 1 || matches.matches[0].id != operation->kind) return status::invalid;
+    const auto& selected = matches.matches[0];
+    expression_command_syntax prepared{};
+    prepared.kind = selected.id; prepared.candidates = selected.candidates; prepared.arguments = arguments;
+    for (size_t i = 0; i < 6; ++i) {
+      const auto& capture = selected.captures[i];
+      if (!capture.present) break;
+      if (capture.end != capture.begin+1 || capture.begin < 2 || capture.begin%2) return status::invalid;
+      const auto range = arguments.ranges[(capture.begin-2)/2];
+      if (i < 2) prepared.names[i] = range;
+      else prepared.expressions[prepared.number_count++] = range;
+    }
+    output = prepared; return status::matched;
+  }
+  if (result == status::invalid || result == status::exhausted) return result;
+  // Error-only relaxed roles still require an authored WHOLE arity. They
+  // cannot accept, emit a fact or evaluate any captured expression.
+  input.diagnostic = true;
+  syntax_matches diagnostic{};
+  const auto checked = match(operation->syntax,stream,0,stream.count,diagnostic,{argument_role,&input,2});
+  if (checked == status::invalid || checked == status::exhausted) return checked;
+  if (checked == status::matched) {
+    for (size_t i = 0; i < 2; ++i) {
+      const auto& range = arguments.ranges[i];
+      if (range.end != range.begin+1 || context.token_at(range.begin).kind != ckit::token_kind::identifier) {
+        output.problem = {context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end}; break;
+      }
+    }
+  }
+  return status::native_error;
+}
+
+char const* expression_command_signature(uint64_t kind) noexcept {
+  for (const auto& operation : expression_operations)
+    if (operation.kind == kind) return operation.signature;
+  return "unknown expression command grammar operation";
 }
 
 ckit::grammar::status recognize_object_command(ckit::context& context,

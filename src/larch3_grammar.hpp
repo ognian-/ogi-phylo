@@ -12,6 +12,8 @@ inline constexpr uint64_t fitch_kind = 15, merge_kind = 16, merge_prepared_kind 
 inline constexpr uint64_t help_kind = 3, quit_kind = 4, advance_kind = 7,
   inspect_kind = 8, finish_kind = 9, retire_kind = 11, objects_kind = 13;
 inline constexpr uint64_t merger_add_prepared_kind = 48;
+inline constexpr uint64_t sample_kind = 5, sample_batch_kind = 17,
+  extract_kind = 20, extract_many_kind = 22;
 inline constexpr uint64_t constant_kind = 21;
 inline constexpr uint64_t merge_fragment_kind = 26;
 inline constexpr uint64_t merge_fragments_kind = 27;
@@ -68,6 +70,35 @@ struct named_graph_command_syntax {
   ckit::grammar::token_range names[5]{};
   ckit::span problem{};
 };
+enum class argument_component : uint32_t { opening = 1, closing, separator, other };
+enum class argument_action : uint8_t { keep, enter, leave, separate, reject };
+struct original_arguments {
+  ckit::grammarlet_handle wrapper{};
+  ckit::grammar::token_range ranges[9]{};
+  size_t separators[8]{}, count{};
+  ckit::span problem{};
+};
+struct expression_command_syntax {
+  uint64_t kind{}, candidates{}, number_count{};
+  ckit::grammar::token_range names[2]{}, expressions[4]{};
+  original_arguments arguments{};
+  ckit::span problem{};
+};
+enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch };
+ckit::grammar::syntax_description const& argument_boundary_syntax() noexcept;
+ckit::grammar::status recognize_argument_component(ckit::grammar::token_stream const&,
+    size_t first, uint32_t& component) noexcept;
+argument_action argument_boundary_semantics(uint32_t component, bool nested) noexcept;
+// Whole original command range, excluding its final separator. The composer
+// ignores the first token's spelling; wrapper is a real closed raw graph node.
+ckit::grammar::status compose_original_arguments(ckit::context&, size_t begin,
+    size_t end, original_arguments&) noexcept;
+// Coarse whole roles/ranges ONLY. The frontend must validate every captured
+// numeric range with the existing no-fold grammar before publishing syntax.
+ckit::grammar::status recognize_expression_command(ckit::context&, size_t begin,
+    size_t end, expression_command_syntax&) noexcept;
+char const* expression_command_signature(uint64_t kind) noexcept;
+ckit::grammar::semantic_description const& expression_command_semantics() noexcept;
 
 // Declarations, object-command signatures and numeric binary precedence are
 // grammar-authored. Numeric primaries/arithmetic remain bounded native leaves;
