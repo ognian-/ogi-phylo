@@ -203,7 +203,7 @@ void science(const char* path,const graph& source,uint64_t start,size_t count,ui
     if(slots)REQUIRE(w.drop_graph(held[0],e));REQUIRE(w.publish_merger_prepared("after",h,out,pub,e));const auto* output=w.graph_view(out,e);REQUIRE(output);
     if(slots)for(unsigned i=1;i<15;++i)REQUIRE(w.drop_graph(held[i],e));fitch_test::frozen survivor{*output};
     larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));
-    CHECK(!retired.released.current_bytes&&before.unchanged(*prior)&&survivor.unchanged(*output)&&pub.merge.graphs_added==want.all.inputs);
+    CHECK(!retired.released.current_bytes&&before.unchanged(*prior)&&survivor.unchanged(*output)&&pub.common.merge.graphs_added==want.all.inputs);
     CHECK(want.all.matches(*output)&&validate_semantics(*output,{.memory=&scratch},e));w.clear();
   }
   CHECK(!main.current()&&!parse.current());
