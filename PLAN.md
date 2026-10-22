@@ -183,9 +183,28 @@ replay is implied by the new authorization.
 
 Selected AFTER genuine ordinal4 closure16:58:24UTC: shared `49d3216`,
 C `1ee9cc7`, app `0c15714`, libogi `cd0b04f`, all clean/drained. The SAME goal
-is ACTIVE4/5; FINAL ordinal5 is uncounted. PLAN ONLY until independent review
-and ROOT's concrete-plan commit precede relevant source/tests. No sixth scope,
-new script command/flag or shared capacity/framework growth is authorized.
+is ACTIVE4/5; FINAL ordinal5 is uncounted. Independently reviewed concrete plan
+`22fa64b` preceded source/tests. Native `836230c` implements the typed retained
+overload; frontend `09528c2` completes the twelve remaining whole alternatives/
+meaning clauses and physically removes the old splitter/acceptance/policy
+fallback. ACTIVE whole-command bootstrap fallback is now ZERO, not a claim
+that all numeric primaries/native handlers are grammar-authored. Production and
+initial independent tests `fcd63d0`/`eec76bf`/`5afe90f` were source-reviewed and frozen;
+Release runtime qualification passes53/53 in10.691s; FIRST Debug/ASan/fail-fast
+UBSan/TSan each pass44/44 in22.298/44.967/29.857/109.278s. All native/compiler
+jobs are drained; no performance claim is made.
+FIRST Release build passes in113.359s (configured incremental j2, concurrent
+C TSan/nonisolated). FIRST runtime is52/53 in10.698s: only the new CLI's expected
+clades-header key count19 conflicts with the unchanged emitter's actual18.
+Independently reviewed TEST-only `61b4a90` pins the exact18-key schema; retry
+passes with all41 new CLI children, with NO production fix/rebuild. Originals
+are retained. All seven retained scientific cases pass, including paid14N/19E/
+5M, return14N/19E/3M and four-job27N/49E/12M P1/chain and P4/CDRA unions, not
+a scaling/biology win. Independent source/test/substantive-document reviews PASS;
+final profile-delta review/scoped closure remain pending. FINAL ordinal5 remains
+uncounted at ACTIVE4/5.
+See [current implementation and limits](RESULTS.md#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration).
+No sixth scope/new script command/flag/shared capacity growth is authorized.
 
 ### Typed retained budgeted-walk API
 

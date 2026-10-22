@@ -15,7 +15,24 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Current App81 implements an API-first SPR walk policy with explicit per-move
+Current App82 implements a typed retained `workspace::walk_merger` overload
+accepting the native walk options by copied value. It reuses the same minimum-
+sampling/baseline-FIRST/joined-walk/final-assignment transaction, with independent
+worsening budgets per trajectory and no new script command, flag, output slot
+or implicit final publication. The old scalar neutral overload/wires stay intact.
+
+All six remaining command families now use whole syntax and independent meaning
+rules. The legacy splitter/acceptance/policy fallback is physically removed;
+ACTIVE whole-command bootstrap fallback is ZERO. `begin` stages nine original
+arguments within the eight-capture limit. This does NOT mean every numeric
+primary/binding/scientific handler or compiler frontend is fully grammar-ported.
+Release53/53 now passes with all41 new CLI children after one retained TEST-only
+key-count oracle repair, with production unchanged/no rebuild between runtime
+attempts. FIRST Debug/ASan/UBSan/TSan each pass44/44, retained native science/
+source-free checks pass and native jobs are drained. Final review/scoped closure
+remain pending; FINAL ordinal5 is uncounted at ACTIVE4/5. See [App82 results](RESULTS.md#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration).
+
+App81 implements an API-first SPR walk policy with explicit per-move
 acceptance threshold and cumulative committed-worsening budget, both default0.
 Uniform selection precedes the remaining-budget check; a blocked draw stops
 successfully without committing or claiming convergence. No new resident
@@ -25,12 +42,12 @@ change physical allocation-byte observations.
 `sample`, `sample_batch`, `extract` and `extract_many` now compose ORIGINAL
 argument ranges using real closed grammarlets, whole role productions and
 separate meaning rules. Full checked expressions, constants, old actions/wires
-remain; SIX richer command families still use bootstrap fallback. Release43/43
+remain; SIX richer command families still used bootstrap fallback at that closure. Release43/43
 passes after two preserved TEST-only fixes; FIRST Debug/ASan/UBSan/TSan34/34
 each PASS and native jobs are drained. Native four-job functional checks agree
 across P1/P4, not a timing-win claim. Independent final review/scoped clean-drained
-closure PASS; ordinal4 is COMPLETE and counted ONCE at ACTIVE4/5. App82 remains
-unselected. See [App81 results](RESULTS.md#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars).
+closure PASS; ordinal4 is COMPLETE and counted ONCE at ACTIVE4/5. App82 was
+unselected then. See [App81 results](RESULTS.md#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars).
 
 App80 implements opt-in `merger_add_prepared(M,INPUT0..3)` through the
 existing retained merger: prepare unique immutable handles, join the complete

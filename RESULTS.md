@@ -5,7 +5,72 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [budgeted worsening and original-range command grammars](#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars), COMPLETE with Release43/43 retry and FIRST Debug/ASan/UBSan/TSan34/34 each PASS; independent final reviews/scoped clean-drained closure PASS. Ordinal4 counts ONCE under the SAME ACTIVE C46–50/larch78–82 goal,4/5. App78/79/80 remain COMPLETE as ordinals1/2/3; App82 is unselected. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+Current implementation: [typed retained budgeted walks and final command migration](#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration), implemented/source-reviewed with qualifying Release53/53 and FIRST Debug/ASan/UBSan/TSan44/44 each PASS; native jobs are drained. FINAL ordinal5 awaits final profile-delta review/scoped closure under the SAME ACTIVE C46–50/larch78–82 goal,4/5. App78–81 are COMPLETE as ordinals1–4. Earlier completed5/5 and10/10 histories remain unchanged; no sixth scope is selected.
+
+## Eighty-second campaign: typed retained budgeted walks and final command migration
+
+Reviewed plan `22fa64b` preceded implementation. Native `836230c` adds the
+typed `workspace::walk_merger` options overload through ONE retained transaction,
+not another policy owner/kernel. Input options are copied BEFORE report reset,
+including report.operation aliasing, and copied outer→phase→job without caller
+reference retention. The old scalar overload forwards threshold/budget0; old
+neutral command fields/order/RNG science stay unchanged. Every trajectory has
+its own finite worsening budget. Existing READY/count/history/journal/sizeof
+guards, held-owner admission and actual SOURCE/controller CURRENT are retained.
+
+ALL sampled baseline assignments verify and ingest FIRST. Joined successful
+walks with accepted steps>0 alone receive fresh full Fitch total+UA verification
+and ordered PUBLIC endpoint ingestion. A selected unaffordable first move adds
+no endpoint; prior commits then budget stop add ONE known current endpoint.
+Joined failure adds no endpoints while retaining already-public baselines;
+later poison/prefix truth remains, not ALL/NONE rollback. There is no new MERGE/
+result slot/end snapshot or script command/flag, and callers publish explicitly.
+
+Frontend `09528c2` supplies twelve WHOLE alternatives/twelve independent meaning
+clauses for `spr`, `begin`, `clades`, `merge_clade`, `merge_clades`,
+`merge_clades_into`. Four syntax groups60/44/42/28 atoms retain shared caps;
+begin uses a20-atom WHOLE/eight-capture stage plus14-atom seven-number tail,
+preserving all nine ORIGINAL argument ranges. Grammar-authored role order stages
+later bad NAMEs so earlier numeric no-fold syntax retains first-fault priority.
+Meaning checks ALL names/PREFIX limits first, then folds numeric positions with
+separate grammar-selected constraint recipes. Existing16-word layouts,
+predecessor/environment facts, full expressions, diagnostics and scientific
+dispatch/wires stay unchanged. Old splitter, six-verb acceptance ladder and
+semantic role/policy fallback are PHYSICALLY DELETED; ACTIVE whole-command
+bootstrap fallback is ZERO. Native numeric primaries/conversion/arithmetic,
+constant/path binding, storage and scientific handlers remain explicit compiled
+code; this is not a claim that every parser/semantic implementation is converted,
+full C coverage or full non-ML larch2 optimizer parity.
+
+Initial independent tests `fcd63d0`/`eec76bf`/`5afe90f` were source-reviewed and frozen.
+Literal source-backed canonical six-taxon/Fitch/RNG oracles verify the actual
+four-job27N/49E/12M union, paid-worsening14N/19E/5M and worsening→return14N/19E/3M,
+plus budget-block/default/alias/join-failure/public-baseline/source-free guards.
+All seven retained scientific cases and private grammar checks PASS in the
+qualifying Release retry, including P1/chain and P4/CDRA four-job unions,
+endpoint total+positive-UA equality, copied config/default identity, source-free
+explicit publication and joined-failure public-prefix behavior. These functional
+checks are not a worker-scaling, allocator or biology win. Root's
+pre-admission mixed-auto compile plausibility and reserved fact-word15 oracle
+corrections were source-review fixes, not executed failures. FIRST Release build
+PASS113.359s (configure0.418s) is configured incremental j2 while C TSan was active, NONISOLATED,
+not a cold/peak-RSS measure. FIRST runtime is52/53 in10.698s: only the NEW CLI
+expected19 clades-header keys where the unchanged emitter has18. It executes40
+actual new CLI children, not planned41, because that P1 assertion prevents its
+P4 arm. All52 other checks, including native/private units, PASS. Independently
+reviewed TEST-only `61b4a90` pins the existing exact18-key schema; Release retry
+passes53/53 in10.691s with all41 actual new CLI children. There was NO production
+fix or rebuild between runtime attempts. The original failure remains external.
+FIRST Debug/ASan/fail-fast UBSan/TSan each PASS44/44 in22.298/44.967/29.857/
+109.278s shell wall (CTest22.29/44.96/29.85/109.27). D/A/U/T configure costs
+are0.507/0.539/0.528/0.530s and builds59.073/94.170/112.606/74.815s. These
+are explicitly configured incremental/nonisolated j4 build and j1 CTest wall
+observations, NOT cold/RSS measurements or timing/biology/escape wins. All native/
+compiler jobs are drained. Independent source/test/substantive-document reviews
+PASS; final profile-delta review/scoped closure remain pending. Actual receipts
+belong in external `campaign50-larch82.ABhlwH`. FINAL ordinal5 remains uncounted
+at ACTIVE4/5 until coordinated closure; no sixth
+campaign is selected or started.
 
 ## Eighty-first campaign: budgeted worsening and original-range command grammars
 
