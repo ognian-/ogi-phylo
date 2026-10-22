@@ -128,7 +128,7 @@ void science(const char* path,const graph& source,bool six,bool positive,uint64_
     REQUIRE(w.publish_merger_prepared("before",h,old,pub,e));const auto* prior=w.graph_view(old,e);REQUIRE(prior);fitch_test::frozen before{*prior};
     char command[1024]{};snprintf(command,sizeof command,
       "const s=1978;const m=2719;const first=%llu;const width=%zu;const r=%llu;const c=%llu;const n=%llu;const t=%llu;const b=%llu;"
-      "merger_walk_checkpoints(builder,s+1,m-1,first+(1-1),width*2/2,r+0,c*1,budget(n+0,t-0,b+0));",
+      "merger_walk_checkpoints(builder,s+1,m-1,first+(1-1),width*(2-1),r+0,c*1,budget(n+0,t-0,b+0));",
       (unsigned long long)start,count,(unsigned long long)o.radius,(unsigned long long)o.pair_cap,
       (unsigned long long)o.max_steps,(unsigned long long)o.accept_threshold,(unsigned long long)o.worsening_budget);
     larch3::command_frontend front{parse};larch3::dispatch_result result{};REQUIRE(ready(front,command,workers,e));
