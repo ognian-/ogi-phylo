@@ -14,6 +14,8 @@ inline constexpr uint64_t help_kind = 3, quit_kind = 4, advance_kind = 7,
 inline constexpr uint64_t merger_add_prepared_kind = 48;
 inline constexpr uint64_t sample_kind = 5, sample_batch_kind = 17,
   extract_kind = 20, extract_many_kind = 22;
+inline constexpr uint64_t spr_kind = 18, begin_kind = 6, clades_kind = 10,
+  merge_clade_kind = 23, merge_clades_kind = 24, merge_clades_into_kind = 25;
 inline constexpr uint64_t constant_kind = 21;
 inline constexpr uint64_t merge_fragment_kind = 26;
 inline constexpr uint64_t merge_fragments_kind = 27;
@@ -85,6 +87,36 @@ struct expression_command_syntax {
   ckit::span problem{};
 };
 enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch };
+enum class command_role : uint8_t { name, number };
+enum class remaining_action : uint16_t { spr, begin, clades, merge_clade, merge_clades, merge_clades_into };
+struct remaining_policy {
+  uint8_t names{}, numbers{}, number_word{}, numbers_from_names{};
+  bool prefix{};
+};
+enum class remaining_guard : uint8_t { none, range, at_least_prior, start_names };
+struct remaining_constraint {
+  remaining_guard kind{};
+  uint64_t minimum{}, maximum{};
+  uint8_t prior{};
+  char const* message{};
+};
+struct remaining_command_syntax {
+  uint64_t kind{}, candidates{}, name_count{}, number_count{};
+  uint8_t number_word{}, count_word{ckit::grammar::no_input};
+  original_arguments arguments{};
+  command_role roles[9]{};
+  ckit::grammar::token_range names[5]{}, expressions[7]{};
+  size_t name_arguments[5]{}, expression_arguments[7]{}, first_bad_name{9};
+  ckit::span problem{};
+};
+// Whole ARITY and original role staging only: first_bad_name is an argument
+// ordinal, not a reason to skip earlier numeric no-fold checks in the caller.
+ckit::grammar::status recognize_remaining_command(ckit::context&, size_t begin,
+    size_t end, remaining_command_syntax&) noexcept;
+char const* remaining_command_signature(uint64_t kind) noexcept;
+ckit::grammar::semantic_description const& remaining_command_semantics() noexcept;
+remaining_policy remaining_command_policy(uint16_t action) noexcept;
+remaining_constraint remaining_numeric_constraint(uint16_t action, size_t number) noexcept;
 ckit::grammar::syntax_description const& argument_boundary_syntax() noexcept;
 ckit::grammar::status recognize_argument_component(ckit::grammar::token_stream const&,
     size_t first, uint32_t& component) noexcept;
@@ -100,10 +132,9 @@ ckit::grammar::status recognize_expression_command(ckit::context&, size_t begin,
 char const* expression_command_signature(uint64_t kind) noexcept;
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept;
 
-// Declarations, object-command signatures and numeric binary precedence are
+// Declarations, whole-command signatures and numeric binary precedence are
 // grammar-authored. Numeric primaries/arithmetic remain bounded native leaves;
-// unrelated older commands retain their bootstrap parser. Described commands
-// use whole syntax separately from their semantic prerequisite rules.
+// whole syntax is separate from semantic prerequisite/policy descriptions.
 bool recognize_constant(ckit::context&, ckit::delta&, size_t begin, size_t end,
                         constant_syntax&) noexcept;
 // Selected object keywords never fall back to the bootstrap argument parser.
@@ -120,7 +151,7 @@ ckit::grammar::status recognize_named_graph_command(ckit::context&, size_t begin
     size_t end, named_graph_command_syntax&) noexcept;
 char const* named_graph_command_signature(uint64_t kind) noexcept;
 ckit::grammar::semantic_description const& name_list_command_semantics() noexcept;
-// no_match leaves an unrelated command to the older bootstrap parser. A
+// no_match leaves an unrelated command to another described operation group. A
 // recognized keyword with a malformed whole production returns native_error;
 // the coarse command graph, not this completed-production helper, owns input
 // continuation. Captured ranges retain raw token indices, including newlines.

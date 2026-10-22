@@ -38,6 +38,50 @@ constexpr clause expression_clauses[]{
 constexpr semantic_description expression_meaning{
   inputs,2,expression_clauses,7,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate remaining_matches[][2]{
+  {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,2}},
+  {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,5}},
+  {{0,0,__UINT64_MAX__,begin_kind},{0,5,__UINT64_MAX__,7}},
+  {{0,0,__UINT64_MAX__,clades_kind},{0,5,__UINT64_MAX__,5}},
+  {{0,0,__UINT64_MAX__,merge_clade_kind},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,merge_clades_kind},{0,15,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,merge_clades_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,merge_clades_kind},{0,15,__UINT64_MAX__,5}},
+  {{0,0,__UINT64_MAX__,merge_clades_into_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,merge_clades_into_kind},{0,15,__UINT64_MAX__,5}}
+};
+constexpr clause remaining_clauses[]{
+  {remaining_matches[0],2,uint16_t(remaining_action::spr),0,{},false,true,0},
+  {remaining_matches[1],2,uint16_t(remaining_action::spr),0,{},false,true,0},
+  {remaining_matches[2],2,uint16_t(remaining_action::spr),0,{},false,true,0},
+  {remaining_matches[3],2,uint16_t(remaining_action::spr),0,{},false,true,0},
+  {remaining_matches[4],2,uint16_t(remaining_action::begin),0,{},false,true,0},
+  {remaining_matches[5],2,uint16_t(remaining_action::clades),0,{},false,true,0},
+  {remaining_matches[6],2,uint16_t(remaining_action::merge_clade),0,{},false,true,0},
+  {remaining_matches[7],2,uint16_t(remaining_action::merge_clades),0,{},false,true,0},
+  {remaining_matches[8],2,uint16_t(remaining_action::merge_clades),0,{},false,true,0},
+  {remaining_matches[9],2,uint16_t(remaining_action::merge_clades),0,{},false,true,0},
+  {remaining_matches[10],2,uint16_t(remaining_action::merge_clades_into),0,{},false,true,0},
+  {remaining_matches[11],2,uint16_t(remaining_action::merge_clades_into),0,{},false,true,0}
+};
+constexpr semantic_description remaining_meaning{inputs,2,remaining_clauses,12,command_key,ckit::fact_domain::semantic};
+constexpr remaining_policy remaining_policies[]{
+  {0,3,11,0,true}, {2,7,6,0,false}, {1,5,6,0,false},
+  {3,1,7,0,false}, {0,0,11,2,false}, {0,0,11,3,false}
+};
+struct remaining_numeric_rule { remaining_action action; size_t number; remaining_constraint constraint; };
+constexpr remaining_numeric_rule remaining_numeric_rules[]{
+  {remaining_action::spr,1,{remaining_guard::start_names,0,0,2,"START + source count - 1 exceeds uint64 range"}},
+  {remaining_action::spr,2,{remaining_guard::range,1,8,0,"TRIALS must be 1..8"}},
+  {remaining_action::begin,4,{remaining_guard::range,1,4,0,"WAVES must be 1..4"}},
+  {remaining_action::begin,5,{remaining_guard::range,1,8,0,"TRIALS must be 1..8"}},
+  {remaining_action::clades,1,{remaining_guard::range,2,__UINT64_MAX__,0,"MIN_LEAVES must be at least 2"}},
+  {remaining_action::clades,2,{remaining_guard::at_least_prior,0,0,1,"MAX_LEAVES must be at least MIN_LEAVES"}},
+  {remaining_action::clades,3,{remaining_guard::range,1,__UINT64_MAX__,0,"SCAN must be positive"}},
+  {remaining_action::clades,4,{remaining_guard::range,1,64,0,"LIMIT must be 1..64"}}
+};
 constexpr predicate quoted[]{
   {0, 0, __UINT64_MAX__, constant_kind},
   {0, initializer_word, __UINT64_MAX__, uint64_t(initializer::quoted_path)}
@@ -320,6 +364,18 @@ argument_action argument_boundary_semantics(uint32_t component, bool nested) noe
     if (uint32_t(rule.component) == component && rule.nested == nested) return rule.action;
   return argument_action::reject;
 }
+
+remaining_policy remaining_command_policy(uint16_t action) noexcept {
+  return action < sizeof(remaining_policies)/sizeof(*remaining_policies) ? remaining_policies[action] : remaining_policy{};
+}
+
+remaining_constraint remaining_numeric_constraint(uint16_t action, size_t number) noexcept {
+  for (const auto& rule : remaining_numeric_rules)
+    if (uint16_t(rule.action) == action && rule.number == number) return rule.constraint;
+  return {};
+}
+
+ckit::grammar::semantic_description const& remaining_command_semantics() noexcept { return remaining_meaning; }
 
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept {
   return expression_meaning;

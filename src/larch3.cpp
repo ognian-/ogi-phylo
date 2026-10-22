@@ -36,6 +36,12 @@ static_assert(uint64_t(command_kind::sample) == grammar_detail::sample_kind);
 static_assert(uint64_t(command_kind::sample_batch) == grammar_detail::sample_batch_kind);
 static_assert(uint64_t(command_kind::extract) == grammar_detail::extract_kind);
 static_assert(uint64_t(command_kind::extract_many) == grammar_detail::extract_many_kind);
+static_assert(uint64_t(command_kind::spr) == grammar_detail::spr_kind);
+static_assert(uint64_t(command_kind::begin) == grammar_detail::begin_kind);
+static_assert(uint64_t(command_kind::clades) == grammar_detail::clades_kind);
+static_assert(uint64_t(command_kind::merge_clade) == grammar_detail::merge_clade_kind);
+static_assert(uint64_t(command_kind::merge_clades) == grammar_detail::merge_clades_kind);
+static_assert(uint64_t(command_kind::merge_clades_into) == grammar_detail::merge_clades_into_kind);
 static_assert(uint64_t(command_kind::help) == grammar_detail::help_kind);
 static_assert(uint64_t(command_kind::quit) == grammar_detail::quit_kind);
 static_assert(uint64_t(command_kind::advance) == grammar_detail::advance_kind);
@@ -160,8 +166,8 @@ bool unsigned_decimal(ckit::text_view text, uint64_t& value) noexcept {
 }
 struct raw_token_range { size_t begin{}, end{}; };
 // Native arithmetic/name/path leaves stage only a diagnostic or blocked state.
-// They cannot emit/narrow a delta. Handwritten bootstrap callbacks forward the
-// staged outcome on return; the grammar engine owns that step for declarations.
+// They cannot emit/narrow a delta. Consumer orchestration forwards staged
+// diagnostics; described semantic groups own publication after native leaves.
 struct semantic_diagnostics {
   ckit::diagnostic problem{};
   bool blocked{}, failed{};
@@ -287,31 +293,6 @@ bool anchored_path(ckit::context& context, semantic_diagnostics& delta, const co
   }
   text = {bytes.data + size_t(value.begin), size_t(value.end - value.begin)};
   return true;
-}
-bool split_arguments(ckit::context& context, raw_token_range body, raw_token_range (&arguments)[9],
-                     size_t& count, ckit::delta& delta, const char* signature) noexcept {
-  count = 0;
-  auto begin = next_meaningful(context, body.begin, body.end);
-  if (begin == body.end) return true;
-  size_t depth{};
-  auto append = [&](size_t end) noexcept {
-    const auto first = next_meaningful(context, begin, end);
-    const auto last = meaningful_end(context, first, end);
-    if (first == last || count == 9) { delta.fail(signature, context.subject().source); return false; }
-    arguments[count++] = {first, last}; return true;
-  };
-  for (size_t i = begin; i < body.end; ++i) {
-    if (punctuation(context, i, "(")) ++depth;
-    else if (punctuation(context, i, ")")) {
-      if (!depth) { delta.fail(signature, context.token_at(i).source); return false; }
-      --depth;
-    } else if (!depth && punctuation(context, i, ",")) {
-      if (!append(i)) return false;
-      begin = i + 1;
-    }
-  }
-  if (depth) { delta.fail(signature, context.subject().source); return false; }
-  return append(body.end);
 }
 // The same described binary grammar serves TWO pure refinement stages. Syntax
 // mode performs no literal conversion, binding reads, arithmetic or folding;
@@ -476,6 +457,41 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::remaining_command_syntax remaining{};
+  const auto remaining_status = grammar_detail::recognize_remaining_command(context,begin,end,remaining);
+  if (remaining_status != ckit::grammar::status::no_match) {
+    const auto signature = grammar_detail::remaining_command_signature(remaining.kind);
+    if (remaining_status != ckit::grammar::status::matched) {
+      delta.fail(remaining_status == ckit::grammar::status::native_error ? signature
+        : "remaining command syntax grammar configuration failure",remaining.problem); return;
+    }
+    ckit::fact_value syntax{}; syntax.words[0] = remaining.kind;
+    size_t number{};
+    // Grammar-authored ORIGINAL role order controls syntax first faults. A
+    // staged later NAME error cannot suppress an earlier malformed expression.
+    for (size_t argument = 0; argument < remaining.arguments.count; ++argument) {
+      if (argument == remaining.first_bad_name) { delta.fail(signature,remaining.problem); return; }
+      if (remaining.roles[argument] != grammar_detail::command_role::number) continue;
+      const auto capture = remaining.expressions[number];
+      const raw_token_range range{capture.begin,capture.end};
+      uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+      if (range.begin > __UINT32_MAX__ || range.end > __UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range)); return;
+      }
+      syntax.words[remaining.number_word+number++] = uint64_t(range.begin) | (uint64_t(range.end)<<32);
+    }
+    const auto origin = context.subject().source.begin;
+    for (size_t i = 0; i < remaining.name_count; ++i) {
+      const auto token = context.token_at(remaining.names[i].begin);
+      syntax.words[1+2*i] = token.source.begin-origin; syntax.words[2+2*i] = token.source.end-origin;
+    }
+    if (remaining.count_word != ckit::grammar::no_input)
+      syntax.words[remaining.count_word] = remaining.count_word == list_name_count_word ? remaining.name_count : remaining.number_count;
+    delta.narrow(remaining.candidates);
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::expression_command_syntax expression{};
   const auto expression_status = grammar_detail::recognize_expression_command(context,begin,end,expression);
   if (expression_status != ckit::grammar::status::no_match) {
@@ -606,7 +622,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     return;
   }
   const auto verb_token = context.token_at(begin);
-  const auto verb = context.text(verb_token); command_kind kind{};
+  const auto verb = context.text(verb_token);
   if (text_is(verb, "const")) {
     grammar_detail::constant_syntax parsed{};
     if (!grammar_detail::recognize_constant(context, delta, begin, end, parsed)) return;
@@ -636,76 +652,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
-  if (text_is(verb, "spr")) kind = command_kind::spr;
-  else if (text_is(verb, "begin")) kind = command_kind::begin;
-  else if (text_is(verb, "clades")) kind = command_kind::clades;
-  else if (text_is(verb, "merge_clade")) kind = command_kind::merge_clade;
-  else if (text_is(verb, "merge_clades")) kind = command_kind::merge_clades;
-  else if (text_is(verb, "merge_clades_into")) kind = command_kind::merge_clades_into;
-  else { delta.fail("unknown command (try help)", verb_token.source); return; }
-  delta.narrow(uint64_t{1} << (uint64_t(kind) - 1));
-  auto expected = shape(kind);
-  raw_token_range arguments[9]{}; size_t count{};
-  const auto after_verb = next_meaningful(context, begin + 1, end);
-  if (after_verb < end) {
-    if (!punctuation(context, after_verb, "(") || !punctuation(context, end - 1, ")")) {
-      delta.fail(expected.signature, context.subject().source); return;
-    }
-    if (!split_arguments(context, {after_verb + 1, end - 1}, arguments, count, delta, expected.signature)) return;
-  }
-  if (kind == command_kind::spr && count >= 5 && count <= 8) {
-    expected.arguments = uint8_t(count); expected.names = uint8_t(count - 3);
-  }
-  if (kind == command_kind::merge_clades && (count == 4 || count == 6 || count == 8)) {
-    expected.arguments = uint8_t(count); expected.names = uint8_t(count / 2 + 1); expected.numbers = uint8_t(count / 2 - 1);
-  }
-  if (kind == command_kind::merge_clades_into && (count == 5 || count == 7)) {
-    expected.arguments = uint8_t(count); expected.names = uint8_t((count + 3) / 2); expected.numbers = uint8_t((count - 3) / 2);
-  }
-  if (count != expected.arguments || (expected.arguments && after_verb == end)) {
-    delta.fail(expected.signature, context.subject().source); return;
-  }
-  for (size_t i = 0; i < count; ++i) {
-    const auto range = arguments[i]; const auto token = context.token_at(range.begin);
-    const bool identifier = kind == command_kind::spr ? !i || i >= 4
-      : kind == command_kind::merge_clade ? i != 2
-      : kind == command_kind::merge_clades ? i < 2 || i % 2
-      : kind == command_kind::merge_clades_into ? i < 3 || !(i % 2) : i < expected.names;
-    if (identifier) {
-      if (token.kind != ckit::token_kind::identifier || next_meaningful(context, range.begin + 1, range.end) != range.end) {
-        delta.fail(expected.signature, range_source(context, range)); return;
-      }
-    } else {
-      uint64_t unused{};
-      if (!numeric_expression{context, diagnostics, range, false}.read(unused)) return;
-    }
-  }
-  ckit::fact_value syntax{}; syntax.words[0] = uint64_t(kind);
-  const auto origin = context.subject().source.begin;
-  for (size_t i = 0; i < expected.names; ++i) {
-    const auto argument = kind == command_kind::spr && i ? i + 3
-      : kind == command_kind::merge_clade && i == 2 ? 3
-      : kind == command_kind::merge_clades && i >= 2 ? 3 + 2 * (i - 2)
-      : kind == command_kind::merge_clades_into && i >= 3 ? 4 + 2 * (i - 3) : i;
-    const auto token = context.token_at(arguments[argument].begin);
-    syntax.words[1 + i * 2] = token.source.begin - origin;
-    syntax.words[2 + i * 2] = token.source.end - origin;
-  }
-  if (wide_names(kind)) syntax.words[list_name_count_word] = expected.names;
-  // merge_clade's third name occupies words5/6; its fixed NODE lives in7.
-  else if (kind != command_kind::merge_clade) syntax.words[numeric_count_word] = expected.numbers;
-  for (size_t i = 0; i < expected.numbers; ++i) {
-    const auto argument = kind == command_kind::spr ? i + 1
-      : kind == command_kind::merge_clade ? 2
-      : kind == command_kind::merge_clades ? 2 + 2 * i
-      : kind == command_kind::merge_clades_into ? 3 + 2 * i : expected.names + i;
-    const auto range = arguments[argument];
-    if (range.begin > __UINT32_MAX__ || range.end > __UINT32_MAX__) {
-      delta.fail("numeric expression token range exceeds uint32", range_source(context, range)); return;
-    }
-    syntax.words[first_number_word(kind) + i] = uint64_t(range.begin) | (uint64_t(range.end) << 32);
-  }
-  if (!delta.emit(syntax_key, syntax, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+  delta.fail("unknown command (try help)",verb_token.source);
 }
 struct predecessor_semantic_input { ckit::region_handle predecessor{}; };
 ckit::grammar::native_result prepare_object_command(ckit::context& context,
@@ -866,6 +813,81 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta) noex
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
     delta.fail("expression command semantic grammar configuration failure",context.subject().source);
+}
+ckit::grammar::native_result prepare_remaining_command(ckit::context& context,
+    void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
+    ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
+  using native_result = ckit::grammar::native_result;
+  semantic_diagnostics diagnostics{};
+  const auto failed = [&]() noexcept {
+    problem = diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  if (!opaque || !inputs || count != 2 || action > uint16_t(grammar_detail::remaining_action::merge_clades_into)) {
+    diagnostics.fail("invalid remaining command native grammar binding",context.subject().source); return failed();
+  }
+  const auto policy = grammar_detail::remaining_command_policy(action);
+  const auto names = policy.names ? uint64_t(policy.names) : value.words[list_name_count_word];
+  const auto numbers = policy.numbers ? uint64_t(policy.numbers) : names-policy.numbers_from_names;
+  if (!names || names > 5 || !numbers || numbers > 7 || names < policy.numbers_from_names) {
+    diagnostics.fail("invalid remaining command semantic layout",context.subject().source); return failed();
+  }
+  const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  const auto environment = !predecessor ? 0
+    : command_kind(inputs[1].words[0]) == command_kind::constant
+      ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  value.words[environment_word] = environment;
+  const auto source = context.bytes();
+  // Meaning checks ALL names first; this deliberately differs from original-
+  // argument-order lexical/NO-FOLD syntax checks above.
+  for (size_t i = 0; i < size_t(names); ++i) {
+    const auto begin = value.words[1+2*i], end = value.words[2+2*i];
+    if (begin > end || end > source.size || end-begin > 63) {
+      diagnostics.fail("object name exceeds 63 bytes"); return failed();
+    }
+    const ckit::span use{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)};
+    char name[64]{}; memcpy(name,source.data+size_t(begin),size_t(end-begin));
+    if (!valid_name(name)) { diagnostics.fail("invalid object identifier",use); return failed(); }
+    if (policy.prefix && !i && end-begin > 61) { diagnostics.fail("PREFIX exceeds 61 bytes",use); return failed(); }
+  }
+  for (size_t i = 0; i < size_t(numbers); ++i) {
+    const auto packed = value.words[policy.number_word+i];
+    const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))};
+    uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
+    value.words[policy.number_word+i] = number;
+    const auto constraint = grammar_detail::remaining_numeric_constraint(action,i);
+    bool rejected{};
+    switch (constraint.kind) {
+      case grammar_detail::remaining_guard::none: break;
+      case grammar_detail::remaining_guard::range:
+        rejected = number < constraint.minimum || number > constraint.maximum; break;
+      case grammar_detail::remaining_guard::at_least_prior:
+        rejected = number < value.words[policy.number_word+constraint.prior]; break;
+      case grammar_detail::remaining_guard::start_names:
+        rejected = number > __UINT64_MAX__-(names-constraint.prior); break;
+    }
+    if (rejected) { diagnostics.fail(constraint.message,range_source(context,range)); return failed(); }
+  }
+  return native_result::ready;
+}
+void resolve_remaining_command(ckit::context& context, ckit::delta& delta) noexcept {
+  predecessor_semantic_input native{};
+  bool located{};
+  for (size_t i = 0; i < context.owner().region_count(); ++i) {
+    const auto owner = context.owner().region(i).handle;
+    if (owner == context.subject().handle) { located = true; break; }
+    native.predecessor = owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order",context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{
+    {context.subject().handle,true},{native.predecessor,bool(native.predecessor)}
+  };
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_remaining_command,&native,6};
+  const auto result = ckit::grammar::apply(grammar_detail::remaining_command_semantics(),bindings,context,delta);
+  if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
+      result != ckit::grammar::status::native_error)
+    delta.fail("remaining command semantic grammar configuration failure",context.subject().source);
 }
 ckit::grammar::native_result prepare_constant(ckit::context& context, void* opaque,
     uint16_t action, const ckit::fact_value* inputs, size_t count,
@@ -1257,13 +1279,15 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     delta.fail("resident command semantic grammar configuration failure", context.subject().source);
 }
 void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
-  semantic_diagnostics diagnostics{};
-  forward_diagnostics forward{diagnostics, delta};
   const auto syntax = context.read(syntax_key);
   if (!syntax.present) { delta.block(); return; }
-  auto value = syntax.value; const auto source = context.bytes();
+  auto value = syntax.value;
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
+  if (kind == command_kind::spr || kind == command_kind::begin || kind == command_kind::clades ||
+      kind == command_kind::merge_clade || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into) {
+    resolve_remaining_command(context,delta); return;
+  }
   if (kind == command_kind::sample || kind == command_kind::sample_batch ||
       kind == command_kind::extract || kind == command_kind::extract_many) {
     resolve_expression_command(context,delta); return;
@@ -1289,48 +1313,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
     return;
   }
-  auto expected = shape(kind);
-  if (wide_names(kind)) expected.names = uint8_t(value.words[list_name_count_word]);
-  if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
-  if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
-  for (size_t i = 0; i < expected.names; ++i) {
-    const auto begin = value.words[1 + i * 2], end = value.words[2 + i * 2];
-    if (begin > end || end > source.size || end - begin > 63) {
-      delta.fail("object name exceeds 63 bytes");
-      return;
-    }
-    char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
-    if (!valid_name(name)) { delta.fail("invalid object identifier", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return; }
-    if (kind == command_kind::spr && !i && end - begin > 61) {
-      delta.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
-    }
-  }
-  for (size_t i = 0; i < expected.numbers; ++i) {
-    const auto packed = value.words[first_number_word(kind) + i];
-    const raw_token_range range{size_t(uint32_t(packed)), size_t(uint32_t(packed >> 32))};
-    uint64_t number{};
-    if (!numeric_expression{context, diagnostics, range, true, environment}.read(number)) return;
-    const auto argument_source = range_source(context, range);
-    value.words[first_number_word(kind) + i] = number;
-    if (kind == command_kind::begin && ((i == 4 && (number < 1 || number > 4)) || (i == 5 && (number < 1 || number > 8)))) {
-      delta.fail(i == 4 ? "WAVES must be 1..4" : "TRIALS must be 1..8", argument_source); return;
-    }
-    if (kind == command_kind::clades) {
-      const char* problem{};
-      if (i == 1 && number < 2) problem = "MIN_LEAVES must be at least 2";
-      else if (i == 2 && number < value.words[numeric_word + 1]) problem = "MAX_LEAVES must be at least MIN_LEAVES";
-      else if (i == 3 && !number) problem = "SCAN must be positive";
-      else if (i == 4 && (!number || number > 64)) problem = "LIMIT must be 1..64";
-      if (problem) { delta.fail(problem, argument_source); return; }
-    }
-    if (kind == command_kind::spr) {
-      if (i == 1 && number > __UINT64_MAX__ - uint64_t(expected.names - 2)) {
-        delta.fail("START + source count - 1 exceeds uint64 range", argument_source); return;
-      }
-      if (i == 2 && (number < 1 || number > 8)) { delta.fail("TRIALS must be 1..8", argument_source); return; }
-    }
-  }
-  if (!delta.emit(command_key, value, ckit::fact_domain::semantic)) delta.fail("command semantic output limit");
+  delta.fail("unknown command semantic grammar kind",context.subject().source);
 }
 ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;

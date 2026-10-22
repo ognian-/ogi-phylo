@@ -234,6 +234,75 @@ constexpr production expression_prefix[]{
   {uint32_t(extract_kind),0,extract_arguments,1}, {uint32_t(extract_many_kind),0,extract_many_one,1}
 };
 constexpr syntax_description expression_keywords{expression_prefix,4,false};
+constexpr atom spr_keyword{atom_kind::literal,{"spr",3}};
+constexpr atom begin_keyword{atom_kind::literal,{"begin",5}};
+constexpr atom clades_keyword{atom_kind::literal,{"clades",6}};
+constexpr atom merge_clade_keyword{atom_kind::literal,{"merge_clade",11}};
+constexpr atom merge_clades_keyword{atom_kind::literal,{"merge_clades",12}};
+constexpr atom merge_into_keyword{atom_kind::literal,{"merge_clades_into",17}};
+constexpr atom rn0{atom_kind::native_terminal,{}, {},0,0}, rn1{atom_kind::native_terminal,{}, {},0,1},
+  rn2{atom_kind::native_terminal,{}, {},0,2}, rn3{atom_kind::native_terminal,{}, {},0,3},
+  rn4{atom_kind::native_terminal,{}, {},0,4}, rn5{atom_kind::native_terminal,{}, {},0,5},
+  rn6{atom_kind::native_terminal,{}, {},0,6}, rn7{atom_kind::native_terminal,{}, {},0,7};
+constexpr atom re0{atom_kind::native_terminal,{}, {},1,0}, re1{atom_kind::native_terminal,{}, {},1,1},
+  re2{atom_kind::native_terminal,{}, {},1,2}, re3{atom_kind::native_terminal,{}, {},1,3},
+  re4{atom_kind::native_terminal,{}, {},1,4}, re5{atom_kind::native_terminal,{}, {},1,5},
+  re6{atom_kind::native_terminal,{}, {},1,6}, re7{atom_kind::native_terminal,{}, {},1,7},
+  re_tail{atom_kind::native_terminal,{}, {},1};
+constexpr atom spr_one[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,closing};
+constexpr atom spr_two[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,comma,rn5,closing};
+constexpr atom spr_three[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,comma,rn5,comma,rn6,closing};
+constexpr atom spr_four[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,comma,rn5,comma,rn6,comma,rn7,closing};
+constexpr atom begin_all[]{begin_keyword,opening,rn0,comma,rn1,comma,re2,comma,re3,comma,re4,
+  comma,re5,comma,re6,comma,re7,comma,re_tail,closing};
+// The WHOLE nine-role production certifies arity with eight captures. This
+// second described stage captures ALL seven numeric roles, never a ninth slot.
+constexpr atom begin_numbers[]{re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,comma,re6,closing};
+constexpr production begin_number_capture[]{ {5,0,begin_numbers,14} };
+constexpr syntax_description begin_number_syntax{begin_number_capture,1,true};
+constexpr atom clades_all[]{clades_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
+constexpr atom merge_clade_all[]{merge_clade_keyword,opening,rn0,comma,rn1,comma,re2,comma,rn3,closing};
+constexpr atom clades_one[]{merge_clades_keyword,opening,rn0,comma,rn1,comma,re2,comma,rn3,closing};
+constexpr atom clades_two[]{merge_clades_keyword,opening,rn0,comma,rn1,comma,re2,comma,rn3,comma,re4,comma,rn5,closing};
+constexpr atom clades_three[]{merge_clades_keyword,opening,rn0,comma,rn1,comma,re2,comma,rn3,comma,re4,comma,rn5,comma,re6,comma,rn7,closing};
+constexpr atom into_one[]{merge_into_keyword,opening,rn0,comma,rn1,comma,rn2,comma,re3,comma,rn4,closing};
+constexpr atom into_two[]{merge_into_keyword,opening,rn0,comma,rn1,comma,rn2,comma,re3,comma,rn4,comma,re5,comma,rn6,closing};
+constexpr production spr_alternatives[]{
+  {1,uint64_t{1}<<(spr_kind-1),spr_one,12}, {2,uint64_t{1}<<(spr_kind-1),spr_two,14},
+  {3,uint64_t{1}<<(spr_kind-1),spr_three,16}, {4,uint64_t{1}<<(spr_kind-1),spr_four,18}
+};
+constexpr production fixed_remaining_alternatives[]{
+  {5,uint64_t{1}<<(begin_kind-1),begin_all,20},
+  {6,uint64_t{1}<<(clades_kind-1),clades_all,14},
+  {7,uint64_t{1}<<(merge_clade_kind-1),merge_clade_all,10}
+};
+constexpr production clades_alternatives[]{
+  {8,uint64_t{1}<<(merge_clades_kind-1),clades_one,10},
+  {9,uint64_t{1}<<(merge_clades_kind-1),clades_two,14},
+  {10,uint64_t{1}<<(merge_clades_kind-1),clades_three,18}
+};
+constexpr production into_alternatives[]{
+  {11,uint64_t{1}<<(merge_clades_into_kind-1),into_one,12},
+  {12,uint64_t{1}<<(merge_clades_into_kind-1),into_two,16}
+};
+struct remaining_operation {
+  uint64_t kind; syntax_description syntax; uint8_t number_word, count_word;
+  char const* signature; syntax_description const* tail{}; size_t tail_first{};
+};
+constexpr remaining_operation remaining_operations[]{
+  {spr_kind,{spr_alternatives,4,true},11,15,"expected spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])"},
+  {begin_kind,{fixed_remaining_alternatives,3,true},6,5,"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)",&begin_number_syntax,6},
+  {clades_kind,{fixed_remaining_alternatives,3,true},6,5,"expected clades(TREE, CURSOR, MIN_LEAVES, MAX_LEAVES, SCAN, LIMIT)"},
+  {merge_clade_kind,{fixed_remaining_alternatives,3,true},7,no_input,"expected merge_clade(DEST, PARENT, NODE, FRAGMENT)"},
+  {merge_clades_kind,{clades_alternatives,3,true},11,15,"expected merge_clades(DEST, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1[, NODE2, FRAGMENT2]])"},
+  {merge_clades_into_kind,{into_alternatives,2,true},11,15,"expected merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1])"}
+};
+constexpr production remaining_prefix[]{
+  {uint32_t(spr_kind),0,spr_one,1}, {uint32_t(begin_kind),0,begin_all,1},
+  {uint32_t(clades_kind),0,clades_all,1}, {uint32_t(merge_clade_kind),0,merge_clade_all,1},
+  {uint32_t(merge_clades_kind),0,clades_one,1}, {uint32_t(merge_clades_into_kind),0,into_one,1}
+};
+constexpr syntax_description remaining_keywords{remaining_prefix,6,false};
 constexpr atom merge_keyword{atom_kind::literal, {"merge",5}};
 constexpr atom fitch_keyword{atom_kind::literal, {"fitch",5}};
 constexpr atom prepared_keyword{atom_kind::literal, {"merge_prepared",14}};
@@ -865,6 +934,94 @@ char const* expression_command_signature(uint64_t kind) noexcept {
   for (const auto& operation : expression_operations)
     if (operation.kind == kind) return operation.signature;
   return "unknown expression command grammar operation";
+}
+
+ckit::grammar::status recognize_remaining_command(ckit::context& context,
+    size_t begin, size_t end, remaining_command_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end};
+  size_t count{};
+  for (size_t i = begin; i < end; ++i)
+    if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
+  const token_stream words{&lexical,count,token_at};
+  syntax_matches prefix{};
+  const auto targeted = match(remaining_keywords,words,0,count,prefix);
+  if (targeted != status::matched) return targeted;
+  if (prefix.count != 1) return status::invalid;
+  const remaining_operation* operation{};
+  for (const auto& candidate : remaining_operations)
+    if (candidate.kind == prefix.matches[0].id) { operation = &candidate; break; }
+  if (!operation) return status::invalid;
+  output = {}; output.kind = operation->kind; output.problem = context.subject().source;
+  original_arguments arguments{};
+  const auto composed = compose_original_arguments(context,begin,end,arguments);
+  if (composed != status::matched) { output.problem = arguments.problem; return composed; }
+  const auto wrapper = context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  // First certify WHOLE ARITY with all original ranges. NAME lexical failures
+  // are staged below so earlier interleaved numeric syntax can win in the caller.
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+                       wrapper.first_token+wrapper.token_count-1,true};
+  const token_stream stream{&input,input.count(),argument_token};
+  syntax_matches matches{};
+  const auto result = match(operation->syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (result == status::invalid || result == status::exhausted) return result;
+  if (result != status::matched) return status::native_error;
+  if (matches.count != 1) return status::invalid;
+  const auto& selected = matches.matches[0];
+  const production* authored{};
+  for (size_t i = 0; i < operation->syntax.count; ++i)
+    if (operation->syntax.alternatives[i].id == selected.id) { authored = &operation->syntax.alternatives[i]; break; }
+  if (!authored || selected.candidates != (uint64_t{1}<<(operation->kind-1))) return status::invalid;
+  remaining_command_syntax prepared{};
+  prepared.kind = operation->kind; prepared.candidates = selected.candidates;
+  prepared.arguments = arguments; prepared.number_word = operation->number_word; prepared.count_word = operation->count_word;
+  input.diagnostic = false;
+  size_t ordinal{};
+  for (size_t i = 0; i < authored->count; ++i) {
+    const auto& role = authored->atoms[i];
+    if (role.kind != atom_kind::native_terminal) continue;
+    if (ordinal >= arguments.count || role.terminal > 1) return status::invalid;
+    const auto component = 2+2*ordinal;
+    if (role.capture != no_capture) {
+      const auto& capture = selected.captures[role.capture];
+      if (!capture.present || capture.begin != component || capture.end != component+1) return status::invalid;
+    }
+    const auto range = arguments.ranges[ordinal];
+    prepared.roles[ordinal] = role.terminal ? command_role::number : command_role::name;
+    if (!role.terminal) {
+      if (prepared.name_count == 5) return status::invalid;
+      const auto name = prepared.name_count++;
+      prepared.names[name] = range; prepared.name_arguments[name] = ordinal;
+      if (prepared.first_bad_name == 9 && !argument_role(&input,0,stream,component)) {
+        prepared.first_bad_name = ordinal;
+        prepared.problem = {context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+      }
+    } else {
+      if (prepared.number_count == 7) return status::invalid;
+      const auto number = prepared.number_count++;
+      prepared.expressions[number] = range; prepared.expression_arguments[number] = ordinal;
+    }
+    ++ordinal;
+  }
+  if (ordinal != arguments.count) return status::invalid;
+  if (operation->tail) {
+    syntax_matches tail{};
+    const auto captured = match(*operation->tail,stream,operation->tail_first,stream.count,
+                                tail,{argument_role,&input,2});
+    if (captured != status::matched) return captured == status::exhausted ? captured : status::invalid;
+    if (tail.count != 1) return status::invalid;
+    for (size_t i = 0; i < prepared.number_count; ++i) {
+      const auto& capture = tail.matches[0].captures[i];
+      if (!capture.present || capture.end != capture.begin+1 ||
+          capture.begin != 2+2*prepared.expression_arguments[i]) return status::invalid;
+    }
+  }
+  output = prepared; return status::matched;
+}
+
+char const* remaining_command_signature(uint64_t kind) noexcept {
+  for (const auto& operation : remaining_operations)
+    if (operation.kind == kind) return operation.signature;
+  return "unknown remaining command grammar operation";
 }
 
 ckit::grammar::status recognize_object_command(ckit::context& context,
