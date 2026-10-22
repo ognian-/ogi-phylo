@@ -200,6 +200,60 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign89 — checkpoint-retaining same-endpoint fanout: planned
+
+Selected after genuine App88/C56 reviewed clean/drained closure at6/10. Add
+typed `walk_merger_checkpoints_fanout(M,SAMPLE_SEED,START,COUNT,WALK_OPTIONS,
+COLLECT_OPTIONS,REPORT)`, combining existing85 every-accepted-checkpoint retention
+and87 strict fanout from the SAME final working endpoints. Report simply owns
+one `resident_merger_walk_checkpoints_report common` and one compact
+`resident_walk_fanout_report fanout`. Stage BOTH options before report reset;
+strict-only collector and existing COUNT/STEPS/K1..4/positive-radius/cap guards.
+Old APIs/scripts/defaults unchanged; no generic retention policy/callback/owner /
+kernel/executor framework or new script in this slice.
+
+One CURRENT frozen snapshot/minimum preparation/working init/baseline import.
+Reuse ALL checkpoint-level join/fresh-total+UA-assignment/public-import barriers
+and continued actual RNG/global spending/active-row packing. After SUCCESSFUL
+checkpoint loop only, fan out on those SAME owners/source including normally
+stopped/budget-blocked rows. Verify final strict-scan baseline total AND UA
+against the saved known trajectory endpoint. Do NOT run old final-only endpoint
+assignment/ingestion: every accepted endpoint is already imported per level,
+and blocked/no-move levels add none. Any failed level prevents all fanout while
+preserving earlier PUBLIC levels. ALL strict scans complete before rank adds;
+shared rank loop verifies all rows/drains/rolls ALL trials back before serial
+imports, preserving rank prefixes/late poison. No resample or source resnapshot.
+
+Critical concrete routing: active FANOUT-RANK mode precedes checkpoint mode for
+assignment target/eligibility/batch/current/publication copies. Rank assignment
+MUST NOT overwrite common.level/final/phase checkpoint-walk observations.
+Common.completed/status/problem/total/budgets/CUMULATIVE MERGE cover whole call;
+common.level/final trajectory RNG/spend/score/checkpoint counts remain WALK-only,
+fanout.alternatives_added separate. Whole working/budget histories report once;
+normal skipped work keeps real false flags. Factor the87 scan/replay block once
+and call it after successful checkpoint loop or old final-only endpoint import.
+
+Plan TOTAL S*(walkcap+1)+fanoutcap+K node/four-edge history, COUNT*max(caps)
+candidates +COUNT*S steps +COUNT*K ranks +checked copied checkpoint-level bytes
+BEFORE snapshot. Same held owners+SOURCE+CTRL+COUNT*(WORK+ONE reused ASSIGNED),
+no S/K output graphs/public slots. Frozen source and working owners outlive all
+joins; retire queries/projections/output borrows before reuse/cleanup. Scope
+three production files larch3.hpp/larch3_merger.cpp/larch3_workspace.cpp only.
+
+Independent science/guard authors establish a multi-step case with BOTH real
+intermediate checkpoints AND positive strict final-endpoint ranks (not merely
+one-step or optimal endpoint/no ranks). Existing id7/S3 paid+neutral+blocked
+trajectory is a candidate to confirm with pure model before native execution.
+Prove exact unions/occurrences/witness order/UA/RNG/spend; checkpoint reports
+stay equal to old85 (except explicit whole lifecycle/histories) while rank
+reports match same endpoint, no final duplicate. Include heterogeneous ended
+packing/P1/P4/noeligible/K>available/duplicates, real level/scan/rank-add prefix
+barriers/zero-added/poison/cancel, alias/overflow/quotas/fullslots/source-free
+explicit publication and old85/87 regressions. Do not invent unreachable fault
+injections. Affected Release/focused D/A/U/T, no mandatory large/timing gate;
+originals `campaign57-larch89.jCstPz`. Ordinal7 uncounted until actual reviewed /
+scoped committed clean-drained closure; later scopes UNSELECTED.
+
 ## Campaign88 — script access to same-endpoint fanout: complete,6/10
 
 Selected from verified App87 after actual paired clean/drained closure at5/10.
