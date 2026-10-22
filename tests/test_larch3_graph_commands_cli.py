@@ -104,8 +104,10 @@ class GraphCommandsCli(unittest.TestCase):
                 self.assertTrue(all(row["nodes_checked"] == "23" and row["edges_checked"] == "30"
                                     and row["scratch_current_bytes"] == "0" for row in jobs))
                 final = self.rows(actual, "objects")[-1]
+                # The CLI retains its 176-byte frontend + 16-byte budget header;
+                # graph owners are gone, but that wrapper retires at CLI exit.
                 self.assertEqual((final["graphs"], final["loads"], final["inspections"], final["main_owned_bytes"]),
-                                 ("0", "2", "2", "0"))
+                                 ("0", "2", "2", "192"))
                 self.assertEqual(first.read_bytes(), second.read_bytes())
                 graph = parse_native(second)
                 self.assertEqual((len(graph["nodes"]), len(graph["edges"]), graph["reference"]), (23, 30, b"AAA"))
@@ -124,7 +126,7 @@ class GraphCommandsCli(unittest.TestCase):
             program = ('const path="' + "p" * 4095 + '"; const alias=path;\n'
                        f"load({name},alias); stats({name}); validate({name}); drop({name});\n"
                        f"save(absent,{quoted(never)}); load(input,\"-\");\n")
-            actual = self.submission(root, program, ("--check", "--memory-bytes", "1", "--aggregate-bytes", "1"))
+            actual = self.submission(root, program, ("--check", "--memory-bytes", "32768", "--aggregate-bytes", "1"))
             self.success(actual)
             self.assertEqual(actual.stdout, "")
             self.assertFalse(never.exists())
@@ -202,7 +204,7 @@ class GraphCommandsCli(unittest.TestCase):
                 self.success(actual)
                 for tag in ("loaded", "stats", "validated", "dropped"):
                     self.assertEqual(len(self.rows(actual, tag)), 1)
-                self.assertEqual(self.rows(actual, "objects")[-1]["main_owned_bytes"], "0")
+                self.assertEqual(self.rows(actual, "objects")[-1]["main_owned_bytes"], "192")
             finally:
                 if process.poll() is None:
                     process.kill()

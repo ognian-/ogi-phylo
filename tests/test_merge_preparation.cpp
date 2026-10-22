@@ -610,7 +610,7 @@ void batch(storage_backend pool, uint32_t workers, bool failed,
               !result.cancelled && result.workers_used == workers &&
               result.aggregate_reserved_bytes == admission &&
               controller.current() == control.current &&
-              !controller.scratch_current() &&
+              controller.scratch_current() == control.scratch &&
               same(destination, observe(state)) &&
               !memcmp(&metrics, &owner.metrics, sizeof(metrics)) &&
               frozen.unchanged(source) && other.unchanged(alternate));
@@ -643,7 +643,9 @@ void batch(storage_backend pool, uint32_t workers, bool failed,
         }
         CHECK(frozen.unchanged(source) && other.unchanged(alternate));
       }
-      CHECK(!controller.current());
+      // Join returns frames, but the live executor retains its three scratch
+      // backing roots. Only executor destruction releases those roots.
+      CHECK(!controller.current() && !controller.scratch_current());
     } // Joined jobs/artifacts/sources all retired; only destination owns
       // science.
     if (failed) {
