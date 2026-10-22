@@ -5,7 +5,53 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [every accepted checkpoint merge-back](#eighty-fifth-campaign-every-accepted-checkpoint-merge-back), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal3 counts ONCE at ACTIVE3/10. Preceding completed histories are not recounted.
+Current implementation: [checkpoint retained-walk scripting](#eighty-sixth-campaign-checkpoint-retained-walk-scripting), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal4 counts ONCE at ACTIVE4/10. Preceding completed histories are not recounted.
+
+## Eighty-sixth campaign: checkpoint retained-walk scripting
+
+Reviewed plans `a72fa1d`/`5ace10f` precede frontend `2c6e5fb`, private copied
+writer `9a79c67`, grammar unit/registration `f6c208d`, actual command `ff8b87d`
+and CLI `e653927`. `merger_walk_checkpoints(...,budget(...))` has independent
+kind50 syntax/meaning/action1 while old49 noarg helpers, old commands/native
+paths/defaults/counters/wires remain unchanged. Actual original outer/inner
+grammarlets, source-order no-fold cuts, all-name-before-fold checks, real
+predecessor/constant environment and read24 limits stay intact. No new owner,
+capacity or implicit graph output. The existing typed85 API does all science.
+
+Success counts once before I/O; failed calls count once iff ANY baseline/level
+add_attempted, including attempted-but-added0. Earlier public prefixes survive,
+failure is sticky and no replay occurs. Copied report schemas have48/18/32/37/
+32/19/16 keys for summary/baseline/level/job/LAST/assignment/final, at most61rows.
+Segment/global spend, chosen/strict-best, active/ended, joined/verified, CURRENT /
+cumulative MERGE and caller report bytes are distinguished. Independent tests
+prove all3 tiny topologies10N15E versus final-only6N5E, positive UA, six-taxon
+38/78/24 and heterogeneous17/26/6 unions, exact RNG, P1/P4, explicit source-free
+publication, full slots, public-attempt0/1, later prefixes, NeedInput/EPIPE/once.
+
+FIRST Release21/23 in4.609s fails ONLY new tests (new CLI25 actual children before
+early assertions). Reviewed TEST-only `71e329c` replaces unsupported `/` with
+equivalent checked `*(2-1)`. `edfd9ff` corrects an ID3 expectation accidentally
+using ID7's RNG state; explicit independent keyed arithmetic proves the new
+literal. An unreachable `--max-nodes` CLI case is removed, not renamed to the
+different `--max-search-nodes` input limit. Actual-command C++ API tests retain
+the canonical-cap attempted/added0 proof; all remaining science assertions stay.
+There is NO App production build/runtime repair.
+
+Release retry23/23 PASS4.765s. FIRST D/A/U/T14/14 PASS2.541/4.556/3.291/10.018s;
+the orchestration array omitted the old budgeted CLI. ONLY that1/1 separately
+passes .495/1.053/.609/1.916s, covering frozen15 as14+1, NEVER a single FIRST15
+receipt. New CLI27 children and old CLI38 qualify in every profile. All actual
+original failures/scopes/LastTests remain external `campaign54-larch86.JdJ1e1`.
+
+FIRST combined native/CLI builds R/D/A/U/T12.949/9.840/15.833/16.910/11.989s;
+changed-new-test-only rebuild4.988/2.010/2.950/3.713/2.429s. These are configured,
+incremental, nonisolated j2 shell walls, not cold/isolated costs or compiler RSS.
+REPL prose compression preserves all signatures/contracts and keeps the real
+single-read stay-test capture at16215bytes without capacity growth. Independent
+reviews and paired scoped clean-drained closure count ordinal4 ONCE at ACTIVE4/10.
+Same walked-ENDPOINT strict fanout is a real next candidate: a separate collect
+call resamples CURRENT, so it cannot preserve a walked worsening endpoint. It
+remains UNSELECTED; no timing/biology/full-non-ML-parity win is claimed.
 
 ## Eighty-fifth campaign: every accepted checkpoint merge-back
 

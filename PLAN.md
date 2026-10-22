@@ -3,14 +3,14 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **3/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **4/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
 continuation; ordinal2 also counts ONCE after reviewed clean/drained closure.
 App85 implements every-accepted-checkpoint merge-back on those continued rows;
 final qualification/review/scoped clean closure PASS; ordinal3 counts ONCE at3/10.
-App86 selects scripting exposure of this verified checkpoint API. Record the
+App86 completes scripting exposure of this verified checkpoint API. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
@@ -199,7 +199,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign86 — checkpoint retained-walk scripting: planned
+## Campaign86 — checkpoint retained-walk scripting: complete,4/10
 
 Selected from verified App85. Add `merger_walk_checkpoints(M,SAMPLE_SEED,
 MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET))`, calling ONLY the
@@ -231,8 +231,14 @@ levels/packing/P1/P4, whole-submission constants/NeedInput/syntax priority, expl
 source-free publication, full slots, public-attempt0/1, later-level prefixes and
 EPIPE/sticky once. Reuse existing native API/math, do not copy whole old matrices.
 Affected Release/focused D/A/U/T; originals external `campaign54-larch86.JdJ1e1`.
-Ordinal4 remains uncounted until reviewed/committed clean/drained closure; no
-new performance/biology/full-parity claim or selected later campaign.
+Release retry23/23 PASS after retained FIRST21/23 TEST-only failures. Each
+development scope15 qualifies as14 PASS plus a separate omitted-old-CLI1
+supplement, not one FIRST15 matrix. New CLI27 and old CLI38 children qualify in
+each profile; native command/private grammar/science/ownership/prefix checks
+PASS. The zero-added canonical-limit proof stays in the actual command C++
+test: that limit has no CLI flag. Independent reviews/scoped clean-drained
+closure count ordinal4 ONCE at4/10. No performance/biology/full-parity claim;
+same walked-endpoint strict fanout is the next candidate, not yet selected.
 
 ## Campaign85 — every accepted checkpoint merge-back: complete,3/10
 
