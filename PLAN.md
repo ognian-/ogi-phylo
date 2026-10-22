@@ -179,6 +179,166 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign79 — opt-in resident prepared whole-DAG merge
+
+Selected AFTER genuine C46/larch78 closure14:45:28UTC at shared `b2ab892`,
+C `ec97028`, app `e99f4e4`, libogi `cd0b04f`, all clean/drained. The SAME NEW
+goal is ACTIVE1/5; ordinal2 remains uncounted. This section is PLAN ONLY until
+independent review and ROOT's commit, before production/test changes.
+
+- Expose the working78 seam through DISTINCT `workspace::merge_graphs_prepared`
+  and `merge_prepared(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]])`. Native79 ownership
+  is ONLY `include/ogi_phylo/larch3.hpp` and `src/larch3_workspace.cpp`; factor ONE
+  existing merge transaction, not a second scientific pipeline. Old `merge_graphs`
+  and its command/default SERIAL1 diagnostics/wire/resource behavior stay exact.
+- New C++ signature mirrors old ordered handles/result API with
+  `resident_prepared_merge_report&`. It composes ONE `resident_merge_report common`,
+  `unique_sources`, `input_to_preparation[4]`, native preparation `batch`, up to4
+  unique `preparations` rows and4 per-occurrence native `imports`, controller
+  budget and pre-batch `source_current_bytes`/`controller_current_bytes` facts.
+  Each unique row copies source handle/first `input_index`, native status/report
+  and its post-cleanup preparation budget. Common inputs attempted/added describe
+  ordered IMPORTS, not unique jobs. Common workers_used remains serial import1;
+  actual prep pool/jobs/workers have their separate native batch observations.
+- Copy names and all1..4 handles, resolve full ordinary sources and ONE destination
+  slot before work. Deduplicate ONLY exact validated handle identity
+  (owner/slot/generation) within THIS synchronous call, first occurrence order.
+  Different handles with identical payload are distinct jobs; no content hash,
+  normalization authority or persistent cache. Every original argument still
+  contributes one `add_prepared` in original order, including repeated aliases.
+- Add `workspace_options::merge_preparation_bytes`, default128MiB, and explicit
+  positive CLI `--prepare-bytes N` (tool author owns flag/help). Per UNIQUE job
+  this is a distinct private LIMIT; it is not working-tree/search capacity.
+  Controller, preparation, MERGE and OUTPUT limits are conservative co-admitted
+  with ALL held workspace limits: held +MERGE+OUTPUT+controller+
+  unique_sources*prepare_bytes, checked before acquisition/prestop. This is a
+  reservation SUM, not RSS or observed simultaneous high-water. Old serial merge
+  neither consumes nor requires positive controller/preparation limits.
+- Reuse78 SAME typed executor for real projection/ALL incoming checks; frozen
+  sources survive all joins/imports. COMPLETE successful preparation is the
+  zero-import barrier. Native batch admission separately reports controller
+  CURRENT +unique SOURCE-budget CURRENT+unique private preparation LIMITs;
+  capture actual source/controller CURRENT immediately before its call, not
+  budget PEAK or hidden runtime constants. A four-worker pool need not have four
+  simultaneous jobs, especially after deduplication.
+- Ordered serial import uses existing78 `add_prepared`, never reprojects or
+  calls `add(source)`. Existing reference/sample/genome/universe/order/weight
+  rules and physical occurrence histories remain. Retire ALL preparation owners,
+  their borrowed job records and runtime before the shared snapshot/full semantic
+  validation/publication tail. No pointers or preparation handles enter an output.
+- Any prep failure imports zero; report failed/cancelled/independent-successful
+  siblings truthfully. Later import failure can poison a private accepted prefix;
+  copy that work then destroy it. Source/public owners/names/result stay unchanged
+  on every failure. Successful snapshot/full validation publishes ONE owned graph
+  atomically; it survives dropping ALL inputs. Stop/failure cleanup follows the
+  old transaction's safe synchronous boundaries, not kernel rollback claims.
+- New report rows/tag schemas distinguish unique preparation jobs from ordered
+  import occurrences and once-only owner histories. Preparation payload means
+  handle-buffer capacity (not all genome backing); whole private budgets include
+  real pool/index/scratch charges. Report imported logical histories/science as
+  equivalent; do not force physical allocation/copy/phase counters equal, add
+  nested times twice, or subtract peak/MAX observations as work.
+- Independent NEW resident tests use literal different full topologies and signed
+  zero twins with4 logical inputs/3 exact unique handles, plus equal-payload but
+  DISTINCT handles. Assert full science/weights/count histories, source-free output,
+  handle mapping and restored CURRENT after cleanup on chain/CDRA and P1/P4.
+  Nonfirst-incoming preparation failure proves zero imports; individually valid
+  incompatible later sources prove all-prepared/ordered-prefix import failure.
+  Include quota±1/dedup admission, invalid/foreign/stale/anchored sources, one free
+  output slot, prestop, NeedInput/once/sticky/error/output-failure controls and
+  unchanged old serial reports. No timing-sensitive cancellation fixture required.
+- ROOT owns CMake/native admission/max4 global compiler jobs and freezes a
+  proportional affected native/resident/actualCLI/grammar set across explicit
+  R/D/A/U/T profiles. Independent authors own new resident tests, frontend/tool
+  syntax/flag/actualCLI and small finite evaluator. A bounded equivalent-order
+  serial/prepared comparison uses real owned sources, including a repeated alias
+  and distinct jobs; freeze actual budgets/recipe before acquisition. Prior78
+  prep33.64→11.59ms did NOT overcome serial handoff/canonical costs or higher RSS;
+  this is opt-in workflow access, not a promised speed/allocator/scaling/biology win.
+
+Frontend whole-grammar scope is specified immediately below; no native merge
+kernel change or new persistent preparation/cache owner is selected.
+
+### Campaign79 frontend — named-graph composition grammars
+
+Migrate ACTIVE `merge` and `fitch` language policy alongside the NEW opt-in
+`merge_prepared`. This is the same ordinal2, not an additional campaign; no
+production/test edits precede independent review and ROOT's plan commit.
+
+- Each family has four genuine WHOLE productions: DEST/PREFIX plus1..4 input
+  names,6/8/10/12 atoms. Use THREE separate36-atom descriptions, not one108-atom
+  table; up to5 captures remain within existing shared16/64/8 limits. A described
+  three-keyword prefix routes only to these tables. New `merge_prepared` is
+  kind47/bit46 from its first patch; old `merge`16/`fitch`15 remain unchanged.
+- Independently authored semantic rules select12 exact kind/name-count clauses
+  against real own-syntax and immediate predecessor-command requirements.
+  Forward the actual constant environment even though graph arguments are NAMEs,
+  not numeric expressions or constant aliases. Reuse the compiled name/environment
+  leaf: ordinary list names≤63, Fitch's first PREFIX≤61 selected by its separate
+  semantic action. It prepares values only; grammar owns arity/action/publication.
+  No shared grammar API/cap changes or full resident-clause-table expansion.
+- Preserve pointer-free wide-name facts: actual names in words1..10, count15,
+  environment14; NEVER overwrite name spans with the ordinary numeric-count
+  layout. Keep original name-order/type/length/PREFIX errors and spans. Reuse
+  Campaign78's ERROR-ONLY token-tree range view, bounded now for5 arguments,
+  with independently described role/arity probes; malformed selected input
+  cannot enter `split_arguments`, old semantic validation or scientific effects.
+- Remove `merge`/`fitch` from the ACTIVE handwritten fallback; old native dispatch
+  and wire bytes/key order remain unchanged. Add distinct prepared-command
+  runtime dispatch/report rows from the resident ABI above, never reinterpret old
+  serial counters or route kind47 as a retained-merger operation. Freeze the
+  new concrete schemas before actual CLI/finite acquisition. Preserve check-only,
+  NeedInput/append, copied-source edits/reuse, unknown versus present-zero support,
+  once-only/sticky failure and effect-before-output truth.
+- Frontend owns main/private syntax/semantic grammar files; native/resident,
+  tools/flag/help and tests remain disjoint authors. Independent match/apply
+  fixtures cover all12 signatures/clauses, exact captures/fact layouts and real
+  predecessor invalidation/read limits; actual CLI covers full old/new actions,
+  path-independent constants, boundaries/malformed roles, source-free output and
+  stream/error behavior. ROOT owns native admission and proportional five-profile
+  verification; no additional peak-performance or full-language gate.
+- The remaining ACTIVE fallback is17 verbs: `help`, `quit`, `sample`,
+  `sample_batch`, `spr`, `begin`, `advance`, `inspect`, `finish`, `clades`,
+  `retire`, `objects`, `extract`, `extract_many`, `merge_clade`, `merge_clades`,
+  `merge_clades_into`. Numeric primaries/path decoding remain native leaves;
+  complete grammar conversion is NOT claimed.
+
+### Campaign79 tools, actual CLI and bounded evaluation
+
+- Tools author changes ONLY `tools/larch3.cpp` for the positive `--prepare-bytes N`
+  option/default128MiB and opt-in command/help. Do not reinterpret existing flags,
+  remove ordinary `merge`, imply a speedup, or require preparation/controller
+  resources for the serial route. ROOT owns CMake and all native admission.
+- Add ONE compact `tests/test_larch3_merge_prepared_cli.py`. Its independently
+  handencoded one-site trees have leaf states A/C/G, root C and inner G; ordered
+  AB-minus-zero/AB-plus-zero/AC1.25/AB-minus-zero yields8N/10E/8M,24 sourceN/20E,
+  duplicate13N/10E and first-equal negative-zero preservation. This intentionally
+  differs from the native author's three-site10M fixture. Compare serial/new
+  science, three unique handles versus four imports, source-free owned output,
+  actual report schemas, old merge/Fitch arities/name/PREFIX boundaries, typed
+  syntax errors/check-only/NeedInput/once-only, exclusive paths and real quota
+  failures. Prove serial ignores a positive one-byte preparation/controller
+  setting. New flag errors reject before script open. Retain first failures.
+- FIRST finite evaluation is exactly THREE fresh children: serialP1, preparedP1,
+  preparedP4, chain/shared only. Every request is `[DAG,T12,T13,T12]`, three
+  distinct frozen source handles/four physical imports, with no warmup, retry,
+  preparation child, native validation subprocess,20B or input hunt. DAG is
+  `build/workloads/campaign20/proof-20b/real10k.merged.pb` (SHA256 `9f318522…`);
+  T12/T13 are existing `build/workloads/campaign27/proof-real10k/real10k-chain-workers-1-snapshot.{12,13}.fitch.pb`
+  (SHA256 `87af0d55…`/`ae8f4385…`). Read-only wire checks confirm the same reference,
+  9,984 explicit identities and distinct tree topologies; both tree identities
+  match the immediate COMPLETE27 manifest. Native semantic/leaf-genome guards
+  remain authoritative, not replaced by this host preflight.
+- Freeze actual stdin, copied-wire checker and exclusive external captures before
+  acquisition. MAIN512/MERGE256/OUTPUT128/controller32/each-prepare128MiB and
+  aggregate2048MiB give planned workspace limits896MiB serial/1312MiB prepared.
+  Native admission separately uses actual CURRENTs and unique preparation LIMITs;
+  report every owner history once. Drop all inputs before validating/saving the
+  result, compare exact output bytes and logical occurrence histories, and keep
+  preparation/reuse/import/transfer/canonical/snapshot costs distinct. Whole CLI
+  time also includes loading/refinement; one observation per mode is not an
+  isolated-kernel, statistical speedup, scaling or allocator comparison.
+
 ## Campaign78 — private whole-DAG preparation and ordered canonical import
 
 Selected as ordinal1 of the NEW C46–50/larch78–82 goal, after completed
