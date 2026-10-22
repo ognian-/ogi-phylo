@@ -15,7 +15,8 @@ from test_larch3_spr_min_descent_campaign import wire_fields
 
 
 def line(tag,name=None,**fields):
-    return " ".join([tag]+([name] if name is not None else [])+[k+"="+str(v) for k,v in fields.items()])
+    # Native response flags are decimal0/1, never Python's True/False spelling.
+    return " ".join([tag]+([name] if name is not None else [])+[k+"="+str(int(v) if isinstance(v,bool) else v) for k,v in fields.items()])
 
 
 def packet(config=None):
@@ -129,6 +130,7 @@ class FeedbackCampaign(unittest.TestCase):
     def proof(self,p=None,config=None):return campaign.audit_stdout(p or packet(config),config or campaign.CONFIGURATIONS[0],{})
 
     def test_literal_fixture_and_frozen_scope_have_no_old_descent_ids_or_quotas(self):
+        self.assertEqual(line("flags",off=False,on=True),"flags off=0 on=1")
         top=wire_fields(campaign.fixture_bytes());nodes=[v for f,k,v in top if f==2];edges=[wire_fields(v) for f,k,v in top if f==1]
         self.assertEqual((len(nodes),len(edges),sum(sum(f==5 for f,k,v in e) for e in edges)),(11,12,11));self.assertEqual([v for f,k,v in top if f==4],[b"AA"])
         r=campaign.fixed_recipe();self.assertEqual((r["logical_ids"],r["ordinary_ingestions"],r["canonical_snapshots"]),([[0,1,2],[3,4,5]],10,3))
@@ -137,9 +139,12 @@ class FeedbackCampaign(unittest.TestCase):
         self.assertEqual((len(campaign.SUMMARY_FIELDS),len(campaign.ROUND_FIELDS),len(campaign.VIEW_FIELDS),len(campaign.JOB_FIELDS),len(campaign.OWNER_FIELDS),len(campaign.MEASUREMENT_FIELDS)),(115,160,31,125,13,50))
         script=campaign.stdin_source("/mock/source.pb");self.assertEqual(len(script.splitlines()),16);self.assertIn("spr_min_feedback(joined,source,1979,3,2,20,3,2);",script);self.assertNotIn(",12,",script)
         with tempfile.TemporaryDirectory() as temporary:
-            path=Path(temporary)/"input.pb";path.write_bytes(campaign.fixture_bytes());binding=campaign.input_binding(path)
-            self.assertEqual(binding["round_minima"],[5,2]);self.assertNotIn("epoch_winners",binding);path.write_bytes(path.read_bytes()+b"x")
-            with self.assertRaises(ValueError):campaign.input_binding(path)
+            path=Path(temporary)/"input.pb";path.write_bytes(campaign.fixture_bytes())
+            # Unit-local temporary files are not bulk acquisitions. Mock ONLY
+            # this path policy; production archived() remains strict/unchanged.
+            with patch.object(campaign,"archived",side_effect=lambda p:Path(p).resolve()):
+                binding=campaign.input_binding(path);self.assertEqual(binding["round_minima"],[5,2]);self.assertNotIn("epoch_winners",binding);path.write_bytes(path.read_bytes()+b"x")
+                with self.assertRaises(ValueError):campaign.input_binding(path)
 
     def test_valid_pair_owner_history_once_and_runtime_prepare_outside_rounds(self):
         p1=packet();p4=packet(campaign.CONFIGURATIONS[1]);a=self.proof(p1);b=self.proof(p4,campaign.CONFIGURATIONS[1])
@@ -218,7 +223,7 @@ class FeedbackCampaign(unittest.TestCase):
                     return actual_audit(p,config,binding)
                 source_info=dict(commit="frozen",source_sha256={},status_porcelain="",directory=str(source))
                 args=["campaign","--workload",str(workload),"--runner",str(runner),"--source",str(source),"--libogi-source",str(source),"--ckit-source",str(source),"--output",str(output)]
-                with patch.object(sys,"argv",args),patch.object(campaign,"build_identity",return_value={}),patch.object(campaign,"source_identity",return_value=source_info),patch.object(campaign,"run_with_input",side_effect=run),patch.object(campaign,"audit_stdout",side_effect=audit):
+                with patch.object(sys,"argv",args),patch.object(campaign,"archived",side_effect=lambda p:Path(p).resolve()),patch.object(campaign,"build_identity",return_value={}),patch.object(campaign,"source_identity",return_value=source_info),patch.object(campaign,"run_with_input",side_effect=run),patch.object(campaign,"audit_stdout",side_effect=audit):
                     result=campaign.main()
                     self.assertEqual(result,int(failure or second_failure));self.assertEqual(len(calls),1 if failure else 2)
                     before={p.name:p.read_bytes() for p in root.iterdir() if p.is_file()};self.assertEqual(campaign.main(),1);self.assertEqual(before,{p.name:p.read_bytes() for p in root.iterdir() if p.is_file()})
