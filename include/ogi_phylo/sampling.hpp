@@ -184,6 +184,8 @@ struct radius_spr_job;
 struct radius_spr_descent_job;
 struct radius_spr_collect_job;
 struct radius_spr_walk_job;
+struct merge_preparation_job;
+struct merge_preparation_batch_metrics;
 struct anchored_retained_job;
 // Serial synchronous controller for repeated, bounded batches. One worker pool
 // and frame domain survive all calls. Each call reconstructs a one-shot scope
@@ -248,6 +250,10 @@ class sampling_executor {
   // every accepted trajectory joins/drains before caller endpoint publication.
   bool run_radius_spr_walk(radius_spr_walk_job*, size_t count,
                            sampling_spr_batch_metrics&, error&) noexcept;
+  // Real private whole-DAG projection on the SAME pool. No canonical owner is
+  // touched; after COMPLETE success the caller imports in its chosen order.
+  bool run_merge_preparation(merge_preparation_job*, size_t count,
+                             merge_preparation_batch_metrics&, error&) noexcept;
   // Complete private anchored pipelines, including compact chosen assignment.
   // Source/atlas/anchors and distinct private owners survive join; workers do
   // not mutate a merger. Invalid preflight preserves every caller record.

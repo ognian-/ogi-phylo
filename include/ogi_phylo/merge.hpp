@@ -7,6 +7,8 @@ namespace ogi_phylo {
 class anchored_source;
 class anchor_handle;
 class working_tree;
+class merge_preparation;
+struct merge_prepared_add_report;
 
 inline constexpr uint64_t merge_no_id = __UINT64_MAX__;
 
@@ -272,6 +274,11 @@ class merge_dag {
   // An unsuccessful add poisons: destruction is safe, further additions/snapshots fail.
   // This deliberately simple failure contract avoids publishing partial work.
   bool add(const graph&, error&) noexcept;
+  // Explicit prepared path: borrow a successful immutable preparation/source
+  // through return, transfer genomes once, then use the ordinary canonical
+  // suffix in source order. No mutation projection is repeated. Each import
+  // contributes one input occurrence; accepted failures poison as ordinary add.
+  bool add_prepared(const merge_preparation&, merge_prepared_add_report&, error&) noexcept;
   // Serial ingestion of the active complete topology. The usable working
   // owner and its frozen source/genome store must remain alive and unmodified
   // until return; this merge owner retains no borrowed pointers or handles.
