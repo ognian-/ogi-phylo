@@ -61,7 +61,8 @@ def literal_endpoint(moves):
     for src,dst in moves:
         parent = {c:p for p,cs in children.items() for c in cs}
         p,dp = parent[src],parent[dst]
-        if len(children[p]) == 2:
+        suppress = len(children[p]) == 2
+        if suppress:
             sibling = next(c for c in children[p] if c != src)
             grand = parent[p]
             children[grand].remove(p); children[grand].append(sibling)
@@ -69,7 +70,9 @@ def literal_endpoint(moves):
             weights[grand,sibling] = 1.
         children[p].remove(src); children[dp].remove(dst)
         del weights[p,src]; del weights[dp,dst]
-        if len(children[p]) == 1: del children[p]
+        # Same-parent ternary moves temporarily leave ONE child before grafting;
+        # only an ORIGINALLY binary source parent is suppressed.
+        if suppress: del children[p]
         graft = max(children)+1
         children[graft] = [dst,src]; children[dp].append(graft)
         weights[dp,graft] = weights[graft,dst] = weights[graft,src] = 1.
@@ -137,6 +140,10 @@ class BudgetedCommandCli(unittest.TestCase):
         self.assertNotIn('ownership imbalance',actual.stderr)
 
     def test_literal_paid_block_return_batch_and_source_free_graphs(self):
+        # ID6's first fixed witness cuts two siblings from a ternary parent.
+        states,edges = literal_endpoint(((6,4),))
+        self.assertEqual((len(states),len(edges)),(11,10))
+        self.assertEqual({c for p,c,_,_ in edges if p == 2},{5,10})
         with tempfile.TemporaryDirectory(prefix='ogi-budgeted-science-') as temporary:
             exports = []
             for storage,workers in (('chain',1),('cdra',4)):
