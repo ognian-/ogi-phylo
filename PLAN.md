@@ -3,11 +3,11 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **1/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **2/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
-reviewed clean/drained closure. App84 now selects opt-in same-owner native walk
-continuation to enable later accepted-checkpoint retention. Record the
+reviewed clean/drained closure. App84 completed opt-in same-owner native walk
+continuation; ordinal2 also counts ONCE after reviewed clean/drained closure. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
@@ -196,10 +196,17 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign84 — joined native walk continuation: planned
+## Campaign84 — joined native walk continuation: complete,2/10
 
-Selected from verified App83 and its final-only retention gap; ordinal2 remains
-uncounted under the SAME goal. Add a disabled-by-default continuation value
+Reviewed plan `f5ecf2e` preceded production `b798a48` and independent science/
+guard tests `5f63c05`/`f45b343`. FIRST runtime Release12/12 and D/A/U/T8/8 each
+PASS; native/compiler jobs are drained. The initial test-only incomplete-type
+compile failure and include-only `b1ff77b` repair are retained; no runtime failure
+occurred. Final review/scoped clean closure PASS; ordinal2 counts ONCE at ACTIVE2/10. See
+[current results](RESULTS.md#eighty-fourth-campaign-joined-native-walk-continuation).
+
+Selected from verified App83 and its final-only retention gap; ordinal2 counts
+ONCE under the SAME active goal. Add a disabled-by-default continuation value
 EMBEDDED in radius_spr_walk_job, with no extra span/heap/callback owner. First
 accepted execution binds the actual working/source/id/seed/fixed finite budget;
 later joined segments resume actual RNG, known endpoint and committed spending.
@@ -231,6 +238,8 @@ guards, P1/P4 execution and frozen-source lifetimes. Do not equate peaks/timings
 Run affected Release and focused D/A/U/T; preserve originals externally in
 `campaign52-larch84.nZoWNH`. Non-author review and actual clean/drained committed
 completion precede counting ordinal2; remaining scopes stay open.
+An every-accepted-checkpoint successor could assign/verify/ingest joined segments
+in order while reusing one output per row; it remains UNSELECTED, not App84 work.
 
 ## Campaign83 — script access to typed retained budgeted walks: complete,1/10
 

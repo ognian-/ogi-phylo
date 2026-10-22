@@ -15,7 +15,15 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Current App83 exposes the existing typed walk through a concrete nested literal:
+App84 adds native-only `job.continuation.enabled=true`: after each joined segment,
+reset status to pending and reuse the SAME working/source/id/move seed/fixed budget.
+RNG, known endpoint and committed spend persist; work/counts remain segment-local.
+Keep source frozen and owners alive; reserve full advertised history. Continuation
+reset starts a new trajectory. Disabled is the old path, scripts are unchanged,
+and checkpoint merge-back is not implemented. All five runtime scopes PASS;
+independent final review/scoped clean closure PASS at2/10. See [App84 results](RESULTS.md#eighty-fourth-campaign-joined-native-walk-continuation).
+
+App83 exposes the existing typed walk through a concrete nested literal:
 
 ```text
 merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET));

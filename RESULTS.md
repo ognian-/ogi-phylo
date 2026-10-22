@@ -5,7 +5,42 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [budgeted retained-walk scripting](#eighty-third-campaign-budgeted-retained-walk-scripting), qualified across all five profiles with final independent review and scoped clean/drained closure PASS. Ordinal1 counts ONCE; the NEW C51–60/larch83–92 goal remains ACTIVE1/10. Preceding completed histories are not recounted.
+Current implementation: [joined native walk continuation](#eighty-fourth-campaign-joined-native-walk-continuation), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal2 counts ONCE at ACTIVE2/10. Preceding completed histories are not recounted.
+
+## Eighty-fourth campaign: joined native walk continuation
+
+Reviewed plan `f5ecf2e` preceded native production `b798a48` (+59/-6) and independent
+science/guard tests `5f63c05`/`f45b343`. Disabled-by-default continuation is embedded
+in one existing job, with no new heap/span/callback owner, script or orchestration.
+The first accepted execution binds working/source/id/move seed/fixed finite budget;
+later joined calls resume actual RNG, known total/UA endpoint and committed spend.
+Caller resets status to pending and preserves the same source/working owners;
+only these segments mutate working. Radius/cap/threshold/step limit may change; fixed identity
+or budget mismatch rejects before work. Saved pointers are only compared.
+
+Work, counts, RNG draws and worsening_spent remain SEGMENT-local; explicit
+trajectory_spent_before/after and step spend fields carry trajectory totals.
+Draw-before-budget-block and no-refund semantics remain unchanged. Known endpoint,
+actual RNG advance and prior spending survive later query/replay/cancellation
+failure. Rejected batch preflight leaves records/spans/owners unchanged; queued
+pre-kernel cancellation leaves continuation untouched. No fallible postcommit
+boundary is added. Disabled behavior/old wire keys remain intact, while sizeof-
+based job/report storage honestly grows and existing alias/admission checks apply.
+
+Independent checks compare one3-step with three joined1-step segments on the SAME
+owner: exact topology/genomes/weights/RNG, all-A idx3/1/5 return, positive-UA and
+six-taxon paid/no-refund/block controls, summed work, known endpoint after cap/
+stop/failure, real binding/alias/quota guards and P1/P4 execution. These are
+functional equivalence checks, not timing/peak/scaling or biological wins.
+FIRST affected test compile failed in14.980s on a NEW test's incomplete batch-
+metrics type; include-only TEST repair `b1ff77b` fixes it, with production unchanged
+and NO runtime failure. FIRST runtime Release12/12 passes2.867s; FIRST D/A/U/T8/8
+each pass1.651/2.937/2.051/6.461s. Costs are configured incremental/nonisolated wall
+observations, not cold/RSS measures. All native/compiler jobs are drained;
+originals remain in `campaign52-larch84.nZoWNH`. Final independent review/scoped
+clean closure PASS; ordinal2 counts ONCE at ACTIVE2/10. A future checkpoint-retention slice could assign/verify/
+ingest joined segments in order while reusing one output per row, not S outputs;
+it remains UNSELECTED. App84 does not yet retain every accepted checkpoint.
 
 ## Eighty-third campaign: budgeted retained-walk scripting
 
