@@ -200,6 +200,67 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign91 — opt-in cooled weighted retained SPR selection: planned
+
+Selected from genuine App90/C58 closure at8/10. Add an append-only explicit
+selection enum to existing radius_spr_walk_options, default RANDOM UNIFORM,
+plus initial temperature and cooling rate. Explicit weighted T=0 means greedy;
+old default uniform MUST NOT be inferred from temperature or change its choices /
+RNG/defaults. This is an existing non-ML larch2 search-policy gap, not a novel
+optimization algorithm or ML mode. Reuse existing scan/candidate/replay/budget /
+executor/continued owners, no new kernel family, owner, callback or script.
+
+Keep complete CURRENT-baseline scans, threshold eligibility and choice BEFORE
+remaining worsening-budget guard. Positive temperature weights each eligible
+directed record by exp(-max(score-baseline,0)/T): all improving/neutral records
+have weight1, not a best-score preference. Compute uint64 costs/differences
+BEFORE double conversion and normalize equivalently exp(-(cost-min_cost)/T),
+so at least one weight1 survives even all-positive huge costs. Individual
+underflow produces zero support, not an invented uniform fallback; finite sum.
+Explicit weighted T<1e-10 selects minimum SCORE, deterministic lex(src,dst)
+tie, zero draws. Eligible singleton or only one positive-weight support also
+consumes zero draws. If all eligible costs equal, use the old unbiased integer
+chooser; otherwise use ONE documented top53-bit half-open SplitMix draw and
+cumulative original traversal order, last-positive fallback only for rounding.
+No reference std::discrete_distribution/RNG or cross-libm ulp-identical claim.
+
+Validate enum always; weighted-only finite T>=0 and finite cooling in[0,1]
+(heating excluded). Add ONE small shared pure validation leaf used by native
+preflight AND retained-factory PREWORK BEFORE snapshot/baseline import. App91
+options automatically flow through existing typed82/85/87/89 APIs; do not let
+invalid weighted config mutate MERGE before a later worker rejects it. Preserve
+old first-fault order/alias-copy/noeffects/prestop/executor contracts.
+
+Cooling index counts COMMITTED moves, including neutral/profit/worse. Persist
+effective T and index plus fixed enum/T0/rate binding in embedded84 continuation;
+multiply T by rate/index++ ONLY after successful commit, never on scan/noeligible,
+budget block, failed replay/cancel or segment boundary. Preserve RNG advance
+on blocked/failed replay; no refund/retry. Radius/cap/threshold/segmentsteps may
+still change as84 permits; changing policy/T0/rate requires explicit reset.
+Preflight checked index+advertisedmaxsteps prevents postcommit fallibility.
+Report used per-step T/index and segment entry/exit T/index honestly. New fixed
+report/continuation/step bytes feed sizeof-based admission; record real sizes,
+not RSS. Old script schemas/scientific defaults stay; physical sizeof metrics
+may honestly grow. Source/scoring owners and borrows survive every join.
+
+Use C exp, app-only PUBLIC m link under existing -nodefaultlibs; no hosted C++
+headers/runtime, libogi/global-profile change or generic math framework. Include
+math.h AFTER native/libogi type headers (respect known macro ordering). Scope
+radius_spr_walk.hpp/.cpp, one retained prework call in larch3_workspace.cpp and
+app CMake link only, unless source-backed review establishes a concrete need.
+
+Disjoint independent science/guards/retained-executor tests + production review.
+Pin explicit-zero/nearzero greedy and ties, equal-cost old uniform exactly,
+mixed cost0/1 witness away from broad analytic CDF bounds (not native exp bits),
+all-positive normalization/underflow/large uint-cost differences, support/draw
+rules, rate0/1 and one long3-step versus three joined1-step segments exact on
+same build, total+UA/RNG/spend/T/history, draw-then-budget/no-refund/laterfailure,
+P1/P4/source-free fresh Fitch and every retained option route/noeffects guards.
+No invented failure phases, biology/speed win or full optimizer parity claim.
+Affected Release/focused D/A/U/T, max4 GLOBAL compiler jobs and external59/91
+originals. Count9 only after reviewed/scoped committed clean-drained closure;
+the final tenth scope stays unselected.
+
 ## Campaign90 — script access to checkpoint-retaining fanout: complete,8/10
 
 Selected from genuine App89/C57 reviewed clean/drained closure at7/10. Expose
