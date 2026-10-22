@@ -216,9 +216,10 @@ void science(storage_backend backing,genome_mode mode,source_kind kind,uint64_t 
   CHECK(ua==final_ua); // Fresh owned output now outlives every borrowed owner.
 }
 void joined(storage_backend backing,genome_mode mode,uint32_t workers,double rate,uint64_t id,uint64_t budget){
-  memory_budget output_memory[2]{{32*wt::mib},{32*wt::mib}},scratch{16*wt::mib};graph output[2]{};error e{};uint64_t score{},ua{};
+  memory_budget output_memory[2]{memory_budget{32*wt::mib},memory_budget{32*wt::mib}},scratch{16*wt::mib};graph output[2]{};error e{};uint64_t score{},ua{};
   {
-    memory_budget src_memory{32*wt::mib},work[2]{{32*wt::mib},{32*wt::mib}},scoring[2]{{16*wt::mib},{16*wt::mib}},control{16*wt::mib};graph src{};
+    memory_budget src_memory{32*wt::mib},work[2]{memory_budget{32*wt::mib},memory_budget{32*wt::mib}},
+      scoring[2]{memory_budget{16*wt::mib},memory_budget{16*wt::mib}},control{16*wt::mib};graph src{};
     REQUIRE(budgeted_command_test::source(src,options(src_memory,backing,mode),e));wt::model final{};REQUIRE(final.initialize(src));prediction p{};
     REQUIRE(predict(final,id,64,3,1,budget,true,half_temperature,rate,p));REQUIRE(p.complete&&p.accepted==3&&!p.blocked);
     working_tree full{},split{};REQUIRE(full.initialize(src,options(work[0],backing,mode),e,{256})&&split.initialize(src,options(work[1],backing,mode),e,{256}));
