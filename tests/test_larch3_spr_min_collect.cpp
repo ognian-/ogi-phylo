@@ -58,7 +58,9 @@ void scientific(const char* path,storage_backend backing,uint32_t workers,size_t
     // stored-mutation counts; the NEW ct::science oracle pins direct weight6.
     const auto expected=ct::expected(radius,requested);for(unsigned round=0;round<rounds;++round){graph literal{};REQUIRE(ft::selected_tree(literal,{.memory=&oracle},err,bool(round)));phase(r.round[round],round,count,workers,radius,requested,literal);snapshot(r.round[round].snapshot,expected.nodes,expected.count,expected.mutations);}
     const uint64_t ranked=radius==1?0:radius==2?2:requested;const uint64_t inputs=1+count*(rounds+ranked);CHECK(r.merge.graphs_added==inputs&&r.merge.add_calls==inputs&&r.merge.add_successes==inputs&&!r.merge.add_failures&&r.merge.snapshot_calls==rounds+1);
-    if(radius==3&&requested==2)CHECK(r.merge.source_nodes==11+10*(inputs-1)&&r.merge.source_edges==12+9*(inputs-1)&&r.merge.duplicate_nodes==11+10*(inputs-1)-19&&r.merge.duplicate_edges==12+9*(inputs-1)-31);
+    // Source counts include each UA, but the preseeded canonical UA never
+    // enters node interning/duplicate accounting: subtract inputs-1 roots.
+    if(radius==3&&requested==2)CHECK(r.merge.source_nodes==11+10*(inputs-1)&&r.merge.source_edges==12+9*(inputs-1)&&r.merge.duplicate_nodes==9*(inputs-1)-8&&r.merge.duplicate_edges==12+9*(inputs-1)-31);
     const auto* result=w.graph_view(out,err);REQUIRE(result);CHECK(result->memory!=input->memory&&r.output.current_bytes==result->memory->current()&&payload(*input,before)); // Observe source ledger BEFORE the dense oracle.
     CHECK(ct::science(*result,radius,requested));fitch_test::frozen immutable{*result};const auto old_source=source;REQUIRE(w.drop_graph(source,err));larch3::resident_validation_report v{};REQUIRE(w.validate_graphs(&out,1,v,err));CHECK(v.batch.succeeded==1&&immutable.unchanged(*result)&&ct::science(*result,radius,requested));
     REQUIRE(w.load("replacement",path,source,err));CHECK(source.slot==old_source.slot&&source.generation>old_source.generation&&!w.graph_view(old_source,err)&&immutable.unchanged(*result));w.clear();}
