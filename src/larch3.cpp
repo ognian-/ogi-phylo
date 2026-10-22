@@ -21,7 +21,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
@@ -42,6 +42,7 @@ static_assert(uint64_t(command_kind::spr_min_descent_many) == grammar_detail::sp
 static_assert(uint64_t(command_kind::spr_min_feedback) == grammar_detail::spr_min_feedback_kind);
 static_assert(uint64_t(command_kind::spr_min_collect) == grammar_detail::spr_min_collect_kind);
 static_assert(uint64_t(command_kind::merger_collect) == grammar_detail::merger_collect_kind);
+static_assert(uint64_t(command_kind::merger_collect_neutral) == grammar_detail::merger_collect_neutral_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -65,7 +66,7 @@ constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
 bool merger_command(command_kind kind) noexcept {
   return (kind >= command_kind::merger_begin && kind <= command_kind::merger_stage_fragment) ||
-    kind == command_kind::merger_collect;
+    kind == command_kind::merger_collect || kind == command_kind::merger_collect_neutral;
 }
 bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
@@ -86,6 +87,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::spr_min_feedback: return {"expected spr_min_feedback(DEST, BASE, SAMPLE_SEED, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS, ROUNDS)", 8, 2, 6, false};
     case command_kind::spr_min_collect: return {"expected spr_min_collect(DEST, BASE, SEED, COUNT, RADIUS, PAIR_CAP, MAX_MOVES, ROUNDS)", 8, 2, 6, false};
     case command_kind::merger_collect: return {"expected merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES)", 7, 1, 6, false};
+    case command_kind::merger_collect_neutral: return {"expected merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES)", 7, 1, 6, false};
     case command_kind::spr: return {"expected spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])", 5, 2, 3, false};
     case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
@@ -472,7 +474,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
         command_kind(described.kind) == command_kind::spr_min_descent_many ||
         command_kind(described.kind) == command_kind::spr_min_feedback ||
         command_kind(described.kind) == command_kind::spr_min_collect ||
-        command_kind(described.kind) == command_kind::merger_collect)
+        command_kind(described.kind) == command_kind::merger_collect ||
+        command_kind(described.kind) == command_kind::merger_collect_neutral)
       syntax.words[numeric_count_word] = described.edge_count;
     for (size_t i = 0; i < described.edge_count; ++i) {
       const auto edge = described.source_edges[i];
@@ -725,7 +728,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 18 || names < 1 || names > 5)
+  if (!opaque || !inputs || count != 2 || action > 19 || names < 1 || names > 5)
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -911,7 +914,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     if (candidates > __SIZE_MAX__ - ranks)
       return fail_names("combined candidate/rank journal span exceeds supported range", anchors[3]);
   }
-  if (action == 18) {
+  if (action == 18 || action == 19) {
     if (value.words[numeric_count_word] != 6)
       return fail_names("invalid retained collect numeric layout", context.subject().source);
     ckit::span anchors[6]{};
@@ -965,7 +968,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 19
+    inputs, 2, {}, prepare_resident_command, &native, 20
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -1066,8 +1069,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and described scientific commands kinds22..44 use bits21..43.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43);
+  // and described scientific commands kinds22..45 use bits21..44.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -1896,7 +1899,10 @@ bool merger_response_status(FILE* output, merger_stats const& status, bool newli
   return response_numbers(output, global, sizeof(global) / sizeof(*global), newline);
 }
 bool merger_collect_response(FILE* output, const char* builder,
-    resident_merger_collect_report const& report) noexcept {
+    resident_merger_collect_report const& report,
+    radius_spr_collect_acceptance acceptance = radius_spr_collect_acceptance::strict_profitable) noexcept {
+  const bool neutral = acceptance == radius_spr_collect_acceptance::nonworsening;
+  const char* label = neutral ? "merger_collect_neutral" : "merger_collect";
   const auto& merge = report.merge; const auto& phase = report.phase;
   // Retained-owner histories are cumulative; temporary owner histories below
   // belong to this call only. The status rows are observations, not added charges.
@@ -1918,44 +1924,47 @@ bool merger_collect_response(FILE* output, const char* builder,
     {"cumulative_projection_alleles",merge.add_projection_work.allele_values},
     {"cumulative_projection_shared_updates",merge.add_projection_work.shared_updates}
   };
-  if (fprintf(output,"merger_collect %s",builder) < 0 ||
+  const response_number mode[]{{"selection_mode",uint64_t(acceptance)}};
+  if (fprintf(output,"%s %s",label,builder) < 0 ||
       !response_numbers(output,summary,sizeof(summary)/sizeof(*summary),false) ||
+      (neutral && !response_numbers(output,mode,sizeof(mode)/sizeof(*mode),false)) ||
       !feedback_snapshot(output,"initial",report.initial) ||
       !feedback_budget(output,"temporary_source",report.source_budget) ||
       !feedback_budget(output,"controller",report.controller) || fputc('\n',output) == EOF ||
-      fprintf(output,"merger_collect_before %s",builder) < 0 || !merger_response_status(output,report.before) ||
-      fprintf(output,"merger_collect_after %s",builder) < 0 || !merger_response_status(output,report.status)) return false;
+      fprintf(output,"%s_before %s",label,builder) < 0 || !merger_response_status(output,report.before) ||
+      fprintf(output,"%s_after %s",label,builder) < 0 || !merger_response_status(output,report.status)) return false;
   const response_number coordinates[]{
     {"start",report.start},{"count",report.count}
   };
-  if (fprintf(output,"merger_collect_phase %s",builder) < 0 ||
+  if (fprintf(output,"%s_phase %s",label,builder) < 0 ||
       !response_numbers(output,coordinates,sizeof(coordinates)/sizeof(*coordinates),false) ||
       !collect_phase_fields(output,phase,report.baseline_source_current_bytes,report.baseline_controller_current_bytes) ||
       !feedback_batch(output,"baseline",report.baseline_batch) || !feedback_batch(output,"search",phase.search) ||
       fputc('\n',output) == EOF) return false;
   for (size_t i = 0; i < report.count; ++i) {
     const response_number identity[]{{"index",i},{"id",phase.jobs[i].id}};
-    if (fprintf(output,"merger_collect_view %s",builder) < 0 ||
+    if (fprintf(output,"%s_view %s",label,builder) < 0 ||
         !response_numbers(output,identity,sizeof(identity)/sizeof(*identity),false) ||
         !feedback_view_fields(output,phase.views[i])) return false;
   }
   for (size_t i = 0; i < report.count; ++i) {
     const response_number identity[]{{"index",i},{"id",phase.jobs[i].id}};
-    if (fprintf(output,"merger_collect_job %s",builder) < 0 ||
+    if (fprintf(output,"%s_job %s",label,builder) < 0 ||
         !response_numbers(output,identity,sizeof(identity)/sizeof(*identity),false) ||
         !collect_job_fields(output,phase.jobs[i],report.baseline[i])) return false;
   }
   for (size_t k = 0; k < report.max_moves; ++k) {
     const auto& rank = report.rank[k];
-    if (fprintf(output,"merger_collect_rank %s",builder) < 0 || !collect_rank_fields(output,rank,k)) return false;
+    if (fprintf(output,"%s_rank %s",label,builder) < 0 || !collect_rank_fields(output,rank,k)) return false;
     for (size_t i = 0; i < report.count; ++i) {
       const response_number identity[]{{"index",i},{"id",phase.jobs[i].id},{"rank",k}};
-      if (fprintf(output,"merger_collect_move %s",builder) < 0 ||
+      if (fprintf(output,"%s_move %s",label,builder) < 0 ||
           !response_numbers(output,identity,sizeof(identity)/sizeof(*identity),false) ||
           !collect_move_fields(output,rank.jobs[i])) return false;
     }
   }
-  return feedback_owners(output,"merger_collect_owner",builder,report.count,report.working,report.assigned);
+  return feedback_owners(output,neutral ? "merger_collect_neutral_owner" : "merger_collect_owner",
+    builder,report.count,report.working,report.assigned);
 }
 bool merger_response_work(FILE* output, fragment_context_work const& work,
     char const* prefix) noexcept {
@@ -2575,13 +2584,19 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           if (!response_numbers(output, fields, sizeof(fields) / sizeof(*fields))) written=-1;
         }
       }
-    } else if (kind == command_kind::merger_collect) {
+    } else if (kind == command_kind::merger_collect || kind == command_kind::merger_collect_neutral) {
+      const bool neutral = kind == command_kind::merger_collect_neutral;
       merger_handle merger{}; resident_merger_collect_report report{};
-      if (!workspace.lookup_merger(names[0],merger,err) ||
-          !workspace.collect_merger(merger,numbers[0],numbers[1],size_t(numbers[2]),
-            numbers[3],numbers[4],numbers[5],report,err)) return failed();
+      if (!workspace.lookup_merger(names[0],merger,err)) return failed();
+      const bool collected = neutral
+        ? workspace.collect_merger(merger,numbers[0],numbers[1],size_t(numbers[2]),
+            numbers[3],numbers[4],numbers[5],radius_spr_collect_acceptance::nonworsening,report,err)
+        : workspace.collect_merger(merger,numbers[0],numbers[1],size_t(numbers[2]),
+            numbers[3],numbers[4],numbers[5],report,err);
+      if (!collected) return failed();
       ++impl_->committed; // Retained mutations precede output; failed prefixes are sticky, never replayed.
-      if (output && !merger_collect_response(output,names[0],report)) written=-1;
+      if (output && !merger_collect_response(output,names[0],report,
+          neutral ? radius_spr_collect_acceptance::nonworsening : radius_spr_collect_acceptance::strict_profitable)) written=-1;
     } else if (kind == command_kind::merger_stage_fragment) {
       merger_handle merger{};
       resident_merger_fragment_report report{};
@@ -3081,6 +3096,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "spr_min_feedback(DEST, BASE, SAMPLE_SEED, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS, ROUNDS); private baseline-first feedback.\n"
         "spr_min_collect(DEST, BASE, SEED, COUNT, RADIUS, PAIR_CAP, MAX_MOVES, ROUNDS); ranked profitable baseline alternatives.\n"
         "merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); ranked collection into a READY retained merger; explicit publish is separate.\n"
+        "merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); opt-in profitable AND equal-score records; counts and explicit publish rules stay unchanged.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
