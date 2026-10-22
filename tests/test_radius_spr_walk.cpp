@@ -303,8 +303,17 @@ void science(storage_backend pool, genome_mode mode, source_kind kind,
     }
   }
   // Frozen source, cost/scoring owners, all trials and working topology died.
+  if (positive) {
+    // This survivor has the explicit fixed C boundary, not reference-UA mode.
+    auto cursor = output.genome_storage.begin(output.nodes[output.root].genome);
+    genome_entry entry{};
+    CHECK(output.nodes[output.root].genome.count == 1 &&
+          output.genome_storage.next(cursor, entry) && entry.position == 1 &&
+          entry.base == 1 && !output.genome_storage.next(cursor, entry));
+  }
   CHECK(output.finalized && output.mutations.size() == endpoint &&
-        validate_semantics(output, options(scratch, pool, mode), err));
+        validate_semantics(output,
+                           options(scratch, pool, mode, positive ? &output : nullptr), err));
 }
 void failure(unsigned variant) {
   constexpr auto pool = storage_backend::chain;
