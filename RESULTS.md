@@ -5,7 +5,7 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [retained prepared ingestion and control grammars](#eightieth-campaign-retained-prepared-ingestion-and-control-grammars), implemented/source-reviewed with FIRST all-five affected runtime scopes, FIRST finite pair and author/independent packet reviews PASS. Ordinal3 remains uncounted pending final documents/scoped closure; the SAME C46–50/larch78–82 goal stays ACTIVE2/5. App78/79 are COMPLETE as ordinals1/2. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+Current implementation: [retained prepared ingestion and control grammars](#eightieth-campaign-retained-prepared-ingestion-and-control-grammars), COMPLETE with FIRST all-five affected runtime scopes, FIRST finite pair, independent source/test/packet/current-document reviews and scoped clean/drained closure PASS. Ordinal3 counts once at3/5 under the SAME ACTIVE C46–50/larch78–82 goal. App78/79 are COMPLETE as ordinals1/2. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
 
 ## Eightieth campaign: retained prepared ingestion and control grammars
 
@@ -76,8 +76,8 @@ history ONCE at retirement, excluding MAIN/load/follow-on validator/writer.
 MERGE peak14,728,856→14,842,511B; two additional preparation peaks are4,318,500B
 each with213,056B node-handle payload each, not all genome backing. Output
 CURRENT8,625,823B/peak10,884,175B is identical; final MAIN192B. Status/cumulative
-observations are copies, not additional owner charges. Final document review and
-scoped clean/drained closure remain pending; ordinal3 is uncounted at ACTIVE2/5.
+observations are copies, not additional owner charges. Independent current-
+document reviews and scoped clean/drained closure PASS; ordinal3 counts once at ACTIVE3/5.
 App81 is unselected.
 
 ## Seventy-ninth campaign: opt-in resident prepared merge

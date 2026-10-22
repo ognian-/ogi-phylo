@@ -26,8 +26,8 @@ serial defaults and old actions/wires stay unchanged.
 FIRST Release34/34 and Debug/ASan/UBSan/TSan25/25 each pass without failure/retry;
 the FIRST finite pair and author/independent packet reviews pass with identical
 source-free outputs. Prepared ingestion is slower overall and uses more RSS in
-this observation; serial remains default. Ordinal3 is not yet counted pending
-final documents/scoped closure: the SAME goal is ACTIVE2/5. No complete grammar
+this observation; serial remains default. Independent current-document reviews
+and scoped clean/drained closure pass; ordinal3 counts once at ACTIVE3/5. No complete grammar
 conversion is claimed. See [App80 results](RESULTS.md#eightieth-campaign-retained-prepared-ingestion-and-control-grammars).
 
 App79 is implemented/source-reviewed and all five affected runtime scopes

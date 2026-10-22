@@ -3,7 +3,7 @@
 ## Current authorization — C46–50 / larch78–82
 
 The latest user request authorizes exactly FIVE NEW consecutive campaigns after
-completed C45/larch77. Progress is **2/5; SAME goal ACTIVE**, counted only in the
+completed C45/larch77. Progress is **3/5; SAME goal ACTIVE**, counted only in the
 [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4650--larch7882).
 Start with real independent private merge preparation followed by deterministic
 canonical import, and migrate a coherent group of active handwritten resident
@@ -183,7 +183,7 @@ replay is implied by the new authorization.
 
 Selected AFTER genuine C47/larch79 closure15:32:55UTC at shared `45647dc`,
 C `e62f422`, app `13358d3`, libogi `cd0b04f`, all clean/drained. SAME goal
-ACTIVE2/5; ordinal3 remains uncounted. Independently reviewed concrete plan
+ACTIVE3/5; ordinal3 is counted once. Independently reviewed concrete plan
 `605a218` preceded implementation. Resident `8f99fa2` reuses ONE compiled
 preparation/import helper for ordinary prepared merge and retained prepared
 ingestion. Frontend `8e4f0df` supplies the real control and kind48 grammars;
@@ -200,8 +200,8 @@ show NO overall speed/memory win; serial remains default. Source/test reviews
 PASS. Exact copied44/19/19/8/37/13
 summary/before/after/input/unique-job/import schemas distinguish per-call work
 from whole-lifetime retained counters. See [current evidence](RESULTS.md#eightieth-campaign-retained-prepared-ingestion-and-control-grammars).
-Final current-document review/scoped clean-drained closure remain pending.
-App81 remains unselected; the SAME goal remains ACTIVE2/5 until actual closure.
+Independent current-document reviews and scoped clean/drained closure PASS.
+App81 remains unselected; the SAME goal remains ACTIVE3/5 for two further campaigns.
 
 - Add `workspace::add_merger_prepared(merger_handle,const object_handle*,count,
   resident_merger_prepared_add_report&,error&)` and SCRIPT
