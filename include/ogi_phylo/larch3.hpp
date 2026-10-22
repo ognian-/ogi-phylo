@@ -730,6 +730,57 @@ struct resident_merger_walk_report {
   resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
   radius_spr_walk_options operation{}; // Includes each trajectory's threshold/budget.
 };
+struct resident_walk_checkpoint_job_report {
+  uint64_t id{};
+  bool active{}, eligible{}, ended{};
+  radius_spr_walk_report segment{}; // THIS level only, including private commits on failure.
+  sampling_job_status status{sampling_job_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  resident_feedback_assignment checkpoint{};
+};
+struct resident_walk_checkpoint_level_report {
+  uint64_t index{}, active_rows{}, eligible{}, added{}, total_ns{};
+  // joined/successful describe the native segment batch. verified describes
+  // actual fresh checkpoint assignment; it stays false on an empty level.
+  bool attempted{}, joined{}, successful{}, verified{}, completed{};
+  sampling_spr_batch_metrics search{}, assignment{};
+  uint64_t search_source_current_bytes{}, search_controller_current_bytes{};
+  uint64_t assignment_source_current_bytes{}, assignment_controller_current_bytes{};
+  resident_walk_checkpoint_job_report jobs[4]{};
+};
+struct resident_walk_checkpoint_outcome {
+  uint64_t id{};
+  // initialized is the native continuation binding; stopped is a normal
+  // no-eligible/budget-block endpoint, NOT the configured level bound.
+  bool initialized{}, stopped{}, score_known{};
+  sampling_job_status search_status{sampling_job_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t rng_state{}, worsening_spent{}, score{}, ua_score{}, accepted_steps{}, checkpoint_added{};
+};
+// Every accepted level, not merely each row's final endpoint, contributes one
+// occurrence. Earlier PUBLIC levels/baselines survive a later failure. All
+// reports are copied values: no continuation owner/source pointers escape.
+struct resident_merger_walk_checkpoints_report {
+  merger_stats before{}, status{};
+  uint64_t sample_seed{}, start{}, count{}, reserved_bytes{}, total_ns{};
+  uint64_t attempted_levels{}, completed_levels{}, baseline_added{}, checkpoint_eligible{}, checkpoint_added{};
+  bool attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  radius_spr_walk_options operation{};
+  resident_feedback_snapshot initial{};
+  // Shared preparation/views; search/publication and each row's native report
+  // are LAST executed observations, not trajectory-wide summed work.
+  resident_walk_phase_report phase{};
+  sampling_spr_batch_metrics baseline_batch{};
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  resident_feedback_assignment baseline[4]{};
+  resident_walk_checkpoint_level_report level[4]{};
+  resident_walk_checkpoint_outcome final[4]{};
+  // Physical caller-owned fixed level array, NOT controller charge or RSS.
+  uint64_t copied_report_bytes{};
+  merge_metrics merge{}; // CUMULATIVE public owner, never a per-level delta.
+  resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -817,11 +868,13 @@ class workspace {
   bool produce_merger_impl(merger_handle, uint64_t sample_seed, uint64_t move_seed,
                             uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                             uint64_t bound, radius_spr_collect_acceptance,
-                            resident_merger_collect_report*, resident_merger_walk_report*, error&) noexcept;
+                            resident_merger_collect_report*, resident_merger_walk_report*, error&,
+                            resident_merger_walk_checkpoints_report* = nullptr) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
-                                  resident_merger_collect_report*, resident_merger_walk_report*, error&) noexcept;
+                                  resident_merger_collect_report*, resident_merger_walk_report*, error&,
+                                  resident_merger_walk_checkpoints_report* = nullptr) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -1204,6 +1257,12 @@ class workspace {
   bool walk_merger(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
                     const radius_spr_walk_options&, resident_merger_walk_report&,
                     error&) noexcept;
+  // Same frozen source/working trajectories and per-trajectory RNG/budget,
+  // with fresh verified assignment and ordered PUBLIC ingestion after EVERY
+  // all-successful accepted level. Count/steps stay1..4; no graph slot is used.
+  bool walk_merger_checkpoints(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    resident_merger_walk_checkpoints_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
   // publication owns an independent graph; the private merger remains alive.

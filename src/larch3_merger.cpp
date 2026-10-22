@@ -436,12 +436,23 @@ bool workspace::walk_merger(merger_handle handle, uint64_t sample_seed, uint64_t
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
     copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &report, err);
 }
+bool workspace::walk_merger_checkpoints(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            resident_merger_walk_checkpoints_report& report, error& err) noexcept {
+  const auto copied = operation;
+  report = {}; report.operation = copied;
+  report.sample_seed = sample_seed; report.start = start; report.count = count;
+  return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
+    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, nullptr, err, &report);
+}
 bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                                      uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                      uint64_t bound, radius_spr_collect_acceptance acceptance,
                                      resident_merger_collect_report* collect,
-                                     resident_merger_walk_report* walk, error& err) noexcept {
-  auto report = walk ? producer_observation{*walk} : producer_observation{*collect};
+                                     resident_merger_walk_report* walk, error& err,
+                                     resident_merger_walk_checkpoints_report* checkpoints) noexcept {
+  auto report = checkpoints ? producer_observation{*checkpoints}
+              : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
   if (acceptance != radius_spr_collect_acceptance::strict_profitable &&
       acceptance != radius_spr_collect_acceptance::nonworsening) {
@@ -467,7 +478,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
-      radius, pair_cap, bound, acceptance, collect, walk, err);
+      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints);
   }();
   if (!owner.native.usable()) {
     owner.phase = merger_phase::failed;

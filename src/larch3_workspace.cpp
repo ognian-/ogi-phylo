@@ -218,21 +218,32 @@ struct workspace::feedback_step {
   size_t rank{};
   radius_spr_collect_acceptance acceptance{radius_spr_collect_acceptance::strict_profitable};
   buffer<radius_spr_walk_step>* walk_steps{};
+  resident_merger_walk_checkpoints_report* checkpoints{};
   resident_feedback_assignment& assignment(bool baseline, size_t i) noexcept {
+    if (checkpoints) return baseline ? checkpoints->baseline[i] : checkpoints->level[rank].jobs[i].checkpoint;
     if (collect) return baseline ? collect->baseline[i] : collect->rank[rank].jobs[i].assignment;
     return baseline ? descent->baseline[i] : descent->endpoint[i];
   }
   sampling_spr_batch_metrics& baseline_batch() noexcept {
+    if (checkpoints) return checkpoints->baseline_batch;
     return collect ? collect->baseline_batch : descent->baseline_batch;
   }
   uint64_t& baseline_source_current() noexcept {
+    if (checkpoints) return checkpoints->baseline_source_current_bytes;
     return collect ? collect->baseline_source_current_bytes : descent->baseline_source_current_bytes;
   }
   uint64_t& baseline_controller_current() noexcept {
+    if (checkpoints) return checkpoints->baseline_controller_current_bytes;
     return collect ? collect->baseline_controller_current_bytes : descent->baseline_controller_current_bytes;
   }
-  void added(bool baseline) noexcept {
-    if (collect) {
+  void added(bool baseline, size_t i) noexcept {
+    if (checkpoints) {
+      if (baseline) ++checkpoints->baseline_added;
+      else {
+        ++checkpoints->level[rank].added; ++checkpoints->checkpoint_added;
+        ++checkpoints->final[i].checkpoint_added;
+      }
+    } else if (collect) {
       if (baseline) ++collect->baseline_added;
       else { ++collect->rank[rank].added; ++collect->alternatives_added; }
     } else if (baseline) ++descent->baseline_added;
@@ -934,18 +945,21 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
                                           uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                           uint64_t bound, radius_spr_collect_acceptance acceptance,
                                           resident_merger_collect_report* collect,
-                                          resident_merger_walk_report* walk, error& err) noexcept {
-  auto report = walk ? retained_work_observation{*walk} : retained_work_observation{*collect};
+                                          resident_merger_walk_report* walk, error& err,
+                                          resident_merger_walk_checkpoints_report* checkpoints) noexcept {
+  const bool walking = walk || checkpoints;
+  auto report = checkpoints ? retained_work_observation{*checkpoints}
+              : walk ? retained_work_observation{*walk} : retained_work_observation{*collect};
   // The owner TU already established usable READY state. Do every scalar,
   // history/journal and held-LIMIT check before the first native snapshot.
   if (!count || count > 4 || !radius || !pair_cap || !bound || bound > 4)
-    return fail(err, errc::resource_limit, 0, walk
+    return fail(err, errc::resource_limit, 0, walking
       ? "retained walk needs count1..4, max steps1..4 and positive radius/pair cap"
       : "retained collection needs count1..4, max moves1..4 and positive radius/pair cap");
   uint64_t last_id{}, slots{}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
-  const uint64_t result_size = walk ? sizeof(radius_spr_walk_step) : sizeof(radius_spr_rank);
-  if (!checked_add(start, count - 1, last_id) || !checked_add(pair_cap, walk ? 1 : bound, slots) ||
-      (walk && !checked_mul(slots, bound, slots)) ||
+  const uint64_t result_size = walking ? sizeof(radius_spr_walk_step) : sizeof(radius_spr_rank);
+  if (!checked_add(start, count - 1, last_id) || !checked_add(pair_cap, walking ? 1 : bound, slots) ||
+      (walking && !checked_mul(slots, bound, slots)) ||
       !checked_mul(slots, 4, edges) || slots > uint64_t(__INT64_MAX__) || edges > uint64_t(__INT64_MAX__) ||
       slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)) ||
       !checked_mul(count, pair_cap, candidates_count) || candidates_count > __SIZE_MAX__ / sizeof(radius_spr_candidate) ||
@@ -954,6 +968,11 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       !checked_mul(ranks_count, result_size, rank_bytes) ||
       !checked_add(candidate_bytes, rank_bytes, bytes) || bytes > __SIZE_MAX__)
     return fail(err, errc::overflow, 0, "retained collection logical ID/history/journal plan overflows");
+  if (checkpoints) {
+    checkpoints->copied_report_bytes = sizeof(checkpoints->level);
+    if (!checked_add(bytes, checkpoints->copied_report_bytes, bytes) || bytes > __SIZE_MAX__)
+      return fail(err, errc::overflow, 0, "checkpoint journal/copied-report plan overflows");
+  }
   if (!valid_genome_access(options_.genome_access) || !valid_emission(options_.emission))
     return fail(err, errc::invalid_graph, 0, "invalid retained collection Fitch policy");
   if (!options_.workers || options_.workers > 64 || !options_.controller_bytes ||
@@ -1011,22 +1030,29 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       const sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
         .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
       const bool ready = executor.initialize(count, batch_options, err);
-      if (walk) walk->phase.runtime = executor.metrics();
+      if (checkpoints) checkpoints->phase.runtime = executor.metrics();
+      else if (walk) walk->phase.runtime = executor.metrics();
       else collect->phase.runtime = executor.metrics();
       if (!ready || cancelled()) return false;
       object_handle unused[4]{};
       bool produced{};
-      if (walk) {
-        auto& phase = walk->phase;
+      if (walking) {
+        auto& phase = checkpoints ? checkpoints->phase : walk->phase;
         phase.sample_seed = sample_seed; phase.move_seed = move_seed; phase.start = start; phase.count = count;
         phase.radius = radius; phase.pair_cap = pair_cap; phase.max_steps = bound;
-        phase.operation = walk->operation;
-        endpoint_step_observation endpoint{*walk};
+        phase.operation = checkpoints ? checkpoints->operation : walk->operation;
         feedback_step step{source, merger, controller, working_memory, assigned_memory,
-                           executor, candidates, unused_epochs, ranks, &endpoint, nullptr, reservation};
+                           executor, candidates, unused_epochs, ranks, nullptr, nullptr, reservation};
         step.walk_steps = &steps;
-        produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
-          nullptr, nullptr, nullptr, nullptr, err, &step, nullptr, &phase);
+        if (checkpoints) {
+          step.checkpoints = checkpoints;
+          produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
+            nullptr, nullptr, nullptr, nullptr, err, &step, nullptr, &phase);
+        } else {
+          endpoint_step_observation endpoint{*walk}; step.descent = &endpoint;
+          produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
+            nullptr, nullptr, nullptr, nullptr, err, &step, nullptr, &phase);
+        }
         report.cancelled = report.cancelled || phase.cancelled;
       } else {
         auto& phase = collect->phase;
@@ -1061,6 +1087,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                               resident_minimum_descent_spr_report* descent, error& err,
                               feedback_step* feedback, resident_collect_phase_report* collect,
                               resident_walk_phase_report* walk) noexcept {
+  auto* checkpoints = feedback ? feedback->checkpoints : nullptr;
   auto report = walk ? spr_flow_observation{*walk} : collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
   const bool radius_mode = best || descent || collect || walk;
@@ -1133,6 +1160,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   object_kind output_kinds[4]{};
   for (size_t i = 0; i < count; ++i) {
     report.jobs[i].id = start + i;
+    if (checkpoints) checkpoints->final[i].id = start + i;
     if (!feedback) {
     memcpy(names[i], copied_prefix, prefix_size);
     names[i][prefix_size] = '_'; names[i][prefix_size + 1] = char('0' + i);
@@ -1259,6 +1287,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
               job.options = options; job.algorithm = algorithm;
               job.operation = walk->operation;
+              if (checkpoints) { job.operation.max_steps = 1; job.continuation.enabled = true; }
               job.leaf_access = working_fitch_leaf_access::stream;
               job.candidates = candidates.data() + i * size_t(pair_cap);
               job.candidate_capacity = size_t(pair_cap);
@@ -1400,7 +1429,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       const auto assign = [&](bool baseline) noexcept {
         size_t rows[4]{}, assigned_count{};
         for (size_t i = 0; i < count; ++i) {
-          if (feedback && !baseline && (collect
+          if (feedback && !baseline && (checkpoints
+              ? !checkpoints->level[feedback->rank].jobs[i].eligible : collect
               ? !feedback->collect->rank[feedback->rank].jobs[i].eligible
               : walk ? !walk_jobs[i].report.accepted_steps
                      : !descent_jobs[i].report.committed_epochs)) continue;
@@ -1443,6 +1473,11 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           } else {
             observed_minimum.publication_source_current_bytes = sources[0]->memory->current();
             observed_minimum.publication_controller_current_bytes = controller.current();
+            if (checkpoints) {
+              auto& level = checkpoints->level[feedback->rank];
+              level.assignment_source_current_bytes = observed_minimum.publication_source_current_bytes;
+              level.assignment_controller_current_bytes = observed_minimum.publication_controller_current_bytes;
+            }
             if (collect) {
               auto& rank = feedback->collect->rank[feedback->rank];
               rank.source_current_bytes = observed_minimum.publication_source_current_bytes;
@@ -1455,9 +1490,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           record.attempted = true;
         }
         auto& batch = baseline ? feedback->baseline_batch()
+                    : checkpoints ? checkpoints->level[feedback->rank].assignment
                     : collect ? feedback->collect->rank[feedback->rank].batch : report.publication;
         const bool assigned = executor.run_working_fitch(publication_jobs, assigned_count, batch, err);
-        if (collect && !baseline) report.publication = batch;
+        if ((collect || checkpoints) && !baseline) report.publication = batch;
         for (size_t j = 0; j < assigned_count; ++j) {
           const auto i = rows[j]; const auto& job = publication_jobs[j];
           if (!baseline) {
@@ -1516,7 +1552,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           record.added = feedback->merger.add(*values[i], err);
           record.add_ns = clock_ns() - started;
           if (!record.added) { record.problem = err.code; record.problem_offset = err.offset; return false; }
-          feedback->added(baseline);
+          feedback->added(baseline, i);
           values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
           projections[i]->~graph(); memory_->deallocate(projections[i]); projections[i] = nullptr;
         }
@@ -1525,6 +1561,74 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         return !cancelled();
       };
       if (feedback && (!assign(true) || !ingest(true))) return false;
+      if (checkpoints) {
+        for (size_t k = 0; k < size_t(max_steps); ++k) {
+          size_t rows[4]{}, active_count{};
+          radius_spr_walk_job packed[4]{};
+          auto& level = checkpoints->level[k]; level.index = k;
+          for (size_t i = 0; i < count; ++i) {
+            level.jobs[i].id = start + i;
+            if (checkpoints->final[i].stopped) continue;
+            rows[active_count] = i; packed[active_count] = walk_jobs[i];
+            packed[active_count].report = {}; packed[active_count].problem = {};
+            packed[active_count++].status = sampling_job_status::pending;
+            level.jobs[i].active = true;
+          }
+          if (!active_count) break; // No invented count0 execution/level.
+          resident_sample_timer level_elapsed{level.total_ns};
+          feedback->rank = k;
+          level.attempted = true; level.active_rows = active_count;
+          ++checkpoints->attempted_levels;
+          level.search_source_current_bytes = sources[0]->memory->current();
+          level.search_controller_current_bytes = controller.current();
+          walk->search_source_current_bytes = level.search_source_current_bytes;
+          walk->search_controller_current_bytes = level.search_controller_current_bytes;
+          const bool searched = executor.run_radius_spr_walk(packed, active_count, level.search, err);
+          level.joined = level.search.started; level.successful = searched;
+          report.search = level.search; report.cancelled = level.search.cancelled != 0;
+          // The joined records hold no live coroutine/query frames. Copy all
+          // actual private prefixes BEFORE the all-row success/import barrier.
+          for (size_t j = 0; j < active_count; ++j) {
+            const auto i = rows[j]; walk_jobs[i] = packed[j];
+            const auto& job = walk_jobs[i]; auto& row = level.jobs[i];
+            row.segment = job.report; row.status = job.status;
+            row.problem = job.problem.code; row.problem_offset = job.problem.offset;
+            auto& observed = report.jobs[i];
+            observed.status = observed.search_status = job.status;
+            observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
+            walk->jobs[i].search = job.report; observed.search_ns = job.report.total_ns;
+            auto& final = checkpoints->final[i]; const auto& progress = job.continuation;
+            final.initialized = progress.initialized; final.score_known = progress.score_known;
+            final.search_status = job.status; final.problem = job.problem.code; final.problem_offset = job.problem.offset;
+            final.rng_state = progress.rng_state; final.worsening_spent = progress.worsening_spent;
+            final.score = progress.score; final.ua_score = progress.ua_score;
+            final.accepted_steps += job.report.accepted_steps;
+            row.ended = job.status == sampling_job_status::succeeded &&
+                        (job.report.no_eligible || job.report.worsening_budget_exhausted);
+            final.stopped = row.ended;
+          }
+          if (!searched || cancelled()) return false;
+          for (size_t j = 0; j < active_count; ++j) {
+            const auto i = rows[j]; const auto& native = walk_jobs[i].report;
+            if (!native.score_known)
+              return fail(err, errc::invalid_graph, i, "successful checkpoint segment has no scored endpoint");
+            if (!k && (feedback->assignment(true, i).score != native.initial_score ||
+                       feedback->assignment(true, i).ua_score != native.initial_ua_score))
+              return fail(err, errc::invalid_graph, i, "assigned checkpoint baseline disagrees with initial score");
+            if (native.accepted_steps) {
+              level.jobs[i].eligible = true; ++level.eligible;
+              ++checkpoints->checkpoint_eligible;
+            }
+          }
+          if (level.eligible) {
+            if (!assign(false)) return false;
+            level.verified = true;
+            if (cancelled() || !ingest(false)) return false;
+          }
+          level.completed = true; ++checkpoints->completed_levels;
+        }
+        return !cancelled();
+      }
       if (minimum_mode) {
         auto observed_minimum = minimum_observation();
         observed_minimum.search_source_current_bytes = sources[0]->memory->current();
