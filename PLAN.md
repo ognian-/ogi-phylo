@@ -1,8 +1,32 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — ten new coordinated campaigns
+## Current authorization — five new coordinated campaigns
 
-The latest user authorization starts larch63–72 / shared-C31–40 under ONE goal
+User authorization2026-10-22 starts exactly FIVE NEW campaigns, larch73–77 /
+shared-C41–45, after completed C40/larch72. Progress is **0/5** under ONE new
+goal; the [shared five-row ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4145--larch7377)
+owns counting. Clean starting commits: shared `ed4f1e3`, C `5bca6ea`, application
+`12cde75`, libogi `cd0b04f`. Preserve the preceding completed10/10 and all earlier
+histories; their no-eleventh/no-sixth boundaries apply to those completed goals.
+
+Campaign73 below SELECTS bounded private minimum-descent feedback with verified
+baseline-first merge-back. It is PLANNED, not implemented or counted. Its concrete
+resource/ownership/scientific contracts must be independently reviewed and ROOT
+committed BEFORE source/test work. The next four scopes follow actual findings,
+not a preselected feature list.
+
+Keep merging-first full non-ML parity/performance priorities below. Root alone
+admits native builds/tests and frozen acquisition, max4 GLOBAL compiler jobs,
+draining competing native jobs/writers before finite or high-memory runs. Keep
+first failures/raw artifacts externally; no compulsory20B, timing/biology win,
+novel algorithm or production gate. Count each ordinal ONCE after actual
+implementation/evaluation/independent reviews/living docs/scoped commits and
+clean-drained closure; proceed under the SAME goal until genuine5/5. Do not
+start a sixth or count planning as implementation.
+
+## Completed authorization — ten coordinated campaigns
+
+The preceding user authorization started larch63–72 / shared-C31–40 under ONE goal
 after completed C30/larch62. Progress is **10/10 complete**; the
 [shared ten-row ledger](../ckit/PLAN.md) owns counting. Earlier completed-run
 no-sixth boundaries below remain historical, not a stop on this authorization.
@@ -125,6 +149,163 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign73 — private baseline-first minimum-descent feedback
+
+PLANNED; ordinal1 remains UNCOUNTED at0/5 under the NEW C41–45/larch73–77 goal.
+Implement ONE synchronous private feedback transaction, not another spelling of
+the already scriptable `spr_min_descent_many` → `merger_add` → publication.
+Today `spr_trees_impl` publishes every assigned candidate into public graph slots;
+the retained public builder deliberately preserves accepted prefixes on failure.
+The new operation needs only ONE free destination slot, keeps all intermediate
+assigned trees/generations private, and publishes ONE final merged result or NONE.
+Existing public sources/builders/runs/outputs and old commands remain unchanged.
+
+Reference anchors are larch2 `spr_pipeline.hpp:66–114` and
+`random_optimize.hpp:65–86`: sample the current merged DAG by minimum stored
+mutation records, Fitch-assign the sampled baseline, produce alternatives, and
+merge both alternatives and baseline. This bounded producer deliberately uses
+BASELINE-FIRST per trajectory, unlike reference alternative-first chronology,
+so that baseline graphs retire before the SAME output/score budgets serve search.
+It is not bitwise/reference occurrence-order parity, all-move/top-K/novelty,
+subtree switching, patience/drift or a full optimizer. No ML/NN or new algorithm.
+
+- [ ] Add `workspace::spr_min_feedback(DEST,BASE,sample_seed,count,radius,
+      pair_cap,max_epochs,rounds,result,report,error)`, count1..4, rounds1..2,
+      positive radius/pair_cap/max_epochs. Derive checked logical IDs
+      `round*count+i`; there is NO START argument. BASE is an ordinary complete
+      finalized reference-UA graph, never an anchored fragment. Preserve ordinary
+      merge's mutation-projection/cache policy and fixed reference/taxon/genome
+      guards; this is not selected-fragment validation or public-builder WAITING.
+      Copy names/handles/options first; validate destination63-byte identifier,
+      namespace/generation/ONE free slot, all scalar/index/journal arithmetic,
+      global graph/search policies, held quotas and prestop BEFORE private work.
+- [ ] Seed ONE private `merge_dag` with BASE ONCE. Before round0, snapshot and
+      fully validate its canonical result into ONE reusable private generation
+      OUTPUT budget. Raw BASE is NOT an equivalent shortcut: no-op mutation
+      records and canonical duplicate alternatives can change minimum costs/ties.
+      Each subsequent round samples the ACTUAL full current canonical snapshot,
+      preserving alternatives/shared descendants, not a selected-tree projection.
+      Use the existing prepared snapshot path; report actual builds/hits/misses,
+      not a promised cache win. There are `rounds+1` snapshots/validations including
+      the initial canonical source and the final result. Never re-add snapshots
+      as whole inputs or import their already accumulated occurrence ancestry.
+- [ ] Refactor ONE existing minimum-view/working/fresh-assignment factory through
+      a concrete private assigned-graph/phase seam; do not duplicate its pipeline,
+      call public commands, add a generic sink/policy framework or change old
+      random/minimum/best/descent APIs/RNG/response keys. One controller/executor,
+      persistent per-row working/output budgets and reused candidate/epoch spans
+      suffice. Keep concrete factoring TU-private in the resident workspace;
+      native60 owns that header/workspace, shared28 consults/reviews native seams,
+      c28 the frontend, independent authors the tests/host, ROOT CMake/admission.
+      A separately owned compiled helper needs an explicit ROOT file assignment;
+      no native search/merge-kernel expansion is required by this scope.
+- [ ] For EACH frozen round generation prepare a FRESH minimum plan, joined
+      minimum source views and private working owners. Stored mutation-record
+      minimum includes UA records, not float weights or Fitch optimum. Keep the
+      same actual frozen UA, leaf genomes, local optimal-tie RNG and independent
+      replay. Source-global caps differ from selected-tree search caps. Copy
+      observations, then retire plan/views/temporary binding records after ALL
+      working initialization/joins; working borrows only the frozen generation.
+- [ ] FIRST compact/Fitch-assign and fully verify EVERY sampled baseline on the
+      still-unmodified working topologies. ALL baseline jobs must succeed before
+      ANY baseline ingestion. SERIAL native `add(graph)` in logical-row order,
+      once per trajectory even for identical samples. Retire baseline graphs and
+      compact projections BEFORE search, leaving working/source intact; the SAME
+      output budget now serves released direct-score scratch and later endpoint
+      assignment. Do not add raw working endpoints (compact5 can need assigned2),
+      move budgets, retain foreign genome handles or use a retired baseline as
+      working's source. Baseline assignment is a real separately reported phase.
+- [ ] Run the existing complete radius-best descent on each initialized working
+      owner. Hint `max_epochs*(pair_cap+1)` extra stable node slots and four times
+      that edge history PER ROUND, checked against actual initial slot counts;
+      do NOT multiply by rounds when working owners retire each round. Reuse ONE
+      count*pair_cap candidate span and count*max_epochs epoch span. Preserve all
+      complete/cap/stop/known-endpoint semantics, current-active-ID rebinding and
+      actual inactive history. Check baseline assigned score/UA against descent's
+      independently queried initial score/UA; neither equals stored-route minimum
+      in general. Per-job native reports retain real partial progress, not fake
+      random trials/RNG or a new full journal on the wire.
+- [ ] Only rows with `committed_epochs>0` receive a fresh endpoint compact/Fitch
+      assignment/full verification. ALL required endpoint jobs must pass before
+      SERIAL endpoint ingestion in logical-row order. Check assigned score/UA
+      against each known descent endpoint. Zero-commit rows already contributed
+      their baseline ONCE: no second assignment/ingestion disguised as an
+      alternative. Do not select a single global winner or require improvement.
+      Copy all observations; retire joined jobs, projections, working owners and
+      assigned outputs before replacing their borrowed generation. Then destroy
+      the old private generation graph, snapshot/validate the FULL accumulator
+      into its SAME live budget, and use that new generation for the next round.
+- [ ] Admission is checked arithmetic over ALL held workspace reservations plus
+      MERGE + generation OUTPUT + controller + count*(working+output) LIMITs.
+      This conservative bound covers baseline/search/endpoint overlap without
+      hidden extra baseline budgets, two generation payloads or uncounted private
+      owners. Kernel CURRENT-based admissions and phase source/controller CURRENT
+      are separate observations, not this workspace LIMIT bound; count shared
+      source/controller/private budgets once and report actual co-live ownership.
+      Candidate/epoch buffers remain controller-owned; build/scratch/current/peak
+      and allocator payload versus total charges stay distinct. Repeated budget
+      peaks/allocation/copy observations are cumulative ONCE, not summed per round.
+- [ ] ALL public effects commit only after all rounds, final full verification
+      and the final stop fence. Transfer the final graph/budget descriptors into
+      the ONE preflighted free slot without moving graph payload or resetting its
+      ABA generation. Caller result stays unchanged on ANY failure. Every source
+      remains frozen through its borrowers; returned output survives BASE drop.
+      Any accepted add failure may poison/partially mutate the PRIVATE accumulator;
+      expose that prefix honestly and destroy it, not claim canonical rollback.
+      Cap/cancel/scoring/assignment/snapshot/output failures also publish NONE,
+      including after an earlier successful round. No public builder is touched.
+      Destroy borrowers/graphs/native merger before their budgets, then observe
+      released current0. Admitted MAIN descriptor-allocation/peak history can rise;
+      scientific owner state/handles stay unchanged, not those historical counters.
+      Stop checks use existing synchronous/joined boundaries,
+      not a forced mid-kernel hook or background execution promise.
+- [ ] Freeze small copied report/actual wire schemas before checker acquisition:
+      BASE seed attempt/success, initial canonical snapshot, attempted/completed
+      rounds, each round's generation/minimum, baseline assignment/add counts,
+      per-row descent aggregates/last and endpoint eligibility/assignment/add,
+      generation snapshot/validation and actual error/timer/budget prefixes.
+      Reuse one live phase report where possible; do not embed giant duplicate
+      merge reports, borrowed graph/journal pointers or numbered public outputs.
+      Main phases disjoint; nested native phase views are not summed again.
+- [ ] Add actual `spr_min_feedback(DEST,BASE,SEED,COUNT,RADIUS,PAIR_CAP,
+      MAX_EPOCHS,ROUNDS)` grammar: kind42/bit41/action16/bindings17, ONE18-atom
+      whole production/8 captures, existing two-name/six-number fact layout.
+      DEST is unsuffixed63-byte name, not numbered-prefix61. Split the full private
+      keyword-prefix data into immutable groups12+5, looping existing match and
+      advancing ONLY on no_match; selected whole production and separate semantic
+      kind/count clause own acceptance. No shared caps/API or handwritten signature
+      fallback. Preserve actual predecessor/read/version/pending/check-only/replay/
+      once/sticky/output-failure behavior. Narrowly port REAL semantic fixture
+      bindings16→17/leaf bound17, add42/count2/action16 dependency/P1P4/blocked/error
+      and short16 negatives; preserve old short10..15/read24/region-slot16 controls.
+- [ ] Independent literal tests own source11N12E11M (two worlds5/8), baseline
+      Fitch4/UA0, descent4→3→2/terminal and compact5→assigned2. For k trajectories,
+      round1 baseline+strict endpoint gives17N26E17M/worlds{2,4,5,8}; round2 uses
+      unique stored minimum2, baselineFitch2, one complete no-improvement epoch,
+      no endpoint add. Final actual ingestions=3k plus BASE1, sourceN=11+30k,
+      sourceE=12+27k, duplicate non-UA nodes=27k−6/edges=27k−14. Pin exact local
+      histories/weights/±0/ingestion order, no-op-record canonical round0, source
+      freeze/source-free result, one-free-slot success, P1/P4, real late merge
+      node/edge/byte failure:13N/18E can fail first baseline ingestion;16N/25E
+      permits baselines but fails first endpoint ingestion. Incomplete cap19
+      fails search AFTER verified baseline ingestion. Pin actual failure phases,
+      output/global/held quotas, cancellation boundaries, old outputs/ABA and old
+      APIs. No manufactured overflow/failure
+      hooks or move-hunt acceptance gate; actual CLI tests use described syntax.
+- [ ] ROOT freezes proportional affected Release and focused Debug/ASan/UBSan/
+      TSan scopes/configurations BEFORE builds, max4 GLOBAL jobs. Preserve all
+      first failures; record incremental compiler time/max-child RSS/fanout, not
+      cold/aggregate claims. After drain, freeze exact tiny two-child chainP1/P4
+      functional recipe on the independent11/12/11 DAG: seed1979,count3,R2,cap20,
+      max_epochs3,rounds2/IDs0..2 then3..5. Validate source-free final result and
+      minimum-owned survivors, exact private phase work/once-history/limits and
+      cleanup. Freeze actual response schemas/resource equations before FIRST
+      acquisition; original raw/exclusive artifacts/hash identities/independent
+      audit precede summaries. No20B, timing/biology/allocator/scaling win gate.
+- [ ] Close only after implementation, actual checks/evidence, independent source/
+      technical/packet/docs reviews and scoped clean/drained commits. Count ordinal1
+      ONCE at1/5 under the SAME new goal. Later four scopes remain UNSELECTED.
 
 ## Campaign72 — bounded repeated complete radius-best descent
 
