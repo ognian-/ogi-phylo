@@ -61,6 +61,20 @@ Author/nonauthor packet audits, final documentation review and scoped clean/drai
 closure PASS at1/5; the SAME goal stays ACTIVE for four further campaigns.
 See [current evidence](RESULTS.md#seventy-third-campaign-private-baseline-first-minimum-descent-feedback).
 
+Campaign74 now adds `spr_min_collect(joined,source,1979,3,3,28,2,1);`:
+complete fixed-baseline profitable-move ranking and verified private merge-back.
+Every scan trial and ranked reconstruction rolls back; K counts move records,
+not unique topologies or committed descent epochs. The same baseline produces
+both score2 and score3 alternatives, yielding19N/31E/20M and represented costs
+2/3/4/5/8 on the independent fixture. One final DAG escapes, never private
+intermediate prefixes. All five affected24-test profiles, root host8/8,
+corrected actual CLI five methods/30 children and FIRST finite pair PASS;
+earlier test-only duplicate-count/path errors remain retained. The tiny
+functional P1/P4 observation is not a scaling/allocator/timing win or full
+optimizer parity. Ordinal2 remains UNCOUNTED pending final review/closure,
+so current progress stays1/5; no next scope is selected.
+See [Campaign74 evidence](RESULTS.md#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back).
+
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
 and [checksum index](results/ARCHIVE.tsv); small summaries/test logs remain tracked.

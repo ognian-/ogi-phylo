@@ -13,9 +13,10 @@ Campaign73 below implements bounded private minimum-descent feedback with verifi
 baseline-first merge-back. It is COMPLETE and counted ONCE:1/5.
 Reviewed concrete plan `7ebd270` preceded source/tests. Runtime, technical, host
 and the FIRST COMPLETE finite pair, author/nonauthor packet audits, final-document
-review and scoped clean/drained closure PASS. Campaign74 below SELECTS bounded
-complete profitable-move collection/private merge-back; it is PLANNED and not
-counted. The remaining scopes follow actual findings, not a preselected list.
+review and scoped clean/drained closure PASS. Campaign74 below implements/evaluates
+bounded complete profitable-move collection/private merge-back; final independent
+documentation review and scoped closure are pending, so ordinal2 is not counted.
+The remaining scopes follow actual findings, not a preselected list.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
 admits native builds/tests and frozen acquisition, max4 GLOBAL compiler jobs,
@@ -154,7 +155,17 @@ replay is implied by the new authorization.
 
 ## Campaign74 — complete ranked profitable-move merge-back
 
-PLANNED; ordinal2 UNCOUNTED, progress remains1/5 under the SAME ACTIVE goal.
+IMPLEMENTED/evaluated; ordinal2 UNCOUNTED pending final independent documentation
+review and scoped clean/drained closure. Progress remains1/5 under the SAME ACTIVE goal.
+Reviewed plan `b43c4f8` preceded all source/tests. FIRST frozen pair PASS32 commands/
+100 responses/eight validators/50 TSV cells; author audit PASS837 source identities.
+All five qualifying24/24 profiles, first host8/8 and corrected actual CLI5methods/
+30children PASS. Earlier TEST-only UA duplicate-count and exclusive-save path
+failures, wrong-directory zero-test invocation and pre-build flag-checker mistake
+remain retained. No production/recipe/binary repair or finite retry occurred.
+Detailed actual costs, source epochs, scope limits and original hashes are in
+[Campaign74 results](RESULTS.md#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back).
+No next campaign is selected here.
 Campaign73 supplies private canonical generations/baseline-first ingestion and
 final-only publication, but its descent feeds back only ONE endpoint per row.
 Reference larch2 `native_optimize.hpp:1904–1968` enumerates strict-profitable
@@ -165,7 +176,7 @@ Keep our explicit baseline-FIRST chronology, deterministic score/src/dst ties
 and uncondensed source identities: not exact reference ordering, novelty,
 neutral drift, source condensation, all-unbounded-moves or full optimizer parity.
 
-- [ ] Add compiled `radius_spr_collect_job`/options/report and
+- [x] Add compiled `radius_spr_collect_job`/options/report and
       `run_radius_spr_collect`, plus ONE typed prepared-executor dispatch.
       Options radius/pair_cap positive and max_moves1..4. Caller owns candidate
       span pair_cap and bounded ranked-move span max_moves, with explicit rank
@@ -173,7 +184,7 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       alignment/address spans, combined bytes and cross-job/owner/candidate/rank
       aliases BEFORE record resets or interpreting suspect pointers. Private
       working/frozen source/distinct score budget survive the complete join.
-- [ ] Factor ONE concrete scan body from existing radius-best: same original
+- [x] Factor ONE concrete scan body from existing radius-best: same original
       active-ID cursor, lateral order, exact fixed-UA Fitch query and rollback
       EVERY valid trial before cursor advance. Preserve old best/descent behavior,
       reports/RNG and response schemas. Collect never commits a winner. Complete
@@ -181,14 +192,14 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       final end-probe can succeed at the cap. Incomplete/cancel/error leaves active
       baseline unchanged with truthful charged tombstones, and no consumable rank
       prefix even if an improving candidate was already scored or K was filled.
-- [ ] ONLY after completeness rank strictly lower total scores than the ONE
+- [x] ONLY after completeness rank strictly lower total scores than the ONE
       baseline by `(score,src,dst)`, choose min(K,profitable_pairs), and report
       baseline/UA/complete-prefix/scored/profitable/ranked counts and geometry.
       UA is a separately checked component, not a second ranking objective.
       K counts move RECORDS, not unique topologies: symmetric/duplicate outputs
       intentionally contribute separate occurrences. Concrete bounded insertion
       selection suffices; no generic sort/policy layer, novelty or topology dedup.
-- [ ] Add `workspace::spr_min_collect(DEST,BASE,seed,count,radius,pair_cap,
+- [x] Add `workspace::spr_min_collect(DEST,BASE,seed,count,radius,pair_cap,
       max_moves,rounds,result,report,error)`; count1..4, rounds1..2 and derived
       checked IDs round*count+i. Reuse ONE App73 private outer transaction and
       minimum-view/working/baseline-assignment resource seam, not a second
@@ -197,7 +208,7 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       fresh plan/views per frozen full generation, ALL baselines verified before
       logical-order baseline ingestion and retirement. SAME assigned/score
       budget per row is reused, never K independently held candidate graphs.
-- [ ] After baseline-FIRST ingestion, join COMPLETE collect scans for ALL rows
+- [x] After baseline-FIRST ingestion, join COMPLETE collect scans for ALL rows
       BEFORE consuming ANY rank. For each rank index, pack only eligible rows
       preserving logical IDs; begin one stored pair trial per row on its SAME
       restored baseline, then joined compact/Fitch/full verification for ALL
@@ -209,14 +220,14 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       graphs in logical-row order and retire projections/outputs before reuse.
       No rank's active graft becomes the next rank's baseline. A zero-eligible
       rank is genuinely skipped; no fake dispatch/success/convergence facts.
-- [ ] Check per-round stable hint pair_cap+max_moves nodes and four times that
+- [x] Check per-round stable hint pair_cap+max_moves nodes and four times that
       edge history against actual initial slots, not pair_cap+1/accepted count;
       do NOT multiply by rounds when working owners retire each round. Charge
       count*pair_cap candidate and count*max_moves rank storage to controller;
       checked combined bytes must fit SIZE_MAX before private work. No epoch
       journal is required. Reuse one executor/controller/journals and per-row
       working/assigned budgets; copied runtime prepare is ONCE, not round work.
-- [ ] Preserve App73 admission: ALL held workspace LIMITs +MERGE +ONE generation
+- [x] Preserve App73 admission: ALL held workspace LIMITs +MERGE +ONE generation
       OUTPUT +controller +count*(working+assigned OUTPUT). Native phase CURRENT
       is a separate scope; shared source/controller and lifetime allocation/copy
       histories count ONCE. Fully retire all source-borrowing jobs/working/views
@@ -226,7 +237,7 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       allocation/stop failure destroys all PRIVATE prefixes/poison, preserving
       public science/result/ABA, not claiming canonical rollback. MAIN historical
       allocation/peak can rise; actual cleanup current0 is observed after owners.
-- [ ] Freeze concise copied collect/round/rank reports before consumer tests and
+- [x] Freeze concise copied collect/round/rank reports before consumer tests and
       finite checker: true scan/selection facts, per-rank begin/assignment/rollback/
       add prefix, stored versus assigned scores/UA, phase CURRENT/times and
       generation snapshots. Resident/wire bound ranks at4 per row, native full
@@ -235,7 +246,7 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       or giant copied driver. shared28 owns native scan factoring/new TU and
       typed dispatch; native60 resident two files; c28 frontend; independently
       assigned tests/host; ROOT CMake/builds, disjoint files confirmed at source gate.
-- [ ] Actual `spr_min_collect(DEST,BASE,SEED,COUNT,RADIUS,PAIR_CAP,MAX_MOVES,ROUNDS)`
+- [x] Actual `spr_min_collect(DEST,BASE,SEED,COUNT,RADIUS,PAIR_CAP,MAX_MOVES,ROUNDS)`
       is18 atoms/eight captures, kind43/bit42/action17/bindings18 from FIRST patch.
       Existing six-value fact layout/ranges fit; max_moves replaces epochs, not
       a hidden mode or default. Immutable prefix groups13+5 retain no_match-only
@@ -243,7 +254,7 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       Narrowly port REAL helper fixture full bindings17→18/leaf bound18, add
       43/count2/action17 dependencies/P1P4/blocked/error and short17 negative,
       preserving old short10..16/read24/region-slot16 controls and old wire bytes.
-- [ ] Independent canonical73 fixture at R3 has28 pairs/20 valid/8 invalid,
+- [x] Independent canonical73 fixture at R3 has28 pairs/20 valid/8 invalid,
       six profitable move records/five different topologies. Sorted first four
       `(score,src,dst,index,lca)` are(2,4,9,10,3),(3,4,7,8,3),(3,4,8,9,3),
       (3,6,2,18,1), all genuinely different; scan has21 queries/6 improving/
@@ -260,7 +271,7 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       canonical normalization, source-free results/old outputs, real rank/late-add/
       byte/held/global failures and cancellation boundaries, without injected
       hooks, overflow fixtures with invalid graph counts or an acceptance hunt.
-- [ ] ROOT freezes proportional affected old/new collect/best/descent/feedback/
+- [x] ROOT freezes proportional affected old/new collect/best/descent/feedback/
       minimum/working/executor/actual-command checks in Release and focused
       D/A/U/T configurations; no automatic full unchanged55-scope replay.
       Track incremental compiler time/max-child RSS/fanout, max4 GLOBAL jobs.
@@ -270,7 +281,8 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       exact schema/argv/budgets freeze BEFORE acquisition; unit/CLI own K4/round2.
       Preserve raw/first failures externally and independently audit original
       packet. No20B, timing/biology/allocator/scaling win or full telemetry gate.
-- [ ] Independently review and ROOT commit THIS plan before source/tests. Close
+- [ ] Independently review and ROOT commit THIS plan before source/tests (PASS).
+      Final documentation review/clean-drained closure is still pending. Close
       only after actual implementation/checks/evaluation/reviews/living docs and
       scoped clean/drained commits, count ordinal2 ONCE at2/5. No later scope is
       selected by this plan; SAME five-campaign goal remains ACTIVE.

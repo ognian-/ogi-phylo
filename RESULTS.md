@@ -5,7 +5,130 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [private baseline-first minimum-descent feedback](#seventy-third-campaign-private-baseline-first-minimum-descent-feedback), COMPLETE and counted ONCE at1/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+Current implementation: [complete ranked profitable-move merge-back](#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back), implemented/evaluated and UNCOUNTED pending final review/closure; progress remains1/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+
+## Seventy-fourth campaign: complete ranked profitable-move merge-back
+
+IMPLEMENTED and evaluated; ordinal2 remains UNCOUNTED at1/5 pending final
+independent documentation review and scoped clean/drained closure. Reviewed plan
+`b43c4f8` preceded native scan `23963a3`, typed frontend `d9fc146`,
+registration `5f86df3`, independent native/resident/helper tests `9a3050f`,
+resident transaction `cf2af3e` and CLI/finite controls `663c096`.
+Independent source reviews PASS. No next campaign is selected here.
+
+`spr_min_collect(DEST,BASE,SEED,COUNT,RADIUS,PAIR_CAP,MAX_MOVES,ROUNDS)`
+adds bounded fixed-baseline collection, not another descent policy.
+COUNT1..4, MAX_MOVES1..4 and ROUNDS1..2 retain App73's one private merger,
+mandatory initial canonical snapshot, baseline-FIRST verified ingestion and
+final-only publication into ONE public slot. The existing radius scan body and
+prepared executor are reused. Every valid candidate trial rolls back before
+the next pair; an incomplete/cancelled/failed scan exposes no consumable ranked
+prefix. Only a COMPLETE scan ranks strictly profitable records by
+`(score,src,dst)`; UA is separately verified, not a ranking tie-break.
+
+Each rank reconstructs its stored pair on the SAME restored baseline. ALL
+eligible compact/Fitch/full verifications join and EVERY begun token rolls
+back before ordered private ingestion. No extra score-only replay query, winner
+commit, fake descent epoch or K simultaneous graph owners is introduced.
+K counts move RECORDS, not unique topologies: symmetric duplicate trees remain
+separate occurrences. Source generation, reusable executor/controller and
+per-row working/assigned owners have explicit lifetimes; only the final graph
+escapes, while any failed private prefix is destroyed.
+
+Independent native and separately encoded actual-CLI oracles establish complete
+R3/cap28 scans on the genuine11N/12E/11M two-site DAG. Each trajectory visits
+28 pairs:20 valid,8 invalid,6 profitable,14 ties,0 worse and21 queries.
+Rank0 is score2/src4/dst9/index10; rank1 score3/src4/dst7/index8.
+These are different topologies, both based on baseline Fitch4/UA0, not a
+4→2→3 descent. Both rank assignments retain compact5 then freshly assign2/3
+mutation records. Native journals own the complete candidate-order proof;
+finite wire has aggregate scan facts and copied ranks only.
+The independent nonuniform-weight oracle pins direct rank0's retained edge
+weight6, unlike App73's sequential-descent weight1.
+
+For COUNT3/K2/one round, BASE plus three baselines and six ranked alternatives
+gives10 inputs/source101N93E/duplicate73N62E. The final canonical union is
+19N/31E/20M with represented stored costs{2,3,4,5,8}. Primary first-incoming
+projection is91E/34 mutation records; BASE's alternative2E/4 records belong
+to a separate work bucket, not the rendered primary sum. Scan-end slots30N89E
+differ from cumulative working32N97E after two rank reconstructions;
+22 trials per trajectory all roll back, with ZERO working commits. K4,
+K greater than availability, symmetric no-dedup, no improvement, rounds2,
+exact cap/overflow/cancellation, one free slot and source-free outputs are tested.
+Distinct wire schemas are115/148/31/80/16/34/13 keys for
+summary/round/view/job/rank/move/owner; older command formats remain unchanged.
+
+The FIRST focused resident check retained a TEST-only duplicate-node formula
+failure: physical source counts include each UA, whereas seeded canonical UA
+roots never enter duplicate accounting. `88fb703` corrects only that expectation.
+FIRST actual CLI attempt retained29 children and two TEST-only exclusive-save
+path collisions across cases; `a304e3f` gives each case unique output paths.
+Corrected actual CLI attempt2 PASS five methods/30 children in0.290410402s.
+A pre-admission source review also repaired the EPIPE test's load handshake.
+No production behavior, scientific fixture or native algorithm changed.
+A root wrong-directory CTest invocation found ZERO tests and is explicitly
+NOT verification; a pre-build context checker initially expected the wrong
+UBSan flag spelling. Both original host mistakes and corrected receipts remain.
+FIRST author and root pure-host scopes both PASS8/8 (root0.795685425s).
+
+FIRST configured incremental j2 production build PASS39.688588966s,
+maximum-child RSS126864KiB: nonisolated, not cold/aggregate compiler memory.
+All five FIRST qualifying proportional runtime scopes PASS24/24 each:
+Release4.534286864s, Debug9.882125182s, ASan20.442814746s,
+fail-fast UBSan14.327470634s and TSan49.115613035s.
+These later qualifying passes do not erase the earlier focused/test failures.
+Independent actual-artifact qualification PASS325 objects,260 Debug/sanitizer
+DWARF records,230 matching members in20 archives and95 ELFs. Strict shipped
+Release/Debug dependencies are libc plus optional zlib only, with no hosted-C++
+imports; development sanitizer runtimes are explicitly excepted. These are
+affected-scope technical checks, not production qualification.
+
+The FIRST frozen finite pair PASS without acquisition repair/redraw/retry:
+`../ogi-phylo-results/campaign42-larch74-verification.EUhbSe/campaign74-spr-min-collect-attempt1.tsv`,
+with adjacent manifest/raw companions. It contains25 columns/50 cells,
+32 commands/100 responses/eight source-free validators and837 frozen source
+identities (411 application,10 ckit,416 libogi). After final DAG drop, three
+independent minimum survivors each contain10N/9E/2M; MAIN cleanup is192B.
+Sampling requests a P4 pool for three jobs; joined rank/scan/validation workers
+clamp to three, not evidence of four simultaneously active scientific jobs.
+
+| Tiny functional observation | chain/P1 | chain/P4 |
+|---|---:|---:|
+| Collection transaction, ms |6.236827|4.424096|
+| Complete scan batch, ms |2.651036|1.072762|
+| Both ranked assignment batches, ms |1.073531|0.793466|
+| Whole CLI, ms |11.552586|10.166377|
+| Peak RSS, KiB |9000|8672|
+| Controller peak, B |419077|1205509|
+| Whole reported private-owner allocations |1371|1371|
+| Whole reported tracked copies, B |18981|18981|
+
+MERGE peak354,131B and generation peak129,632B agree; working peak sum595,779B
+and assigned peak sum270,456B are independent owner-peak SUMS, not observed
+simultaneous process memory. Allocation/copy histories count controller/MERGE/
+generation and each working/assigned owner ONCE, excluding MAIN/process malloc.
+Full held-workspace admission is1,696MiB, not actual physical memory.
+Within the round, source CURRENT85,296B remains stable; selection controller
+CURRENT374,973/1,161,405B falls to374,869/1,161,301B after DP retirement.
+Native selection admissions403,113,453/403,899,885B and joined admissions
+805,766,533/806,552,965B are separate CURRENT-based scopes.
+Standalone validation retains the explicit128MiB scratch contract:
+800MiB for the DAG and1,312MiB for three survivors. Snapshot timer nesting is
+native≤plan≤wrapper (P1:211,759≤217,485≤225,587ns;
+P4:251,009≤256,806≤266,794ns), not inverted outer timing.
+
+This ONE tiny functional pair is NOT a scaling/allocator/timing/biological win,
+full optimizer parity, or20B qualification. Finite ranks/signatures do not
+independently export full graph/genome/nonuniform-weight bytes.
+Author original-packet audit PASS all50 cells/837 source identities;
+`author-packet-audit.json` SHA
+`6f06fac9f504874d93a6c0ca444f303631d57ba677c855a60695726c85a2432b`.
+Original TSV SHA `6f7485e7e510bc12c677356022fef83fc8b1a2e5adfe14656a01d83bf2b65313`;
+raw SHA `a91df68235612fe5af46b6a2bb8b3215d72bf041de19db85b18b4c7c6e2a05d5`.
+Frozen acquisition source epochs remain application`a304e3f`/ckit`7b61c9b`/
+libogi`cd0b04f`; later docs-only commits do not change those bindings.
+Final independent packet/documentation review and coordinated closure remain
+the counting boundary. No next scope is selected by these results.
 
 ## Seventy-third campaign: private baseline-first minimum-descent feedback
 
