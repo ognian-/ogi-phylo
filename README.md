@@ -28,8 +28,9 @@ separate meaning rules. Full checked expressions, constants, old actions/wires
 remain; SIX richer command families still use bootstrap fallback. Release43/43
 passes after two preserved TEST-only fixes; FIRST Debug/ASan/UBSan/TSan34/34
 each PASS and native jobs are drained. Native four-job functional checks agree
-across P1/P4, not a timing-win claim. Ordinal4 awaits final review/scoped closure
-at ACTIVE3/5. See [App81 results](RESULTS.md#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars).
+across P1/P4, not a timing-win claim. Independent final review/scoped clean-drained
+closure PASS; ordinal4 is COMPLETE and counted ONCE at ACTIVE4/5. App82 remains
+unselected. See [App81 results](RESULTS.md#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars).
 
 App80 implements opt-in `merger_add_prepared(M,INPUT0..3)` through the
 existing retained merger: prepare unique immutable handles, join the complete

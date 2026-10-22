@@ -5,7 +5,7 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [budgeted worsening and original-range command grammars](#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars), implemented/source-reviewed with Release43/43 retry and FIRST Debug/ASan/UBSan/TSan34/34 each PASS; native jobs are drained. Ordinal4 awaits final review/scoped closure under the SAME ACTIVE C46–50/larch78–82 goal,3/5. App78/79/80 are COMPLETE as ordinals1/2/3. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+Current implementation: [budgeted worsening and original-range command grammars](#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars), COMPLETE with Release43/43 retry and FIRST Debug/ASan/UBSan/TSan34/34 each PASS; independent final reviews/scoped clean-drained closure PASS. Ordinal4 counts ONCE under the SAME ACTIVE C46–50/larch78–82 goal,4/5. App78/79/80 remain COMPLETE as ordinals1/2/3; App82 is unselected. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
 
 ## Eighty-first campaign: budgeted worsening and original-range command grammars
 
@@ -66,9 +66,9 @@ The separate mixed P4/chain batch has354 queries/six commits,3204 allocations/
 0 copy bytes in the same job-delta scope, and retains honest partial failure.
 Full assignment/UA/source immutability and budget-stop behavior are verified by
 independent literal neighborhood/Fitch/RNG oracles, not a biological escape claim.
-Actual receipts are external in `campaign49-larch81.S7n2Se`. Ordinal4 remains
-uncounted at ACTIVE3/5 pending final profile-document review and scoped
-coordinated closure. App82 is unselected.
+Actual receipts are external in `campaign49-larch81.S7n2Se`. Independent final
+profile-document review and scoped clean/drained closure PASS. Ordinal4 is
+COMPLETE and counted ONCE at ACTIVE4/5; App82 is unselected.
 
 ## Eightieth campaign: retained prepared ingestion and control grammars
 

@@ -3,7 +3,7 @@
 ## Current authorization — C46–50 / larch78–82
 
 The latest user request authorizes exactly FIVE NEW consecutive campaigns after
-completed C45/larch77. Progress is **3/5; SAME goal ACTIVE**, counted only in the
+completed C45/larch77. Progress is **4/5; SAME goal ACTIVE**, counted only in the
 [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4650--larch7882).
 Start with real independent private merge preparation followed by deterministic
 canonical import, and migrate a coherent group of active handwritten resident
@@ -183,7 +183,7 @@ replay is implied by the new authorization.
 
 Selected AFTER genuine ordinal3 closure16:14:34UTC: shared `63380f3`,
 C `0dd19f2`, app `8fa7604`, libogi `cd0b04f`, all clean/drained. SAME goal
-ACTIVE3/5; ordinal4 is uncounted. Independently reviewed concrete plan
+ACTIVE4/5; ordinal4 is COMPLETE and counted ONCE. Independently reviewed concrete plan
 `76a85ed` preceded implementation. Native `05d5bc7` adds the API-first budgeted
 walk leaf; frontend `9f7104c` replaces four more bootstrap command families with
 real original-range composition/whole roles/separate meaning, leaving SIX.
@@ -193,8 +193,8 @@ compile/invocation-mode failures; production is unchanged. FIRST Debug/ASan/
 fail-fast UBSan/TSan34/34 each PASS in15.997/34.285/22.074/81.929s; all native
 qualification jobs are drained. Actual four-job P1/P4 native functional checks
 agree on359 queries/seven commits/two committed worsening units; these are NOT
-isolated timing/scaling observations. Final profile-document review/scoped
-coordinated closure remain pending; App82 remains unselected.
+isolated timing/scaling observations. Independent final profile-document review
+and scoped clean/drained closure PASS; App82 remains unselected.
 No new resident command/flag/shared capacity is introduced. See
 [current implementation and limits](RESULTS.md#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars).
 
