@@ -5,7 +5,61 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [scripting checkpoint-retaining fanout](#ninetieth-campaign-scripting-checkpoint-retaining-fanout), qualified as below; paired final review/scoped clean-drained closure PASS, counted ONCE at ACTIVE8/10. Preceding completed histories are not recounted.
+Current implementation: [opt-in cooled weighted SPR selection](#ninety-first-campaign-opt-in-cooled-weighted-spr-selection), qualified as below; paired final review/scoped clean-drained closure PASS, counted ONCE at ACTIVE9/10. Preceding completed histories are not recounted.
+
+## Ninety-first campaign: opt-in cooled weighted SPR selection
+
+Reviewed plan `4cd3409` and real-selection-leaf clarification `97b9022` precede
+production `2513664`, raw science `be902af`, guards `fe3ea2e` and retained tests
+`ba01c24`. Existing walk options append explicit random_uniform/random_weighted,
+initial temperature and cooling rate. Uniform remains the default independently
+of temperature, preserving old choices/RNG/scripts/key schemas; this is a typed
+non-ML policy addition, not a new kernel, owner or script command.
+
+Positive-T weights are exp(-max(score-baseline,0)/T), normalized by minimum
+eligible cost with uint64 subtraction BEFORE floating conversion. Improving and
+neutral records share weight1, not a best-score preference. Weighted T<1e-10
+instead chooses minimum SCORE/lex(src,dst) with zero draws. Singleton/sole
+positive support also uses zero draws; equal costs use the old unbiased integer
+chooser, otherwise one top53 half-open SplitMix draw follows original order.
+Underflow is zero support, not uniform fallback. No native exp bits, reference
+RNG, cross-libm ulp identity or biological advantage defines the oracle.
+
+Cooling advances ONLY on committed moves, including neutral/improving/worse;
+blocked choice, failed scan/replay, cancellation or segment boundary never cools.
+Continuation binds policy/T0/rate and carries effective T/index, known total+UA,
+RNG and global spending. Budget checks remain AFTER selection; improvements do
+not refund spending. Shared validation rejects invalid weighted options before
+retained snapshots/baseline imports. App-only PUBLIC C libm is permitted under
+the existing dependency-light link policy; no libogi/hosted-C++ dependency.
+
+Independent ordered-tree/Sankoff science uses broad rational CDF bounds at
+T=1/log2, away from bucket boundaries: id12 chooses neutral5→3, id4 paid8→2
+with UA2 (budget0 blocks AFTER its draw), id9 paid4→9 then greedy4→2 without
+refund. Real compiled postscan-leaf synthetic uint64 costs separately prove
+all-positive normalization, adjacent huge-cost differences, underflow/support,
+strict cutoff and integer-versus-floating draws; these are NOT graph evidence.
+Rate0/1 long3 versus three actual joined1-step segments agree on the same host;
+fresh owned Fitch outputs outlive source/working owners. Guards and retained
+P1/P4 routes cover aliases, known prefixes, binding/T/index, upfront resources,
+full slots/source-free outputs and old uniform controls. Physical sizeof-based
+admission/caller metrics may grow; no invented layout bytes or RSS equivalence.
+
+FIRST actual Release19/19 PASS3.243s; D/A/U/T11/11 PASS1.878/3.188/2.500/7.570s,
+all captured CTest0. Release's four unchanged command CLI suites complete121
+children; no new91 CLI. No runtime failure, repair or rerun occurred.
+Before runtime, genuine TEST compile failures30.834s (undeclared retained save
+API, corrected in `ba01c24`) and13.237s (raw budget-array explicit constructors,
+typed-prvalue-only `2808779`) are preserved. Production stays `2513664`.
+
+Final combined R-attempt3/D/A/U/T builds5.286/31.181/49.624/63.075/39.754s all
+captured0 (j2, configured incremental/nonisolated); no cold/isolated compiler,
+RSS or scaling/library speedup claim. Two enclosing tools separately returned1:
+production-only Release21.769s had captured build0, and the final pipeline had
+ALL captured build/test0. Both causes UNKNOWN, no rerun or known-fix claim;
+two wrapper JSONs/original logs remain external `campaign59-larch91.BewcLK`.
+All compiler/native jobs drained. Paired final review/scoped closure owns
+counting ordinal9 ONCE; the final tenth remains unselected, not full parity.
 
 ## Ninetieth campaign: scripting checkpoint-retaining fanout
 

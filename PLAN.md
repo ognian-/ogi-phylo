@@ -3,7 +3,7 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **8/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **9/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
@@ -200,7 +200,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign91 — opt-in cooled weighted retained SPR selection: planned
+## Campaign91 — opt-in cooled weighted retained SPR selection: complete,9/10
 
 Selected from genuine App90/C58 closure at8/10. Add an append-only explicit
 selection enum to existing radius_spr_walk_options, default RANDOM UNIFORM,
@@ -268,6 +268,19 @@ No invented failure phases, biology/speed win or full optimizer parity claim.
 Affected Release/focused D/A/U/T, max4 GLOBAL compiler jobs and external59/91
 originals. Count9 only after reviewed/scoped committed clean-drained closure;
 the final tenth scope stays unselected.
+
+Production `2513664`, raw science `be902af`/constructor-only `2808779`, guards
+`fe3ea2e`, retained tests `ba01c24` and non-author reviews PASS. FIRST actual
+Release19/19 and D/A/U/T11/11 pass with explicit captured CTest0;121 unchanged
+CLI children pass Release. Independent rational-CDF/ordered-tree/Fitch proof,
+extreme-cost SAME compiled leaf, long-versus-joined cooling and all four typed
+retained routes qualify without changing uniform defaults. Keep two genuine
+PRE-runtime TEST compile failures30.834/13.237s plus narrow save-API/explicit-
+constructor fixes. Preserve UNKNOWN enclosing-wrapper1 despite explicit native
+successful build/CTest statuses; no false diagnosed fix or hidden rerun.
+All jobs drained, originals59BewcLK; no speed/biology/full-parity claim. Final
+independent review/scoped clean-drained closure count ordinal9 ONCE at ACTIVE9/10.
+The final tenth scope stays unselected at this closure.
 
 ## Campaign90 — script access to checkpoint-retaining fanout: complete,8/10
 
