@@ -3,12 +3,13 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **2/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **3/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
 continuation; ordinal2 also counts ONCE after reviewed clean/drained closure.
-App85 selects every-accepted-checkpoint merge-back on those continued rows. Record the
+App85 implements every-accepted-checkpoint merge-back on those continued rows;
+final qualification/review/scoped clean closure PASS; ordinal3 counts ONCE at3/10. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
@@ -197,7 +198,15 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign85 — every accepted checkpoint merge-back: planned
+## Campaign85 — every accepted checkpoint merge-back: complete,3/10
+
+Reviewed plan `79bc041` preceded production `792ef64` (+198/-24) and independent
+science/guard tests `193ff67`/`193013c`. FIRST runtime Release18/18 and D/A/U/T10/10
+each PASS; native/compiler jobs are drained. Source review corrected local packed
+report/error staging BEFORE any runtime, after the first five profile builds
+drained; both original and corrected five-profile builds PASS. No executed
+compile/runtime failure occurred. Final review/scoped clean closure PASS;
+ordinal3 counts ONCE at ACTIVE3/10. See [current results](RESULTS.md#eighty-fifth-campaign-every-accepted-checkpoint-merge-back).
 
 Selected after verified App84. Add ONE resident `walk_merger_checkpoints` typed
 API and concrete copied report; no new script, native kernel or callback owner.
@@ -235,7 +244,9 @@ ended-row packing, same-owner/RNG equivalence, failed later-level public prefixe
 assignment/add poison, quotas/full slots and source-free explicit publish/retire.
 Run affected Release/focused D/A/U/T; preserve originals externally in
 `campaign53-larch85.FapYFA`. No performance/biology/full-parity claim; ordinal3
-remains uncounted until reviewed/committed clean/drained closure.
+counts ONCE after reviewed/committed clean/drained closure PASS.
+Exposing this typed API through the existing nested budget grammar is only an
+UNSELECTED next candidate; App85 adds no script command or flag.
 
 ## Campaign84 — joined native walk continuation: complete,2/10
 

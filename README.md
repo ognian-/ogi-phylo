@@ -15,12 +15,20 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
+App85 adds native-only `workspace::walk_merger_checkpoints`: sample/init once,
+verify/ingest baselines FIRST, then join one continued step per active row and
+freshly verify ALL eligible total+UA endpoints before ordered level ingestion.
+It retains every accepted checkpoint, reusing one assigned output per row;
+earlier PUBLIC levels survive later failures. Publish/retire explicitly.
+Scripts and final-only APIs remain unchanged. All five runtime scopes PASS;
+ordinal3 counts ONCE after final review/scoped clean closure PASS at3/10. See [App85 results](RESULTS.md#eighty-fifth-campaign-every-accepted-checkpoint-merge-back).
+
 App84 adds native-only `job.continuation.enabled=true`: after each joined segment,
 reset status to pending and reuse the SAME working/source/id/move seed/fixed budget.
 RNG, known endpoint and committed spend persist; work/counts remain segment-local.
 Keep source frozen and owners alive; reserve full advertised history. Continuation
 reset starts a new trajectory. Disabled is the old path, scripts are unchanged,
-and checkpoint merge-back is not implemented. All five runtime scopes PASS;
+and this primitive alone performs no checkpoint merge-back. All five runtime scopes PASS;
 independent final review/scoped clean closure PASS at2/10. See [App84 results](RESULTS.md#eighty-fourth-campaign-joined-native-walk-continuation).
 
 App83 exposes the existing typed walk through a concrete nested literal:

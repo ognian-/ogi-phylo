@@ -5,7 +5,48 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [joined native walk continuation](#eighty-fourth-campaign-joined-native-walk-continuation), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal2 counts ONCE at ACTIVE2/10. Preceding completed histories are not recounted.
+Current implementation: [every accepted checkpoint merge-back](#eighty-fifth-campaign-every-accepted-checkpoint-merge-back), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal3 counts ONCE at ACTIVE3/10. Preceding completed histories are not recounted.
+
+## Eighty-fifth campaign: every accepted checkpoint merge-back
+
+Reviewed plan `79bc041` preceded production `792ef64` (+198/-24) and independent
+science/guard tests `193ff67`/`193013c`. Native-only `walk_merger_checkpoints`
+reuses the retained factory: freeze/validate CURRENT source and minimum-sample/
+initialize working rows ONCE; verify ALL baselines before ordered PUBLIC adds.
+Continue joined one-step segments on those SAME owners/source/IDs/RNG/budgets,
+packing active rows without reseeding or resampling an enriched merger.
+No-eligible/budget-block ends a row; a segment step-limit is not convergence.
+
+At each all-successful level, ONLY committed rows receive fresh full compact/
+Fitch assignment and BOTH total+UA verification before ANY level import. Serial
+imports follow level/row order. A failed joined or assignment level imports
+NONE from that level; earlier public baselines/levels survive. Later native add
+may retain a partial prefix/poison, not rollback. Worker/query/projection borrows
+retire before output reuse; the original frozen source survives all joins.
+TOTAL S*(cap+1) node and4*S*(cap+1) edge history, plus bounded4x4 reports, are planned first.
+ONE assigned output per row is reused, not S outputs or new public graph slots.
+
+Per-level native segment work remains distinct from cumulative trajectory spend
+and PUBLIC merge history. Phase summaries are LAST attempted observations, not
+summed work; skipped/unstarted work is not invented. The two-row/three-level
+guard admits exactly272MiB and rejects272MiB-1 before snapshot, including held
+owners, source/controller and one reused assigned OUTPUT per row.
+Independent all-A checks retain all3 rooted topologies at10N/15E/0M versus final-
+only6N/5E; positive-UA yields10/15/3. Six-taxon COUNT4 levels yield19/32/9 →
+29/56/17 →38/78/24, with exact IDs, genotypes/RNG/spend, ended-row packing,
+failure-prefix barriers, quotas/full slots and source-free explicit publication.
+
+Source review caught stale previous-segment observations in newly packed rows;
+local report/problem reset was fixed AFTER the first five profile builds drained
+and BEFORE any runtime. Both original and corrected five-profile builds PASS;
+there was NO executed compile/runtime failure. Pre-execution test clarifications
+about empty-level verified flags and journal emission were not failed runs.
+FIRST runtime Release18/18 passes4.052s; FIRST D/A/U/T10/10 each pass2.172/3.945/
+2.757/8.356s. These are configured incremental/nonisolated wall observations,
+not cold/RSS, timing/scaling/biology or full-parity claims. All jobs are drained;
+originals remain in `campaign53-larch85.FapYFA`. Final review/scoped clean closure
+PASS; ordinal3 counts ONCE at ACTIVE3/10. Scripts/final-only defaults stay unchanged;
+exposure through the existing nested budget grammar is an UNSELECTED candidate.
 
 ## Eighty-fourth campaign: joined native walk continuation
 
