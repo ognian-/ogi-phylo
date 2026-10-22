@@ -355,14 +355,17 @@ void object_productions() noexcept {
     if (expected.path != language::object_path::none) CHECK(parsed.path.end == parsed.path.begin+1);
     CHECK(!graph.fact(owner, language::command_key).present && !state.native_calls[owner.slot]);
   }
-  const char* invalid[]{"load(a,17);","load(17,\"p\");","save(a,\"p\",b);",
-    "stats(a,b);","stats a;","drop();","validate(a,b,c,d,e);","validate(1);"};
-  for (auto source : invalid) {
+  struct malformed { const char* source; uint64_t begin{}, end{}; };
+  constexpr malformed invalid[]{ {"load(a,17);"},{"load(17,\"p\");"},{"save(a,\"p\",b);"},
+    {"stats(a,b);"},{"stats a;"},{"drop();"},{"validate(a,b,c,d,e);"},{"validate(1);"},
+    {"stats(a b);",6,9}, {"load(a+b,\"p\");",5,8}, {"load(a,\"p\" extra);",7,16} };
+  for (const auto& input : invalid) {
     fixture state{}; state.parse_objects = true; ckit::graph graph{options()};
-    const auto rule = install(graph, state, source); const auto owner = graph.region(0).handle;
+    const auto rule = install(graph, state, input.source); const auto owner = graph.region(0).handle;
     commit(graph, rule, owner);
     CHECK(state.outcomes[owner.slot] == grammar::status::native_error && state.parsed[owner.slot].kind);
     CHECK(!state.native_calls[owner.slot] && !graph.fact(owner, language::syntax_key).present);
+    if (input.end) CHECK(state.parsed[owner.slot].problem.begin == input.begin && state.parsed[owner.slot].problem.end == input.end);
   }
   fixture unrelated{}; unrelated.parse_objects = true; ckit::graph graph{options()};
   const auto rule = install(graph, unrelated, "merge(out,a,b);"); const auto owner = graph.region(0).handle;
