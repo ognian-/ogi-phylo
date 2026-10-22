@@ -240,7 +240,10 @@ void budget_science(storage_backend pool, genome_mode mode, uint64_t id, uint64_
     }
   }
   CHECK(output.finalized && output.mutations.size() == endpoint && validate_semantics(output, budget_options(scratch, pool, mode), err));
-  uint64_t actual_ua{}; for (const auto& e : output.edges) if (e.parent == output.root) actual_ua += e.mutation_count;
+  uint64_t actual_ua{};
+  for (uint64_t i = 0; i < output.edges.size(); ++i) {
+    const auto& e = output.edges[i]; if (e.parent == output.root) actual_ua += e.mutation_count;
+  }
   CHECK(actual_ua == ua);
 }
 void budget_failures() {
