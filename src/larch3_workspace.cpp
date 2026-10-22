@@ -226,8 +226,8 @@ struct workspace::feedback_step {
     return fanout && ranking ? fanout->rank[rank] : collect->rank[rank];
   }
   resident_feedback_assignment& assignment(bool baseline, size_t i) noexcept {
-    if (checkpoints) return baseline ? checkpoints->baseline[i] : checkpoints->level[rank].jobs[i].checkpoint;
     if (!baseline && fanout && ranking) return fanout->rank[rank].jobs[i].assignment;
+    if (checkpoints) return baseline ? checkpoints->baseline[i] : checkpoints->level[rank].jobs[i].checkpoint;
     if (collect) return baseline ? collect->baseline[i] : collect->rank[rank].jobs[i].assignment;
     return baseline ? descent->baseline[i] : descent->endpoint[i];
   }
@@ -1456,9 +1456,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         const bool rank_assignment = feedback && feedback->collecting();
         size_t rows[4]{}, assigned_count{};
         for (size_t i = 0; i < count; ++i) {
-          if (feedback && !baseline && (checkpoints
-              ? !checkpoints->level[feedback->rank].jobs[i].eligible : rank_assignment
-              ? !feedback->rank_report().jobs[i].eligible
+          if (feedback && !baseline && (rank_assignment
+              ? !feedback->rank_report().jobs[i].eligible : checkpoints
+              ? !checkpoints->level[feedback->rank].jobs[i].eligible
               : walk ? !walk_jobs[i].report.accepted_steps
                      : !descent_jobs[i].report.committed_epochs)) continue;
           rows[assigned_count] = i;
@@ -1505,7 +1505,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               observed_minimum.publication_source_current_bytes = source_current;
               observed_minimum.publication_controller_current_bytes = controller_current;
             }
-            if (checkpoints) {
+            if (checkpoints && !rank_assignment) {
               auto& level = checkpoints->level[feedback->rank];
               level.assignment_source_current_bytes = observed_minimum.publication_source_current_bytes;
               level.assignment_controller_current_bytes = observed_minimum.publication_controller_current_bytes;
@@ -1522,10 +1522,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           record.attempted = true;
         }
         auto& batch = baseline ? feedback->baseline_batch()
-                    : checkpoints ? checkpoints->level[feedback->rank].assignment
-                    : rank_assignment ? feedback->rank_report().batch : report.publication;
+                    : rank_assignment ? feedback->rank_report().batch
+                    : checkpoints ? checkpoints->level[feedback->rank].assignment : report.publication;
         const bool assigned = executor.run_working_fitch(publication_jobs, assigned_count, batch, err);
-        if ((collect || checkpoints) && !baseline) report.publication = batch;
+        if ((collect || checkpoints) && !baseline && !(fanout && rank_assignment)) report.publication = batch;
         for (size_t j = 0; j < assigned_count; ++j) {
           const auto i = rows[j]; const auto& job = publication_jobs[j];
           if (!baseline && !(fanout && rank_assignment)) {
@@ -1646,6 +1646,49 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         }
         return !cancelled();
       };
+      const auto run_fanout = [&]() noexcept {
+        // These are the walked owners, including normally stopped rows. A
+        // collector never resamples or changes their trajectory RNG/spending.
+        resident_sample_timer fanout_elapsed{fanout->total_ns};
+        fanout->attempted = true;
+        for (size_t i = 0; i < count; ++i) {
+          auto& job = collect_jobs[i]; const auto& previous = walk_jobs[i];
+          job = {}; job.id = previous.id; job.working = working[i]; job.memory = output_memory[i];
+          job.options = previous.options; job.algorithm = previous.algorithm;
+          job.operation = fanout->operation; job.leaf_access = previous.leaf_access;
+          job.candidates = candidates.data() + i * size_t(candidate_cap);
+          job.candidate_capacity = size_t(candidate_cap);
+          job.ranks = ranks.data() + i * size_t(max_moves); job.rank_capacity = size_t(max_moves);
+        }
+        fanout->source_current_bytes = sources[0]->memory->current();
+        fanout->controller_current_bytes = controller.current();
+        const bool scanned = executor.run_radius_spr_collect(collect_jobs, count, fanout->search, err);
+        for (size_t i = 0; i < count; ++i) {
+          const auto& job = collect_jobs[i]; auto& observed = fanout->jobs[i];
+          observed.id = job.id; observed.status = job.status;
+          observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
+          observed.search = job.report; fanout->ranked_moves += job.report.ranked_moves;
+        }
+        fanout->cancelled = fanout->search.cancelled != 0;
+        report.cancelled = report.cancelled || fanout->cancelled;
+        if (!scanned || cancelled()) {
+          fanout->cancelled = fanout->cancelled || report.cancelled;
+          return false;
+        }
+        for (size_t i = 0; i < count; ++i) {
+          const auto& last = walk_jobs[i].report;
+          const bool known = checkpoints ? checkpoints->final[i].score_known : last.score_known;
+          const auto score = checkpoints ? checkpoints->final[i].score : last.score;
+          const auto ua = checkpoints ? checkpoints->final[i].ua_score : last.ua_score;
+          if (!known || !collect_jobs[i].report.baseline_scored ||
+              collect_jobs[i].report.baseline_score != score || collect_jobs[i].report.baseline_ua_score != ua)
+            return fail(err, errc::invalid_graph, i, "fanout baseline disagrees with the walked endpoint");
+        }
+        feedback->ranking = true;
+        fanout->completed = replay_ranks();
+        fanout->cancelled = fanout->cancelled || report.cancelled;
+        return fanout->completed;
+      };
       if (feedback && (!assign(true) || !ingest(true))) return false;
       if (checkpoints) {
         for (size_t k = 0; k < size_t(max_steps); ++k) {
@@ -1713,7 +1756,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           }
           level.completed = true; ++checkpoints->completed_levels;
         }
-        return !cancelled();
+        if (cancelled()) return false;
+        // Every committed endpoint was already imported at its level. Do NOT
+        // assign/import a final endpoint again before the same-owner fanout.
+        return !fanout || run_fanout();
       }
       if (minimum_mode) {
         auto observed_minimum = minimum_observation();
@@ -1782,44 +1828,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       if (cancelled()) return false;
       if (feedback) {
         if (!ingest(false)) return false;
-        if (!fanout) return true;
-        // Preserve THESE walked working owners and IDs. No minimum sample,
-        // reinitialization or RNG mutation occurs during strict fanout.
-        resident_sample_timer fanout_elapsed{fanout->total_ns};
-        fanout->attempted = true;
-        for (size_t i = 0; i < count; ++i) {
-          auto& job = collect_jobs[i]; const auto& previous = walk_jobs[i];
-          job = {}; job.id = previous.id; job.working = working[i]; job.memory = output_memory[i];
-          job.options = previous.options; job.algorithm = previous.algorithm;
-          job.operation = fanout->operation; job.leaf_access = previous.leaf_access;
-          job.candidates = candidates.data() + i * size_t(candidate_cap);
-          job.candidate_capacity = size_t(candidate_cap);
-          job.ranks = ranks.data() + i * size_t(max_moves); job.rank_capacity = size_t(max_moves);
-        }
-        fanout->source_current_bytes = sources[0]->memory->current();
-        fanout->controller_current_bytes = controller.current();
-        const bool scanned = executor.run_radius_spr_collect(collect_jobs, count, fanout->search, err);
-        for (size_t i = 0; i < count; ++i) {
-          const auto& job = collect_jobs[i]; auto& observed = fanout->jobs[i];
-          observed.id = job.id; observed.status = job.status;
-          observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
-          observed.search = job.report; fanout->ranked_moves += job.report.ranked_moves;
-        }
-        fanout->cancelled = fanout->search.cancelled != 0;
-        report.cancelled = report.cancelled || fanout->cancelled;
-        if (!scanned || cancelled()) {
-          fanout->cancelled = fanout->cancelled || report.cancelled;
-          return false;
-        }
-        for (size_t i = 0; i < count; ++i)
-          if (!collect_jobs[i].report.baseline_scored ||
-              collect_jobs[i].report.baseline_score != walk_jobs[i].report.score ||
-              collect_jobs[i].report.baseline_ua_score != walk_jobs[i].report.ua_score)
-            return fail(err, errc::invalid_graph, i, "fanout baseline disagrees with the walked endpoint");
-        feedback->ranking = true;
-        fanout->completed = replay_ranks();
-        fanout->cancelled = fanout->cancelled || report.cancelled;
-        return fanout->completed;
+        return !fanout || run_fanout();
       }
 
       object_handle committed[4]{};

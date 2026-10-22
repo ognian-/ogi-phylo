@@ -457,6 +457,17 @@ bool workspace::walk_merger_fanout(merger_handle handle, uint64_t sample_seed, u
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
     copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &common, err, nullptr, &report.fanout);
 }
+bool workspace::walk_merger_checkpoints_fanout(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            const radius_spr_collect_options& collection,
+                            resident_merger_walk_checkpoints_fanout_report& report, error& err) noexcept {
+  const auto copied = operation; const auto collect = collection;
+  report = {}; auto& common = report.common;
+  common.operation = copied; report.fanout.operation = collect;
+  common.sample_seed = sample_seed; common.start = start; common.count = count;
+  return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
+    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, nullptr, err, &common, &report.fanout);
+}
 bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                                      uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                      uint64_t bound, radius_spr_collect_acceptance acceptance,

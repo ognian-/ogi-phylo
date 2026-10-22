@@ -807,6 +807,15 @@ struct resident_merger_walk_checkpoints_report {
   merge_metrics merge{}; // CUMULATIVE public owner, never a per-level delta.
   resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
 };
+struct resident_merger_walk_checkpoints_fanout_report {
+  // ONE lifecycle and checkpoint walk. completed/status/problem/total and
+  // final working/budget histories cover the whole operation; level/final
+  // trajectory observations stay WALK-only. No extra final endpoint is added.
+  // common.phase.total_ns/cancelled describe the shared factory INCLUDING
+  // fanout; its job/search/publication work observations remain checkpoint-only.
+  resident_merger_walk_checkpoints_report common{};
+  resident_walk_fanout_report fanout{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -1298,6 +1307,12 @@ class workspace {
                     size_t count, const radius_spr_walk_options&,
                     const radius_spr_collect_options&,
                     resident_merger_walk_fanout_report&, error&) noexcept;
+  // Retain every accepted checkpoint, then strict fanout from the SAME final
+  // working owners. Both options are copied before resetting the report.
+  bool walk_merger_checkpoints_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&,
+                    resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
   // publication owns an independent graph; the private merger remains alive.
