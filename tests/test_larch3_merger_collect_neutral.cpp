@@ -74,7 +74,8 @@ bool open(larch3::workspace &w, const char *path, larch3::merger_handle &h, erro
 }
 void strict_only(larch3::workspace &w, larch3::merger_handle h, uint64_t start,
                  larch3::resident_merger_collect_report &r, error &err) {
-  REQUIRE(w.collect_merger(h, 1979, start, 1, 3, 28, 4, r, err));
+  // Enrichment changes tree shape; ten nodes have at most90 ordered pairs.
+  REQUIRE(w.collect_merger(h, 1979, start, 1, 3, 100, 4, r, err));
   CHECK(r.completed && r.baseline_added == 1 && !r.alternatives_added &&
         r.phase.preparation.minimum_mutations == 2 && r.baseline[0].score == 2 && !r.baseline[0].ua_score &&
         !r.phase.jobs[0].search.profitable_pairs && !r.phase.jobs[0].search.ranked_moves &&
@@ -372,7 +373,7 @@ void commands(const char *current) {
     REQUIRE(w.inspect_merger(h, after, err));
     CHECK(same(before, after));
     REQUIRE(
-        front.begin(text("merger_collect_neutral(builder,1979,2,1,3,28,2);merger_retire(builder);"), err));
+        front.begin(text("merger_collect_neutral(builder,1979,2,1,3,100,2);merger_retire(builder);"), err));
     CHECK(front.refine(4, err) == larch3::parse_status::ready);
     auto *file = fopen("/dev/full", "w");
     REQUIRE(file);
