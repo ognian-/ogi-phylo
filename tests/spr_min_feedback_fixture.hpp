@@ -76,7 +76,9 @@ inline bool science(const graph& g,bool enriched=true){
   }
   bool seen[26]{};for(uint64_t i=0;i<g.edges.size();++i){const auto& edge=g.edges[i];if(edge.parent>=count||edge.child>=count)return false;const auto p=inverse[edge.parent],c=inverse[edge.child];uint64_t match=none;for(uint64_t k=0;k<edge_count;++k)if(union_arcs[k].parent==p&&union_arcs[k].child==c)match=k;if(match==none||seen[match]||edge.clade!=union_arcs[match].clade)return false;seen[match]=true;
     uint32_t actual{},expected{};memcpy(&actual,&edge.weight,4);memcpy(&expected,&union_arcs[match].weight,4);if(actual!=expected)return false;uint64_t at{};
-    for(unsigned s=0;s<3;++s)if(union_states[p][s]!=union_states[c][s]){if(at>=edge.mutation_count)return false;const auto& m=g.mutations[edge.mutation_begin+at++];if(m.position!=int32_t(s+1)||m.parent!=union_states[p][s]||!m.has_reference||m.reference||m.allele_count!=1||m.chromosome.size||g.alleles[m.alleles_begin]!=union_states[c][s])return false;}if(at!=edge.mutation_count)return false;
+    // Canonical merge snapshots omit optional reference metadata; temporary
+    // Fitch assignments carry it, but are not the final snapshot checked here.
+    for(unsigned s=0;s<3;++s)if(union_states[p][s]!=union_states[c][s]){if(at>=edge.mutation_count)return false;const auto& m=g.mutations[edge.mutation_begin+at++];if(m.position!=int32_t(s+1)||m.parent!=union_states[p][s]||m.has_reference||m.reference||m.allele_count!=1||m.chromosome.size||g.alleles[m.alleles_begin]!=union_states[c][s])return false;}if(at!=edge.mutation_count)return false;
   }for(uint64_t k=0;k<edge_count;++k)if(!seen[k])return false;return true;
 }
 } // namespace feedback_test
