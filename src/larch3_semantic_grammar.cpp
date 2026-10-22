@@ -38,6 +38,23 @@ constexpr clause expression_clauses[]{
 constexpr semantic_description expression_meaning{
   inputs,2,expression_clauses,7,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate budgeted_matches[]{
+  {0,0,__UINT64_MAX__,merger_walk_budgeted_kind},
+  {0,5,__UINT64_MAX__,9}, {0,15,__UINT64_MAX__,1}
+};
+constexpr clause budgeted_clauses[]{ {budgeted_matches,3,0,0,{},false,true,0} };
+constexpr semantic_description budgeted_meaning{
+  inputs,2,budgeted_clauses,1,command_key,ckit::fact_domain::semantic
+};
+// Independent outer and inner recipes own source-order word mapping and the
+// point at which bounded scientific constraints precede later numeric folds.
+constexpr budgeted_number_rule budgeted_outer_rules[]{
+  {6,budgeted_guard::none}, {7,budgeted_guard::none}, {8,budgeted_guard::none},
+  {9,budgeted_guard::count}, {10,budgeted_guard::radius}, {11,budgeted_guard::cap}
+};
+constexpr budgeted_number_rule budgeted_inner_rules[]{
+  {12,budgeted_guard::steps}, {3,budgeted_guard::none}, {4,budgeted_guard::none}
+};
 constexpr predicate remaining_matches[][2]{
   {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,2}},
   {{0,0,__UINT64_MAX__,spr_kind},{0,15,__UINT64_MAX__,3}},
@@ -379,6 +396,15 @@ ckit::grammar::semantic_description const& remaining_command_semantics() noexcep
 
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept {
   return expression_meaning;
+}
+
+ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept {
+  return budgeted_meaning;
+}
+
+budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {
+  if (number < 6) return budgeted_outer_rules[number];
+  return number < 9 ? budgeted_inner_rules[number-6] : budgeted_number_rule{};
 }
 
 ckit::grammar::semantic_description const& object_command_semantics() noexcept {

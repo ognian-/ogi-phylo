@@ -38,6 +38,7 @@ inline constexpr uint64_t spr_min_collect_kind = 43;
 inline constexpr uint64_t merger_collect_kind = 44;
 inline constexpr uint64_t merger_collect_neutral_kind = 45;
 inline constexpr uint64_t merger_walk_neutral_kind = 46;
+inline constexpr uint64_t merger_walk_budgeted_kind = 49;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -80,6 +81,34 @@ struct original_arguments {
   size_t separators[8]{}, count{};
   ckit::span problem{};
 };
+// Outer roles are a completed coarse stage, not proof of the later budget
+// literal or numeric syntax. The caller checks six NO-FOLD ranges first.
+struct budgeted_command_syntax {
+  uint64_t kind{}, candidates{};
+  original_arguments outer{};
+  ckit::grammar::token_range name{}, expressions[6]{}, budget_range{};
+  ckit::span problem{};
+};
+struct budget_literal_syntax {
+  original_arguments inner{};
+  ckit::grammar::token_range expressions[3]{};
+  ckit::span problem{};
+};
+enum class budgeted_guard : uint8_t { none, count, radius, cap, steps };
+struct budgeted_number_rule {
+  uint8_t word{ckit::grammar::no_input};
+  budgeted_guard guard{};
+};
+ckit::grammar::status recognize_budgeted_command(ckit::context&, size_t begin,
+    size_t end, budgeted_command_syntax&) noexcept;
+ckit::grammar::status recognize_budget_literal(ckit::context&,
+    ckit::grammar::token_range, ckit::grammarlet_handle expected_parent,
+    budget_literal_syntax&) noexcept;
+char const* budgeted_command_signature() noexcept;
+char const* budget_literal_signature() noexcept;
+ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept;
+// Source-order outer6 then inner3, with independent authored policy tables.
+budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept;
 struct expression_command_syntax {
   uint64_t kind{}, candidates{}, number_count{};
   ckit::grammar::token_range names[2]{}, expressions[4]{};
@@ -125,6 +154,9 @@ argument_action argument_boundary_semantics(uint32_t component, bool nested) noe
 // ignores the first token's spelling; wrapper is a real closed raw graph node.
 ckit::grammar::status compose_original_arguments(ckit::context&, size_t begin,
     size_t end, original_arguments&) noexcept;
+// Nested concrete literals require this EXACT original parent, not any ancestor.
+ckit::grammar::status compose_original_arguments(ckit::context&, size_t begin,
+    size_t end, ckit::grammarlet_handle expected_parent, original_arguments&) noexcept;
 // Coarse whole roles/ranges ONLY. The frontend must validate every captured
 // numeric range with the existing no-fold grammar before publishing syntax.
 ckit::grammar::status recognize_expression_command(ckit::context&, size_t begin,
@@ -137,7 +169,7 @@ ckit::grammar::semantic_description const& expression_command_semantics() noexce
 // whole syntax is separate from semantic prerequisite/policy descriptions.
 bool recognize_constant(ckit::context&, ckit::delta&, size_t begin, size_t end,
                         constant_syntax&) noexcept;
-// Selected object keywords never fall back to the bootstrap argument parser.
+// Selected object keywords never fall through to a different acceptance path.
 // A malformed role may carry a precise diagnostic span, never an accepted fact.
 ckit::grammar::status recognize_object_command(ckit::context&, size_t begin,
     size_t end, object_command_syntax&) noexcept;

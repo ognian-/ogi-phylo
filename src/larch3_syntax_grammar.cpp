@@ -22,9 +22,8 @@ constexpr production alternatives[]{
 };
 constexpr syntax_description declaration{alternatives, 3, true};
 
-// Complete signatures, spellings and capture order live here, rather than in
-// the bootstrap verb/signature switch. One-atom prefix alternatives share the
-// keywords and only distinguish malformed targeted input from an unrelated
+// Complete signatures, spellings and capture order live here. One-atom prefix
+// alternatives share keywords and distinguish malformed targeted input from an unrelated
 // command; they cannot accept a partial command as complete.
 constexpr atom fragment_keyword{atom_kind::literal, {"merge_fragment", 14}};
 constexpr atom fragments_keyword{atom_kind::literal, {"merge_fragments", 15}};
@@ -249,6 +248,21 @@ constexpr atom re0{atom_kind::native_terminal,{}, {},1,0}, re1{atom_kind::native
   re4{atom_kind::native_terminal,{}, {},1,4}, re5{atom_kind::native_terminal,{}, {},1,5},
   re6{atom_kind::native_terminal,{}, {},1,6}, re7{atom_kind::native_terminal,{}, {},1,7},
   re_tail{atom_kind::native_terminal,{}, {},1};
+constexpr atom budgeted_keyword{atom_kind::literal,{"merger_walk_budgeted",20}};
+constexpr atom budget_keyword{atom_kind::literal,{"budget",6}};
+// The last outer capture is an original RANGE, not acceptance of a budget
+// literal. Its independent whole stage runs after six outer NO-FOLD checks.
+constexpr atom budgeted_outer[]{budgeted_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
+constexpr production budgeted_outer_alternatives[]{
+  {uint32_t(merger_walk_budgeted_kind),uint64_t{1}<<(merger_walk_budgeted_kind-1),budgeted_outer,18}
+};
+constexpr syntax_description budgeted_outer_syntax{budgeted_outer_alternatives,1,true};
+constexpr production budgeted_prefix[]{ {uint32_t(merger_walk_budgeted_kind),0,budgeted_outer,1} };
+constexpr syntax_description budgeted_keywords{budgeted_prefix,1,false};
+constexpr atom budget_inner[]{budget_keyword,opening,re0,comma,re1,comma,re2,closing};
+constexpr production budget_inner_alternatives[]{ {1,0,budget_inner,8} };
+constexpr syntax_description budget_inner_syntax{budget_inner_alternatives,1,true};
 constexpr atom spr_one[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,closing};
 constexpr atom spr_two[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,comma,rn5,closing};
 constexpr atom spr_three[]{spr_keyword,opening,rn0,comma,re1,comma,re2,comma,re3,comma,rn4,comma,rn5,comma,rn6,closing};
@@ -720,7 +734,7 @@ token_view diagnostic_token(void const* opaque, size_t ordinal) noexcept {
 }
 // Read-only ERROR LOCATION only, after complete syntax rejection. Reuse coarse
 // parentheses to skip nested ranges; do not validate argument types, choose a
-// signature, emit facts or fall back to the bootstrap acceptance parser.
+// signature, emit facts or provide another acceptance path.
 bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
                        object_diagnostic_input& output) noexcept {
   if (stream.count < 3) return false;
@@ -787,8 +801,16 @@ ckit::grammar::status recognize_argument_component(token_stream const& stream,
 
 ckit::grammar::status compose_original_arguments(ckit::context& context,
     size_t begin, size_t end, original_arguments& output) noexcept {
+  return compose_original_arguments(context,begin,end,{},output);
+}
+
+ckit::grammar::status compose_original_arguments(ckit::context& context,
+    size_t begin, size_t end, ckit::grammarlet_handle expected_parent,
+    original_arguments& output) noexcept {
   output = {}; output.problem = context.subject().source;
   if (begin >= end || end > context.token_count()) return status::native_error;
+  if (expected_parent)
+    output.problem = {context.token_at(begin).source.begin,context.token_at(end-1).source.end};
   const auto meaningful = [&](size_t first, size_t last) noexcept {
     while (first < last && context.token_at(first).kind == ckit::token_kind::newline) ++first;
     return first;
@@ -816,8 +838,10 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
     return ckit::grammarlet_handle{};
   };
   const auto wrapper = group_at(opening_at);
-  if (!wrapper.handle || !wrapper.closed ||
-      !wrapper.parent || context.owner().grammarlet(owner,wrapper.parent.index).kind != ckit::grammarlet_kind::region)
+  if (!wrapper.handle || !wrapper.closed || !wrapper.parent)
+    return status::native_error;
+  if (expected_parent ? !(wrapper.parent == expected_parent)
+      : context.owner().grammarlet(owner,wrapper.parent.index).kind != ckit::grammarlet_kind::region)
     return status::native_error;
   if (wrapper.first_token+wrapper.token_count != end) {
     if (wrapper.first_token+wrapper.token_count > end ||
@@ -870,6 +894,89 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
   if (prepared.count && meaningful(first,closing_at) == closing_at) return status::native_error;
   output = prepared;
   return status::matched;
+}
+
+ckit::grammar::status recognize_budgeted_command(ckit::context& context,
+    size_t begin, size_t end, budgeted_command_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end};
+  size_t count{};
+  for (size_t i = begin; i < end; ++i)
+    if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
+  const token_stream words{&lexical,count,token_at};
+  syntax_matches prefix{};
+  const auto targeted = match(budgeted_keywords,words,0,count,prefix);
+  if (targeted != status::matched) return targeted;
+  if (prefix.count != 1) return status::invalid;
+  output = {}; output.kind = merger_walk_budgeted_kind; output.problem = context.subject().source;
+  original_arguments arguments{};
+  const auto composed = compose_original_arguments(context,begin,end,arguments);
+  if (composed != status::matched) { output.problem = arguments.problem; return composed; }
+  const auto wrapper = context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  // WHOLE outer arity before lexical NAME; no inner inspection or arithmetic.
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+                       wrapper.first_token+wrapper.token_count-1,true};
+  const token_stream stream{&input,input.count(),argument_token};
+  syntax_matches matches{};
+  const auto result = match(budgeted_outer_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (result == status::invalid || result == status::exhausted) return result;
+  if (result != status::matched) return status::native_error;
+  if (matches.count != 1) return status::invalid;
+  const auto& selected = matches.matches[0];
+  budgeted_command_syntax prepared{};
+  prepared.kind = selected.id; prepared.candidates = selected.candidates; prepared.outer = arguments;
+  for (size_t i = 0; i < 8; ++i) {
+    const auto& capture = selected.captures[i];
+    if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)
+      return status::invalid;
+    const auto range = arguments.ranges[(capture.begin-2)/2];
+    if (!i) prepared.name = range;
+    else if (i < 7) prepared.expressions[i-1] = range;
+    else prepared.budget_range = range;
+  }
+  input.diagnostic = false;
+  if (!argument_role(&input,0,stream,2)) {
+    output.problem = {context.token_at(prepared.name.begin).source.begin,
+                      context.token_at(prepared.name.end-1).source.end};
+    return status::native_error;
+  }
+  output = prepared; return status::matched;
+}
+
+ckit::grammar::status recognize_budget_literal(ckit::context& context,
+    token_range range, ckit::grammarlet_handle expected_parent,
+    budget_literal_syntax& output) noexcept {
+  output = {}; output.problem = context.subject().source;
+  if (!range.present || range.begin >= range.end || range.end > context.token_count())
+    return status::native_error;
+  output.problem = {context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  if (!expected_parent) return status::native_error;
+  original_arguments arguments{};
+  const auto composed = compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if (composed != status::matched) { output.problem = arguments.problem; return composed; }
+  const auto wrapper = context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,
+                       wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};
+  syntax_matches matches{};
+  const auto result = match(budget_inner_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (result == status::invalid || result == status::exhausted) return result;
+  if (result != status::matched) return status::native_error;
+  if (matches.count != 1) return status::invalid;
+  budget_literal_syntax prepared{}; prepared.inner = arguments;
+  for (size_t i = 0; i < 3; ++i) {
+    const auto& capture = matches.matches[0].captures[i];
+    if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)
+      return status::invalid;
+    prepared.expressions[i] = arguments.ranges[(capture.begin-2)/2];
+  }
+  output = prepared; return status::matched;
+}
+
+char const* budgeted_command_signature() noexcept {
+  return "expected merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET))";
+}
+char const* budget_literal_signature() noexcept {
+  return "expected budget(STEPS,THRESHOLD,BUDGET)";
 }
 
 ckit::grammar::status recognize_expression_command(ckit::context& context,

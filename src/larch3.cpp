@@ -6,6 +6,7 @@
 #include <ogi_phylo/radius_spr_walk.hpp>
 #include <ckit/core.hpp>
 #include "larch3_grammar.hpp"
+#include "larch3_walk_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -22,7 +23,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
@@ -71,6 +72,7 @@ static_assert(uint64_t(command_kind::spr_min_collect) == grammar_detail::spr_min
 static_assert(uint64_t(command_kind::merger_collect) == grammar_detail::merger_collect_kind);
 static_assert(uint64_t(command_kind::merger_collect_neutral) == grammar_detail::merger_collect_neutral_kind);
 static_assert(uint64_t(command_kind::merger_walk_neutral) == grammar_detail::merger_walk_neutral_kind);
+static_assert(uint64_t(command_kind::merger_walk_budgeted) == grammar_detail::merger_walk_budgeted_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -97,7 +99,8 @@ bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch 
 bool merger_command(command_kind kind) noexcept {
   return (kind >= command_kind::merger_begin && kind <= command_kind::merger_stage_fragment) ||
     kind == command_kind::merger_collect || kind == command_kind::merger_collect_neutral ||
-    kind == command_kind::merger_walk_neutral || kind == command_kind::merger_add_prepared;
+    kind == command_kind::merger_walk_neutral || kind == command_kind::merger_add_prepared ||
+    kind == command_kind::merger_walk_budgeted;
 }
 bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
@@ -120,6 +123,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merger_collect: return {"expected merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES)", 7, 1, 6, false};
     case command_kind::merger_collect_neutral: return {"expected merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES)", 7, 1, 6, false};
     case command_kind::merger_walk_neutral: return {"expected merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS)", 8, 1, 7, false};
+    case command_kind::merger_walk_budgeted: return {grammar_detail::budgeted_command_signature(), 8, 1, 9, false};
     case command_kind::spr: return {"expected spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])", 5, 2, 3, false};
     case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
@@ -455,6 +459,46 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   if (end > begin && punctuation(context, end - 1, ";")) end = meaningful_end(context, begin, end - 1);
   if (begin == end) {
     if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
+  grammar_detail::budgeted_command_syntax budgeted{};
+  const auto budgeted_status = grammar_detail::recognize_budgeted_command(context,begin,end,budgeted);
+  if (budgeted_status != ckit::grammar::status::no_match) {
+    if (budgeted_status != ckit::grammar::status::matched) {
+      delta.fail(budgeted_status == ckit::grammar::status::native_error
+        ? grammar_detail::budgeted_command_signature()
+        : "budgeted command syntax grammar configuration failure",budgeted.problem); return;
+    }
+    ckit::fact_value syntax{}; syntax.words[0] = budgeted.kind;
+    const auto name = context.token_at(budgeted.name.begin);
+    syntax.words[1] = name.source.begin-context.subject().source.begin;
+    syntax.words[2] = name.source.end-context.subject().source.begin;
+    const auto capture_number = [&](ckit::grammar::token_range capture, size_t number) noexcept {
+      const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return false;
+      if (range.begin > __UINT32_MAX__ || range.end > __UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range)); return false;
+      }
+      syntax.words[grammar_detail::budgeted_numeric_rule(number).word] =
+        uint64_t(range.begin) | (uint64_t(range.end)<<32);
+      return true;
+    };
+    // A later malformed budget literal must not mask earlier numeric syntax.
+    for (size_t i = 0; i < 6; ++i)
+      if (!capture_number(budgeted.expressions[i],i)) return;
+    grammar_detail::budget_literal_syntax literal{};
+    const auto literal_status = grammar_detail::recognize_budget_literal(context,
+      budgeted.budget_range,budgeted.outer.wrapper,literal);
+    if (literal_status != ckit::grammar::status::matched) {
+      delta.fail(literal_status == ckit::grammar::status::native_error
+        ? grammar_detail::budget_literal_signature()
+        : "budget literal syntax grammar configuration failure",literal.problem); return;
+    }
+    for (size_t i = 0; i < 3; ++i)
+      if (!capture_number(literal.expressions[i],6+i)) return;
+    syntax.words[numeric_count_word] = 9; syntax.words[list_name_count_word] = 1;
+    delta.narrow(budgeted.candidates);
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
   grammar_detail::remaining_command_syntax remaining{};
@@ -813,6 +857,94 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta) noex
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
     delta.fail("expression command semantic grammar configuration failure",context.subject().source);
+}
+ckit::grammar::native_result prepare_budgeted_command(ckit::context& context,
+    void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
+    ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
+  using native_result = ckit::grammar::native_result;
+  semantic_diagnostics diagnostics{};
+  const auto failed = [&]() noexcept {
+    problem = diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  if (!opaque || !inputs || count != 2 || action ||
+      value.words[numeric_count_word] != 9 || value.words[list_name_count_word] != 1) {
+    diagnostics.fail("invalid budgeted command native grammar binding",context.subject().source); return failed();
+  }
+  const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  const auto environment = !predecessor ? 0
+    : command_kind(inputs[1].words[0]) == command_kind::constant
+      ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  value.words[environment_word] = environment;
+  const auto source = context.bytes();
+  const auto begin = value.words[1], end = value.words[2];
+  const ckit::span name_use{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)};
+  if (begin > end || end > source.size || end-begin > 63) {
+    diagnostics.fail("object name exceeds 63 bytes",name_use); return failed();
+  }
+  char name[64]{}; memcpy(name,source.data+size_t(begin),size_t(end-begin));
+  if (!valid_name(name)) { diagnostics.fail("invalid object identifier",name_use); return failed(); }
+  ckit::span anchors[9]{};
+  for (size_t i = 0; i < 9; ++i) {
+    const auto rule = grammar_detail::budgeted_numeric_rule(i);
+    const auto packed = value.words[rule.word];
+    const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))};
+    uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
+    value.words[rule.word] = number; anchors[i] = range_source(context,range);
+    switch (rule.guard) {
+      case grammar_detail::budgeted_guard::none: break;
+      case grammar_detail::budgeted_guard::count:
+        if (number < 1 || number > 4) { diagnostics.fail("COUNT must be 1..4",anchors[i]); return failed(); }
+        if (value.words[numeric_word+2] > __UINT64_MAX__-(number-1)) {
+          diagnostics.fail("START + COUNT - 1 exceeds uint64 range",anchors[i]); return failed();
+        }
+        break;
+      case grammar_detail::budgeted_guard::radius:
+        if (!number) { diagnostics.fail("RADIUS must be positive",anchors[i]); return failed(); }
+        break;
+      case grammar_detail::budgeted_guard::cap:
+        if (!number) { diagnostics.fail("PAIR_CAP must be positive",anchors[i]); return failed(); }
+        break;
+      case grammar_detail::budgeted_guard::steps:
+        if (number < 1 || number > 4) { diagnostics.fail("MAX_STEPS must be 1..4",anchors[i]); return failed(); }
+        break;
+    }
+  }
+  const auto jobs = value.words[numeric_word+3], cap = value.words[numeric_word+5];
+  const auto steps = value.words[numeric_word+6];
+  if (cap == __UINT64_MAX__ || cap > __SIZE_MAX__/sizeof(radius_spr_candidate)/jobs) {
+    diagnostics.fail("PAIR_CAP + 1 or candidate span exceeds supported range",anchors[5]); return failed();
+  }
+  if (steps > __SIZE_MAX__/sizeof(radius_spr_walk_step)/jobs ||
+      steps > (uint64_t(__INT64_MAX__)/4)/(cap+1) ||
+      steps > (__SIZE_MAX__/(2*sizeof(uint64_t)))/(cap+1)) {
+    diagnostics.fail("MAX_STEPS journal/history span exceeds supported range",anchors[6]); return failed();
+  }
+  const auto candidate_bytes = cap*jobs*sizeof(radius_spr_candidate);
+  const auto step_bytes = steps*jobs*sizeof(radius_spr_walk_step);
+  if (candidate_bytes > __SIZE_MAX__-step_bytes) {
+    diagnostics.fail("combined candidate/step journal span exceeds supported range",anchors[6]); return failed();
+  }
+  return native_result::ready;
+}
+void resolve_budgeted_command(ckit::context& context, ckit::delta& delta) noexcept {
+  predecessor_semantic_input native{};
+  bool located{};
+  for (size_t i = 0; i < context.owner().region_count(); ++i) {
+    const auto owner = context.owner().region(i).handle;
+    if (owner == context.subject().handle) { located = true; break; }
+    native.predecessor = owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order",context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{
+    {context.subject().handle,true},{native.predecessor,bool(native.predecessor)}
+  };
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_budgeted_command,&native,1};
+  const auto result = ckit::grammar::apply(grammar_detail::budgeted_command_semantics(),bindings,context,delta);
+  if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
+      result != ckit::grammar::status::native_error)
+    delta.fail("budgeted command semantic grammar configuration failure",context.subject().source);
 }
 ckit::grammar::native_result prepare_remaining_command(ckit::context& context,
     void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
@@ -1284,6 +1416,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value;
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
+  if (kind == command_kind::merger_walk_budgeted) { resolve_budgeted_command(context,delta); return; }
   if (kind == command_kind::spr || kind == command_kind::begin || kind == command_kind::clades ||
       kind == command_kind::merge_clade || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into) {
     resolve_remaining_command(context,delta); return;
@@ -1319,8 +1452,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and described scientific commands kinds22..48 use bits21..47.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46) | (uint64_t{1} << 47);
+  // and described scientific commands kinds22..49 use bits21..48.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46) | (uint64_t{1} << 47) | (uint64_t{1} << 48);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -3154,6 +3287,21 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             numbers[4],numbers[5],numbers[6],report,err)) return failed();
       ++impl_->committed; // Public prefixes precede output and are never replayed after an I/O failure.
       if (output && !merger_walk_response(output,names[0],report)) written=-1;
+    } else if (kind == command_kind::merger_walk_budgeted) {
+      merger_handle merger{}; resident_merger_walk_report report{};
+      if (!workspace.lookup_merger(names[0],merger,err)) return failed();
+      const radius_spr_walk_options operation{
+        numbers[4],numbers[5],numbers[6],numbers[1],value.words[3],value.words[4]
+      };
+      if (!workspace.walk_merger(merger,numbers[0],numbers[2],size_t(numbers[3]),operation,report,err)) {
+        bool public_attempt{};
+        for (size_t i = 0; i < 4; ++i)
+          public_attempt = public_attempt || report.baseline[i].add_attempted || report.endpoint[i].add_attempted;
+        if (public_attempt) ++impl_->committed;
+        return failed();
+      }
+      ++impl_->committed; // Success/public-prefix effects precede every writer call.
+      if (output && !write_merger_walk_budgeted_response(output,names[0],report)) written=-1;
     } else if (kind == command_kind::merger_stage_fragment) {
       merger_handle merger{};
       resident_merger_fragment_report report{};
@@ -3663,6 +3811,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); ranked collection into a READY retained merger; explicit publish is separate.\n"
         "merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); opt-in profitable AND equal-score records; counts and explicit publish rules stay unchanged.\n"
         "merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS); uniform nonworsening evolving moves, COUNT/STEPS=1..4; explicit publish.\n"
+        "merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); checked expressions/constants, COUNT/STEPS=1..4; explicit publish.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
