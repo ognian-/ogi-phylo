@@ -7,7 +7,8 @@ after completed C50/larch82. Progress is **2/10; SAME goal ACTIVE**, counted onl
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
-continuation; ordinal2 also counts ONCE after reviewed clean/drained closure. Record the
+continuation; ordinal2 also counts ONCE after reviewed clean/drained closure.
+App85 selects every-accepted-checkpoint merge-back on those continued rows. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
@@ -195,6 +196,46 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign85 — every accepted checkpoint merge-back: planned
+
+Selected after verified App84. Add ONE resident `walk_merger_checkpoints` typed
+API and concrete copied report; no new script, native kernel or callback owner.
+Copy options before report reset. Keep old final-only walk APIs/wires exact.
+Prepare/freeze CURRENT source once, sample/init the same rows once, and verify
+ALL baselines before ordered public baseline ingestion once. Enable84 embedded
+continuation; execute joined single-step segments, at most existing STEPS1..4
+for COUNT1..4. Preserve same working/source/RNG/global finite budget throughout.
+Stop rows on no-eligible or budget-block exactly as one-shot; step-limit after a
+commit permits the next configured level. Preserve logical IDs when packing
+active rows; never invoke executor with count0 or resample an updated MERGE.
+
+After each ALL-successful joined level, pack ONLY rows that committed, compact /
+fresh-Fitch assign them, verify full total AND UA against actual endpoints, then
+ingest in deterministic level/row order. Workers never mutate public MERGE.
+Reuse ONE assigned output budget per row, retiring all borrowed worker/query /
+projection state before clearing outputs and continuing. Hold original frozen
+source through all joins/cleanup. Plan TOTAL S*(cap+1) graft slots/four edge
+history, journals and bounded copied4x4 reports up front. No hidden S-output
+reservation, graph-slot publication or implicit final snapshot.
+
+If any active row fails a joined level, add NO checkpoint from that level;
+earlier public baselines/checkpoint levels remain. Assignment verification also
+precedes any level import. A later serial add can retain its honest partial
+prefix/poison; cancellation follows existing synchronous boundaries. Reports
+distinguish per-segment work, actual joined/eligible/attempted/added checkpoints,
+trajectory/global spending, final row outcomes and cumulative merge history;
+do not relabel segment step-limit as convergence or sum peaks as actual memory.
+
+Production scope is larch3.hpp/larch3_merger.cpp/larch3_workspace.cpp, reusing
+existing retained factory/barriers. Independent science/guard tests prove all-A
+3-leaf three-step return retains all3 rooted topologies (10N/15E/0M, versus
+final-only6N/5E), positive-UA, six-taxon intermediate states/no refund, P1/P4,
+ended-row packing, same-owner/RNG equivalence, failed later-level public prefixes,
+assignment/add poison, quotas/full slots and source-free explicit publish/retire.
+Run affected Release/focused D/A/U/T; preserve originals externally in
+`campaign53-larch85.FapYFA`. No performance/biology/full-parity claim; ordinal3
+remains uncounted until reviewed/committed clean/drained closure.
 
 ## Campaign84 — joined native walk continuation: complete,2/10
 
