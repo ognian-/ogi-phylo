@@ -141,7 +141,10 @@ class FeedbackCli(unittest.TestCase):
                 initialized=1,base_attempted=1,base_added=1,published=1,cancelled=0,problem=0,graphs_added=1+3*count,source_nodes=11+30*count,source_edges=12+27*count,duplicate_nodes=27*count-6,duplicate_edges=27*count-14,
                 snapshot_calls=3,snapshot_failures=0,initial_nodes=11,initial_edges=12,initial_mutations=11,initial_validated=1,controller_current_bytes=0,merger_current_bytes=0).items():self.assertEqual(int(s[key]),value,key)
         self.assertNotEqual(s["result_slot"],s["source_slot"])
-        for key in ("projection_mutations","projection_alleles","projection_shared_updates"):self.assertEqual(int(s[key]),11+8*count+int(noops))
+        # First-incoming genome work only: BASE10edges/7records. The2/4
+        # alternative-incoming work is real but belongs to an unrendered bucket.
+        self.assertEqual(int(s["projection_edges"]),10+27*count)
+        for key in ("projection_mutations","projection_alleles","projection_shared_updates"):self.assertEqual(int(s[key]),7+8*count+int(noops))
         self.assertEqual(int(s["reserved_bytes"]),(64+32+32+32+count*(8+32))*MIB)
         for r,row in enumerate(rs):
             self.assertEqual(set(row),ROUND_FIELDS)
