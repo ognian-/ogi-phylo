@@ -19,6 +19,15 @@ struct operation_timer {
   uint64_t start{clock_ns()};
   ~operation_timer() { elapsed = clock_ns() - start; }
 };
+// Concrete retained producers share owner admission/state, not leaf reports.
+struct producer_observation {
+  merger_stats& before; merger_stats& status;
+  uint64_t& total_ns; errc& problem; uint64_t& problem_offset;
+  merge_metrics& merge;
+  template<class Report> explicit producer_observation(Report& r) noexcept
+    : before{r.before}, status{r.status}, total_ns{r.total_ns}, problem{r.problem},
+      problem_offset{r.problem_offset}, merge{r.merge} {}
+};
 // A failed publication destroys its graph before observing/destroying its
 // budget. The retained native merger is intentionally not part of this owner.
 struct staged_merger_output {
@@ -307,6 +316,25 @@ bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t sta
   report = {};
   report.sample_seed = seed; report.start = start; report.count = count;
   report.radius = radius; report.pair_cap = pair_cap; report.max_moves = max_moves;
+  return produce_merger_impl(handle, seed, 0, start, count, radius, pair_cap,
+    max_moves, acceptance, &report, nullptr, err);
+}
+bool workspace::walk_merger(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
+                            uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
+                            uint64_t max_steps, resident_merger_walk_report& report,
+                            error& err) noexcept {
+  report = {};
+  report.sample_seed = sample_seed; report.move_seed = move_seed; report.start = start; report.count = count;
+  report.radius = radius; report.pair_cap = pair_cap; report.max_steps = max_steps;
+  return produce_merger_impl(handle, sample_seed, move_seed, start, count, radius, pair_cap,
+    max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &report, err);
+}
+bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
+                                     uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
+                                     uint64_t bound, radius_spr_collect_acceptance acceptance,
+                                     resident_merger_collect_report* collect,
+                                     resident_merger_walk_report* walk, error& err) noexcept {
+  auto report = walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
   if (acceptance != radius_spr_collect_acceptance::strict_profitable &&
       acceptance != radius_spr_collect_acceptance::nonworsening) {
@@ -331,8 +359,8 @@ bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t sta
     // The helper owns scalar/journal/LIMIT/stop admission before its initial
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
-    return collect_merger_impl(owner.native, seed, start, count, radius, pair_cap,
-                               max_moves, acceptance, report, err);
+    return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
+      radius, pair_cap, bound, acceptance, collect, walk, err);
   }();
   if (!owner.native.usable()) {
     owner.phase = merger_phase::failed;

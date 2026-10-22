@@ -10,6 +10,7 @@
 #include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/radius_spr_descent.hpp>
 #include <ogi_phylo/radius_spr_collect.hpp>
+#include <ogi_phylo/radius_spr_walk.hpp>
 #include <ogi_phylo/validation_batch.hpp>
 #include <ogi_phylo/anchored.hpp>
 #include <ogi/coro/stop_token.hpp>
@@ -646,6 +647,52 @@ struct resident_merger_collect_report {
   // retained MERGE budget is already present in before/status, never duplicated.
   resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
 };
+struct resident_walk_job_report {
+  object_handle source{}; // Private frozen generation, never a public handle.
+  uint64_t id{}; bool initialized{};
+  sampling_job_status status{sampling_job_status::pending}, search_status{sampling_job_status::pending};
+  sampling_job_status publication_status{sampling_job_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  radius_spr_walk_report search{};
+  spr_metrics working{};
+  compact_snapshot_metrics compact{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  resident_spr_budget working_budget{}, output_budget{};
+  uint64_t prepare_ns{}, search_ns{}, publication_ns{};
+};
+struct resident_walk_phase_report {
+  uint64_t sample_seed{}, move_seed{}, start{}, count{}, radius{}, pair_cap{}, max_steps{}, published{};
+  uint64_t reserved_bytes{}, prepare_ns{}, total_ns{}, source_prepare_ns{}, sampling_ns{};
+  bool cancelled{};
+  minimum_mutation_report preparation{};
+  sampling_batch_metrics runtime{}, sampling{};
+  sampling_spr_batch_metrics search{}, publication{};
+  resident_spr_budget controller{};
+  uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
+  uint64_t search_source_current_bytes{}, search_controller_current_bytes{};
+  uint64_t publication_source_current_bytes{}, publication_controller_current_bytes{};
+  resident_minimum_spr_view_report views[4]{};
+  resident_walk_job_report jobs[4]{};
+};
+// One evolving producer on the retained CURRENT generation. Native trajectories
+// retain private step prefixes; ONLY all-successful joined endpoints can enter
+// the PUBLIC merger, after independent final assignment. Baselines precede work.
+struct resident_merger_walk_report {
+  merger_stats before{}, status{};
+  uint64_t sample_seed{}, move_seed{}, start{}, count{}, radius{}, pair_cap{}, max_steps{};
+  uint64_t reserved_bytes{}, total_ns{};
+  bool attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  resident_feedback_snapshot initial{};
+  resident_walk_phase_report phase{};
+  sampling_spr_batch_metrics baseline_batch{};
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  uint64_t baseline_added{}, endpoint_eligible{}, endpoint_added{};
+  resident_feedback_assignment baseline[4]{}, endpoint[4]{};
+  merge_metrics merge{}; // CUMULATIVE retained owner, not per-call work.
+  resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -717,15 +764,20 @@ class workspace {
                       resident_spr_report*, resident_minimum_spr_report*,
                       resident_minimum_best_spr_report*,
                       resident_minimum_descent_spr_report*, error&, feedback_step* = nullptr,
-                      resident_collect_phase_report* = nullptr) noexcept;
+                      resident_collect_phase_report* = nullptr,
+                      resident_walk_phase_report* = nullptr) noexcept;
   bool spr_feedback_impl(const char*, object_handle, uint64_t seed, size_t count,
                          uint64_t radius, uint64_t pair_cap, uint64_t search_bound,
                          uint64_t rounds, object_handle&, resident_minimum_feedback_report*,
                          resident_minimum_collect_report*, error&) noexcept;
-  bool collect_merger_impl(merge_dag&, uint64_t seed, uint64_t start, size_t count,
-                           uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
-                           radius_spr_collect_acceptance,
-                           resident_merger_collect_report&, error&) noexcept;
+  bool produce_merger_impl(merger_handle, uint64_t sample_seed, uint64_t move_seed,
+                            uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
+                            uint64_t bound, radius_spr_collect_acceptance,
+                            resident_merger_collect_report*, resident_merger_walk_report*, error&) noexcept;
+  bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
+                                  uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
+                                  uint64_t bound, radius_spr_collect_acceptance,
+                                  resident_merger_collect_report*, resident_merger_walk_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -1076,6 +1128,12 @@ class workspace {
                        uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
                        radius_spr_collect_acceptance,
                        resident_merger_collect_report&, error&) noexcept;
+  // Uniform ALL-record nonworsening choices on CURRENT private working topology.
+  // A bounded final endpoint (including neutral steps/revisits) is assigned once;
+  // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.
+  bool walk_merger(merger_handle, uint64_t sample_seed, uint64_t move_seed,
+                    uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
+                    uint64_t max_steps, resident_merger_walk_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
   // publication owns an independent graph; the private merger remains alive.
