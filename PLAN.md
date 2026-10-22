@@ -195,6 +195,146 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign83 — script access to typed retained budgeted walks
+
+Selected after completed C50/larch82 and the NEW ten-campaign authorization.
+Progress remains **0/10; SAME goal ACTIVE**: this is a concrete implementation
+plan, not completed work. Reuse the existing82 typed retained transaction and81
+budgeted selector; no new kernel, selector, orchestration, policy owner, command
+flag or shared grammar capacity is selected. Later campaigns follow actual
+findings, not a ten-feature promise. External originals belong in
+`campaign51-larch83.5w8rfn`.
+
+### Concrete nested syntax and independent meaning
+
+```text
+merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,
+                     budget(STEPS,THRESHOLD,BUDGET))
+```
+
+- Frontend ownership is exactly `src/larch3.cpp`, `src/larch3_grammar.hpp`,
+  `src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`, plus ONLY
+  command help in `tools/larch3.cpp`. Append kind49/bit48 from the FIRST source
+  patch and route it explicitly as a retained command. Preserve every old
+  command, scientific action, diagnostic and wire, including neutral's existing
+  decimal-literal policy and failure counter. ACTIVE whole-command fallback
+  stays ZERO; remove stale comments implying a remaining bootstrap fallback,
+  not legitimate numeric/binding/scientific native leaves.
+- Author an actual whole outer18-atom/eight-capture production and a separate
+  whole `budget` eight-atom/three-capture production, using the existing shared
+  matcher. Reuse actual original-token ranges and closed live grammarlet handles.
+  Add only a PRIVATE composer overload taking an explicit expected parent:
+  the inner wrapper must have the actual outer wrapper as its parent and cover
+  its complete captured original range. The old top-level overload still
+  requires its existing region parent. No fabricated collapsed tokens, opaque
+  old splitter terminal, global range/capture growth or generic options DSL.
+- The new diagnostic contract is deliberately HIERARCHICAL: compose/check outer
+  arity8 before outer roles; visit NAME and six numeric roles in original order.
+  Only when reaching outer role7 check the `budget` keyword, exact original
+  wrapper/parent and inner arity3; then check its three expressions in order.
+  Earlier malformed outer numeric syntax therefore beats a later malformed
+  budget literal, whereas wrong inner arity beats errors inside its expressions.
+  Retain composer empty/count/suffix-close priorities and real use spans. All
+  nine numeric roles use existing FULL checked-expression syntax, including
+  earlier constants,32 meaningful-token/depth8 bounds; NO folding/binding lookup
+  occurs until ALL nested syntax is complete and its one syntax fact publishes.
+- Keep one exact kind49/namecount1/numericcount9 semantic clause, separate from
+  the full existing resident clause groups. It reads own syntax and the REAL
+  immediate predecessor, propagates the actual constant environment and blocks
+  on unknown/stale prerequisites rather than manufacturing negative support.
+  Independently authored outer and inner role/constraint recipes select policy;
+  compiled numeric conversion/folding and physical admission remain leaves.
+  Do not add a separately published inner fact/read: retain22 constants/read24.
+- Dedicated fact layout: M span1/2, THRESHOLD/BUDGET packed ranges then values
+  in3/4, numeric count5=9, SAMPLE/MOVE/START/COUNT/RADIUS/CAP/STEPS in6..12,
+  environment14 and namecount15=1. Source-order numeric-to-word mapping is
+  `[6,7,8,9,10,11,12,3,4]`; no other command layout changes. Semantic phase
+  checks M/name63 before ANY fold, then folds those nine ranges left to right.
+  Immediately after COUNT require1..4 and checked START+COUNT-1; require positive
+  RADIUS/CAP at their positions; immediately after STEPS require1..4 before
+  folding THRESHOLD/BUDGET. Every uint64 threshold/budget is valid, including
+  finite UINT64_MAX. Apply checked cap+1, actual candidate/step record bytes,
+  combined journal and S*(cap+1)/four-edge history guards BEFORE scientific
+  dispatch. No resource estimate uses guessed historical struct sizes.
+
+### Existing retained transaction and truthful command effects
+
+- Copy the concrete `radius_spr_walk_options` from folded facts and call ONLY
+  `workspace::walk_merger(M,SAMPLE_SEED,START,COUNT,options,report,error)`.
+  No resident/kernel/options ABI changes are needed. Preserve READY entry,
+  baseline-FIRST ordered PUBLIC ingestion, joined walks, final full Fitch total
+  AND UA verification and at most ONE known committed endpoint per trajectory.
+  No new snapshot/public slot, implicit reconciliation or owner/pointer escape.
+- Eligibility remains a complete CURRENT scan followed by uniform choice BEFORE
+  remaining-budget guard. Committed spend sums positive deltas without refund;
+  budget-blocked selection consumes its actual RNG prefix but does not replay.
+  Zero-commit block adds no endpoint; a block after commits retains that known
+  endpoint. Failed joined walks add NO endpoints but already-added public
+  baselines remain. Later add failure/poison preserves its actual public prefix.
+- NEW command durable accounting increments ONCE on success BEFORE output, and
+  on failure iff ANY copied `baseline[i].add_attempted` or
+  `endpoint[i].add_attempted` is true, even when added is zero. Guard/preflight
+  failures with no public attempt count zero. Preserve sticky/consumed replay,
+  check-only/NeedInput behavior and output-failure truth; never retry a native
+  prefix or imply rollback. Old neutral counting is deliberately unchanged.
+
+### Narrow copied-report output
+
+- Native author owns ONLY NEW private `src/larch3_walk_response.hpp/.cpp`.
+  Declare `write_merger_walk_budgeted_response(FILE*,const char*,
+  const resident_merger_walk_report&) noexcept` in the larch3 namespace; ROOT
+  registers the cpp. Read only the COPIED public report, without lookup,
+  allocation, graph work, mutation or a generic rendering framework. Main calls
+  it after transaction/effect accounting; leave the old neutral writer intact.
+- Emit summary, then for each actual i<count: job, LAST, baseline assignment
+  role0, endpoint assignment role1. Exactly1+4*COUNT rows, four tags below; all
+  retain the original builder label with explicit index/id. Reject null stream/
+  label or count>4 before output; count0 may emit summary only. Check every I/O
+  operation; false preserves already-committed effects, not atomic output.
+
+| New tag | Exact planned key count | Report scope |
+|---|---:|---|
+| merger_walk_budgeted |47| copied config/status, public counts, initial geometry, cumulative MERGE and current bytes |
+| merger_walk_budgeted_job |36| copied wrapper/native status, objective/UA, commit/spend/RNG and final current bytes |
+| merger_walk_budgeted_last |31| actual last selected witness/budget stop, separate strict scanner best |
+| merger_walk_budgeted_assignment |19| actual baseline/endpoint attempt, verification, add and owned assignment facts |
+
+- THRESHOLD/BUDGET come from report.operation; synchronized old config fields
+  supply the rest. Cumulative counters and MERGE current/peak are WHOLE owner
+  lifetime facts, not per-call subtraction. Source/controller/working/assigned
+  CURRENT comes from top-level postcleanup reports, not earlier phase peaks.
+  workers_requested/used is actual search pool geometry, NOT active concurrency.
+  Minimum mutation count is the stored-record preparation objective. Strict
+  scan-best and random chosen witnesses remain distinct; skipped endpoints keep
+  their real default observations. Freeze actual ordered key sets against the
+  new source before acquisition; no full journals/variable step rows or duplicate
+  old100-key neutral report is selected.
+
+### Independent checks and proportional evaluation
+
+- ROOT authors private original-range/parent/whole/meaning fixtures after the
+  stable private API is declared: literal source maps/eight captures, wrong
+  parent/closed/suffix/empty controls, hierarchical first faults, actual owner
+  edits, predecessor pending/stale/present-zero, P1/P4 and exact read bounds.
+  Separate native command tests exercise the REAL frontend-to-workspace path,
+  durable public attempts/guards/poison, copied-report source-free ownership,
+  default-neutral identity and success/failure/output once-only behavior.
+- Independent actual CLI uses the literal six-taxon/three-site fixture and full
+  expression/constant submissions, with separate streamed NeedInput/EPIPE.
+  Pin budget0 block/no endpoint, paid14N/19E/5M, neutral→worse→improve14/19/3
+  with cumulative spend1 and four-job27/49/12; derive total/UA/RNG and exported
+  roles/genotypes/arcs independently, not from a production transcript. Exercise
+  name/COUNT/START/STEPS/admission errors,31/33-token and depth8/9 bounds,
+  constant limits, malformed nested wrappers and old neutral exact wire.
+- ROOT owns CMake and all native admission, max4 GLOBAL compiler jobs. Freeze
+  proportional Release/Debug/ASan/fail-fast UBSan/TSan scopes; retain FIRST
+  failures and useful configured build-cost feedback externally. Tiny actual
+  retained-command P1/P4 functional evidence suffices: no new benchmark harness,
+  10k/20B, timing/scaling/escape/biology win or full optimizer-parity gate.
+  Independently review source/results, update living docs and make scoped
+  clean/drained closure before counting ordinal1/10. No source/tests begin until
+  this combined plan is independently reviewed and ROOT commits the gate.
+
 ## Campaign82 — typed retained budgeted walks and final legacy command grammars
 
 Selected AFTER genuine ordinal4 closure16:58:24UTC: shared `49d3216`,
