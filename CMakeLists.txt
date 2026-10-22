@@ -212,6 +212,9 @@ if(BUILD_TESTING)
   # The expanded ownership/policy crossings are intentionally bounded, but
   # instrumented builds need more than the ordinary native test's 60 seconds.
   set_tests_properties(test_sampling_session test_sampling_view test_spr_view test_working_fitch test_working_fitch_stream test_working_fitch_batch test_spr_trial test_retained_spr test_spr_anchored test_compact_snapshot test_anchored_retained test_retained_spr_resume test_anchored_retained_session test_anchored_retained_groups test_radius_spr test_radius_spr_descent PROPERTIES TIMEOUT 180)
+  if(OGI_PHYLO_BUILD_LARCH3)
+    set_tests_properties(test_larch3_spr_min_feedback PROPERTIES TIMEOUT 180)
+  endif()
   if(OGI_PHYLO_SANITIZER STREQUAL "thread")
     # The legacy exhaustive sampler matrix exceeds 60s even in isolation under
     # unoptimized TSan. Keep its workload and instrumentation; bound it like the
@@ -319,6 +322,10 @@ if(BUILD_TESTING)
     set_tests_properties(test_larch3_spr_min_descent_many_cli PROPERTIES TIMEOUT 180)
     add_test(NAME test_larch3_spr_min_descent_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_spr_min_descent_campaign.py")
     set_tests_properties(test_larch3_spr_min_descent_campaign PROPERTIES TIMEOUT 180)
+    add_test(NAME test_larch3_spr_min_feedback_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_spr_min_feedback_cli.py" --larch3 "$<TARGET_FILE:larch3>")
+    set_tests_properties(test_larch3_spr_min_feedback_cli PROPERTIES TIMEOUT 180)
+    add_test(NAME test_larch3_spr_min_feedback_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_spr_min_feedback_campaign.py")
+    set_tests_properties(test_larch3_spr_min_feedback_campaign PROPERTIES TIMEOUT 180)
   endif()
   add_test(NAME test_fitch_journal_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fitch_journal_campaign.py")
   add_test(NAME test_exact_comparison COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_compare_loaders.py")
