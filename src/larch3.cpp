@@ -22,12 +22,15 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
 static_assert(uint64_t(command_kind::save) == grammar_detail::save_kind);
 static_assert(uint64_t(command_kind::validate) == grammar_detail::validate_kind);
+static_assert(uint64_t(command_kind::fitch) == grammar_detail::fitch_kind);
+static_assert(uint64_t(command_kind::merge) == grammar_detail::merge_kind);
+static_assert(uint64_t(command_kind::merge_prepared) == grammar_detail::merge_prepared_kind);
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
@@ -72,7 +75,7 @@ constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // Wide-name commands reuse the ordinary numeric words for up-to-five span
 // pairs. Their count fits the last word; all other fact layouts stay put.
 constexpr size_t list_name_count_word = 15;
-bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
+bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate || kind == command_kind::merge_prepared; }
 bool merger_command(command_kind kind) noexcept {
   return (kind >= command_kind::merger_begin && kind <= command_kind::merger_stage_fragment) ||
     kind == command_kind::merger_collect || kind == command_kind::merger_collect_neutral ||
@@ -111,6 +114,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::save: return {"expected save(NAME, \"PATH\")", 2, 1, 0, true};
     case command_kind::fitch: return {"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])", 2, 2, 0, false};
     case command_kind::merge: return {"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
+    case command_kind::merge_prepared: return {"expected merge_prepared(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])", 2, 2, 0, false};
     case command_kind::validate: return {"expected validate(NAME0[, NAME1[, NAME2[, NAME3]]])", 1, 1, 0, false};
     case command_kind::extract: return {"expected extract(DEST, TREE, NODE)", 3, 2, 1, false};
     case command_kind::extract_many: return {"expected extract_many(PREFIX, TREE, NODE0[, NODE1[, NODE2[, NODE3]]])", 3, 2, 1, false};
@@ -459,6 +463,28 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::named_graph_command_syntax named{};
+  const auto named_status = grammar_detail::recognize_named_graph_command(context,begin,end,named);
+  if (named_status != ckit::grammar::status::no_match) {
+    if (named_status != ckit::grammar::status::matched) {
+      delta.fail(named_status == ckit::grammar::status::native_error
+        ? grammar_detail::named_graph_command_signature(named.kind)
+        : "named graph command syntax grammar configuration failure",named.problem);
+      return;
+    }
+    ckit::fact_value syntax{};
+    syntax.words[0] = named.kind;
+    syntax.words[list_name_count_word] = named.name_count;
+    const auto origin = context.subject().source.begin;
+    for (size_t i = 0; i < named.name_count; ++i) {
+      const auto token = context.token_at(named.names[i].begin);
+      syntax.words[1+2*i] = token.source.begin-origin;
+      syntax.words[2+2*i] = token.source.end-origin;
+    }
+    delta.narrow(named.candidates);
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::object_command_syntax object{};
   const auto object_status = grammar_detail::recognize_object_command(context, begin, end, object);
   if (object_status != ckit::grammar::status::no_match) {
@@ -575,8 +601,6 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   else if (text_is(verb, "clades")) kind = command_kind::clades;
   else if (text_is(verb, "retire")) kind = command_kind::retire;
   else if (text_is(verb, "objects")) kind = command_kind::objects;
-  else if (text_is(verb, "fitch")) kind = command_kind::fitch;
-  else if (text_is(verb, "merge")) kind = command_kind::merge;
   else if (text_is(verb, "extract")) kind = command_kind::extract;
   else if (text_is(verb, "extract_many")) kind = command_kind::extract_many;
   else if (text_is(verb, "merge_clade")) kind = command_kind::merge_clade;
@@ -593,7 +617,6 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     if (!split_arguments(context, {after_verb + 1, end - 1}, arguments, count, delta, expected.signature)) return;
   }
-  if (name_list(kind) && count >= 2 && count <= 5) expected.arguments = expected.names = uint8_t(count);
   if (kind == command_kind::extract_many && count >= 3 && count <= 6) {
     expected.arguments = uint8_t(count); expected.numbers = uint8_t(count - 2);
   }
@@ -662,7 +685,7 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::output_named)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::prefixed_name_list)) {
     diagnostics.fail("invalid object command native grammar binding", context.subject().source);
     return failed();
   }
@@ -672,8 +695,9 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
       ? pack_owner(predecessor) : inputs[1].words[environment_word];
   value.words[environment_word] = environment;
   const auto mode = object_action(action);
-  const auto names = mode == object_action::name_list ? value.words[list_name_count_word] : 1;
-  if (!names || names > 4) {
+  const bool list = mode == object_action::name_list || mode == object_action::prefixed_name_list;
+  const auto names = list ? value.words[list_name_count_word] : 1;
+  if (!names || names > 5) {
     diagnostics.fail("invalid object command name count", context.subject().source); return failed();
   }
   const auto source = context.bytes();
@@ -687,8 +711,12 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
       diagnostics.fail("invalid object identifier", {context.subject().source.begin + size_t(begin),
         context.subject().source.begin + size_t(end)}); return failed();
     }
+    if (mode == object_action::prefixed_name_list && !i && end-begin > 61) {
+      diagnostics.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin+size_t(begin),
+        context.subject().source.begin+size_t(end)}); return failed();
+    }
   }
-  if (mode == object_action::one_name || mode == object_action::name_list)
+  if (mode == object_action::one_name || list)
     return native_result::ready;
   const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
   const ckit::span use{context.subject().source.begin + size_t(begin),
@@ -717,7 +745,8 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
   value.words[numeric_count_word] = value.words[numeric_word] = 0;
   return native_result::ready;
 }
-void resolve_object_command(ckit::context& context, ckit::delta& delta) noexcept {
+void resolve_object_command(ckit::context& context, ckit::delta& delta,
+    ckit::grammar::semantic_description const& semantics) noexcept {
   predecessor_semantic_input native{};
   bool located{};
   for (size_t i = 0; i < context.owner().region_count(); ++i) {
@@ -730,9 +759,9 @@ void resolve_object_command(ckit::context& context, ckit::delta& delta) noexcept
     {context.subject().handle,true}, {native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs,2,{},prepare_object_command,&native,6
+    inputs,2,{},prepare_object_command,&native,7
   };
-  const auto result = ckit::grammar::apply(grammar_detail::object_command_semantics(),bindings,context,delta);
+  const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
     delta.fail("object command semantic grammar configuration failure", context.subject().source);
@@ -1136,7 +1165,10 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
   if (kind == command_kind::load || kind == command_kind::stats || kind == command_kind::save ||
       kind == command_kind::drop || kind == command_kind::validate) {
-    resolve_object_command(context, delta); return;
+    resolve_object_command(context,delta,grammar_detail::object_command_semantics()); return;
+  }
+  if (kind == command_kind::merge || kind == command_kind::fitch || kind == command_kind::merge_prepared) {
+    resolve_object_command(context,delta,grammar_detail::name_list_command_semantics()); return;
   }
   if (kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind) || kind == command_kind::sample_min_many || kind == command_kind::spr_min_many || kind == command_kind::spr_min_best_many || kind == command_kind::spr_min_descent_many || kind == command_kind::spr_min_feedback || kind == command_kind::spr_min_collect) { resolve_resident_command(context, delta); return; }
   uint64_t environment{};
@@ -1159,7 +1191,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
     }
     char name[64]{}; memcpy(name, source.data + begin, size_t(end - begin));
     if (!valid_name(name)) { delta.fail("invalid object identifier", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return; }
-    if ((kind == command_kind::fitch || kind == command_kind::sample_batch || kind == command_kind::spr || kind == command_kind::extract_many) && !i && end - begin > 61) {
+    if ((kind == command_kind::sample_batch || kind == command_kind::spr || kind == command_kind::extract_many) && !i && end - begin > 61) {
       delta.fail("PREFIX exceeds 61 bytes", {context.subject().source.begin + size_t(begin), context.subject().source.begin + size_t(end)}); return;
     }
   }
@@ -1200,8 +1232,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and described scientific commands kinds22..46 use bits21..45.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45);
+  // and described scientific commands kinds22..47 use bits21..46.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -1944,6 +1976,76 @@ int merge_response_summary(FILE* output, char const* label, char const* name,
     (unsigned long long)budget.limit_bytes, (unsigned long long)budget.current_bytes,
     (unsigned long long)budget.peak_bytes, (unsigned long long)budget.scratch_peak_bytes,
     (unsigned long long)budget.allocations, (unsigned long long)budget.tracked_copy_bytes, continued ? "" : "\n");
+}
+bool prepared_merge_response(FILE* output, const char* destination, object_handle handle,
+    resident_prepared_merge_report const& report) noexcept {
+  if (merge_response_summary(output,"merge_prepared",destination,handle,report.common,true) < 0) return false;
+  const auto& batch = report.batch; const auto& controller = report.controller;
+  const response_number summary[]{
+    {"unique_sources",report.unique_sources},{"preparation_started",batch.started},
+    {"preparation_workers_requested",batch.workers_requested},{"preparation_workers_used",batch.workers_used},
+    {"preparation_submitted",batch.submitted},{"preparation_succeeded",batch.succeeded},
+    {"preparation_failed",batch.failed},{"preparation_cancelled",batch.cancelled},
+    {"preparation_aggregate_reserved_bytes",batch.aggregate_reserved_bytes},{"preparation_total_ns",batch.total_ns},
+    {"preparation_source_current_bytes",report.source_current_bytes},
+    {"preparation_controller_current_bytes",report.controller_current_bytes},
+    {"controller_limit_bytes",controller.limit_bytes},{"controller_current_bytes",controller.current_bytes},
+    {"controller_peak_bytes",controller.peak_bytes},{"controller_scratch_peak_bytes",controller.scratch_peak_bytes},
+    {"controller_allocations",controller.allocations},{"controller_tracked_copy_bytes",controller.tracked_copy_bytes}
+  };
+  if (!response_numbers(output,summary,sizeof(summary)/sizeof(*summary))) return false;
+  for (size_t i = 0; i < report.common.count; ++i) {
+    const auto& input = report.common.inputs[i];
+    if (fprintf(output,
+        "merge_prepared_input %s index=%u source=%u:%llu attempted=%u added=%u problem=%u problem_offset=%llu add_ns=%llu preparation_index=%llu\n",
+        destination,unsigned(i),input.source.slot,(unsigned long long)input.source.generation,
+        unsigned(input.attempted),unsigned(input.added),unsigned(input.problem),
+        (unsigned long long)input.problem_offset,(unsigned long long)input.add_ns,
+        (unsigned long long)report.input_to_preparation[i]) < 0) return false;
+  }
+  for (size_t i = 0; i < report.unique_sources; ++i) {
+    const auto& job = report.preparations[i]; const auto& native = job.preparation;
+    const auto& projection = native.projection_work; const auto& alternative = native.alternative_work;
+    const auto& owner = job.memory;
+    const response_number fields[]{
+      {"attempted",native.attempted},{"prepared",native.prepared},{"cancelled",native.cancelled},
+      {"source_nodes",native.source_nodes},{"source_edges",native.source_edges},
+      {"alternative_scanned_edges",native.alternative_scanned_edges},{"alternative_checks",native.alternative_checks},
+      {"projection_edges",projection.edges},{"projection_mutations",projection.mutation_records},
+      {"projection_alleles",projection.allele_values},{"projection_shared_updates",projection.shared_updates},
+      {"projection_copied_materializations",projection.copied_materializations},
+      {"projection_copied_builds",projection.copied_builds},
+      {"alternative_projection_edges",alternative.edges},{"alternative_projection_mutations",alternative.mutation_records},
+      {"alternative_projection_alleles",alternative.allele_values},{"alternative_projection_shared_updates",alternative.shared_updates},
+      {"alternative_projection_copied_materializations",alternative.copied_materializations},
+      {"alternative_projection_copied_builds",alternative.copied_builds},
+      {"projection_ns",native.projection_ns},{"alternative_ns",native.alternative_ns},{"total_ns",native.total_ns},
+      {"payload_bytes",native.payload_bytes},{"native_budget_current_bytes",native.budget_current_bytes},
+      {"native_budget_peak_bytes",native.budget_peak_bytes},{"problem",uint64_t(native.problem)},
+      {"problem_offset",native.problem_offset},{"owner_limit_bytes",owner.limit_bytes},
+      {"owner_current_bytes",owner.current_bytes},{"owner_peak_bytes",owner.peak_bytes},
+      {"owner_scratch_peak_bytes",owner.scratch_peak_bytes},{"owner_allocations",owner.allocations},
+      {"owner_tracked_copy_bytes",owner.tracked_copy_bytes}
+    };
+    if (fprintf(output,"merge_prepared_job %s index=%u source=%u:%llu input_index=%llu status=%u",
+        destination,unsigned(i),job.source.slot,(unsigned long long)job.source.generation,
+        (unsigned long long)job.input_index,unsigned(job.status)) < 0 ||
+        !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  for (size_t i = 0; i < report.common.count; ++i) {
+    const auto& native = report.imports[i]; const auto source = report.common.inputs[i].source;
+    const response_number fields[]{
+      {"attempted",native.attempted},{"added",native.added},{"source_nodes",native.source_nodes},
+      {"source_edges",native.source_edges},{"transfer_roots",native.transfer_roots},
+      {"transfer_map_bytes",native.transfer_map_bytes},{"transfer_ns",native.transfer_ns},
+      {"total_ns",native.total_ns},{"problem",uint64_t(native.problem)},{"problem_offset",native.problem_offset}
+    };
+    if (fprintf(output,"merge_prepared_import %s index=%u source=%u:%llu preparation_index=%llu",
+        destination,unsigned(i),source.slot,(unsigned long long)source.generation,
+        (unsigned long long)report.input_to_preparation[i]) < 0 ||
+        !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  return true;
 }
 bool fragment_response_work(FILE* output, fragment_context_batch_report const& fragments,
     bool newline = true) noexcept {
@@ -3041,6 +3143,14 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             (unsigned long long)input.stage_ns, (unsigned long long)input.attach_ns);
         }
       }
+    } else if (kind == command_kind::merge_prepared) {
+      object_handle sources[4]{}; resident_prepared_merge_report report{};
+      const auto count = size_t(expected.names-1);
+      for (size_t i = 0; i < count; ++i)
+        if (!workspace.lookup(names[i+1],sources[i],err)) return failed();
+      if (!workspace.merge_graphs_prepared(names[0],sources,count,handle,report,err)) return failed();
+      ++impl_->committed; // ONE independent published graph precedes every response.
+      if (output && !prepared_merge_response(output,names[0],handle,report)) written=-1;
     } else if (kind == command_kind::merge || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final) {
       const bool final_context = kind == command_kind::merge_fragments_final;
       const bool batch = kind == command_kind::merge_fragments;

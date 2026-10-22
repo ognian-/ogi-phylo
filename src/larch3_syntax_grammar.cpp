@@ -122,6 +122,70 @@ constexpr production object_probes[]{
   {8,0,validate_bad3,8}, {9,0,validate_bad4,10}
 };
 constexpr syntax_description object_diagnostics{object_probes,8,true};
+constexpr atom merge_keyword{atom_kind::literal, {"merge",5}};
+constexpr atom fitch_keyword{atom_kind::literal, {"fitch",5}};
+constexpr atom prepared_keyword{atom_kind::literal, {"merge_prepared",14}};
+constexpr atom merge_one[]{merge_keyword,opening,name,comma,base_name,closing};
+constexpr atom merge_two[]{merge_keyword,opening,name,comma,base_name,comma,fragment_name,closing};
+constexpr atom merge_three[]{merge_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,closing};
+constexpr atom merge_four[]{merge_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,comma,third_fragment_name,closing};
+constexpr atom fitch_one[]{fitch_keyword,opening,name,comma,base_name,closing};
+constexpr atom fitch_two[]{fitch_keyword,opening,name,comma,base_name,comma,fragment_name,closing};
+constexpr atom fitch_three[]{fitch_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,closing};
+constexpr atom fitch_four[]{fitch_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,comma,third_fragment_name,closing};
+constexpr atom prepared_one[]{prepared_keyword,opening,name,comma,base_name,closing};
+constexpr atom prepared_two[]{prepared_keyword,opening,name,comma,base_name,comma,fragment_name,closing};
+constexpr atom prepared_three[]{prepared_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,closing};
+constexpr atom prepared_four[]{prepared_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,comma,third_fragment_name,closing};
+constexpr production merge_alternatives[]{
+  {uint32_t(merge_kind),uint64_t{1}<<(merge_kind-1),merge_one,6},
+  {uint32_t(merge_kind),uint64_t{1}<<(merge_kind-1),merge_two,8},
+  {uint32_t(merge_kind),uint64_t{1}<<(merge_kind-1),merge_three,10},
+  {uint32_t(merge_kind),uint64_t{1}<<(merge_kind-1),merge_four,12}
+};
+constexpr production fitch_alternatives[]{
+  {uint32_t(fitch_kind),uint64_t{1}<<(fitch_kind-1),fitch_one,6},
+  {uint32_t(fitch_kind),uint64_t{1}<<(fitch_kind-1),fitch_two,8},
+  {uint32_t(fitch_kind),uint64_t{1}<<(fitch_kind-1),fitch_three,10},
+  {uint32_t(fitch_kind),uint64_t{1}<<(fitch_kind-1),fitch_four,12}
+};
+constexpr production prepared_alternatives[]{
+  {uint32_t(merge_prepared_kind),uint64_t{1}<<(merge_prepared_kind-1),prepared_one,6},
+  {uint32_t(merge_prepared_kind),uint64_t{1}<<(merge_prepared_kind-1),prepared_two,8},
+  {uint32_t(merge_prepared_kind),uint64_t{1}<<(merge_prepared_kind-1),prepared_three,10},
+  {uint32_t(merge_prepared_kind),uint64_t{1}<<(merge_prepared_kind-1),prepared_four,12}
+};
+struct named_graph_operation { uint64_t kind; syntax_description syntax; char const* signature; };
+// Each whole description has36 atoms, not a combined108-atom table.
+constexpr named_graph_operation named_graph_operations[]{
+  {merge_kind,{merge_alternatives,4,true},"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])"},
+  {fitch_kind,{fitch_alternatives,4,true},"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])"},
+  {merge_prepared_kind,{prepared_alternatives,4,true},"expected merge_prepared(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])"}
+};
+constexpr production named_graph_prefix[]{
+  {uint32_t(merge_kind),0,merge_one,1}, {uint32_t(fitch_kind),0,fitch_one,1},
+  {uint32_t(merge_prepared_kind),0,prepared_one,1}
+};
+constexpr syntax_description named_graph_keywords{named_graph_prefix,3,false};
+constexpr atom role4{atom_kind::native_terminal,{}, {},0,4};
+constexpr atom diagnostic_keyword{atom_kind::native_terminal,{}, {},0};
+// The selected keyword is already certified above. These ERROR-ONLY probes
+// describe2..5 roles; they cannot emit a fact or recognize a valid source.
+constexpr atom names_bad2[]{diagnostic_keyword,opening,role0,comma,role1,closing};
+constexpr atom names_bad3[]{diagnostic_keyword,opening,role0,comma,role1,comma,role2,closing};
+constexpr atom names_bad4[]{diagnostic_keyword,opening,role0,comma,role1,comma,role2,comma,role3,closing};
+constexpr atom names_bad5[]{diagnostic_keyword,opening,role0,comma,role1,comma,role2,
+  comma,role3,comma,role4,closing};
+constexpr production names_probes[]{
+  {2,0,names_bad2,6}, {3,0,names_bad3,8}, {4,0,names_bad4,10}, {5,0,names_bad5,12}
+};
+constexpr syntax_description names_diagnostics{names_probes,4,true};
 constexpr atom edge_literal{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 3};
 constexpr atom first_selected_edge{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 5};
 constexpr atom second_selected_edge{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
@@ -409,8 +473,8 @@ bool any_role_token(void const*, uint16_t terminal, token_stream const& stream,
   return terminal == 0 && ordinal < stream.count;
 }
 struct object_diagnostic_input {
-  token_view cells[10]{};
-  token_range arguments[4]{};
+  token_view cells[12]{};
+  token_range arguments[5]{};
   size_t count{};
 };
 token_view diagnostic_token(void const* opaque, size_t ordinal) noexcept {
@@ -441,7 +505,7 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
   output.cells[output.count++] = stream.at(stream.user,0);
   output.cells[output.count++] = open;
   const auto append = [&](size_t end) noexcept {
-    if (first == end || names == 4) return false;
+    if (first == end || names == 5) return false;
     output.arguments[names++] = {input.raw(first),input.raw(end-1)+1,true};
     // Multi-token roles cannot be identifiers/quoted paths, but their complete
     // source range must survive as the eventual wrong-role diagnostic anchor.
@@ -534,6 +598,75 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
     }
   }
   return status::native_error;
+}
+
+ckit::grammar::status recognize_named_graph_command(ckit::context& context,
+    size_t begin, size_t end, named_graph_command_syntax& output) noexcept {
+  lexical_input input{&context,begin,end};
+  size_t count{};
+  for (size_t i = begin; i < end; ++i)
+    if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
+  const token_stream stream{&input,count,token_at};
+  syntax_matches prefix{};
+  const auto targeted = match(named_graph_keywords,stream,0,count,prefix);
+  if (targeted != status::matched) return targeted;
+  if (prefix.count != 1) return status::invalid;
+  named_graph_operation const* operation{};
+  for (const auto& candidate : named_graph_operations)
+    if (candidate.kind == prefix.matches[0].id) { operation = &candidate; break; }
+  if (!operation) return status::invalid;
+  output = {};
+  output.kind = operation->kind;
+  output.problem = context.subject().source;
+  syntax_matches matches{};
+  const auto result = match(operation->syntax,stream,0,count,matches);
+  if (result == status::matched) {
+    if (matches.count != 1) return status::invalid;
+    const auto& selected = matches.matches[0];
+    named_graph_command_syntax prepared{};
+    prepared.kind = selected.id;
+    prepared.candidates = selected.candidates;
+    bool gap{};
+    for (size_t i = 0; i < 5; ++i) {
+      const auto& capture = selected.captures[i];
+      if (!capture.present) { gap = true; continue; }
+      if (gap || capture.end != capture.begin+1) return status::invalid;
+      prepared.names[i] = {input.raw(capture.begin),input.raw(capture.end-1)+1,true};
+      ++prepared.name_count;
+    }
+    if (prepared.name_count < 2) return status::invalid;
+    output = prepared;
+    return status::matched;
+  }
+  if (result == status::invalid || result == status::exhausted) return result;
+  object_diagnostic_input locations{};
+  if (!diagnostic_ranges(input,stream,locations)) return status::native_error;
+  const token_stream diagnostic_stream{&locations,locations.count,diagnostic_token};
+  syntax_matches probes{};
+  const auto diagnostic = match(names_diagnostics,diagnostic_stream,0,locations.count,
+                                probes,{any_role_token,nullptr,1});
+  if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
+  if (diagnostic == status::matched && probes.count == 1) {
+    const auto& probe = probes.matches[0];
+    if (probe.id < 2 || probe.id > 5) return status::invalid;
+    for (size_t i = 0; i < probe.id; ++i) {
+      const auto& capture = probe.captures[i];
+      if (!capture.present || capture.end != capture.begin+1) return status::invalid;
+      if (diagnostic_stream.at(diagnostic_stream.user,capture.begin).kind != ckit::token_kind::identifier) {
+        const auto& range = locations.arguments[i];
+        output.problem = {context.token_at(range.begin).source.begin,
+                          context.token_at(range.end-1).source.end};
+        break;
+      }
+    }
+  }
+  return status::native_error;
+}
+
+char const* named_graph_command_signature(uint64_t kind) noexcept {
+  for (const auto& operation : named_graph_operations)
+    if (operation.kind == kind) return operation.signature;
+  return "unknown named graph command grammar operation";
 }
 
 char const* object_command_signature(uint64_t kind) noexcept {

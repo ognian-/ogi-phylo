@@ -76,6 +76,37 @@ constexpr clause object_clauses[]{
 constexpr semantic_description object_meaning{
   inputs,2,object_clauses,10,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate named_graph_matches[][2]{
+  {{0,0,__UINT64_MAX__,merge_kind},{0,15,__UINT64_MAX__,2}},
+  {{0,0,__UINT64_MAX__,merge_kind},{0,15,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,merge_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,merge_kind},{0,15,__UINT64_MAX__,5}},
+  {{0,0,__UINT64_MAX__,fitch_kind},{0,15,__UINT64_MAX__,2}},
+  {{0,0,__UINT64_MAX__,fitch_kind},{0,15,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,fitch_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,fitch_kind},{0,15,__UINT64_MAX__,5}},
+  {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,2}},
+  {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,5}}
+};
+constexpr clause named_graph_clauses[]{
+  {named_graph_matches[0],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[1],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[2],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[3],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[4],2,uint16_t(object_action::prefixed_name_list),0,{},false,true,0},
+  {named_graph_matches[5],2,uint16_t(object_action::prefixed_name_list),0,{},false,true,0},
+  {named_graph_matches[6],2,uint16_t(object_action::prefixed_name_list),0,{},false,true,0},
+  {named_graph_matches[7],2,uint16_t(object_action::prefixed_name_list),0,{},false,true,0},
+  {named_graph_matches[8],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[9],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[10],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[11],2,uint16_t(object_action::name_list),0,{},false,true,0}
+};
+constexpr semantic_description named_graph_meaning{
+  inputs,2,named_graph_clauses,12,command_key,ckit::fact_domain::semantic
+};
 constexpr predicate resident_kind[]{
   {0, 0, __UINT64_MAX__, merge_fragment_kind},
   {0, 15, __UINT64_MAX__, 3}
@@ -224,6 +255,10 @@ ckit::grammar::semantic_description const& constant_semantics() noexcept {
 
 ckit::grammar::semantic_description const& object_command_semantics() noexcept {
   return object_meaning;
+}
+
+ckit::grammar::semantic_description const& name_list_command_semantics() noexcept {
+  return named_graph_meaning;
 }
 
 ckit::grammar::status apply_resident_command_semantics(
