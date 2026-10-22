@@ -266,6 +266,57 @@ admission until independent review and ROOT's scoped plan commit.
 Frontend grammar scope is specified separately immediately below; its legacy
 scientific dispatch and wires remain unchanged.
 
+### Campaign78 frontend — describe five active legacy command families
+
+Migrate `load`, `stats`, `save`, `drop` and `validate` from the ACTIVE handwritten
+verb/argument and semantic fallback, not merely a dormant parser. This companion
+scope shares ordinal1 above; neither lane counts separately. Production is
+authorized only after independent review and ROOT commits this concrete plan.
+
+- Independently authored WHOLE syntax productions own all accepted signatures:
+  `load(NAME,QUOTED_PATH|PATH_CONSTANT)`, the corresponding `save` alternatives,
+  `stats(NAME)`, `drop(NAME)`, and `validate(NAME0[,NAME1[,NAME2[,NAME3]]])`.
+  These are ten productions/60 atoms/max4 captures, within existing16/64/8 caps.
+  A separate five-keyword prefix description selects this group. Once a keyword
+  is selected, malformed syntax is final: NEVER call `split_arguments` or the
+  older acceptance/resolution path for these verbs. No shared API/cap growth.
+- Separate semantic descriptions contain ten exact kind/path-tag/name-count
+  clauses, with existing own-syntax and ACTUAL immediate predecessor-command
+  requirements. Missing predecessor support blocks; completed negative support
+  is not fabricated. Small grammar-selected native leaves validate/copy names,
+  resolve real constant dependencies and decode paths; grammar owns command,
+  arity, path-kind/dash policy and final semantic publication. Existing native
+  runtime actions remain unchanged, not moved into a second interpreter.
+- Preserve pointer-free facts: load/save name1..2, path span3..4, literal owner7,
+  path/path-name tag15 and environment14; validate spans1..8/count15; fixed
+  one-name commands retain their old layout. Path aliases retain the real
+  literal owner's generation/span and dependency, not a transient pointer.
+  Keep name63/path4095, escapes, numeric-versus-path errors, name-before-path
+  error priority, input dash allowed/output dash rejected. Preserve required
+  diagnostic messages and argument-use spans; wrapper/arity errors use the
+  whole subject. Grammar-authored failure probes may locate malformed roles,
+  but MUST NOT reimplement an argument-acceptance parser behind diagnostics.
+- Preserve all existing command kinds/masks, response key sets/order, science,
+  check-only, comments/newlines, NeedInput/append, actual source-predecessor
+  reads, owned-source edits/reuse and once-only consumption, including sticky
+  operation/output failures. Keep the old five-verb branches removed from the
+  active fallback rather than leaving two acceptance or semantic authorities.
+- Frontend owner changes only `src/larch3.cpp`, private grammar header and
+  syntax/semantic grammar TUs as needed; independent tests own actual shared
+  match/apply fixtures and a compact CLI supplement. Pin all10 signatures,
+  rejected arities/roles, quoted/aliased paths and exact typed-error spans,
+  real pending/negative predecessor support, copied-source/edit reuse, P1/P4,
+  load/save/drop/validation effects, replay/check-only and bounded I/O failure.
+  Reuse affected existing path/drop/save/validate/constants/stream tests and
+  ROOT's proportional explicit five-profile scope; no compulsory timing win.
+- Remaining ACTIVE handwritten command fallback is explicitly19 verbs:
+  `help`, `quit`, `sample`, `sample_batch`, `spr`, `begin`, `advance`, `inspect`,
+  `finish`, `clades`, `retire`, `objects`, `fitch`, `merge`, `extract`,
+  `extract_many`, `merge_clade`, `merge_clades`, `merge_clades_into`.
+  Numeric primary/group handling and path decoding remain bounded native
+  leaves. This is significant supported-language policy migration, NOT a claim
+  of completed larch3 grammar conversion or full scripting-language coverage.
+
 ## Campaign77 — evolving uniform nonworsening walk and retained merge-back
 
 Selected AFTER genuine C44/larch76 closure2026-10-22 10:22:50UTC: shared
