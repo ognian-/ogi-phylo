@@ -15,7 +15,21 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Current App82 implements a typed retained `workspace::walk_merger` overload
+Current App83 exposes the existing typed walk through a concrete nested literal:
+
+```text
+merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET));
+```
+
+All nine numeric roles accept checked expressions/earlier submission constants;
+COUNT/STEPS=1..4 and radius/cap are positive. Selection precedes the finite
+per-trajectory committed-worsening budget check; improvements never refund it.
+Publish explicitly. Existing neutral commands/wires remain unchanged. Release
+retry14/14 and FIRST Debug/ASan/UBSan/TSan10/10 each PASS; final coordinated
+review/scoped clean closure PASS at1/10 under the active ten-campaign goal.
+See [App83 results](RESULTS.md#eighty-third-campaign-budgeted-retained-walk-scripting).
+
+App82 introduced a typed retained `workspace::walk_merger` overload
 accepting the native walk options by copied value. It reuses the same minimum-
 sampling/baseline-FIRST/joined-walk/final-assignment transaction, with independent
 worsening budgets per trajectory and no new script command, flag, output slot
@@ -37,7 +51,7 @@ App81 implements an API-first SPR walk policy with explicit per-move
 acceptance threshold and cumulative committed-worsening budget, both default0.
 Uniform selection precedes the remaining-budget check; a blocked draw stops
 successfully without committing or claiming convergence. No new resident
-command/flag exposes this policy yet, and enlarged native report records may
+command/flag exposed this policy at that closure, and enlarged native report records may
 change physical allocation-byte observations.
 
 `sample`, `sample_batch`, `extract` and `extract_many` now compose ORIGINAL

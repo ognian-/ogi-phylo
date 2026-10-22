@@ -5,7 +5,60 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [typed retained budgeted walks and final command migration](#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration), COMPLETE with qualifying Release53/53 and FIRST Debug/ASan/UBSan/TSan44/44 each PASS. Independent final reviews and scoped clean/drained closure PASS; FINAL ordinal5 counts ONCE and the SAME C46–50/larch78–82 goal is COMPLETE5/5. All five campaigns are complete. Earlier histories remain unchanged; no sixth scope is selected or started.
+Current implementation: [budgeted retained-walk scripting](#eighty-third-campaign-budgeted-retained-walk-scripting), qualified across all five profiles with final independent review and scoped clean/drained closure PASS. Ordinal1 counts ONCE; the NEW C51–60/larch83–92 goal remains ACTIVE1/10. Preceding completed histories are not recounted.
+
+## Eighty-third campaign: budgeted retained-walk scripting
+
+Reviewed plan `07b724d` preceded frontend/help `0400fac` and copied-report writer
+`92e6446`; independent private/native/CLI tests are `f99e1da`/`7c9f225`/`d6927cd`.
+`merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,
+budget(STEPS,THRESHOLD,BUDGET))` calls the EXISTING82 typed retained transaction;
+no selector, kernel, orchestration, options owner or flag is added. Neutral's
+literal policy, scientific/RNG behavior, counters and wires stay unchanged.
+
+Actual closed original grammarlets drive independent outer18-atom/eight-capture
+and inner8-atom/three-capture productions, with exact nested-parent identity.
+Outer arity precedes source-order roles/no-fold checks; inner arity is checked
+when its role is reached, before its three expressions. ALL syntax precedes
+name63 validation and numeric folds. Independent outer/inner recipes own early
+COUNT/START, positive radius/cap and STEPS cuts; full expressions/constants retain
+32-token/depth8 and22-constant/read24 bounds. One semantic fact reads the real
+predecessor/environment; no extra inner fact or shared-capacity growth occurs.
+
+The per-trajectory budget is finite even at UINT64_MAX. Uniform choice precedes
+the remaining-budget guard; only COMMITTED positive deltas spend it, without
+refund. Baselines ingest FIRST; successful committed endpoints require fresh
+full total+UA Fitch verification. Explicit publish/retire remains separate and
+source-free. NEW command success counts once BEFORE output; failure counts once
+iff any actual copied baseline/endpoint add_attempted flag is true, even added0.
+Guards with no public attempt count0; no public-prefix rollback/replay is implied.
+
+Copied summary/job/LAST/assignment rows have47/36/31/19 keys,1+4*COUNT rows.
+Strict scanner-best and random chosen witness are distinct; cumulative MERGE
+history is not per-call work, and postcleanup CURRENT is not peak/reservation.
+Workers_used describes pool geometry, not measured simultaneous activity.
+All source/test reviews and FIRST production-only R/D/A/U/T builds PASS in
+8.962/2.744/5.637/5.392/3.773s (configure0.389/0.497/0.509/0.509/0.506s).
+These are configured incremental nonisolated j2 wall observations, not cold/RSS
+measurements; no tests were executed by those production-only builds. FIRST
+affected test-build costs are4.998/4.054/5.310/6.157/4.463s in the same profile order.
+FIRST Release runtime is13/14 in3.569s with34 new CLI children: only the CLI's
+Python oracle errors. After removal it wrongly treats an originally ternary
+parent as binary, deleting it before ID6/src6→dst4 append. Reviewed TEST-only
+`a8377b1` retains the ORIGINAL binary predicate and adds a regression, without
+changing expected science/schema/witnesses, production or rebuilding C++.
+Native command/private grammar and all other13 checks already PASS; the
+original failed run remains preserved. Release retry passes14/14 in3.319s;
+FIRST Debug/ASan/fail-fast UBSan/TSan each pass10/10 in4.654/9.463/5.753/21.316s
+shell wall. EVERY qualifying profile executes all38 new CLI children. Independent
+native/CLI checks cover block/no endpoint, paid14N/19E/5M, return14/19/3 and
+four-job27/49/12 with total+UA, source-free publication and durable-prefix truth.
+All native/compiler jobs are drained. Final independent review and scoped
+clean/drained closure PASS; ordinal1 counts ONCE at ACTIVE1/10. Originals remain external in
+`campaign51-larch83.5w8rfn`.
+There is no timing/scaling/escape/biology or full optimizer-parity claim.
+Every-step checkpoint retention would need same-owner/RNG continuation and
+bounded storage; it remains an unselected candidate, not this command's behavior.
 
 ## Eighty-second campaign: typed retained budgeted walks and final command migration
 

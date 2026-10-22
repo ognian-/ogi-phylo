@@ -3,11 +3,13 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **0/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **1/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
-App83 selects script access to the existing typed budgeted retained walk through
+App83 implements script access to the existing typed budgeted retained walk through
 a concrete nested budget literal, without new shared capture limits or an options
-owner/framework. Record the concrete plan before source edits; preserve existing
+owner/framework. Qualification, final review and coordinated scoped clean/drained
+closure PASS; ordinal1 counts ONCE. Record the
+concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
 ten-feature promise. No compulsory benchmark/20B/production gate. Use disjoint
@@ -195,15 +197,26 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign83 — script access to typed retained budgeted walks
+## Campaign83 — script access to typed retained budgeted walks: complete,1/10
 
 Selected after completed C50/larch82 and the NEW ten-campaign authorization.
-Progress remains **0/10; SAME goal ACTIVE**: this is a concrete implementation
-plan, not completed work. Reuse the existing82 typed retained transaction and81
+Progress is **1/10; SAME goal ACTIVE**; ordinal1 counts ONCE. Reviewed plan
+`07b724d` preceded frontend/help `0400fac`, copied writer `92e6446` and independent
+tests `f99e1da`/`7c9f225`/`d6927cd`. Source/test reviews and all five production-only
+builds PASS. Release retry14/14 and FIRST Debug/ASan/UBSan/TSan10/10 each PASS,
+with38 actual new CLI children per qualifying profile; native jobs are drained.
+FIRST Release13/14/34 children is retained: TEST-only `a8377b1` corrects its
+Python oracle's multifurcating-parent suppression, with production unchanged.
+Final independent review and scoped clean/drained coordinated closure PASS.
+See [current evidence](RESULTS.md#eighty-third-campaign-budgeted-retained-walk-scripting).
+Reuse the existing82 typed retained transaction and81
 budgeted selector; no new kernel, selector, orchestration, policy owner, command
 flag or shared grammar capacity is selected. Later campaigns follow actual
 findings, not a ten-feature promise. External originals belong in
 `campaign51-larch83.5w8rfn`.
+Every-accepted-checkpoint retention is only a candidate: it would require actual
+same-owner/RNG continuation and bounded storage, not repeated fresh walk calls.
+It is not selected or implemented here.
 
 ### Concrete nested syntax and independent meaning
 
