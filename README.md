@@ -43,8 +43,9 @@ radius-best descent; runtime/technical/FIRST finite and author/nonauthor packet
 checks, final documentation review and scoped clean/drained closure PASS.
 Ordinal10 is counted ONCE and the SAME goal is COMPLETE at10/10.
 
-A new FIVE-campaign authorization covers C41–45/larch73–77, currently4/5;
-Campaign76 evaluation/reviews and scoped clean-drained closure PASS.
+The FIVE-campaign authorization covers C41–45/larch73–77, COMPLETE5/5;
+Campaign77 execution/evaluation/reviews and final-document review/scoped
+clean/drained closure PASS. No sixth scope is selected.
 Campaign73 is COMPLETE and counted ONCE. The actual command
 `spr_min_feedback(joined,source,1979,3,2,20,3,2);` runs count1..4 trajectories
 over1..2 private feedback rounds, IDs `round*count+i`, then publishes ONE owned
@@ -94,8 +95,21 @@ minimum choices. All five final25-test profiles, first CLI5methods/26children,
 old75+new76 host15/15 and FIRST functional pair/both packet audits PASS.
 Earlier focused TEST-only cap assertions remain preserved. Tiny P1/P4 timings
 are not scaling/allocator/biology rankings or full optimizer parity.
-Ordinal4 is counted ONCE at4/5 after final review/closure; Campaign77 is unselected.
+Ordinal4 is counted ONCE at4/5 after final review/closure. Neutral walks were only
+an unselected follow-up at that closure; Campaign77 records their later selection.
 See [Campaign76 evidence](RESULTS.md#seventy-sixth-campaign-opt-in-nonworsening-retained-collection).
+
+Campaign77 adds `merger_walk_neutral(grow,1979,2718,3,3,3,32,2);`: separately
+seeded uniform nonworsening choices on each CURRENT topology, not frozen-baseline
+topK selection. Complete scans precede every draw/commit; required final Fitch
+verifies and ingests only each accepted trajectory's final endpoint. The actual
+tiny fixture gives six neutral commits, two revisits and one NEW endpoint:
+21N/36E/21M, not guaranteed gain/novelty/convergence. All five full28-test profiles,
+corrected actual CLI5methods/27children, mocked22/22 and FIRST finite pair/both
+packet audits PASS; earlier focused TEST-only failures remain preserved.
+Ordinal5 is counted ONCE5/5 after final review/closure; the SAME goal is COMPLETE,
+and no sixth campaign has started.
+See [Campaign77 evidence](RESULTS.md#seventy-seventh-campaign-evolving-uniform-nonworsening-walk).
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
@@ -616,6 +630,9 @@ merger_begin(BUILDER, BASE);
 merger_stage(BUILDER, DONOR, EDGE);
 merger_stage_fragment(BUILDER, SOURCE);
 merger_add(BUILDER, SOURCE);
+merger_collect(BUILDER, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES);
+merger_collect_neutral(BUILDER, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES);
+merger_walk_neutral(BUILDER, SAMPLE_SEED, MOVE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_STEPS);
 merger_publish(DEST, BUILDER);
 merger_publish_prepared(DEST, BUILDER);
 merger_retire(BUILDER);
@@ -636,6 +653,17 @@ objects;
 objects();
 ```
 
+The retained collection/walk commands accept single decimal uint64 literals,
+not expressions/constants; COUNT and MAX_MOVES/MAX_STEPS are1..4. Walk sampling
+and move seeds are independent. A READY builder supplies one temporary canonical
+source; all walks join before final Fitch/verification and ordered endpoint adds.
+PUBLIC accepted prefixes survive later failures; this is not ALL/NONE rollback.
+Publish explicitly afterward: no per-step graph owner or implicit end snapshot.
+Held admission is inventory (MERGE once)+source OUTPUT+controller+
+COUNT×(WORKING+assigned OUTPUT), not multiplied by steps. Native CURRENT-based
+admissions are distinct from that full-LIMIT reservation and process RSS.
+Walk wire reports actual aggregate+LAST observations, not a full step journal.
+
 Newlines or semicolons terminate commands outside quotes and delimiters;
 an open quote or argument list requests continuation with `... ` on a terminal.
 Names are identifiers of at most 63 bytes. Load/save accept a quoted path or
@@ -643,7 +671,7 @@ bare earlier path-constant name. Quoted paths use double quotes and support
 `\\`, `\"`, `\n` and `\t` escapes, with at most 4,095 decoded bytes. Native
 plain/gzip file loading uses the existing importer; `load(..., "-")` and
 `save(..., "-")` are rejected because stdin/stdout belong to the interpreter.
-Numeric command arguments accept unsigned decimal literals in
+Earlier expression-capable numeric command arguments accept unsigned decimal literals in
 `0..18446744073709551615`, earlier numeric constants, binary `+`, `-`, `*`
 and grouping parentheses;
 leading zeros remain decimal. Every intermediate is checked, with no unary

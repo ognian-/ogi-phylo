@@ -5,7 +5,90 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [opt-in nonworsening retained collection](#seventy-sixth-campaign-opt-in-nonworsening-retained-collection). Runtime/technical/original-packet/final-document reviews and scoped clean-drained closure PASS; ordinal4 is counted ONCE at4/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+Current implementation: [evolving uniform nonworsening walk](#seventy-seventh-campaign-evolving-uniform-nonworsening-walk). Runtime/technical/author+nonauthor original-packet/final-nine-document reviews and scoped commits/actual clean-drained closure PASS; FINAL ordinal5 is counted ONCE5/5 and the SAME C41–45/larch73–77 goal is COMPLETE. No sixth campaign is selected or started. The preceding ten-campaign goal remains COMPLETE10/10; earlier histories remain.
+
+## Seventy-seventh campaign: evolving uniform nonworsening walk
+
+Reviewed plan `f6712cf` preceded implementation. Actual
+`merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS)`
+uses separate sampling and `scored_spr_seed(move_seed,id)` SplitMix streams.
+Each COMPLETE scan visits CURRENT active topology/stable IDs, then chooses
+uniformly among ALL valid directed records with score≤that step's baseline.
+This is not frozen topK, strict best, unique-topology sampling or guaranteed
+gain/novelty/convergence. No incomplete prefix consumes a selection draw.
+Native caller-owned full journals and separately encoded CLI science prove
+real evolving/revisit/positive-UA/zero-score cases, not production-picked tables.
+The wire has101/19/19/96/29/105/79/13 keys in summary/before/after/phase/view/job/
+LAST/owner groups; LAST strict `scan_best_*` stays separate from chosen witness.
+
+The READY retained wrapper seeds no new merger and creates no public slot/end
+snapshot. All baseline assignments verify before ordered baseline-FIRST adds;
+ALL walks join before any endpoint assignment/add. Fresh compact/Fitch/full
+verification must match known endpoint total AND UA; accepted neutral steps
+qualify even without improvement. Only FINAL endpoints enter the PUBLIC merger,
+not intermediate graphs. Real accepted prefixes remain on later failure; no
+ALL/NONE rollback is promised. Whole retained history counts once at retirement.
+
+Preliminary Debug focused4/6 retained two TEST-only failures: explicit positive-UA
+survivor validation (`3cc1187`) and an EPIPE control whose unplanned second
+raw-source scan exceeded cap32 (`892285de` changes only that control to one step).
+Corrected focused7/7 PASS; neither failure required a production fix or finite retry. Source-only
+tiny dst3→4/controller-observation timing corrections were pre-execution findings,
+not failed runs. An independent audit adapter's stale-geometry correction/log is
+also host evidence, not native failure or packet reacquisition. FIRST ROOT-admitted
+author mocked22/22 (75seven+76eight+77seven) PASS. All five FIRST full scopes PASS28/28,
+including actual CLI5methods/27children: Release5.144013231s, Debug9.130202096s,
+ASan19.905332205s, fail-fast UBSan12.682557220s, TSan40.710783858s.
+Technical audit PASS335objects/268 matching DWARF producers/201 instrumented
+objects/235 matching archive members in20archives/100ELFs. Ordinary dependencies
+remain libc+allowed zlib, development sanitizer runtimes excepted. Selected
+context/link qualification is not production certification. External audit SHA
+`68aba13025c12646cc267cd1d7f2d752850ffe411c8b2c848d72f85da3ebf166`.
+
+FIRST finite P1/P4 pair PASS without repair/retry/redraw in external
+`campaign45-larch77-verification.QYksi3/campaign77-merger-walk-neutral-attempt1.tsv`
+and manifest/raw:32cells/42commands/144responses/eight source-free validators/
+854identities (428app/10shared/416libogi), clean capture epochs
+app`892285de`/shared`6aab37a`/libogi`cd0b04f`. Strict IDs0–2 first make19N31E20M;
+sample1979/move2718 IDs3–5 then take TWO actual28-pair scans each under cap32.
+Across both producers:252pairs/180scored/189queries, six neutral/zero profitable
+commits; each walk ends at52N177E historical slots/live10N9E. Last choices are
+indices7/5/9 (strict scan winner remains absent). IDs3/5 return to the old optimum,
+ID4 adds `(a,c)|(d|(b,e))`; the intermediate c-root is NOT ingested. BASE+six
+baselines+six strict ranks+three final endpoints give16inputs/source161N147E,
+duplicates125N111E/primary145E46M. Final21N36E21M represents costs2/2/3/4/5/8.
+Three survivors choose `[1,0,0]`, one draw each/probes10/13/13, and outlive builder
+and DAG; MAIN cleanup192B. Three snapshots build three plans/hit zero. Separate
+three-step native/CLI cases prove actual32-pair CURRENT scans and late cap28
+failure; no actual32-pair scan is claimed for this TWO-step finite recipe.
+
+| Tiny functional observation | chain/P1 | chain/P4 |
+|---|---:|---:|
+| New walk operation, ms |8.606821|4.459017|
+| Walk search batch, ms |5.904592|2.134769|
+| Whole CLI including strict preparation, ms |20.721700|14.748593|
+| Peak RSS, KiB |9016|8832|
+| Reported private allocations / tracked copy B |3031 /31436|3031 /31436|
+
+Held admission remains1696MiB, not steps×owners; validation800/1312MiB and
+minimum sampling1056MiB are separate operations. Walk source CURRENT85296B
+stays fixed; controller selection379933/1166365B falls to379765/1166197B after
+DP retirement. Native joins reserve805771429/806557861B from CURRENT+private
+LIMITs, separately from process RSS/full workspace limits. Retired MERGE
+peak356339B/136allocations/215copyB counts ONCE with each temporary history and
+final output once (85296B current/129664B peak), excluding MAIN/process malloc
+and follow-on sampler/validators. Four-worker sampling pool/three joined jobs
+does not establish four simultaneous active trajectories. This ONE tiny pair is
+NOT a timing/scaling/allocator/biology ranking or20B result. Finite aggregate+
+LAST/signatures do not export full graph/genome/nonuniform-weight/journal bytes.
+Author audit PASS `19b1c29ae843cc22e93a8b0bc07043a8a46e1b8e07f1157e5c2b2810a2ee7bdd`;
+nonauthor PASS `0cb0efdc3b57bf649cff077f42458349622f93c6ec4fc08dd7edaff97e011c3b`.
+Original raw SHA `ba34976b8cd483e35cbd013957de7e2376a2ebecac37ff2c1060e2cdf20edae9`.
+Final nine-document review/scoped commits/clean-drained closure PASS;
+ordinal5 is counted ONCE5/5. Suggested next parity work is explicit bounded
+patience/drift stopping over these producers, not a selected sixth campaign.
+Worsening/temperature, novelty/global penalties, condensation and other full
+non-ML parity gaps remain; novel algorithms and production qualification defer.
 
 ## Seventy-sixth campaign: opt-in nonworsening retained collection
 
@@ -69,9 +152,10 @@ oracles own it. Author audit PASS SHA
 nonauthor PASS `251d3004dd7c09433e82920b7afd8f167161441191cad9fe87836cb813f1f8cd`.
 Original raw SHA `c1e43c8380a2d9a9058357ed611abf8e64ba1d7dc89f5a5f0ff1cf357d9fcd79`.
 Final nine-document review/scoped clean-drained closure PASS; ordinal4 counted ONCE at4/5.
-Evolving random-uniform neutral walks remain only a suggested next bounded
-scope, not selected/started Campaign77; worsening/temperature, patience,
-novelty/global penalties and other non-ML optimizer parity gaps remain.
+At that closure evolving random-uniform neutral walks were only a suggested,
+unselected follow-up. Campaign77 above owns their later selection/implementation;
+worsening/temperature, patience, novelty/global penalties and other non-ML
+optimizer parity gaps remain.
 
 ## Seventy-fifth campaign: ranked collection into the retained merger
 
