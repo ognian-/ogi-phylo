@@ -293,6 +293,54 @@ bool workspace::add_merger(merger_handle handle, object_handle source_handle,
   return succeeded;
 }
 
+bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t start,
+                               size_t count, uint64_t radius, uint64_t pair_cap,
+                               uint64_t max_moves, resident_merger_collect_report& report,
+                               error& err) noexcept {
+  report = {};
+  report.sample_seed = seed; report.start = start; report.count = count;
+  report.radius = radius; report.pair_cap = pair_cap; report.max_moves = max_moves;
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle, err)) {
+    report.problem = err.code; report.problem_offset = err.offset;
+    return false;
+  }
+  auto& owner = *merger_;
+  error observation{};
+  inspect_merger(handle, report.before, observation);
+  const bool was_usable = owner.native.usable();
+  bool entered{};
+  const bool succeeded = [&]() noexcept {
+    if (!was_usable)
+      return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before collection");
+    if (owner.native.retained_subdag_status().dirty)
+      return fail(err, errc::invalid_graph, 0, "retained merger collection requires READY; explicitly publish/reconcile staged or waiting roots first");
+    // The helper owns scalar/journal/LIMIT/stop admission before its initial
+    // snapshot. It borrows this SAME merger; no owner, source or slot is added.
+    entered = true;
+    return collect_merger_impl(owner.native, seed, start, count, radius, pair_cap,
+                               max_moves, report, err);
+  }();
+  if (!owner.native.usable()) {
+    owner.phase = merger_phase::failed;
+    // Preserve an already-poisoned owner's original cause. Only a newly
+    // unusable accepted prefix latches this operation's native diagnostic.
+    if (was_usable) { owner.problem = err.code; owner.problem_offset = err.offset; }
+  } else if (!owner.native.retained_subdag_status().dirty) {
+    owner.phase = merger_phase::ready;
+  } else if (entered || owner.phase != merger_phase::waiting) {
+    // Collection does not reconcile. Growth after an admitted READY call is
+    // merely staged; a rejected preexisting WAITING owner retains that fact.
+    owner.phase = merger_phase::staged;
+  }
+  report.merge = owner.native.metrics; // CUMULATIVE, never per-call work.
+  if (!succeeded) { report.problem = err.code; report.problem_offset = err.offset; }
+  // Status observation must not replace the failing scan/add/cancellation error.
+  observation = {};
+  inspect_merger(handle, report.status, observation);
+  return succeeded;
+}
+
 bool workspace::publish_merger(const char* name, merger_handle handle, object_handle& result,
                                resident_merger_publish_report& report, error& err) noexcept {
   return publish_merger_impl(name, handle, result, report, nullptr, err);

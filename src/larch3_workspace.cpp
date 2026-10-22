@@ -144,6 +144,19 @@ struct feedback_observation {
       base_add_ns{r.base_add_ns}, total_ns{r.total_ns}, initial{r.initial}, merge{r.merge},
       controller{r.controller}, working{r.working}, assigned{r.assigned}, merger{r.merger}, output{r.output} {}
 };
+// A retained call and a private round copy the same collection work, without
+// inventing a round, result owner or publication for the retained operation.
+struct collect_step_observation {
+  uint64_t& baseline_added; uint64_t& alternatives_added;
+  sampling_spr_batch_metrics& baseline_batch;
+  uint64_t& baseline_source_current_bytes; uint64_t& baseline_controller_current_bytes;
+  resident_feedback_assignment (&baseline)[4];
+  resident_collect_rank_report (&rank)[4];
+  template<class Report> explicit collect_step_observation(Report& r) noexcept
+    : baseline_added{r.baseline_added}, alternatives_added{r.alternatives_added},
+      baseline_batch{r.baseline_batch}, baseline_source_current_bytes{r.baseline_source_current_bytes},
+      baseline_controller_current_bytes{r.baseline_controller_current_bytes}, baseline{r.baseline}, rank{r.rank} {}
+};
 resident_merge_budget merge_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
@@ -180,7 +193,7 @@ struct workspace::feedback_step {
   buffer<radius_spr_report>& epochs;
   buffer<radius_spr_rank>& ranks;
   resident_feedback_round_report* descent{};
-  resident_collect_round_report* collect{};
+  collect_step_observation* collect{};
   uint64_t reservation{};
   size_t rank{};
   resident_feedback_assignment& assignment(bool baseline, size_t i) noexcept {
@@ -841,8 +854,9 @@ bool workspace::spr_feedback_impl(const char* destination, object_handle base_ha
           phase.radius = radius; phase.pair_cap = pair_cap; phase.max_moves = search_bound;
           bool completed{};
           {
+            collect_step_observation collection{observed};
             feedback_step step{*generation, merger, controller, working_memory, assigned_memory,
-                               executor, candidates, epochs, ranks, nullptr, &observed, reservation};
+                               executor, candidates, epochs, ranks, nullptr, &collection, reservation};
             object_handle unused[4]{};
             completed = spr_trees_impl(nullptr, nullptr, count, 0, phase.start, 0, unused,
               nullptr, nullptr, nullptr, nullptr, err, &step, &phase);
@@ -888,6 +902,104 @@ bool workspace::spr_feedback_impl(const char* destination, object_handle base_ha
     generation_memory->~memory_budget(); memory_->deallocate(generation_memory);
   }
   report.controller = spr_budget(controller); report.merger = spr_budget(merge_memory);
+  for (size_t i = 0; i < count; ++i) {
+    report.working[i] = spr_budget(working_memory[i]); report.assigned[i] = spr_budget(assigned_memory[i]);
+  }
+  return succeeded;
+}
+bool workspace::collect_merger_impl(merge_dag& merger, uint64_t sample_seed, uint64_t start,
+                                    size_t count, uint64_t radius, uint64_t pair_cap,
+                                    uint64_t max_moves, resident_merger_collect_report& report,
+                                    error& err) noexcept {
+  // The owner TU already established usable READY state. Do every scalar,
+  // history/journal and held-LIMIT check before the first native snapshot.
+  if (!count || count > 4 || !radius || !pair_cap || !max_moves || max_moves > 4)
+    return fail(err, errc::resource_limit, 0, "retained collection needs count1..4, max moves1..4 and positive radius/pair cap");
+  uint64_t last_id{}, slots{}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
+  if (!checked_add(start, count - 1, last_id) || !checked_add(pair_cap, max_moves, slots) ||
+      !checked_mul(slots, 4, edges) || slots > uint64_t(__INT64_MAX__) || edges > uint64_t(__INT64_MAX__) ||
+      slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)) ||
+      !checked_mul(count, pair_cap, candidates_count) || candidates_count > __SIZE_MAX__ / sizeof(radius_spr_candidate) ||
+      !checked_mul(candidates_count, sizeof(radius_spr_candidate), candidate_bytes) ||
+      !checked_mul(count, max_moves, ranks_count) || ranks_count > __SIZE_MAX__ / sizeof(radius_spr_rank) ||
+      !checked_mul(ranks_count, sizeof(radius_spr_rank), rank_bytes) ||
+      !checked_add(candidate_bytes, rank_bytes, bytes) || bytes > __SIZE_MAX__)
+    return fail(err, errc::overflow, 0, "retained collection logical ID/history/journal plan overflows");
+  if (!valid_genome_access(options_.genome_access) || !valid_emission(options_.emission))
+    return fail(err, errc::invalid_graph, 0, "invalid retained collection Fitch policy");
+  if (!options_.workers || options_.workers > 64 || !options_.controller_bytes ||
+      !options_.working_bytes || !options_.output_bytes || !options_.max_nodes || !options_.max_edges ||
+      !options_.max_search_nodes || !options_.max_search_leaves || !options_.tile_sites)
+    return fail(err, errc::resource_limit, 0, "invalid retained collection worker/graph/private budget plan");
+  workspace_snapshot inventory{}; if (!list_objects(inventory, err)) return false;
+  uint64_t per_job{}, private_limits{}, reservation{};
+  // inventory ALREADY includes the retained MERGE, and all public graphs/runs.
+  if (!checked_add(options_.working_bytes, options_.output_bytes, per_job) ||
+      !checked_mul(count, per_job, private_limits) ||
+      !checked_add(inventory.reserved_bytes, options_.output_bytes, reservation) ||
+      !checked_add(reservation, options_.controller_bytes, reservation) ||
+      !checked_add(reservation, private_limits, reservation))
+    return fail(err, errc::overflow, 0, "retained collection aggregate reservation overflows");
+  report.reserved_bytes = reservation;
+  if (reservation > options_.aggregate_bytes)
+    return fail(err, errc::resource_limit, 0, "retained collection held/private LIMITs exceed aggregate capacity");
+  const auto cancelled = [&]() noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err, errc::unsupported, 0, "retained collection cancelled; accepted input prefix is retained");
+    return true;
+  };
+  if (cancelled()) return false;
+
+  memory_budget source_memory{options_.output_bytes}, controller{options_.controller_bytes};
+  memory_budget working_memory[4]{memory_budget{options_.working_bytes}, memory_budget{options_.working_bytes},
+                                 memory_budget{options_.working_bytes}, memory_budget{options_.working_bytes}};
+  memory_budget assigned_memory[4]{memory_budget{options_.output_bytes}, memory_budget{options_.output_bytes},
+                                  memory_budget{options_.output_bytes}, memory_budget{options_.output_bytes}};
+  bool succeeded{};
+  {
+    graph source{};
+    sampling_executor executor{};
+    buffer<radius_spr_candidate> candidates{controller, true};
+    buffer<radius_spr_report> unused_epochs{controller, true};
+    buffer<radius_spr_rank> ranks{controller, true};
+    succeeded = [&]() noexcept {
+      const load_options source_options{.memory=&source_memory, .storage=options_.storage, .workers=1,
+        .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+      report.attempted = report.initial.attempted = true;
+      auto started = clock_ns();
+      report.initial.complete = merger.snapshot_prepared(source, source_options, report.initial.plan, err);
+      report.initial.snapshot_ns = clock_ns() - started;
+      if (!report.initial.complete) return false;
+      report.initial.nodes = source.nodes.size(); report.initial.edges = source.edges.size();
+      report.initial.mutations = source.mutations.size(); report.initial.alleles = source.alleles.size();
+      if (cancelled()) return false;
+      started = clock_ns();
+      report.initial.validated = validate_semantics(source, source_options, err, &report.initial.validation);
+      report.initial.validation_ns = clock_ns() - started;
+      if (!report.initial.validated || cancelled()) return false;
+      const sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
+        .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+      const bool ready = executor.initialize(count, batch_options, err);
+      auto& phase = report.phase; phase.runtime = executor.metrics();
+      if (!ready || cancelled()) return false;
+      phase.sample_seed = sample_seed; phase.start = start; phase.count = count;
+      phase.radius = radius; phase.pair_cap = pair_cap; phase.max_moves = max_moves;
+      collect_step_observation collection{report};
+      feedback_step step{source, merger, controller, working_memory, assigned_memory,
+                         executor, candidates, unused_epochs, ranks, nullptr, &collection, reservation};
+      object_handle unused[4]{};
+      const bool collected = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
+        nullptr, nullptr, nullptr, nullptr, err, &step, &phase);
+      report.cancelled = report.cancelled || phase.cancelled;
+      // No second snapshot/publication: the retained owner keeps actual adds.
+      report.completed = collected && !cancelled();
+      return report.completed;
+    }();
+    // All deferred jobs, source-borrowing working owners and pending trials
+    // have retired before the frozen generation/runtime/journals die here.
+  }
+  report.source_budget = spr_budget(source_memory); report.controller = spr_budget(controller);
   for (size_t i = 0; i < count; ++i) {
     report.working[i] = spr_budget(working_memory[i]); report.assigned[i] = spr_budget(assigned_memory[i]);
   }

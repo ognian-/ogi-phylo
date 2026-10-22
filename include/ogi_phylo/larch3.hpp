@@ -624,6 +624,28 @@ struct resident_minimum_collect_report {
   merge_metrics merge{};
   resident_spr_budget controller{}, working[4]{}, assigned[4]{}, merger{}, output{};
 };
+// One collection into an EXISTING retained merger. Before/status and merge are
+// cumulative owner observations; all other work/budgets belong to THIS call.
+// No BASE is re-added and no public graph is published. Failure may retain an
+// accepted baseline/rank prefix in the owner, including actual native poison.
+struct resident_merger_collect_report {
+  merger_stats before{}, status{};
+  uint64_t sample_seed{}, start{}, count{}, radius{}, pair_cap{}, max_moves{};
+  uint64_t reserved_bytes{}, total_ns{};
+  bool attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  resident_feedback_snapshot initial{};
+  resident_collect_phase_report phase{};
+  sampling_spr_batch_metrics baseline_batch{};
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  uint64_t baseline_added{}, alternatives_added{};
+  resident_feedback_assignment baseline[4]{};
+  resident_collect_rank_report rank[4]{};
+  merge_metrics merge{};
+  // ONE temporary source and one reusable assigned budget per trajectory. The
+  // retained MERGE budget is already present in before/status, never duplicated.
+  resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -700,6 +722,9 @@ class workspace {
                          uint64_t radius, uint64_t pair_cap, uint64_t search_bound,
                          uint64_t rounds, object_handle&, resident_minimum_feedback_report*,
                          resident_minimum_collect_report*, error&) noexcept;
+  bool collect_merger_impl(merge_dag&, uint64_t seed, uint64_t start, size_t count,
+                           uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
+                           resident_merger_collect_report&, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -1038,6 +1063,12 @@ class workspace {
   // preserved; no source pointer, output, extra LIMIT or root intent is retained.
   bool add_merger(merger_handle, object_handle source,
                   resident_merger_add_report&, error&) noexcept;
+  // READY-only one-batch collection into the CURRENT retained complete DAG.
+  // Baseline/rank accepted prefixes survive failure; callers explicitly publish
+  // or reconcile afterwards. No BASE/source handle or graph slot is acquired.
+  bool collect_merger(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
+                       uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
+                       resident_merger_collect_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
   // publication owns an independent graph; the private merger remains alive.
