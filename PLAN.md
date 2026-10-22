@@ -3,16 +3,17 @@
 ## Current authorization — five new coordinated campaigns
 
 User authorization2026-10-22 starts exactly FIVE NEW campaigns, larch73–77 /
-shared-C41–45, after completed C40/larch72. Progress is **0/5** under ONE new
+shared-C41–45, after completed C40/larch72. Progress is **1/5** under ONE new
 goal; the [shared five-row ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4145--larch7377)
 owns counting. Clean starting commits: shared `ed4f1e3`, C `5bca6ea`, application
 `12cde75`, libogi `cd0b04f`. Preserve the preceding completed10/10 and all earlier
 histories; their no-eleventh/no-sixth boundaries apply to those completed goals.
 
 Campaign73 below implements bounded private minimum-descent feedback with verified
-baseline-first merge-back. It is IMPLEMENTED/VERIFYING, not counted:0/5.
-Reviewed concrete plan `7ebd270` preceded source/tests. All five runtime profiles
-PASS; host attempt2 PASS9/9. Artifact/finite checks and final reviews/clean closure are pending. The next
+baseline-first merge-back. It is COMPLETE and counted ONCE:1/5.
+Reviewed concrete plan `7ebd270` preceded source/tests. Runtime, technical, host
+and the FIRST COMPLETE finite pair, author/nonauthor packet audits, final-document
+review and scoped clean/drained closure PASS. The next
 four scopes follow actual findings, not a preselected feature list.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
@@ -152,7 +153,7 @@ replay is implied by the new authorization.
 
 ## Campaign73 — private baseline-first minimum-descent feedback
 
-IMPLEMENTED/VERIFYING; ordinal1 remains UNCOUNTED at0/5 under the NEW
+COMPLETE; ordinal1 counted ONCE at1/5 under the SAME ACTIVE NEW
 C41–45/larch73–77 goal. This is ONE synchronous private feedback transaction,
 not another spelling of
 the already scriptable `spr_min_descent_many` → `merger_add` → publication.
@@ -172,14 +173,19 @@ CLI retained a TEST-only primary-versus-alternative projection-counter bucket
 failure, repaired in `949e98f`; corrected CLI attempt2 PASS five methods/30
 children (original29 retained). Production/science unchanged by both test fixes.
 FIRST qualifying Release55/55 and Debug/ASan/UBSan/TSan25/25 scopes all PASS;
-exact elapsed receipts are in RESULTS. Source/flag preflight PASS336 TU contexts/
-111 links is not the pending final actual-artifact audit.
+exact elapsed receipts are in RESULTS. Source/flag preflight and actual technical
+audit PASS336 objects/225 producer members/111 ELFs.
 Production incremental j2 build12.523849324s/109264KiB maximum-child RSS is
 nonisolated, not cold/aggregate cost. C41 all five4/4 profiles PASS independently.
 The optional larch3-OFF configuration also PASS. FIRST host9-method scope FAILED
-synthetic bool/temp-archive fixture controls; TEST-only `2afe61f` repairs them
-and host attempt2 PASS9/9, not a production/driver repair. No finite child has run.
-functional finite pair/packet audits and final closure remain PENDING.
+synthetic bool/temp-archive fixture controls; TEST-only `2afe61f` repairs them.
+FIRST finite attempt1 retained one successful P1 native child before a checker
+timer-containment failure (no P4). Checker-only `e4294b8` fixes nested
+native≤plan≤wrapper timing; latest host attempt3 PASS9/9. Distinct finite
+attempt2 is the FIRST COMPLETE P1/P4 pair PASS32 commands/98 responses/eight
+validators/100 TSV cells, with production/science unchanged. Original packet
+audits PASS all100 cells/828 identities; final documentation review and scoped
+clean/drained closure PASS at1/5.
 [RESULTS](RESULTS.md#seventy-third-campaign-private-baseline-first-minimum-descent-feedback)
 is the authoritative checkpoint; no Campaign74 scope is selected.
 
@@ -318,7 +324,7 @@ subtree switching, patience/drift or a full optimizer. No ML/NN or new algorithm
       cancellation boundaries, old outputs/ABA and old
       APIs. No manufactured overflow/failure
       hooks or move-hunt acceptance gate; actual CLI tests use described syntax.
-- [ ] ROOT freezes proportional affected Release and focused Debug/ASan/UBSan/
+- [x] ROOT freezes proportional affected Release and focused Debug/ASan/UBSan/
       TSan scopes/configurations BEFORE builds, max4 GLOBAL jobs. Preserve all
       first failures; record incremental compiler time/max-child RSS/fanout, not
       cold/aggregate claims. After drain, freeze exact tiny two-child chainP1/P4
@@ -326,9 +332,10 @@ subtree switching, patience/drift or a full optimizer. No ML/NN or new algorithm
       max_epochs3,rounds2/IDs0..2 then3..5. Validate source-free final result and
       minimum-owned survivors, exact private phase work/once-history/limits and
       cleanup. Freeze actual response schemas/resource equations before FIRST
-      acquisition; original raw/exclusive artifacts/hash identities/independent
-      audit precede summaries. No20B, timing/biology/allocator/scaling win gate.
-- [ ] Close only after implementation, actual checks/evidence, independent source/
+      acquisition; preserve original raw/exclusive artifacts/hash identities.
+      Independent packet audits remain part of the final closing gate below.
+      No20B, timing/biology/allocator/scaling win gate.
+- [x] Close only after implementation, actual checks/evidence, independent source/
       technical/packet/docs reviews and scoped clean/drained commits. Count ordinal1
       ONCE at1/5 under the SAME new goal. Later four scopes remain UNSELECTED.
 

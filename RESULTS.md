@@ -5,11 +5,12 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [private baseline-first minimum-descent feedback](#seventy-third-campaign-private-baseline-first-minimum-descent-feedback), IMPLEMENTED/VERIFYING and UNCOUNTED at0/5 under the new C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+Current implementation: [private baseline-first minimum-descent feedback](#seventy-third-campaign-private-baseline-first-minimum-descent-feedback), COMPLETE and counted ONCE at1/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
 
 ## Seventy-third campaign: private baseline-first minimum-descent feedback
 
-IMPLEMENTED/VERIFYING, ordinal1 UNCOUNTED at0/5. Reviewed plan `7ebd270`
+COMPLETE; final packet/documentation reviews and scoped clean/drained closure PASS,
+ordinal1 counted ONCE at1/5. Reviewed plan `7ebd270`
 precedes production `449a9ca`, registration `5459953`, described frontend
 `670840f`, independent fixture/resident/actual-semantic-helper tests `157be81`
 and actual CLI `342fc16`. Independent source reviews PASS. Source review caught
@@ -94,16 +95,48 @@ oracle failures above are not erased):
 
 The optional `OGI_PHYLO_BUILD_LARCH3=OFF` configuration PASS2.734s/39760KiB;
 that configuration check is not an additional runtime profile. Configuration/
-generated-flags preflight PASS336 TU contexts/111 links is NOT the pending final
-actual-object/ELF audit. Coordinated C41 all five4/4 profiles PASS separately.
+generated-flags AND actual technical audits PASS336 objects/225 producer
+members/111 ELFs, with strict runtime/dependency and real sanitizer qualification.
+Sanitizer development driver runtimes are not product hosted-std usage.
+Coordinated C41 all five4/4 profiles PASS separately.
 FIRST pure host9-method scope FAILED1F/4E in synthetic bool formatting (`False`
 instead of strict0/1) and default temporary/archive fixture controls. A narrow
 TEST-only `2afe61f` repairs these fixture controls; attempt2 PASS9/9 in0.853270473s.
-Driver/native behavior is unchanged and no finite child has run. Remaining work:
-the frozen tiny chainP1/P4 two-round functional pair, original
-packet audits, final documentation review and clean/drained closure remain
-PENDING. No finite performance result or timing/biology/allocator/scaling win
-is claimed. Progress remains0/5 until actual coordinated closure.
+No driver/native change was needed for that host-fixture repair.
+
+FIRST finite attempt1 ran ONE P1 native child successfully (exit0,49 responses)
+then FAILED the CHECKER's inverted snapshot-timer containment; P4 was not run.
+Its original failure JSON/manifest/raw remain immutable. Source-backed offline
+author/nonauthor checks PASS the original native data. Checker-only `e4294b8`
+corrects the actual nesting `native snapshot_ns ≤ plan_total_ns ≤ outer wrapper`,
+with strict positive/negative synthetic controls and no production, argv, fixture,
+scientific or native-binary change. Latest host attempt3 PASS9/9 in0.857576537s.
+Do not call this a first-attempt finite pass.
+
+Distinct `campaign73-spr-min-feedback-attempt2.tsv` is the FIRST COMPLETE pair,
+with adjacent `.tsv.manifest.json` and `.tsv.runs.jsonl.gz` in the external
+P6mawF archive. It PASSes50 columns/100 cells,32 commands/98 responses/eight
+source-free validators. Each child actually ingests10 inputs (BASE+six baselines
++three endpoints), executes240 pairs/156 queries/six strict commits, and owns
+the verified17N/26E/17M final DAG. Round2 has no endpoint dispatch. Three
+canonical snapshots build two plans/hit one, with initial minimum5→next minimum2.
+Final output current85,296B/peak129,600B, whole-owner allocations2,294 and tracked
+copies18,988B agree; these are explicit owners, not process RSS. The checked
+workspace feedback admission is1,778,384,896B (1,696MiB LIMIT reservation), not
+native CURRENT admission or actual physical memory. Final MAIN is192B per child.
+
+| Tiny functional observation | chain/P1 | chain/P4 |
+|---|---:|---:|
+| Feedback operation, ms |11.232854|6.492446|
+| Whole CLI process, ms |16.903617|12.526733|
+| Native descent, ms |6.983500|2.740572|
+| Whole-owner allocations |2294|2294|
+| Tracked copies, B |18988|18988|
+
+This ONE tiny functional pair is not a timing/scaling/allocator/biology ranking.
+Author/nonauthor original-packet audits PASS all100 cells/828 source identities.
+Final documentation review and scoped clean/drained closure PASS; progress1/5
+under the SAME ACTIVE goal. Four further campaigns remain.
 
 Recommendation ONLY, unselected: complete frozen-baseline profitable-move
 collection with bounded ranked alternatives and verified merge-back, rather
