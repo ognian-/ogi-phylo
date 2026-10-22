@@ -1,10 +1,12 @@
 #include "spr_min_collect_fixture.hpp"
+#include "spr_min_collect_neutral_fixture.hpp"
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/working_fitch_batch.hpp>
 #include <stdio.h>
 using namespace ogi_phylo;
 namespace ct = collect_test;
 namespace rt = radius_test;
+namespace nt = neutral_collect_test;
 namespace {
 int failures{};
 void check(bool okay, int line) {
@@ -89,7 +91,8 @@ struct prediction {
   uint64_t baseline{}, ua{}, count{}, invalid{}, valid{}, profitable{}, ties{}, worse{}, ranked{};
   bool complete{};
 };
-bool predict(rt::model &m, uint64_t radius, uint64_t cap, uint64_t k, prediction &out) {
+bool predict(rt::model &m, uint64_t radius, uint64_t cap, uint64_t k, prediction &out,
+             bool nonworsening = false) {
   out = {};
   int32_t assigned[rt::capacity][3]{};
   if (!m.score(out.baseline, out.ua, assigned)) return false;
@@ -97,7 +100,8 @@ bool predict(rt::model &m, uint64_t radius, uint64_t cap, uint64_t k, prediction
   if (!m.enumerate(radius, out.pairs, available)) return false;
   out.complete = available <= cap;
   out.count = available < cap ? available : cap;
-  ct::witness profitable[rt::pair_capacity]{};
+  ct::witness eligible[rt::pair_capacity]{};
+  uint64_t eligible_count{};
   for (uint64_t i = 0; i < out.count; ++i) {
     const auto &p = out.pairs[i];
     if (!p.valid) {
@@ -108,32 +112,34 @@ bool predict(rt::model &m, uint64_t radius, uint64_t cap, uint64_t k, prediction
     m.apply(p.src, p.dst);
     ++out.valid;
     if (p.score < out.baseline)
-      profitable[out.profitable++] = {p.score, p.src, p.dst, i, p.lca};
+      ++out.profitable;
     else if (p.score == out.baseline)
       ++out.ties;
     else
       ++out.worse;
+    if (p.score < out.baseline || (nonworsening && p.score == out.baseline))
+      eligible[eligible_count++] = {p.score, p.src, p.dst, i, p.lca};
     const auto nodes = m.slots, edges = m.edge_slots;
     m = before;
     m.slots = nodes;
     m.edge_slots = edges;
   }
-  for (uint64_t i = 1; i < out.profitable; ++i) {
-    auto value = profitable[i];
+  for (uint64_t i = 1; i < eligible_count; ++i) {
+    auto value = eligible[i];
     uint64_t at = i;
     while (at) {
-      const auto &b = profitable[at - 1];
+      const auto &b = eligible[at - 1];
       if (value.score > b.score ||
           (value.score == b.score && (value.src > b.src || (value.src == b.src && value.dst >= b.dst))))
         break;
-      profitable[at] = b;
+      eligible[at] = b;
       --at;
     }
-    profitable[at] = value;
+    eligible[at] = value;
   }
   if (out.complete) {
-    out.ranked = out.profitable < k ? out.profitable : k;
-    for (uint64_t i = 0; i < out.ranked; ++i) out.ranks[i] = profitable[i];
+    out.ranked = eligible_count < k ? eligible_count : k;
+    for (uint64_t i = 0; i < out.ranked; ++i) out.ranks[i] = eligible[i];
   }
   return true;
 }
@@ -174,7 +180,7 @@ void compare(const radius_spr_collect_job &actual, const prediction &p, const rt
   }
 }
 void science(storage_backend pool, genome_mode mode, uint64_t radius, uint64_t cap, uint64_t k,
-             bool fresh = false) {
+             bool fresh = false, bool nonworsening = false) {
   memory_budget outputs[4]{memory_budget{32 * ct::mib}, memory_budget{32 * ct::mib},
                            memory_budget{32 * ct::mib}, memory_budget{32 * ct::mib}},
       scratch{32 * ct::mib};
@@ -189,7 +195,7 @@ void science(storage_backend pool, genome_mode mode, uint64_t radius, uint64_t c
     REQUIRE(initial.initialize(source) && ct::literal_scan(initial));
     auto model = initial;
     prediction p{};
-    REQUIRE(predict(model, radius, cap, k, p));
+    REQUIRE(predict(model, radius, cap, k, p, nonworsening));
     working_tree working{};
     REQUIRE(working.initialize(source, options(working_memory, pool, mode, &source), err, {96}));
     const spr_node *stable_nodes[10]{};
@@ -200,6 +206,7 @@ void science(storage_backend pool, genome_mode mode, uint64_t radius, uint64_t c
     radius_spr_candidate candidates[28]{};
     radius_spr_rank ranks[4]{};
     auto search = job(working, score, candidates, ranks, pool, mode, radius, cap, k);
+    if (nonworsening) search.operation.acceptance = radius_spr_collect_acceptance::nonworsening;
     CHECK(run_radius_spr_collect(search) == p.complete);
     compare(search, p, initial, model);
     CHECK(source_before.unchanged(source) && !score.current() && !working.metrics.trial_committed &&
@@ -257,8 +264,9 @@ void science(storage_backend pool, genome_mode mode, uint64_t radius, uint64_t c
       working.metrics = {};
       const auto before = model;
       prediction again{};
-      REQUIRE(predict(model, radius, cap, k, again));
+      REQUIRE(predict(model, radius, cap, k, again, nonworsening));
       search = job(working, score, candidates, ranks, pool, mode, radius, cap, k);
+      if (nonworsening) search.operation.acceptance = radius_spr_collect_acceptance::nonworsening;
       REQUIRE(run_radius_spr_collect(search));
       compare(search, again, before, model);
       CHECK(working.metrics.trial_rolled_back == 20 && !working.metrics.trial_committed &&
@@ -269,7 +277,7 @@ void science(storage_backend pool, genome_mode mode, uint64_t radius, uint64_t c
     CHECK(validate_semantics(results[i], options(scratch, pool, mode), err) &&
           results[i].nodes.size() == 10 && results[i].edges.size() == 9 && results[i].mutations.size() > 0);
 }
-void failure(storage_backend pool, genome_mode mode, unsigned variant) {
+void failure(storage_backend pool, genome_mode mode, unsigned variant, bool nonworsening = false) {
   memory_budget source_memory{32 * ct::mib}, work_memory{32 * ct::mib},
       score{variant == 0 ? 1 : 16 * ct::mib};
   graph source{};
@@ -289,6 +297,7 @@ void failure(storage_backend pool, genome_mode mode, unsigned variant) {
   records[0].src = 99;
   ranks[0].src = 99;
   auto search = job(working, score, records, ranks, pool, mode, poly ? 1 : 3, poly ? 12 : 28);
+  if (nonworsening) search.operation.acceptance = radius_spr_collect_acceptance::nonworsening;
   if (variant == 1) search.algorithm.max_node_site_work = 19;
   if (variant == 2) search.algorithm.max_node_site_work = 6;
   if (variant == 3) search.options.max_nodes = 6;
@@ -315,26 +324,28 @@ void failure(storage_backend pool, genome_mode mode, unsigned variant) {
   }
   CHECK(live(working, model));
 }
-void zero(storage_backend pool, genome_mode mode) {
+void zero(storage_backend pool, genome_mode mode, bool nonworsening = false, bool fixed_ua = false) {
   memory_budget source_memory{32 * ct::mib}, work_memory{32 * ct::mib}, score{16 * ct::mib};
   graph source{};
   error err{};
-  REQUIRE(rt::fixture(source, options(source_memory, pool, mode), err, 1));
+  REQUIRE(rt::fixture(source, options(source_memory, pool, mode), err, 1, fixed_ua));
   working_tree working{};
   REQUIRE(working.initialize(source, options(work_memory, pool, mode, &source), err, {12}));
   rt::model initial{};
   REQUIRE(initial.initialize(source));
   auto final = initial;
   prediction p{};
-  REQUIRE(predict(final, 2, 8, 4, p));
+  REQUIRE(predict(final, 2, 8, 4, p, nonworsening));
   radius_spr_candidate candidates[28]{};
   radius_spr_rank ranks[4]{};
   auto search = job(working, score, candidates, ranks, pool, mode, 2, 8, 4);
+  if (nonworsening) search.operation.acceptance = radius_spr_collect_acceptance::nonworsening;
   fitch_test::frozen before{source};
   REQUIRE(run_radius_spr_collect(search));
   compare(search, p, initial, final);
-  CHECK(search.report.baseline_scored && !search.report.baseline_score && !search.report.baseline_ua_score &&
-        !search.report.profitable_pairs && !search.report.ranked_moves && before.unchanged(source) &&
+  CHECK(search.report.baseline_scored && search.report.baseline_score == uint64_t(fixed_ua) &&
+        search.report.baseline_ua_score == uint64_t(fixed_ua) && !search.report.profitable_pairs &&
+        search.report.ranked_moves == (nonworsening ? 4u : 0u) && before.unchanged(source) &&
         !score.current());
 }
 void guards(unsigned variant) {
@@ -367,6 +378,8 @@ void guards(unsigned variant) {
   if (variant == 10) search.operation.pair_cap = __UINT64_MAX__;
   if (variant == 11) search.memory = search.options.memory = &source_memory;
   if (variant == 12) search.options.memory = &work_memory;
+  if (variant >= 14) search.operation.acceptance = static_cast<radius_spr_collect_acceptance>(255);
+  if (variant == 15) search.working = reinterpret_cast<working_tree *>(uintptr_t(alignof(working_tree)));
   spr_result pending{};
   spr_trial_token token{};
   if (variant == 13) REQUIRE(tree.begin_trial(4, 9, pending, token, err));
@@ -378,6 +391,10 @@ void guards(unsigned variant) {
   CHECK(!radius_spr_collect_detail::check_jobs(&search, 1, &controller, uint64_t{1} << 30, admission, err) &&
         !memcmp(jb, &search, sizeof search) && !memcmp(cb, candidates, sizeof candidates) &&
         !memcmp(rb, ranks, sizeof ranks));
+  if (variant >= 14)
+    CHECK(!run_radius_spr_collect(search) && search.status == sampling_job_status::failed &&
+          search.problem.code == errc::invalid_graph && !search.report.attempted &&
+          !memcmp(cb, candidates, sizeof candidates) && !memcmp(rb, ranks, sizeof ranks));
   if (variant == 13) {
     CHECK(tree.trial_pending());
     REQUIRE(tree.rollback_trial(token, err));
@@ -430,6 +447,150 @@ void batch(storage_backend pool, genome_mode mode, uint32_t workers, bool mixed)
       compare(jobs[i], p, initial, final);
       CHECK(!score[i].current());
     }
+  }
+  CHECK(!controller.current());
+}
+// Neutral replay uses the NEW minimum2 tree and exact independently assigned
+// outputs. It does not call either production selector to establish witnesses.
+void neutral(storage_backend pool, genome_mode mode, uint64_t k, uint64_t cap = 28) {
+  memory_budget outputs[4]{memory_budget{32 * ct::mib}, memory_budget{32 * ct::mib},
+                           memory_budget{32 * ct::mib}, memory_budget{32 * ct::mib}},
+      scratch{32 * ct::mib};
+  graph results[4]{};
+  uint64_t retained{};
+  error err{};
+  {
+    memory_budget source_memory{32 * ct::mib}, work_memory{32 * ct::mib}, score{16 * ct::mib};
+    graph source{};
+    REQUIRE(nt::selected_tree(source, options(source_memory, pool, mode), err));
+    rt::model initial{};
+    REQUIRE(initial.initialize(source) && nt::literal_scan(initial));
+    auto final = initial;
+    prediction p{};
+    REQUIRE(predict(final, 3, cap, k, p, true));
+    working_tree tree{};
+    REQUIRE(tree.initialize(source, options(work_memory, pool, mode, &source), err, {32}));
+    fitch_test::frozen source_frozen{source};
+    radius_spr_candidate candidates[28]{};
+    radius_spr_rank ranks[4]{};
+    auto search = job(tree, score, candidates, ranks, pool, mode, 3, cap, k);
+    search.operation.acceptance = radius_spr_collect_acceptance::nonworsening;
+    CHECK(run_radius_spr_collect(search) == p.complete);
+    compare(search, p, initial, final);
+    CHECK(!p.profitable && p.ties == (cap == 4 ? 1u : 4u) && !tree.trial_pending() &&
+          !tree.metrics.trial_committed && tree.metrics.trial_rolled_back == p.valid && !score.current() &&
+          source_frozen.unchanged(source));
+    if (!p.complete)
+      CHECK(!search.report.ranked_moves && search.problem.code == errc::resource_limit);
+    else
+      CHECK(p.count == 28 && p.invalid == 8 && p.valid == 20 && p.worse == 16 && p.ranked == k);
+    for (uint64_t i = 0; i < p.ranked; ++i) {
+      const auto &expected = nt::ties[i];
+      const auto &actual = ranks[i];
+      CHECK(actual.candidate_index == expected.index && actual.src == expected.src &&
+            actual.dst == expected.dst && actual.lca == expected.lca && actual.score == 2 &&
+            !actual.ua_score);
+      const auto before = final;
+      auto candidate = final;
+      candidate.apply(expected.src, expected.dst);
+      spr_trial_token token{};
+      spr_result move{};
+      REQUIRE(tree.begin_trial(expected.src, expected.dst, move, token, err));
+      {
+        graph projection{};
+        working_fitch_job assignment{.id = i,
+                                     .input = &tree,
+                                     .memory = &outputs[i],
+                                     .options = options(outputs[i], pool, mode),
+                                     .algorithm = {2, 8, 1000000},
+                                     .mode = working_fitch_mode::compact_snapshot,
+                                     .projection = &projection,
+                                     .output = &results[i]};
+        REQUIRE(run_working_fitch(assignment));
+        CHECK(assignment.score == 2 && !assignment.ua_score && assignment.compact.mutations == 2 &&
+              rt::exact_output(source, candidate, results[i]));
+      }
+      REQUIRE(tree.rollback_trial(token, err));
+      final = before;
+      final.slots = candidate.slots;
+      final.edge_slots = candidate.edge_slots;
+      CHECK(live(tree, final) && source_frozen.unchanged(source));
+      ++retained;
+    }
+    if (p.complete)
+      CHECK(tree.node_slots() == 30 + k && tree.edge_slots() == 89 + 4 * k &&
+            tree.metrics.trial_rolled_back == 20 + k && !tree.metrics.trial_committed);
+  }
+  // Frozen source and every working owner have died; assigned outputs own all
+  // their text, genotypes, topology and mutation records independently.
+  for (uint64_t i = 0; i < retained; ++i)
+    CHECK(validate_semantics(results[i], options(scratch, pool, mode), err) &&
+          results[i].nodes.size() == 10 && results[i].edges.size() == 9 && results[i].mutations.size() == 2);
+}
+void mixed_policy_batch(storage_backend pool, uint32_t workers, bool incomplete) {
+  constexpr auto mode = genome_mode::shared;
+  memory_budget source_memory{32 * ct::mib}, controller{16 * ct::mib};
+  graph source{};
+  error err{};
+  REQUIRE(nt::selected_tree(source, options(source_memory, pool, mode), err));
+  rt::model initial{};
+  REQUIRE(initial.initialize(source));
+  memory_budget work[4]{memory_budget{32 * ct::mib}, memory_budget{32 * ct::mib}, memory_budget{32 * ct::mib},
+                        memory_budget{32 * ct::mib}},
+      score[4]{memory_budget{16 * ct::mib}, memory_budget{16 * ct::mib}, memory_budget{16 * ct::mib},
+               memory_budget{16 * ct::mib}};
+  working_tree trees[4]{};
+  radius_spr_candidate candidates[4][28]{};
+  radius_spr_rank ranks[4][4]{};
+  radius_spr_collect_job jobs[4]{};
+  for (unsigned i = 0; i < 4; ++i) {
+    REQUIRE(trees[i].initialize(source, options(work[i], pool, mode, &source), err, {96}));
+    jobs[i] = job(trees[i], score[i], candidates[i], ranks[i], pool, mode, 3, incomplete && i == 1 ? 27 : 28,
+                  4, 15 - i);
+    if (i % 2) jobs[i].operation.acceptance = radius_spr_collect_acceptance::nonworsening;
+  }
+  fitch_test::frozen frozen{source};
+  {
+    sampling_executor executor{};
+    REQUIRE(executor.initialize(
+        4, {.memory = &controller, .workers = workers, .aggregate_owned_bytes = uint64_t{1} << 30}, err));
+    const auto saved = jobs[1];
+    jobs[1].operation.acceptance = static_cast<radius_spr_collect_acceptance>(255);
+    jobs[1].working = reinterpret_cast<working_tree *>(uintptr_t(alignof(working_tree)));
+    uint8_t jb[sizeof jobs]{}, cb[sizeof candidates]{}, rb[sizeof ranks]{};
+    memcpy(jb, jobs, sizeof jobs);
+    memcpy(cb, candidates, sizeof candidates);
+    memcpy(rb, ranks, sizeof ranks);
+    sampling_spr_batch_metrics report{};
+    CHECK(!executor.run_radius_spr_collect(jobs, 4, report, err) && err.code == errc::invalid_graph &&
+          !memcmp(jb, jobs, sizeof jobs) && !memcmp(cb, candidates, sizeof candidates) &&
+          !memcmp(rb, ranks, sizeof ranks));
+    jobs[1] = saved;
+    CHECK(executor.run_radius_spr_collect(jobs, 4, report, err) == !incomplete &&
+          report.succeeded == (incomplete ? 3u : 4u) && report.failed == (incomplete ? 1u : 0u) &&
+          report.workers_used == workers);
+    for (unsigned i = 0; i < 4; ++i) {
+      auto final = initial;
+      prediction p{};
+      REQUIRE(predict(final, 3, incomplete && i == 1 ? 27 : 28, 4, p, bool(i % 2)));
+      compare(jobs[i], p, initial, final);
+      CHECK(!jobs[i].report.profitable_pairs && jobs[i].report.ties == 4 && !score[i].current() &&
+            trees[i].usable() && !trees[i].trial_pending());
+    }
+    // No global mode: the default row0 is strict both before and AFTER another
+    // row selected neutral ranks, even after public observation counters reset.
+    auto final = initial;
+    final.slots = trees[0].node_slots();
+    final.edge_slots = trees[0].edge_slots();
+    const auto current = final;
+    prediction again{};
+    REQUIRE(predict(final, 3, 28, 4, again));
+    trees[0].metrics = {};
+    auto strict = job(trees[0], score[0], candidates[0], ranks[0], pool, mode);
+    REQUIRE(run_radius_spr_collect(strict));
+    compare(strict, again, current, final);
+    CHECK(strict.operation.acceptance == radius_spr_collect_acceptance::strict_profitable &&
+          !strict.report.ranked_moves && !strict.report.profitable_pairs && frozen.unchanged(source));
   }
   CHECK(!controller.current());
 }
@@ -488,13 +649,30 @@ int main() {
       science(pool, mode, 2, 20, 4);
       science(pool, mode, 1, 8, 4);
       zero(pool, mode);
+      neutral(pool, mode, 1);
+      neutral(pool, mode, 2);
+      neutral(pool, mode, 4);
       for (unsigned variant = 0; variant < 6; ++variant) failure(pool, mode, variant);
       for (auto count : workers) {
         batch(pool, mode, count, false);
         batch(pool, mode, count, true);
       }
     }
-  for (unsigned v = 0; v < 14; ++v) guards(v);
+  neutral(storage_backend::chain, genome_mode::shared, 1, 4);
+  neutral(storage_backend::cdra, genome_mode::copied, 4, 27);
+  science(storage_backend::chain, genome_mode::shared, 3, 28, 4, false, true);
+  zero(storage_backend::chain, genome_mode::shared, true);
+  zero(storage_backend::cdra, genome_mode::copied, true, true);
+  for (auto pool : pools) {
+    failure(pool, genome_mode::shared, 0, true);
+    failure(pool, genome_mode::shared, 2, true);
+    failure(pool, genome_mode::shared, 5, true);
+  }
+  mixed_policy_batch(storage_backend::chain, 1, false);
+  mixed_policy_batch(storage_backend::chain, 1, true);
+  mixed_policy_batch(storage_backend::cdra, 4, false);
+  mixed_policy_batch(storage_backend::cdra, 4, true);
+  for (unsigned v = 0; v < 16; ++v) guards(v);
   for (unsigned v = 0; v < 6; ++v) sibling_alias(v);
   if (!failures)
     puts("radius collect literal rankings/UA/complete-cap/rollback/science/alias/join tests passed");
