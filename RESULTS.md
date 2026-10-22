@@ -5,7 +5,89 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [complete ranked profitable-move merge-back](#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back), COMPLETE and counted ONCE at2/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+Current implementation: [ranked collection into the retained merger](#seventy-fifth-campaign-ranked-collection-into-the-retained-merger), COMPLETE and counted ONCE at3/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+
+## Seventy-fifth campaign: ranked collection into the retained merger
+
+COMPLETE; technical/original-packet/final-document reviews and scoped clean/drained
+closure PASS. Ordinal3 counted ONCE at3/5 under the SAME ACTIVE goal.
+Reviewed plan `bf190f5` preceded source/tests. No next scope is selected.
+Resident source `647397f`, frontend/registration `90c54cb`, semantic fixture
+`626300c`, independent resident tests `89c38a6` and CLI/finite controls `a097113`
+retain the scoped implementation and first-acquisition source epoch.
+`merger_collect(BUILDER,SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_MOVES)`
+samples the CURRENT READY retained merger, not a public BASE graph.
+It reuses App74's complete scan/rank/assignment/rollback factory, seeds no
+second merger, acquires no second MERGE limit and needs no public graph slot.
+Each call owns ONE initial canonical snapshot and temporary source/controller/
+working/assigned owners, all retired before return; there is NO implicit end
+snapshot or publication. Explicit publish remains a separate user operation.
+
+This changes a PUBLIC owner: accepted baseline/rank prefixes remain real on
+later failure, and a failed add may poison it. No ALL/NONE rollback is claimed.
+Every return recomputes usable/dirty state; staged/waiting roots require
+explicit reconcile/publication before another READY-only call. Old published
+graphs stay independent. Whole MERGE history is cumulative and counted ONCE
+at retirement, separately from each call's temporary histories.
+Independent native/actual-CLI tests cover partial failures, full public slots,
+source drop, prior-output immutability, explicit cache behavior and token cleanup.
+Only pre-build source/oracle corrections were needed: remove the invented
+merger-handle slot; correct const committed count2→1; and account for the CLI's
+retained prior output in snapshot history(1,3) and LIMIT admission280/312MiB.
+There were NO executed native, host, CLI or finite failures/retries.
+
+FIRST focused4/4 PASS0.755893s; FIRST actual CLI five methods/25 children
+PASS0.277367s; FIRST root pure-host7/7 PASS0.908643s. All five FIRST qualifying
+affected scopes PASS21/21: Release3.870946065s, Debug7.068035750s,
+ASan14.740359046s, fail-fast UBSan9.583407926s and TSan30.174985938s.
+Incremental nonisolated j2 production build18.551003s/111228KiB maximum-child
+RSS is not cold/aggregate compiler memory or an isolated-TU benchmark.
+Independent actual-artifact qualification PASS305 selected objects/244 matching
+Debug+sanitizer DWARF producers/230 byte-identical archive members in20archives /
+75 ELFs, with all five original21/21 receipts checked. Strict ordinary R/D
+dependencies are libc+allowed zlib only; sanitizer-development driver runtimes
+are explicitly distinguished from project hosted-C++ usage. Instrumented
+objects/UBSan abort handlers and actual link inputs match frozen contexts.
+This is selected TU/link qualification, not exhaustive transitive-header proof
+or a production gate. External `app75-technical-audit.json` SHA
+`ef0ebe859a62f1d8951a4b00bee8b8949307975be22e44036eddd7d62e9bd969`.
+
+FIRST frozen finite pair in the external
+`campaign43-larch75-verification.YO0FQV/campaign75-merger-collect-attempt1.tsv`
+PASS16 columns/32 cells,42 commands/154 responses/eight source-free validators
+and841 source identities. It begins ONCE, drops BASE, collects IDs0–2 from
+minimum5, then IDs3–5 from CURRENT minimum2. Six baselines plus six ranked
+alternatives and BASE give13 ingestions/source131N120E; union19N31E20M and
+stored costs2/3/4/5/8 remain unchanged after the baseline-only second call.
+Each child performs168 pairs/120 scored candidates/126 queries/six ranked
+assignments, ZERO commits; inactive second-call ranks are genuinely skipped.
+Two initial snapshots plus ONE explicit final publication build two plans/hit
+one. Three minimum survivors10N9E2M outlive final DAG and builder; cleanup192B.
+
+| Tiny functional observation | chain/P1 | chain/P4 |
+|---|---:|---:|
+| Two collection calls summed, ms |11.567672|6.697919|
+| Whole CLI, ms |17.694429|13.155095|
+| Peak RSS, KiB |8944|8756|
+| Reported private-owner allocations |2229|2229|
+| Reported tracked copies, B |25244|25244|
+
+Full collection admission is1,696MiB in BOTH finite calls (no intermediate
+published owner); native CURRENT admissions are separate. Source CURRENT85,296B
+is constant within each call. Retired MERGE peak354,275B/114 allocations/183
+copied bytes is counted ONCE; temporary source/controller/working/assigned
+histories and final output history are separate, excluding MAIN/process malloc.
+The pair is a tiny functional check, NOT a scaling/allocator/timing/biology win,
+full optimizer parity or20B evidence. Full weighted genome/union/candidate-order
+proof belongs to independent native/CLI oracles, not finite exported bytes.
+Author original-packet audit PASS; external `author-packet-audit.json` SHA
+`c53ab70b4553acabb7509735944665b44b527ab28c48a8b845f971a29b9813ef`.
+Original raw SHA `11a00a7c7ee4d7022f1add93f65f03a8b0bc20f03a678f3d2600252d83dd8a5f`.
+Independent nonauthor original-packet audit PASS all32 cells/841 source identities.
+External `independent-original-packet-audit.json` SHA
+`b0c5d6a0e6c77f2eafac06211e0cb1c97335a27cfdf22b1c1d8ebe032d02b3eb`.
+Final-nine-document review and scoped clean/drained closure PASS; ordinal3 counted
+ONCE at3/5. No later scope is selected here.
 
 ## Seventy-fourth campaign: complete ranked profitable-move merge-back
 

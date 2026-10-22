@@ -75,6 +75,16 @@ optimizer parity. Technical/original-packet/final-document reviews and scoped
 clean/drained closure PASS; ordinal2 counted ONCE at2/5. No next scope is selected.
 See [Campaign74 evidence](RESULTS.md#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back).
 
+Campaign75 adds `merger_collect(grow,1979,0,3,3,28,2);` on the CURRENT retained
+merger: begin once/drop BASE, collect again from the enriched minimum2 DAG,
+then explicitly publish. No second MERGE owner, public slot or implicit final
+snapshot is acquired. Failures preserve accepted PUBLIC prefixes rather than
+promise ALL/NONE rollback. All five21-test scopes, first host7/7, actual CLI
+five methods/25 children and FIRST tiny functional pair PASS; technical/original-
+packet/final-document reviews and scoped clean/drained closure PASS.
+Ordinal3 counted ONCE at3/5. No next scope is selected.
+See [Campaign75 evidence](RESULTS.md#seventy-fifth-campaign-ranked-collection-into-the-retained-merger).
+
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
 and [checksum index](results/ARCHIVE.tsv); small summaries/test logs remain tracked.
