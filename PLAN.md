@@ -18,7 +18,8 @@ bounded complete profitable-move collection/private merge-back; technical/origin
 packet/final-document reviews and scoped clean/drained closure PASS, ordinal2 counted ONCE at2/5.
 Campaign75 below completes direct retained-merger collection from those actual
 findings, counted ONCE at3/5 after technical/original-packet/final-document reviews
-and scoped clean/drained closure PASS. Remaining scopes follow actual findings.
+and scoped clean/drained closure PASS. Campaign76 below selects opt-in neutral
+retention from those actual findings; the final scope remains unselected.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
 admits native builds/tests and frozen acquisition, max4 GLOBAL compiler jobs,
@@ -154,6 +155,73 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Planned Campaign76 — opt-in nonworsening retained collection
+
+Selected AFTER actual C43/larch75 clean/drained closure2026-10-22 08:28:17UTC:
+shared `906ed2e`, C `bbceee2`, app `9efdc42`, libogi `cd0b04f`. SAME goal ACTIVE
+at3/5; ordinal4 uncounted. App75 can preserve several alternatives in one retained
+owner, but its strict producer stops at minimum2 despite unrepresented equal-score
+trees. Larch2 admits `score_change <= threshold` (`native_optimize.hpp:1666`);
+threshold0 in `inplace_spr.hpp:409` supplies a concrete non-ML parity capability.
+
+- [ ] Add one typed native collection acceptance enum: strict-profitable DEFAULT
+      and opt-in nonworsening. Reject invalid enum values in direct and batch
+      preflight before source dereference/job resets/work as appropriate to existing
+      contracts. Keep ONE real scan/query/rollback body; change ONLY selection
+      eligibility AFTER completeness: strict score<baseline, nonworsening<=baseline.
+      Rank still `(score,src,dst)`; UA remains a separate verification witness.
+      Incomplete/error/stop exposes no consumable rank prefix even if K is filled.
+- [ ] Counts retain real meaning: `profitable_pairs` counts strictly lower scores,
+      `ties` genuine equals, and selected/ranked records can include ties ONLY
+      in opt-in mode. Do not call neutral records profitable, improved, committed
+      or converged. Same K1..4, cap+K stable history, budgets, total+UA joined
+      assignment, ALL-token rollback, serial ingestion and duplicate occurrences.
+      No global mutable policy, new score algorithm or candidate topology dedup.
+- [ ] Preserve existing native defaults, old best/descent/private collection and
+      `merger_collect` behavior/response bytes EXACTLY. Add an explicit typed
+      retained API policy entry (small overload/forwarder is fine) sharing the
+      existing owner wrapper/helper/factory, NOT a copied pipeline or owner.
+      Add `merger_collect_neutral(BUILDER,SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_MOVES)`
+      on the same seven-capture grammar seam, independently described syntax /
+      semantic routing. It includes profitable AND equal-score records, not only
+      ties. A copied actual selection mode may appear only in NEW response schema;
+      do not add fields to old99-key summaries or reuse old tags ambiguously.
+- [ ] Retain READY/current-generation/source-free behavior and all75 PUBLIC
+      accepted-prefix/poison/dirty rules. No reseed, second MERGE, public result
+      slot, implicit end snapshot/reconcile or surviving borrowed trial. Per-call
+      temporary versus cumulative MERGE accounting remains explicit and once-only.
+      Reuse concrete response groups and first field/type checks before compiling;
+      no generic policy/plugin or formatter framework, shared/libogi cap/API churn.
+- [ ] Independent existing minimum2 fixture is decisive: R3 still28 pairs/20valid/
+      8invalid, strict-profitable0/ties4/worse16/21queries. Sorted equal witnesses
+      are indices1(2,4),4(2,5),7(4,2),13(5,2). First two produce genuinely NEW
+      optimal topologies `c|(a|(d|(b,e)))` and `(a,c)|(d|(b,e))`; the last two repeat
+      them but must remain separate input occurrences and weight-minimum updates.
+      K1 gives21N/36E/21M/costs2,2,3,4,5,8; K2 gives23N/41E/22M/costs
+      2,2,2,3,4,5,8. K4 has the same union geometry but honest repeated-record
+      histories and symmetric edge-weight changes. No compulsory biological win.
+- [ ] Native/independently encoded actualCLI oracles own full genotypes/topologies /
+      weights/world costs, strict-default equivalence, K1/2/4, exact-cap and
+      incomplete prefixes, mixed strict/nonworsening typed batches, invalid policy,
+      source-free outputs and resource/stop/token cleanup. Check before-and-after
+      strict calls do not inherit a mode. Narrow semantic fixture growth must
+      preserve all old short-binding/read/region-slot controls and command once /
+      sticky/I/O semantics. No injected mid-operation hooks or imaginary quotas.
+- [ ] ROOT freezes ONE tiny P1/P4 retained enrichment/neutral/source-free survivor
+      recipe/checker before FIRST acquisition, preserving raw originals externally.
+      Proportional Release/Debug/sanitizer tests and actual artifact checks; max4
+      GLOBAL compiler jobs, drained writers/native jobs before measurement.
+      Observe useful actual work/copies/memory/compiler costs, not strict-host,
+      production, timing/scaling/allocator wins or automatic20B/history replay.
+- [ ] Independent review/ROOT-committed concrete plan BEFORE source/tests; disjoint
+      authors/oracles/nonauthor reviews. Close only after actual success/evaluation/
+      living docs/scoped clean commits, count ordinal4 ONCE at4/5, then derive77
+      from actual findings under the SAME goal. No sixth campaign.
+
+This adds bounded neutral RETENTION capability, not larch2's evolving/random drift,
+worsening/temperature, novelty/global penalties, patience/background optimizer,
+condensation, novel algorithms or full optimizer parity. Those gaps remain honest.
 
 ## Campaign75 — ranked collection into the retained merger
 
