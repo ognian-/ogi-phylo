@@ -5,7 +5,52 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [scripting same-endpoint fanout](#eighty-eighth-campaign-scripting-same-endpoint-fanout), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal6 counts ONCE at ACTIVE6/10. Preceding completed histories are not recounted.
+Current implementation: [checkpoint-retaining same-endpoint fanout](#eighty-ninth-campaign-checkpoint-retaining-same-endpoint-fanout), qualified as below; paired final review/scoped clean closure PASS, counted ONCE at ACTIVE7/10. Preceding completed histories are not recounted.
+
+## Eighty-ninth campaign: checkpoint-retaining same-endpoint fanout
+
+Reviewed plan `07edde6`, independent oracle refinement `2d553be` and explicit
+timer-scope clarification `439c2cf` precede production `2b2d5c0` (+82/-47, three
+files), science `3cdf4e2` and guards `7c4c035`. Native-only
+`walk_merger_checkpoints_fanout` combines85 checkpoint retention with87 strict
+fanout from those SAME final working owners/source. Both options copy before
+report reset. Prepare/sample/init/baseline once; every all-successful joined
+level freshly verifies ALL eligible total+UA endpoints before ordered imports.
+Only a successful loop enters fanout; no resampling/resnapshot, duplicate final
+import, new script/owner or native algorithm is added.
+
+ALL strict scans complete before ranks; each rank freshly verifies all eligible
+rows, drains queries/projections and rolls ALL trials back BEFORE public adds.
+Earlier public checkpoints/ranks survive later failure and honest poison.
+Checkpoint level/final/phase work, scores, UA, RNG/spend and counts stay intact.
+Common total/status/budgets/MERGE and phase.total_ns/cancelled cover the WHOLE
+factory; alternatives stay separate and whole working/budget histories count once.
+
+Independent multi-step math/native science pin id12 paid5→7 then neutral5→9:
+checkpoint unions14N19E5M→16N25E7M, then SAME endpoint's sole strict5→2 gives
+17N28E7M, five inputs/53 source nodes/48edges. IDs12/13 S2 give21N38E11M,
+eight inputs/85N77E; only id12 has a strict final rank. Real intermediate
+checkpoints PLUS profitable fanout, exact witnesses/genomes/weights, UA/global
+spend, ended packing, P1/P4 and old85/87 observations remain checked.
+
+Guards pin later cap44 joins and explicit journal2 LEVEL-assignment failure
+with earlier public prefixes intact; mixed final cap45 scans add no ranks.
+Canonical node16/18 zero/partial rank-add poison occurs AFTER all fresh total+UA
+verification and rollback. Scalar/strict/overflow/prestop/both-option aliases,
+controller rejection, full16 slots/source-free publication and exact272MiB
+versus272MiB-1 admission pass. Two levels plus K4 still reuse ONE assigned
+OUTPUT per row; copied level bytes belong to the caller, not controller/RSS.
+
+Original FIRST CTest results: Release16/16 in2.833s; D/A/U/T10/10 in
+2.258/4.036/3.024/9.046s. The ASan enclosing tool separately returned1 despite
+ten LastTest passes/no sanitizer diagnostic; cause UNKNOWN, no native rerun or
+source/test repair. `app-asan-wrapper-status-attempt1.json` retains this separately.
+First combined R/D/A/U/T builds58.231/28.719/43.821/55.407/34.614s are configured
+incremental, nonisolated j2 costs, not cold/isolated compiler timings, RSS or a
+speedup claim. Originals remain external `campaign57-larch89.jCstPz`; native /
+compiler jobs drained. Paired final review/scoped closure owns ordinal7 under
+the SAME ACTIVE goal. No full parity/biology/scaling claim or new performance
+experiment; later scopes remain unselected.
 
 ## Eighty-eighth campaign: scripting same-endpoint fanout
 

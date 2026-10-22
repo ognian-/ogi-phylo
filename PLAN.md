@@ -3,7 +3,7 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **6/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **7/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
@@ -200,7 +200,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign89 — checkpoint-retaining same-endpoint fanout: planned
+## Campaign89 — checkpoint-retaining same-endpoint fanout: complete,7/10
 
 Selected after genuine App88/C56 reviewed clean/drained closure at6/10. Add
 typed `walk_merger_checkpoints_fanout(M,SAMPLE_SEED,START,COUNT,WALK_OPTIONS,
@@ -256,8 +256,17 @@ packing/P1/P4/noeligible/K>available/duplicates, real level/scan/rank-add prefix
 barriers/zero-added/poison/cancel, alias/overflow/quotas/fullslots/source-free
 explicit publication and old85/87 regressions. Do not invent unreachable fault
 injections. Affected Release/focused D/A/U/T, no mandatory large/timing gate;
-originals `campaign57-larch89.jCstPz`. Ordinal7 uncounted until actual reviewed /
+originals `campaign57-larch89.jCstPz`. Ordinal7 counts ONCE after actual reviewed /
 scoped committed clean-drained closure; later scopes UNSELECTED.
+
+Production `2b2d5c0`, science `3cdf4e2`, guards `7c4c035` and non-author source
+reviews PASS. Release16/16 and focused D/A/U/T10/10 actual tests pass with no
+native diagnostic or source repair. Original ASan terminal wrapper nevertheless
+returned1 after all ten actual tests/LastTest records passed; cause remains
+unexplained and is preserved, not described as a known harness repair or hidden
+by a rerun. Exact intermediate/final unions, total+UA/RNG/spending, barriers,
+reports, quotas/fullslots and source-free ownership qualify. No timing, biology
+or complete optimizer-parity win is claimed; see current RESULTS for costs.
 
 ## Campaign88 — script access to same-endpoint fanout: complete,6/10
 
