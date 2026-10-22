@@ -5,7 +5,66 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [evolving uniform nonworsening walk](#seventy-seventh-campaign-evolving-uniform-nonworsening-walk). Runtime/technical/author+nonauthor original-packet/final-nine-document reviews and scoped commits/actual clean-drained closure PASS; FINAL ordinal5 is counted ONCE5/5 and the SAME C41–45/larch73–77 goal is COMPLETE. No sixth campaign is selected or started. The preceding ten-campaign goal remains COMPLETE10/10; earlier histories remain.
+Current implementation: [private merge preparation and five-command grammars](#seventy-eighth-campaign-private-merge-preparation-and-five-command-grammars), COMPLETE with all five runtime scopes, independent source/targeted dependency checks and FIRST finite comparison PASS. Ordinal1 counts ONCE1/5 with coordinated reviewed scoped clean/drained closure; the SAME C46–50/larch78–82 goal stays ACTIVE. The prior C41–45/larch73–77 goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their closed histories remain unchanged.
+
+## Seventy-eighth campaign: private merge preparation and five-command grammars
+
+Reviewed plan `5105db9` preceded implementation. Native `d5d3956` adds private
+mutation projection/ALL incoming-alternative checks and typed executor jobs,
+then deterministic request-order import through ONE existing SERIAL canonical
+suffix. Prepared owners borrow the exact immutable graph/store through every
+import/join; they are not independent source-free DAGs. Legacy serial APIs and
+resident wires stay unchanged. Frontend `ba666f3` moves five active command
+families (`load`, `stats`, `save`, `drop`, `validate`) to ten whole productions
+and ten separate semantic clauses, preserving actual predecessor/path-owner
+dependencies and failure-only diagnostic ranges. The explicit19 remaining
+bootstrap verbs are listed in [the plan](PLAN.md#campaign78-frontend--describe-five-active-legacy-command-families);
+native path decoding/arithmetic leaves remain legitimate implementation code.
+
+External `campaign46-larch78.7UeyO8` preserves original failures: first production
+compile lacked a stop-token declaration; first independent test compile had an
+ADL `emit` helper collision. The first affected Release scope was23/25, with two
+new TEST-oracle accounting failures rather than scientific production failures.
+TEST-only `21cd540` fixes live-executor scratch-baseline/post-destructor-zero
+expectations and the CLI wrapper's176B+16B header=192B charge; check-only uses
+MAIN32768B with aggregate1B instead of incorrectly denying its own frontend.
+Release attempt2 passes25/25 in5.061s. Debug FIRST15/15 passes in9.448s; its build
+attempt2 passes in21.036s after a stale GNUmake target-table failure (11.023s),
+fixed by explicit configure with NO source change. ASan FIRST15/15 passes in20.630s
+and fail-fast UBSan FIRST15/15 in12.919s. Their configured incremental builds take
+49.307/60.062s (nonisolated j4, NOT cold/aggregate-RSS measurements). TSan FIRST15/15
+passes in49.481s after a39.349s configured build; all native jobs are drained.
+Targeted `readelf` checks show larch3/benchmark depend only on permitted libc+zlib,
+and the C CLI only libc. This completed affected-scope/source qualification is
+not a blanket sanitizer-runtime or production-certification claim.
+
+Exactly THREE first finite children exit0, no warmup/retry: serialP1, preparedP1
+and preparedP4 import the SAME frozen13,408N/15,523E/20,326M DAG three times,
+not three distinct inputs or a diversity-growth workload. Source and all three
+outputs are byte-identical1,109,961B. Histories match three ingestions,
+40,224 source nodes/46,569 edges and26,814/31,046 duplicate nodes/edges; projection
+work is relocated, not repeated. All sources/preparations/runtime retire BEFORE
+snapshot, and MERGE retires BEFORE full survivor validation/save. These checks
+run inside the three benchmark children, not extra validation processes.
+
+| Observed cost | serialP1 | preparedP1 | preparedP4 |
+|---|---:|---:|---:|
+| Compute, ms |129.522|159.353|140.293|
+| Whole child, ms |158.235|191.053|168.183|
+| Preparation, ms |—|33.645|11.588|
+| Ordered ingestion, ms |76.351|71.494|71.250|
+| Peak RSS, KiB |23,920|37,020|37,020|
+
+PreparedP4 still spends22.543ms transferring and32.348ms canonicalizing serially.
+Each private preparation peaks at4,320,064B. Admission is411,908,680B/P1 and
+412,695,112B/P4: unique source CURRENT8,889,011B + controller366,485/1,152,917B
+plus three128MiB private LIMITs, not process RSS or three source charges. Four
+workers run THREE jobs, not demonstrated four-way activity. Parallel preparation
+reduces that phase, but no overall speed/memory win occurs; SERIAL remains the
+unchanged default. Author audit and ROOT's independent hash/metrics read pass.
+Implementation/verification/evaluation are complete; count ordinal1 ONCE1/5
+with coordinated reviewed scoped clean/drained closure, SAME goal ACTIVE with
+four campaigns remaining. No next implementation scope has started.
 
 ## Seventy-seventh campaign: evolving uniform nonworsening walk
 

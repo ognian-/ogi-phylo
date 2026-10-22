@@ -3,7 +3,7 @@
 ## Current authorization — C46–50 / larch78–82
 
 The latest user request authorizes exactly FIVE NEW consecutive campaigns after
-completed C45/larch77. Progress is **0/5; goal ACTIVE**, counted only in the
+completed C45/larch77. Progress is **1/5; SAME goal ACTIVE**, counted only in the
 [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4650--larch7882).
 Start with real independent private merge preparation followed by deterministic
 canonical import, and migrate a coherent group of active handwritten resident
@@ -182,8 +182,30 @@ replay is implied by the new authorization.
 ## Campaign78 — private whole-DAG preparation and ordered canonical import
 
 Selected as ordinal1 of the NEW C46–50/larch78–82 goal, after completed
-C45/larch77. Status: PLAN ONLY,0/5; no production/test changes or native
-admission until independent review and ROOT's scoped plan commit.
+C45/larch77. Reviewed concrete plan `5105db9` preceded source. Status:
+COMPLETE as ordinal1; all five runtime scopes, independent source review,
+targeted dependency qualification and FIRST finite comparison PASS. Count ONCE
+at1/5 with coordinated reviewed scoped clean/drained closure; SAME goal ACTIVE.
+Native production `d5d3956` adds private borrowed-source preparation and the typed
+executor lane, followed by ordered import through the existing SERIAL canonical
+suffix. Frontend `ba666f3` migrates the five verbs below to real syntax/semantic
+descriptions;19 legacy verbs still use the active bootstrap fallback. Preparation
+owners borrow the exact immutable source/store until all imports/joins retire;
+this is not a source-free preparation artifact or a parallel canonical merger.
+
+Original logs remain in external `campaign46-larch78.7UeyO8`: the first production
+compile required a missing stop-token declaration fix; the first independent test
+compile required an ADL `emit` helper rename. The first affected Release scope
+was23/25, retaining two new TEST-oracle accounting failures, not scientific
+production failures. TEST-only `21cd540` corrects live-executor scratch accounting
+and the CLI's192B frontend wrapper/check-only MAIN allowance; Release attempt2
+passes25/25 and Debug FIRST15/15. Debug's stale GNUmake target-table build failure
+was repaired by explicit configure, without source changes. Exactly THREE first
+finite children pass science/byte identity: serialP1/preparedP1/preparedP4 over
+three repeated copies of ONE frozen real DAG. Prepared execution is slower and
+uses more RSS here; serial remains default. TSan FIRST15/15 also passes, and
+native jobs are drained. Four campaigns remain under this SAME goal; no next
+implementation scope has started. See [current results](RESULTS.md#seventy-eighth-campaign-private-merge-preparation-and-five-command-grammars).
 
 - Close one real merge-parallelism gap: larch2 `include/larch/merge.hpp:207`
   prepares inputs privately, then `:469` imports results in request order.
@@ -197,8 +219,10 @@ admission until independent review and ROOT's scoped plan commit.
   `initialize(const graph&,const load_options&,merge_preparation_report&,
   error&,ogi::stop_token={})`, `usable/source/memory` observations and charged
   private projected-genome storage plus one handle per source node. It borrows
-  the EXACT immutable source graph/store/budget through preparation, every
-  import and any enclosing join; no topology/name/reference copies or source-
+  the EXACT immutable source graph/store through preparation, every import and
+  any enclosing join; its budget stays alive/accounted. Workers never write the
+  source ledger, but a shared source/controller budget records controller work.
+  No topology/name/reference copies or source-
   free artifact promise. The final independently owned snapshot remains source-free.
 - Preparation preserves ordinary mutation-authoritative ingestion: reference UA
   (reject VALID nonempty fixed-UA cache, ignore stale/invalid caches), finite
@@ -271,7 +295,8 @@ scientific dispatch and wires remain unchanged.
 Migrate `load`, `stats`, `save`, `drop` and `validate` from the ACTIVE handwritten
 verb/argument and semantic fallback, not merely a dormant parser. This companion
 scope shares ordinal1 above; neither lane counts separately. Production is
-authorized only after independent review and ROOT commits this concrete plan.
+implemented after independent review and ROOT's concrete-plan commit; affected
+verification/evaluation is complete above.
 
 - Independently authored WHOLE syntax productions own all accepted signatures:
   `load(NAME,QUOTED_PATH|PATH_CONSTANT)`, the corresponding `save` alternatives,

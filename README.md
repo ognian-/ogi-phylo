@@ -15,6 +15,23 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
+Current App78 is COMPLETE, ordinal1/5 under the C46–50/larch78–82 authorization;
+the SAME goal stays ACTIVE for four further campaigns.
+Private whole-DAG preparation projects/checks immutable borrowed sources in the
+existing typed executor; ordered import keeps the canonical suffix SERIAL.
+Sources/stores must outlive preparation, imports and joins. The five existing
+`load`/`stats`/`save`/`drop`/`validate` families now use whole syntax productions
+and separate semantic rules, with unchanged actions/wires;19 active legacy
+command families still use the bootstrap fallback.
+
+Release attempt2 passes25/25; Debug/ASan/UBSan/TSan FIRST15/15 each. Independent
+source review and targeted dependency checks pass; initial compile/test-compile,
+accounting-oracle and stale-build failures remain recorded. Three FIRST finite children preserve
+identical science/bytes over repeated imports of ONE real DAG; preparedP4 is
+slower overall and uses more RSS than serialP1, so serial stays default. See
+[App78 results](RESULTS.md#seventy-eighth-campaign-private-merge-preparation-and-five-command-grammars).
+This is neither complete grammar conversion nor parallel canonical merging.
+
 ## Development target
 
 Larch3 targets **full larch2 feature parity except all ML and NN features**.
