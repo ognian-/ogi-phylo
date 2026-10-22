@@ -730,6 +730,32 @@ struct resident_merger_walk_report {
   resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
   radius_spr_walk_options operation{}; // Includes each trajectory's threshold/budget.
 };
+struct resident_walk_fanout_job_report {
+  uint64_t id{};
+  sampling_job_status status{sampling_job_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  radius_spr_collect_report search{};
+};
+struct resident_walk_fanout_report {
+  radius_spr_collect_options operation{}; // Strict-profitable only.
+  bool attempted{}, completed{}, cancelled{};
+  // ranked_moves sums published per-row ranks, even if a sibling scan fails;
+  // only an all-successful batch may replay them. completed includes ingestion.
+  uint64_t total_ns{}, ranked_moves{}, alternatives_added{};
+  sampling_spr_batch_metrics search{};
+  uint64_t source_current_bytes{}, controller_current_bytes{};
+  resident_walk_fanout_job_report jobs[4]{};
+  resident_collect_rank_report rank[4]{};
+};
+struct resident_merger_walk_fanout_report {
+  // ONE lifecycle/source/minimum/baseline/endpoint observation. completed and
+  // total_ns cover the WHOLE call; phase.total_ns covers the shared factory.
+  // Native search and endpoint assignment fields remain WALK-only. Working
+  // and budget histories cover ALL phases once, including fanout/rank replay.
+  resident_merger_walk_report common{};
+  // No second sampling/initialization: scans use those SAME working endpoints.
+  resident_walk_fanout_report fanout{};
+};
 struct resident_walk_checkpoint_job_report {
   uint64_t id{};
   bool active{}, eligible{}, ended{};
@@ -869,12 +895,14 @@ class workspace {
                             uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                             uint64_t bound, radius_spr_collect_acceptance,
                             resident_merger_collect_report*, resident_merger_walk_report*, error&,
-                            resident_merger_walk_checkpoints_report* = nullptr) noexcept;
+                            resident_merger_walk_checkpoints_report* = nullptr,
+                            resident_walk_fanout_report* = nullptr) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
                                   resident_merger_collect_report*, resident_merger_walk_report*, error&,
-                                  resident_merger_walk_checkpoints_report* = nullptr) noexcept;
+                                  resident_merger_walk_checkpoints_report* = nullptr,
+                                  resident_walk_fanout_report* = nullptr) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -1263,6 +1291,13 @@ class workspace {
   bool walk_merger_checkpoints(merger_handle, uint64_t sample_seed, uint64_t start,
                     size_t count, const radius_spr_walk_options&,
                     resident_merger_walk_checkpoints_report&, error&) noexcept;
+  // Strict ranked alternatives from the SAME walked endpoints, not a new
+  // minimum sample. Baselines/endpoints precede fanout; prior PUBLIC prefixes
+  // survive later failure. Both option values may alias their copied reports.
+  bool walk_merger_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&,
+                    resident_merger_walk_fanout_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
   // publication owns an independent graph; the private merger remains alive.

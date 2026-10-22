@@ -445,15 +445,33 @@ bool workspace::walk_merger_checkpoints(merger_handle handle, uint64_t sample_se
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
     copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, nullptr, err, &report);
 }
+bool workspace::walk_merger_fanout(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            const radius_spr_collect_options& collection,
+                            resident_merger_walk_fanout_report& report, error& err) noexcept {
+  const auto copied = operation; const auto collect = collection;
+  report = {}; auto& common = report.common;
+  common.operation = copied; report.fanout.operation = collect;
+  common.sample_seed = sample_seed; common.move_seed = copied.move_seed; common.start = start; common.count = count;
+  common.radius = copied.radius; common.pair_cap = copied.pair_cap; common.max_steps = copied.max_steps;
+  return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
+    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &common, err, nullptr, &report.fanout);
+}
 bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                                      uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                      uint64_t bound, radius_spr_collect_acceptance acceptance,
                                      resident_merger_collect_report* collect,
                                      resident_merger_walk_report* walk, error& err,
-                                     resident_merger_walk_checkpoints_report* checkpoints) noexcept {
+                                     resident_merger_walk_checkpoints_report* checkpoints,
+                                     resident_walk_fanout_report* fanout) noexcept {
   auto report = checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
+  if (fanout && fanout->operation.acceptance != radius_spr_collect_acceptance::strict_profitable) {
+    fail(err, errc::invalid_graph, 0, "walk endpoint fanout requires strict-profitable collection");
+    report.problem = err.code; report.problem_offset = err.offset;
+    return false;
+  }
   if (acceptance != radius_spr_collect_acceptance::strict_profitable &&
       acceptance != radius_spr_collect_acceptance::nonworsening) {
     fail(err, errc::invalid_graph, 0, "invalid retained collection acceptance policy");
@@ -478,7 +496,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
-      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints);
+      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout);
   }();
   if (!owner.native.usable()) {
     owner.phase = merger_phase::failed;
