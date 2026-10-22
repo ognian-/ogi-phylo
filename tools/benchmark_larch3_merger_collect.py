@@ -175,7 +175,7 @@ def minimum_survivors(take,config,pub,live,*,geometry=(19,31,20),choices=0,draws
     return minimum,samples,residual
 
 
-def audit_stdout(packet,config,binding,*,read_call=None,read_samples=None,geometry=(19,31,20),read_plan=None):
+def audit_stdout(packet,config,binding,*,read_call=None,read_samples=None,geometry=(19,31,20),read_plan=None,response_count=77):
     read_call=read_call or call;read_samples=read_samples or minimum_survivors
     if config not in CONFIGURATIONS:raise ValueError("outside frozen pair")
     if packet["returncode"] or packet["timed_out"] or packet["stderr"]:raise ValueError("original retained collection child failed: "+packet["stderr"])
@@ -232,7 +232,7 @@ def audit_stdout(packet,config,binding,*,read_call=None,read_samples=None,geomet
     graphs=inventory();drop("joined");validations.append(collect.sampling.validation(take,config,("best_0","best_1","best_2"),graphs,live,896));inventory()
     for name in ("best_0","best_1","best_2"):drop(name)
     inventory()
-    if at!=len(rows) or len(rows)!=77 or [required(h,"graphs") for h in inventories]!=[0,0,0,4,3,0]:raise ValueError("exact retained lifecycle counts differ")
+    if at!=len(rows) or len(rows)!=response_count or [required(h,"graphs") for h in inventories]!=[0,0,0,4,3,0]:raise ValueError("exact retained lifecycle counts differ")
     required(inventories[-1],"main_owned_bytes",192)
     disjoint=required(begin,"total_ns")+sum(required(c["summary"],"total_ns") for c in calls)+required(pub,"total_ns")+required(retire,"total_ns")+required(minimum,"total_ns")+sum(required(v[0],"total_ns") for v in validations)
     if disjoint/1e9>float(packet["native_measurements"]["process_wall_seconds"]):raise ValueError("disjoint operation times exceed CLI")
@@ -259,11 +259,12 @@ def comparison(proof):
 
 
 
-def main(*,schema_name=None,input_name="campaign75-retained-collect-fixture.native.pb",bind_input=None,make_recipe=None,make_script=None,audit_packet=None,label="Campaign75"):
+def main(*,schema_name=None,input_name="campaign75-retained-collect-fixture.native.pb",bind_input=None,make_recipe=None,make_script=None,audit_packet=None,measure_packet=None,compare_packet=None,measurement_fields=None,label="Campaign75"):
     # Shared capture/lifecycle shell with strict defaults. The neutral consumer
     # passes concrete readers; original argv/stdin/stdout remain untouched.
     schema_name=schema_name or SCHEMA;bind_input=bind_input or input_binding
     make_recipe=make_recipe or fixed_recipe;make_script=make_script or stdin_source;audit_packet=audit_packet or audit_stdout
+    measure_packet=measure_packet or measurement_row;compare_packet=compare_packet or comparison;measurement_fields=measurement_fields or MEASUREMENT_FIELDS
     parser=argparse.ArgumentParser(description=__doc__)
     for key in ("workload","runner","output"):parser.add_argument("--"+key,type=Path,required=True)
     parser.add_argument("--input",type=Path)
@@ -288,9 +289,9 @@ def main(*,schema_name=None,input_name="campaign75-retained-collect-fixture.nati
         for config in CONFIGURATIONS:
             command=cli_command(programs["workload"],config);packet=run_with_input(command,programs["runner"],script,recipe["timeout_seconds"],recipe["address_space_bytes"])
             manifest["raw_records"]+=1;raw.write(json.dumps(dict(raw_sequence=manifest["raw_records"],configuration=config,**packet),sort_keys=True)+"\n");raw.flush();save()
-            audit_invocation(packet,command,script);proof=audit_packet(packet,config,binding);current=comparison(proof)
+            audit_invocation(packet,command,script);proof=audit_packet(packet,config,binding);current=compare_packet(proof)
             if science is not None and science!=current:raise ValueError("cross-worker copied retained science differs")
-            science=current;manifest["observations"].append(dict(configuration=config,raw_sequence=manifest["raw_records"],**proof));measurements.append(measurement_row(config,packet,proof));save()
+            science=current;manifest["observations"].append(dict(configuration=config,raw_sequence=manifest["raw_records"],**proof));measurements.append(measure_packet(config,packet,proof));save()
             if bind_input(inputpath)!=binding:raise ValueError("input changed during acquisition")
             for k,p in programs.items():
                 if identity(p)|{"build":build_identity(p)}!=executables[k]:raise ValueError("binary/build identity changed")
@@ -300,7 +301,7 @@ def main(*,schema_name=None,input_name="campaign75-retained-collect-fixture.nati
             print("verified chain-P"+str(config["workers"]),flush=True)
         raw.close();raw=None
         with output.open("x",newline="") as f:
-            writer=csv.DictWriter(f,fieldnames=MEASUREMENT_FIELDS,delimiter="\t");writer.writeheader();writer.writerows({k:r[k] for k in MEASUREMENT_FIELDS} for r in measurements)
+            writer=csv.DictWriter(f,fieldnames=measurement_fields,delimiter="\t");writer.writeheader();writer.writerows({k:r[k] for k in measurement_fields} for r in measurements)
         manifest.update(status="complete",completed_utc=datetime.now(timezone.utc).isoformat(),output_identity=identity(output),raw_identity=identity(rp));save();return 0
     except Exception as failure:
         if raw is not None:raw.close()
