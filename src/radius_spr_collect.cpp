@@ -21,6 +21,9 @@ bool spans(const radius_spr_collect_job& job, uint64_t& candidates,
     fail(err, errc::overflow, job.id, "radius collect candidate/rank spans overflow");
 }
 bool records(const radius_spr_collect_job& job, bool batch, error& err) noexcept {
+  if (job.operation.acceptance != radius_spr_collect_acceptance::strict_profitable &&
+      job.operation.acceptance != radius_spr_collect_acceptance::nonworsening)
+    return fail(err, errc::invalid_graph, job.id, "invalid radius collect acceptance policy");
   if (!job.working || reinterpret_cast<uintptr_t>(job.working) % alignof(working_tree) ||
       !fits(job.working, sizeof(working_tree)) ||
       !job.memory || reinterpret_cast<uintptr_t>(job.memory) % alignof(memory_budget) ||
@@ -213,7 +216,10 @@ bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) n
       (void)stopped(); job.report.rank_ns = clock_ns() - ranking; return false;
     }
     const auto& candidate = job.candidates[i];
-    if (!candidate.scored || candidate.score >= job.report.baseline_score) continue;
+    if (!candidate.scored ||
+        (job.operation.acceptance == radius_spr_collect_acceptance::strict_profitable
+          ? candidate.score >= job.report.baseline_score
+          : candidate.score > job.report.baseline_score)) continue;
     const radius_spr_rank move{i, candidate.src, candidate.dst, candidate.lca,
                                candidate.score, candidate.ua_score};
     uint64_t at{}; while (at < selected && !less(move, chosen[at])) ++at;

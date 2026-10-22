@@ -4,8 +4,13 @@
 
 namespace ogi_phylo {
 
+enum class radius_spr_collect_acceptance : uint8_t {
+  strict_profitable = 0,
+  nonworsening = 1,
+};
 struct radius_spr_collect_options {
   uint64_t radius{2}, pair_cap{8}, max_moves{1};
+  radius_spr_collect_acceptance acceptance{radius_spr_collect_acceptance::strict_profitable};
 };
 struct radius_spr_rank {
   uint64_t candidate_index{spr_no_id}, src{spr_no_id}, dst{spr_no_id}, lca{spr_no_id};
@@ -45,9 +50,11 @@ struct radius_spr_collect_job {
 
 // Scan ONE frozen active baseline with the same lateral cursor/query/rollback
 // kernel as radius-best. Only a complete successful scan publishes ranks, in
-// (score,src,dst) order, strictly below baseline_score. Equal output topologies
-// are NOT deduplicated. Failure/stop leaves no consumable rank prefix and never
-// commits a working trial; charged inactive slot history remains observable.
+// (score,src,dst) order, strictly below baseline_score by default. Explicit
+// nonworsening acceptance also admits equal scores; scan counts stay unchanged.
+// Equal output topologies are NOT deduplicated. Failure/stop leaves no consumable
+// rank prefix and never commits a working trial; charged inactive slot history
+// remains observable.
 bool run_radius_spr_collect(radius_spr_collect_job&, ogi::stop_token = {}) noexcept;
 
 namespace radius_spr_collect_detail {
