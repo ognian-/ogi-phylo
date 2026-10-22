@@ -46,6 +46,15 @@ constexpr clause budgeted_clauses[]{ {budgeted_matches,3,0,0,{},false,true,0} };
 constexpr semantic_description budgeted_meaning{
   inputs,2,budgeted_clauses,1,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate checkpoints_matches[]{
+  {0,0,__UINT64_MAX__,merger_walk_checkpoints_kind},
+  {0,5,__UINT64_MAX__,9}, {0,15,__UINT64_MAX__,1}
+};
+constexpr clause checkpoints_clauses[]{ {checkpoints_matches,3,1,0,{},false,true,0} };
+constexpr semantic_description checkpoints_meaning{
+  inputs,2,checkpoints_clauses,1,command_key,ckit::fact_domain::semantic
+};
+constexpr semantic_description no_nested_walk_meaning{};
 // Independent outer and inner recipes own source-order word mapping and the
 // point at which bounded scientific constraints precede later numeric folds.
 constexpr budgeted_number_rule budgeted_outer_rules[]{
@@ -400,6 +409,11 @@ ckit::grammar::semantic_description const& expression_command_semantics() noexce
 
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept {
   return budgeted_meaning;
+}
+
+ckit::grammar::semantic_description const& budgeted_command_semantics(uint64_t kind) noexcept {
+  return kind == merger_walk_budgeted_kind ? budgeted_meaning
+       : kind == merger_walk_checkpoints_kind ? checkpoints_meaning : no_nested_walk_meaning;
 }
 
 budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {

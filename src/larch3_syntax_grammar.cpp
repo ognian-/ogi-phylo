@@ -249,17 +249,24 @@ constexpr atom re0{atom_kind::native_terminal,{}, {},1,0}, re1{atom_kind::native
   re6{atom_kind::native_terminal,{}, {},1,6}, re7{atom_kind::native_terminal,{}, {},1,7},
   re_tail{atom_kind::native_terminal,{}, {},1};
 constexpr atom budgeted_keyword{atom_kind::literal,{"merger_walk_budgeted",20}};
+constexpr atom checkpoints_keyword{atom_kind::literal,{"merger_walk_checkpoints",23}};
 constexpr atom budget_keyword{atom_kind::literal,{"budget",6}};
 // The last outer capture is an original RANGE, not acceptance of a budget
 // literal. Its independent whole stage runs after six outer NO-FOLD checks.
 constexpr atom budgeted_outer[]{budgeted_keyword,opening,rn0,comma,re1,comma,re2,
   comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
+constexpr atom checkpoints_outer[]{checkpoints_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
 constexpr production budgeted_outer_alternatives[]{
-  {uint32_t(merger_walk_budgeted_kind),uint64_t{1}<<(merger_walk_budgeted_kind-1),budgeted_outer,18}
+  {uint32_t(merger_walk_budgeted_kind),uint64_t{1}<<(merger_walk_budgeted_kind-1),budgeted_outer,18},
+  {uint32_t(merger_walk_checkpoints_kind),uint64_t{1}<<(merger_walk_checkpoints_kind-1),checkpoints_outer,18}
 };
-constexpr syntax_description budgeted_outer_syntax{budgeted_outer_alternatives,1,true};
-constexpr production budgeted_prefix[]{ {uint32_t(merger_walk_budgeted_kind),0,budgeted_outer,1} };
-constexpr syntax_description budgeted_keywords{budgeted_prefix,1,false};
+constexpr syntax_description budgeted_outer_syntax{budgeted_outer_alternatives,2,true};
+constexpr production budgeted_prefix[]{
+  {uint32_t(merger_walk_budgeted_kind),0,budgeted_outer,1},
+  {uint32_t(merger_walk_checkpoints_kind),0,checkpoints_outer,1}
+};
+constexpr syntax_description budgeted_keywords{budgeted_prefix,2,false};
 constexpr atom budget_inner[]{budget_keyword,opening,re0,comma,re1,comma,re2,closing};
 constexpr production budget_inner_alternatives[]{ {1,0,budget_inner,8} };
 constexpr syntax_description budget_inner_syntax{budget_inner_alternatives,1,true};
@@ -907,7 +914,7 @@ ckit::grammar::status recognize_budgeted_command(ckit::context& context,
   const auto targeted = match(budgeted_keywords,words,0,count,prefix);
   if (targeted != status::matched) return targeted;
   if (prefix.count != 1) return status::invalid;
-  output = {}; output.kind = merger_walk_budgeted_kind; output.problem = context.subject().source;
+  output = {}; output.kind = prefix.matches[0].id; output.problem = context.subject().source;
   original_arguments arguments{};
   const auto composed = compose_original_arguments(context,begin,end,arguments);
   if (composed != status::matched) { output.problem = arguments.problem; return composed; }
@@ -974,6 +981,12 @@ ckit::grammar::status recognize_budget_literal(ckit::context& context,
 
 char const* budgeted_command_signature() noexcept {
   return "expected merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET))";
+}
+char const* budgeted_command_signature(uint64_t kind) noexcept {
+  if (kind == merger_walk_budgeted_kind) return budgeted_command_signature();
+  if (kind == merger_walk_checkpoints_kind)
+    return "expected merger_walk_checkpoints(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET))";
+  return "unknown nested walk command grammar operation";
 }
 char const* budget_literal_signature() noexcept {
   return "expected budget(STEPS,THRESHOLD,BUDGET)";

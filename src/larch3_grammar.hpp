@@ -39,6 +39,7 @@ inline constexpr uint64_t merger_collect_kind = 44;
 inline constexpr uint64_t merger_collect_neutral_kind = 45;
 inline constexpr uint64_t merger_walk_neutral_kind = 46;
 inline constexpr uint64_t merger_walk_budgeted_kind = 49;
+inline constexpr uint64_t merger_walk_checkpoints_kind = 50;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -105,8 +106,10 @@ ckit::grammar::status recognize_budget_literal(ckit::context&,
     ckit::grammar::token_range, ckit::grammarlet_handle expected_parent,
     budget_literal_syntax&) noexcept;
 char const* budgeted_command_signature() noexcept;
+char const* budgeted_command_signature(uint64_t kind) noexcept;
 char const* budget_literal_signature() noexcept;
 ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept;
+ckit::grammar::semantic_description const& budgeted_command_semantics(uint64_t kind) noexcept;
 // Source-order outer6 then inner3, with independent authored policy tables.
 budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept;
 struct expression_command_syntax {
