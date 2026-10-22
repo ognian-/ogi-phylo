@@ -5,7 +5,73 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [ranked collection into the retained merger](#seventy-fifth-campaign-ranked-collection-into-the-retained-merger), COMPLETE and counted ONCE at3/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+Current implementation: [opt-in nonworsening retained collection](#seventy-sixth-campaign-opt-in-nonworsening-retained-collection). Runtime/technical/original-packet/final-document reviews and scoped clean-drained closure PASS; ordinal4 is counted ONCE at4/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+
+## Seventy-sixth campaign: opt-in nonworsening retained collection
+
+Reviewed plan `a1ffae2` preceded source/tests. Explicit
+`merger_collect_neutral(BUILDER,SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_MOVES)`
+selects complete-scan records with score≤baseline, ranked `(score,src,dst)`.
+Strict defaults/old99-key summaries are unchanged; the distinct new100-key
+summary echoes `selection_mode=1`. Equal records remain ties, not profitable
+moves/commits/convergence. K counts records: K1/2/4 independent weighted oracles
+cover two NEW optimal topologies and symmetric repeated-occurrence/weight updates.
+READY/public accepted-prefix semantics, temporary lifetimes and retained owner
+history remain unchanged; this is not private ALL/NONE or full optimizer parity.
+
+FIRST focused Debug retained five TEST-only shape/cap assertion failures;
+`f413530` raises two later completion controls to cap100, preserving primary28
+and incomplete cap4/27 science. Corrected focused4/4 PASS. FIRST actual CLI
+five methods/26children and author/root pure-host15/15 (old75seven+new76eight)
+PASS. All five FIRST final affected25/25 profiles PASS: Release5.001749116s,
+Debug8.626670871s, ASan16.683849265s, fail-fast UBSan12.157864924s,
+TSan36.194938586s. A coordinated C44 deep-expression crash required an explicit
+shared native-worker stack option: C opts into1MiB, this application keeps
+default0/OS stack behavior. All final artifacts link the corrected shared core.
+Actual-artifact audit PASS320objects/256 matching DWARF producers/192 sanitizer
+objects/230 identical members in20archives/90ELFs. Ordinary dependencies remain
+libc+allowed zlib; sanitizer-development runtimes are distinguished. This is
+affected-scope qualification, not a production gate. External technical audit
+SHA `c85a9cb025fef99abf3634cf955a628098e16cce15686f5b6704c83be39f69cc`.
+
+FIRST frozen finite pair PASS without failure/repair/retry in external
+`campaign44-larch76-verification.q8bX6x/campaign76-merger-collect-neutral-attempt1.tsv`
+and original manifest/raw companions:32cells/42commands/154responses/eight
+source-free validators/846source identities. Clean capture epochs remain
+app`d7c10a5`/shared`c9651af`/libogi`cd0b04f`. Begin once/drop BASE, strict IDs0–2
+then neutral IDs3–5 gives BASE+six baselines+twelve ranked inputs=19ingestions,
+source191N174E/duplicates150N133E/primary projection172E52M. Each child visits
+168pairs/120valid/126queries/twelve ranked records, ZERO working commits.
+The neutral scans have0profitable/4ties/16worse per trajectory. Final23N41E22M
+represents costs2/2/2/3/4/5/8: two NEW optima plus the original. Three independent
+minimum survivors choose `[1,0,2]`, each with1draw and probes11/14/11, outlive
+builder/DAG, and cleanup leaves192B. Three snapshots build three plans/hit zero.
+
+| Tiny functional observation | chain/P1 | chain/P4 |
+|---|---:|---:|
+| Both collection calls, ms |12.511298|8.818789|
+| Whole CLI, ms |18.199172|14.642645|
+| Peak RSS, KiB |8952|8852|
+| Reported private allocations / copies, B |2657 /37628|2657 /37628|
+
+Full LIMIT admissions are1696MiB per call,800/1312MiB for DAG/survivor validation,
+1056MiB for minimum sampling; native CURRENT admission scopes are separate.
+Source CURRENT85296B is stable within each call. Retired MERGE peak356339B /
+152allocations/247copyB counts ONCE, separately from each collection temporary
+history and final output (85296B current/129696B peak). TSV allocation/copy sums
+exclude MAIN/process malloc and the follow-on minimum sampler/validators; owner
+peak sums are not process high-water. P4 is a four-worker pool for three jobs,
+with joined workers clamped to three. This ONE tiny functional pair is NOT a
+scaling/allocator/timing/biology ranking or20B evidence. Finite aggregate/signature
+wire does not export full genome/weight/candidate-journal proof; native/actualCLI
+oracles own it. Author audit PASS SHA
+`a31f6dabd3e68eaa38890cc0b78a71935a3b2a54728f610f4961722692733472`;
+nonauthor PASS `251d3004dd7c09433e82920b7afd8f167161441191cad9fe87836cb813f1f8cd`.
+Original raw SHA `c1e43c8380a2d9a9058357ed611abf8e64ba1d7dc89f5a5f0ff1cf357d9fcd79`.
+Final nine-document review/scoped clean-drained closure PASS; ordinal4 counted ONCE at4/5.
+Evolving random-uniform neutral walks remain only a suggested next bounded
+scope, not selected/started Campaign77; worsening/temperature, patience,
+novelty/global penalties and other non-ML optimizer parity gaps remain.
 
 ## Seventy-fifth campaign: ranked collection into the retained merger
 

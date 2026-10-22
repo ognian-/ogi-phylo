@@ -43,7 +43,8 @@ radius-best descent; runtime/technical/FIRST finite and author/nonauthor packet
 checks, final documentation review and scoped clean/drained closure PASS.
 Ordinal10 is counted ONCE and the SAME goal is COMPLETE at10/10.
 
-A new FIVE-campaign authorization covers C41–45/larch73–77 at1/5.
+A new FIVE-campaign authorization covers C41–45/larch73–77, currently4/5;
+Campaign76 evaluation/reviews and scoped clean-drained closure PASS.
 Campaign73 is COMPLETE and counted ONCE. The actual command
 `spr_min_feedback(joined,source,1979,3,2,20,3,2);` runs count1..4 trajectories
 over1..2 private feedback rounds, IDs `round*count+i`, then publishes ONE owned
@@ -82,8 +83,19 @@ snapshot is acquired. Failures preserve accepted PUBLIC prefixes rather than
 promise ALL/NONE rollback. All five21-test scopes, first host7/7, actual CLI
 five methods/25 children and FIRST tiny functional pair PASS; technical/original-
 packet/final-document reviews and scoped clean/drained closure PASS.
-Ordinal3 counted ONCE at3/5. No next scope is selected.
+Ordinal3 counted ONCE at3/5 at that historical closure.
 See [Campaign75 evidence](RESULTS.md#seventy-fifth-campaign-ranked-collection-into-the-retained-merger).
+
+Campaign76 adds explicit `merger_collect_neutral(grow,1979,3,3,3,28,2);`.
+Strict defaults/old99-key reports stay unchanged; the new100-key summary echoes
+nonworsening mode1. Equal-score records stay ties, not profitable moves/commits.
+Two new optimal topologies enrich the retained fixture to23N/41E/22M and three
+minimum choices. All five final25-test profiles, first CLI5methods/26children,
+old75+new76 host15/15 and FIRST functional pair/both packet audits PASS.
+Earlier focused TEST-only cap assertions remain preserved. Tiny P1/P4 timings
+are not scaling/allocator/biology rankings or full optimizer parity.
+Ordinal4 is counted ONCE at4/5 after final review/closure; Campaign77 is unselected.
+See [Campaign76 evidence](RESULTS.md#seventy-sixth-campaign-opt-in-nonworsening-retained-collection).
 
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)

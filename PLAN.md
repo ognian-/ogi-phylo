@@ -3,7 +3,7 @@
 ## Current authorization — five new coordinated campaigns
 
 User authorization2026-10-22 starts exactly FIVE NEW campaigns, larch73–77 /
-shared-C41–45, after completed C40/larch72. Progress is **3/5** under ONE new
+shared-C41–45, after completed C40/larch72. Progress is **4/5** under ONE new
 goal; the [shared five-row ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4145--larch7377)
 owns counting. Clean starting commits: shared `ed4f1e3`, C `5bca6ea`, application
 `12cde75`, libogi `cd0b04f`. Preserve the preceding completed10/10 and all earlier
@@ -18,8 +18,10 @@ bounded complete profitable-move collection/private merge-back; technical/origin
 packet/final-document reviews and scoped clean/drained closure PASS, ordinal2 counted ONCE at2/5.
 Campaign75 below completes direct retained-merger collection from those actual
 findings, counted ONCE at3/5 after technical/original-packet/final-document reviews
-and scoped clean/drained closure PASS. Campaign76 below selects opt-in neutral
-retention from those actual findings; the final scope remains unselected.
+and scoped clean/drained closure PASS. Campaign76 below implements/evaluates
+opt-in neutral retention: runtime, technical and both original-packet audits PASS.
+Final documentation review/scoped clean-drained closure PASS; ordinal4 is
+counted ONCE at4/5. Campaign77 is unselected and has not started.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
 admits native builds/tests and frozen acquisition, max4 GLOBAL compiler jobs,
@@ -156,29 +158,43 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Planned Campaign76 — opt-in nonworsening retained collection
+## Campaign76 — opt-in nonworsening retained collection
 
 Selected AFTER actual C43/larch75 clean/drained closure2026-10-22 08:28:17UTC:
 shared `906ed2e`, C `bbceee2`, app `9efdc42`, libogi `cd0b04f`. SAME goal ACTIVE
-at3/5; ordinal4 uncounted. App75 can preserve several alternatives in one retained
+at3/5 at selection; ordinal4 is now complete at4/5. App75 can preserve several alternatives in one retained
 owner, but its strict producer stops at minimum2 despite unrepresented equal-score
 trees. Larch2 admits `score_change <= threshold` (`native_optimize.hpp:1666`);
 threshold0 in `inplace_spr.hpp:409` supplies a concrete non-ML parity capability.
 
-- [ ] Add one typed native collection acceptance enum: strict-profitable DEFAULT
+Reviewed concrete plan `a1ffae2` preceded source/tests. Implementation/evaluation,
+independent source/runtime/technical and author/nonauthor original-packet audits
+PASS. All five FIRST final25/25 profiles, first actual CLI5methods/26children and
+author/root pure-host15/15 (old75 regression plus new76 controls) PASS. The earlier
+focused Debug TEST-only cap/shape failure and narrow `f413530` correction remain
+preserved; the FIRST finite pair passed without acquisition repair/retry.
+It enriches CURRENT minimum2 with two NEW optimal topologies, retaining three
+optimum choices in23N/41E/22M. Working commits are zero; no biological improvement
+is claimed. Source-free final sampling and cleanup192B PASS. Exact costs/quotas,
+scope and first-failure details are in [Campaign76 results](RESULTS.md#seventy-sixth-campaign-opt-in-nonworsening-retained-collection).
+Final nine-document review/scoped clean-drained closure PASS; ordinal4 is
+counted ONCE at4/5. A bounded evolving random-uniform neutral walk is only a
+possible follow-up, NOT a selected/started Campaign77.
+
+- [x] Add one typed native collection acceptance enum: strict-profitable DEFAULT
       and opt-in nonworsening. Reject invalid enum values in direct and batch
       preflight before source dereference/job resets/work as appropriate to existing
       contracts. Keep ONE real scan/query/rollback body; change ONLY selection
       eligibility AFTER completeness: strict score<baseline, nonworsening<=baseline.
       Rank still `(score,src,dst)`; UA remains a separate verification witness.
       Incomplete/error/stop exposes no consumable rank prefix even if K is filled.
-- [ ] Counts retain real meaning: `profitable_pairs` counts strictly lower scores,
+- [x] Counts retain real meaning: `profitable_pairs` counts strictly lower scores,
       `ties` genuine equals, and selected/ranked records can include ties ONLY
       in opt-in mode. Do not call neutral records profitable, improved, committed
       or converged. Same K1..4, cap+K stable history, budgets, total+UA joined
       assignment, ALL-token rollback, serial ingestion and duplicate occurrences.
       No global mutable policy, new score algorithm or candidate topology dedup.
-- [ ] Preserve existing native defaults, old best/descent/private collection and
+- [x] Preserve existing native defaults, old best/descent/private collection and
       `merger_collect` behavior/response bytes EXACTLY. Add an explicit typed
       retained API policy entry (small overload/forwarder is fine) sharing the
       existing owner wrapper/helper/factory, NOT a copied pipeline or owner.
@@ -187,13 +203,13 @@ threshold0 in `inplace_spr.hpp:409` supplies a concrete non-ML parity capability
       semantic routing. It includes profitable AND equal-score records, not only
       ties. A copied actual selection mode may appear only in NEW response schema;
       do not add fields to old99-key summaries or reuse old tags ambiguously.
-- [ ] Retain READY/current-generation/source-free behavior and all75 PUBLIC
+- [x] Retain READY/current-generation/source-free behavior and all75 PUBLIC
       accepted-prefix/poison/dirty rules. No reseed, second MERGE, public result
       slot, implicit end snapshot/reconcile or surviving borrowed trial. Per-call
       temporary versus cumulative MERGE accounting remains explicit and once-only.
       Reuse concrete response groups and first field/type checks before compiling;
       no generic policy/plugin or formatter framework, shared/libogi cap/API churn.
-- [ ] Independent existing minimum2 fixture is decisive: R3 still28 pairs/20valid/
+- [x] Independent existing minimum2 fixture is decisive: R3 still28 pairs/20valid/
       8invalid, strict-profitable0/ties4/worse16/21queries. Sorted equal witnesses
       are indices1(2,4),4(2,5),7(4,2),13(5,2). First two produce genuinely NEW
       optimal topologies `c|(a|(d|(b,e)))` and `(a,c)|(d|(b,e))`; the last two repeat
@@ -201,22 +217,22 @@ threshold0 in `inplace_spr.hpp:409` supplies a concrete non-ML parity capability
       K1 gives21N/36E/21M/costs2,2,3,4,5,8; K2 gives23N/41E/22M/costs
       2,2,2,3,4,5,8. K4 has the same union geometry but honest repeated-record
       histories and symmetric edge-weight changes. No compulsory biological win.
-- [ ] Native/independently encoded actualCLI oracles own full genotypes/topologies /
+- [x] Native/independently encoded actualCLI oracles own full genotypes/topologies /
       weights/world costs, strict-default equivalence, K1/2/4, exact-cap and
       incomplete prefixes, mixed strict/nonworsening typed batches, invalid policy,
       source-free outputs and resource/stop/token cleanup. Check before-and-after
       strict calls do not inherit a mode. Narrow semantic fixture growth must
       preserve all old short-binding/read/region-slot controls and command once /
       sticky/I/O semantics. No injected mid-operation hooks or imaginary quotas.
-- [ ] ROOT freezes ONE tiny P1/P4 retained enrichment/neutral/source-free survivor
+- [x] ROOT freezes ONE tiny P1/P4 retained enrichment/neutral/source-free survivor
       recipe/checker before FIRST acquisition, preserving raw originals externally.
       Proportional Release/Debug/sanitizer tests and actual artifact checks; max4
       GLOBAL compiler jobs, drained writers/native jobs before measurement.
       Observe useful actual work/copies/memory/compiler costs, not strict-host,
       production, timing/scaling/allocator wins or automatic20B/history replay.
-- [ ] Independent review/ROOT-committed concrete plan BEFORE source/tests; disjoint
-      authors/oracles/nonauthor reviews. Close only after actual success/evaluation/
-      living docs/scoped clean commits, count ordinal4 ONCE at4/5, then derive77
+- [x] Independent review/ROOT-committed concrete plan BEFORE source/tests; disjoint
+      authors/oracles/nonauthor reviews. Actual success/evaluation/living docs and
+      scoped clean-drained closure count ordinal4 ONCE at4/5, then derive77
       from actual findings under the SAME goal. No sixth campaign.
 
 This adds bounded neutral RETENTION capability, not larch2's evolving/random drift,
