@@ -5,6 +5,7 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/merge.hpp>
+#include <ogi_phylo/merge_prepare.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/retained_spr.hpp>
 #include <ogi_phylo/radius_spr.hpp>
@@ -260,6 +261,26 @@ struct resident_merge_report {
   // success. Peaks/cumulative work are not rolled back when output is discarded.
   resident_merge_budget merger{}, output{};
   resident_merge_input_report inputs[4]{};
+};
+struct resident_prepared_merge_job_report {
+  object_handle source{};
+  uint64_t input_index{};
+  merge_preparation_status status{merge_preparation_status::pending};
+  merge_preparation_report preparation{};
+  resident_merge_budget memory{};
+};
+struct resident_prepared_merge_report {
+  // Common inputs are logical ordered IMPORT occurrences; common.workers_used
+  // describes serial canonical import, never the independent preparation pool.
+  resident_merge_report common{};
+  uint64_t unique_sources{}, input_to_preparation[4]{};
+  merge_preparation_batch_metrics batch{};
+  resident_prepared_merge_job_report preparations[4]{};
+  merge_prepared_add_report imports[4]{};
+  resident_merge_budget controller{};
+  // Actual unique-source-budget/controller CURRENT immediately before batch;
+  // native admission adds these plus each unique preparation LIMIT.
+  uint64_t source_current_bytes{}, controller_current_bytes{};
 };
 struct resident_fragment_final_report {
   resident_merge_report common{};
@@ -707,6 +728,8 @@ struct workspace_options {
   uint64_t seed_bytes{uint64_t{128} << 20}, working_bytes{uint64_t{128} << 20};
   uint64_t score_bytes{uint64_t{128} << 20}, merge_bytes{uint64_t{2} << 30};
   uint64_t output_bytes{uint64_t{2} << 30};
+  // Opt-in prepared ordinary merge only: one LIMIT per unique exact source.
+  uint64_t merge_preparation_bytes{uint64_t{128} << 20};
   uint64_t max_search_nodes{4096}, max_search_leaves{2048}, attempts{1000};
   uint64_t tile_sites{16}, max_active_sites{1000000}, max_node_site_work{1000000000};
   // Token owner outlives workspace operations. Cancellation remains cooperative
@@ -759,6 +782,8 @@ class workspace {
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
                          size_t count, object_handle (&outputs)[4], resident_sample_report&,
                          resident_minimum_sample_report*, error&) noexcept;
+  bool merge_graphs_impl(const char*, const object_handle*, size_t, object_handle&,
+                         resident_merge_report&, resident_prepared_merge_report*, error&) noexcept;
   bool spr_trees_impl(const char*, const object_handle*, size_t count, uint64_t seed,
                       uint64_t start, uint64_t trials, object_handle (&outputs)[4],
                       resident_spr_report*, resident_minimum_spr_report*,
@@ -1036,6 +1061,18 @@ class workspace {
   // add/snapshot/validation/publication boundaries, never inside these kernels.
   bool merge_graphs(const char* destination, const object_handle* sources,
                     size_t count, object_handle&, resident_merge_report&, error&) noexcept;
+  // Opt-in independent private preparation on the existing pool. Exact source
+  // handles share ONE preparation within this call; EVERY ordered argument is
+  // imported once. All preparations must succeed before any import. Temporary
+  // borrowers retire before the same snapshot/validation/ALL-NONE publication
+  // tail as merge_graphs. Held admission adds controller+unique preparation
+  // LIMITs; the old serial API/default/schema is unchanged.
+  // Typed input handles may borrow report storage and are staged before reset.
+  // Result must not overlap report; that incompatible output alias is rejected
+  // with invalid_graph before any report/result/workspace writes. External
+  // result/input aliasing remains allowed.
+  bool merge_graphs_prepared(const char* destination, const object_handle* sources,
+                             size_t count, object_handle&, resident_prepared_merge_report&, error&) noexcept;
   // Enrich one complete BASE with 1..3 ordered anchored_fragment inputs.
   // Ingest BASE ordinarily, then attach each fragment to ALL existing matching
   // child-clade contexts through add_fragment_contexts. The boundary reconstructs

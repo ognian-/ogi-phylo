@@ -1814,6 +1814,31 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
 }
 bool workspace::merge_graphs(const char* destination, const object_handle* requested, size_t count,
                             object_handle& result, resident_merge_report& report, error& err) noexcept {
+  return merge_graphs_impl(destination, requested, count, result, report, nullptr, err);
+}
+bool workspace::merge_graphs_prepared(const char* destination, const object_handle* requested, size_t count,
+                                     object_handle& result, resident_prepared_merge_report& report, error& err) noexcept {
+  // A result inside the reset/copied report cannot also remain unchanged on
+  // failure. Reject that incompatible output alias before touching either.
+  const auto result_address = reinterpret_cast<uintptr_t>(&result);
+  const auto report_address = reinterpret_cast<uintptr_t>(&report);
+  if (result_address <= report_address ? report_address - result_address < sizeof(result)
+                                       : result_address - report_address < sizeof(report))
+    return fail(err, errc::invalid_graph, 0, "prepared merge result overlaps its report");
+  // Valid typed requests may be borrowed from this report, or result may alias
+  // an external input handle. Stage them before reset or eventual publication.
+  object_handle staged[4]{};
+  const object_handle* inputs = requested;
+  if (requested && count && count <= 4) {
+    for (size_t i = 0; i < count; ++i) staged[i] = requested[i];
+    inputs = staged;
+  }
+  report = {};
+  return merge_graphs_impl(destination, inputs, count, result, report.common, &report, err);
+}
+bool workspace::merge_graphs_impl(const char* destination, const object_handle* requested, size_t count,
+                                 object_handle& result, resident_merge_report& report,
+                                 resident_prepared_merge_report* prepared, error& err) noexcept {
   report = {};
   resident_merge_timer elapsed{report.total_ns};
   report.count = count; report.workers_requested = options_.workers;
@@ -1833,6 +1858,28 @@ bool workspace::merge_graphs(const char* destination, const object_handle* reque
         sources[i]->nodes.size() > options_.max_nodes || sources[i]->edges.size() > options_.max_edges)
       return fail(err, errc::resource_limit, i, "merge source exceeds workspace graph bounds");
   }
+  size_t unique{}; size_t first[4]{}, mapping[4]{};
+  if (prepared) {
+    for (size_t i = 0; i < count; ++i) {
+      size_t index = unique;
+      for (size_t k = 0; k < unique; ++k) {
+        const auto& prior = handles[first[k]];
+        if (handles[i].owner == prior.owner && handles[i].slot == prior.slot && handles[i].generation == prior.generation) {
+          index = k; break;
+        }
+      }
+      if (index == unique) {
+        first[unique] = i;
+        prepared->preparations[unique].source = handles[i];
+        prepared->preparations[unique].input_index = i;
+        ++unique;
+      }
+      mapping[i] = index; prepared->input_to_preparation[i] = index;
+    }
+    prepared->unique_sources = unique;
+    if (!options_.controller_bytes || !options_.merge_preparation_bytes)
+      return fail(err, errc::resource_limit, 0, "prepared merge requires positive controller/preparation limits");
+  }
   if (!options_.workers || options_.workers > 64 || !options_.max_nodes || !options_.merge_bytes || !options_.output_bytes)
     return fail(err, errc::resource_limit, 0, "invalid resident merge worker/graph/private-budget plan");
   workspace_snapshot snapshot{}; if (!list_objects(snapshot, err)) return false;
@@ -1840,6 +1887,15 @@ bool workspace::merge_graphs(const char* destination, const object_handle* reque
   if (!checked_add(snapshot.reserved_bytes, options_.merge_bytes, reservation) ||
       !checked_add(reservation, options_.output_bytes, reservation))
     return fail(err, errc::overflow, 0, "resident merge aggregate reservation overflow");
+  if (prepared) {
+    uint64_t private_limits{};
+    if (!checked_mul(unique, options_.merge_preparation_bytes, private_limits) ||
+        !checked_add(reservation, options_.controller_bytes, reservation) ||
+        !checked_add(reservation, private_limits, reservation))
+      return fail(err, errc::overflow, 0, "prepared merge aggregate reservation overflow");
+    prepared->controller.limit_bytes = options_.controller_bytes;
+    for (size_t i = 0; i < unique; ++i) prepared->preparations[i].memory.limit_bytes = options_.merge_preparation_bytes;
+  }
   report.reserved_bytes = reservation;
   if (reservation > options_.aggregate_bytes)
     return fail(err, errc::resource_limit, 0, "resident merge/output limits exceed aggregate capacity");
@@ -1867,7 +1923,56 @@ bool workspace::merge_graphs(const char* destination, const object_handle* reque
       const bool initialized = merger.initialize(merge_options, err);
       report.initialize_ns = clock_ns() - initialize_start;
       if (!initialized) return false;
-      for (size_t i = 0; i < count; ++i) {
+      if (prepared) {
+        memory_budget controller{options_.controller_bytes};
+        memory_budget preparation_memory[4]{memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes},
+                                           memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes}};
+        bool imported{};
+        {
+          merge_preparation inputs[4]{}; merge_preparation_job jobs[4]{};
+          sampling_executor executor{};
+          imported = [&]() noexcept {
+            for (size_t i = 0; i < unique; ++i) {
+              jobs[i].id = first[i]; jobs[i].source = sources[first[i]]; jobs[i].output = &inputs[i];
+              jobs[i].options = {.memory=&preparation_memory[i], .storage=options_.storage, .workers=1,
+                                 .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+            }
+            const sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
+              .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+            if (!executor.initialize(unique, batch_options, err)) return false;
+            for (size_t i = 0; i < unique; ++i) {
+              bool first_budget = true;
+              for (size_t k = 0; k < i; ++k)
+                if (sources[first[k]]->memory == sources[first[i]]->memory) first_budget = false;
+              if (first_budget && !checked_add(prepared->source_current_bytes,
+                    sources[first[i]]->memory->current(), prepared->source_current_bytes))
+                return fail(err, errc::overflow, i, "prepared merge source CURRENT overflow");
+            }
+            prepared->controller_current_bytes = controller.current();
+            if (!executor.run_merge_preparation(jobs, unique, prepared->batch, err)) {
+              if (prepared->batch.cancelled) report.cancelled = true;
+              return false;
+            }
+            for (size_t i = 0; i < count; ++i) {
+              if (cancelled(i)) return false;
+              auto& input = report.inputs[i]; input.attempted = true;
+              const auto add_start = clock_ns();
+              const bool added = merger.add_prepared(inputs[mapping[i]], prepared->imports[i], err);
+              input.add_ns = clock_ns() - add_start;
+              if (!added) { input.problem = err.code; input.problem_offset = err.offset; return false; }
+              input.added = true; ++report.added;
+            }
+            return true;
+          }();
+          for (size_t i = 0; i < unique; ++i) {
+            prepared->preparations[i].status = jobs[i].status;
+            prepared->preparations[i].preparation = jobs[i].report;
+          }
+        } // Join/frame records, executor and all borrowed preparations retire.
+        for (size_t i = 0; i < unique; ++i) prepared->preparations[i].memory = merge_budget(preparation_memory[i]);
+        prepared->controller = merge_budget(controller);
+        if (!imported) return false;
+      } else for (size_t i = 0; i < count; ++i) {
         if (cancelled(i)) return false;
         auto& input = report.inputs[i]; input.attempted = true;
         const auto add_start = clock_ns();
