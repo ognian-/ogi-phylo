@@ -1,8 +1,20 @@
 #include <ogi_phylo/radius_spr_walk.hpp>
 #include <ogi_phylo/scored_spr.hpp>
 #include "radius_spr_internal.hpp"
+#include <math.h>
 
 namespace ogi_phylo {
+bool validate_radius_spr_walk_selection(const radius_spr_walk_options& options,
+                                       error& err, uint64_t offset) noexcept {
+  if (options.selection != radius_spr_walk_selection::random_uniform &&
+      options.selection != radius_spr_walk_selection::random_weighted)
+    return fail(err, errc::invalid_graph, offset, "invalid radius walk selection policy");
+  if (options.selection == radius_spr_walk_selection::random_weighted &&
+      (!__builtin_isfinite(options.initial_temperature) || options.initial_temperature < 0 ||
+       !__builtin_isfinite(options.cooling_rate) || options.cooling_rate < 0 || options.cooling_rate > 1))
+    return fail(err, errc::invalid_graph, offset, "weighted radius walk needs finite temperature>=0 and cooling rate0..1");
+  return true;
+}
 namespace {
 bool overlap(const void* a, uint64_t n, const void* b, uint64_t m) noexcept {
   if (!n || !m) return false;
@@ -22,6 +34,7 @@ bool spans(const radius_spr_walk_job& job, uint64_t& candidates,
     fail(err, errc::overflow, job.id, "radius walk journal/report span overflow");
 }
 bool records(const radius_spr_walk_job& job, bool batch, error& err) noexcept {
+  if (!validate_radius_spr_walk_selection(job.operation, err, job.id)) return false;
   if (!job.working || reinterpret_cast<uintptr_t>(job.working) % alignof(working_tree) ||
       !fits(job.working, sizeof(working_tree)) ||
       !job.memory || reinterpret_cast<uintptr_t>(job.memory) % alignof(memory_budget) ||
@@ -149,8 +162,17 @@ bool preflight(radius_spr_walk_job* jobs, size_t count, memory_budget* controlle
         (progress.owner != job.working || progress.source != working.source() ||
          progress.id != job.id || progress.move_seed != job.operation.move_seed ||
          progress.worsening_budget != job.operation.worsening_budget ||
+         progress.selection != job.operation.selection ||
+         (job.operation.selection == radius_spr_walk_selection::random_weighted &&
+          (progress.initial_temperature != job.operation.initial_temperature ||
+           progress.cooling_rate != job.operation.cooling_rate ||
+           !__builtin_isfinite(progress.temperature) || progress.temperature < 0)) ||
          progress.worsening_spent > progress.worsening_budget))
       return fail(err, errc::invalid_graph, i, "radius walk continuation does not match its trajectory");
+    if (job.operation.selection == radius_spr_walk_selection::random_weighted &&
+        progress.enabled && progress.initialized &&
+        progress.cooling_step > __UINT64_MAX__ - job.operation.max_steps)
+      return fail(err, errc::overflow, i, "radius walk cooling index exceeds supported range");
     if (working.live_node_count() > job.options.max_nodes || working.live_edge_count() > job.options.max_edges)
       return fail(err, errc::resource_limit, i, "radius walk input exceeds graph bounds");
     uint64_t per_step{}, nodes{}, edges{}, node_bound{}, edge_bound{};
@@ -191,6 +213,10 @@ struct observation {
       progress.worsening_spent = out.trajectory_spent_after;
       progress.score_known = out.score_known;
       progress.score = out.score; progress.ua_score = out.ua_score;
+      if (job.operation.selection == radius_spr_walk_selection::random_weighted) {
+        progress.temperature = out.temperature_after;
+        progress.cooling_step = out.cooling_step_after;
+      }
     }
   }
 };
@@ -233,7 +259,82 @@ bool choose(radius_spr_walk_job& job, radius_spr_walk_step& step,
     if (value >= threshold) { step.chosen_ordinal = value % step.eligible; return true; }
   }
 }
+uint64_t cost(const radius_spr_candidate& candidate, uint64_t baseline) noexcept {
+  return candidate.score > baseline ? candidate.score - baseline : 0;
+}
+double weight(const radius_spr_candidate& candidate, uint64_t baseline,
+              uint64_t minimum, double temperature) noexcept {
+  // Subtract BEFORE conversion: even adjacent huge uint64 costs stay distinct.
+  return ::exp(-double(cost(candidate, baseline) - minimum) / temperature);
+}
+bool choose_weighted(radius_spr_walk_job& job, radius_spr_walk_step& step,
+                     ogi::stop_token stop) noexcept {
+  const auto baseline = step.scan.baseline_score;
+  if (step.temperature < 1e-10) {
+    uint64_t ordinal{}, best_score{}, best_src{}, best_dst{};
+    bool found{};
+    for (uint64_t c = 0; c < step.scan.pairs; ++c) {
+      if (stopped(job, step, stop)) return false;
+      const auto& candidate = job.candidates[c];
+      if (!eligible(candidate, baseline, job.operation.accept_threshold)) continue;
+      if (!found || candidate.score < best_score ||
+          (candidate.score == best_score && (candidate.src < best_src ||
+            (candidate.src == best_src && candidate.dst < best_dst)))) {
+        found = true; best_score = candidate.score; best_src = candidate.src; best_dst = candidate.dst;
+        step.chosen_ordinal = ordinal;
+      }
+      ++ordinal;
+    }
+    return true;
+  }
+  uint64_t minimum = __UINT64_MAX__, maximum{};
+  for (uint64_t c = 0; c < step.scan.pairs; ++c) {
+    if (stopped(job, step, stop)) return false;
+    const auto& candidate = job.candidates[c];
+    if (!eligible(candidate, baseline, job.operation.accept_threshold)) continue;
+    const auto value = cost(candidate, baseline);
+    if (value < minimum) minimum = value;
+    if (value > maximum) maximum = value;
+  }
+  if (minimum == maximum) return choose(job, step, stop);
+  double total{};
+  uint64_t ordinal{}, support{}, last_positive{};
+  for (uint64_t c = 0; c < step.scan.pairs; ++c) {
+    if (stopped(job, step, stop)) return false;
+    const auto& candidate = job.candidates[c];
+    if (!eligible(candidate, baseline, job.operation.accept_threshold)) continue;
+    const auto value = weight(candidate, baseline, minimum, step.temperature);
+    if (value > 0) { total += value; ++support; last_positive = ordinal; }
+    ++ordinal;
+  }
+  // The minimum-cost record contributes exactly exp(-0)=1. Every weight is
+  // <=1 and the bounded uint64 candidate count cannot overflow a double sum.
+  if (support == 1) { step.chosen_ordinal = last_positive; return true; }
+  if (stopped(job, step, stop)) return false;
+  job.report.final_rng_state += 0x9e3779b97f4a7c15ULL;
+  const auto raw = mix(job.report.final_rng_state);
+  ++step.rng_draws;
+  const double target = double(raw >> 11) * 0x1p-53 * total;
+  double cumulative{}; ordinal = 0;
+  for (uint64_t c = 0; c < step.scan.pairs; ++c) {
+    if (stopped(job, step, stop)) return false;
+    const auto& candidate = job.candidates[c];
+    if (!eligible(candidate, baseline, job.operation.accept_threshold)) continue;
+    const auto value = weight(candidate, baseline, minimum, step.temperature);
+    cumulative += value;
+    if (value > 0 && target < cumulative) { step.chosen_ordinal = ordinal; return true; }
+    ++ordinal;
+  }
+  step.chosen_ordinal = last_positive; // Floating prefix/target rounding only.
+  return true;
+}
 } // namespace
+
+bool radius_spr_walk_detail::select(radius_spr_walk_job& job, radius_spr_walk_step& step,
+                                    ogi::stop_token stop) noexcept {
+  return job.operation.selection == radius_spr_walk_selection::random_uniform
+    ? choose(job, step, stop) : choose_weighted(job, step, stop);
+}
 
 bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcept {
   const auto started = clock_ns(); error problem{}; uint64_t unused{};
@@ -252,7 +353,11 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
     if (!progress.initialized) {
       progress = {.enabled=true, .initialized=true, .owner=job.working, .source=working.source(),
                   .id=job.id, .move_seed=job.operation.move_seed, .worsening_budget=job.operation.worsening_budget,
-                  .rng_state=scored_spr_seed(job.operation.move_seed, job.id)};
+                  .rng_state=scored_spr_seed(job.operation.move_seed, job.id), .selection=job.operation.selection};
+      if (job.operation.selection == radius_spr_walk_selection::random_weighted) {
+        progress.initial_temperature = progress.temperature = job.operation.initial_temperature;
+        progress.cooling_rate = job.operation.cooling_rate;
+      }
     }
     report.initial_rng_state = report.final_rng_state = progress.rng_state;
     report.trajectory_spent_before = report.trajectory_spent_after = progress.worsening_spent;
@@ -261,7 +366,13 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       report.initial_score = report.score = progress.score;
       report.initial_ua_score = report.ua_score = progress.ua_score;
     }
+    if (job.operation.selection == radius_spr_walk_selection::random_weighted) {
+      report.temperature_before = report.temperature_after = progress.temperature;
+      report.cooling_step_before = report.cooling_step_after = progress.cooling_step;
+    }
   } else report.initial_rng_state = report.final_rng_state = scored_spr_seed(job.operation.move_seed, job.id);
+  if (!job.continuation.enabled && job.operation.selection == radius_spr_walk_selection::random_weighted)
+    report.temperature_before = report.temperature_after = job.operation.initial_temperature;
   observation observed{job, job.memory->allocation_count() + working.memory()->allocation_count(),
                         job.memory->tracked_copy_bytes() + working.memory()->tracked_copy_bytes(), started};
   for (uint64_t i = 0; i < job.operation.max_steps; ++i) {
@@ -269,6 +380,7 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
     step.attempted = true;
     step.initial_rng_state = step.final_rng_state = report.final_rng_state;
     step.worsening_spent_before = step.worsening_spent_after = report.trajectory_spent_after;
+    step.temperature = report.temperature_after; step.cooling_step = report.cooling_step_after;
     const auto step_started = clock_ns();
     ++report.attempted_steps;
     const bool okay = [&]() noexcept {
@@ -302,7 +414,7 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
               ++step.eligible;
           }
           if (!step.eligible) return true;
-          if (stopped(job, step, stop) || !choose(job, step, stop)) return false;
+          if (stopped(job, step, stop) || !radius_spr_walk_detail::select(job, step, stop)) return false;
           uint64_t ordinal{};
           for (uint64_t c = 0; c < scan.report.pairs; ++c) {
             if (stopped(job, step, stop)) return false;
@@ -353,6 +465,10 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
         report.trajectory_spent_after += step.worsening_delta;
         step.worsening_spent_after = report.trajectory_spent_after;
       } else ++report.neutral_commits;
+      if (job.operation.selection == radius_spr_walk_selection::random_weighted) {
+        report.temperature_after *= job.operation.cooling_rate;
+        ++report.cooling_step_after;
+      }
       return true;
     }();
     step.final_rng_state = report.final_rng_state;

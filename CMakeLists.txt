@@ -41,7 +41,7 @@ target_sources(ogi_phylo PRIVATE src/compact_snapshot.cpp src/anchored_retained.
 target_sources(ogi_phylo PRIVATE src/radius_spr_walk.cpp)
 target_sources(ogi_phylo PRIVATE src/merge_prepare.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
-target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::executor ogi_cdra_experiment Threads::Threads)
+target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::executor ogi_cdra_experiment Threads::Threads m)
 if(OGI_PHYLO_SANITIZER STREQUAL "none")
   target_link_libraries(ogi_phylo PUBLIC ogi::strict)
 else()

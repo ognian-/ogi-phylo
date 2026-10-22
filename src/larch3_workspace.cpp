@@ -969,6 +969,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   if (fanout && (!fanout->operation.radius || !fanout->operation.pair_cap ||
       !fanout->operation.max_moves || fanout->operation.max_moves > 4))
     return fail(err, errc::resource_limit, 0, "endpoint fanout needs positive radius/pair cap and max moves1..4");
+  if (walking && !validate_radius_spr_walk_selection(checkpoints ? checkpoints->operation : walk->operation, err))
+    return false;
   uint64_t last_id{}, slots{}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
   uint64_t fanout_slots{}, fanout_ranks{}, fanout_bytes{};
   const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;

@@ -4,12 +4,21 @@
 
 namespace ogi_phylo {
 
+enum class radius_spr_walk_selection : uint8_t { random_uniform = 0, random_weighted = 1 };
 struct radius_spr_walk_options {
   uint64_t radius{2}, pair_cap{20}, max_steps{3}, move_seed{2718};
   // Admit positive per-step deltas up to the threshold. Budget is finite,
   // including UINT64_MAX, and charges only COMMITTED positive deltas.
   uint64_t accept_threshold{}, worsening_budget{};
+  // Explicit selection, never inferred from temperature. Old aggregate
+  // initializers/defaults remain uniform; these doubles matter only weighted.
+  radius_spr_walk_selection selection{radius_spr_walk_selection::random_uniform};
+  double initial_temperature{1.0}, cooling_rate{0.9};
 };
+// Pure policy guard shared by native preflight and retained PREWORK. Geometry
+// and owner/journal validation remain with their existing callers.
+bool validate_radius_spr_walk_selection(const radius_spr_walk_options&, error&,
+                                       uint64_t offset = 0) noexcept;
 struct radius_spr_walk_step {
   // This is the unchanged STRICT scan observation, not the random selection.
   radius_spr_report scan{};
@@ -22,6 +31,10 @@ struct radius_spr_walk_step {
   spr_result move{};
   bool budget_blocked{};
   uint64_t worsening_delta{}, worsening_spent_before{}, worsening_spent_after{};
+  // Actual effective temperature and committed-move index for THIS step.
+  // Uniform selection leaves these weighted-only observations zero.
+  double temperature{};
+  uint64_t cooling_step{};
 };
 struct radius_spr_walk_report {
   bool attempted{}, no_eligible{}, step_limit_reached{}, cancelled{}, score_known{};
@@ -38,6 +51,8 @@ struct radius_spr_walk_report {
   uint64_t worsening_commits{}, worsening_spent{}, blocked_worsening{};
   // Work/counts/draws and worsening_spent above belong to THIS segment.
   uint64_t trajectory_spent_before{}, trajectory_spent_after{};
+  double temperature_before{}, temperature_after{};
+  uint64_t cooling_step_before{}, cooling_step_after{};
 };
 // Optional caller-owned progress, embedded in one job; no additional owner or
 // journal. Saved pointers are binding comparisons, never dereferenced. Once
@@ -49,6 +64,9 @@ struct radius_spr_walk_continuation {
   const graph* source{};
   uint64_t id{}, move_seed{}, worsening_budget{};
   uint64_t rng_state{}, worsening_spent{}, score{}, ua_score{};
+  radius_spr_walk_selection selection{radius_spr_walk_selection::random_uniform};
+  double initial_temperature{}, cooling_rate{}, temperature{};
+  uint64_t cooling_step{};
 };
 // Exclusive/nonpending working and its frozen source survive the call/join.
 // Score memory differs from working/source. Caller owns the COMPLETE declared
@@ -73,12 +91,22 @@ struct radius_spr_walk_job {
   radius_spr_walk_continuation continuation{};
 };
 
-// Each COMPLETE CURRENT-baseline scan chooses uniformly among ALL scored
-// directed records with score<=baseline or positive delta<=accept_threshold.
+// Each COMPLETE CURRENT-baseline scan admits ALL scored directed records with
+// score<=baseline or positive delta<=accept_threshold. Default UNIFORM selection
+// retains its original unbiased integer chooser and exact RNG/draw contract.
 // Key with scored_spr_seed(move_seed,id),
 // then SplitMix64 (+0x9e3779b97f4a7c15 before mix); rejection below (-bound)%bound
 // removes modulo bias. Singleton consumes no draw. Incomplete scans consume no
 // selection draw; later replay failure keeps actual RNG advance, not rollback.
+// Explicit WEIGHTED selection uses cost=max(score-baseline,0) and relative
+// weights exp(-(cost-min_cost)/T), subtracting uint64 costs BEFORE conversion.
+// T<1e-10 selects minimum SCORE, ties lex(src,dst), with zero draws. At positive
+// T an eligible singleton/sole positive support also consumes zero draws; equal
+// costs use the old integer chooser. Otherwise ONE SplitMix top53-bit draw maps
+// to [0,1), scanning positive cumulative weights in original candidate order;
+// last-positive fallback handles rounding only. Individual underflow is zero
+// support; normalization guarantees at least one weight1. No cross-libm or
+// reference std::discrete_distribution bit-identical promise.
 // No eligible records is success; max_steps after a commit is bounded progress,
 // NOT convergence/escape. Prior private commits/known endpoint survive later
 // failure, but every current pending trial resolves. No fallible/stop boundary
@@ -96,6 +124,11 @@ struct radius_spr_walk_job {
 // survive all segments. Reset job.status to pending before the next call/join.
 // Radius/pair_cap/threshold/max_steps may change between joins. Reserve history
 // for ALL advertised segments, not just one segment or the accepted commits.
+// Selection policy is fixed; weighted T0/rate are fixed too. Weighted cooling
+// index counts COMMITTED moves (neutral/profitable/worse): T*=rate only after a
+// commit, never for scan/block/replay failure/segment boundaries. Continuation
+// saves actual T/index; entry/exit reports are segment observations. Preflight
+// bounds index+advertised steps before mutation, not at a postcommit fence.
 // Entry/exit RNG and known scores are segment observations; an accepted resume
 // retains known score/UA even if cancellation prevents a new baseline query.
 // Step spend fields use trajectory totals. Preflight failure or queued-before-
@@ -103,6 +136,13 @@ struct radius_spr_walk_job {
 bool run_radius_spr_walk(radius_spr_walk_job&, ogi::stop_token = {}) noexcept;
 
 namespace radius_spr_walk_detail {
+// Actual post-scan selection leaf, not a topology/scoring operation. Caller
+// provides a validated running job/options, COMPLETE step.scan matching the
+// candidate prefix [0,scan.pairs), nonzero accurate step.eligible and freshly
+// cleared selection observations. report.final_rng_state and step.temperature
+// are initialized. Only chosen_ordinal/RNG/draws (or stop diagnostics/status)
+// change; no owner is interpreted, replayed or allocated here.
+bool select(radius_spr_walk_job&, radius_spr_walk_step&, ogi::stop_token = {}) noexcept;
 // Failed batch preflight leaves all caller records/spans/owners untouched.
 // Count controller CURRENT, unique frozen-source CURRENT and work/score LIMITs.
 bool check_jobs(radius_spr_walk_job*, size_t count, memory_budget* controller,
