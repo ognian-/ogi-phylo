@@ -3,7 +3,7 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **5/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **6/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
@@ -200,7 +200,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign88 — script access to same-endpoint fanout: planned
+## Campaign88 — script access to same-endpoint fanout: complete,6/10
 
 Selected from verified App87 after actual paired clean/drained closure at5/10.
 Add `merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,
@@ -240,8 +240,12 @@ native guard/prefix/noeffects counters, options/sharedR-C truth, explicit source
 free publication/full slots, submission constants/error hierarchy/NeedInput /
 EPIPE/sticky once. Reuse mature native math/fixtures, not a copied whole historical
 matrix. Affected Release/focused D/A/U/T; originals `campaign56-larch88.DtY5qa`.
-Ordinal6 uncounted until actual reviewed/scoped committed clean-drained closure;
-later scopes UNSELECTED. No performance/biology/full-parity claim.
+FIRST Release14/14 and FIRST focused D/A/U/T10/10 each PASS, new CLI28 actual
+children per profile; no App compile/runtime failure or repair. Sameendpoint /
+duplicate-occurrence science, sharedR/C/ten expressions, real parent/meaning /
+environment/read24, old49/50/help and durable-prefix/EPIPE/once checks qualify.
+Independent reviews/paired scoped clean-drained closure count ordinal6 ONCE
+at6/10. Later scopes UNSELECTED; no performance/biology/full-parity claim.
 
 ## Campaign87 — same walked-endpoint strict fanout: complete,5/10
 

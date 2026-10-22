@@ -5,7 +5,51 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [same walked-endpoint strict fanout](#eighty-seventh-campaign-same-walked-endpoint-strict-fanout), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal5 counts ONCE at ACTIVE5/10. Preceding completed histories are not recounted.
+Current implementation: [scripting same-endpoint fanout](#eighty-eighth-campaign-scripting-same-endpoint-fanout), qualified across all five profiles with independent final review/scoped clean closure PASS. Ordinal6 counts ONCE at ACTIVE6/10. Preceding completed histories are not recounted.
+
+## Eighty-eighth campaign: scripting same-endpoint fanout
+
+Reviewed plan `a4a17fd` precedes frontend/help `e87cdb6` (+176/-38), copied
+writer `a1fb990`, private grammar/registration `8354faa`, independent actual
+command `dc19564` and CLI `821135a`. New kind51/count10/name1/action2 exposes
+typed87 using `search(STEPS,THRESHOLD,BUDGET,MOVES)` and explicitly shared
+RADIUS/CAP. Native independent options remain available; no new algorithm or
+options owner. Real outer8/inner4 original wrappers, exact parent, hierarchical
+NO-FOLD syntax/all-name-before-fold/error cuts and predecessor/constant facts
+stay; MOVES uses free word13 without fact16/read24/constants22/capture growth.
+Old49/50 helpers, meanings, native paths, defaults, counters and wires remain.
+
+Whole diagnostic K placeholder108chars+NUL109 fits112 (MOVES would need113);
+decoded REPL help16270bytes preserves all signatures/contracts with modest
+prose compression and passes the existing stay capture. Admission checks total
+S*(CAP+1)+CAP+MOVES history/four-edge bound and combined candidate+step+rank
+journals. Success counts once before output, failure once iff ANY common
+baseline/endpoint or fanout-rank add_attempted, including added0. Earlier public
+prefixes, sticky failure/no replay and explicit publication are preserved.
+
+New copied-report schemas54/63/29/14/32 keys, at most29 rows, distinguish native
+WALK/LAST choice from fanout scan/rank witnesses/assignment/rollback/add,
+whole-operation working history, CUMULATIVE MERGE and postcleanup CURRENT.
+caller_report_bytes is physical sizeof(report), NOT controller charge/RSS.
+Independent private grammar, actual command and real CLI tests pin ten checked
+expressions/constants, source hierarchy/read24, ID12 sameendpoint15/22/5 versus
+old two-call minimum/no-profit, ID13 duplicate directed occurrences/K4, mixed
+workers/counts with exact genomes/weights/roles, source-free outputs/full slots,
+prework0 vs actual public-attempt1, zero-added canonical-limit proof in C++,
+reachable CLI flags/cap45 late prefix and NeedInput/EPIPE/sticky once.
+
+ALL FIRST App checks PASS, NO compile/runtime failures, repairs or retries:
+Release14/14 in2.763s; D/A/U/T10/10 in2.317/4.651/2.870/9.157s. Each profile
+completes four new CLI methods/28 actual children. Old49/50 grammar/command/CLI
+and help regression scopes qualify; typed87 science/guards also pass Release.
+First combined R/D/A/U/T builds18.745/12.403/20.165/22.583/14.940s, j2 alongside
+C j2. Configured incremental/nonisolated shell walls are not cold/isolated
+compile costs, compiler RSS, scaling or library-performance comparisons.
+Original logs/LastTests external `campaign56-larch88.DtY5qa`; all jobs drained.
+Paired C56 qualifies after one preserved TEST-only counter repair. Independent
+reviews/scoped clean-drained closure count ordinal6 ONCE at ACTIVE6/10. Combining
+every accepted checkpoint retention with same-final-endpoint fanout is a candidate,
+not a selected next scope or complete non-ML parity/biology/performance claim.
 
 ## Eighty-seventh campaign: same walked-endpoint strict fanout
 
