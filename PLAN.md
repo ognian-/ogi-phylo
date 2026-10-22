@@ -179,6 +179,120 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign80 — prepared ingestion into the retained merger and control grammars
+
+Selected AFTER genuine C47/larch79 closure15:32:55UTC at shared `45647dc`,
+C `e62f422`, app `13358d3`, libogi `cd0b04f`, all clean/drained. SAME goal
+ACTIVE2/5; ordinal3 remains uncounted. PLAN ONLY until independent review and
+ROOT's concrete-plan commit, before production/test edits.
+
+- Add `workspace::add_merger_prepared(merger_handle,const object_handle*,count,
+  resident_merger_prepared_add_report&,error&)` and SCRIPT
+  `merger_add_prepared(M,INPUT0[,INPUT1[,INPUT2[,INPUT3]]])`, kind48/bit47.
+  This adds to the EXISTING public retained owner; no new MERGE/output owner,
+  graph slot, implicit reconciliation, final snapshot or reseeding. Old
+  `merger_add`, serial defaults, commands and report schemas remain unchanged.
+- Stage typed1..4 source handles BEFORE report reset, including valid spans
+  borrowed from the report. Validate usable owner and all ordinary finalized
+  reference-UA sources using the existing ingestion policy. Accept usable
+  STAGED/WAITING owners as old add does. Deduplicate only exact validated
+  owner/slot/generation within this call, in first-occurrence order; EVERY
+  original argument still imports, including repeated handles.
+- Co-admit exact held inventory (retained MERGE ALREADY included ONCE) plus
+  controller LIMIT and unique_sources*preparation LIMIT, with checked arithmetic.
+  No OUTPUT/new-MERGE reservation is acquired. Native batch admission separately
+  observes controller CURRENT + unique SOURCE-BUDGET CURRENT + private LIMITs;
+  equal source budgets are not charged repeatedly merely because handles differ.
+- Reuse78 preparation/executor and complete-success barrier before ANY import.
+  Admission/preparation/stop-before-import failures preserve owner phase, dirty
+  intents, native counters and retained budget history exactly. Ordered imports
+  call `add_prepared`, not source reprojection. After accepted imports, derive
+  actual READY/STAGED state from dirty intents; never force READY or reconcile.
+  Latch FAILED only if native ownership becomes unusable. A later failure/stop
+  preserves the actual PUBLIC accepted prefix, not invented ALL/NONE rollback.
+- Pin NEW command failure accounting: prep/guard failure with ZERO native
+  imports has no durable-merger command count. If ANY actual native import was
+  attempted, count this command ONCE even on failure/added0, because prefix,
+  counters or poison can persist. Successful batches count once BEFORE response
+  I/O; EPIPE cannot undo them. Failed submissions are consumed/sticky and never
+  retry on replay. Use actual copied import-attempt flags, not guessed added
+  counts; do not change older verbs' existing counters in this campaign.
+- All immutable source/artifact/job/runtime borrows survive their joins/imports
+  and retire before return; donors can then DROP before explicit publication.
+  Reports copy neutral `before`/`after` stats; per-call count/added/unique_sources/
+  reservation/map/inputs/imports/batch/preparations/controller/CURRENT/timing/
+  cancellation, plus ONE clearly whole-lifetime `cumulative` MERGE metrics copy.
+  Temporary budgets are copied after cleanup/current0; do not reinterpret
+  lifetime counters/peaks as per-call work or subtract MAX observations.
+- Native ownership is header + `src/larch3_merger.cpp` and the ROOT-approved
+  minimal `src/larch3_workspace.cpp` extraction: share79's preparation/executor/
+  import block ONCE through a small private compiled helper, preserving79
+  diagnostics/cancellation/timer domains. No new TU, kernel or framework.
+- Independent resident tests cover BASE+four ordered inputs including repeat
+  (five lifetime inputs), signed-zero ordering, invalid/foreign/stale/anchored
+  sources, report/input aliases, exact quota±1/dedup and all16 graph slots with
+  no OUTPUT capacity. Bad nonfirst incoming edges prove zero imports/unchanged
+  owner; genuine late import failure proves public-prefix poison truth. Exercise
+  usable WAITING/STAGED dirty-intent backfill and source-free explicit publication,
+  chain/CDRA and P1/P4. No timing-dependent cancellation or rollback claim.
+
+### Campaign80 frontend — finish nonnumeric bootstrap control migration
+
+- Migrate `help`, `quit`, `objects` (both bare and empty `()` forms),
+  `advance(RUN)`, `inspect(RUN)`, `retire(RUN)` and `finish(RESULT,RUN)`.
+  A separate WHOLE description has10 alternatives/30 atoms/max2 captures;
+  seven independently authored meaning clauses select zero/one/fixed-two-name
+  actions against ACTUAL own syntax + immediate predecessor support. Even zero-
+  argument controls forward the real constant environment; unknown support blocks.
+- Keep fixed-control facts EXACT: names in words1..4, word15 remains0,
+  environment14. Native leaves prepare names/environment only; grammar owns
+  optional empty wrappers, exact arity/roles/actions and publication. Append
+  fixed-two-name/zero-name leaf IDs, not a per-verb handwritten semantic ladder.
+  Keep these seven clauses separate from the existing ten object clauses.
+- Add the new prepared family as four WHOLE6/8/10/12-atom productions in its own
+  36-atom named-graph operation group; names2..5/count15/names1..10/environment14.
+  Four exact kind48/count clauses extend the existing12 name-list clauses to16,
+  within the current cap. Explicitly route48 as RETAINED ingestion; do not widen
+  a kind range to misclassify ordinary new-graph kind47. Set bit47 from first patch.
+- Remove all seven selected verbs from ACTIVE bootstrap syntax/meaning fallback.
+  Preserve old kinds, wires/actions, name63/error priority and exact malformed-
+  NAME spans through the existing ERROR-ONLY token-tree range helper. Wrong
+  arity/zero-argument errors stay whole-subject; malformed selected commands
+  never enter an acceptance fallback. Preserve check-only, copied-source edits/
+  reuse, present-zero versus pending facts, NeedInput/once/sticky/output truth.
+- Frontend owns main/private grammar files; ROOT owns independent real-context
+  match/apply fixtures for all10 controls/seven clauses plus new48's four
+  signatures/clauses, captures/layout/read budgets/stale/recovery/P1P4. Runtime
+  controls still exercise the existing native lifecycle, not replacement logic.
+  Remaining ACTIVE fallback is exactly10 verbs: `sample`, `sample_batch`, `spr`,
+  `begin`, `clades`, `extract`, `extract_many`, `merge_clade`, `merge_clades`,
+  `merge_clades_into`. Their full checked numeric-expression behavior is NOT
+  narrowed to literals; no shared API/cap growth or completed-grammar claim.
+
+### Campaign80 tools, CLI and bounded evaluation
+
+- Tools author updates help ONLY for `merger_add_prepared` and existing
+  `--prepare-bytes`; no new flag/default. Compact actual CLI tests reuse the
+  independently encoded79 one-site AB±0/AC1.25 fixture: retained BASE+three
+  ordered inputs gives8N/10E/8M with two unique preparations/three imports.
+  Pin actual copied schemas/maps/CURRENT, no implicit slot/output/snapshot,
+  donors dropped after joins, explicit publish/retire and survivor ownership.
+  Include all seven migrated controls, real retained-run lifecycle, constants
+  not being object aliases, names/arity/check-only and bounded NeedInput/EPIPE.
+- Freeze TWO fresh chain/shared finite children: serialP1 adds T12/T13/T12 versus
+  preparedP4 one batch, BASE genuine DAG seeded ONCE then dropped before donors.
+  Drop donors after synchronous ingestion; ONE prepared publication, retire
+  MERGE, source-free validate/save/drop. Compare exact bytes and four-input
+  histories, not a predeclared arbitrary union or snapshot-count difference.
+  Proposed MiB limits MAIN512/MERGE256/OUTPUT128/CTRL32/PREP128/score128,
+  aggregate2048; prepared held reservation1056MiB for two unique jobs, serial
+  explicit publication896MiB and survivor validation800MiB. Native CURRENT
+  admission remains separate. P4 has TWO preparation jobs, not four-way proof.
+- ROOT freezes ABI/schema/scripts/checker and explicit proportional R/D/A/U/T
+  scopes before native admission/acquisition, max4 GLOBAL compiler jobs. No
+  warmup/retry/new children,20B, timing winner, allocator/biology ranking or
+  production gate;80's next frontier follows ACTUAL results.
+
 ## Campaign79 — opt-in resident prepared whole-DAG merge
 
 Selected AFTER genuine C46/larch78 closure14:45:28UTC at shared `b2ab892`,
