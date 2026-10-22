@@ -10,6 +10,7 @@ reviewed clean/drained closure. App84 completed opt-in same-owner native walk
 continuation; ordinal2 also counts ONCE after reviewed clean/drained closure.
 App85 implements every-accepted-checkpoint merge-back on those continued rows;
 final qualification/review/scoped clean closure PASS; ordinal3 counts ONCE at3/10. Record the
+App86 selects scripting exposure of this verified checkpoint API.
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
@@ -197,6 +198,41 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign86 — checkpoint retained-walk scripting: planned
+
+Selected from verified App85. Add `merger_walk_checkpoints(M,SAMPLE_SEED,
+MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET))`, calling ONLY the
+existing typed checkpoint API. Reuse actual original-parent outer/inner grammarlet
+composition within eight captures; add independent syntax/meaning alternatives,
+not native split/fold fallback or extra inner fact/capacity. Full checked numeric
+expressions/earlier submission constants and source-order syntax cuts remain;
+ALL names validate before numeric folds, with the existing COUNT/START/radius /
+cap/STEPS guards and real predecessor/environment/read24 constraints.
+Keep old budgeted/neutral meanings, native algorithms, defaults, counters and wires
+exact. No persistent options owner or implicit graph publication.
+
+On success count the command once BEFORE I/O. On failure count once iff ANY
+actual copied baseline/level-checkpoint add_attempted is true, even added0;
+prework guards with no public attempt count0. Preserve earlier public levels,
+poison/sticky failure and no replay. A private copied-report formatter prints
+bounded summary/baseline/attempted-level/active-row/assignment/final outcomes,
+with exact documented key sets. Distinguish active/ended, joined/verified, chosen
+versus scanner-best, native segment bounds versus trajectory stops, per-segment
+work/global spending, cumulative MERGE and postcleanup CURRENT/caller report bytes.
+Old formatter remains unchanged. Caller labels are not invented graph outputs.
+
+Production scope is five frontend/help files plus two new private writer files;
+root owns CMake and focused private grammar test, independent authors own actual
+native-command/science and CLI tests. Help checks may add the new command using
+the existing streaming capture (no speculative buffer/language-cap growth).
+Prove tiny3-topology return10N/15E versus final6N/5E, positive-UA and heterogeneous
+levels/packing/P1/P4, whole-submission constants/NeedInput/syntax priority, explicit
+source-free publication, full slots, public-attempt0/1, later-level prefixes and
+EPIPE/sticky once. Reuse existing native API/math, do not copy whole old matrices.
+Affected Release/focused D/A/U/T; originals external `campaign54-larch86.JdJ1e1`.
+Ordinal4 remains uncounted until reviewed/committed clean/drained closure; no
+new performance/biology/full-parity claim or selected later campaign.
 
 ## Campaign85 — every accepted checkpoint merge-back: complete,3/10
 
