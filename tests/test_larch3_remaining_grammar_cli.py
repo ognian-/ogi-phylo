@@ -109,7 +109,9 @@ class RemainingGrammarCli(unittest.TestCase):
                 self.assertEqual(len(self.rows(actual,"retired")),1)
                 page = self.rows(actual,"clades")
                 self.assertEqual(len(page),1)
-                self.assertEqual(len(page[0]),19)
+                # The compound slot:generation handle is ONE of 18 wire keys.
+                self.assertEqual(set(page[0]),set("handle cursor min_leaves max_leaves scan limit source_nodes source_edges "
+                    "prepared_nodes prepared_edges examined rows next_cursor done reused_atlas index_bytes prepare_ns scan_ns".split()))
                 numbers(self,page[0],cursor=0,min_leaves=2,max_leaves=5,scan=32,limit=64,
                         source_nodes=10,source_edges=9,examined=10,rows=4,next_cursor=10,done=1,reused_atlas=0)
                 self.assertEqual(sorted((int(r["subtree_nodes"]),int(r["subtree_leaves"])) for r in self.rows(actual,"clade")),
