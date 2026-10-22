@@ -200,6 +200,55 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign90 — script access to checkpoint-retaining fanout: planned
+
+Selected from genuine App89/C57 reviewed clean/drained closure at7/10. Expose
+`merger_walk_checkpoints_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,
+search(STEPS,THRESHOLD,BUDGET,MOVES))` via ONLY typed89. Explicitly share RADIUS /
+CAP between walk and strict collector; native independent options remain.
+Old50/51 and all other APIs/defaults/counters/wires remain exact. Separate
+commands cannot preserve the same source/working/IDs/RNG, so this closes real
+interactive reachability, not another native algorithm/framework.
+
+New kind52/count10/name1 has independently authored syntax/meaning/action3.
+Reuse original outer8/search4/exact-parent hierarchical NO-FOLD validation and
+ten numbers/MOVESword13; retain fact16/read24/constants22/capture limits.
+CRITICAL max_atoms64: existing3*18=54 outer description stays exact; new18-atom
+description is a SECOND immutable group, continue ONLY on no_match, propagate
+invalid/exhaustion. Prefix4 fits. Preserve all-name-before-fold, outer6 then
+inner4 checked arithmetic/guards. Combine total history S*(CAP+1)+CAP+MOVES,
+four-edge bound and COUNT*(CAP*candidate+S*step+MOVES*rank), plus checked caller
+checkpoint-level bytes, BEFORE work. No maximum growth to hide a schema error.
+
+New whole diagnostic uses SEED,MOVE,K placeholders (108+NUL109 within112);
+full help keeps descriptive signature. Compact modest existing prose, preserve
+all signatures/contracts and actual existing stay capture (payload length alone
+does NOT prove whole REPL capture fits). Success counts ONCE before I/O; failure
+counts once iff ANY common.baseline, common.level[].checkpoint OR fanout.rank[]
+assignment.add_attempted, including added0. No fictitious final endpoint array.
+Sticky failure/public prefixes/EPIPE never replay scientific effects.
+
+Reuse concrete typed checkpoint-body and fanout-tail response helpers once,
+preserving old entries/tags/keys/order/values exactly; add one truthful combined
+lifecycle summary and combined-specific tags. Do NOT coerce last checkpoint
+segment into old final-only aggregate/endpoint output. Distinguish walk level /
+final RNG/spending from separate fanout ranks and whole working/budget histories;
+common.phase.total_ns/cancelled stay explicitly whole-factory exceptions.
+Caller sizeof(composite) differs from common copied level-array bytes. Freeze
+exact schemas before tests; C<=4,L<=4,A<=16,K<=4 bounds at most85 response rows.
+No generic response schema/owner/policy/callback framework.
+
+Disjoint frontend/writer/private-grammar/actual-command/CLI authors and
+non-author reviews. Independent literal/pure-model science pins ID12S2
+checkpoint16/25/7 then final17/28/7, mixed21/38/11, duplicate ranks/P1/P4,
+exact genomes/weights/occurrences, no duplicate endpoint, source-free/fullslots,
+prework0 vs actual public-attempt1, real level/scan/rank failure prefixes /
+zero-added poison, NeedInput/constants/edits/sticky once/EPIPE/help. Reuse mature
+oracles; do not copy historical matrices or invent unsupported CLI flags/faults.
+Affected Release/focused D/A/U/T, external58klRnHV, max4 GLOBAL compiler jobs;
+no large/timing/biology gate or complete parity claim. Count8 only after actual
+reviewed/scoped committed clean-drained closure; later scopes unselected.
+
 ## Campaign89 — checkpoint-retaining same-endpoint fanout: complete,7/10
 
 Selected after genuine App88/C56 reviewed clean/drained closure at6/10. Add
