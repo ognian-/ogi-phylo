@@ -146,6 +146,41 @@ bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua) noexcept {
 }
 } // namespace
 
+bool radius_spr_detail::replay(working_tree& working, uint64_t src, uint64_t dst, uint64_t id,
+                               replay_result& out, error& problem, ogi::stop_token stop) noexcept {
+  out = {};
+  const auto stopped = [&]() noexcept {
+    if (!stop.stop_requested()) return false;
+    out.cancelled = true; out.status = sampling_job_status::cancelled;
+    fail(problem, errc::unsupported, id, "radius SPR cancelled at a synchronous boundary");
+    return true;
+  };
+  const auto rollback = [&](const spr_trial_token& token) noexcept {
+    error failed{};
+    if (working.rollback_trial(token, failed)) return true;
+    problem = failed; out.status = sampling_job_status::failed; return false;
+  };
+  spr_trial_token token{};
+  if (!working.begin_trial(src, dst, out.move, token, problem)) {
+    out.status = sampling_job_status::failed; return false;
+  }
+  if (stopped()) { (void)rollback(token); return false; }
+  bool valid{};
+  { phase_timer validation{out.validation_ns}; valid = working.validate(problem); }
+  if (!valid) {
+    out.status = sampling_job_status::failed; (void)rollback(token); return false;
+  }
+  if (stopped()) { (void)rollback(token); return false; }
+  if (!working.commit_trial(token, problem)) {
+    out.status = sampling_job_status::failed;
+    if (working.trial_pending()) (void)rollback(token);
+    return false;
+  }
+  // No fallible operation or cancellation fence follows an accepted commit.
+  out.committed = true; out.status = sampling_job_status::succeeded;
+  return true;
+}
+
 static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
                                bool commit_best) noexcept {
   const auto started = clock_ns();
@@ -246,17 +281,12 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
     if (report.best_index == spr_no_id) return true;
     report.selected = true;
     phase_timer replay{report.replay_ns};
-    spr_trial_token token{};
-    if (!working.begin_trial(report.src, report.dst, report.move, token, job.problem)) return false;
-    if (stopped()) { (void)rollback(token, nullptr); return false; }
-    bool valid{};
-    { phase_timer validation{report.validation_ns}; valid = working.validate(job.problem); }
-    if (!valid) { (void)rollback(token, nullptr); return false; }
-    if (stopped()) { (void)rollback(token, nullptr); return false; }
-    if (!working.commit_trial(token, job.problem)) {
-      if (working.trial_pending()) (void)rollback(token, nullptr);
-      return false;
-    }
+    radius_spr_detail::replay_result result{};
+    const bool committed = radius_spr_detail::replay(working, report.src, report.dst, job.id,
+                                                     result, job.problem, stop);
+    report.move = result.move; report.validation_ns += result.validation_ns;
+    report.cancelled = report.cancelled || result.cancelled;
+    if (!committed) { job.status = result.status; return false; }
     // No fallible operation or cancellation fence follows an accepted commit.
     report.committed = true; report.score = report.best_score; report.ua_score = report.best_ua_score;
     return true;
