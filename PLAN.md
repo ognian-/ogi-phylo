@@ -1,6 +1,24 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — five new coordinated campaigns
+## Current authorization — C46–50 / larch78–82
+
+The latest user request authorizes exactly FIVE NEW consecutive campaigns after
+completed C45/larch77. Progress is **0/5; goal ACTIVE**, counted only in the
+[shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4650--larch7882).
+Start with real independent private merge preparation followed by deterministic
+canonical import, and migrate a coherent group of active handwritten resident
+commands to whole syntax productions and separate semantic descriptions. Preserve
+existing science/wires, budgets, ownership and failure semantics. Select each
+later scope from actual findings and the merging-first non-ML parity roadmap;
+do not promise full parity or a complete grammar migration in five campaigns.
+Record concrete plans before implementation, independently review, verify and
+evaluate proportionately, update living docs and make scoped local commits before
+counting. Root owns native admission/max4 global compiler jobs; large/failure
+artifacts stay in the non-Git results sibling. No compulsory20B, timing win,
+production gate or provenance framework. Continue under this SAME goal to5/5,
+without starting a sixth; preceding completed histories remain unchanged.
+
+## Completed authorization — C41–45 / larch73–77
 
 User authorization2026-10-22 starts exactly FIVE NEW campaigns, larch73–77 /
 shared-C41–45, after completed C40/larch72. Progress is **5/5 COMPLETE** under ONE
@@ -160,6 +178,93 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign78 — private whole-DAG preparation and ordered canonical import
+
+Selected as ordinal1 of the NEW C46–50/larch78–82 goal, after completed
+C45/larch77. Status: PLAN ONLY,0/5; no production/test changes or native
+admission until independent review and ROOT's scoped plan commit.
+
+- Close one real merge-parallelism gap: larch2 `include/larch/merge.hpp:207`
+  prepares inputs privately, then `:469` imports results in request order.
+  Our `src/merge.cpp:838–874` reconstructs primary genomes and checks ALL
+  nonprimary incoming edges inside the serial destination. Move that actual
+  projection/checking work to independent owners, not validation followed by
+  repeating `add(source)`. Lexical ranks, leaf-set/partition canonicalization,
+  physical-edge interning, cycle checks and statistics remain serial.
+- Add an opaque noncopyable/nonmovable `merge_preparation` in focused
+  `include/ogi_phylo/merge_prepare.hpp` / `src/merge_prepare.cpp`, with
+  `initialize(const graph&,const load_options&,merge_preparation_report&,
+  error&,ogi::stop_token={})`, `usable/source/memory` observations and charged
+  private projected-genome storage plus one handle per source node. It borrows
+  the EXACT immutable source graph/store/budget through preparation, every
+  import and any enclosing join; no topology/name/reference copies or source-
+  free artifact promise. The final independently owned snapshot remains source-free.
+- Preparation preserves ordinary mutation-authoritative ingestion: reference UA
+  (reject VALID nonempty fixed-UA cache, ignore stale/invalid caches), finite
+  weights, first-incoming projection and every alternative-incoming consistency
+  check. It does not introduce full cached-genome semantic validation, compact
+  fragment permissions, a normalization authority flag or a local canonical DAG
+  that would erase physical node/edge occurrences. Share the existing projection
+  algorithm through one small private helper; keep legacy `add(graph)` behavior,
+  diagnostics and allocation/phase boundaries intact.
+- Add `merge_dag::add_prepared(const merge_preparation&,
+  merge_prepared_add_report&,error&)`. Import prepared genomes in the original
+  topological order, then reuse ONE existing names/ranks/canonical-node/physical-
+  edge/cycle/statistics suffix. Retain source-format anonymous-name multiplicity,
+  node/edge occurrence counts, same-universe/reference/leaf-genome guards and
+  first-equal float/sign plus strict minimum-weight behavior. Never reapply source
+  mutations during import. Repeated imports each contribute one actual input;
+  borrowed sources and preparation owners outlive every import.
+- Transfer owns destination handles, not foreign coincident IDs. Reuse the
+  shared-to-shared transfer where appropriate; copied/cross-mode transfer uses
+  private cursor/destination scratch, NOT source `materialize()` (which writes
+  its source budget's copy ledger). Workers never mutate source budgets/stores,
+  destination state, common metrics or sibling preparation owners.
+- Fresh preparation publishes usable state only on complete success; failed/
+  cancelled partial owners are destroy-only. No destination is touched by
+  preparation. Caller imports only after the COMPLETE successful batch barrier;
+  a failed preparation batch imports ZERO rows, unlike earlier-prefix legacy
+  serial ingestion. Once an import is accepted, ordinary poison/partial-prefix
+  truth applies; no canonical rollback or all-input transaction is invented.
+- Add `merge_preparation_job` and a small copied report/batch-metrics contract,
+  plus `sampling_executor::run_merge_preparation` on the EXISTING prepared pool,
+  frames/scope/join/deferred-destruction path. Actual dispatch lives in
+  `src/sampling_batch.cpp`, not `sampling.cpp`. Distinct fresh preparation
+  owners/budgets per job; sources may repeat read-only. Preflight checked spans,
+  owner/budget aliases and aggregate controller CURRENT + unique source CURRENT
+  + each private preparation LIMIT before resets/admission. All accepted jobs
+  join/drain; earliest request-order failure and successful siblings remain copied
+  truth. Ordered serial imports are explicit caller work, never worker mutations.
+- Reports distinguish real setup/projection/alternative checks, prepared payload
+  and whole owning-budget current/peak, transfer/import/canonical work and joined
+  batch time. Preparation time is not re-labelled legacy serial `add_ns`; logical
+  successful-input/source/duplicate histories and science must match, but physical
+  allocation/copy/phase counters may differ. Historical maxima are not work deltas.
+  Existing public merge APIs/resident commands/response schemas stay unchanged;
+  no prepared resident command or optimizer integration is selected in this slice.
+- Native owner scope: `merge.hpp`, `merge.cpp`, new focused preparation header/TU
+  and private projection helper as needed, plus `sampling.hpp`/`sampling_batch.cpp`
+  for this one typed lane. ROOT owns CMake and admission; independent authors own
+  new native tests/evaluation. Expect roughly350–500 net native lines plus80–130
+  typed-dispatch lines; no generic preparation framework or second scientific merger.
+- Independent literal tests cover genuine alternatives/sharing and physical
+  duplicate-node/edge collapse, original-order signed-zero/min weights, generated
+  names/source-format/permuted runtime UA, copied/shared and chain/CDRA, P1/P4,
+  source payload/ledger immutability, prepared reuse and output survival after all
+  borrowers retire. Bad nonfirst incoming edges fail preparation with zero imports;
+  individually valid but incompatible later inputs fail/poison only at ordered
+  import, preserving actual prefix and old snapshots. Include invalid spans/aliases,
+  real preparation/import quotas, stop/join cleanup and checked overflow controls.
+- ROOT freezes a proportional affected test set across explicit Release/Debug/
+  ASan/UBSan/TSan configurations, watches first compile/fanout/RSS with max4 GLOBAL
+  jobs, and drains native work before ONE small source-based serial-versus-prepared
+  equivalent-order acquisition. Compare science/history first; expose prep versus
+  transfer/canonical serial fractions and all live owners. No20B, speedup, allocator,
+  biological or production gate; later resident integration follows actual findings.
+
+Frontend grammar scope is specified separately immediately below; its legacy
+scientific dispatch and wires remain unchanged.
 
 ## Campaign77 — evolving uniform nonworsening walk and retained merge-back
 
