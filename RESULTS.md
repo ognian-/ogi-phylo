@@ -5,7 +5,80 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [opt-in resident prepared merge](#seventy-ninth-campaign-opt-in-resident-prepared-merge), COMPLETE with all five affected runtime scopes, FIRST finite comparison, independent source/test/packet/current-document reviews and scoped clean/drained closure PASS. Ordinal2 is counted once at2/5 under the SAME ACTIVE C46–50/larch78–82 goal. App78 is COMPLETE as ordinal1. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+Current implementation: [retained prepared ingestion and control grammars](#eightieth-campaign-retained-prepared-ingestion-and-control-grammars), implemented/source-reviewed with FIRST all-five affected runtime scopes, FIRST finite pair and author/independent packet reviews PASS. Ordinal3 remains uncounted pending final documents/scoped closure; the SAME C46–50/larch78–82 goal stays ACTIVE2/5. App78/79 are COMPLETE as ordinals1/2. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+
+## Eightieth campaign: retained prepared ingestion and control grammars
+
+Reviewed concrete plan `605a218` preceded source/tests. Resident `8f99fa2`
+shares ONE compiled preparation/import helper with79 and exposes distinct
+`add_merger_prepared` on the existing retained owner. Within-call exact-handle
+deduplication affects preparation ONLY; every ordered occurrence still imports
+after a complete-success preparation barrier. No new MERGE/output owner, graph
+slot, implicit reconciliation, snapshot or reseed is acquired. Temporary owners
+and immutable-source borrows retire before return, permitting donor DROP before
+explicit publication. Preparation failure leaves retained state unchanged;
+accepted public prefixes or poison persist after a later native import failure.
+
+Frontend `8e4f0df` describes ten whole signatures/seven separate semantic
+clauses for `help`/`quit`/`objects` (bare or empty wrappers), `advance`, `inspect`,
+`retire` and `finish`. The new kind48 command has four whole signatures/four
+meaning clauses, without shared API/cap growth. Ten numeric/rich verbs remain
+in the bootstrap fallback, retaining full checked expressions. The new
+44/19/19/8/37/13 summary/before/after/input/unique-job/import schemas clearly
+prefix whole-owner lifetime work with `cumulative_`. A failed new command counts
+once if ANY copied native import-attempt flag is true, even if added0; zero-
+attempt preparation/guard failure has no durable count. Success precedes I/O;
+sticky failures/EPIPE never retry the command. Older verb counters stay unchanged.
+
+FIRST affected runtime scopes PASS Release34/34 in6.608s and
+Debug/ASan/fail-fast UBSan/TSan25/25 each in13.771/29.544/19.150/70.312s,
+without failed execution or retry. Release build took34.099s at j4; D/A/U/T
+configuration costs0.507/0.512/0.512/0.516s and builds33.106/52.925/62.075/43.383s.
+These configured incremental, nonisolated costs are not cold or aggregate-RSS
+measurements. Independent source/test reviews PASS. Original receipts are
+external in `campaign48-larch80.RKLJkZ`.
+
+FIRST finite serial-retainedP1/prepared-retainedP4 children, offline checker and
+author/independent ORIGINAL-packet reviews PASS without failure/warmup/retry.
+The pair runs32 commands/42 responses/two source-free validators. Each begins
+once with the genuine DAG, drops BASE, then ingests `[T12,T13,T12]`: two unique
+preparations but THREE ordered imports. Both export the same13,490N/17,517E/
+23,417M/A enriched DAG,1,179,973B, SHA256
+`1e31ec077bc73e540dadf47c58495fc4044aa505d45d45f2a80bd7fb0c09a22f`.
+Whole retained history is four ingestions/source53,356N/55,468E and duplicate
+39,863N/37,951E. Snapshot count is0 at batch return; each child drops all donors,
+publishes ONCE explicitly, retires MERGE, then validates/saves the survivor.
+
+| Single observed cost | serialP1 | preparedP4 |
+|---|---:|---:|
+| BASE begin, ms |30.640|29.349|
+| Donor ingestion, ms |55.787|70.600|
+| Explicit publication, ms |64.640|60.033|
+| Begin + ingestion + publication + retirement, ms |152.801|161.700|
+| Whole CLI, ms |251.607|255.207|
+| Peak RSS, KiB |39,192|48,640|
+
+Prepared work includes9.948ms preparation and58.723ms ordered wrappers;
+58.712ms native imports include18.089ms transfer. The40.623ms non-transfer
+residual includes setup/canonical/other work, NOT a pure canonical timer.
+Publication's snapshot wrapper52.037/44.242ms and validation12.576/15.763ms
+are nested within publication, not extra additive lifecycle work. Retirement
+is1.734/1.718ms. No overall speed/memory win occurs in this one observation;
+the serial default stays unchanged. RequestedP4 runs TWO unique jobs, not
+demonstrated four-way activity.
+
+Native admission286,711,543B = unique SOURCE-budget CURRENT17,127,354B +
+controller CURRENT1,148,733B + two128MiB preparation LIMITs. Whole-workspace
+reservation1056MiB at the batch differs from896MiB for subsequent publication
+and800MiB for survivor validation; these are not CURRENT or RSS. Private
+allocations566→756 and tracked copies1,305,854→1,325,566B count retained MERGE
+history ONCE at retirement, excluding MAIN/load/follow-on validator/writer.
+MERGE peak14,728,856→14,842,511B; two additional preparation peaks are4,318,500B
+each with213,056B node-handle payload each, not all genome backing. Output
+CURRENT8,625,823B/peak10,884,175B is identical; final MAIN192B. Status/cumulative
+observations are copies, not additional owner charges. Final document review and
+scoped clean/drained closure remain pending; ordinal3 is uncounted at ACTIVE2/5.
+App81 is unselected.
 
 ## Seventy-ninth campaign: opt-in resident prepared merge
 
@@ -75,7 +148,7 @@ independent byte/hash/metrics read PASS, as do author and independent original-
 packet audits. Finite exported-wire checks establish UA/acyclic geometry, not
 full-genome or represented-world enumeration. Independent current-document
 reviews and scoped clean/drained closure PASS. The SAME goal stays ACTIVE2/5;
-App80 is unselected.
+App80 was unselected at that historical closure.
 
 ## Seventy-eighth campaign: private merge preparation and five-command grammars
 

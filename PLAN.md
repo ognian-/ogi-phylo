@@ -183,8 +183,25 @@ replay is implied by the new authorization.
 
 Selected AFTER genuine C47/larch79 closure15:32:55UTC at shared `45647dc`,
 C `e62f422`, app `13358d3`, libogi `cd0b04f`, all clean/drained. SAME goal
-ACTIVE2/5; ordinal3 remains uncounted. PLAN ONLY until independent review and
-ROOT's concrete-plan commit, before production/test edits.
+ACTIVE2/5; ordinal3 remains uncounted. Independently reviewed concrete plan
+`605a218` preceded implementation. Resident `8f99fa2` reuses ONE compiled
+preparation/import helper for ordinary prepared merge and retained prepared
+ingestion. Frontend `8e4f0df` supplies the real control and kind48 grammars;
+the seven nonnumeric controls no longer use bootstrap acceptance/meaning.
+Ten numeric/rich fallback families remain, with full expressions unchanged.
+
+FIRST affected Release34/34 and Debug/ASan/fail-fast UBSan/TSan25/25 each
+PASS in6.608/13.771/29.544/19.150/70.312s, with no failure/retry. The frozen
+FIRST two-child finite evaluation and author/independent original-packet reviews
+PASS: serial-retainedP1/prepared-retainedP4 export identical enriched DAG bytes
+after donor DROP, explicit publication and MERGE retirement. Prepared donor
+ingestion70.600ms versus serial55.787ms and wholeCLI255.207ms versus251.607ms
+show NO overall speed/memory win; serial remains default. Source/test reviews
+PASS. Exact copied44/19/19/8/37/13
+summary/before/after/input/unique-job/import schemas distinguish per-call work
+from whole-lifetime retained counters. See [current evidence](RESULTS.md#eightieth-campaign-retained-prepared-ingestion-and-control-grammars).
+Final current-document review/scoped clean-drained closure remain pending.
+App81 remains unselected; the SAME goal remains ACTIVE2/5 until actual closure.
 
 - Add `workspace::add_merger_prepared(merger_handle,const object_handle*,count,
   resident_merger_prepared_add_report&,error&)` and SCRIPT

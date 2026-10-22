@@ -15,7 +15,22 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Current App79 is implemented/source-reviewed and all five affected runtime scopes
+Current App80 implements opt-in `merger_add_prepared(M,INPUT0..3)` through the
+existing retained merger: prepare unique immutable handles, join the complete
+batch, then import EVERY occurrence in order. It creates no implicit output or
+snapshot; donors may be dropped after the call and explicit publication remains
+separate. Seven nonnumeric control families now use whole syntax and separate
+semantic rules, leaving ten active numeric/rich bootstrap families. Existing
+serial defaults and old actions/wires stay unchanged.
+
+FIRST Release34/34 and Debug/ASan/UBSan/TSan25/25 each pass without failure/retry;
+the FIRST finite pair and author/independent packet reviews pass with identical
+source-free outputs. Prepared ingestion is slower overall and uses more RSS in
+this observation; serial remains default. Ordinal3 is not yet counted pending
+final documents/scoped closure: the SAME goal is ACTIVE2/5. No complete grammar
+conversion is claimed. See [App80 results](RESULTS.md#eightieth-campaign-retained-prepared-ingestion-and-control-grammars).
+
+App79 is implemented/source-reviewed and all five affected runtime scopes
 pass; FIRST finite comparison, independent reviews and scoped clean/drained
 closure pass. Ordinal2 is counted once at2/5 under
 the SAME ACTIVE goal.
@@ -23,14 +38,14 @@ the SAME ACTIVE goal.
 and ordered SERIAL canonical import, deduplicating exact source handles only
 within the synchronous call. Old `merge` stays serial/default. Old `merge` and
 `fitch` plus the new command now use whole syntax and separate semantic rules;
-17 active legacy command families still use the bootstrap fallback.
+17 active legacy command families remained in the bootstrap fallback at that closure.
 
 FIRST Release28/28 and Debug/ASan/UBSan/TSan19/19 each pass. The three FIRST finite
 children enrich the DAG with distinct trees and match final bytes, but preparedP4
 is slower overall and uses more RSS than serialP1. The test-compile collision and its
 TEST-only repair are retained; source-review test corrections were not failed
 runs. See [App79 results](RESULTS.md#seventy-ninth-campaign-opt-in-resident-prepared-merge).
-App80 remains unselected; the serial default is unchanged.
+The serial default remains unchanged.
 
 App78 is COMPLETE, ordinal1/5 under the C46–50/larch78–82 authorization;
 the SAME goal stayed ACTIVE for four further campaigns at that closure.
