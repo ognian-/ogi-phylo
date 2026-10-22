@@ -14,7 +14,7 @@ bool row(FILE* output, const char* tag, const char* builder,
   return fputc('\n', output) != EOF;
 }
 
-bool assignment(FILE* output, const char* builder, bool baseline,
+bool assignment(FILE* output, const char* builder, bool baseline, bool combined,
                 uint64_t level, uint64_t index, uint64_t id,
                 const resident_feedback_assignment& a) noexcept {
   const number fields[]{
@@ -26,8 +26,8 @@ bool assignment(FILE* output, const char* builder, bool baseline,
     {"score",a.score},{"ua_score",a.ua_score},{"assignment_ns",a.assignment_ns},{"add_ns",a.add_ns}
   };
   static_assert(sizeof(fields) / sizeof(*fields) == 19);
-  return baseline ? row(output, "merger_walk_checkpoints_baseline", builder, fields + 1, 18)
-                  : row(output, "merger_walk_checkpoints_assignment", builder, fields, 19);
+  return baseline ? row(output, combined ? "merger_walk_checkpoints_fanout_baseline" : "merger_walk_checkpoints_baseline", builder, fields + 1, 18)
+                  : row(output, combined ? "merger_walk_checkpoints_fanout_assignment" : "merger_walk_checkpoints_assignment", builder, fields, 19);
 }
 }
 
@@ -67,8 +67,18 @@ bool write_merger_walk_checkpoints_response(FILE* output, const char* builder,
   };
   static_assert(sizeof(summary) / sizeof(*summary) == 48);
   if (!row(output, "merger_walk_checkpoints", builder, summary, 48)) return false;
+  return write_merger_walk_checkpoints_body(output,builder,report,false);
+}
+
+bool write_merger_walk_checkpoints_body(FILE* output, const char* builder,
+                         const resident_merger_walk_checkpoints_report& report, bool combined) noexcept {
+  if (!output || !builder || !*builder || !report.count || report.count > 4 ||
+      !report.operation.max_steps || report.operation.max_steps > 4 ||
+      report.attempted_levels > 4 || report.completed_levels > 4) return false;
+  size_t name_size{};
+  while (builder[name_size]) if (++name_size > 63) return false;
   for (size_t i = 0; i < report.count; ++i)
-    if (!assignment(output, builder, true, 0, i, report.final[i].id, report.baseline[i])) return false;
+    if (!assignment(output, builder, true, combined, 0, i, report.final[i].id, report.baseline[i])) return false;
   for (size_t k = 0; k < 4; ++k) {
     const auto& level = report.level[k]; if (!level.attempted) continue;
     const auto& search = level.search; const auto& assigned = level.assignment;
@@ -90,7 +100,7 @@ bool write_merger_walk_checkpoints_response(FILE* output, const char* builder,
       {"assignment_controller_current_bytes",level.assignment_controller_current_bytes}
     };
     static_assert(sizeof(observation) / sizeof(*observation) == 32);
-    if (!row(output, "merger_walk_checkpoints_level", builder, observation, 32)) return false;
+    if (!row(output, combined ? "merger_walk_checkpoints_fanout_level" : "merger_walk_checkpoints_level", builder, observation, 32)) return false;
     for (size_t i = 0; i < report.count; ++i) {
       const auto& job = level.jobs[i]; if (!job.active) continue;
       const auto& segment = job.segment; const auto& last = segment.last; const auto& scan = last.scan;
@@ -128,23 +138,32 @@ bool write_merger_walk_checkpoints_response(FILE* output, const char* builder,
         {"scan_best_score",scan.best_score},{"scan_best_ua_score",scan.best_ua_score},{"scan_best_index",scan.best_index}
       };
       static_assert(sizeof(witness) / sizeof(*witness) == 32);
-      if (!row(output, "merger_walk_checkpoints_job", builder, native, 37) ||
-          !row(output, "merger_walk_checkpoints_last", builder, witness, 32) ||
-          !assignment(output, builder, false, level.index, i, job.id, job.checkpoint)) return false;
+      if (!row(output, combined ? "merger_walk_checkpoints_fanout_job" : "merger_walk_checkpoints_job", builder, native, 37) ||
+          !row(output, combined ? "merger_walk_checkpoints_fanout_last" : "merger_walk_checkpoints_last", builder, witness, 32) ||
+          !assignment(output, builder, false, combined, level.index, i, job.id, job.checkpoint)) return false;
     }
   }
   for (size_t i = 0; i < report.count; ++i) {
     const auto& final = report.final[i];
+    const auto& whole = report.phase.jobs[i].working;
     const number outcome[]{
       {"index",i},{"id",final.id},{"initialized",final.initialized},{"stopped",final.stopped},
       {"score_known",final.score_known},{"search_status",uint64_t(final.search_status)},
       {"problem",uint64_t(final.problem)},{"problem_offset",final.problem_offset},{"rng_state",final.rng_state},
       {"worsening_spent",final.worsening_spent},{"score",final.score},{"ua_score",final.ua_score},
       {"accepted_steps",final.accepted_steps},{"checkpoint_added",final.checkpoint_added},
-      {"working_current_bytes",report.working[i].current_bytes},{"assigned_current_bytes",report.assigned[i].current_bytes}
+      {"working_current_bytes",report.working[i].current_bytes},{"assigned_current_bytes",report.assigned[i].current_bytes},
+      {"whole_working_attempted",whole.attempted},{"whole_working_trial_started",whole.trial_started},
+      {"whole_working_trial_committed",whole.trial_committed},{"whole_working_trial_rolled_back",whole.trial_rolled_back},
+      {"whole_working_node_slots",whole.node_slots},{"whole_working_edge_slots",whole.edge_slots},
+      {"whole_working_allocations",report.working[i].allocations},
+      {"whole_working_copy_bytes",report.working[i].tracked_copy_bytes},
+      {"whole_assigned_allocations",report.assigned[i].allocations},
+      {"whole_assigned_copy_bytes",report.assigned[i].tracked_copy_bytes},
+      {"whole_working_peak_bytes",report.working[i].peak_bytes},{"whole_assigned_peak_bytes",report.assigned[i].peak_bytes}
     };
-    static_assert(sizeof(outcome) / sizeof(*outcome) == 16);
-    if (!row(output, "merger_walk_checkpoints_final", builder, outcome, 16)) return false;
+    static_assert(sizeof(outcome) / sizeof(*outcome) == 28);
+    if (!row(output, combined ? "merger_walk_checkpoints_fanout_final" : "merger_walk_checkpoints_final", builder, outcome, combined ? 28 : 16)) return false;
   }
   return true;
 }

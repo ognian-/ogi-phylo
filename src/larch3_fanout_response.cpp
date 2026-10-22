@@ -89,7 +89,18 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
     static_assert(sizeof(fields) / sizeof(*fields) == 63);
     if (!row(output, "merger_walk_fanout_walk", builder, fields, 63)) return false;
   }
-  for (size_t i = 0; i < common.count; ++i) {
+  uint64_t ids[4]{};
+  for (size_t i = 0; i < common.count; ++i) ids[i] = common.phase.jobs[i].id;
+  return write_merger_walk_fanout_tail(output,builder,common.count,ids,fanout,false);
+}
+
+bool write_merger_walk_fanout_tail(FILE* output, const char* builder, uint64_t count,
+    const uint64_t (&ids)[4], const resident_walk_fanout_report& fanout, bool combined) noexcept {
+  if (!output || !builder || !*builder || !count || count > 4 ||
+      !fanout.operation.max_moves || fanout.operation.max_moves > 4) return false;
+  size_t name_size{};
+  while (builder[name_size]) if (++name_size > 63) return false;
+  for (size_t i = 0; i < count; ++i) {
     const auto& job = fanout.jobs[i]; const auto& scan = job.search;
     const number fields[]{
       {"index",i},{"id",job.id},{"status",uint64_t(job.status)},{"problem",uint64_t(job.problem)},
@@ -104,7 +115,7 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
       {"edge_slots",scan.edge_slots},{"total_ns",scan.total_ns}
     };
     static_assert(sizeof(fields) / sizeof(*fields) == 29);
-    if (!row(output, "merger_walk_fanout_scan", builder, fields, 29)) return false;
+    if (!row(output, combined ? "merger_walk_checkpoints_fanout_scan" : "merger_walk_fanout_scan", builder, fields, 29)) return false;
   }
   for (size_t k = 0; k < fanout.operation.max_moves; ++k) {
     const auto& rank = fanout.rank[k]; const auto& batch = rank.batch;
@@ -116,11 +127,11 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
       {"source_current_bytes",rank.source_current_bytes},{"controller_current_bytes",rank.controller_current_bytes}
     };
     static_assert(sizeof(fields) / sizeof(*fields) == 14);
-    if (!row(output, "merger_walk_fanout_rank", builder, fields, 14)) return false;
-    for (size_t i = 0; i < common.count; ++i) {
+    if (!row(output, combined ? "merger_walk_checkpoints_fanout_rank" : "merger_walk_fanout_rank", builder, fields, 14)) return false;
+    for (size_t i = 0; i < count; ++i) {
       const auto& move = rank.jobs[i]; const auto& selected = move.selected; const auto& assigned = move.assignment;
       const number fields[]{
-        {"rank",k},{"index",i},{"id",common.phase.jobs[i].id},{"eligible",move.eligible},
+        {"rank",k},{"index",i},{"id",ids[i]},{"eligible",move.eligible},
         {"begun",move.begun},{"rolled_back",move.rolled_back},{"problem",uint64_t(move.problem)},
         {"problem_offset",move.problem_offset},{"candidate_index",selected.candidate_index},
         {"src",selected.src},{"dst",selected.dst},{"lca",selected.lca},
@@ -136,7 +147,7 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
         {"assignment_ns",assigned.assignment_ns},{"add_ns",assigned.add_ns}
       };
       static_assert(sizeof(fields) / sizeof(*fields) == 32);
-      if (!row(output, "merger_walk_fanout_move", builder, fields, 32)) return false;
+      if (!row(output, combined ? "merger_walk_checkpoints_fanout_move" : "merger_walk_fanout_move", builder, fields, 32)) return false;
     }
   }
   return true;
