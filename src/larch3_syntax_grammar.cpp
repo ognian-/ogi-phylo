@@ -42,6 +42,7 @@ constexpr atom sample_min_many_keyword{atom_kind::literal, {"sample_min_many", 1
 constexpr atom spr_min_many_keyword{atom_kind::literal, {"spr_min_many", 12}};
 constexpr atom spr_min_best_many_keyword{atom_kind::literal, {"spr_min_best_many", 17}};
 constexpr atom spr_min_descent_many_keyword{atom_kind::literal, {"spr_min_descent_many", 20}};
+constexpr atom spr_min_feedback_keyword{atom_kind::literal, {"spr_min_feedback", 16}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -66,6 +67,11 @@ constexpr atom minimum_best_count{atom_kind::token_kind, {}, ckit::token_kind::i
 constexpr atom minimum_best_radius{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 5};
 constexpr atom minimum_best_pair_cap{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
 constexpr atom minimum_descent_epochs{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 7};
+constexpr atom feedback_count{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 3};
+constexpr atom feedback_radius{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 4};
+constexpr atom feedback_pair_cap{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 5};
+constexpr atom feedback_epochs{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
+constexpr atom feedback_rounds{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 7};
 constexpr atom fragment_production[]{fragment_keyword, opening, name, comma,
                                     base_name, comma, fragment_name, closing};
 constexpr atom fragments_one_production[]{fragments_keyword, opening, name,
@@ -112,6 +118,9 @@ constexpr atom spr_min_best_many_production[]{spr_min_best_many_keyword, opening
 constexpr atom spr_min_descent_many_production[]{spr_min_descent_many_keyword, opening, name, comma,
   base_name, comma, minimum_seed, comma, minimum_best_start, comma, minimum_best_count,
   comma, minimum_best_radius, comma, minimum_best_pair_cap, comma, minimum_descent_epochs, closing};
+constexpr atom spr_min_feedback_production[]{spr_min_feedback_keyword, opening, name, comma,
+  base_name, comma, minimum_seed, comma, feedback_count, comma, feedback_radius,
+  comma, feedback_pair_cap, comma, feedback_epochs, comma, feedback_rounds, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -177,6 +186,9 @@ constexpr production spr_min_best_many_alternatives[]{
 constexpr production spr_min_descent_many_alternatives[]{
   {uint32_t(spr_min_descent_many_kind), uint64_t{1} << (spr_min_descent_many_kind - 1), spr_min_descent_many_production, 18}
 };
+constexpr production spr_min_feedback_alternatives[]{
+  {uint32_t(spr_min_feedback_kind), uint64_t{1} << (spr_min_feedback_kind - 1), spr_min_feedback_production, 18}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -218,7 +230,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(spr_min_best_many_kind), {spr_min_best_many_alternatives, 1, true},
    "expected spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); numeric arguments must be single decimal uint64 literals", 2, 2, 5},
   {uint32_t(spr_min_descent_many_kind), {spr_min_descent_many_alternatives, 1, true},
-   "expected spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); numeric arguments must be single decimal uint64 literals", 2, 2, 6}
+   "expected spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); numeric arguments must be single decimal uint64 literals", 2, 2, 6},
+  {uint32_t(spr_min_feedback_kind), {spr_min_feedback_alternatives, 1, true},
+   "expected spr_min_feedback(DEST, BASE, SAMPLE_SEED, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS, ROUNDS); numeric arguments must be single decimal uint64 literals", 2, 2, 6}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -236,9 +250,14 @@ constexpr production fragment_prefix[]{
   {uint32_t(sample_min_many_kind), 0, sample_min_many_production, 1},
   {uint32_t(spr_min_many_kind), 0, spr_min_many_production, 1},
   {uint32_t(spr_min_best_many_kind), 0, spr_min_best_many_production, 1},
-  {uint32_t(spr_min_descent_many_kind), 0, spr_min_descent_many_production, 1}
+  {uint32_t(spr_min_descent_many_kind), 0, spr_min_descent_many_production, 1},
+  {uint32_t(spr_min_feedback_kind), 0, spr_min_feedback_production, 1}
 };
-constexpr syntax_description resident_prefix{fragment_prefix, 16, false};
+// Consumer composition stays below the shared sixteen-alternative cap: merge
+// families precede minimum/search/feedback families, each independently described.
+constexpr syntax_description resident_prefix_groups[]{
+  {fragment_prefix, 12, false}, {fragment_prefix + 12, 5, false}
+};
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
 // Stable syntax IDs are deliberately independent of native arithmetic IDs.
@@ -310,9 +329,12 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
   const token_stream stream{&input, count, token_at};
   syntax_matches prefix{};
-  const auto targeted = match(resident_prefix, stream, 0, count, prefix);
-  if (targeted == status::invalid || targeted == status::exhausted) return targeted;
-  if (targeted != status::matched) return status::no_match;
+  auto targeted = status::no_match;
+  for (auto const& group : resident_prefix_groups) {
+    targeted = match(group, stream, 0, count, prefix);
+    if (targeted != status::no_match) break;
+  }
+  if (targeted != status::matched) return targeted;
   if (prefix.count != 1) return status::invalid;
   resident_operation const* operation{};
   for (auto const& candidate : resident_operations)

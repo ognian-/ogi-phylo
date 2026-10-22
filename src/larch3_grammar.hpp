@@ -23,6 +23,7 @@ inline constexpr uint64_t sample_min_many_kind = 38;
 inline constexpr uint64_t spr_min_many_kind = 39;
 inline constexpr uint64_t spr_min_best_many_kind = 40;
 inline constexpr uint64_t spr_min_descent_many_kind = 41;
+inline constexpr uint64_t spr_min_feedback_kind = 42;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
