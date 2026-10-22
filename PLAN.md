@@ -10,7 +10,8 @@ reviewed clean/drained closure. App84 completed opt-in same-owner native walk
 continuation; ordinal2 also counts ONCE after reviewed clean/drained closure.
 App85 implements every-accepted-checkpoint merge-back on those continued rows;
 final qualification/review/scoped clean closure PASS; ordinal3 counts ONCE at3/10.
-App86 completes scripting exposure of this verified checkpoint API. Record the
+App86 completes scripting exposure of this verified checkpoint API. App87 selects
+typed strict fanout directly from the same walked endpoints. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
@@ -198,6 +199,55 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign87 — same walked-endpoint strict fanout: planned
+
+Selected from verified App86 after actual paired clean/drained closure at4/10.
+Reference larch2 collects profitable alternatives from its actual drifted tree;
+our separate retained collect call snapshots/minimum-samples CURRENT again, so
+walk→collect does not preserve a worsening endpoint. Add typed
+`walk_merger_fanout(M,SAMPLE_SEED,START,COUNT,WALK_OPTIONS,COLLECT_OPTIONS,REPORT)`
+on the existing retained factory. Copy BOTH options before report reset (including
+aliases into that report); COUNT/STEPS/MAX_MOVES1..4, positive radii/caps, strict-
+profitable collector only. Reject non-strict/invalid/scalar/overflow/quota/stop
+guards before source/native work. Old APIs/defaults/scripts stay unchanged.
+
+Prepare/freeze CURRENT once, minimum-sample/init each row ONCE, verify/import
+baselines ONCE. Require all joined walk rows successful before any endpoint
+imports; freshly assign/verify total AND UA for all eligible endpoints, then
+ordered public adds. Keep THOSE working owners/source and actual endpoint IDs /
+RNG/spending. Even normal no-move stop rows participate in the strict collector;
+do not reseed/reinitialize/resample a growing merger. Require ALL complete
+strict scans before any rank import. Reuse existing (score,src,dst) ranking,
+without topology dedup; each rank begins all eligible trials, fresh-assigns and
+total+UA verifies ALL, drains queries/projections, rolls ALL trials back, THEN
+serial public import. Preserve earlier public baseline/endpoint/rank prefixes
+and honest late poison; no rollback promise for already accepted public adds.
+
+Plan TOTAL history S*(walk_cap+1)+fanout_cap+K and4xedge history, candidate
+journal COUNT*max(caps), steps COUNT*S plus ranks COUNT*K, checked combined
+arithmetic BEFORE snapshot. Same held owners+one SOURCE+CTRL+COUNT*(WORK+ONE
+reused ASSIGNED), no K outputs/extra public slots. Frozen source outlives all
+joins; output/query/working borrows retire before reuse/cleanup. Report has ONE
+existing walk common lifecycle/whole-operation status/budgets/CUMULATIVE MERGE
+plus compact fanout options/search jobs/rank observations. Common phase reports
+actual walk work/endpoint assignment only; fanout gets its own real metrics, not
+fabricated resampling or overwritten endpoint observations. Postcleanup CURRENT
+zero is not held quota/peak/RSS. Scope three production files: larch3.hpp,
+larch3_merger.cpp,larch3_workspace.cpp. Factor/reuse the concrete rank replay
+loop rather than clone whole pipelines; no kernel/executor/callback framework.
+
+Disjoint independent science and guard test authors. Decisive oracle: existing
+six-taxon seed2718/id12 one paid move5→7 yields3/UA1; its SAME endpoint has a
+strict profitable alternative2/UA1, while original minimum-resampling gives2 /
+UA1 and NO strict profitable record. Establish exact witnesses with the pure
+model, not guessed native-output calibration. Check noimprove/K>available,
+duplicate records, noaccepted-endpoint duplication, heterogeneous P1/P4, genuine
+joined/scan/rank/assignment/add failure barriers, caps/overflow/quotas/options
+aliasing, cancellation, full slots/source-free explicit publication and unchanged
+old paths. Affected Release/focused D/A/U/T, no automatic large dataset/timing
+gate. Originals `campaign55-larch87.KEaIVA`; ordinal5 uncounted until actual
+reviewed/committed clean-drained closure. Later scopes remain UNSELECTED.
 
 ## Campaign86 — checkpoint retained-walk scripting: complete,4/10
 
