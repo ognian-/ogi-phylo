@@ -31,6 +31,7 @@ void usage(FILE* out) {
     "  --working-bytes N    per-anchor/SPR working limit, including compact projection\n"
     "  --score-bytes N      per-anchor score/assignment or EACH validation scratch limit\n"
     "  --merge-bytes N      retained search or explicit merge scratch/state limit\n"
+    "  --prepare-bytes N    EACH unique merge_prepared input's private limit (default 128 MiB)\n"
     "  --output-bytes N     each private result/batch/fragment limit (with scratch)\n"
     "  --max-search-nodes N anchor/SPR-input/extracted-fragment node bound (default 4096)\n"
     "  --max-search-leaves N anchor/SPR-input/extraction leaf bound (default 2048)\n"
@@ -55,6 +56,7 @@ void usage(FILE* out) {
     "  spr(PREFIX,SEED,START,TRIALS,TREE0[,TREE1[,TREE2[,TREE3]]]);\n"
     "  fitch(PREFIX,TREE0[,TREE1[,TREE2[,TREE3]]]);\n"
     "  merge(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]]);\n"
+    "  merge_prepared(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]]);\n"
     "  merge_fragment(DEST,BASE,FRAGMENT);\n"
     "  merge_fragments(DEST,BASE,FRAGMENT0[,FRAGMENT1[,FRAGMENT2]]);\n"
     "  merge_fragments_final(DEST,BASE,FRAGMENT0[,FRAGMENT1[,FRAGMENT2]]);\n"
@@ -132,6 +134,10 @@ void usage(FILE* out) {
     "Merge: 1..4 ordered compatible reference-UA graphs -> one owned merged_result.\n"
     "  Adds/snapshot/validation are serial even with --workers 4; repeats add multiplicity.\n"
     "  Uses --merge-bytes transiently and retains --output-bytes; no input changes or archive promise.\n"
+    "Merge_prepared is OPT-IN: prepare each unique input handle once, then import EVERY argument in order.\n"
+    "  Adds one controller and EACH unique input's --prepare-bytes LIMIT to held merge/output limits.\n"
+    "  Projection can run in parallel; canonical import/snapshot stay serial. No speedup is promised.\n"
+    "  Ordinary merge stays serial and does not consume preparation/controller limits.\n"
     "Merge_fragment seeds one complete BASE, then ingests one anchored_fragment proper-subset tree.\n"
     "  Attaches to ALL call-entry matching child-clade contexts, regardless of parent genome.\n"
     "  Exact native identities/genomes/reference/branching required; no match is an error, never a UA fallback.\n"
@@ -332,6 +338,7 @@ int main(int argc, char** argv) {
       else if (!strcmp(key, "--working-bytes")) options.working_bytes = numeric;
       else if (!strcmp(key, "--score-bytes")) options.score_bytes = numeric;
       else if (!strcmp(key, "--merge-bytes")) options.merge_bytes = numeric;
+      else if (!strcmp(key, "--prepare-bytes")) options.merge_preparation_bytes = numeric;
       else if (!strcmp(key, "--output-bytes")) options.output_bytes = numeric;
       else if (!strcmp(key, "--max-search-nodes")) options.max_search_nodes = numeric;
       else if (!strcmp(key, "--max-search-leaves")) options.max_search_leaves = numeric;
