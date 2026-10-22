@@ -6,6 +6,9 @@ namespace ogi_phylo {
 
 struct radius_spr_walk_options {
   uint64_t radius{2}, pair_cap{20}, max_steps{3}, move_seed{2718};
+  // Admit positive per-step deltas up to the threshold. Budget is finite,
+  // including UINT64_MAX, and charges only COMMITTED positive deltas.
+  uint64_t accept_threshold{}, worsening_budget{};
 };
 struct radius_spr_walk_step {
   // This is the unchanged STRICT scan observation, not the random selection.
@@ -17,6 +20,8 @@ struct radius_spr_walk_step {
   uint64_t selection_ns{}, replay_ns{}, validation_ns{}, total_ns{};
   errc problem{errc::none}; uint64_t problem_offset{};
   spr_result move{};
+  bool budget_blocked{};
+  uint64_t worsening_delta{}, worsening_spent_before{}, worsening_spent_after{};
 };
 struct radius_spr_walk_report {
   bool attempted{}, no_eligible{}, step_limit_reached{}, cancelled{}, score_known{};
@@ -29,6 +34,8 @@ struct radius_spr_walk_report {
   uint64_t baseline_ns{}, scan_ns{}, selection_ns{}, replay_ns{}, validation_ns{}, query_ns{}, total_ns{};
   uint64_t allocation_delta{}, copy_delta{};
   radius_spr_walk_step last{};
+  bool worsening_budget_exhausted{};
+  uint64_t worsening_commits{}, worsening_spent{}, blocked_worsening{};
 };
 // Exclusive/nonpending working and its frozen source survive the call/join.
 // Score memory differs from working/source. Caller owns the COMPLETE declared
@@ -53,7 +60,8 @@ struct radius_spr_walk_job {
 };
 
 // Each COMPLETE CURRENT-baseline scan chooses uniformly among ALL scored
-// directed records with score<=baseline. Key with scored_spr_seed(move_seed,id),
+// directed records with score<=baseline or positive delta<=accept_threshold.
+// Key with scored_spr_seed(move_seed,id),
 // then SplitMix64 (+0x9e3779b97f4a7c15 before mix); rejection below (-bound)%bound
 // removes modulo bias. Singleton consumes no draw. Incomplete scans consume no
 // selection draw; later replay failure keeps actual RNG advance, not rollback.
@@ -62,6 +70,12 @@ struct radius_spr_walk_job {
 // failure, but every current pending trial resolves. No fallible/stop boundary
 // follows a successful terminal commit. Fresh final Fitch output is REQUIRED.
 // Native max_steps is any positive value fitting explicit spans/history/budgets.
+// Draw BEFORE checking remaining worsening_budget, never prefilter by budget.
+// A selected positive delta exceeding that budget completes the step normally
+// without replay/commit: budget_blocked and worsening_budget_exhausted are true,
+// no_eligible/step_limit_reached remain false, and actual RNG advance is retained.
+// blocked_worsening is that chosen cost, not spending or global impossibility.
+// Improvements/neutral moves do not refund accumulated committed spending.
 bool run_radius_spr_walk(radius_spr_walk_job&, ogi::stop_token = {}) noexcept;
 
 namespace radius_spr_walk_detail {

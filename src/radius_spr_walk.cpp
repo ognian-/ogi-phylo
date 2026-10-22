@@ -202,6 +202,11 @@ uint64_t mix(uint64_t value) noexcept {
   value = (value ^ (value >> 27)) * 0x94d049bb133111ebULL;
   return value ^ (value >> 31);
 }
+bool eligible(const radius_spr_candidate& candidate, uint64_t baseline,
+              uint64_t threshold) noexcept {
+  return candidate.valid && candidate.scored &&
+    (candidate.score <= baseline || candidate.score - baseline <= threshold);
+}
 bool choose(radius_spr_walk_job& job, radius_spr_walk_step& step,
             ogi::stop_token stop) noexcept {
   if (step.eligible == 1) { step.chosen_ordinal = 0; return true; }
@@ -235,6 +240,7 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
     auto& step = job.steps[i];
     step.attempted = true;
     step.initial_rng_state = step.final_rng_state = report.final_rng_state;
+    step.worsening_spent_before = step.worsening_spent_after = report.worsening_spent;
     const auto step_started = clock_ns();
     ++report.attempted_steps;
     const bool okay = [&]() noexcept {
@@ -264,7 +270,7 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
           for (uint64_t c = 0; c < scan.report.pairs; ++c) {
             if (stopped(job, step, stop)) return false;
             const auto& candidate = job.candidates[c];
-            if (candidate.valid && candidate.scored && candidate.score <= scan.report.baseline_score)
+            if (eligible(candidate, scan.report.baseline_score, job.operation.accept_threshold))
               ++step.eligible;
           }
           if (!step.eligible) return true;
@@ -273,11 +279,13 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
           for (uint64_t c = 0; c < scan.report.pairs; ++c) {
             if (stopped(job, step, stop)) return false;
             const auto& candidate = job.candidates[c];
-            if (!candidate.valid || !candidate.scored || candidate.score > scan.report.baseline_score) continue;
+            if (!eligible(candidate, scan.report.baseline_score, job.operation.accept_threshold)) continue;
             if (ordinal++ != step.chosen_ordinal) continue;
             step.chosen_index = c; step.src = candidate.src; step.dst = candidate.dst;
             step.lca = candidate.lca; step.chosen_score = candidate.score;
             step.chosen_ua_score = candidate.ua_score; step.selected = true;
+            if (candidate.score > scan.report.baseline_score)
+              step.worsening_delta = candidate.score - scan.report.baseline_score;
             return true;
           }
           return fail(job.problem, errc::invalid_graph, job.id, "radius walk eligible choice disappeared");
@@ -287,6 +295,14 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       }
       if (!step.eligible) {
         step.completed = true; report.no_eligible = true;
+        return true;
+      }
+      // Spending starts at zero and only advances after this checked bound,
+      // so subtraction and the later committed sum cannot overflow.
+      if (step.worsening_delta > job.operation.worsening_budget - report.worsening_spent) {
+        step.budget_blocked = step.completed = true;
+        report.worsening_budget_exhausted = true;
+        report.blocked_worsening = step.worsening_delta;
         return true;
       }
       // The scan baseline is restored exactly. Replay the chosen witness, not
@@ -303,7 +319,11 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       step.completed = true; report.score = step.chosen_score; report.ua_score = step.chosen_ua_score;
       ++report.accepted_steps;
       if (step.chosen_score < scan.report.baseline_score) ++report.profitable_commits;
-      else ++report.neutral_commits;
+      else if (step.worsening_delta) {
+        ++report.worsening_commits;
+        report.worsening_spent += step.worsening_delta;
+        step.worsening_spent_after = report.worsening_spent;
+      } else ++report.neutral_commits;
       return true;
     }();
     step.final_rng_state = report.final_rng_state;
@@ -315,7 +335,9 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       return false;
     }
     ++report.completed_steps; accumulate(report, step);
-    if (report.no_eligible) { job.status = sampling_job_status::succeeded; return true; }
+    if (report.no_eligible || report.worsening_budget_exhausted) {
+      job.status = sampling_job_status::succeeded; return true;
+    }
     if (i + 1 == job.operation.max_steps) {
       report.step_limit_reached = true; job.status = sampling_job_status::succeeded; return true;
     }
