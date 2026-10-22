@@ -47,7 +47,7 @@ def packet(config=None):
     summary={k:0 for k in campaign.SUMMARY_FIELDS}
     summary.update(source_slot=0,source_generation=1,result_slot=1,result_generation=1,sample_seed=1979,count=3,radius=2,pair_cap=20,max_epochs=3,rounds=2,attempted_rounds=2,completed_rounds=2,
         reserved_bytes=1696*M,initialized=1,base_attempted=1,base_added=1,published=1,initialize_ns=100,base_add_ns=100,total_ns=100000,graphs_added=10,source_nodes=101,source_edges=93,
-        duplicate_nodes=75,duplicate_edges=67,add_calls=10,add_successes=10,snapshot_calls=3,snapshot_clade_assignments=38,snapshot_ns=1500,snapshot_transfer_calls=3,snapshot_transfer_roots=45,
+        duplicate_nodes=75,duplicate_edges=67,add_calls=10,add_successes=10,snapshot_calls=3,snapshot_clade_assignments=38,snapshot_ns=1200,snapshot_transfer_calls=3,snapshot_transfer_roots=45,
         # Only first-incoming work is rendered; BASE's separate2/4 alternative
         # bucket is NOT added to the91/31 primary observations.
         projection_edges=91,projection_mutations=31,projection_alleles=31,projection_shared_updates=31)
@@ -152,6 +152,14 @@ class FeedbackCampaign(unittest.TestCase):
         self.assertEqual((row["allocations"],row["tracked_copy_bytes"],row["runtime_prepare_once_ns"]),(915,9000,"10000"))
         self.assertEqual((row["baseline_ingestions"],row["endpoint_ingestions"],row["graphs_added"]),(6,3,"10"));self.assertEqual((row["pairs"],row["query_count"],row["committed_epochs"]),(240,156,6))
         self.assertGreater(int(a["feedback"]["rounds"][0]["runtime_prepare_ns"]),int(a["feedback"]["rounds"][0]["phase_prepare_ns"]))
+        # Three STRICT nested timing scopes, not equal synthetic observations.
+        s=a["feedback"]["summary"];rs=a["feedback"]["rounds"]
+        plan=int(s["initial_plan_total_ns"])+sum(int(r["snapshot_plan_total_ns"]) for r in rs)
+        wrapper=int(s["initial_snapshot_ns"])+sum(int(r["snapshot_snapshot_ns"]) for r in rs)
+        self.assertEqual((int(s["snapshot_ns"]),plan,wrapper),(1200,1500,1800))
+        for tag,index,key,value in (("spr_min_feedback",0,"snapshot_ns",1501),("spr_min_feedback",0,"initial_plan_total_ns",601),
+            ("spr_feedback_round",0,"snapshot_plan_total_ns",601),("spr_min_feedback",0,"initial_snapshot_ns",499)):
+            with self.subTest(tag=tag,key=key),self.assertRaises(ValueError):self.proof(mutate(p1,tag,index,key,value))
 
     def test_every_new_schema_field_required_and_no_fake_private_handles(self):
         p=packet()

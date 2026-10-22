@@ -156,7 +156,12 @@ def audit_feedback(take,config):
             if required(allviews[r][i],"retained_bytes")>required(owner,"working_peak_bytes") or required(alljobs[r][i],"descent_allocations")>required(owner,"working_allocations")+required(owner,"assigned_allocations") or required(alljobs[r][i],"descent_tracked_copy_bytes")>required(owner,"working_tracked_copy_bytes")+required(owner,"assigned_tracked_copy_bytes"):raise ValueError("nested observations exceed lifetime owner")
         ownerrows.append(owner)
     snapshot_rows=[(summary,"initial_")]+[(r,"snapshot_") for r in rounds]
-    if required(summary,"snapshot_ns")>sum(required(row,prefix+"snapshot_ns") for row,prefix in snapshot_rows) or sum(required(row,prefix+"plan_total_ns") for row,prefix in snapshot_rows)>required(summary,"snapshot_ns"):raise ValueError("native snapshot scopes differ")
+    # snapshot_plan_account starts BEFORE preflight and is destroyed AFTER
+    # snapshot_account. Its copied total encloses the legacy successful native
+    # aggregate; BOTH nest in the outer resident snapshot call (not vice versa).
+    plan_total=sum(required(row,prefix+"plan_total_ns") for row,prefix in snapshot_rows)
+    wrapper_total=sum(required(row,prefix+"snapshot_ns") for row,prefix in snapshot_rows)
+    if not required(summary,"snapshot_ns")<=plan_total<=wrapper_total:raise ValueError("native snapshot scopes differ")
     disjoint=required(summary,"initialize_ns")+required(summary,"base_add_ns")+required(summary,"initial_snapshot_ns")+required(summary,"initial_validation_ns")+required(rounds[0],"runtime_prepare_ns")+sum(required(r,"round_total_ns") for r in rounds)
     if disjoint>required(summary,"total_ns"):raise ValueError("whole feedback interval excludes real disjoint work")
     return dict(summary=summary,rounds=rounds,views=allviews,jobs=alljobs,owners=ownerrows)
