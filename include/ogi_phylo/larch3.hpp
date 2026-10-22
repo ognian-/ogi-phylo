@@ -709,6 +709,7 @@ struct resident_walk_phase_report {
   uint64_t publication_source_current_bytes{}, publication_controller_current_bytes{};
   resident_minimum_spr_view_report views[4]{};
   resident_walk_job_report jobs[4]{};
+  radius_spr_walk_options operation{}; // Copied configuration, never a caller borrow.
 };
 // One evolving producer on the retained CURRENT generation. Native trajectories
 // retain private step prefixes; ONLY all-successful joined endpoints can enter
@@ -727,6 +728,7 @@ struct resident_merger_walk_report {
   resident_feedback_assignment baseline[4]{}, endpoint[4]{};
   merge_metrics merge{}; // CUMULATIVE retained owner, not per-call work.
   resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
+  radius_spr_walk_options operation{}; // Includes each trajectory's threshold/budget.
 };
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
@@ -1195,6 +1197,13 @@ class workspace {
   bool walk_merger(merger_handle, uint64_t sample_seed, uint64_t move_seed,
                     uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                     uint64_t max_steps, resident_merger_walk_report&, error&) noexcept;
+  // Explicit threshold/budget apply independently to each trajectory. Options
+  // are copied before report reset, so report.operation may be the input value.
+  // A normal budget stop can ingest a known endpoint after prior commits;
+  // a failed joined batch ingests no endpoints, but PUBLIC baselines remain.
+  bool walk_merger(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
+                    const radius_spr_walk_options&, resident_merger_walk_report&,
+                    error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
   // publication owns an independent graph; the private merger remains alive.

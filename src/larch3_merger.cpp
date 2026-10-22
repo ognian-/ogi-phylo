@@ -422,11 +422,19 @@ bool workspace::walk_merger(merger_handle handle, uint64_t sample_seed, uint64_t
                             uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                             uint64_t max_steps, resident_merger_walk_report& report,
                             error& err) noexcept {
+  return walk_merger(handle, sample_seed, start, count,
+    {radius, pair_cap, max_steps, move_seed}, report, err);
+}
+bool workspace::walk_merger(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            resident_merger_walk_report& report, error& err) noexcept {
+  const auto copied = operation; // Input may be report.operation from a prior call.
   report = {};
-  report.sample_seed = sample_seed; report.move_seed = move_seed; report.start = start; report.count = count;
-  report.radius = radius; report.pair_cap = pair_cap; report.max_steps = max_steps;
-  return produce_merger_impl(handle, sample_seed, move_seed, start, count, radius, pair_cap,
-    max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &report, err);
+  report.operation = copied;
+  report.sample_seed = sample_seed; report.move_seed = copied.move_seed; report.start = start; report.count = count;
+  report.radius = copied.radius; report.pair_cap = copied.pair_cap; report.max_steps = copied.max_steps;
+  return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
+    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &report, err);
 }
 bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                                      uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,

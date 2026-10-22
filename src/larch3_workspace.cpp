@@ -1020,6 +1020,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
         auto& phase = walk->phase;
         phase.sample_seed = sample_seed; phase.move_seed = move_seed; phase.start = start; phase.count = count;
         phase.radius = radius; phase.pair_cap = pair_cap; phase.max_steps = bound;
+        phase.operation = walk->operation;
         endpoint_step_observation endpoint{*walk};
         feedback_step step{source, merger, controller, working_memory, assigned_memory,
                            executor, candidates, unused_epochs, ranks, &endpoint, nullptr, reservation};
@@ -1257,7 +1258,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               auto& job = walk_jobs[i];
               job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
               job.options = options; job.algorithm = algorithm;
-              job.operation = {radius, pair_cap, max_steps, walk->move_seed};
+              job.operation = walk->operation;
               job.leaf_access = working_fitch_leaf_access::stream;
               job.candidates = candidates.data() + i * size_t(pair_cap);
               job.candidate_capacity = size_t(pair_cap);
