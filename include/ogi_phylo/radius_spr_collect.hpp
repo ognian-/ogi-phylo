@@ -1,0 +1,57 @@
+#pragma once
+
+#include <ogi_phylo/radius_spr.hpp>
+
+namespace ogi_phylo {
+
+struct radius_spr_collect_options {
+  uint64_t radius{2}, pair_cap{8}, max_moves{1};
+};
+struct radius_spr_rank {
+  uint64_t candidate_index{spr_no_id}, src{spr_no_id}, dst{spr_no_id}, lca{spr_no_id};
+  uint64_t score{}, ua_score{};
+};
+struct radius_spr_collect_report {
+  bool attempted{}, baseline_scored{}, complete{}, incomplete{}, cancelled{};
+  uint64_t baseline_score{}, baseline_ua_score{};
+  uint64_t pairs{}, invalid_pairs{}, scored_pairs{}, profitable_pairs{}, ties{}, worse{}, query_count{};
+  uint64_t ranked_moves{};
+  uint64_t initial_nodes{}, initial_edges{}, initial_node_slots{}, initial_edge_slots{};
+  uint64_t live_nodes{}, live_edges{}, node_slots{}, edge_slots{};
+  uint64_t baseline_ns{}, scan_ns{}, rank_ns{}, query_ns{}, total_ns{};
+  uint64_t allocation_delta{}, copy_delta{};
+};
+// Exclusive working topology and its frozen source survive this call/join.
+// Score memory differs from both owners. Caller owns ALL pair_cap candidate
+// records and max_moves rank records; their complete declared spans are checked.
+// Plan pair_cap+max_moves stable graft slots and four times that edge history:
+// collection itself never commits; the extra slots permit caller rank replay.
+struct radius_spr_collect_job {
+  uint64_t id{};
+  working_tree* working{};
+  memory_budget* memory{};
+  load_options options{};
+  fitch_options algorithm{};
+  radius_spr_collect_options operation{};
+  working_fitch_leaf_access leaf_access{working_fitch_leaf_access::stream};
+  radius_spr_candidate* candidates{};
+  size_t candidate_capacity{};
+  radius_spr_rank* ranks{};
+  size_t rank_capacity{};
+  sampling_job_status status{sampling_job_status::pending};
+  error problem{};
+  radius_spr_collect_report report{};
+};
+
+// Scan ONE frozen active baseline with the same lateral cursor/query/rollback
+// kernel as radius-best. Only a complete successful scan publishes ranks, in
+// (score,src,dst) order, strictly below baseline_score. Equal output topologies
+// are NOT deduplicated. Failure/stop leaves no consumable rank prefix and never
+// commits a working trial; charged inactive slot history remains observable.
+bool run_radius_spr_collect(radius_spr_collect_job&, ogi::stop_token = {}) noexcept;
+
+namespace radius_spr_collect_detail {
+bool check_jobs(radius_spr_collect_job*, size_t count, memory_budget* controller,
+                uint64_t aggregate, uint64_t& admission, error&) noexcept;
+}
+} // namespace ogi_phylo

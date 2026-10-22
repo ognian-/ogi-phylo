@@ -182,6 +182,7 @@ struct working_fitch_job;
 struct retained_spr_job;
 struct radius_spr_job;
 struct radius_spr_descent_job;
+struct radius_spr_collect_job;
 struct anchored_retained_job;
 // Serial synchronous controller for repeated, bounded batches. One worker pool
 // and frame domain survive all calls. Each call reconstructs a one-shot scope
@@ -240,6 +241,8 @@ class sampling_executor {
   // trajectories run on the same pool and all accepted work joins/drains.
   bool run_radius_spr_descent(radius_spr_descent_job*, size_t count,
                                sampling_spr_batch_metrics&, error&) noexcept;
+  bool run_radius_spr_collect(radius_spr_collect_job*, size_t count,
+                             sampling_spr_batch_metrics&, error&) noexcept;
   // Complete private anchored pipelines, including compact chosen assignment.
   // Source/atlas/anchors and distinct private owners survive join; workers do
   // not mutate a merger. Invalid preflight preserves every caller record.

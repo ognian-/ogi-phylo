@@ -1,4 +1,4 @@
-#include <ogi_phylo/radius_spr.hpp>
+#include "radius_spr_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -146,7 +146,8 @@ bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua) noexcept {
 }
 } // namespace
 
-bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
+static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
+                               bool commit_best) noexcept {
   const auto started = clock_ns();
   error problem{};
   if (!preflight(job, problem)) {
@@ -241,6 +242,7 @@ bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
     }
     report.complete = true;
     if (stopped()) return false;
+    if (!commit_best) return true;
     if (report.best_index == spr_no_id) return true;
     report.selected = true;
     phase_timer replay{report.replay_ns};
@@ -262,6 +264,13 @@ bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
   if (okay) job.status = sampling_job_status::succeeded;
   else if (job.status != sampling_job_status::cancelled) job.status = sampling_job_status::failed;
   return okay;
+}
+
+bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
+  return run_radius_spr_impl(job, stop, true);
+}
+bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop) noexcept {
+  return run_radius_spr_impl(job, stop, false);
 }
 
 bool radius_spr_detail::check_jobs(radius_spr_job* jobs, size_t count,

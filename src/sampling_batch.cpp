@@ -7,6 +7,7 @@
 #include <ogi_phylo/retained_spr.hpp>
 #include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/radius_spr_descent.hpp>
+#include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/anchored_retained.hpp>
 
 #include <ogi/coro/task_scope.hpp>
@@ -212,6 +213,12 @@ ogi::task<void, job_traits> run_radius_spr_descent_job(radius_spr_descent_job* j
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
   (void)ogi_phylo::run_radius_spr_descent(*job, token);
+}
+ogi::task<void, job_traits> run_radius_spr_collect_job(radius_spr_collect_job* job, ogi::stop_token token) {
+  if (co_await ogi::cancel_point{}) {
+    job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
+  }
+  (void)ogi_phylo::run_radius_spr_collect(*job, token);
 }
 ogi::task<void, job_traits> run_anchored_retained_job(anchored_retained_job* job,ogi::stop_token token) {
   if(co_await ogi::cancel_point{}){job->status=sampling_job_status::cancelled;co_return;}
@@ -1189,6 +1196,55 @@ bool sampling_executor::run_radius_spr_descent(radius_spr_descent_job* jobs, siz
   if (earliest != count) { err = jobs[earliest].problem; return false; }
   if (admission_problem.code != errc::none) { err = admission_problem; return false; }
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "radius descent batch cancelled");
+  return true;
+}
+
+bool sampling_executor::run_radius_spr_collect(radius_spr_collect_job* jobs, size_t count,
+                                              sampling_spr_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || !count || count > impl_->capacity)
+    return fail(err, errc::invalid_graph, 0, "radius collect executor unprepared or capacity exceeded");
+  auto& state = *impl_; metrics.workers_requested = state.options.workers;
+  metrics.workers_used = count < state.options.workers ? uint32_t(count) : state.options.workers;
+  if (!radius_spr_collect_detail::check_jobs(jobs, count, state.options.memory, state.options.aggregate_owned_bytes,
+                                             metrics.aggregate_reserved_bytes, err)) return false;
+  auto reservation = state.domain.try_reserve(count, size_t(state.options.maximum_frame_bytes));
+  const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
+      state.scope_root.data, state.plan.scope.backing_bytes, state.plan.scope.alignment);
+  if (!reservation || !region) return fail(err, errc::resource_limit, 0, "radius collect scope reservation failed");
+  auto scope = scope_type::try_prepare(*region, ogi::executor_ref{*state.pool}, ogi::move(*reservation), count);
+  if (!scope) return fail(err, errc::resource_limit, 0, "radius collect scope preparation failed");
+  metrics.started = true; const auto started = clock_ns(); error admission_problem{};
+  for (size_t i = 0; i < count; ++i) { jobs[i].report = {}; jobs[i].problem = {}; }
+  {
+    ogi::stop_callback cancel{state.options.cancellation, [owner = &*scope]() noexcept { (void)owner->request_cancel(); }};
+    for (size_t i = 0; i < count; ++i) {
+      const auto submitted = scope->try_spawn([job = jobs + i, token = state.options.cancellation]() {
+        return run_radius_spr_collect_job(job, token);
+      });
+      if (!submitted) {
+        admission_problem = {errc::resource_limit, i, "radius collect admission failed or cancelled"};
+        (void)scope->request_cancel(); break;
+      }
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  while (state.pool->drain_destroy(state.capacity)) {}
+  metrics.total_ns = clock_ns() - started; size_t earliest = count;
+  for (size_t i = 0; i < count; ++i) {
+    auto& job = jobs[i];
+    if (job.status == sampling_job_status::pending) {
+      job.status = sampling_job_status::cancelled; job.report.cancelled = true;
+    }
+    if (job.status == sampling_job_status::succeeded) ++metrics.succeeded;
+    else if (job.status == sampling_job_status::failed) {
+      ++metrics.failed; if (earliest == count || job.id < jobs[earliest].id) earliest = i;
+    } else ++metrics.cancelled;
+  }
+  if (earliest != count) { err = jobs[earliest].problem; return false; }
+  if (admission_problem.code != errc::none) { err = admission_problem; return false; }
+  if (metrics.cancelled) return fail(err, errc::unsupported, 0, "radius collect batch cancelled");
   return true;
 }
 
