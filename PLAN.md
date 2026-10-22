@@ -13,8 +13,9 @@ Campaign73 below implements bounded private minimum-descent feedback with verifi
 baseline-first merge-back. It is COMPLETE and counted ONCE:1/5.
 Reviewed concrete plan `7ebd270` preceded source/tests. Runtime, technical, host
 and the FIRST COMPLETE finite pair, author/nonauthor packet audits, final-document
-review and scoped clean/drained closure PASS. The next
-four scopes follow actual findings, not a preselected feature list.
+review and scoped clean/drained closure PASS. Campaign74 below SELECTS bounded
+complete profitable-move collection/private merge-back; it is PLANNED and not
+counted. The remaining scopes follow actual findings, not a preselected list.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
 admits native builds/tests and frozen acquisition, max4 GLOBAL compiler jobs,
@@ -150,6 +151,129 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign74 — complete ranked profitable-move merge-back
+
+PLANNED; ordinal2 UNCOUNTED, progress remains1/5 under the SAME ACTIVE goal.
+Campaign73 supplies private canonical generations/baseline-first ingestion and
+final-only publication, but its descent feeds back only ONE endpoint per row.
+Reference larch2 `native_optimize.hpp:1904–1968` enumerates strict-profitable
+moves on ONE baseline, orders by score change and bounds returned alternatives;
+`spr_pipeline.hpp:108–114` merges alternatives plus the sampled baseline.
+Add this genuine multi-alternative producer, not a renamed descent wrapper.
+Keep our explicit baseline-FIRST chronology, deterministic score/src/dst ties
+and uncondensed source identities: not exact reference ordering, novelty,
+neutral drift, source condensation, all-unbounded-moves or full optimizer parity.
+
+- [ ] Add compiled `radius_spr_collect_job`/options/report and
+      `run_radius_spr_collect`, plus ONE typed prepared-executor dispatch.
+      Options radius/pair_cap positive and max_moves1..4. Caller owns candidate
+      span pair_cap and bounded ranked-move span max_moves, with explicit rank
+      record candidate_index/src/dst/lca/score/ua_score. Check all scalar sizes,
+      alignment/address spans, combined bytes and cross-job/owner/candidate/rank
+      aliases BEFORE record resets or interpreting suspect pointers. Private
+      working/frozen source/distinct score budget survive the complete join.
+- [ ] Factor ONE concrete scan body from existing radius-best: same original
+      active-ID cursor, lateral order, exact fixed-UA Fitch query and rollback
+      EVERY valid trial before cursor advance. Preserve old best/descent behavior,
+      reports/RNG and response schemas. Collect never commits a winner. Complete
+      ALL emitted pairs, including invalid/no-op pairs charged to pair_cap; exact
+      final end-probe can succeed at the cap. Incomplete/cancel/error leaves active
+      baseline unchanged with truthful charged tombstones, and no consumable rank
+      prefix even if an improving candidate was already scored or K was filled.
+- [ ] ONLY after completeness rank strictly lower total scores than the ONE
+      baseline by `(score,src,dst)`, choose min(K,profitable_pairs), and report
+      baseline/UA/complete-prefix/scored/profitable/ranked counts and geometry.
+      UA is a separately checked component, not a second ranking objective.
+      K counts move RECORDS, not unique topologies: symmetric/duplicate outputs
+      intentionally contribute separate occurrences. Concrete bounded insertion
+      selection suffices; no generic sort/policy layer, novelty or topology dedup.
+- [ ] Add `workspace::spr_min_collect(DEST,BASE,seed,count,radius,pair_cap,
+      max_moves,rounds,result,report,error)`; count1..4, rounds1..2 and derived
+      checked IDs round*count+i. Reuse ONE App73 private outer transaction and
+      minimum-view/working/baseline-assignment resource seam, not a second
+      400-line pipeline, public-command calls or dummy descent epochs/commits.
+      BASE seeded ONCE; mandatory canonical initial snapshot/full validation,
+      fresh plan/views per frozen full generation, ALL baselines verified before
+      logical-order baseline ingestion and retirement. SAME assigned/score
+      budget per row is reused, never K independently held candidate graphs.
+- [ ] After baseline-FIRST ingestion, join COMPLETE collect scans for ALL rows
+      BEFORE consuming ANY rank. For each rank index, pack only eligible rows
+      preserving logical IDs; begin one stored pair trial per row on its SAME
+      restored baseline, then joined compact/Fitch/full verification for ALL
+      eligible rows. Do not rescan or perform an extra score-only replay query:
+      compare actual assigned total AND UA to the stored scan witness. After
+      join/drained query scopes, resolve/rollback EVERY begun token on EVERY
+      success/error/cancel path, preserving the original diagnostic. Check all
+      rank results before any serial ingestion; then add verified assigned
+      graphs in logical-row order and retire projections/outputs before reuse.
+      No rank's active graft becomes the next rank's baseline. A zero-eligible
+      rank is genuinely skipped; no fake dispatch/success/convergence facts.
+- [ ] Check per-round stable hint pair_cap+max_moves nodes and four times that
+      edge history against actual initial slots, not pair_cap+1/accepted count;
+      do NOT multiply by rounds when working owners retire each round. Charge
+      count*pair_cap candidate and count*max_moves rank storage to controller;
+      checked combined bytes must fit SIZE_MAX before private work. No epoch
+      journal is required. Reuse one executor/controller/journals and per-row
+      working/assigned budgets; copied runtime prepare is ONCE, not round work.
+- [ ] Preserve App73 admission: ALL held workspace LIMITs +MERGE +ONE generation
+      OUTPUT +controller +count*(working+assigned OUTPUT). Native phase CURRENT
+      is a separate scope; shared source/controller and lifetime allocation/copy
+      histories count ONCE. Fully retire all source-borrowing jobs/working/views
+      before reusing generation budget. Snapshot/full validate after every round,
+      rounds+1 snapshots total. Only final descriptor transfer uses ONE public
+      destination slot; no intermediate public handles. Later rank/merge/cap/
+      allocation/stop failure destroys all PRIVATE prefixes/poison, preserving
+      public science/result/ABA, not claiming canonical rollback. MAIN historical
+      allocation/peak can rise; actual cleanup current0 is observed after owners.
+- [ ] Freeze concise copied collect/round/rank reports before consumer tests and
+      finite checker: true scan/selection facts, per-rank begin/assignment/rollback/
+      add prefix, stored versus assigned scores/UA, phase CURRENT/times and
+      generation snapshots. Resident/wire bound ranks at4 per row, native full
+      candidate span remains caller-owned. Reuse existing snapshot/assignment/
+      budget structs; no foreign owner pointers, fake RNG/trials/descent records
+      or giant copied driver. shared28 owns native scan factoring/new TU and
+      typed dispatch; native60 resident two files; c28 frontend; independently
+      assigned tests/host; ROOT CMake/builds, disjoint files confirmed at source gate.
+- [ ] Actual `spr_min_collect(DEST,BASE,SEED,COUNT,RADIUS,PAIR_CAP,MAX_MOVES,ROUNDS)`
+      is18 atoms/eight captures, kind43/bit42/action17/bindings18 from FIRST patch.
+      Existing six-value fact layout/ranges fit; max_moves replaces epochs, not
+      a hidden mode or default. Immutable prefix groups13+5 retain no_match-only
+      composition; separate kind/count semantics, no shared caps/API growth.
+      Narrowly port REAL helper fixture full bindings17→18/leaf bound18, add
+      43/count2/action17 dependencies/P1P4/blocked/error and short17 negative,
+      preserving old short10..16/read24/region-slot16 controls and old wire bytes.
+- [ ] Independent canonical73 fixture at R3 has28 pairs/20 valid/8 invalid,
+      six profitable move records/five different topologies. Sorted first four
+      `(score,src,dst,index,lca)` are(2,4,9,10,3),(3,4,7,8,3),(3,4,8,9,3),
+      (3,6,2,18,1), all genuinely different; scan has21 queries/6 improving/
+      14 ties/0 worse. Pair index3 has UA1: compare each stored witness, not a
+      blanket UA0. K2 union is19N31E20M/worlds{2,3,4,5,8}; K4 is23N41E25M.
+      Direct-rank BCDE(AA)→BDE(AC) retains weight6, unlike sequential descent's1;
+      author a NEW literal union/weight oracle rather than reuse73's science.
+      K2/count3/rounds1 has10 inputs/source101N93E/duplicate73N62E and primary
+      projection91E34M, not a sum including alternative validation. R2's two symmetric profitable
+      records yield the SAME topology: pin NO dedup and K4>available explicitly.
+      Prove complete ranking/score+UA/rollback/history and independently assigned
+      whole-union science; cap11 after an improving prefix cannot feed a rank.
+      Cover no improvement, K1..4, rounds2, cross-worker/P1P4, one-free-slot,
+      canonical normalization, source-free results/old outputs, real rank/late-add/
+      byte/held/global failures and cancellation boundaries, without injected
+      hooks, overflow fixtures with invalid graph counts or an acceptance hunt.
+- [ ] ROOT freezes proportional affected old/new collect/best/descent/feedback/
+      minimum/working/executor/actual-command checks in Release and focused
+      D/A/U/T configurations; no automatic full unchanged55-scope replay.
+      Track incremental compiler time/max-child RSS/fanout, max4 GLOBAL jobs.
+      After drain, freeze ONE tiny chainP1/P4 functional pair on the SAME73 DAG,
+      seed1979/count3/R3/cap28/K2/rounds1, first TWO genuinely different ranked
+      alternatives. Independent union/phase/ownership/once-history oracle and
+      exact schema/argv/budgets freeze BEFORE acquisition; unit/CLI own K4/round2.
+      Preserve raw/first failures externally and independently audit original
+      packet. No20B, timing/biology/allocator/scaling win or full telemetry gate.
+- [ ] Independently review and ROOT commit THIS plan before source/tests. Close
+      only after actual implementation/checks/evaluation/reviews/living docs and
+      scoped clean/drained commits, count ordinal2 ONCE at2/5. No later scope is
+      selected by this plan; SAME five-campaign goal remains ACTIVE.
 
 ## Campaign73 — private baseline-first minimum-descent feedback
 
