@@ -71,8 +71,8 @@ intermediate prefixes. All five affected24-test profiles, root host8/8,
 corrected actual CLI five methods/30 children and FIRST finite pair PASS;
 earlier test-only duplicate-count/path errors remain retained. The tiny
 functional P1/P4 observation is not a scaling/allocator/timing win or full
-optimizer parity. Ordinal2 remains UNCOUNTED pending final review/closure,
-so current progress stays1/5; no next scope is selected.
+optimizer parity. Technical/original-packet/final-document reviews and scoped
+clean/drained closure PASS; ordinal2 counted ONCE at2/5. No next scope is selected.
 See [Campaign74 evidence](RESULTS.md#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back).
 
 Large measurement artifacts are stored outside Git in the sibling

@@ -5,12 +5,12 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [complete ranked profitable-move merge-back](#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back), implemented/evaluated and UNCOUNTED pending final review/closure; progress remains1/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+Current implementation: [complete ranked profitable-move merge-back](#seventy-fourth-campaign-complete-ranked-profitable-move-merge-back), COMPLETE and counted ONCE at2/5 under the SAME ACTIVE C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
 
 ## Seventy-fourth campaign: complete ranked profitable-move merge-back
 
-IMPLEMENTED and evaluated; ordinal2 remains UNCOUNTED at1/5 pending final
-independent documentation review and scoped clean/drained closure. Reviewed plan
+COMPLETE; technical, original-packet/final-document reviews and scoped
+clean/drained closure PASS. Ordinal2 counted ONCE at2/5. Reviewed plan
 `b43c4f8` preceded native scan `23963a3`, typed frontend `d9fc146`,
 registration `5f86df3`, independent native/resident/helper tests `9a3050f`,
 resident transaction `cf2af3e` and CLI/finite controls `663c096`.
@@ -127,8 +127,11 @@ Original TSV SHA `6f7485e7e510bc12c677356022fef83fc8b1a2e5adfe14656a01d83bf2b653
 raw SHA `a91df68235612fe5af46b6a2bb8b3215d72bf041de19db85b18b4c7c6e2a05d5`.
 Frozen acquisition source epochs remain application`a304e3f`/ckit`7b61c9b`/
 libogi`cd0b04f`; later docs-only commits do not change those bindings.
-Final independent packet/documentation review and coordinated closure remain
-the counting boundary. No next scope is selected by these results.
+Independent nonauthor original-packet audit PASS all50 cells/837 identities,
+`independent-original-packet-audit.json` SHA
+`483961aa947daf9b57247b75ea9d071b16ddb8f046bdfa4fc5516ba399fe54a5`.
+Final-nine-document review and coordinated clean/drained closure PASS; ordinal2
+counted ONCE at2/5. No next scope is selected by these results.
 
 ## Seventy-third campaign: private baseline-first minimum-descent feedback
 

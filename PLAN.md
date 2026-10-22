@@ -3,7 +3,7 @@
 ## Current authorization — five new coordinated campaigns
 
 User authorization2026-10-22 starts exactly FIVE NEW campaigns, larch73–77 /
-shared-C41–45, after completed C40/larch72. Progress is **1/5** under ONE new
+shared-C41–45, after completed C40/larch72. Progress is **2/5** under ONE new
 goal; the [shared five-row ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4145--larch7377)
 owns counting. Clean starting commits: shared `ed4f1e3`, C `5bca6ea`, application
 `12cde75`, libogi `cd0b04f`. Preserve the preceding completed10/10 and all earlier
@@ -14,8 +14,8 @@ baseline-first merge-back. It is COMPLETE and counted ONCE:1/5.
 Reviewed concrete plan `7ebd270` preceded source/tests. Runtime, technical, host
 and the FIRST COMPLETE finite pair, author/nonauthor packet audits, final-document
 review and scoped clean/drained closure PASS. Campaign74 below implements/evaluates
-bounded complete profitable-move collection/private merge-back; final independent
-documentation review and scoped closure are pending, so ordinal2 is not counted.
+bounded complete profitable-move collection/private merge-back; technical/original-
+packet/final-document reviews and scoped clean/drained closure PASS, ordinal2 counted ONCE at2/5.
 The remaining scopes follow actual findings, not a preselected list.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
@@ -155,8 +155,8 @@ replay is implied by the new authorization.
 
 ## Campaign74 — complete ranked profitable-move merge-back
 
-IMPLEMENTED/evaluated; ordinal2 UNCOUNTED pending final independent documentation
-review and scoped clean/drained closure. Progress remains1/5 under the SAME ACTIVE goal.
+COMPLETE; technical, original-packet/final-document reviews and scoped clean/drained
+closure PASS. Ordinal2 counted ONCE at2/5 under the SAME ACTIVE goal.
 Reviewed plan `b43c4f8` preceded all source/tests. FIRST frozen pair PASS32 commands/
 100 responses/eight validators/50 TSV cells; author audit PASS837 source identities.
 All five qualifying24/24 profiles, first host8/8 and corrected actual CLI5methods/
@@ -281,10 +281,10 @@ neutral drift, source condensation, all-unbounded-moves or full optimizer parity
       exact schema/argv/budgets freeze BEFORE acquisition; unit/CLI own K4/round2.
       Preserve raw/first failures externally and independently audit original
       packet. No20B, timing/biology/allocator/scaling win or full telemetry gate.
-- [ ] Independently review and ROOT commit THIS plan before source/tests (PASS).
-      Final documentation review/clean-drained closure is still pending. Close
-      only after actual implementation/checks/evaluation/reviews/living docs and
-      scoped clean/drained commits, count ordinal2 ONCE at2/5. No later scope is
+- [x] Independently reviewed/ROOT-committed plan before source/tests; final
+      documentation review and clean-drained closure PASS after actual
+      implementation/checks/evaluation/reviews/living docs and scoped commits.
+      Ordinal2 counted ONCE at2/5. No later scope is
       selected by this plan; SAME five-campaign goal remains ACTIVE.
 
 ## Campaign73 — private baseline-first minimum-descent feedback
