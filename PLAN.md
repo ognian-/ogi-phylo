@@ -5,10 +5,9 @@
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
 after completed C50/larch82. Progress is **1/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
-App83 implements script access to the existing typed budgeted retained walk through
-a concrete nested budget literal, without new shared capture limits or an options
-owner/framework. Qualification, final review and coordinated scoped clean/drained
-closure PASS; ordinal1 counts ONCE. Record the
+App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
+reviewed clean/drained closure. App84 now selects opt-in same-owner native walk
+continuation to enable later accepted-checkpoint retention. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
@@ -196,6 +195,42 @@ Subsequent scopes follow the preceding campaign's findings automatically;
 completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
+
+## Campaign84 — joined native walk continuation: planned
+
+Selected from verified App83 and its final-only retention gap; ordinal2 remains
+uncounted under the SAME goal. Add a disabled-by-default continuation value
+EMBEDDED in radius_spr_walk_job, with no extra span/heap/callback owner. First
+accepted execution binds the actual working/source/id/seed/fixed finite budget;
+later joined segments resume actual RNG, known endpoint and committed spending.
+Caller keeps the same frozen source and usable/nonpending working owner, changed
+only by these segments, and resets job status to pending between calls/joins.
+Radius/cap/threshold/step limit may change between joins; fixed identity/seed /
+budget mismatches reject before work. Explicit reset starts a NEW trajectory.
+Saved pointers are only compared, never dereferenced. Batch preflight rejection
+must leave every caller record/span/owner unchanged; pre-kernel queued cancel
+must leave progress unchanged. Existing job-span alias checks cover embedded data.
+
+Keep reports' work/counts/draws/committed-spend SEGMENT-local; add explicit
+trajectory spend-before/after. Step spending uses trajectory totals. Preserve
+draws on budget-block or later replay failure, charge only successful commits,
+never refund, and retain known score/UA after later cancellation/incomplete scans.
+No new fallible postcommit fence. Disabled progress preserves old semantics,
+scientific/RNG behavior and wires; record sizes honestly grow. Reuse the current
+executor and journals, planning cumulative history from actual historical slots.
+This is a real native continuation API, NOT checkpoint merge-back yet, a new
+script command or a generic callback/resumption framework.
+
+Production scope is native radius_spr_walk.hpp/.cpp unless a concrete executor
+issue requires an amended plan. Independent focused tests compare one3-step
+with three joined1-step segments on the SAME owner: all-A rooted3-leaf fixed
+idx3/1/5 return trajectory plus positive-UA and six-taxon paid/no-refund/blocked
+controls, final topology/genomes/weights/RNG and sums of segment work. Cover
+prestop/failure/incomplete cap after progress, binding/preflight/alias/quota
+guards, P1/P4 execution and frozen-source lifetimes. Do not equate peaks/timings.
+Run affected Release and focused D/A/U/T; preserve originals externally in
+`campaign52-larch84.nZoWNH`. Non-author review and actual clean/drained committed
+completion precede counting ordinal2; remaining scopes stay open.
 
 ## Campaign83 — script access to typed retained budgeted walks: complete,1/10
 
