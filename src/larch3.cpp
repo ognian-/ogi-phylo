@@ -3,6 +3,7 @@
 #include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/radius_spr_descent.hpp>
 #include <ogi_phylo/radius_spr_collect.hpp>
+#include <ogi_phylo/radius_spr_walk.hpp>
 #include <ckit/core.hpp>
 #include "larch3_grammar.hpp"
 
@@ -21,7 +22,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral };
 static_assert(uint64_t(command_kind::constant) == grammar_detail::constant_kind);
 static_assert(uint64_t(command_kind::merge_fragment) == grammar_detail::merge_fragment_kind);
 static_assert(uint64_t(command_kind::merge_fragments) == grammar_detail::merge_fragments_kind);
@@ -43,6 +44,7 @@ static_assert(uint64_t(command_kind::spr_min_feedback) == grammar_detail::spr_mi
 static_assert(uint64_t(command_kind::spr_min_collect) == grammar_detail::spr_min_collect_kind);
 static_assert(uint64_t(command_kind::merger_collect) == grammar_detail::merger_collect_kind);
 static_assert(uint64_t(command_kind::merger_collect_neutral) == grammar_detail::merger_collect_neutral_kind);
+static_assert(uint64_t(command_kind::merger_walk_neutral) == grammar_detail::merger_walk_neutral_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -66,7 +68,8 @@ constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate; }
 bool merger_command(command_kind kind) noexcept {
   return (kind >= command_kind::merger_begin && kind <= command_kind::merger_stage_fragment) ||
-    kind == command_kind::merger_collect || kind == command_kind::merger_collect_neutral;
+    kind == command_kind::merger_collect || kind == command_kind::merger_collect_neutral ||
+    kind == command_kind::merger_walk_neutral;
 }
 bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
@@ -88,6 +91,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::spr_min_collect: return {"expected spr_min_collect(DEST, BASE, SEED, COUNT, RADIUS, PAIR_CAP, MAX_MOVES, ROUNDS)", 8, 2, 6, false};
     case command_kind::merger_collect: return {"expected merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES)", 7, 1, 6, false};
     case command_kind::merger_collect_neutral: return {"expected merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES)", 7, 1, 6, false};
+    case command_kind::merger_walk_neutral: return {"expected merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS)", 8, 1, 7, false};
     case command_kind::spr: return {"expected spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])", 5, 2, 3, false};
     case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
@@ -475,7 +479,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
         command_kind(described.kind) == command_kind::spr_min_feedback ||
         command_kind(described.kind) == command_kind::spr_min_collect ||
         command_kind(described.kind) == command_kind::merger_collect ||
-        command_kind(described.kind) == command_kind::merger_collect_neutral)
+        command_kind(described.kind) == command_kind::merger_collect_neutral ||
+        command_kind(described.kind) == command_kind::merger_walk_neutral)
       syntax.words[numeric_count_word] = described.edge_count;
     for (size_t i = 0; i < described.edge_count; ++i) {
       const auto edge = described.source_edges[i];
@@ -728,7 +733,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 19 || names < 1 || names > 5)
+  if (!opaque || !inputs || count != 2 || action > 20 || names < 1 || names > 5)
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -953,6 +958,46 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     if (candidates > __SIZE_MAX__ - ranks)
       return fail_names("combined candidate/rank journal span exceeds supported range", anchors[4]);
   }
+  if (action == 20) {
+    if (value.words[numeric_count_word] != 7)
+      return fail_names("invalid retained walk numeric layout", context.subject().source);
+    ckit::span anchors[7]{};
+    const char* messages[]{"SAMPLE_SEED must be one decimal uint64 literal",
+      "MOVE_SEED must be one decimal uint64 literal", "START must be one decimal uint64 literal",
+      "COUNT must be one decimal uint64 literal", "RADIUS must be one decimal uint64 literal",
+      "PAIR_CAP must be one decimal uint64 literal", "MAX_STEPS must be one decimal uint64 literal"};
+    for (size_t i = 0; i < 7; ++i) {
+      const auto packed = value.words[numeric_word + i];
+      const auto begin = size_t(uint32_t(packed)), end = size_t(uint32_t(packed >> 32));
+      if (begin >= context.token_count() || end != begin + 1)
+        return fail_names("invalid retained walk literal token range", context.subject().source);
+      const auto token = context.token_at(begin); uint64_t number{};
+      if (token.kind != ckit::token_kind::integer || !unsigned_decimal(context.text(token), number))
+        return fail_names(messages[i], token.source);
+      value.words[numeric_word + i] = number; anchors[i] = token.source;
+    }
+    const auto start = value.words[numeric_word + 2], count = value.words[numeric_word + 3];
+    const auto radius = value.words[numeric_word + 4], cap = value.words[numeric_word + 5];
+    const auto steps = value.words[numeric_word + 6];
+    if (count < 1 || count > 4) return fail_names("COUNT must be 1..4", anchors[3]);
+    if (start > __UINT64_MAX__ - (count - 1))
+      return fail_names("START + COUNT - 1 exceeds uint64 range", anchors[3]);
+    if (!radius) return fail_names("RADIUS must be positive", anchors[4]);
+    if (!cap) return fail_names("PAIR_CAP must be positive", anchors[5]);
+    if (steps < 1 || steps > 4) return fail_names("MAX_STEPS must be 1..4", anchors[6]);
+    // A reused full candidate journal and copied per-step records have separate
+    // live spans. Stable history grows at every scan, not just committed moves.
+    if (cap == __UINT64_MAX__ || cap > __SIZE_MAX__ / sizeof(radius_spr_candidate) / count)
+      return fail_names("PAIR_CAP + 1 or candidate span exceeds supported range", anchors[5]);
+    if (steps > __SIZE_MAX__ / sizeof(radius_spr_walk_step) / count ||
+        steps > (uint64_t(__INT64_MAX__) / 4) / (cap + 1) ||
+        steps > (__SIZE_MAX__ / (2 * sizeof(uint64_t))) / (cap + 1))
+      return fail_names("MAX_STEPS journal/history span exceeds supported range", anchors[6]);
+    const auto candidates = cap * count * sizeof(radius_spr_candidate);
+    const auto reports = steps * count * sizeof(radius_spr_walk_step);
+    if (candidates > __SIZE_MAX__ - reports)
+      return fail_names("combined candidate/step journal span exceeds supported range", anchors[6]);
+  }
   return native_result::ready;
 }
 void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
@@ -968,7 +1013,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 20
+    inputs, 2, {}, prepare_resident_command, &native, 21
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -1069,8 +1114,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and described scientific commands kinds22..45 use bits21..44.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44);
+  // and described scientific commands kinds22..46 use bits21..45.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -1966,6 +2011,169 @@ bool merger_collect_response(FILE* output, const char* builder,
   return feedback_owners(output,neutral ? "merger_collect_neutral_owner" : "merger_collect_owner",
     builder,report.count,report.working,report.assigned);
 }
+bool walk_phase_fields(FILE* output, resident_walk_phase_report const& phase,
+    uint64_t baseline_source_current_bytes, uint64_t baseline_controller_current_bytes) noexcept {
+  const auto& preparation = phase.preparation; const auto& runtime = phase.runtime; const auto& sampling = phase.sampling;
+  const response_number fields[]{
+    {"start",phase.start},{"count",phase.count},{"phase_cancelled",phase.cancelled},
+    {"phase_prepare_ns",phase.prepare_ns},{"phase_total_ns",phase.total_ns},
+    {"minimum_attempted",preparation.attempted},{"minimum_prepared",preparation.prepared},{"minimum_cancelled",preparation.cancelled},
+    {"minimum_source_nodes",preparation.source_nodes},{"minimum_source_edges",preparation.source_edges},
+    {"minimum_mutations",preparation.minimum_mutations},{"minimum_dp_nodes",preparation.dp_nodes},
+    {"minimum_dp_edges",preparation.dp_edges},{"minimum_dp_clades",preparation.dp_clades},{"minimum_payload_bytes",preparation.payload_bytes},
+    {"minimum_validation_ns",preparation.validation_ns},{"minimum_dp_ns",preparation.dp_ns},{"minimum_total_ns",preparation.total_ns},
+    {"minimum_budget_current_bytes",preparation.budget_current_bytes},{"minimum_budget_peak_bytes",preparation.budget_peak_bytes},
+    {"minimum_problem",uint64_t(preparation.problem)},{"minimum_problem_offset",preparation.problem_offset},
+    {"source_prepare_ns",phase.source_prepare_ns},{"sampling_ns",phase.sampling_ns},
+    {"native_source_current_bytes",phase.native_source_current_bytes},{"native_controller_current_bytes",phase.native_controller_current_bytes},
+    {"baseline_source_current_bytes",baseline_source_current_bytes},{"baseline_controller_current_bytes",baseline_controller_current_bytes},
+    {"search_source_current_bytes",phase.search_source_current_bytes},{"search_controller_current_bytes",phase.search_controller_current_bytes},
+    {"publication_source_current_bytes",phase.publication_source_current_bytes},{"publication_controller_current_bytes",phase.publication_controller_current_bytes},
+    {"runtime_workers_requested",runtime.workers_requested},{"runtime_workers_prepared",runtime.workers_used},
+    {"runtime_queue_bytes",runtime.queue_bytes},{"runtime_stack_bytes",runtime.stack_bytes},{"runtime_frame_bytes",runtime.frame_bytes},
+    {"runtime_scope_bytes",runtime.scope_bytes},{"runtime_control_bytes",runtime.control_bytes},
+    {"runtime_aggregate_reserved_bytes",runtime.aggregate_reserved_bytes},{"runtime_owned_live_bytes",runtime.owned_live_bytes},
+    {"runtime_owned_peak_upper_bound_bytes",runtime.owned_peak_upper_bound_bytes},{"runtime_allocations",runtime.allocation_count},
+    {"runtime_tracked_copy_bytes",runtime.tracked_copy_bytes},{"runtime_planned_bytes",runtime.planned_bytes},
+    {"runtime_reserved_bytes",runtime.reserved_bytes},{"runtime_metadata_bytes",runtime.metadata_bytes},
+    {"runtime_index_bytes",runtime.index_bytes},{"runtime_virtual_bytes",runtime.virtual_bytes},{"runtime_prepare_ns",runtime.prepare_ns},
+    {"sampling_workers_requested",sampling.workers_requested},{"sampling_workers_used",sampling.workers_used},
+    {"sampling_submitted",sampling.submitted},{"sampling_succeeded",sampling.succeeded},{"sampling_failed",sampling.failed},
+    {"sampling_cancelled",sampling.cancelled},{"sampling_reserved_bytes",sampling.aggregate_reserved_bytes},
+    {"sampling_owned_live_bytes",sampling.owned_live_bytes},{"sampling_owned_peak_upper_bound_bytes",sampling.owned_peak_upper_bound_bytes},
+    {"sampling_scratch_peak_upper_bound_bytes",sampling.scratch_peak_upper_bound_bytes},{"sampling_allocations",sampling.allocation_count},
+    {"sampling_tracked_copy_bytes",sampling.tracked_copy_bytes},{"sampling_planned_bytes",sampling.planned_bytes},
+    {"sampling_runtime_reserved_bytes",sampling.reserved_bytes},{"sampling_metadata_bytes",sampling.metadata_bytes},
+    {"sampling_index_bytes",sampling.index_bytes},{"sampling_virtual_bytes",sampling.virtual_bytes},
+    {"sampling_prepare_ns",sampling.prepare_ns},{"sampling_batch_ns",sampling.batch_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool walk_job_fields(FILE* output, resident_walk_job_report const& job,
+    resident_feedback_assignment const& baseline, resident_feedback_assignment const& endpoint) noexcept {
+  const auto& walk = job.search; const auto& working = job.working;
+  const response_number fields[]{
+    {"initialized",job.initialized},{"status",uint64_t(job.status)},{"search_status",uint64_t(job.search_status)},
+    {"publication_status",uint64_t(job.publication_status)},{"problem",uint64_t(job.problem)},{"problem_offset",job.problem_offset},
+    {"walk_attempted",walk.attempted},{"no_eligible",walk.no_eligible},{"step_limit_reached",walk.step_limit_reached},
+    {"cancelled",walk.cancelled},{"score_known",walk.score_known},
+    {"attempted_steps",walk.attempted_steps},{"completed_steps",walk.completed_steps},{"accepted_steps",walk.accepted_steps},
+    {"profitable_commits",walk.profitable_commits},{"neutral_commits",walk.neutral_commits},
+    {"initial_score",walk.initial_score},{"initial_ua_score",walk.initial_ua_score},
+    {"final_score",walk.score},{"final_ua_score",walk.ua_score},
+    {"pairs",walk.pairs},{"invalid_pairs",walk.invalid_pairs},{"scored_pairs",walk.scored_pairs},
+    {"improving",walk.improving},{"ties",walk.ties},{"worse",walk.worse},{"query_count",walk.query_count},
+    {"initial_nodes",walk.initial_nodes},{"initial_edges",walk.initial_edges},
+    {"initial_node_slots",walk.initial_node_slots},{"initial_edge_slots",walk.initial_edge_slots},
+    {"live_nodes",walk.live_nodes},{"live_edges",walk.live_edges},{"node_slots",walk.node_slots},{"edge_slots",walk.edge_slots},
+    {"initial_rng_state",walk.initial_rng_state},{"final_rng_state",walk.final_rng_state},{"rng_draws",walk.rng_draws},
+    {"baseline_ns",walk.baseline_ns},{"scan_ns",walk.scan_ns},{"selection_ns",walk.selection_ns},{"replay_ns",walk.replay_ns},
+    {"topology_validation_ns",walk.validation_ns},{"query_ns",walk.query_ns},{"walk_total_ns",walk.total_ns},
+    {"walk_allocations",walk.allocation_delta},{"walk_tracked_copy_bytes",walk.copy_delta},
+    {"working_attempted",working.attempted},{"working_applied",working.accepted},{"working_rejected",working.rejected},
+    {"working_budget_failures",working.budget_failures},{"working_local_checks",working.local_checks},{"working_ancestor_steps",working.ancestor_steps},
+    {"working_live_nodes",working.live_nodes},{"working_live_edges",working.live_edges},
+    {"working_node_slots",working.node_slots},{"working_edge_slots",working.edge_slots},
+    {"working_planned_additional_node_slots",working.planned_additional_node_slots},
+    {"working_inventory_growths",working.inventory_growths},{"working_inventory_copied_bytes",working.inventory_copied_bytes},
+    {"working_trial_started",working.trial_started},{"working_trial_committed",working.trial_committed},
+    {"working_trial_rolled_back",working.trial_rolled_back},{"working_planned_bytes",working.planned_bytes},
+    {"working_reserved_bytes",working.reserved_bytes},{"working_metadata_bytes",working.metadata_bytes},
+    {"working_virtual_bytes",working.virtual_bytes},{"working_index_bytes",working.working_index_bytes},
+    {"prepare_ns",job.prepare_ns},{"search_ns",job.search_ns},{"publication_ns",job.publication_ns}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false) &&
+    feedback_assignment(output,"baseline",baseline) && feedback_assignment(output,"endpoint",endpoint) &&
+    fputc('\n',output) != EOF;
+}
+bool walk_last_fields(FILE* output, radius_spr_walk_step const& last) noexcept {
+  const auto& scan = last.scan; const auto& move = last.move;
+  // The unchanged strict scan winner is distinct from the uniform chosen
+  // record. A copied LAST step is not a variable-length trajectory journal.
+  const response_number fields[]{
+    {"attempted",last.attempted},{"completed",last.completed},{"selected",last.selected},
+    {"committed",last.committed},{"cancelled",last.cancelled},{"problem",uint64_t(last.problem)},{"problem_offset",last.problem_offset},
+    {"eligible",last.eligible},{"chosen_ordinal",last.chosen_ordinal},{"chosen_index",last.chosen_index},
+    {"chosen_src",last.src},{"chosen_dst",last.dst},{"chosen_lca",last.lca},
+    {"chosen_score",last.chosen_score},{"chosen_ua_score",last.chosen_ua_score},
+    {"initial_rng_state",last.initial_rng_state},{"final_rng_state",last.final_rng_state},{"rng_draws",last.rng_draws},
+    {"selection_ns",last.selection_ns},{"replay_ns",last.replay_ns},{"topology_validation_ns",last.validation_ns},{"total_ns",last.total_ns},
+    {"scan_attempted",scan.attempted},{"scan_baseline_scored",scan.baseline_scored},{"scan_complete",scan.complete},
+    {"scan_incomplete",scan.incomplete},{"scan_selected",scan.selected},{"scan_committed",scan.committed},{"scan_cancelled",scan.cancelled},
+    {"scan_baseline_score",scan.baseline_score},{"scan_baseline_ua_score",scan.baseline_ua_score},
+    {"scan_score",scan.score},{"scan_ua_score",scan.ua_score},{"scan_best_score",scan.best_score},
+    {"scan_best_ua_score",scan.best_ua_score},{"scan_best_index",scan.best_index},
+    {"scan_src",scan.src},{"scan_dst",scan.dst},{"scan_lca",scan.lca},
+    {"scan_pairs",scan.pairs},{"scan_invalid_pairs",scan.invalid_pairs},{"scan_scored_pairs",scan.scored_pairs},
+    {"scan_improving",scan.improving},{"scan_ties",scan.ties},{"scan_worse",scan.worse},{"scan_query_count",scan.query_count},
+    {"scan_initial_nodes",scan.initial_nodes},{"scan_initial_edges",scan.initial_edges},
+    {"scan_initial_node_slots",scan.initial_node_slots},{"scan_initial_edge_slots",scan.initial_edge_slots},
+    {"scan_live_nodes",scan.live_nodes},{"scan_live_edges",scan.live_edges},{"scan_node_slots",scan.node_slots},{"scan_edge_slots",scan.edge_slots},
+    {"scan_baseline_ns",scan.baseline_ns},{"scan_ns",scan.scan_ns},{"scan_replay_ns",scan.replay_ns},
+    {"scan_validation_ns",scan.validation_ns},{"scan_query_ns",scan.query_ns},{"scan_total_ns",scan.total_ns},
+    {"scan_allocations",scan.allocation_delta},{"scan_tracked_copy_bytes",scan.copy_delta},
+    {"chosen_old_parent",move.old_parent},{"chosen_old_destination_parent",move.old_destination_parent},
+    {"chosen_new_parent",move.new_parent},{"chosen_bridge_child",move.bridge_child},
+    {"chosen_removed_count",move.removed_count},{"chosen_new_count",move.new_count},{"chosen_suppressed",move.suppressed},
+    {"chosen_removed_edge0",move.removed_edges[0]},{"chosen_removed_edge1",move.removed_edges[1]},
+    {"chosen_removed_edge2",move.removed_edges[2]},{"chosen_removed_edge3",move.removed_edges[3]},
+    {"chosen_new_edge0",move.new_edges[0]},{"chosen_new_edge1",move.new_edges[1]},
+    {"chosen_new_edge2",move.new_edges[2]},{"chosen_new_edge3",move.new_edges[3]}
+  };
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
+bool merger_walk_response(FILE* output, const char* builder, resident_merger_walk_report const& report) noexcept {
+  const auto& merge = report.merge; const auto& phase = report.phase;
+  const response_number summary[]{
+    {"builder_generation",report.status.handle.generation},
+    {"sample_seed",report.sample_seed},{"move_seed",report.move_seed},{"start",report.start},{"count",report.count},
+    {"radius",report.radius},{"pair_cap",report.pair_cap},{"max_steps",report.max_steps},
+    {"reserved_bytes",report.reserved_bytes},{"attempted",report.attempted},{"completed",report.completed},
+    {"cancelled",report.cancelled},{"problem",uint64_t(report.problem)},{"problem_offset",report.problem_offset},
+    {"total_ns",report.total_ns},{"baseline_added",report.baseline_added},
+    {"endpoint_eligible",report.endpoint_eligible},{"endpoint_added",report.endpoint_added},
+    {"cumulative_graphs_added",merge.graphs_added},{"cumulative_source_nodes",merge.source_nodes},
+    {"cumulative_source_edges",merge.source_edges},{"cumulative_duplicate_nodes",merge.duplicate_nodes},
+    {"cumulative_duplicate_edges",merge.duplicate_edges},{"cumulative_add_calls",merge.add_calls},
+    {"cumulative_add_successes",merge.add_successes},{"cumulative_add_failures",merge.add_failures},
+    {"cumulative_add_attempt_ns",merge.add_attempt_ns},{"cumulative_snapshot_calls",merge.snapshot_calls},
+    {"cumulative_snapshot_failures",merge.snapshot_failures},{"cumulative_snapshot_ns",merge.snapshot_ns},
+    {"cumulative_projection_edges",merge.add_projection_work.edges},
+    {"cumulative_projection_mutations",merge.add_projection_work.mutation_records},
+    {"cumulative_projection_alleles",merge.add_projection_work.allele_values},
+    {"cumulative_projection_shared_updates",merge.add_projection_work.shared_updates}
+  };
+  if (fprintf(output,"merger_walk_neutral %s",builder) < 0 ||
+      !response_numbers(output,summary,sizeof(summary)/sizeof(*summary),false) ||
+      !feedback_snapshot(output,"initial",report.initial) ||
+      !feedback_budget(output,"temporary_source",report.source_budget) ||
+      !feedback_budget(output,"controller",report.controller) || fputc('\n',output) == EOF ||
+      fprintf(output,"merger_walk_neutral_before %s",builder) < 0 || !merger_response_status(output,report.before) ||
+      fprintf(output,"merger_walk_neutral_after %s",builder) < 0 || !merger_response_status(output,report.status) ||
+      fprintf(output,"merger_walk_neutral_phase %s",builder) < 0 ||
+      !walk_phase_fields(output,phase,report.baseline_source_current_bytes,report.baseline_controller_current_bytes) ||
+      !feedback_batch(output,"baseline",report.baseline_batch) || !feedback_batch(output,"search",phase.search) ||
+      !feedback_batch(output,"endpoint",phase.publication) || fputc('\n',output) == EOF) return false;
+  for (size_t i = 0; i < report.count; ++i) {
+    const response_number identity[]{{"index",i},{"id",phase.jobs[i].id}};
+    if (fprintf(output,"merger_walk_neutral_view %s",builder) < 0 ||
+        !response_numbers(output,identity,sizeof(identity)/sizeof(*identity),false) ||
+        !feedback_view_fields(output,phase.views[i])) return false;
+  }
+  for (size_t i = 0; i < report.count; ++i) {
+    const response_number identity[]{{"index",i},{"id",phase.jobs[i].id}};
+    if (fprintf(output,"merger_walk_neutral_job %s",builder) < 0 ||
+        !response_numbers(output,identity,sizeof(identity)/sizeof(*identity),false) ||
+        !walk_job_fields(output,phase.jobs[i],report.baseline[i],report.endpoint[i])) return false;
+  }
+  for (size_t i = 0; i < report.count; ++i) {
+    const response_number identity[]{{"index",i},{"id",phase.jobs[i].id}};
+    if (fprintf(output,"merger_walk_neutral_last %s",builder) < 0 ||
+        !response_numbers(output,identity,sizeof(identity)/sizeof(*identity),false) ||
+        !walk_last_fields(output,phase.jobs[i].search.last)) return false;
+  }
+  return feedback_owners(output,"merger_walk_neutral_owner",builder,report.count,report.working,report.assigned);
+}
 bool merger_response_work(FILE* output, fragment_context_work const& work,
     char const* prefix) noexcept {
   const auto& projection = work.projection;
@@ -2597,6 +2805,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed; // Retained mutations precede output; failed prefixes are sticky, never replayed.
       if (output && !merger_collect_response(output,names[0],report,
           neutral ? radius_spr_collect_acceptance::nonworsening : radius_spr_collect_acceptance::strict_profitable)) written=-1;
+    } else if (kind == command_kind::merger_walk_neutral) {
+      merger_handle merger{}; resident_merger_walk_report report{};
+      if (!workspace.lookup_merger(names[0],merger,err) ||
+          !workspace.walk_merger(merger,numbers[0],numbers[1],numbers[2],size_t(numbers[3]),
+            numbers[4],numbers[5],numbers[6],report,err)) return failed();
+      ++impl_->committed; // Public prefixes precede output and are never replayed after an I/O failure.
+      if (output && !merger_walk_response(output,names[0],report)) written=-1;
     } else if (kind == command_kind::merger_stage_fragment) {
       merger_handle merger{};
       resident_merger_fragment_report report{};
@@ -3097,6 +3312,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "spr_min_collect(DEST, BASE, SEED, COUNT, RADIUS, PAIR_CAP, MAX_MOVES, ROUNDS); ranked profitable baseline alternatives.\n"
         "merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); ranked collection into a READY retained merger; explicit publish is separate.\n"
         "merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); opt-in profitable AND equal-score records; counts and explicit publish rules stay unchanged.\n"
+        "merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS); uniform nonworsening evolving moves, COUNT/STEPS=1..4; explicit publish.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"

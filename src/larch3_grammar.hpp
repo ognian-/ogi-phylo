@@ -27,6 +27,7 @@ inline constexpr uint64_t spr_min_feedback_kind = 42;
 inline constexpr uint64_t spr_min_collect_kind = 43;
 inline constexpr uint64_t merger_collect_kind = 44;
 inline constexpr uint64_t merger_collect_neutral_kind = 45;
+inline constexpr uint64_t merger_walk_neutral_kind = 46;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -43,7 +44,7 @@ struct resident_command_syntax {
   uint64_t kind{}, candidates{}, name_count{}, edge_count{};
   ckit::grammar::token_range names[5]{};
   // Bounded integer captures: source edges or explicit minimum-operation IDs.
-  ckit::grammar::token_range source_edges[6]{};
+  ckit::grammar::token_range source_edges[7]{};
 };
 
 // Declaration composition and numeric binary precedence are grammar-authored.
