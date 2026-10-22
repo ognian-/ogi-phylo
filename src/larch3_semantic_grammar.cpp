@@ -62,6 +62,14 @@ constexpr clause fanout_clauses[]{ {fanout_matches,3,2,0,{},false,true,0} };
 constexpr semantic_description fanout_meaning{
   inputs,2,fanout_clauses,1,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate checkpoints_fanout_matches[]{
+  {0,0,__UINT64_MAX__,merger_walk_checkpoints_fanout_kind},
+  {0,5,__UINT64_MAX__,10}, {0,15,__UINT64_MAX__,1}
+};
+constexpr clause checkpoints_fanout_clauses[]{ {checkpoints_fanout_matches,3,3,0,{},false,true,0} };
+constexpr semantic_description checkpoints_fanout_meaning{
+  inputs,2,checkpoints_fanout_clauses,1,command_key,ckit::fact_domain::semantic
+};
 constexpr semantic_description no_nested_walk_meaning{};
 // Independent outer and inner recipes own source-order word mapping and the
 // point at which bounded scientific constraints precede later numeric folds.
@@ -426,7 +434,8 @@ ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept
 ckit::grammar::semantic_description const& budgeted_command_semantics(uint64_t kind) noexcept {
   return kind == merger_walk_budgeted_kind ? budgeted_meaning
        : kind == merger_walk_checkpoints_kind ? checkpoints_meaning
-       : kind == merger_walk_fanout_kind ? fanout_meaning : no_nested_walk_meaning;
+       : kind == merger_walk_fanout_kind ? fanout_meaning
+       : kind == merger_walk_checkpoints_fanout_kind ? checkpoints_fanout_meaning : no_nested_walk_meaning;
 }
 
 budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {
@@ -434,7 +443,8 @@ budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {
   return number < 9 ? budgeted_inner_rules[number-6] : budgeted_number_rule{};
 }
 budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcept {
-  if (kind != merger_walk_fanout_kind) return budgeted_numeric_rule(number);
+  if (kind != merger_walk_fanout_kind && kind != merger_walk_checkpoints_fanout_kind)
+    return budgeted_numeric_rule(number);
   if (number < 6) return budgeted_outer_rules[number];
   return number < 10 ? fanout_inner_rules[number-6] : budgeted_number_rule{};
 }

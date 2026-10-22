@@ -9,6 +9,7 @@
 #include "larch3_walk_response.hpp"
 #include "larch3_checkpoint_response.hpp"
 #include "larch3_fanout_response.hpp"
+#include "larch3_checkpoint_fanout_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -25,7 +26,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
@@ -77,6 +78,7 @@ static_assert(uint64_t(command_kind::merger_walk_neutral) == grammar_detail::mer
 static_assert(uint64_t(command_kind::merger_walk_budgeted) == grammar_detail::merger_walk_budgeted_kind);
 static_assert(uint64_t(command_kind::merger_walk_checkpoints) == grammar_detail::merger_walk_checkpoints_kind);
 static_assert(uint64_t(command_kind::merger_walk_fanout) == grammar_detail::merger_walk_fanout_kind);
+static_assert(uint64_t(command_kind::merger_walk_checkpoints_fanout) == grammar_detail::merger_walk_checkpoints_fanout_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -105,7 +107,7 @@ bool merger_command(command_kind kind) noexcept {
     kind == command_kind::merger_collect || kind == command_kind::merger_collect_neutral ||
     kind == command_kind::merger_walk_neutral || kind == command_kind::merger_add_prepared ||
     kind == command_kind::merger_walk_budgeted || kind == command_kind::merger_walk_checkpoints ||
-    kind == command_kind::merger_walk_fanout;
+    kind == command_kind::merger_walk_fanout || kind == command_kind::merger_walk_checkpoints_fanout;
 }
 bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
@@ -131,6 +133,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merger_walk_budgeted: return {grammar_detail::budgeted_command_signature(), 8, 1, 9, false};
     case command_kind::merger_walk_checkpoints: return {grammar_detail::budgeted_command_signature(grammar_detail::merger_walk_checkpoints_kind), 8, 1, 9, false};
     case command_kind::merger_walk_fanout: return {grammar_detail::budgeted_command_signature(grammar_detail::merger_walk_fanout_kind), 8, 1, 10, false};
+    case command_kind::merger_walk_checkpoints_fanout: return {grammar_detail::budgeted_command_signature(grammar_detail::merger_walk_checkpoints_fanout_kind), 8, 1, 10, false};
     case command_kind::spr: return {"expected spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]])", 5, 2, 3, false};
     case command_kind::begin: return {"expected begin(RUN, TREE, R0, R1, R2, R3, WAVES, TRIALS, SEED)", 9, 2, 7, false};
     case command_kind::advance: return {"expected advance(RUN)", 1, 1, 0, false};
@@ -493,7 +496,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     // A later malformed nested literal must not mask earlier numeric syntax.
     for (size_t i = 0; i < 6; ++i)
       if (!capture_number(budgeted.expressions[i],i)) return;
-    if (budgeted.kind == grammar_detail::merger_walk_fanout_kind) {
+    if (budgeted.kind == grammar_detail::merger_walk_fanout_kind ||
+        budgeted.kind == grammar_detail::merger_walk_checkpoints_fanout_kind) {
       grammar_detail::fanout_literal_syntax literal{};
       const auto literal_status = grammar_detail::recognize_search_literal(context,
         budgeted.budget_range,budgeted.outer.wrapper,literal);
@@ -889,8 +893,8 @@ ckit::grammar::native_result prepare_budgeted_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  const size_t numbers = action == 2 ? 10 : 9;
-  if (!opaque || !inputs || count != 2 || action > 2 ||
+  const size_t numbers = action == 2 || action == 3 ? 10 : 9;
+  if (!opaque || !inputs || count != 2 || action > 3 ||
       value.words[numeric_count_word] != numbers || value.words[list_name_count_word] != 1) {
     diagnostics.fail("invalid budgeted command native grammar binding",context.subject().source); return failed();
   }
@@ -956,7 +960,7 @@ ckit::grammar::native_result prepare_budgeted_command(ckit::context& context,
       __SIZE_MAX__-sizeof(resident_walk_checkpoint_level_report[4])) {
     diagnostics.fail("checkpoint journal/copied-report plan overflows",anchors[6]); return failed();
   }
-  if (action == 2) {
+  if (action == 2 || action == 3) {
     const auto moves = value.words[13];
     const auto history = steps*(cap+1);
     const auto history_limit = uint64_t(__INT64_MAX__)/4;
@@ -968,6 +972,10 @@ ckit::grammar::native_result prepare_budgeted_command(ckit::context& context,
     if (moves > __SIZE_MAX__/sizeof(radius_spr_rank)/jobs ||
         moves*jobs*sizeof(radius_spr_rank) > __SIZE_MAX__-candidate_bytes-step_bytes) {
       diagnostics.fail("combined candidate/step/rank journal span exceeds supported range",anchors[9]); return failed();
+    }
+    if (action == 3 && candidate_bytes+step_bytes+moves*jobs*sizeof(radius_spr_rank) >
+        __SIZE_MAX__-sizeof(resident_walk_checkpoint_level_report[4])) {
+      diagnostics.fail("checkpoint journal/copied-report plan overflows",anchors[9]); return failed();
     }
   }
   return native_result::ready;
@@ -984,7 +992,7 @@ void resolve_budgeted_command(ckit::context& context, ckit::delta& delta, uint64
   const ckit::grammar::input_binding inputs[]{
     {context.subject().handle,true},{native.predecessor,bool(native.predecessor)}
   };
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_budgeted_command,&native,3};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_budgeted_command,&native,4};
   const auto result = ckit::grammar::apply(grammar_detail::budgeted_command_semantics(kind),bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
@@ -1461,7 +1469,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
   if (kind == command_kind::merger_walk_budgeted || kind == command_kind::merger_walk_checkpoints ||
-      kind == command_kind::merger_walk_fanout) {
+      kind == command_kind::merger_walk_fanout || kind == command_kind::merger_walk_checkpoints_fanout) {
     resolve_budgeted_command(context,delta,uint64_t(kind)); return;
   }
   if (kind == command_kind::spr || kind == command_kind::begin || kind == command_kind::clades ||
@@ -1499,8 +1507,8 @@ ckit::options core_options(frontend_options options) noexcept {
   ckit::options result{}; result.mode = ckit::coarse_mode::commands;
   // The private constant kind21 is NOT a scientific candidate; the appended
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
-  // and described scientific commands kinds22..51 use bits21..50.
-  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46) | (uint64_t{1} << 47) | (uint64_t{1} << 48) | (uint64_t{1} << 49) | (uint64_t{1} << 50);
+  // and described scientific commands kinds22..52 use bits21..51.
+  result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46) | (uint64_t{1} << 47) | (uint64_t{1} << 48) | (uint64_t{1} << 49) | (uint64_t{1} << 50) | (uint64_t{1} << 51);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -3390,6 +3398,29 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }
       ++impl_->committed; // Any public prefix is durable before the copied writer.
       if (output && !write_merger_walk_fanout_response(output,names[0],report)) written=-1;
+    } else if (kind == command_kind::merger_walk_checkpoints_fanout) {
+      merger_handle merger{}; resident_merger_walk_checkpoints_fanout_report report{};
+      if (!workspace.lookup_merger(names[0],merger,err)) return failed();
+      const radius_spr_walk_options operation{
+        numbers[4],numbers[5],numbers[6],numbers[1],value.words[3],value.words[4]
+      };
+      const radius_spr_collect_options collection{
+        numbers[4],numbers[5],value.words[13],radius_spr_collect_acceptance::strict_profitable
+      };
+      if (!workspace.walk_merger_checkpoints_fanout(merger,numbers[0],numbers[2],size_t(numbers[3]),
+          operation,collection,report,err)) {
+        bool public_attempt{};
+        for (size_t i = 0; i < 4; ++i) {
+          public_attempt = public_attempt || report.common.baseline[i].add_attempted;
+          for (size_t k = 0; k < 4; ++k)
+            public_attempt = public_attempt || report.common.level[k].jobs[i].checkpoint.add_attempted ||
+              report.fanout.rank[k].jobs[i].assignment.add_attempted;
+        }
+        if (public_attempt) ++impl_->committed;
+        return failed();
+      }
+      ++impl_->committed; // Every accepted public level/rank precedes output.
+      if (output && !write_merger_walk_checkpoints_fanout_response(output,names[0],report)) written=-1;
     } else if (kind == command_kind::merger_stage_fragment) {
       merger_handle merger{};
       resident_merger_fragment_report report{};
@@ -3890,18 +3921,19 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE, DAG, SEED, ID);\n"
         "sample_batch(PREFIX, DAG, SEED, START, COUNT);\n"
-        "sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); explicitly samples stored-mutation minimum trees.\n"
-        "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views directly into retained SPR.\n"
+        "sample_min_many(PREFIX, SOURCE, SEED, START, COUNT); stored-mutation minimum trees.\n"
+        "spr_min_many(PREFIX, SOURCE, SAMPLE_SEED, SPR_SEED, START, COUNT, TRIALS); minimum views into retained SPR.\n"
         "spr_min_best_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP); complete radius-best SPR.\n"
         "spr_min_descent_many(PREFIX, SOURCE, SAMPLE_SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS); repeated complete best SPR.\n"
         "spr_min_feedback(DEST, BASE, SAMPLE_SEED, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS, ROUNDS); private baseline-first feedback.\n"
         "spr_min_collect(DEST, BASE, SEED, COUNT, RADIUS, PAIR_CAP, MAX_MOVES, ROUNDS); ranked profitable baseline alternatives.\n"
-        "merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); ranked collection into a READY retained merger; explicit publish is separate.\n"
-        "merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); opt-in profitable AND equal-score records; counts and explicit publish rules stay unchanged.\n"
+        "merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); strict ranks into READY merger; separate publish.\n"
+        "merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); profitable/equal-score records; same counts/publish rules.\n"
         "merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS); uniform nonworsening evolving moves, COUNT/STEPS=1..4; explicit publish.\n"
         "merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); checked expressions/constants, COUNT/STEPS=1..4; explicit publish.\n"
         "merger_walk_checkpoints(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); retains every accepted verified level; explicit publish.\n"
         "merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); same-endpoint strict ranks; shared RADIUS/CAP, MOVES=1..4; explicit publish.\n"
+        "merger_walk_checkpoints_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); checkpoints then same-endpoint strict ranks; shared RADIUS/CAP; explicit publish.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
@@ -3926,28 +3958,28 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1]); accumulates 1..2 checked variants with BASE.\n"
         "const NAME = EXPR; or const NAME = \"PATH\"; defines an earlier-only immutable value within one submission.\n"
         "Bare constant aliases infer numeric/path type; load/save accept quoted paths or bare path names.\n"
-        "Numeric expressions use checked unsigned decimal +,-,*,groups and earlier numeric constants (at most22 total).\n"
+        "Checked uint64 decimal +,-,*,groups; earlier numeric constants (max22).\n"
         "Exception: merge_subdag SOURCE_EDGE, merge_subdags_final EDGE0..2 and merger_stage EDGE are single decimal uint64 literals.\n"
         "Sample_min_many SEED, START and COUNT are also single decimal uint64 literals, not constants/expressions.\n"
         "Names are identifiers; expression limits32 tokens/depth8. WAVES=1..4, TRIALS=1..8.\n"
         "Clades use sampled-runtime cursors, MIN_LEAVES>=2, MAX_LEAVES>=MIN_LEAVES, SCAN>0, LIMIT=1..64.\n"
-        "Sampling publishes owned trees. Search uses four sampled-runtime roots, one active run, all-wave publication.\n"
+        "Owned sampling; search uses four sampled-runtime roots, one active run, all-wave publication.\n"
         "Sample batches publish PREFIX_0.._3 together from one prepared source; COUNT=1..4, PREFIX<=61.\n"
-        "Logical IDs START..START+COUNT-1 are checked; each verified tree owns a private output budget.\n"
-        "Minimum sampling prepares ONE read-only cost table, then publishes 1..4 independent owned trees together or none.\n"
-        "The objective counts stored mutation RECORDS, including UA edges, not alleles, float weights or reoptimized Fitch score.\n"
+        "Checked logical IDs START..START+COUNT-1; each verified tree owns a private output budget.\n"
+        "Minimum sampling: ONE read-only cost table; publish 1..4 independent owned trees all-or-none.\n"
+        "Objective: stored mutation RECORDS incl UA, not alleles, float weights or reoptimized Fitch.\n"
         "Minimum edges tie locally uniformly, NOT uniformly over whole optimal trees.\n"
-        "PREFIX<=61, COUNT=1..4 and checked contiguous IDs apply; old sample/sample_batch stay uniform with unchanged syntax.\n"
+        "PREFIX<=61, COUNT=1..4, checked contiguous IDs; old sample/sample_batch stay uniform, syntax unchanged.\n"
         "minimum_* preparation timers nest source_prepare_ns; retained payload is not whole controller charge.\n"
         "spr_min_many takes five single decimal uint64 literals: COUNT=1..4, TRIALS=1..8, checked START+COUNT-1.\n"
-        "One minimum plan selects views, then retires before retained search/final exact Fitch assignment; no initial owned samples.\n"
+        "One minimum plan selects views and retires before search/final exact Fitch assignment; no initial owned samples.\n"
         "SOURCE must be a complete DAG/tree, not an anchored fragment; selected views obey search caps.\n"
         "spr_min_best_many uses five literal uint64s; COUNT=1..4, RADIUS/PAIR_CAP positive, checked candidate spans.\n"
         "Scan ALL lateral pairs against one baseline; cap truncation fails without publication, even after an improving prefix.\n"
-        "Only a complete scan commits the strict best winner, ties by (src,dst), then exact Fitch assignment is required.\n"
+        "Only complete scans commit strict best, ties by (src,dst); exact Fitch assignment required.\n"
         "spr_min_descent_many takes six literal uint64s; positive RADIUS/PAIR_CAP/MAX_EPOCHS, checked full history and journals.\n"
-        "Complete no-improvement converges; a last allowed winner is successful bounded progress, not convergence.\n"
-        "Each trajectory reuses one view/working owner/candidates; one final assignment; later failure publishes nothing.\n"
+        "Complete no-improvement converges; last allowed winner means bounded progress, not convergence.\n"
+        "One view/working/candidate set per trajectory; one final assignment; later failure publishes nothing.\n"
         "Feedback uses six literal uint64s, COUNT=1..4, ROUNDS=1..2, positive radius/cap/epochs and DEST<=63.\n"
         "BASE is seeded once; each round samples a fresh validated canonical DAG using checked IDs round*COUNT+i.\n"
         "Assign/verify all baselines before ordered ingestion/search; add assigned endpoints only after strict commits.\n"
@@ -3962,7 +3994,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Only strict Fitch-optimum decrease is accepted; ties/worse roll back. Improvement is not guaranteed.\n"
         "Fitch publishes PREFIX_0.._3 together from 1..4 sampled/Fitch trees or fragments; PREFIX is at most 61 bytes.\n"
         "Each fragment-derived output retains anchored_fragment and its fixed UA, including in mixed/repeated batches.\n"
-        "Each verified output owns a private output budget; independent jobs use workers, not one tree's DP.\n"
+        "Verified outputs each own a private budget; workers parallelize jobs, not one tree's DP.\n"
         "Merge ingests 1..4 ordered compatible reference-UA graphs serially into one new owned merged_result.\n"
         "Repeats add current-projection multiplicity, not ancestry; failed merge publishes nothing.\n"
         "Merge_fragment seeds one complete BASE then adds one anchored_fragment's proper-subset tree locally.\n"

@@ -41,6 +41,7 @@ inline constexpr uint64_t merger_walk_neutral_kind = 46;
 inline constexpr uint64_t merger_walk_budgeted_kind = 49;
 inline constexpr uint64_t merger_walk_checkpoints_kind = 50;
 inline constexpr uint64_t merger_walk_fanout_kind = 51;
+inline constexpr uint64_t merger_walk_checkpoints_fanout_kind = 52;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -122,7 +123,7 @@ ckit::grammar::semantic_description const& budgeted_command_semantics() noexcept
 ckit::grammar::semantic_description const& budgeted_command_semantics(uint64_t kind) noexcept;
 // Source-order outer6 then inner3, with independent authored policy tables.
 budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept;
-// Kind51 adds an independently described fourth search role, MOVES at word13.
+// Kinds51/52 use the fourth search role, MOVES at word13.
 budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcept;
 struct expression_command_syntax {
   uint64_t kind{}, candidates{}, number_count{};

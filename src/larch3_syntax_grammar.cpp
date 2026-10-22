@@ -251,6 +251,7 @@ constexpr atom re0{atom_kind::native_terminal,{}, {},1,0}, re1{atom_kind::native
 constexpr atom budgeted_keyword{atom_kind::literal,{"merger_walk_budgeted",20}};
 constexpr atom checkpoints_keyword{atom_kind::literal,{"merger_walk_checkpoints",23}};
 constexpr atom fanout_keyword{atom_kind::literal,{"merger_walk_fanout",18}};
+constexpr atom checkpoints_fanout_keyword{atom_kind::literal,{"merger_walk_checkpoints_fanout",30}};
 constexpr atom budget_keyword{atom_kind::literal,{"budget",6}};
 constexpr atom search_keyword{atom_kind::literal,{"search",6}};
 // The last outer capture is an original RANGE, not acceptance of a nested
@@ -267,12 +268,21 @@ constexpr production budgeted_outer_alternatives[]{
   {uint32_t(merger_walk_fanout_kind),uint64_t{1}<<(merger_walk_fanout_kind-1),fanout_outer,18}
 };
 constexpr syntax_description budgeted_outer_syntax{budgeted_outer_alternatives,3,true};
+// max_atoms64 is per description: retain the old54 atoms exactly, and put
+// the independently authored fourth command in a separate bounded18 group.
+constexpr atom checkpoints_fanout_outer[]{checkpoints_fanout_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
+constexpr production checkpoints_fanout_alternatives[]{
+  {uint32_t(merger_walk_checkpoints_fanout_kind),uint64_t{1}<<(merger_walk_checkpoints_fanout_kind-1),checkpoints_fanout_outer,18}
+};
+constexpr syntax_description checkpoints_fanout_outer_syntax{checkpoints_fanout_alternatives,1,true};
 constexpr production budgeted_prefix[]{
   {uint32_t(merger_walk_budgeted_kind),0,budgeted_outer,1},
   {uint32_t(merger_walk_checkpoints_kind),0,checkpoints_outer,1},
-  {uint32_t(merger_walk_fanout_kind),0,fanout_outer,1}
+  {uint32_t(merger_walk_fanout_kind),0,fanout_outer,1},
+  {uint32_t(merger_walk_checkpoints_fanout_kind),0,checkpoints_fanout_outer,1}
 };
-constexpr syntax_description budgeted_keywords{budgeted_prefix,3,false};
+constexpr syntax_description budgeted_keywords{budgeted_prefix,4,false};
 constexpr atom budget_inner[]{budget_keyword,opening,re0,comma,re1,comma,re2,closing};
 constexpr production budget_inner_alternatives[]{ {1,0,budget_inner,8} };
 constexpr syntax_description budget_inner_syntax{budget_inner_alternatives,1,true};
@@ -933,7 +943,11 @@ ckit::grammar::status recognize_budgeted_command(ckit::context& context,
                        wrapper.first_token+wrapper.token_count-1,true};
   const token_stream stream{&input,input.count(),argument_token};
   syntax_matches matches{};
-  const auto result = match(budgeted_outer_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  auto result = match(budgeted_outer_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (result == status::no_match) {
+    matches = {};
+    result = match(checkpoints_fanout_outer_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  }
   if (result == status::invalid || result == status::exhausted) return result;
   if (result != status::matched) return status::native_error;
   if (matches.count != 1) return status::invalid;
@@ -1027,6 +1041,8 @@ char const* budgeted_command_signature(uint64_t kind) noexcept {
     return "expected merger_walk_checkpoints(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET))";
   if (kind == merger_walk_fanout_kind)
     return "expected merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,K))";
+  if (kind == merger_walk_checkpoints_fanout_kind)
+    return "expected merger_walk_checkpoints_fanout(M,SEED,MOVE,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,K))";
   return "unknown nested walk command grammar operation";
 }
 char const* budget_literal_signature() noexcept {
