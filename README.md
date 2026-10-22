@@ -15,14 +15,30 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
-Current App78 is COMPLETE, ordinal1/5 under the C46–50/larch78–82 authorization;
+Current App79 is implemented/source-reviewed and all five affected runtime scopes
+pass; FIRST finite comparison passes, final reviews/closure pending at1/5 under
+the SAME ACTIVE goal.
+`merge_prepared(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]])` exposes private preparation
+and ordered SERIAL canonical import, deduplicating exact source handles only
+within the synchronous call. Old `merge` stays serial/default. Old `merge` and
+`fitch` plus the new command now use whole syntax and separate semantic rules;
+17 active legacy command families still use the bootstrap fallback.
+
+FIRST Release28/28 and Debug/ASan/UBSan/TSan19/19 each pass. The three FIRST finite
+children enrich the DAG with distinct trees and match final bytes, but preparedP4
+is slower overall and uses more RSS than serialP1. The test-compile collision and its
+TEST-only repair are retained; source-review test corrections were not failed
+runs. See [App79 results](RESULTS.md#seventy-ninth-campaign-opt-in-resident-prepared-merge).
+App80 remains unselected; the serial default is unchanged.
+
+App78 is COMPLETE, ordinal1/5 under the C46–50/larch78–82 authorization;
 the SAME goal stays ACTIVE for four further campaigns.
 Private whole-DAG preparation projects/checks immutable borrowed sources in the
 existing typed executor; ordered import keeps the canonical suffix SERIAL.
 Sources/stores must outlive preparation, imports and joins. The five existing
 `load`/`stats`/`save`/`drop`/`validate` families now use whole syntax productions
-and separate semantic rules, with unchanged actions/wires;19 active legacy
-command families still use the bootstrap fallback.
+and separate semantic rules, with unchanged actions/wires;19 legacy families
+remained in the bootstrap fallback at that closure.
 
 Release attempt2 passes25/25; Debug/ASan/UBSan/TSan FIRST15/15 each. Independent
 source review and targeted dependency checks pass; initial compile/test-compile,

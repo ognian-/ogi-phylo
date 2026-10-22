@@ -5,7 +5,75 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [private merge preparation and five-command grammars](#seventy-eighth-campaign-private-merge-preparation-and-five-command-grammars), COMPLETE with all five runtime scopes, independent source/targeted dependency checks and FIRST finite comparison PASS. Ordinal1 counts ONCE1/5 with coordinated reviewed scoped clean/drained closure; the SAME C46–50/larch78–82 goal stays ACTIVE. The prior C41–45/larch73–77 goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their closed histories remain unchanged.
+Current implementation: [opt-in resident prepared merge](#seventy-ninth-campaign-opt-in-resident-prepared-merge), implemented/source-reviewed with all five affected runtime scopes and FIRST finite comparison/checker PASS; final packet/document review and closure PENDING. Progress remains1/5 under the SAME ACTIVE C46–50/larch78–82 goal; ordinal2 is uncounted. App78 is COMPLETE as ordinal1. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+
+## Seventy-ninth campaign: opt-in resident prepared merge
+
+Reviewed plan `f2760e9` preceded source/tests. Resident `3b044bc` exposes opt-in
+`merge_graphs_prepared`, staging aliased handle spans and rejecting result/report
+overlap BEFORE writes. Exact handle deduplication prepares unique immutable
+borrowed sources once, then imports EVERY occurrence in original order through
+the existing SERIAL suffix; no persistent cache/content dedup or parallel
+canonicalization is implied. Frontend `8d9bfe6` describes old `merge`/`fitch` and
+new `merge_prepared` with three36-atom groups and12 semantic clauses;17 active
+fallback verbs remain. Distinct67/8/37/13 summary/input/unique-job/import schemas
+separate actual work/lifetimes; old actions/wires and serial default stay intact.
+Tools/REPL help expose the opt-in route without a win claim.
+
+FIRST affected runtime scopes pass Release28/28 in6.110s and Debug/ASan/UBSan/TSan
+19/19 each in12.448/25.927/16.829/60.778s. Qualification jobs are drained.
+D/A/U/T configuration costs are0.573/0.537/0.515/0.543s and builds
+27.612/41.837/48.192/32.440s (configured incremental, nonisolated j2).
+Production build took14.741s;
+the first affected Release test build failed after26.337s on an ADL helper
+collision, repaired by TEST-only rename `2fa7cdc`, then build2 passed in17.095s.
+These are configured incremental, nonisolated costs, not cold/aggregate-RSS
+measurements. Source-review-only clamped-worker and real alternative-allele test
+corrections preceded execution and are NOT runtime failures. Originals remain
+in external `campaign47-larch79.MmoRjh`.
+
+FIRST finite serialP1/preparedP1/preparedP4 children and offline checker PASS,
+no failed child/warmup/retry. Each imports `[DAG,T12,T13,T12]`: three unique
+handles, FOUR original-order ingestions. Distinct trees genuinely enrich the
+original13,408N/15,523E/20,326M DAG to13,490N/17,517E/23,417M; all three identical
+1,179,973B outputs have SHA256
+`1e31ec077bc73e540dadf47c58495fc4044aa505d45d45f2a80bd7fb0c09a22f`.
+Histories match source53,356N/55,468E and duplicate39,863N/37,951E, including the
+repeated T12 occurrence. The three children execute36 commands/62 response rows
+and three source-free survivor validators; all exit0 with empty stderr.
+
+| Single observed cost | serialP1 | preparedP1 | preparedP4 |
+|---|---:|---:|---:|
+| Merge operation, ms |148.126|175.408|162.436|
+| Unique preparation, ms |—|29.873|13.037|
+| Ordered input wrappers, ms |87.180|88.314|87.362|
+| Whole CLI, ms |243.224|271.433|256.493|
+| Peak RSS, KiB |58,172|61,420|61,324|
+
+Prepared native imports take88.287/87.339ms, including transfer28.198/27.391ms.
+The remaining60.089/59.947ms includes setup/canonical/leaf/metadata work, NOT
+pure canonicalization. Snapshot costs44.808/41.590/44.854ms and validation
+14.729/12.737/14.376ms are separate stages; do not add nested phase totals twice.
+Serial PRIMARY projection is53,352E/69,205M; unique preparation projects
+40,037E/51,916M plus separate alternative projection2,116E/2,967M, then still
+imports repeated T12. Once-private
+allocations are566/834/834 and tracked copies1,305,854/1,329,790/1,329,790B,
+excluding MAIN/load/follow-on validator/writer. Preparation peaks are
+4,320,064/4,318,500/4,318,500B; payload214,528/213,056/213,056B is HANDLE capacity,
+not all genome backing, and all private preparation CURRENT values end0.
+
+Native admission429,038,250/429,824,682B adds source CURRENT26,018,581B ONCE for
+the shared MAIN budget, controller366,485/1,152,917B and three128MiB private LIMITs.
+Whole-workspace conservative reservations896/1312MiB (serial/prepared) differ
+from CURRENT/RSS; survivor validation separately reserves800MiB. Four workers
+run THREE unique jobs, not proven four-way activity. MERGE peak decreases from
+14,728,856 to14,263,215B, but extra preparation owners and RSS preclude an overall
+memory win; output current8,625,823B/peak10,884,175B is unchanged, final MAIN192B.
+Parallel preparation improves that phase but gives NO overall speed/memory win
+in this one observation, so serial remains default. Author audit and ROOT's
+independent byte/hash/metrics read PASS. Finite exported-wire checks establish
+UA/acyclic geometry, not full-genome or represented-world enumeration. Final packet/document review and scoped
+closure are pending. The SAME goal stays ACTIVE1/5; App80 is unselected.
 
 ## Seventy-eighth campaign: private merge preparation and five-command grammars
 

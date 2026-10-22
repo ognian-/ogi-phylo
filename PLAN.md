@@ -183,8 +183,27 @@ replay is implied by the new authorization.
 
 Selected AFTER genuine C46/larch78 closure14:45:28UTC at shared `b2ab892`,
 C `ec97028`, app `e99f4e4`, libogi `cd0b04f`, all clean/drained. The SAME NEW
-goal is ACTIVE1/5; ordinal2 remains uncounted. This section is PLAN ONLY until
-independent review and ROOT's commit, before production/test changes.
+goal is ACTIVE1/5; ordinal2 remains uncounted. Reviewed concrete plan `f2760e9`
+preceded implementation. Status: IMPLEMENTED, all five affected runtime scopes
+PASS; FIRST finite evaluation PASS, final packet/document review and coordinated
+closure PENDING.
+Resident `3b044bc` stages aliased input handles and rejects result/report overlap
+before writes. Frontend `8d9bfe6` supplies genuine `merge`/`fitch`/`merge_prepared`
+grammars and separate12-clause meaning;17 active bootstrap verbs remain. Old
+serial APIs/actions/wires stay unchanged; preparation is explicitly opt-in.
+
+FIRST Release28/28 and Debug/ASan/UBSan/TSan19/19 each pass; native qualification
+jobs are drained.
+The first affected Release build retained an independent-test ADL helper
+collision, fixed by TEST-only `2fa7cdc` before runtime; source-review-only worker
+clamping/real-alternative-allele test corrections are NOT failed executions.
+The FIRST frozen three-child `[DAG,T12,T13,T12]` acquisition/checker pass without
+failure/retry: distinct trees enrich the original DAG to13,490N/17,517E/23,417M,
+with identical final bytes across serialP1/preparedP1/preparedP4. PreparedP4
+reduces preparation but remains slower overall and uses more RSS; serial stays
+default. Final packet/document review and ordinal2 closure remain pending.
+See [current evidence](RESULTS.md#seventy-ninth-campaign-opt-in-resident-prepared-merge);
+no universal performance, complete-grammar or ordinal2-closure claim is made.
 
 - Expose the working78 seam through DISTINCT `workspace::merge_graphs_prepared`
   and `merge_prepared(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]])`. Native79 ownership
