@@ -5,7 +5,63 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [opt-in cooled weighted SPR selection](#ninety-first-campaign-opt-in-cooled-weighted-spr-selection), qualified as below; paired final review/scoped clean-drained closure PASS, counted ONCE at ACTIVE9/10. Preceding completed histories are not recounted.
+Current implementation: [interactive weighted/cooled retained walks](#ninety-second-campaign-interactive-weightedcooled-retained-walks), qualified as below; final paired review/scoped clean-drained closure completes THIS SAME goal10/10, counted ONCE. No campaign93 or new goal is authorized; previous histories are not recounted.
+
+## Ninety-second campaign: interactive weighted/cooled retained walks
+
+FINAL reviewed plan `c206106` precedes frontend `d2b1c84`, copied writer
+`3a552a1`, private grammar `15c949d`, actual command `b9fa725` and CLI `7cac141`.
+`merger_walk_weighted(...,anneal(STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM))`
+reaches ONLY the existing final-only typed82/91 route. Temperature is
+TEMP_MILLI/1000.0, cooling is COOL_PPM/1000000.0 with COOL_PPM<=1000000;
+zero temperature is explicit weighted greedy, never the old uniform default.
+This fixed-point script subset adds no floating-expression language, kernel,
+owner, checkpoint/fanout permutation or implicit public output.
+
+Independent kind53 syntax/meaning uses actual outer8/anneal5 captures,
+source-ordered outer6 then inner5 NO-FOLD syntax, all-name-before-fold checks and
+eleven checked roles. NEW-kind-only word5 holds TEMP_MILLI, not old numeric-count
+metadata; word13 holds cooling and word14 the real constant environment.
+Existing fact16/read24/constants22/capture caps stay. The old54-atom group stays
+exact; the second immutable outer group becomes36 atoms without capacity growth.
+Old49..52 layouts, policies/defaults, dispatch/counters and wires remain exact.
+
+New copied schemas52/60/33/19 keys emit summary then job/LAST/two assignments
+per row, at most17 rows. Floating fields use lossless C %a hex doubles, not
+truncated integers or reconstructed fixed-point echoes. Aggregate trajectory
+entry/exit T/index/RNG/spending and whole budget histories remain distinct from
+the actual copied LAST step/strict best/selected witness. No full step journal
+is claimed on wire. Caller sizeof, postcleanup CURRENT, limits and cumulative
+MERGE are separate. Success counts once before I/O; failure once iff ANY
+baseline/endpoint add_attempted, even added0; sticky errors/EPIPE never replay.
+
+Independent ordered-tree/Sankoff and broad CDF bounds at TEMP1443, not native
+exp bits, pin id12 rate1 indices16/19/18 and id9 rate0 indices13/12/1 with paid
+spending retained through improvement. Both final-only unions13N16E4M have
+three inputs/31N28E; no intermediate checkpoint import. Typed91 controls match
+script science, exact genomes/weights/UA/RNG/T/index/whole histories on P1/P4.
+TEMP0 six-taxon greedy3→4 uses zero draws versus old uniform paid5→7/one draw;
+id4 budget0 retains known2/UA1 after choosing3/UA2. Mixed rows, explicit
+source-free publication/full16 slots, constants/NeedInput, guard0 versus real
+baseline/endpoint attempt1, canonical-cap zero-added poison, later walk prefixes
+and EPIPE qualify through independent command/CLI tests. No invented CLI flag.
+
+FIRST actual Release18/18 PASS4.177s; D/A/U/T10/10 PASS2.372/4.199/2.955/9.092s,
+all explicit captured CTest0. New CLI five methods/34 children pass EACH profile;
+Release additionally covers121 old CLI children (155 total). One supplemental
+ROOT-requested Release help-only child separately returns0: stdout16171B,
+stderr0 and the full signature present. Existing stay EOF-bounded16384B
+capture passes all five profiles, not inferred merely from decoded help length.
+
+FIRST combined R/D/A/U/T builds24.795/16.532/25.215/29.761/20.751s (j2); separate
+production-only Release9.725s also captures0. No genuine App compile/runtime
+failure, repair or retry. Enclosing tools separately returned1 despite captured
+build/test/help0; causes UNKNOWN, no diagnosis/rerun. Original per-wrapper JSONs,
+consolidated status, help bytes and logs remain external `campaign60-larch92.VUEL42`.
+Configured incremental/nonisolated costs are not cold compiler/RSS, biological
+improvement, scaling/library-performance evidence or full non-ML parity.
+All native/compiler/help jobs drained; final paired review/scoped clean closure
+counts10 ONCE and completes THIS SAME goal. Do not start an eleventh campaign.
 
 ## Ninety-first campaign: opt-in cooled weighted SPR selection
 

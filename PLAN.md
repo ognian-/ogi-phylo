@@ -3,7 +3,7 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **9/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **10/10; SAME goal COMPLETE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
@@ -18,8 +18,9 @@ scopes follow actual results and the full non-ML parity priorities below, not a
 ten-feature promise. No compulsory benchmark/20B/production gate. Use disjoint
 authors, non-author review, proportionate checks, concise results and scoped
 commits before each clean/drained closure. Root owns max4 global compiler jobs.
-Continue under the SAME goal to genuine10/10, with no eleventh campaign; earlier
-completed runs remain historical and are not recounted.
+All ten campaigns are implemented, independently reviewed, qualified and closed
+under the SAME goal10/10. No eleventh is selected or started; earlier completed
+runs remain historical and are not recounted.
 
 ## Completed authorization — C46–50 / larch78–82
 
@@ -200,7 +201,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign92 — interactive weighted/cooled retained walks: planned
+## Campaign92 — interactive weighted/cooled retained walks: complete,10/10
 
 FINAL authorized campaign, selected from genuine App91/C59 closure at9/10.
 Expose ONE existing final-only typed82/91 route as
@@ -256,6 +257,41 @@ D/A/U/T, max4 GLOBAL compiler jobs, external60/92 originals, no large/performanc
 or biology gate. Count10 only after actual reviewed/scoped committed clean-
 drained paired closure; complete SAME goal and do NOT start campaign93.
 Full non-ML parity and novel algorithms remain longer-term work.
+
+Frontend `d2b1c84`, isolated copied writer `3a552a1`, private grammar `15c949d`,
+actual command `b9fa725`, CLI `7cac141` and registration `d7fd576` qualify after
+independent source/science reviews. New-kind-only word5 holds temperature;
+old layouts/fallbacks remain exact. Actual output schemas are summary52/job60/
+LAST33/assignment19, with C %a floats, aggregate trajectory bounds distinct
+from LAST and honest physical budgets. No new native algorithm is introduced.
+FIRST actual Release18/18 and D/A/U/T10/10 PASS, each with34 new CLI children;
+independent retained-tree science, actual typed91 controls, explicit0-greedy vs
+old uniform, rate0/1, live grammar edits, ownership/full slots/public failure
+prefixes/once-only effects and EPIPE pass. No genuine compile/runtime failure,
+repair or rerun. Unknown enclosing-tool status discrepancies are retained
+separately from explicit successful builds/CTest statuses, not diagnosed away.
+Paired C60 qualifies with its original31 passes plus one repaired old frontend
+supplement and FIRST focused sanitizers. Final independent reviews/scoped
+commits/clean-drained closure count10 ONCE and complete SAME goal10/10. No93
+is started. RESULTS/external60VUEL42 retain exact costs/originals/limitations;
+no timing, biological, full-C or full non-ML parity win is claimed.
+
+Recommended next, NOT started: bounded ALL-profitable move collection with a
+usable retained merge-back route. Larch2's all-moves path does not apply its
+best-moves trim (`tools/larch2.cpp`2121–2129,2193–2197). Current
+`src/radius_spr_collect.cpp`23–36,205–234 fixes K<=4 and retains only its sorted
+prefix; repeating that operation returns the same prefix, not remaining moves.
+An explicit additive ALL policy should finish the complete PAIR_CAP-bounded
+scan, preserve all strict-profitable directed occurrences in native traversal
+order and reuse fresh ALL-row total+UA verification, rollback-before-import,
+serial public-prefix semantics and ONE assigned output per row. Keep old topK
+defaults/schemas exact; do not allocate an owner per alternative or invent
+topology deduplication. Existing five-leaf R3 science has six profitable directed
+records/five topologies, furnishing a real beyond-four oracle. First plan exact
+admission/report/failure contracts under a new authorization; no93 is selected.
+Later patience must compare the actual CURRENT DAG minimum-parsimony objective,
+not a walk endpoint score or duplicate count; novel algorithms remain after
+full non-ML parity.
 
 ## Campaign91 — opt-in cooled weighted retained SPR selection: complete,9/10
 
