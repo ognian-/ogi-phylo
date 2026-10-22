@@ -1812,6 +1812,69 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
   report.controller = fitch_budget(controller);
   return succeeded;
 }
+bool workspace::run_prepared_imports(merge_dag& merger, const graph* const* sources,
+                                      const size_t* first, const size_t* mapping,
+                                      size_t count, size_t unique,
+                                      resident_prepared_merge_report& prepared, error& err,
+                                      bool retained) noexcept {
+  auto& report = prepared.common;
+  const auto cancelled = [&](uint64_t offset) noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err, errc::unsupported, offset, retained
+      ? "retained prepared ingestion cancelled; accepted input prefix is retained"
+      : "resident merge cancelled at a synchronous boundary; no result published");
+    return true;
+  };
+  memory_budget controller{options_.controller_bytes};
+  memory_budget preparation_memory[4]{memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes},
+                                     memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes}};
+  bool imported{};
+  {
+    merge_preparation inputs[4]{}; merge_preparation_job jobs[4]{};
+    sampling_executor executor{};
+    imported = [&]() noexcept {
+      for (size_t i = 0; i < unique; ++i) {
+        jobs[i].id = first[i]; jobs[i].source = sources[first[i]]; jobs[i].output = &inputs[i];
+        jobs[i].options = {.memory=&preparation_memory[i], .storage=options_.storage, .workers=1,
+                           .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+      }
+      const sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
+        .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
+      if (!executor.initialize(unique, batch_options, err)) return false;
+      for (size_t i = 0; i < unique; ++i) {
+        bool first_budget = true;
+        for (size_t k = 0; k < i; ++k)
+          if (sources[first[k]]->memory == sources[first[i]]->memory) first_budget = false;
+        if (first_budget && !checked_add(prepared.source_current_bytes,
+              sources[first[i]]->memory->current(), prepared.source_current_bytes))
+          return fail(err, errc::overflow, i, "prepared merge source CURRENT overflow");
+      }
+      prepared.controller_current_bytes = controller.current();
+      if (!executor.run_merge_preparation(jobs, unique, prepared.batch, err)) {
+        if (prepared.batch.cancelled) report.cancelled = true;
+        return false;
+      }
+      for (size_t i = 0; i < count; ++i) {
+        if (cancelled(i)) return false;
+        auto& input = report.inputs[i]; input.attempted = true;
+        const auto add_start = clock_ns();
+        const bool added = merger.add_prepared(inputs[mapping[i]], prepared.imports[i], err);
+        input.add_ns = clock_ns() - add_start;
+        if (!added) { input.problem = err.code; input.problem_offset = err.offset; return false; }
+        input.added = true; ++report.added;
+      }
+      return true;
+    }();
+    for (size_t i = 0; i < unique; ++i) {
+      prepared.preparations[i].status = jobs[i].status;
+      prepared.preparations[i].preparation = jobs[i].report;
+    }
+  } // Join/frame records, executor and all borrowed preparations retire.
+  for (size_t i = 0; i < unique; ++i) prepared.preparations[i].memory = merge_budget(preparation_memory[i]);
+  prepared.controller = merge_budget(controller);
+  return imported;
+}
 bool workspace::merge_graphs(const char* destination, const object_handle* requested, size_t count,
                             object_handle& result, resident_merge_report& report, error& err) noexcept {
   return merge_graphs_impl(destination, requested, count, result, report, nullptr, err);
@@ -1924,54 +1987,7 @@ bool workspace::merge_graphs_impl(const char* destination, const object_handle* 
       report.initialize_ns = clock_ns() - initialize_start;
       if (!initialized) return false;
       if (prepared) {
-        memory_budget controller{options_.controller_bytes};
-        memory_budget preparation_memory[4]{memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes},
-                                           memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes}};
-        bool imported{};
-        {
-          merge_preparation inputs[4]{}; merge_preparation_job jobs[4]{};
-          sampling_executor executor{};
-          imported = [&]() noexcept {
-            for (size_t i = 0; i < unique; ++i) {
-              jobs[i].id = first[i]; jobs[i].source = sources[first[i]]; jobs[i].output = &inputs[i];
-              jobs[i].options = {.memory=&preparation_memory[i], .storage=options_.storage, .workers=1,
-                                 .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
-            }
-            const sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
-              .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
-            if (!executor.initialize(unique, batch_options, err)) return false;
-            for (size_t i = 0; i < unique; ++i) {
-              bool first_budget = true;
-              for (size_t k = 0; k < i; ++k)
-                if (sources[first[k]]->memory == sources[first[i]]->memory) first_budget = false;
-              if (first_budget && !checked_add(prepared->source_current_bytes,
-                    sources[first[i]]->memory->current(), prepared->source_current_bytes))
-                return fail(err, errc::overflow, i, "prepared merge source CURRENT overflow");
-            }
-            prepared->controller_current_bytes = controller.current();
-            if (!executor.run_merge_preparation(jobs, unique, prepared->batch, err)) {
-              if (prepared->batch.cancelled) report.cancelled = true;
-              return false;
-            }
-            for (size_t i = 0; i < count; ++i) {
-              if (cancelled(i)) return false;
-              auto& input = report.inputs[i]; input.attempted = true;
-              const auto add_start = clock_ns();
-              const bool added = merger.add_prepared(inputs[mapping[i]], prepared->imports[i], err);
-              input.add_ns = clock_ns() - add_start;
-              if (!added) { input.problem = err.code; input.problem_offset = err.offset; return false; }
-              input.added = true; ++report.added;
-            }
-            return true;
-          }();
-          for (size_t i = 0; i < unique; ++i) {
-            prepared->preparations[i].status = jobs[i].status;
-            prepared->preparations[i].preparation = jobs[i].report;
-          }
-        } // Join/frame records, executor and all borrowed preparations retire.
-        for (size_t i = 0; i < unique; ++i) prepared->preparations[i].memory = merge_budget(preparation_memory[i]);
-        prepared->controller = merge_budget(controller);
-        if (!imported) return false;
+        if (!run_prepared_imports(merger, sources, first, mapping, count, unique, *prepared, err)) return false;
       } else for (size_t i = 0; i < count; ++i) {
         if (cancelled(i)) return false;
         auto& input = report.inputs[i]; input.attempted = true;

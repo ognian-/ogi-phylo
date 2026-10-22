@@ -302,6 +302,105 @@ bool workspace::add_merger(merger_handle handle, object_handle source_handle,
   return succeeded;
 }
 
+bool workspace::add_merger_prepared(merger_handle handle, const object_handle* requested,
+                                    size_t count, resident_merger_prepared_add_report& report,
+                                    error& err) noexcept {
+  object_handle handles[4]{};
+  if (requested && count && count <= 4)
+    for (size_t i = 0; i < count; ++i) handles[i] = requested[i];
+  report = {}; report.count = count;
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle, err)) return false;
+  auto& owner = *merger_;
+  error observation{}; inspect_merger(handle, report.before, observation);
+  const bool succeeded = [&]() noexcept {
+    if (!owner.native.usable())
+      return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before further work");
+    if (!requested || !count || count > 4)
+      return fail(err, errc::resource_limit, 0, "retained prepared ingestion needs 1..4 ordered source handles");
+    const graph* sources[4]{}; size_t first[4]{}, mapping[4]{}, unique{};
+    for (size_t i = 0; i < count; ++i) {
+      report.inputs[i].source = handles[i];
+      sources[i] = graph_view(handles[i], err); if (!sources[i]) { err.offset = i; return false; }
+      const auto& source = *sources[i];
+      if (objects_[handles[i].slot].kind == object_kind::anchored_fragment || !source.finalized ||
+          !source.memory || source.root >= source.nodes.size())
+        return fail(err, errc::invalid_graph, i, "merger add requires an ordinary finalized complete source");
+      if (source.nodes.size() > options_.max_nodes || source.edges.size() > options_.max_edges)
+        return fail(err, errc::resource_limit, i, "retained-merger source exceeds workspace graph bounds");
+      if (source.nodes[source.root].genome.id || source.nodes[source.root].genome.count) {
+        genome_difference_cursor probe{}; error ignored{};
+        const auto boundary = source.nodes[source.root].genome;
+        if (source.genome_storage.begin_difference(boundary, boundary, probe, ignored))
+          return fail(err, errc::unsupported, source.root, "ordinary merge input requires a reference UA; use anchored ingestion for fixed boundaries");
+      }
+      size_t index = unique;
+      for (size_t k = 0; k < unique; ++k) {
+        const auto& prior = handles[first[k]];
+        if (handles[i].owner == prior.owner && handles[i].slot == prior.slot && handles[i].generation == prior.generation) {
+          index = k; break;
+        }
+      }
+      if (index == unique) {
+        first[unique] = i; report.preparations[unique].source = handles[i];
+        report.preparations[unique].input_index = i; ++unique;
+      }
+      mapping[i] = index; report.input_to_preparation[i] = index;
+    }
+    report.unique_sources = unique;
+    if (!options_.workers || options_.workers > 64 || !options_.controller_bytes || !options_.merge_preparation_bytes)
+      return fail(err, errc::resource_limit, 0, "invalid retained prepared-ingestion worker/private-budget plan");
+    workspace_snapshot inventory{}; if (!list_objects(inventory, err)) return false;
+    uint64_t private_limits{}, reservation{};
+    if (!checked_mul(unique, options_.merge_preparation_bytes, private_limits) ||
+        !checked_add(inventory.reserved_bytes, options_.controller_bytes, reservation) ||
+        !checked_add(reservation, private_limits, reservation))
+      return fail(err, errc::overflow, 0, "retained prepared-ingestion aggregate reservation overflow");
+    report.reserved_bytes = reservation;
+    report.controller.limit_bytes = options_.controller_bytes;
+    for (size_t i = 0; i < unique; ++i) report.preparations[i].memory.limit_bytes = options_.merge_preparation_bytes;
+    if (reservation > options_.aggregate_bytes)
+      return fail(err, errc::resource_limit, 0, "retained prepared-ingestion held/private LIMITs exceed aggregate capacity");
+    const auto cancelled = [&]() noexcept {
+      if (!options_.cancellation.stop_requested()) return false;
+      report.cancelled = true;
+      fail(err, errc::unsupported, 0, "retained prepared ingestion cancelled; accepted input prefix is retained");
+      return true;
+    };
+    if (cancelled()) return false;
+    // Concrete shared79 work storage is private, not a fabricated public graph
+    // operation. Export only meaningful neutral ingestion observations below.
+    resident_prepared_merge_report work{};
+    work.common.count = count;
+    for (size_t i = 0; i < count; ++i) work.common.inputs[i].source = handles[i];
+    const bool imported = run_prepared_imports(owner.native, sources, first, mapping,
+                                               count, unique, work, err, true);
+    report.added = work.common.added; report.cancelled = work.common.cancelled;
+    report.batch = work.batch; report.controller = work.controller;
+    report.source_current_bytes = work.source_current_bytes;
+    report.controller_current_bytes = work.controller_current_bytes;
+    for (size_t i = 0; i < count; ++i) { report.inputs[i] = work.common.inputs[i]; report.imports[i] = work.imports[i]; }
+    for (size_t i = 0; i < unique; ++i) {
+      report.preparations[i].status = work.preparations[i].status;
+      report.preparations[i].preparation = work.preparations[i].preparation;
+      report.preparations[i].memory = work.preparations[i].memory;
+    }
+    return imported && !cancelled();
+  }();
+  bool attempted{};
+  for (size_t i = 0; i < 4; ++i) attempted = attempted || report.imports[i].attempted;
+  // No native attempt means no owner mutation, including a proven WAITING
+  // phase or its latched poison cause. Actual imports expose their real prefix.
+  if (attempted) {
+    if (!owner.native.usable()) {
+      owner.phase = merger_phase::failed; owner.problem = err.code; owner.problem_offset = err.offset;
+    } else owner.phase = owner.native.retained_subdag_status().dirty ? merger_phase::staged : merger_phase::ready;
+  }
+  report.cumulative = owner.native.metrics;
+  observation = {}; inspect_merger(handle, report.after, observation);
+  return succeeded;
+}
+
 bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t start,
                                size_t count, uint64_t radius, uint64_t pair_cap,
                                uint64_t max_moves, resident_merger_collect_report& report,

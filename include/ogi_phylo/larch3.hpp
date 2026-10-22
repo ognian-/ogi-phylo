@@ -282,6 +282,20 @@ struct resident_prepared_merge_report {
   // native admission adds these plus each unique preparation LIMIT.
   uint64_t source_current_bytes{}, controller_current_bytes{};
 };
+struct resident_merger_prepared_add_report {
+  merger_stats before{}, after{};
+  uint64_t count{}, added{}, unique_sources{}, reserved_bytes{}, total_ns{};
+  bool cancelled{};
+  uint64_t input_to_preparation[4]{};
+  resident_merge_input_report inputs[4]{};
+  merge_preparation_batch_metrics batch{};
+  resident_prepared_merge_job_report preparations[4]{};
+  merge_prepared_add_report imports[4]{};
+  resident_merge_budget controller{};
+  uint64_t source_current_bytes{}, controller_current_bytes{};
+  // ONE whole-lifetime retained MERGE observation, NOT a per-call delta.
+  merge_metrics cumulative{};
+};
 struct resident_fragment_final_report {
   resident_merge_report common{};
   fragment_context_batch_report fragments{};
@@ -784,6 +798,9 @@ class workspace {
                          resident_minimum_sample_report*, error&) noexcept;
   bool merge_graphs_impl(const char*, const object_handle*, size_t, object_handle&,
                          resident_merge_report&, resident_prepared_merge_report*, error&) noexcept;
+  bool run_prepared_imports(merge_dag&, const graph* const*, const size_t* first,
+                            const size_t* mapping, size_t count, size_t unique,
+                            resident_prepared_merge_report&, error&, bool retained = false) noexcept;
   bool spr_trees_impl(const char*, const object_handle*, size_t count, uint64_t seed,
                       uint64_t start, uint64_t trials, object_handle (&outputs)[4],
                       resident_spr_report*, resident_minimum_spr_report*,
@@ -1153,6 +1170,13 @@ class workspace {
   // preserved; no source pointer, output, extra LIMIT or root intent is retained.
   bool add_merger(merger_handle, object_handle source,
                   resident_merger_add_report&, error&) noexcept;
+  // Independent private preparation, then ordered PUBLIC imports into this
+  // usable owner (including dirty/WAITING). No slot/output/reseed/reconcile.
+  // Typed handles may borrow report storage: stage before reset. Zero-import
+  // failures preserve native history/phase/intents; actual imports can retain
+  // prefixes/poison on failure. Donors may retire after all borrows join/return.
+  bool add_merger_prepared(merger_handle, const object_handle* sources, size_t count,
+                           resident_merger_prepared_add_report&, error&) noexcept;
   // READY-only one-batch collection into the CURRENT retained complete DAG.
   // Baseline/rank accepted prefixes survive failure; callers explicitly publish
   // or reconcile afterwards. No BASE/source handle or graph slot is acquired.
