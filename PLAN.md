@@ -200,6 +200,63 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign92 — interactive weighted/cooled retained walks: planned
+
+FINAL authorized campaign, selected from genuine App91/C59 closure at9/10.
+Expose ONE existing final-only typed82/91 route as
+`merger_walk_weighted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,
+anneal(STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM))`.
+Checked unsigned expressions/constants produce temperature=TEMP_MILLI/1000.0,
+rate=COOL_PPM/1000000.0; require COOL_PPM<=1000000. Zero temperature explicitly
+means weighted greedy, not uniform; typed API retains full-double coverage.
+This is a documented fixed-point script subset, not a floating-expression
+language. No new kernel/owner/native algorithm/checkpoint/fanout permutation.
+Old49..52 grammar/meaning/layout/defaults/wires stay exact.
+
+New kind53/bit52/action4/bind5 has independently authored outer18atom8capture
+and anneal12atom5capture productions. Append newouter to90's second18 group
+(becomes36), old54 group unchanged/no_match-only continuation. Exact original
+parent/wrapper; outer6 NO-FOLD, inner5 structure and NO-FOLD, all names before
+fold, then eleven numeric roles source-order with existing count/start/R/C/S
+guards and cooling guard last. Keep fact16/read24/constants22/capture limits.
+
+Concrete NEW-kind-only layout: syntax/meaning role words are
+[6,7,8,9,10,11,12,3,4,5,13]. Word5 holds TEMP_MILLI (range then value), NOT
+numeric-count metadata. Whole fixed grammar/new kind establishes eleven roles;
+independent meaning pins kind/namecount and native action validates all11.
+Word13 holds COOL_PPM;14 still forwards real constant environment,15 namecount1.
+Do not apply old count-at5 checks to this new layout or alter old49..52 counts.
+No packed32-bit policy/range trick, extra semantic fact or generic schema needed.
+Dispatch extracts seven ordinary numbers plus thresholds/budget/TEMP/COOL from
+their explicit slots and calls ONLY existing typed walk_merger with weighted
+options; aliases/early validation/checked total history/journals remain real.
+
+Whole diagnostic short labels SEED,MOVE,TEMP,COOL use106+NUL107 within112;
+help keeps TEMP_MILLI/COOL_PPM and explains units/zero/rate bounds. Compact old
+prose only as needed; preserve all signatures/contracts and actual stay capture,
+not a guessed payload-only limit. Success counts ONCE before I/O; failed command
+counts once iff any baseline/endpoint add_attempted, even added0. Preserve public
+prefixes/sticky failure/NeedInput/EPIPE with no scientific replay or implicit output.
+
+One small copied-report writer exposes actual selection/T0/rate, per-step used
+temperature/global cooling index, RNG/spend and total+UA/assignment/merge/budgets.
+Do not truncate doubles into integer fields, fake checkpoints or conflate LAST
+with aggregate trajectory. Freeze exact bounded schemas/float representation
+before tests; old response writers untouched. No response/schema framework.
+Physical caller bytes/current/limits/cumulative fields stay honestly distinct.
+
+Disjoint frontend/writer/private-grammar/actual-command/CLI authors and
+non-author reviews. Pin independent mixed-CDF/cooling trajectories vs actual
+typed91, explicit0-greedy vs olduniform, rate0/1, expressions/constants and real
+eleven-role/newword5/environment edit/reuse/P1P4, fixed-point/error cuts/bounds,
+prework0/publicattempt1/zero-added or later-prefix poison where reachable,
+source-free/fullslots/explicit publish, old49..52 controls/help/NeedInput/EPIPE.
+No invented CLI flags/phases or native exp-bit oracle. Affected Release/focused
+D/A/U/T, max4 GLOBAL compiler jobs, external60/92 originals, no large/performance
+or biology gate. Count10 only after actual reviewed/scoped committed clean-
+drained paired closure; complete SAME goal and do NOT start campaign93.
+Full non-ML parity and novel algorithms remain longer-term work.
+
 ## Campaign91 — opt-in cooled weighted retained SPR selection: complete,9/10
 
 Selected from genuine App90/C58 closure at8/10. Add an append-only explicit
