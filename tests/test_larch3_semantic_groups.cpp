@@ -50,8 +50,9 @@ struct fixture {
   grammar::native_result native_mode{grammar::native_result::ready};
   size_t extra_reads{}, prefill_outputs{}, action_count{21};
   bool invalid_optional_owner{};
-  bool objects{}, parse_objects{};
+  bool objects{}, parse_objects{}, named_graphs{}, parse_named_graphs{};
   language::object_command_syntax parsed[16]{};
+  language::named_graph_command_syntax named_parsed[16]{};
 };
 
 grammar::native_result leaf(ckit::context& context, void* opaque, uint16_t action,
@@ -74,12 +75,14 @@ void semantic_rule(ckit::context& context, ckit::delta& output, void* opaque) no
   auto& state = *static_cast<fixture*>(opaque);
   const auto owner = context.subject().handle;
   CHECK(owner.slot < 16); ++state.calls[owner.slot];
-  if (state.parse_objects) {
+  if (state.parse_objects || state.parse_named_graphs) {
     size_t begin{}, end = context.token_count();
     while (begin < end && context.token_at(begin).kind == ckit::token_kind::newline) ++begin;
     while (end > begin && context.token_at(end-1).kind == ckit::token_kind::newline) --end;
     if (end > begin && ckit::equal(context.text(context.token_at(end-1)), ckit::literal(";"))) --end;
-    state.outcomes[owner.slot] = language::recognize_object_command(context, begin, end, state.parsed[owner.slot]);
+    state.outcomes[owner.slot] = state.parse_named_graphs
+      ? language::recognize_named_graph_command(context, begin, end, state.named_parsed[owner.slot])
+      : language::recognize_object_command(context, begin, end, state.parsed[owner.slot]);
     return;
   }
   if (named(context, "predecessor")) return;
@@ -92,8 +95,9 @@ void semantic_rule(ckit::context& context, ckit::delta& output, void* opaque) no
   const grammar::semantic_bindings bindings{
     inputs, 2, {}, leaf, &state, state.action_count
   };
-  state.outcomes[owner.slot] = state.objects
-    ? grammar::apply(language::object_command_semantics(), bindings, context, output)
+  state.outcomes[owner.slot] = state.named_graphs
+    ? grammar::apply(language::name_list_command_semantics(), bindings, context, output)
+    : state.objects ? grammar::apply(language::object_command_semantics(), bindings, context, output)
     : language::apply_resident_command_semantics(bindings, context, output);
 }
 ckit::options options() noexcept {
@@ -240,13 +244,13 @@ void no_fallthrough_and_atomicity() noexcept {
   }
 }
 
-void exact_two_read_budget(bool objects = false) noexcept {
+void exact_two_read_budget(bool objects = false, bool named_graphs = false) noexcept {
   constexpr size_t counts[]{22,23};
   for (size_t extras : counts) {
-    fixture state{}; state.objects = objects; state.extra_reads = extras; ckit::graph graph{options()};
+    fixture state{}; state.objects = objects; state.named_graphs = named_graphs; state.extra_reads = extras; ckit::graph graph{options()};
     const auto rule = install(graph, state, "predecessor; builder;");
     const auto prior = find(graph, "predecessor"), owner = find(graph, "builder");
-    publish_syntax(graph, owner, objects ? 1 : 36, objects ? 1 : 2); CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
+    publish_syntax(graph, owner, named_graphs ? 47 : objects ? 1 : 36, objects ? 1 : 2); CHECK(graph.publish_fact(prior, language::command_key, {}) == ckit::result::ok);
     ckit::delta prepared;
     CHECK(graph.prepare(rule, owner, prepared) == (extras == 22 ? ckit::result::ok : ckit::result::exhausted));
     CHECK(state.outcomes[owner.slot] == grammar::status::matched && state.native_calls[owner.slot] == 1);
@@ -287,13 +291,13 @@ void object_clauses() noexcept {
   }
 }
 
-void object_dependencies(size_t workers) noexcept {
-  fixture state{}; state.objects = true; state.action_count = 6;
+void object_dependencies(size_t workers, bool named_graphs = false) noexcept {
+  fixture state{}; state.objects = !named_graphs; state.named_graphs = named_graphs; state.action_count = named_graphs ? 7 : 6;
   ckit::graph graph{options()}; const auto rule = install(graph, state, "predecessor; use; stable;");
   const auto prior = find(graph, "predecessor"), owner = find(graph, "use");
   commit(graph, rule, owner); // own syntax is genuinely unknown
   CHECK(state.outcomes[owner.slot] == grammar::status::blocked && !state.native_calls[owner.slot]);
-  publish_syntax(graph, owner, 1, 1); commit(graph, rule, owner);
+  publish_syntax(graph, owner, named_graphs ? 47 : 1, named_graphs ? 2 : 1); commit(graph, rule, owner);
   CHECK(state.outcomes[owner.slot] == grammar::status::blocked && !state.native_calls[owner.slot]);
   ckit::delta pending;
   CHECK(graph.prepare(rule, owner, pending) == ckit::result::ok);
@@ -371,6 +375,64 @@ void object_productions() noexcept {
   const auto rule = install(graph, unrelated, "merge(out,a,b);"); const auto owner = graph.region(0).handle;
   commit(graph, rule, owner); CHECK(unrelated.outcomes[owner.slot] == grammar::status::no_match);
 }
+
+void named_graph_clauses() noexcept {
+  constexpr uint64_t kinds[]{15,16,47};
+  for (uint64_t kind : kinds) for (uint64_t count = 2; count <= 5; ++count) {
+    fixture state{}; state.named_graphs = true; state.action_count = 7;
+    ckit::graph graph{options()}; const auto rule = install(graph, state, "use;");
+    const auto owner = find(graph, "use"); publish_syntax(graph, owner, kind, count); commit(graph, rule, owner);
+    const auto out = graph.fact(owner, language::command_key);
+    CHECK(state.outcomes[owner.slot] == grammar::status::matched && out.present);
+    CHECK(state.native_calls[owner.slot] == 1 && state.selected_action[owner.slot] == (kind == 15 ? 6 : 1));
+    CHECK(out.value.words[0] == kind && out.value.words[15] == count && out.value.words[14] == 7);
+  }
+  constexpr uint64_t bad[][2]{{15,1},{15,6},{16,0},{16,6},{47,1},{47,6},{1,2}};
+  for (const auto& input : bad) {
+    fixture state{}; state.named_graphs = true; state.action_count = 7;
+    ckit::graph graph{options()}; const auto rule = install(graph, state, "use;");
+    const auto owner = find(graph, "use"); publish_syntax(graph, owner, input[0], input[1]); commit(graph, rule, owner);
+    CHECK(state.outcomes[owner.slot] == grammar::status::no_match && !state.native_calls[owner.slot]); absent(graph, owner);
+  }
+}
+
+void named_graph_productions() noexcept {
+  struct example { const char* source; uint64_t kind, names; };
+  constexpr example cases[]{
+    {"merge(a,b);",16,2},{"merge(a,b,c);",16,3},{"merge(a,b,c,d);",16,4},{"merge(a,b,c,d,e);",16,5},
+    {"fitch(a,b);",15,2},{"fitch(a,b,c);",15,3},{"fitch(a,b,c,d);",15,4},{"fitch(\na,b,\nc,d,e\n);",15,5},
+    {"merge_prepared(a,b);",47,2},{"merge_prepared(a,b,c);",47,3},
+    {"merge_prepared(a,b,c,d);",47,4},{"merge_prepared(a,b,c,d,e);",47,5}
+  };
+  for (const auto& expected : cases) {
+    fixture state{}; state.parse_named_graphs = true; ckit::graph graph{options()};
+    const auto rule = install(graph, state, expected.source); const auto owner = graph.region(0).handle;
+    commit(graph, rule, owner); const auto& parsed = state.named_parsed[owner.slot];
+    CHECK(state.outcomes[owner.slot] == grammar::status::matched && parsed.kind == expected.kind);
+    CHECK(parsed.name_count == expected.names && parsed.candidates == (uint64_t{1} << (expected.kind-1)));
+    for (size_t i = 0; i < expected.names; ++i) {
+      CHECK(parsed.names[i].end == parsed.names[i].begin+1);
+      const auto spelling = graph.token_text(graph.region_token(owner, parsed.names[i].begin));
+      CHECK(spelling.size == 1 && spelling.data[0] == char('a'+i));
+    }
+    CHECK(!graph.fact(owner, language::syntax_key).present && !graph.fact(owner, language::command_key).present);
+  }
+  struct malformed { const char* source; uint64_t begin{}, end{}; };
+  constexpr malformed bad[]{ {"merge(a);"},{"merge(a,b,c,d,e,f);"},{"fitch(a,1);"},
+    {"merge_prepared(a,b,);"},{"merge_prepared(a,b)(c);"},
+    {"merge(a+b,c);",6,9},{"fitch(a,b c);",8,11},{"merge_prepared(a,b,(c));",19,22} };
+  for (const auto& input : bad) {
+    fixture state{}; state.parse_named_graphs = true; ckit::graph graph{options()};
+    const auto rule = install(graph, state, input.source); const auto owner = graph.region(0).handle;
+    commit(graph, rule, owner); const auto& parsed = state.named_parsed[owner.slot];
+    CHECK(state.outcomes[owner.slot] == grammar::status::native_error && parsed.kind);
+    if (input.end) CHECK(parsed.problem.begin == input.begin && parsed.problem.end == input.end);
+    CHECK(!graph.fact(owner, language::syntax_key).present && !graph.fact(owner, language::command_key).present);
+  }
+  fixture unrelated{}; unrelated.parse_named_graphs = true; ckit::graph graph{options()};
+  const auto rule = install(graph, unrelated, "stats(a);"); const auto owner = graph.region(0).handle;
+  commit(graph, rule, owner); CHECK(unrelated.outcomes[owner.slot] == grammar::status::no_match);
+}
 } // namespace
 
 int main() {
@@ -389,5 +451,6 @@ int main() {
   dependency_versions(1,46); dependency_versions(4,46);
   no_fallthrough_and_atomicity(); exact_two_read_budget();
   object_clauses(); object_dependencies(1); object_dependencies(4); object_productions(); exact_two_read_budget(true);
+  named_graph_clauses(); named_graph_productions(); object_dependencies(1,true); object_dependencies(4,true); exact_two_read_budget(false,true);
   puts("resident semantic groups: actual helper selection/dependencies/atomicity/read-budget tests passed");
 }
