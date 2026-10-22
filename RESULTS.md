@@ -5,7 +5,7 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [typed retained budgeted walks and final command migration](#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration), implemented/source-reviewed with qualifying Release53/53 and FIRST Debug/ASan/UBSan/TSan44/44 each PASS; native jobs are drained. FINAL ordinal5 awaits final profile-delta review/scoped closure under the SAME ACTIVE C46–50/larch78–82 goal,4/5. App78–81 are COMPLETE as ordinals1–4. Earlier completed5/5 and10/10 histories remain unchanged; no sixth scope is selected.
+Current implementation: [typed retained budgeted walks and final command migration](#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration), COMPLETE with qualifying Release53/53 and FIRST Debug/ASan/UBSan/TSan44/44 each PASS. Independent final reviews and scoped clean/drained closure PASS; FINAL ordinal5 counts ONCE and the SAME C46–50/larch78–82 goal is COMPLETE5/5. All five campaigns are complete. Earlier histories remain unchanged; no sixth scope is selected or started.
 
 ## Eighty-second campaign: typed retained budgeted walks and final command migration
 
@@ -66,11 +66,10 @@ FIRST Debug/ASan/fail-fast UBSan/TSan each PASS44/44 in22.298/44.967/29.857/
 are0.507/0.539/0.528/0.530s and builds59.073/94.170/112.606/74.815s. These
 are explicitly configured incremental/nonisolated j4 build and j1 CTest wall
 observations, NOT cold/RSS measurements or timing/biology/escape wins. All native/
-compiler jobs are drained. Independent source/test/substantive-document reviews
-PASS; final profile-delta review/scoped closure remain pending. Actual receipts
-belong in external `campaign50-larch82.ABhlwH`. FINAL ordinal5 remains uncounted
-at ACTIVE4/5 until coordinated closure; no sixth
-campaign is selected or started.
+compiler jobs are drained. Independent source/test/functional-evidence and final
+document/profile-delta reviews PASS, as does scoped clean/drained closure. Actual
+receipts remain external in `campaign50-larch82.ABhlwH`. FINAL ordinal5 counts
+ONCE at5/5; the SAME goal is COMPLETE, with no sixth campaign selected or started.
 
 ## Eighty-first campaign: budgeted worsening and original-range command grammars
 

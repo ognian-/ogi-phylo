@@ -29,8 +29,9 @@ primary/binding/scientific handler or compiler frontend is fully grammar-ported.
 Release53/53 now passes with all41 new CLI children after one retained TEST-only
 key-count oracle repair, with production unchanged/no rebuild between runtime
 attempts. FIRST Debug/ASan/UBSan/TSan each pass44/44, retained native science/
-source-free checks pass and native jobs are drained. Final review/scoped closure
-remain pending; FINAL ordinal5 is uncounted at ACTIVE4/5. See [App82 results](RESULTS.md#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration).
+source-free checks pass and native jobs are drained. Independent final review and
+scoped clean/drained closure PASS; FINAL ordinal5 counts ONCE at5/5 and the SAME
+goal is COMPLETE, with no sixth campaign started. See [App82 results](RESULTS.md#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration).
 
 App81 implements an API-first SPR walk policy with explicit per-move
 acceptance threshold and cumulative committed-worsening budget, both default0.

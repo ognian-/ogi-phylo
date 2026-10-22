@@ -3,7 +3,7 @@
 ## Current authorization — C46–50 / larch78–82
 
 The latest user request authorizes exactly FIVE NEW consecutive campaigns after
-completed C45/larch77. Progress is **4/5; SAME goal ACTIVE**, counted only in the
+completed C45/larch77. Progress is **5/5; SAME goal COMPLETE**, counted only in the
 [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4650--larch7882).
 Start with real independent private merge preparation followed by deterministic
 canonical import, and migrate a coherent group of active handwritten resident
@@ -183,7 +183,7 @@ replay is implied by the new authorization.
 
 Selected AFTER genuine ordinal4 closure16:58:24UTC: shared `49d3216`,
 C `1ee9cc7`, app `0c15714`, libogi `cd0b04f`, all clean/drained. The SAME goal
-is ACTIVE4/5; FINAL ordinal5 is uncounted. Independently reviewed concrete plan
+is COMPLETE5/5; FINAL ordinal5 is counted ONCE. Independently reviewed concrete plan
 `22fa64b` preceded source/tests. Native `836230c` implements the typed retained
 overload; frontend `09528c2` completes the twelve remaining whole alternatives/
 meaning clauses and physically removes the old splitter/acceptance/policy
@@ -201,8 +201,8 @@ passes with all41 new CLI children, with NO production fix/rebuild. Originals
 are retained. All seven retained scientific cases pass, including paid14N/19E/
 5M, return14N/19E/3M and four-job27N/49E/12M P1/chain and P4/CDRA unions, not
 a scaling/biology win. Independent source/test/substantive-document reviews PASS;
-final profile-delta review/scoped closure remain pending. FINAL ordinal5 remains
-uncounted at ACTIVE4/5.
+final profile-delta review and scoped clean/drained closure PASS. FINAL ordinal5
+counts ONCE at5/5; the SAME goal is COMPLETE.
 See [current implementation and limits](RESULTS.md#eighty-second-campaign-typed-retained-budgeted-walks-and-final-command-migration).
 No sixth scope/new script command/flag/shared capacity growth is authorized.
 
