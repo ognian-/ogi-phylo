@@ -139,7 +139,7 @@ class WalkCli(unittest.TestCase):
                 process.stdin.write(f'load(source,"{source}");\n');process.stdin.flush();self.assertTrue(process.stdout.readline().startswith("loaded source "))
                 process.stdin.write("merger_begin(grow,source);\n");process.stdin.flush();self.assertTrue(process.stdout.readline().startswith("merger_begin grow "))
                 process.stdin.write("merger_walk_neutral(grow,1979,2718,0,\n");process.stdin.flush();process.stdout.close();process.stdout=None
-                _,error=process.communicate(f'1,3,32,2); save(source,"{never}");\n',timeout=45)
+                _,error=process.communicate(f'1,3,32,1); save(source,"{never}");\n',timeout=45)
                 self.assertEqual(process.returncode,1);self.assertIn("committed_commands=3;",error);self.assertIn("command output failed",error);self.assertFalse(never.exists())
             finally:
                 if process.poll() is None:process.kill();process.communicate()
