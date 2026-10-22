@@ -179,6 +179,119 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign81 — budgeted-worsening SPR and original-range command composition
+
+Selected AFTER genuine ordinal3 closure16:14:34UTC: shared `63380f3`,
+C `0dd19f2`, app `8fa7604`, libogi `cd0b04f`, all clean/drained. SAME goal
+ACTIVE3/5; ordinal4 is uncounted. This is PLAN ONLY until independent full
+review and ROOT's concrete-plan commit, before production/test edits. App82
+remains unselected; no extra command/flag or expanded shared capacity is selected.
+
+### Native budgeted-worsening walk leaf
+
+- Own ONLY `include/ogi_phylo/radius_spr_walk.hpp` and
+  `src/radius_spr_walk.cpp`. Append `accept_threshold` and `worsening_budget`
+  uint64 fields AFTER the four existing option fields; default0 preserves old
+  aggregate initializers/nonworsening selection/RNG. Budget is finite,
+  UINT64_MAX is a value, not an unlimited sentinel; threshold>0/budget0 is valid.
+- Each COMPLETE CURRENT scan still scores ALL records through the same scanner.
+  Eligibility is valid+scored and score<=baseline OR positive score difference
+  <=threshold; subtract only when score is higher. Uniformly choose among ALL
+  eligible directed records in original traversal order with the existing keyed,
+  unbiased RNG FIRST. Only THEN compare a positive chosen delta with remaining
+  committed worsening budget, before replay. Do not prefilter by remaining budget.
+- A blocked choice is a successful bounded stop: selected=true/committed=false,
+  known endpoint score remains the CURRENT baseline and the RNG prefix is consumed.
+  The step is completed without an error; no-eligible and step-limit flags stay
+  false, even at the final step. `blocked_worsening` is the chosen positive cost,
+  not committed spending or a claim that every possible next move exceeds budget.
+  No replay token, commit, escaped output or convergence is invented. Append step
+  `budget_blocked`, `worsening_delta`, `worsening_spent_before/after`; aggregate
+  `worsening_budget_exhausted`, `worsening_commits`, `worsening_spent` and
+  `blocked_worsening`. Spent is the sum of COMMITTED positive per-step deltas,
+  not net endpoint−initial score; profitable/neutral moves never refund it.
+- Replay failure/stop before commit preserves CURRENT score/spent and prior
+  private commits. A successful commit updates exactly profitable/neutral/
+  worsening counters followed only by nonfallible bookkeeping, preserving the
+  existing no-postcommit-failure fence. Fixed-UA total score and chosen-UA
+  witnesses stay exact; final assigned Fitch must match BOTH total and UA before
+  any downstream merge. Budget stop on the last allowed step is not a step-limit
+  or no-eligible convergence claim.
+- Reuse the existing typed executor/runtime, full candidate journal and caller
+  step span; no extra score queries, output owner, resident wrapper or script
+  fields. Preserve S*(pair_cap+1) graft-slot/four-edge planning. Actual sizeof
+  the enlarged step/job records must enter physical admission/payload accounting;
+  do not promise unchanged allocation-byte observations. Raise any concrete
+  executor preflight gap to ROOT before editing outside the two owned files.
+  Old neutral command keys/actions/RNG science remain unchanged. Temperature,
+  cooling, unlimited budget, patience and novelty policies stay unselected.
+
+### Frontend original-argument composition and four real command grammars
+
+- Own exactly FOUR existing files: `src/larch3.cpp`, `src/larch3_grammar.hpp`,
+  `src/larch3_syntax_grammar.cpp`, `src/larch3_semantic_grammar.cpp`. Migrate
+  `sample(TREE,DAG,SEED,ID)`, `sample_batch(PREFIX,DAG,SEED,START,COUNT)`,
+  `extract(DEST,TREE,NODE)` and all four `extract_many(PREFIX,TREE,NODE0..3)`
+  arities. Preserve their existing kinds/actions/wires and full checked numeric
+  expressions; never narrow them to literal-only arguments.
+- Compose neutral ORIGINAL argument ranges using independently authored lexical
+  boundary descriptions and zero-depth/nested enter/leave/separator/keep/error
+  recipes. The private driver traverses original tokens, retaining raw indices
+  and actual closed-parentheses grammarlet handles/parent identity from the live
+  owner. Require the actual outer wrapper to cover the whole command, not a
+  fabricated `( ... )` token record. Only parentheses affect depth as before;
+  brackets/braces remain ordinary tokens. Preserve newline trimming, empty/
+  trailing range rejection, unmatched-close anchoring and source edit lifetimes.
+- This neutral stage knows NO verb, signature, arity, NAME role, expression
+  evaluation or constant binding. It is NOT old `split_arguments` hidden behind
+  an acceptance terminal and does NOT reuse78's ERROR-ONLY diagnostic view.
+  Native terminals stay pure single-component tests, not custom range consumers.
+  Seven WHOLE productions over explicitly anchored components own command policy:
+  three fixed signatures form a30-atom group; four extract_many signatures form
+  a44-atom group, max6 captures. NAME roles require one original identifier;
+  numeric roles capture nonempty original ranges. Invoke existing described
+  binary syntax with NO folding/binding reads on numeric captures, left-to-right,
+  before any whole-command syntax fact is published. Wrong arity is checked
+  before role/expression errors; exact NAME/number-use spans stay original.
+- Seven independent meaning clauses (three fixed and extract_many count1..4)
+  use ACTUAL own syntax plus immediate predecessor support, including present-
+  zero versus unknown. Preserve environment14 and old names1..4/count5/numbers6..
+  fact layouts. Compiled leaves validate names, decode/fold captured expressions
+  and execute grammar-selected policies; no handwritten per-verb acceptance or
+  semantic fallback. Keep name63/PREFIX61,32-token/depth8, checked uint64 syntax,
+  numeric/path constant type errors and22-declaration/read24 limits. Preserve
+  sample_batch COUNT1..4 and START+COUNT−1 overflow priority. Arithmetic primaries
+  and native scientific handlers remain existing bounded implementation leaves.
+- Malformed selected verbs cannot enter legacy acceptance/meaning. After these
+  FOUR migrations, ACTIVE fallback is exactly SIX: `spr`, `begin`, `clades`,
+  `merge_clade`, `merge_clades`, `merge_clades_into`. No full-grammar claim or
+  generic API/framework/capacity growth. If existing match/apply cannot express
+  a concrete required seam faithfully, raise that gap for review BEFORE changes.
+
+### Independent checks and bounded evaluation
+
+- ROOT owns real-context private range/whole-production/semantic fixtures;
+  publish the compact original-range/wrapper/recipe API after plan commit so
+  tests can author literal independent traces/captures. Cover original nested
+  group identities, ranges/newlines, nested comma/wrong NAME/empty/suffix errors,
+  all seven productions/clauses, syntax-before-fold, pending/stale/present-zero/
+  edit retirement/reuse/P1P4/read budget and full numeric boundary diagnostics.
+  A separate author owns compact actual CLI regressions for the four migrated
+  verbs, unchanged outputs/ownership, check-only/NeedInput/once/sticky/EPIPE.
+- Independent native tests enumerate tiny complete neighborhoods with separate
+  Fitch/RNG oracles: worsening then return, cumulative-not-net spending, default0
+  identity, draw-then-block versus prefilter, budget0/threshold0/UINT64_MAX,
+  positive-UA, later cap/fault/prestop, alias/quota/source immutability and final
+  assigned ownership. Real four-job SAME-pool P1/P4 functional evaluation is
+  sufficient; a new command/tool/harness is not compulsory. Scope APIs first,
+  without promising biological improvement, speed, four simultaneous workers
+  or full optimizer parity.
+- ROOT freezes proportional Release/Debug/ASan/fail-fast UBSan/TSan scopes and
+  native/evaluation inputs before admission, max4 GLOBAL compiler jobs. Keep
+  original failures and large packets outside Git; use configured incremental
+  build-time/fanout feedback, not cold/peak-RSS/production gates. Update living
+  docs/review actual evidence/scoped clean-drained closure before counting4/5.
+
 ## Campaign80 — prepared ingestion into the retained merger and control grammars
 
 Selected AFTER genuine C47/larch79 closure15:32:55UTC at shared `45647dc`,
@@ -201,7 +314,7 @@ PASS. Exact copied44/19/19/8/37/13
 summary/before/after/input/unique-job/import schemas distinguish per-call work
 from whole-lifetime retained counters. See [current evidence](RESULTS.md#eightieth-campaign-retained-prepared-ingestion-and-control-grammars).
 Independent current-document reviews and scoped clean/drained closure PASS.
-App81 remains unselected; the SAME goal remains ACTIVE3/5 for two further campaigns.
+App81 was unselected at that closure; the SAME goal remained ACTIVE3/5 for two further campaigns.
 
 - Add `workspace::add_merger_prepared(merger_handle,const object_handle*,count,
   resident_merger_prepared_add_report&,error&)` and SCRIPT
