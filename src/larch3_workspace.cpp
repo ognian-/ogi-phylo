@@ -124,6 +124,26 @@ struct spr_minimum_observation {
       publication_source_current_bytes{r.publication_source_current_bytes},
       publication_controller_current_bytes{r.publication_controller_current_bytes}, views{r.views} {}
 };
+// The two private feedback producers share ownership, not search semantics.
+struct feedback_observation {
+  object_handle& source; object_handle& result;
+  uint64_t& sample_seed; uint64_t& count; uint64_t& radius; uint64_t& pair_cap; uint64_t& rounds;
+  uint64_t& attempted_rounds; uint64_t& completed_rounds; uint64_t& reserved_bytes;
+  bool& initialized; bool& base_attempted; bool& base_added; bool& published; bool& cancelled;
+  errc& problem; uint64_t& problem_offset;
+  uint64_t& initialize_ns; uint64_t& base_add_ns; uint64_t& total_ns;
+  resident_feedback_snapshot& initial; merge_metrics& merge;
+  resident_spr_budget& controller; resident_spr_budget (&working)[4];
+  resident_spr_budget (&assigned)[4]; resident_spr_budget& merger; resident_spr_budget& output;
+  template<class Report> explicit feedback_observation(Report& r) noexcept
+    : source{r.source}, result{r.result}, sample_seed{r.sample_seed}, count{r.count}, radius{r.radius},
+      pair_cap{r.pair_cap}, rounds{r.rounds}, attempted_rounds{r.attempted_rounds},
+      completed_rounds{r.completed_rounds}, reserved_bytes{r.reserved_bytes}, initialized{r.initialized},
+      base_attempted{r.base_attempted}, base_added{r.base_added}, published{r.published}, cancelled{r.cancelled},
+      problem{r.problem}, problem_offset{r.problem_offset}, initialize_ns{r.initialize_ns},
+      base_add_ns{r.base_add_ns}, total_ns{r.total_ns}, initial{r.initial}, merge{r.merge},
+      controller{r.controller}, working{r.working}, assigned{r.assigned}, merger{r.merger}, output{r.output} {}
+};
 resident_merge_budget merge_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
@@ -158,8 +178,31 @@ struct workspace::feedback_step {
   sampling_executor& executor;
   buffer<radius_spr_candidate>& candidates;
   buffer<radius_spr_report>& epochs;
-  resident_feedback_round_report& observation;
+  buffer<radius_spr_rank>& ranks;
+  resident_feedback_round_report* descent{};
+  resident_collect_round_report* collect{};
   uint64_t reservation{};
+  size_t rank{};
+  resident_feedback_assignment& assignment(bool baseline, size_t i) noexcept {
+    if (collect) return baseline ? collect->baseline[i] : collect->rank[rank].jobs[i].assignment;
+    return baseline ? descent->baseline[i] : descent->endpoint[i];
+  }
+  sampling_spr_batch_metrics& baseline_batch() noexcept {
+    return collect ? collect->baseline_batch : descent->baseline_batch;
+  }
+  uint64_t& baseline_source_current() noexcept {
+    return collect ? collect->baseline_source_current_bytes : descent->baseline_source_current_bytes;
+  }
+  uint64_t& baseline_controller_current() noexcept {
+    return collect ? collect->baseline_controller_current_bytes : descent->baseline_controller_current_bytes;
+  }
+  void added(bool baseline) noexcept {
+    if (collect) {
+      if (baseline) ++collect->baseline_added;
+      else { ++collect->rank[rank].added; ++collect->alternatives_added; }
+    } else if (baseline) ++descent->baseline_added;
+    else ++descent->endpoint_added;
+  }
 };
 
 struct workspace::run_owner {
@@ -653,32 +696,57 @@ bool workspace::spr_min_feedback(const char* destination, object_handle base_han
   report = {}; result = previous_result;
   report.source = base_handle; report.sample_seed = sample_seed; report.count = count;
   report.radius = radius; report.pair_cap = pair_cap; report.max_epochs = max_epochs; report.rounds = rounds;
+  return spr_feedback_impl(destination, base_handle, sample_seed, count, radius, pair_cap, max_epochs,
+    rounds, result, &report, nullptr, err);
+}
+bool workspace::spr_min_collect(const char* destination, object_handle base_handle, uint64_t sample_seed,
+                                size_t count, uint64_t radius, uint64_t pair_cap,
+                                uint64_t max_moves, uint64_t rounds, object_handle& result,
+                                resident_minimum_collect_report& report, error& err) noexcept {
+  const auto previous_result = result;
+  report = {}; result = previous_result;
+  report.source = base_handle; report.sample_seed = sample_seed; report.count = count;
+  report.radius = radius; report.pair_cap = pair_cap; report.max_moves = max_moves; report.rounds = rounds;
+  return spr_feedback_impl(destination, base_handle, sample_seed, count, radius, pair_cap, max_moves,
+    rounds, result, nullptr, &report, err);
+}
+bool workspace::spr_feedback_impl(const char* destination, object_handle base_handle, uint64_t sample_seed,
+                                  size_t count, uint64_t radius, uint64_t pair_cap,
+                                  uint64_t search_bound, uint64_t rounds, object_handle& result,
+                                  resident_minimum_feedback_report* feedback,
+                                  resident_minimum_collect_report* collect, error& err) noexcept {
+  auto report = collect ? feedback_observation{*collect} : feedback_observation{*feedback};
   resident_sample_timer elapsed{report.total_ns};
   bool succeeded{};
   struct outcome {
-    resident_minimum_feedback_report& report; error& error_value; bool& succeeded;
+    feedback_observation& report; error& error_value; bool& succeeded;
     ~outcome() { if (!succeeded) { report.problem = error_value.code; report.problem_offset = error_value.offset; } }
   } observed_outcome{report, err, succeeded};
   if (!valid_name(destination)) return fail(err, errc::malformed, 0, "invalid feedback destination (identifier, at most 63 bytes)");
   char name[64]{}; memcpy(name, destination, strlen(destination) + 1);
   uint32_t slot{}; if (!graph_slot(name, slot, err)) return false;
-  if (!count || count > 4 || !rounds || rounds > 2 || !radius || !pair_cap || !max_epochs)
-    return fail(err, errc::resource_limit, 0, "feedback needs count1..4, rounds1..2 and positive radius/pair cap/epochs");
+  if (!count || count > 4 || !rounds || rounds > 2 || !radius || !pair_cap || !search_bound ||
+      (collect && search_bound > 4))
+    return fail(err, errc::resource_limit, 0, collect
+      ? "collection needs count1..4, rounds1..2, max moves1..4 and positive radius/pair cap"
+      : "feedback needs count1..4, rounds1..2 and positive radius/pair cap/epochs");
   if (!valid_genome_access(options_.genome_access) || !valid_emission(options_.emission))
     return fail(err, errc::invalid_graph, 0, "invalid feedback Fitch policy");
   if (!options_.workers || options_.workers > 64 || !options_.controller_bytes || !options_.merge_bytes ||
       !options_.working_bytes || !options_.output_bytes || !options_.max_nodes || !options_.max_edges ||
       !options_.max_search_nodes || !options_.max_search_leaves || !options_.tile_sites)
     return fail(err, errc::resource_limit, 0, "invalid feedback worker/graph/private budget plan");
-  uint64_t slots{}, edges{}, records{}, candidate_bytes{}, epoch_bytes{}, journal_bytes{}, ids{};
-  if (!checked_add(pair_cap, 1, slots) || !checked_mul(slots, max_epochs, slots) ||
+  uint64_t slots{}, edges{}, records{}, candidate_bytes{}, result_bytes{}, journal_bytes{}, ids{};
+  const uint64_t result_size = collect ? sizeof(radius_spr_rank) : sizeof(radius_spr_report);
+  if (!checked_add(pair_cap, collect ? search_bound : 1, slots) ||
+      (!collect && !checked_mul(slots, search_bound, slots)) ||
       !checked_mul(slots, 4, edges) || slots > uint64_t(__INT64_MAX__) || edges > uint64_t(__INT64_MAX__) ||
       slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)) ||
       !checked_mul(count, pair_cap, records) || records > __SIZE_MAX__ / sizeof(radius_spr_candidate) ||
       !checked_mul(records, sizeof(radius_spr_candidate), candidate_bytes) ||
-      !checked_mul(count, max_epochs, records) || records > __SIZE_MAX__ / sizeof(radius_spr_report) ||
-      !checked_mul(records, sizeof(radius_spr_report), epoch_bytes) ||
-      !checked_add(candidate_bytes, epoch_bytes, journal_bytes) || journal_bytes > __SIZE_MAX__ ||
+      !checked_mul(count, search_bound, records) || records > __SIZE_MAX__ / result_size ||
+      !checked_mul(records, result_size, result_bytes) ||
+      !checked_add(candidate_bytes, result_bytes, journal_bytes) || journal_bytes > __SIZE_MAX__ ||
       !checked_mul(rounds, count, ids))
     return fail(err, errc::overflow, 0, "feedback stable history/journal/logical ID plan overflows");
   const auto* base = graph_view(base_handle, err); if (!base) return false;
@@ -724,6 +792,7 @@ bool workspace::spr_min_feedback(const char* destination, object_handle base_han
     sampling_executor executor{};
     buffer<radius_spr_candidate> candidates{controller, true};
     buffer<radius_spr_report> epochs{controller, true};
+    buffer<radius_spr_rank> ranks{controller, true};
     succeeded = [&]() noexcept {
       const load_options merge_options{.memory=&merge_memory, .storage=options_.storage, .workers=1,
         .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
@@ -762,24 +831,45 @@ bool workspace::spr_min_feedback(const char* destination, object_handle base_han
       if (!executor.initialize(count, batch_options, err) || cancelled()) return false;
       for (uint64_t round = 0; round < rounds; ++round) {
         if (cancelled()) return false;
-        auto& observed = report.round[round];
-        observed.attempted = true; observed.round = round; observed.generation = round;
         ++report.attempted_rounds;
-        resident_sample_timer round_elapsed{observed.total_ns};
-        auto& phase = observed.phase;
-        phase.sample_seed = sample_seed; phase.start = round * count; phase.count = count;
-        phase.radius = radius; phase.pair_cap = pair_cap; phase.max_epochs = max_epochs;
-        bool completed{};
-        {
-          feedback_step step{*generation, merger, controller, working_memory, assigned_memory,
-                             executor, candidates, epochs, observed, reservation};
-          object_handle unused[4]{};
-          completed = spr_trees_impl(nullptr, nullptr, count, 0, phase.start, 0, unused,
-            nullptr, nullptr, nullptr, &phase, err, &step);
+        if (collect) {
+          auto& observed = collect->round[round];
+          observed.attempted = true; observed.round = round; observed.generation = round;
+          resident_sample_timer round_elapsed{observed.total_ns};
+          auto& phase = observed.phase;
+          phase.sample_seed = sample_seed; phase.start = round * count; phase.count = count;
+          phase.radius = radius; phase.pair_cap = pair_cap; phase.max_moves = search_bound;
+          bool completed{};
+          {
+            feedback_step step{*generation, merger, controller, working_memory, assigned_memory,
+                               executor, candidates, epochs, ranks, nullptr, &observed, reservation};
+            object_handle unused[4]{};
+            completed = spr_trees_impl(nullptr, nullptr, count, 0, phase.start, 0, unused,
+              nullptr, nullptr, nullptr, nullptr, err, &step, &phase);
+          }
+          report.cancelled = report.cancelled || phase.cancelled;
+          if (!completed || !snapshot(observed.snapshot)) return false;
+          observed.completed = true;
+        } else {
+          auto& observed = feedback->round[round];
+          observed.attempted = true; observed.round = round; observed.generation = round;
+          resident_sample_timer round_elapsed{observed.total_ns};
+          auto& phase = observed.phase;
+          phase.sample_seed = sample_seed; phase.start = round * count; phase.count = count;
+          phase.radius = radius; phase.pair_cap = pair_cap; phase.max_epochs = search_bound;
+          bool completed{};
+          {
+            feedback_step step{*generation, merger, controller, working_memory, assigned_memory,
+                               executor, candidates, epochs, ranks, &observed, nullptr, reservation};
+            object_handle unused[4]{};
+            completed = spr_trees_impl(nullptr, nullptr, count, 0, phase.start, 0, unused,
+              nullptr, nullptr, nullptr, &phase, err, &step);
+          }
+          report.cancelled = report.cancelled || phase.cancelled;
+          if (!completed || !snapshot(observed.snapshot)) return false;
+          observed.completed = true;
         }
-        report.cancelled = report.cancelled || phase.cancelled;
-        if (!completed || !snapshot(observed.snapshot)) return false;
-        observed.completed = true; ++report.completed_rounds;
+        ++report.completed_rounds;
       }
       if (cancelled()) return false;
       auto& object = objects_[slot];
@@ -809,12 +899,13 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                               resident_minimum_spr_report* minimum,
                               resident_minimum_best_spr_report* best,
                               resident_minimum_descent_spr_report* descent, error& err,
-                              feedback_step* feedback) noexcept {
-  auto report = descent ? spr_flow_observation{*descent}
+                              feedback_step* feedback, resident_collect_phase_report* collect) noexcept {
+  auto report = collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
-  const bool radius_mode = best || descent;
+  const bool radius_mode = best || descent || collect;
   const bool minimum_mode = minimum || radius_mode;
   const auto minimum_observation = [&]() noexcept {
+    if (collect) return spr_minimum_observation{*collect};
     if (descent) return spr_minimum_observation{*descent};
     if (best) return spr_minimum_observation{*best};
     return spr_minimum_observation{*minimum};
@@ -826,16 +917,17 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     return fail(err, errc::invalid_graph, 0, "invalid Fitch emission policy");
   if ((!requested && !feedback) || !count || count > 4 || (!radius_mode && (!trials || trials > 8)))
     return fail(err, errc::resource_limit, 0, "resident SPR needs 1..4 sources and 1..8 valid trials each");
-  uint64_t additional_slots = trials, journal_count{}, journal_bytes{}, epoch_count{}, planned_edges{};
-  const uint64_t radius = descent ? descent->radius : best ? best->radius : 0;
-  const uint64_t pair_cap = descent ? descent->pair_cap : best ? best->pair_cap : 0;
+  uint64_t additional_slots = trials, journal_count{}, journal_bytes{}, epoch_count{}, rank_count{}, planned_edges{};
+  const uint64_t radius = collect ? collect->radius : descent ? descent->radius : best ? best->radius : 0;
+  const uint64_t pair_cap = collect ? collect->pair_cap : descent ? descent->pair_cap : best ? best->pair_cap : 0;
   const uint64_t max_epochs = descent ? descent->max_epochs : 1;
+  const uint64_t max_moves = collect ? collect->max_moves : 1;
   if (radius_mode) {
-    if (!radius || !pair_cap || !max_epochs)
+    if (!radius || !pair_cap || !max_epochs || !max_moves || max_moves > 4)
       return fail(err, errc::resource_limit, 0, descent
         ? "SPR descent needs positive radius, pair cap and max epochs"
         : "radius SPR needs positive radius and pair cap");
-    if (!checked_add(pair_cap, 1, additional_slots) ||
+    if (!checked_add(pair_cap, collect ? max_moves : 1, additional_slots) ||
         !checked_mul(additional_slots, max_epochs, additional_slots) ||
         !checked_mul(additional_slots, 4, planned_edges) ||
         !checked_mul(count, pair_cap, journal_count) ||
@@ -848,6 +940,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         !checked_mul(epoch_count, sizeof(radius_spr_report), journal_bytes) ||
         epoch_count > __SIZE_MAX__ / sizeof(radius_spr_report)))
       return fail(err, errc::overflow, 0, "radius SPR epoch report plan overflows");
+    if (collect && (!checked_mul(count, max_moves, rank_count) ||
+        rank_count > __SIZE_MAX__ / sizeof(radius_spr_rank)))
+      return fail(err, errc::overflow, 0, "radius SPR rank plan overflows");
   }
   if (!feedback && (!valid_name(prefix) || strlen(prefix) > 61))
     return fail(err, errc::malformed, 0, "invalid SPR prefix (identifier, at most 61 bytes)");
@@ -945,6 +1040,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   retained_spr_job search_jobs[4]{};
   radius_spr_job best_jobs[4]{};
   radius_spr_descent_job descent_jobs[4]{};
+  radius_spr_collect_job collect_jobs[4]{};
   working_fitch_job publication_jobs[4]{};
   bool succeeded{};
   {
@@ -953,8 +1049,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     buffer<retained_spr_trial> journal{controller, true};
     buffer<radius_spr_candidate> local_candidates{controller, true};
     buffer<radius_spr_report> local_epochs{controller, true};
+    buffer<radius_spr_rank> local_ranks{controller, true};
     auto& candidates = feedback ? feedback->candidates : local_candidates;
     auto& epochs = feedback ? feedback->epochs : local_epochs;
+    auto& ranks = feedback ? feedback->ranks : local_ranks;
     succeeded = [&]() noexcept {
       sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
         .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
@@ -986,7 +1084,17 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             algorithm.genome_access = options_.genome_access;
             algorithm.emission = options_.emission;
             algorithm.max_journal_entries = options_.max_journal_entries;
-            if (descent) {
+            if (collect) {
+              auto& job = collect_jobs[i];
+              job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
+              job.options = options; job.algorithm = algorithm;
+              job.operation = {radius, pair_cap, max_moves};
+              job.leaf_access = working_fitch_leaf_access::stream;
+              job.candidates = candidates.data() + i * size_t(pair_cap);
+              job.candidate_capacity = size_t(pair_cap);
+              job.ranks = ranks.data() + i * size_t(max_moves);
+              job.rank_capacity = size_t(max_moves);
+            } else if (descent) {
               auto& job = descent_jobs[i];
               job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
               job.options = options; job.algorithm = algorithm;
@@ -1030,6 +1138,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         if (radius_mode) {
           if (!candidates.resize(size_t(journal_count), err)) return false;
           if (descent && !epochs.resize(size_t(epoch_count), err)) return false;
+          if (collect && !ranks.resize(size_t(rank_count), err)) return false;
         } else if (!journal.resize(count * size_t(trials), err)) return false;
         if (!minimum_mode) return initialize_working(nullptr);
         auto observed_minimum = minimum_observation();
@@ -1111,14 +1220,20 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       const auto assign = [&](bool baseline) noexcept {
         size_t rows[4]{}, assigned_count{};
         for (size_t i = 0; i < count; ++i) {
-          if (feedback && !baseline && !descent_jobs[i].report.committed_epochs) continue;
+          if (feedback && !baseline && (collect
+              ? !feedback->collect->rank[feedback->rank].jobs[i].eligible
+              : !descent_jobs[i].report.committed_epochs)) continue;
           rows[assigned_count] = i;
           const auto allocation_failed = [&]() noexcept {
             auto& observed = report.jobs[i]; observed.status = sampling_job_status::failed;
             observed.problem = err.code; observed.problem_offset = err.offset;
             if (feedback) {
-              auto& record = baseline ? feedback->observation.baseline[i] : feedback->observation.endpoint[i];
+              auto& record = feedback->assignment(baseline, i);
               record.status = sampling_job_status::failed; record.problem = err.code; record.problem_offset = err.offset;
+              if (collect && !baseline) {
+                auto& rank_job = feedback->collect->rank[feedback->rank].jobs[i];
+                rank_job.problem = err.code; rank_job.problem_offset = err.offset;
+              }
             }
             return false;
           };
@@ -1131,8 +1246,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           auto& job = publication_jobs[assigned_count++];
           job = {};
           job.id = start + i; job.input = working[i]; job.memory = output_memory[i];
-          job.options = descent ? descent_jobs[i].options : best ? best_jobs[i].options : search_jobs[i].options;
-          job.algorithm = descent ? descent_jobs[i].algorithm : best ? best_jobs[i].algorithm : search_jobs[i].algorithm;
+          job.options = collect ? collect_jobs[i].options : descent ? descent_jobs[i].options : best ? best_jobs[i].options : search_jobs[i].options;
+          job.algorithm = collect ? collect_jobs[i].algorithm : descent ? descent_jobs[i].algorithm : best ? best_jobs[i].algorithm : search_jobs[i].algorithm;
           job.mode = working_fitch_mode::compact_snapshot; job.leaf_access = working_fitch_leaf_access::point;
           job.projection = projections[i]; job.output = values[i];
         }
@@ -1142,19 +1257,26 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         if (minimum_mode) {
           auto observed_minimum = minimum_observation();
           if (baseline) {
-            feedback->observation.baseline_source_current_bytes = sources[0]->memory->current();
-            feedback->observation.baseline_controller_current_bytes = controller.current();
+            feedback->baseline_source_current() = sources[0]->memory->current();
+            feedback->baseline_controller_current() = controller.current();
           } else {
             observed_minimum.publication_source_current_bytes = sources[0]->memory->current();
             observed_minimum.publication_controller_current_bytes = controller.current();
+            if (collect) {
+              auto& rank = feedback->collect->rank[feedback->rank];
+              rank.source_current_bytes = observed_minimum.publication_source_current_bytes;
+              rank.controller_current_bytes = observed_minimum.publication_controller_current_bytes;
+            }
           }
         }
         if (feedback) for (size_t j = 0; j < assigned_count; ++j) {
-          auto& record = baseline ? feedback->observation.baseline[rows[j]] : feedback->observation.endpoint[rows[j]];
+          auto& record = feedback->assignment(baseline, rows[j]);
           record.attempted = true;
         }
-        auto& batch = baseline ? feedback->observation.baseline_batch : report.publication;
+        auto& batch = baseline ? feedback->baseline_batch()
+                    : collect ? feedback->collect->rank[feedback->rank].batch : report.publication;
         const bool assigned = executor.run_working_fitch(publication_jobs, assigned_count, batch, err);
+        if (collect && !baseline) report.publication = batch;
         for (size_t j = 0; j < assigned_count; ++j) {
           const auto i = rows[j]; const auto& job = publication_jobs[j];
           if (!baseline) {
@@ -1165,11 +1287,15 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             observed.publication_ns = job.total_ns;
           }
           if (feedback) {
-            auto& record = baseline ? feedback->observation.baseline[i] : feedback->observation.endpoint[i];
+            auto& record = feedback->assignment(baseline, i);
             record.status = job.status; record.problem = job.problem.code; record.problem_offset = job.problem.offset;
             record.verified = job.status == sampling_job_status::succeeded;
             record.score = job.score; record.ua_score = job.ua_score;
             record.compact_mutations = job.compact.mutations; record.assignment_ns = job.total_ns;
+            if (collect && !baseline) {
+              auto& rank_job = feedback->collect->rank[feedback->rank].jobs[i];
+              rank_job.problem = job.problem.code; rank_job.problem_offset = job.problem.offset;
+            }
             if (values[i]->finalized) {
               record.nodes = values[i]->nodes.size(); record.edges = values[i]->edges.size();
               record.mutations = values[i]->mutations.size(); record.alleles = values[i]->alleles.size();
@@ -1180,46 +1306,61 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         if (!assigned || cancelled()) return false;
         if (!baseline) for (size_t j = 0; j < assigned_count; ++j) {
           const auto i = rows[j]; const auto& job = publication_jobs[j];
-          if (job.score != (descent ? descent_jobs[i].report.score : best ? best_jobs[i].report.score : search_jobs[i].final_score) ||
-              job.ua_score != (descent ? descent_jobs[i].report.ua_score : best ? best_jobs[i].report.ua_score : search_jobs[i].final_ua_score)) {
+          const auto* selected = collect ? &feedback->collect->rank[feedback->rank].jobs[i].selected : nullptr;
+          if (job.score != (selected ? selected->score : descent ? descent_jobs[i].report.score : best ? best_jobs[i].report.score : search_jobs[i].final_score) ||
+              job.ua_score != (selected ? selected->ua_score : descent ? descent_jobs[i].report.ua_score : best ? best_jobs[i].report.ua_score : search_jobs[i].final_ua_score)) {
             auto& observed = report.jobs[i]; observed.status = sampling_job_status::failed;
             observed.problem = errc::invalid_graph; observed.problem_offset = i;
+            if (feedback) {
+              auto& record = feedback->assignment(false, i);
+              record.verified = false; record.problem = errc::invalid_graph; record.problem_offset = i;
+              if (collect) {
+                auto& rank_job = feedback->collect->rank[feedback->rank].jobs[i];
+                rank_job.problem = errc::invalid_graph; rank_job.problem_offset = i;
+              }
+            }
             return fail(err, errc::invalid_graph, i, "assigned SPR output disagrees with retained fixed-UA optimum");
           }
         }
-        if (feedback) {
-          // ALL verified first, then irreversible ordered PRIVATE ingestion.
-          for (size_t j = 0; j < assigned_count; ++j) {
-            const auto i = rows[j];
-            auto& record = baseline ? feedback->observation.baseline[i] : feedback->observation.endpoint[i];
-            if (cancelled()) return false;
-            record.add_attempted = true; const auto started = clock_ns();
-            record.added = feedback->merger.add(*values[i], err);
-            record.add_ns = clock_ns() - started;
-            if (!record.added) { record.problem = err.code; record.problem_offset = err.offset; return false; }
-            if (baseline) ++feedback->observation.baseline_added;
-            else ++feedback->observation.endpoint_added;
-            values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
-            projections[i]->~graph(); memory_->deallocate(projections[i]); projections[i] = nullptr;
-          }
-          // The executor drained all deferred records; no graph pointer survives
-          // budget reuse or a working mutation. Scalar observations already copy.
-          for (auto& job : publication_jobs) job = {};
-        }
         return !feedback || !cancelled();
       };
-      if (feedback && !assign(true)) return false;
+      const auto ingest = [&](bool baseline) noexcept {
+        // ALL verified and ALL rank tokens resolved before irreversible ordered
+        // PRIVATE ingestion. Owned outputs outlive their projection queries.
+        for (size_t i = 0; i < count; ++i) {
+          if (!values[i]) continue;
+          auto& record = feedback->assignment(baseline, i);
+          if (cancelled()) return false;
+          record.add_attempted = true; const auto started = clock_ns();
+          record.added = feedback->merger.add(*values[i], err);
+          record.add_ns = clock_ns() - started;
+          if (!record.added) { record.problem = err.code; record.problem_offset = err.offset; return false; }
+          feedback->added(baseline);
+          values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
+          projections[i]->~graph(); memory_->deallocate(projections[i]); projections[i] = nullptr;
+        }
+        // Deferred records have drained; clear pointers before budget reuse.
+        for (auto& job : publication_jobs) job = {};
+        return !cancelled();
+      };
+      if (feedback && (!assign(true) || !ingest(true))) return false;
       if (minimum_mode) {
         auto observed_minimum = minimum_observation();
         observed_minimum.search_source_current_bytes = sources[0]->memory->current();
         observed_minimum.search_controller_current_bytes = controller.current();
       }
-      const bool searched = descent ? executor.run_radius_spr_descent(descent_jobs, count, report.search, err)
+      const bool searched = collect ? executor.run_radius_spr_collect(collect_jobs, count, report.search, err)
+                          : descent ? executor.run_radius_spr_descent(descent_jobs, count, report.search, err)
                           : best ? executor.run_radius_spr(best_jobs, count, report.search, err)
                                  : executor.run_retained_spr(search_jobs, count, report.search, err);
       for (size_t i = 0; i < count; ++i) {
         auto& observed = report.jobs[i];
-        if (descent) {
+        if (collect) {
+          const auto& job = collect_jobs[i];
+          observed.status = observed.search_status = job.status;
+          observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
+          collect->jobs[i].search = job.report; observed.search_ns = job.report.total_ns;
+        } else if (descent) {
           const auto& job = descent_jobs[i];
           observed.status = observed.search_status = job.status;
           observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
@@ -1251,14 +1392,63 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           return fail(err, errc::invalid_graph, i, "successful SPR descent has no scored endpoint");
         }
       if (feedback) for (size_t i = 0; i < count; ++i)
-        if (feedback->observation.baseline[i].score != descent_jobs[i].report.initial_score ||
-            feedback->observation.baseline[i].ua_score != descent_jobs[i].report.initial_ua_score)
+        if (feedback->assignment(true, i).score != (collect ? collect_jobs[i].report.baseline_score : descent_jobs[i].report.initial_score) ||
+            feedback->assignment(true, i).ua_score != (collect ? collect_jobs[i].report.baseline_ua_score : descent_jobs[i].report.initial_ua_score))
           return fail(err, errc::invalid_graph, i, "assigned feedback baseline disagrees with independent initial score");
+      if (collect) {
+        // ALL rows have completed their frozen-baseline scan. Reconstruct one
+        // bounded rank across rows; every joined query dies before rollback,
+        // and every begun token resolves before ANY rank output is ingested.
+        for (size_t rank_index = 0; rank_index < size_t(max_moves); ++rank_index) {
+          feedback->rank = rank_index;
+          auto& rank = feedback->collect->rank[rank_index]; rank.rank = rank_index;
+          for (size_t i = 0; i < count; ++i) {
+            if (rank_index >= collect_jobs[i].report.ranked_moves) continue;
+            auto& observed = rank.jobs[i]; observed.eligible = true;
+            observed.selected = collect_jobs[i].ranks[rank_index]; ++rank.eligible;
+          }
+          if (!rank.eligible) continue;
+          spr_trial_token tokens[4]{}; bool pending[4]{};
+          bool replayed = true;
+          for (size_t i = 0; i < count; ++i) {
+            auto& observed = rank.jobs[i]; if (!observed.eligible) continue;
+            if (cancelled()) { replayed = false; break; }
+            spr_result move{}; const auto started = clock_ns();
+            observed.begun = working[i]->begin_trial(observed.selected.src, observed.selected.dst,
+              move, tokens[i], err);
+            observed.begin_ns = clock_ns() - started;
+            pending[i] = observed.begun;
+            if (!observed.begun) {
+              observed.problem = err.code; observed.problem_offset = err.offset;
+              report.jobs[i].status = sampling_job_status::failed;
+              report.jobs[i].problem = err.code; report.jobs[i].problem_offset = err.offset;
+              replayed = false; break;
+            }
+          }
+          if (replayed) replayed = assign(false);
+          error original = err;
+          for (size_t i = 0; i < count; ++i) {
+            if (!pending[i]) continue;
+            auto& observed = rank.jobs[i]; error rollback_error{};
+            const auto started = clock_ns();
+            observed.rolled_back = working[i]->rollback_trial(tokens[i], rollback_error);
+            observed.rollback_ns = clock_ns() - started;
+            if (!observed.rolled_back) {
+              observed.problem = rollback_error.code; observed.problem_offset = rollback_error.offset;
+              if (replayed) original = rollback_error;
+              replayed = false;
+            }
+          }
+          if (!replayed) { err = original; return false; }
+          if (cancelled() || !ingest(false)) return false;
+        }
+        return !cancelled();
+      }
       if (feedback) for (size_t i = 0; i < count; ++i)
-        if (descent_jobs[i].report.committed_epochs) ++feedback->observation.endpoint_eligible;
+        if (descent_jobs[i].report.committed_epochs) ++feedback->descent->endpoint_eligible;
       if (!assign(false)) return false;
       if (cancelled()) return false;
-      if (feedback) return true;
+      if (feedback) return ingest(false);
 
       object_handle committed[4]{};
       // Both phases joined/drained; this bounded noninterruptible commit has no

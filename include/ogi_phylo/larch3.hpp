@@ -9,6 +9,7 @@
 #include <ogi_phylo/retained_spr.hpp>
 #include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/radius_spr_descent.hpp>
+#include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/validation_batch.hpp>
 #include <ogi_phylo/anchored.hpp>
 #include <ogi/coro/stop_token.hpp>
@@ -556,6 +557,73 @@ struct resident_minimum_feedback_report {
   // are cumulative prefix observations and must not be summed across rounds.
   resident_spr_budget controller{}, working[4]{}, assigned[4]{}, merger{}, output{};
 };
+struct resident_collect_job_report {
+  object_handle source{}; // Invalid: generation is private, not a registry slot.
+  uint64_t id{};
+  bool initialized{};
+  sampling_job_status status{sampling_job_status::pending}, search_status{sampling_job_status::pending};
+  sampling_job_status publication_status{sampling_job_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  radius_spr_collect_report search{};
+  spr_metrics working{};
+  // LAST actual rank assignment, not a fictitious descent endpoint or a sum.
+  compact_snapshot_metrics compact{};
+  fitch_metrics reassignment{};
+  fitch_validation_metrics validation{};
+  resident_spr_budget working_budget{}, output_budget{};
+  uint64_t prepare_ns{}, search_ns{}, publication_ns{};
+};
+struct resident_collect_phase_report {
+  uint64_t sample_seed{}, start{}, count{}, radius{}, pair_cap{}, max_moves{}, published{};
+  uint64_t reserved_bytes{}, prepare_ns{}, total_ns{}, source_prepare_ns{}, sampling_ns{};
+  bool cancelled{};
+  minimum_mutation_report preparation{};
+  sampling_batch_metrics runtime{}, sampling{};
+  // publication is the LAST actual rank batch, never the sum across ranks.
+  sampling_spr_batch_metrics search{}, publication{};
+  resident_spr_budget controller{};
+  uint64_t native_source_current_bytes{}, native_controller_current_bytes{};
+  uint64_t search_source_current_bytes{}, search_controller_current_bytes{};
+  uint64_t publication_source_current_bytes{}, publication_controller_current_bytes{};
+  resident_minimum_spr_view_report views[4]{};
+  resident_collect_job_report jobs[4]{};
+};
+struct resident_collect_rank_job_report {
+  radius_spr_rank selected{};
+  bool eligible{}, begun{}, rolled_back{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, begin_ns{}, rollback_ns{};
+  resident_feedback_assignment assignment{};
+};
+struct resident_collect_rank_report {
+  uint64_t rank{}, eligible{}, added{};
+  sampling_spr_batch_metrics batch{};
+  uint64_t source_current_bytes{}, controller_current_bytes{};
+  resident_collect_rank_job_report jobs[4]{};
+};
+struct resident_collect_round_report {
+  uint64_t round{}, generation{}, baseline_added{}, alternatives_added{};
+  bool attempted{}, completed{};
+  resident_collect_phase_report phase{};
+  sampling_spr_batch_metrics baseline_batch{};
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  resident_feedback_assignment baseline[4]{};
+  resident_collect_rank_report rank[4]{};
+  resident_feedback_snapshot snapshot{};
+  uint64_t total_ns{};
+};
+struct resident_minimum_collect_report {
+  object_handle source{}, result{};
+  uint64_t sample_seed{}, count{}, radius{}, pair_cap{}, max_moves{}, rounds{};
+  uint64_t attempted_rounds{}, completed_rounds{}, reserved_bytes{};
+  bool initialized{}, base_attempted{}, base_added{}, published{}, cancelled{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, initialize_ns{}, base_add_ns{}, total_ns{};
+  resident_feedback_snapshot initial{};
+  resident_collect_round_report round[2]{};
+  merge_metrics merge{};
+  resident_spr_budget controller{}, working[4]{}, assigned[4]{}, merger{}, output{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -626,7 +694,12 @@ class workspace {
                       uint64_t start, uint64_t trials, object_handle (&outputs)[4],
                       resident_spr_report*, resident_minimum_spr_report*,
                       resident_minimum_best_spr_report*,
-                      resident_minimum_descent_spr_report*, error&, feedback_step* = nullptr) noexcept;
+                      resident_minimum_descent_spr_report*, error&, feedback_step* = nullptr,
+                      resident_collect_phase_report* = nullptr) noexcept;
+  bool spr_feedback_impl(const char*, object_handle, uint64_t seed, size_t count,
+                         uint64_t radius, uint64_t pair_cap, uint64_t search_bound,
+                         uint64_t rounds, object_handle&, resident_minimum_feedback_report*,
+                         resident_minimum_collect_report*, error&) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -839,6 +912,15 @@ class workspace {
                          size_t count, uint64_t radius, uint64_t pair_cap,
                          uint64_t max_epochs, uint64_t rounds, object_handle& result,
                          resident_minimum_feedback_report&, error&) noexcept;
+  // Collect COMPLETE strict-profitable move records on ONE frozen baseline,
+  // rank by (score,src,dst), then independently replay/assign/rollback each rank.
+  // Equivalent output topologies are NOT deduplicated. All eligible rows verify
+  // and resolve their trial tokens before any rank ingestion. One assigned
+  // budget per trajectory serves every rank; old feedback/descent stays exact.
+  bool spr_min_collect(const char* destination, object_handle base, uint64_t sample_seed,
+                        size_t count, uint64_t radius, uint64_t pair_cap,
+                        uint64_t max_moves, uint64_t rounds, object_handle& result,
+                        resident_minimum_collect_report&, error&) noexcept;
   // Joined 1..4 independently owned assigned outputs from sampled/Fitch trees
   // or anchored fragments. Each fragment output preserves anchored_fragment,
   // including empty-UA fragments; every ordinary output is fitch_tree. Mixed
