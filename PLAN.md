@@ -9,8 +9,8 @@ App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
 continuation; ordinal2 also counts ONCE after reviewed clean/drained closure.
 App85 implements every-accepted-checkpoint merge-back on those continued rows;
-final qualification/review/scoped clean closure PASS; ordinal3 counts ONCE at3/10. Record the
-App86 selects scripting exposure of this verified checkpoint API.
+final qualification/review/scoped clean closure PASS; ordinal3 counts ONCE at3/10.
+App86 selects scripting exposure of this verified checkpoint API. Record the
 concrete plan before source edits; preserve existing
 neutral commands, science, explicit budgets and public failure prefixes. Later
 scopes follow actual results and the full non-ML parity priorities below, not a
