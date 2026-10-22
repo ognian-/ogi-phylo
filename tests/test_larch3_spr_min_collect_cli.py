@@ -127,8 +127,9 @@ def test_full_union(self):
     with tempfile.TemporaryDirectory(prefix="ogi-collect-science-") as temporary:
         root=Path(temporary)
         for storage,workers,nonuniform in (("chain",1,False),("cdra",4,True)):
-            source=root/"source.pb";source.write_bytes(fixture_bytes(nonuniform));original=source.read_bytes()
-            before=root/"before.pb";after=root/"after.pb";final=root/"final.pb";samples=[root/("best"+str(i)+".pb") for i in range(3)];name="d"*63
+            case=root/storage;case.mkdir()
+            source=case/"source.pb";source.write_bytes(fixture_bytes(nonuniform));original=source.read_bytes()
+            before=case/"before.pb";after=case/"after.pb";final=case/"final.pb";samples=[case/("best"+str(i)+".pb") for i in range(3)];name="d"*63
             script=f'load(source,"{source}"); save(source,"{before}"); objects;\nspr_min_collect({name},source,1979,\n3,3,28,2,1); objects; save(source,"{after}");\ndrop(source); validate({name}); save({name},"{final}"); sample_min_many(best,{name},1979,0,3); drop({name}); validate(best_0,best_1,best_2); objects;\n'
             for i,path in enumerate(samples):script+=f'save(best_{i},"{path}"); drop(best_{i});\n'
             actual=self.invoke(script+"objects; quit;\n",("--storage",storage,"--workers",str(workers),"--max-search-nodes","10","--max-search-leaves","5"));success(self,actual)
@@ -143,7 +144,7 @@ def test_rank_availability_not_topology_dedup_and_one_slot(self):
     with tempfile.TemporaryDirectory(prefix="ogi-collect-ranks-") as temporary:
         root=Path(temporary);source=root/"source.pb";source.write_bytes(fixture_bytes())
         for radius,cap,k,geometry,costs,available in ((3,28,1,(17,26,17),[2,4,5,8],1),(2,20,4,(17,26,18),[3,4,5,8],2)):
-            final=root/"out.pb";actual=self.invoke(f'load(source,"{source}"); spr_min_collect(out,source,1979,1,{radius},{cap},{k},1); drop(source); validate(out); save(out,"{final}"); drop(out); objects; quit;\n');success(self,actual)
+            final=root/(f"out-r{radius}-k{k}.pb");actual=self.invoke(f'load(source,"{source}"); spr_min_collect(out,source,1979,1,{radius},{cap},{k},1); drop(source); validate(out); save(out,"{final}"); drop(out); objects; quit;\n');success(self,actual)
             graph=parse_native(final);self.assertEqual((len(graph["nodes"]),len(graph["edges"]),sum(len(e["mutations"]) for e in graph["edges"])),geometry);self.assertEqual(world_costs(graph),costs)
             job=self.rows(actual,"spr_collect_job")[0];numbers(self,job,ranked_moves=available,working_trial_committed=0)
             ranks=self.rows(actual,"spr_collect_rank");self.assertEqual([int(r["eligible"]) for r in ranks],[int(i<available) for i in range(k)])
