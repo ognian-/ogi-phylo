@@ -226,7 +226,9 @@ imports, preserving rank prefixes/late poison. No resample or source resnapshot.
 
 Critical concrete routing: active FANOUT-RANK mode precedes checkpoint mode for
 assignment target/eligibility/batch/current/publication copies. Rank assignment
-MUST NOT overwrite common.level/final/phase checkpoint-walk observations.
+MUST NOT overwrite common.level/final/phase checkpoint-walk observations;
+phase.total_ns/cancelled remain explicitly WHOLE-factory exceptions, including
+fanout, rather than pretending they are disjoint walk-only measurements.
 Common.completed/status/problem/total/budgets/CUMULATIVE MERGE cover whole call;
 common.level/final trajectory RNG/spend/score/checkpoint counts remain WALK-only,
 fanout.alternatives_added separate. Whole working/budget histories report once;
