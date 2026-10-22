@@ -3,7 +3,7 @@
 ## Current authorization — C46–50 / larch78–82
 
 The latest user request authorizes exactly FIVE NEW consecutive campaigns after
-completed C45/larch77. Progress is **1/5; SAME goal ACTIVE**, counted only in the
+completed C45/larch77. Progress is **2/5; SAME goal ACTIVE**, counted only in the
 [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c4650--larch7882).
 Start with real independent private merge preparation followed by deterministic
 canonical import, and migrate a coherent group of active handwritten resident
@@ -183,10 +183,10 @@ replay is implied by the new authorization.
 
 Selected AFTER genuine C46/larch78 closure14:45:28UTC at shared `b2ab892`,
 C `ec97028`, app `e99f4e4`, libogi `cd0b04f`, all clean/drained. The SAME NEW
-goal is ACTIVE1/5; ordinal2 remains uncounted. Reviewed concrete plan `f2760e9`
+goal is ACTIVE2/5; ordinal2 is counted once. Reviewed concrete plan `f2760e9`
 preceded implementation. Status: IMPLEMENTED, all five affected runtime scopes
-PASS; FIRST finite evaluation PASS, final packet/document review and coordinated
-closure PENDING.
+PASS; FIRST finite evaluation, independent packet/current-document reviews and
+coordinated scoped clean/drained closure PASS. Campaign79 is COMPLETE.
 Resident `3b044bc` stages aliased input handles and rejects result/report overlap
 before writes. Frontend `8d9bfe6` supplies genuine `merge`/`fitch`/`merge_prepared`
 grammars and separate12-clause meaning;17 active bootstrap verbs remain. Old
@@ -201,9 +201,9 @@ The FIRST frozen three-child `[DAG,T12,T13,T12]` acquisition/checker pass withou
 failure/retry: distinct trees enrich the original DAG to13,490N/17,517E/23,417M,
 with identical final bytes across serialP1/preparedP1/preparedP4. PreparedP4
 reduces preparation but remains slower overall and uses more RSS; serial stays
-default. Final packet/document review and ordinal2 closure remain pending.
+default. The SAME goal remains ACTIVE for three further campaigns.
 See [current evidence](RESULTS.md#seventy-ninth-campaign-opt-in-resident-prepared-merge);
-no universal performance, complete-grammar or ordinal2-closure claim is made.
+no universal performance or complete-grammar claim is made.
 
 - Expose the working78 seam through DISTINCT `workspace::merge_graphs_prepared`
   and `merge_prepared(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]])`. Native79 ownership

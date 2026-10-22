@@ -16,7 +16,8 @@ direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
 Current App79 is implemented/source-reviewed and all five affected runtime scopes
-pass; FIRST finite comparison passes, final reviews/closure pending at1/5 under
+pass; FIRST finite comparison, independent reviews and scoped clean/drained
+closure pass. Ordinal2 is counted once at2/5 under
 the SAME ACTIVE goal.
 `merge_prepared(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]])` exposes private preparation
 and ordered SERIAL canonical import, deduplicating exact source handles only
@@ -32,7 +33,7 @@ runs. See [App79 results](RESULTS.md#seventy-ninth-campaign-opt-in-resident-prep
 App80 remains unselected; the serial default is unchanged.
 
 App78 is COMPLETE, ordinal1/5 under the C46–50/larch78–82 authorization;
-the SAME goal stays ACTIVE for four further campaigns.
+the SAME goal stayed ACTIVE for four further campaigns at that closure.
 Private whole-DAG preparation projects/checks immutable borrowed sources in the
 existing typed executor; ordered import keeps the canonical suffix SERIAL.
 Sources/stores must outlive preparation, imports and joins. The five existing

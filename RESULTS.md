@@ -5,7 +5,7 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [opt-in resident prepared merge](#seventy-ninth-campaign-opt-in-resident-prepared-merge), implemented/source-reviewed with all five affected runtime scopes and FIRST finite comparison/checker PASS; final packet/document review and closure PENDING. Progress remains1/5 under the SAME ACTIVE C46–50/larch78–82 goal; ordinal2 is uncounted. App78 is COMPLETE as ordinal1. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
+Current implementation: [opt-in resident prepared merge](#seventy-ninth-campaign-opt-in-resident-prepared-merge), COMPLETE with all five affected runtime scopes, FIRST finite comparison, independent source/test/packet/current-document reviews and scoped clean/drained closure PASS. Ordinal2 is counted once at2/5 under the SAME ACTIVE C46–50/larch78–82 goal. App78 is COMPLETE as ordinal1. The prior five-campaign goal is COMPLETE5/5 and the preceding ten-campaign goal COMPLETE10/10; their histories remain unchanged.
 
 ## Seventy-ninth campaign: opt-in resident prepared merge
 
@@ -71,9 +71,11 @@ run THREE unique jobs, not proven four-way activity. MERGE peak decreases from
 memory win; output current8,625,823B/peak10,884,175B is unchanged, final MAIN192B.
 Parallel preparation improves that phase but gives NO overall speed/memory win
 in this one observation, so serial remains default. Author audit and ROOT's
-independent byte/hash/metrics read PASS. Finite exported-wire checks establish
-UA/acyclic geometry, not full-genome or represented-world enumeration. Final packet/document review and scoped
-closure are pending. The SAME goal stays ACTIVE1/5; App80 is unselected.
+independent byte/hash/metrics read PASS, as do author and independent original-
+packet audits. Finite exported-wire checks establish UA/acyclic geometry, not
+full-genome or represented-world enumeration. Independent current-document
+reviews and scoped clean/drained closure PASS. The SAME goal stays ACTIVE2/5;
+App80 is unselected.
 
 ## Seventy-eighth campaign: private merge preparation and five-command grammars
 
