@@ -112,6 +112,9 @@ constexpr predicate resident_spr_min_feedback[]{
 constexpr predicate resident_spr_min_collect[]{
   {0, 0, __UINT64_MAX__, spr_min_collect_kind}, {0, 15, __UINT64_MAX__, 2}
 };
+constexpr predicate resident_merger_collect[]{
+  {0, 0, __UINT64_MAX__, merger_collect_kind}, {0, 15, __UINT64_MAX__, 1}
+};
 // Own syntax and the real immediate source predecessor must both be captured
 // before the staging-only name/environment/literal leaf runs. This grammar, not that
 // native leaf, selects command kind/arity/action and publishes its semantic
@@ -142,14 +145,15 @@ constexpr clause builder_clauses[]{
   {resident_spr_min_best_many, 2, 14, 0, {}, false, true, 0},
   {resident_spr_min_descent_many, 2, 15, 0, {}, false, true, 0},
   {resident_spr_min_feedback, 2, 16, 0, {}, false, true, 0},
-  {resident_spr_min_collect, 2, 17, 0, {}, false, true, 0}
+  {resident_spr_min_collect, 2, 17, 0, {}, false, true, 0},
+  {resident_merger_collect, 2, 18, 0, {}, false, true, 0}
 };
 // Both independently authored groups require the same own syntax and actual
 // predecessor. Their exact kind predicates are disjoint; this is ordered
 // consumer composition, not a flattened global-table validation mechanism.
 constexpr semantic_description resident_groups[]{
   {inputs, 2, context_clauses, 11, command_key, ckit::fact_domain::semantic},
-  {inputs, 2, builder_clauses, 13, command_key, ckit::fact_domain::semantic}
+  {inputs, 2, builder_clauses, 14, command_key, ckit::fact_domain::semantic}
 };
 constexpr binary_semantic_binding arithmetic[]{
   {1, uint16_t(arithmetic_action::add)},

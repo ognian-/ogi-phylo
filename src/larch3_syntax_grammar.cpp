@@ -44,6 +44,7 @@ constexpr atom spr_min_best_many_keyword{atom_kind::literal, {"spr_min_best_many
 constexpr atom spr_min_descent_many_keyword{atom_kind::literal, {"spr_min_descent_many", 20}};
 constexpr atom spr_min_feedback_keyword{atom_kind::literal, {"spr_min_feedback", 16}};
 constexpr atom spr_min_collect_keyword{atom_kind::literal, {"spr_min_collect", 15}};
+constexpr atom merger_collect_keyword{atom_kind::literal, {"merger_collect", 14}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -74,6 +75,7 @@ constexpr atom feedback_pair_cap{atom_kind::token_kind, {}, ckit::token_kind::in
 constexpr atom feedback_epochs{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
 constexpr atom feedback_rounds{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 7};
 constexpr atom collect_moves{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 6};
+constexpr atom merger_collect_seed{atom_kind::token_kind, {}, ckit::token_kind::integer, 0, 1};
 constexpr atom fragment_production[]{fragment_keyword, opening, name, comma,
                                     base_name, comma, fragment_name, closing};
 constexpr atom fragments_one_production[]{fragments_keyword, opening, name,
@@ -126,6 +128,9 @@ constexpr atom spr_min_feedback_production[]{spr_min_feedback_keyword, opening, 
 constexpr atom spr_min_collect_production[]{spr_min_collect_keyword, opening, name, comma,
   base_name, comma, minimum_seed, comma, feedback_count, comma, feedback_radius,
   comma, feedback_pair_cap, comma, collect_moves, comma, feedback_rounds, closing};
+constexpr atom merger_collect_production[]{merger_collect_keyword, opening, name, comma,
+  merger_collect_seed, comma, minimum_seed, comma, feedback_count, comma,
+  feedback_radius, comma, feedback_pair_cap, comma, collect_moves, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -197,6 +202,9 @@ constexpr production spr_min_feedback_alternatives[]{
 constexpr production spr_min_collect_alternatives[]{
   {uint32_t(spr_min_collect_kind), uint64_t{1} << (spr_min_collect_kind - 1), spr_min_collect_production, 18}
 };
+constexpr production merger_collect_alternatives[]{
+  {uint32_t(merger_collect_kind), uint64_t{1} << (merger_collect_kind - 1), merger_collect_production, 16}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -242,7 +250,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(spr_min_feedback_kind), {spr_min_feedback_alternatives, 1, true},
    "expected spr_min_feedback(DEST, BASE, SAMPLE_SEED, COUNT, RADIUS, PAIR_CAP, MAX_EPOCHS, ROUNDS); numeric arguments must be single decimal uint64 literals", 2, 2, 6},
   {uint32_t(spr_min_collect_kind), {spr_min_collect_alternatives, 1, true},
-   "expected spr_min_collect(DEST, BASE, SEED, COUNT, RADIUS, PAIR_CAP, MAX_MOVES, ROUNDS); numeric arguments must be single decimal uint64 literals", 2, 2, 6}
+   "expected spr_min_collect(DEST, BASE, SEED, COUNT, RADIUS, PAIR_CAP, MAX_MOVES, ROUNDS); numeric arguments must be single decimal uint64 literals", 2, 2, 6},
+  {uint32_t(merger_collect_kind), {merger_collect_alternatives, 1, true},
+   "expected merger_collect(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); numeric arguments must be single decimal uint64 literals", 1, 1, 6}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -257,6 +267,7 @@ constexpr production fragment_prefix[]{
   {uint32_t(merger_publish_prepared_kind), 0, merger_prepared_production, 1},
   {uint32_t(merger_add_kind), 0, merger_add_production, 1},
   {uint32_t(merger_stage_fragment_kind), 0, merger_stage_fragment_production, 1},
+  {uint32_t(merger_collect_kind), 0, merger_collect_production, 1},
   {uint32_t(sample_min_many_kind), 0, sample_min_many_production, 1},
   {uint32_t(spr_min_many_kind), 0, spr_min_many_production, 1},
   {uint32_t(spr_min_best_many_kind), 0, spr_min_best_many_production, 1},
@@ -267,7 +278,7 @@ constexpr production fragment_prefix[]{
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 13, false}, {fragment_prefix + 13, 5, false}
+  {fragment_prefix, 14, false}, {fragment_prefix + 14, 5, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
