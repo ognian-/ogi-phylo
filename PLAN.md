@@ -21,7 +21,8 @@ findings, counted ONCE at3/5 after technical/original-packet/final-document revi
 and scoped clean/drained closure PASS. Campaign76 below implements/evaluates
 opt-in neutral retention: runtime, technical and both original-packet audits PASS.
 Final documentation review/scoped clean-drained closure PASS; ordinal4 is
-counted ONCE at4/5. Campaign77 is unselected and has not started.
+counted ONCE at4/5. Campaign77 below is selected/planned; implementation and
+ordinal5 counting remain gated on its independent review and ROOT source gate.
 
 Keep merging-first full non-ML parity/performance priorities below. Root alone
 admits native builds/tests and frozen acquisition, max4 GLOBAL compiler jobs,
@@ -158,6 +159,125 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Planned Campaign77 — evolving uniform nonworsening walk and retained merge-back
+
+Selected AFTER genuine C44/larch76 closure2026-10-22 10:22:50UTC: shared
+`4a88b8a`, C `ef2ec5e`, app `4cc54c8`, libogi `cd0b04f`, all clean/drained.
+SAME goal ACTIVE4/5; FINAL ordinal5 is uncounted. Repeating collection is already
+scriptable, but every collector restores its frozen baseline. Larch2's
+`inplace_spr.hpp:390–430` explicitly supplies evolving `random_uniform` selection
+at threshold0, distinct from deterministic greedy neutral cycling. Port this
+bounded producer capability, not another outer command loop or novel algorithm.
+
+- [ ] Add compiled `radius_spr_walk_job`/options/report and
+      `run_radius_spr_walk`, plus ONE typed prepared-executor dispatch. Options
+      are explicit move seed, radius/pair_cap and max_steps; native callers own
+      one reused full candidate journal plus a max_steps copied step-report span.
+      Working is exclusive/nonpending; frozen source supplies leaf genotypes,
+      and distinct score memory is reused. Keep old APIs/defaults/RNG exact.
+- [ ] Each step binds a fresh cursor to CURRENT active topology/actual stable
+      slots. Reuse ONE existing complete `run_scan` body. Include invalid/no-op
+      pairs in cap and require exact-end completion BEFORE choosing anything.
+      Eligible means valid/scored total score<=THIS step baseline, not UA score,
+      only best scores, topK4, unique topologies or earlier cached candidates.
+      Uniformly choose among ALL eligible directed RECORDS in journal order.
+      Profitable/tie/worse counters retain their actual scan meanings.
+- [ ] Use `scored_spr_seed(move_seed,id)` for the dedicated initial move stream;
+      SplitMix64 raw draws add0x9e3779b97f4a7c15 before mixing, with rejection
+      below (-bound)%bound. Singleton eligibility consumes no draw. Sampling
+      seed is separate; no worker/schedule/global RNG state. Failed/incomplete
+      scans consume no selection draw. Copy actual initial/final states, raw
+      draws, eligible count and chosen index/src/dst/lca/score/UA per step.
+      A later replay failure preserves draws already consumed, not RNG rollback.
+      Each step keeps its unchanged strict `scan` report and separate chosen
+      witness/replay fields; never relabel scan best_* as the random choice.
+- [ ] Factor existing radius replay/validate/last-stop/commit tail ONCE so strict
+      best and walk share it. Never rescore the selected witness merely for
+      replay; exact baseline rollback makes it deterministic. Every precommit
+      failure/stop resolves any pending trial and leaves THIS step baseline
+      active; prior PRIVATE step commits and stable tombstones remain real.
+      No fallible/cancellation fence follows a successful terminal native commit.
+- [ ] Report attempted/completed/accepted steps, separately profitable and neutral
+      commits, aggregate real scan/query work, known endpoint score/UA, copied
+      last step, slot geometry and whole-trajectory allocation/copy deltas ONCE.
+      Preserve previously known endpoint if a later baseline query/preflight
+      fails; use an explicit known/baseline-scored fact, never zero/timer sentinels.
+      No eligible moves after a COMPLETE scan is successful bounded exhaustion.
+      Reaching max_steps after a commit is success/limit-reached, NOT convergence,
+      guaranteed escape, improvement or topology novelty. Honest revisits allowed.
+- [ ] Check options, every raw span/alignment/address, job/owner/source/controller
+      and cross-job candidate/step aliases BEFORE resets or source dereferences
+      according to existing direct/batch contracts. Check combined journal bytes,
+      count*cap and count*steps products, START+count-1, and cumulative history
+      max_steps*(pair_cap+1) graft slots/four-times edges plus ACTUAL existing
+      historical slots. Live graph caps are not tombstone caps. Caller chooses
+      pair cap explicitly: later topology can require32 rather than28 pairs;
+      never silently auto-plan a quadratic global cap or consume a prefix winner.
+- [ ] Add `workspace::walk_merger(M,sample_seed,move_seed,start,count,radius,
+      pair_cap,max_steps,report,error)` on READY retained builders; resident
+      count1..4/max_steps1..4. Reuse ONE75 owner wrapper/current canonical source
+      helper and existing min-view/working/final-assignment factory, not another
+      pipeline. One temporary snapshot+full validation, min/working init ONCE;
+      ALL baseline Fitch assignments verify before serial baseline-FIRST adds.
+      Source remains frozen through every joined search/final assignment; plan/
+      view owners retire after working initialization as before.
+- [ ] ALL walks join successfully before ANY final endpoint assignment/add.
+      Final compact/Fitch/full verification is REQUIRED and must match known
+      endpoint total AND UA, including neutral commits with stale working genomes.
+      Assign/verify/add endpoints ONCE for accepted_steps>0, not only improvements;
+      no-move rows already supplied their baseline and skip count0 dispatch.
+      No per-step graphs retained, new MERGE, reseed, public result slot, implicit
+      end snapshot/reconcile or mode leak. Earlier published snapshots stay owned.
+- [ ] PUBLIC retained merger failures preserve actual accepted baseline/endpoint
+      prefixes; a failed joined walk batch ingests NO endpoints, although native
+      sibling trajectories may retain private commits until cleanup. Late add
+      failure can poison under existing rules. Recompute usable/dirty state,
+      preserve original poison and WAITING semantics, and distinguish operation
+      failure from poison/cache-history rollback. ALL borrowed frames/working/
+      projections retire before source/controller/assigned budgets on every exit.
+- [ ] Held reservation remains inventory (MERGE counted ONCE) +one source OUTPUT
+      +controller+count*(WORKING+assigned OUTPUT), not multiplied by steps.
+      Native admission uses actual distinct source/controller CURRENT plus private
+      LIMITs. Controller owns full candidate+step journals; score budget reused.
+      New resident report copies actual aggregate+LAST walk observations and
+      baseline/endpoint assignments, temporary owner histories and cumulative
+      retained status separately. Old strict/collect/descent wire bytes unchanged.
+- [ ] Actual `merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,
+      PAIR_CAP,MAX_STEPS);`: kind46/bit45/action20/bind21, one name+seven decimal
+      uint64 literals,18atoms/EXACT8captures. Narrow private numeric spans6→7,
+      values6..12/environment14/namecount15 fit existing16-word facts; prefix
+      groups16+5 and separately described semantic groups stay within shared caps.
+      Checked staging validates count/steps/IDs/history/combined bytes before
+      dispatch. New truthful RNG/trajectory tags only; no fake rank/descent rows.
+      Port ACTUAL semantic fixture binding20→21/action<21/new46/count1/action20,
+      short20 negative, preserving every old short10..19/read24/region16 control.
+- [ ] Independent tiny all-A three-leaf R2 has8pairs/four eligible records per
+      step; fix two/three-step RNG/revisit transcripts and positive-UA twin.
+      Existing CURRENT-min2 fixture must prove changed optimal endpoint/weight
+      science, evolving32-pair topology and source-free publication. Cover exact
+      complete and late incomplete caps, no-move/step-limit, known-score/RNG
+      prefix, stop, invalid spans/options/aliases, quota/late-add poison, strict
+      API isolation, chain/CDRA/P1/P4 and NeedInput/once/sticky/EIO. Test oracles
+      must be separately encoded, never production-selected expectation tables.
+- [ ] ROOT freezes ONE tiny functional P1/P4 retained lifecycle recipe/checker
+      before FIRST acquisition, with actual source-based budgets/artifacts.
+      No compulsory accepted escape, timing/allocator/scaling win or20B. Select
+      proportional affected Release/Debug/ASan/UBSan/TSan checks; explicit real
+      configurations, max4 GLOBAL compiler jobs, drained finite native/writers.
+      Record first failures, rebuild fanout/compiler RSS, honest work/copy costs.
+- [ ] Independent full-plan reviews and ROOT scoped plan commit BEFORE source/
+      tests. Native shared28; resident header/workspace/merger native60; frontend
+      c28; independent native/resident/semantic/CLI/host authors assigned by ROOT;
+      native source scope is new radius_spr_walk header/TU, existing radius source/
+      private replay header and sampling executor header/TU; ROOT owns CMake/
+      admission. Close only after actual verification/evaluation,
+      independent source/packet/docs reviews and scoped clean/drained commits;
+      count FINAL ordinal5 ONCE5/5 and finish this SAME goal. No sixth campaign.
+
+Worsening/temperature/cooling, patience, novelty/visited-state penalties, source
+condensation, every-step fragment extraction, unrestricted optimization and full
+non-ML optimizer parity remain outside this bounded final-only endpoint producer.
+
 ## Campaign76 — opt-in nonworsening retained collection
 
 Selected AFTER actual C43/larch75 clean/drained closure2026-10-22 08:28:17UTC:
@@ -178,8 +298,8 @@ optimum choices in23N/41E/22M. Working commits are zero; no biological improveme
 is claimed. Source-free final sampling and cleanup192B PASS. Exact costs/quotas,
 scope and first-failure details are in [Campaign76 results](RESULTS.md#seventy-sixth-campaign-opt-in-nonworsening-retained-collection).
 Final nine-document review/scoped clean-drained closure PASS; ordinal4 is
-counted ONCE at4/5. A bounded evolving random-uniform neutral walk is only a
-possible follow-up, NOT a selected/started Campaign77.
+counted ONCE at4/5. At that closure an evolving random-uniform walk was only an
+unselected follow-up; the current Campaign77 section owns its later selection.
 
 - [x] Add one typed native collection acceptance enum: strict-profitable DEFAULT
       and opt-in nonworsening. Reject invalid enum values in direct and batch
