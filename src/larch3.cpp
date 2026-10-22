@@ -3512,6 +3512,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
+        "merge_prepared(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]); opt-in private preparation, ordered serial import.\n"
         "merge_fragment(DEST, BASE, FRAGMENT); enriches all existing matching child-clade contexts.\n"
         "merge_fragments(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]); adds 1..3 fragments in order.\n"
         "merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]); reconciles 1..3 fragments against request-final contexts.\n"
