@@ -200,6 +200,49 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign88 — script access to same-endpoint fanout: planned
+
+Selected from verified App87 after actual paired clean/drained closure at5/10.
+Add `merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,
+search(STEPS,THRESHOLD,BUDGET,MOVES))`. This bounded script deliberately shares
+RADIUS/CAP across walk and strict collector; typed native API keeps independent
+options. Dispatch ONLY existing87 API, no new algorithm/options owner/capacity /
+implicit output. Preserve every old command, meaning, defaults, counters/wire.
+
+Independent outer18-atom/8-capture kind51 alternative and search10-atom/4-capture
+literal use actual original wrapper/EXACT outer parent. Outer arity first, NAME /
+six original numeric NO-FOLD checks, then search structure/arity, then inner4
+numeric NO-FOLD checks left→right. All names validate before folding; fold outer6
+then inner4 with existing COUNT/START/radius/cap/STEPS guards and MOVES1..4 last.
+One independent kind51/count10/name1 semantic clause; map MOVES to genuinely
+free fact word13 (old kinds untouched), no extra inner fact/read. Preserve
+fact16/read24/constants22 and real predecessor invalidation/reuse. Whole error
+signature uses short K placeholder (108chars+NUL109), not MOVES (112+NUL113
+exceeds112-byte diagnostic). Inner/help placeholders can remain descriptive.
+
+Admission checks TOTAL S*(CAP+1)+CAP+MOVES history,4xedges and checked combined
+COUNT*(CAP*candidate+S*step+MOVES*rank) journal spans; don't reuse only old walk
+guards. On success count once BEFORE I/O; failure once iff ANY actual common
+baseline/endpoint OR fanout-rank assignment add_attempted, even added0. Preserve
+public prefixes, sticky failures/no replay and old counters. New private copied
+report formatter documents exact bounded schemas and real walk-vs-fanout/rank /
+whole-operation scopes, chosen/rank/verified/rollback/added distinctions and
+CURRENT/cumulative MERGE/caller bytes. No fake owner/output names/science work.
+Old writers untouched. Current REPL16215bytes has little room: concise existing
+prose may shrink while ALL signatures/contracts stay; decode actual final size
+and exercise native stay capture, no speculative test/language-cap growth.
+
+Production: five frontend/help files plus two new private writer files. Root
+owns CMake/new private grammar test; disjoint actual command/science and CLI
+authors, non-author review. Prove exact sameendpoint15/22/5 vs old two-call
+no-profit, ID13 duplicate directed occurrences/ranks, P1/P4/heterogeneous counts,
+native guard/prefix/noeffects counters, options/sharedR-C truth, explicit source-
+free publication/full slots, submission constants/error hierarchy/NeedInput /
+EPIPE/sticky once. Reuse mature native math/fixtures, not a copied whole historical
+matrix. Affected Release/focused D/A/U/T; originals `campaign56-larch88.DtY5qa`.
+Ordinal6 uncounted until actual reviewed/scoped committed clean-drained closure;
+later scopes UNSELECTED. No performance/biology/full-parity claim.
+
 ## Campaign87 — same walked-endpoint strict fanout: complete,5/10
 
 Selected from verified App86 after actual paired clean/drained closure at4/10.
