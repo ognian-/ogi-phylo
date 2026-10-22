@@ -122,9 +122,66 @@ constexpr production object_probes[]{
   {8,0,validate_bad3,8}, {9,0,validate_bad4,10}
 };
 constexpr syntax_description object_diagnostics{object_probes,8,true};
+constexpr atom help_keyword{atom_kind::literal,{"help",4}};
+constexpr atom quit_keyword{atom_kind::literal,{"quit",4}};
+constexpr atom objects_keyword{atom_kind::literal,{"objects",7}};
+constexpr atom advance_keyword{atom_kind::literal,{"advance",7}};
+constexpr atom inspect_keyword{atom_kind::literal,{"inspect",7}};
+constexpr atom finish_keyword{atom_kind::literal,{"finish",6}};
+constexpr atom retire_keyword{atom_kind::literal,{"retire",6}};
+constexpr atom help_bare[]{help_keyword};
+constexpr atom help_empty[]{help_keyword,opening,closing};
+constexpr atom quit_bare[]{quit_keyword};
+constexpr atom quit_empty[]{quit_keyword,opening,closing};
+constexpr atom objects_bare[]{objects_keyword};
+constexpr atom objects_empty[]{objects_keyword,opening,closing};
+constexpr atom advance_named[]{advance_keyword,opening,name,closing};
+constexpr atom inspect_named[]{inspect_keyword,opening,name,closing};
+constexpr atom retire_named[]{retire_keyword,opening,name,closing};
+constexpr atom finish_named[]{finish_keyword,opening,name,comma,base_name,closing};
+// Ten complete alternatives / thirty atoms; empty wrappers are syntax policy,
+// not optional punctuation handled by the old argument splitter.
+constexpr production control_alternatives[]{
+  {uint32_t(help_kind),uint64_t{1}<<(help_kind-1),help_bare,1},
+  {uint32_t(help_kind),uint64_t{1}<<(help_kind-1),help_empty,3},
+  {uint32_t(quit_kind),uint64_t{1}<<(quit_kind-1),quit_bare,1},
+  {uint32_t(quit_kind),uint64_t{1}<<(quit_kind-1),quit_empty,3},
+  {uint32_t(objects_kind),uint64_t{1}<<(objects_kind-1),objects_bare,1},
+  {uint32_t(objects_kind),uint64_t{1}<<(objects_kind-1),objects_empty,3},
+  {uint32_t(advance_kind),uint64_t{1}<<(advance_kind-1),advance_named,4},
+  {uint32_t(inspect_kind),uint64_t{1}<<(inspect_kind-1),inspect_named,4},
+  {uint32_t(retire_kind),uint64_t{1}<<(retire_kind-1),retire_named,4},
+  {uint32_t(finish_kind),uint64_t{1}<<(finish_kind-1),finish_named,6}
+};
+constexpr syntax_description control_syntax{control_alternatives,10,true};
+constexpr production control_prefix[]{
+  {uint32_t(help_kind),0,help_bare,1}, {uint32_t(quit_kind),0,quit_bare,1},
+  {uint32_t(objects_kind),0,objects_bare,1}, {uint32_t(advance_kind),0,advance_named,1},
+  {uint32_t(inspect_kind),0,inspect_named,1}, {uint32_t(retire_kind),0,retire_named,1},
+  {uint32_t(finish_kind),0,finish_named,1}
+};
+constexpr syntax_description control_keywords{control_prefix,7,false};
+struct control_operation { uint64_t kind; uint8_t names; char const* signature; };
+constexpr control_operation control_operations[]{
+  {help_kind,0,"help and quit take no arguments"},
+  {quit_kind,0,"help and quit take no arguments"},
+  {objects_kind,0,"objects takes no arguments"},
+  {advance_kind,1,"expected advance(RUN)"}, {inspect_kind,1,"expected inspect(RUN)"},
+  {retire_kind,1,"expected retire(RUN)"}, {finish_kind,2,"expected finish(RESULT, RUN)"}
+};
+constexpr atom advance_bad[]{advance_keyword,opening,role0,closing};
+constexpr atom inspect_bad[]{inspect_keyword,opening,role0,closing};
+constexpr atom retire_bad[]{retire_keyword,opening,role0,closing};
+constexpr atom finish_bad[]{finish_keyword,opening,role0,comma,role1,closing};
+constexpr production control_probes[]{
+  {uint32_t(advance_kind),0,advance_bad,4}, {uint32_t(inspect_kind),0,inspect_bad,4},
+  {uint32_t(retire_kind),0,retire_bad,4}, {uint32_t(finish_kind),0,finish_bad,6}
+};
+constexpr syntax_description control_diagnostics{control_probes,4,true};
 constexpr atom merge_keyword{atom_kind::literal, {"merge",5}};
 constexpr atom fitch_keyword{atom_kind::literal, {"fitch",5}};
 constexpr atom prepared_keyword{atom_kind::literal, {"merge_prepared",14}};
+constexpr atom retained_prepared_keyword{atom_kind::literal, {"merger_add_prepared",19}};
 constexpr atom merge_one[]{merge_keyword,opening,name,comma,base_name,closing};
 constexpr atom merge_two[]{merge_keyword,opening,name,comma,base_name,comma,fragment_name,closing};
 constexpr atom merge_three[]{merge_keyword,opening,name,comma,base_name,comma,fragment_name,
@@ -142,6 +199,12 @@ constexpr atom prepared_two[]{prepared_keyword,opening,name,comma,base_name,comm
 constexpr atom prepared_three[]{prepared_keyword,opening,name,comma,base_name,comma,fragment_name,
   comma,second_fragment_name,closing};
 constexpr atom prepared_four[]{prepared_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,comma,third_fragment_name,closing};
+constexpr atom retained_prepared_one[]{retained_prepared_keyword,opening,name,comma,base_name,closing};
+constexpr atom retained_prepared_two[]{retained_prepared_keyword,opening,name,comma,base_name,comma,fragment_name,closing};
+constexpr atom retained_prepared_three[]{retained_prepared_keyword,opening,name,comma,base_name,comma,fragment_name,
+  comma,second_fragment_name,closing};
+constexpr atom retained_prepared_four[]{retained_prepared_keyword,opening,name,comma,base_name,comma,fragment_name,
   comma,second_fragment_name,comma,third_fragment_name,closing};
 constexpr production merge_alternatives[]{
   {uint32_t(merge_kind),uint64_t{1}<<(merge_kind-1),merge_one,6},
@@ -161,18 +224,26 @@ constexpr production prepared_alternatives[]{
   {uint32_t(merge_prepared_kind),uint64_t{1}<<(merge_prepared_kind-1),prepared_three,10},
   {uint32_t(merge_prepared_kind),uint64_t{1}<<(merge_prepared_kind-1),prepared_four,12}
 };
+constexpr production retained_prepared_alternatives[]{
+  {uint32_t(merger_add_prepared_kind),uint64_t{1}<<(merger_add_prepared_kind-1),retained_prepared_one,6},
+  {uint32_t(merger_add_prepared_kind),uint64_t{1}<<(merger_add_prepared_kind-1),retained_prepared_two,8},
+  {uint32_t(merger_add_prepared_kind),uint64_t{1}<<(merger_add_prepared_kind-1),retained_prepared_three,10},
+  {uint32_t(merger_add_prepared_kind),uint64_t{1}<<(merger_add_prepared_kind-1),retained_prepared_four,12}
+};
 struct named_graph_operation { uint64_t kind; syntax_description syntax; char const* signature; };
-// Each whole description has36 atoms, not a combined108-atom table.
+// Each whole description has36 atoms, never one over-cap combined table.
 constexpr named_graph_operation named_graph_operations[]{
   {merge_kind,{merge_alternatives,4,true},"expected merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])"},
   {fitch_kind,{fitch_alternatives,4,true},"expected fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]])"},
-  {merge_prepared_kind,{prepared_alternatives,4,true},"expected merge_prepared(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])"}
+  {merge_prepared_kind,{prepared_alternatives,4,true},"expected merge_prepared(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])"},
+  {merger_add_prepared_kind,{retained_prepared_alternatives,4,true},"expected merger_add_prepared(M, INPUT0[, INPUT1[, INPUT2[, INPUT3]]])"}
 };
 constexpr production named_graph_prefix[]{
   {uint32_t(merge_kind),0,merge_one,1}, {uint32_t(fitch_kind),0,fitch_one,1},
-  {uint32_t(merge_prepared_kind),0,prepared_one,1}
+  {uint32_t(merge_prepared_kind),0,prepared_one,1},
+  {uint32_t(merger_add_prepared_kind),0,retained_prepared_one,1}
 };
-constexpr syntax_description named_graph_keywords{named_graph_prefix,3,false};
+constexpr syntax_description named_graph_keywords{named_graph_prefix,4,false};
 constexpr atom role4{atom_kind::native_terminal,{}, {},0,4};
 constexpr atom diagnostic_keyword{atom_kind::native_terminal,{}, {},0};
 // The selected keyword is already certified above. These ERROR-ONLY probes
@@ -598,6 +669,73 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
     }
   }
   return status::native_error;
+}
+
+ckit::grammar::status recognize_control_command(ckit::context& context,
+    size_t begin, size_t end, object_command_syntax& output) noexcept {
+  lexical_input input{&context,begin,end};
+  size_t count{};
+  for (size_t i = begin; i < end; ++i)
+    if (context.token_at(i).kind != ckit::token_kind::newline) ++count;
+  const token_stream stream{&input,count,token_at};
+  syntax_matches prefix{};
+  const auto targeted = match(control_keywords,stream,0,count,prefix);
+  if (targeted != status::matched) return targeted;
+  if (prefix.count != 1) return status::invalid;
+  control_operation const* operation{};
+  for (const auto& candidate : control_operations)
+    if (candidate.kind == prefix.matches[0].id) { operation = &candidate; break; }
+  if (!operation) return status::invalid;
+  output = {};
+  output.kind = operation->kind;
+  output.problem = context.subject().source;
+  syntax_matches matches{};
+  const auto result = match(control_syntax,stream,0,count,matches);
+  if (result == status::matched) {
+    if (matches.count != 1 || matches.matches[0].id != operation->kind) return status::invalid;
+    const auto& selected = matches.matches[0];
+    object_command_syntax prepared{};
+    prepared.kind = selected.id; prepared.candidates = selected.candidates;
+    prepared.name_count = operation->names;
+    for (size_t i = 0; i < operation->names; ++i) {
+      const auto& capture = selected.captures[i];
+      if (!capture.present || capture.end != capture.begin+1) return status::invalid;
+      prepared.names[i] = {input.raw(capture.begin),input.raw(capture.end-1)+1,true};
+    }
+    output = prepared;
+    return status::matched;
+  }
+  if (result == status::invalid || result == status::exhausted) return result;
+  // No-argument shape failures are always whole-subject diagnostics.
+  if (!operation->names) return status::native_error;
+  object_diagnostic_input locations{};
+  if (!diagnostic_ranges(input,stream,locations)) return status::native_error;
+  const token_stream diagnostic_stream{&locations,locations.count,diagnostic_token};
+  syntax_matches probes{};
+  const auto diagnostic = match(control_diagnostics,diagnostic_stream,0,locations.count,
+                                probes,{any_role_token,nullptr,1});
+  if (diagnostic == status::invalid || diagnostic == status::exhausted) return diagnostic;
+  if (diagnostic == status::matched && probes.count == 1) {
+    const auto& probe = probes.matches[0];
+    if (probe.id != operation->kind) return status::invalid;
+    for (size_t i = 0; i < operation->names; ++i) {
+      const auto& capture = probe.captures[i];
+      if (!capture.present || capture.end != capture.begin+1) return status::invalid;
+      if (diagnostic_stream.at(diagnostic_stream.user,capture.begin).kind != ckit::token_kind::identifier) {
+        const auto& range = locations.arguments[i];
+        output.problem = {context.token_at(range.begin).source.begin,
+                          context.token_at(range.end-1).source.end};
+        break;
+      }
+    }
+  }
+  return status::native_error;
+}
+
+char const* control_command_signature(uint64_t kind) noexcept {
+  for (const auto& operation : control_operations)
+    if (operation.kind == kind) return operation.signature;
+  return "unknown control command grammar operation";
 }
 
 ckit::grammar::status recognize_named_graph_command(ckit::context& context,

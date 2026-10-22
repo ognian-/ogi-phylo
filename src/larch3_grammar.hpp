@@ -9,6 +9,9 @@ inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
 inline constexpr uint64_t load_kind = 1, stats_kind = 2, drop_kind = 12,
                                  save_kind = 14, validate_kind = 19;
 inline constexpr uint64_t fitch_kind = 15, merge_kind = 16, merge_prepared_kind = 47;
+inline constexpr uint64_t help_kind = 3, quit_kind = 4, advance_kind = 7,
+  inspect_kind = 8, finish_kind = 9, retire_kind = 11, objects_kind = 13;
+inline constexpr uint64_t merger_add_prepared_kind = 48;
 inline constexpr uint64_t constant_kind = 21;
 inline constexpr uint64_t merge_fragment_kind = 26;
 inline constexpr uint64_t merge_fragments_kind = 27;
@@ -52,7 +55,7 @@ struct resident_command_syntax {
 enum class object_path : uint64_t { none, quoted, named };
 enum class object_action : uint16_t {
   one_name, name_list, input_quoted, input_named, output_quoted, output_named,
-  prefixed_name_list
+  prefixed_name_list, fixed_two_names, zero_names
 };
 struct object_command_syntax {
   uint64_t kind{}, candidates{}, name_count{};
@@ -78,6 +81,10 @@ ckit::grammar::status recognize_object_command(ckit::context&, size_t begin,
     size_t end, object_command_syntax&) noexcept;
 char const* object_command_signature(uint64_t kind) noexcept;
 ckit::grammar::semantic_description const& object_command_semantics() noexcept;
+ckit::grammar::status recognize_control_command(ckit::context&, size_t begin,
+    size_t end, object_command_syntax&) noexcept;
+char const* control_command_signature(uint64_t kind) noexcept;
+ckit::grammar::semantic_description const& control_command_semantics() noexcept;
 ckit::grammar::status recognize_named_graph_command(ckit::context&, size_t begin,
     size_t end, named_graph_command_syntax&) noexcept;
 char const* named_graph_command_signature(uint64_t kind) noexcept;

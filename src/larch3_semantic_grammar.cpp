@@ -76,6 +76,28 @@ constexpr clause object_clauses[]{
 constexpr semantic_description object_meaning{
   inputs,2,object_clauses,10,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate control_matches[][2]{
+  {{0,0,__UINT64_MAX__,help_kind},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,quit_kind},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,objects_kind},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,advance_kind},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,inspect_kind},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,retire_kind},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,finish_kind},{0,15,__UINT64_MAX__,0}}
+};
+constexpr clause control_clauses[]{
+  {control_matches[0],2,uint16_t(object_action::zero_names),0,{},false,true,0},
+  {control_matches[1],2,uint16_t(object_action::zero_names),0,{},false,true,0},
+  {control_matches[2],2,uint16_t(object_action::zero_names),0,{},false,true,0},
+  {control_matches[3],2,uint16_t(object_action::one_name),0,{},false,true,0},
+  {control_matches[4],2,uint16_t(object_action::one_name),0,{},false,true,0},
+  {control_matches[5],2,uint16_t(object_action::one_name),0,{},false,true,0},
+  {control_matches[6],2,uint16_t(object_action::fixed_two_names),0,{},false,true,0}
+};
+// Zero-name commands still require/forward the actual semantic predecessor.
+constexpr semantic_description control_meaning{
+  inputs,2,control_clauses,7,command_key,ckit::fact_domain::semantic
+};
 constexpr predicate named_graph_matches[][2]{
   {{0,0,__UINT64_MAX__,merge_kind},{0,15,__UINT64_MAX__,2}},
   {{0,0,__UINT64_MAX__,merge_kind},{0,15,__UINT64_MAX__,3}},
@@ -88,7 +110,11 @@ constexpr predicate named_graph_matches[][2]{
   {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,2}},
   {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,3}},
   {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,4}},
-  {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,5}}
+  {{0,0,__UINT64_MAX__,merge_prepared_kind},{0,15,__UINT64_MAX__,5}},
+  {{0,0,__UINT64_MAX__,merger_add_prepared_kind},{0,15,__UINT64_MAX__,2}},
+  {{0,0,__UINT64_MAX__,merger_add_prepared_kind},{0,15,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,merger_add_prepared_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,merger_add_prepared_kind},{0,15,__UINT64_MAX__,5}}
 };
 constexpr clause named_graph_clauses[]{
   {named_graph_matches[0],2,uint16_t(object_action::name_list),0,{},false,true,0},
@@ -102,10 +128,14 @@ constexpr clause named_graph_clauses[]{
   {named_graph_matches[8],2,uint16_t(object_action::name_list),0,{},false,true,0},
   {named_graph_matches[9],2,uint16_t(object_action::name_list),0,{},false,true,0},
   {named_graph_matches[10],2,uint16_t(object_action::name_list),0,{},false,true,0},
-  {named_graph_matches[11],2,uint16_t(object_action::name_list),0,{},false,true,0}
+  {named_graph_matches[11],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[12],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[13],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[14],2,uint16_t(object_action::name_list),0,{},false,true,0},
+  {named_graph_matches[15],2,uint16_t(object_action::name_list),0,{},false,true,0}
 };
 constexpr semantic_description named_graph_meaning{
-  inputs,2,named_graph_clauses,12,command_key,ckit::fact_domain::semantic
+  inputs,2,named_graph_clauses,16,command_key,ckit::fact_domain::semantic
 };
 constexpr predicate resident_kind[]{
   {0, 0, __UINT64_MAX__, merge_fragment_kind},
@@ -255,6 +285,10 @@ ckit::grammar::semantic_description const& constant_semantics() noexcept {
 
 ckit::grammar::semantic_description const& object_command_semantics() noexcept {
   return object_meaning;
+}
+
+ckit::grammar::semantic_description const& control_command_semantics() noexcept {
+  return control_meaning;
 }
 
 ckit::grammar::semantic_description const& name_list_command_semantics() noexcept {
