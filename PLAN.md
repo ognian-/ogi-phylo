@@ -3,7 +3,7 @@
 ## Current authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
-after completed C50/larch82. Progress is **7/10; SAME goal ACTIVE**, counted only
+after completed C50/larch82. Progress is **8/10; SAME goal ACTIVE**, counted only
 in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
 App83 completed budgeted retained-walk scripting; ordinal1 counts ONCE after
 reviewed clean/drained closure. App84 completed opt-in same-owner native walk
@@ -200,7 +200,7 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
-## Campaign90 — script access to checkpoint-retaining fanout: planned
+## Campaign90 — script access to checkpoint-retaining fanout: complete,8/10
 
 Selected from genuine App89/C57 reviewed clean/drained closure at7/10. Expose
 `merger_walk_checkpoints_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,
@@ -248,6 +248,19 @@ oracles; do not copy historical matrices or invent unsupported CLI flags/faults.
 Affected Release/focused D/A/U/T, external58klRnHV, max4 GLOBAL compiler jobs;
 no large/timing/biology gate or complete parity claim. Count8 only after actual
 reviewed/scoped committed clean-drained closure; later scopes unselected.
+
+Frontend `60fa47c`, concrete writer `f923e28`, grammar `60a30ab`, command tests
+`6cceaf3`, CLI `445ef7c`, registration `68fdf55` and independent reviews PASS.
+FIRST actual Release17/17 and focused D/A/U/T10/10 PASS, four new CLI methods /
+28 actual children in each profile; all captured CTest statuses0. Preserve two
+PRE-runtime compile failures separately: integer-limit macro/include collision
+9.693s fixed by native-type header `db5d6a2`; test prepared-publish member path
+9.779s fixed by ONE-line `ee6fbd7`. No runtime/source-science repair or hidden
+first-build claim. New60/18/32/37/32/19/28/29/14/32 schemas, old50/51 wires,
+same-owner exact17/28/7 and21/38/11 science, real prefix counts/ownership and
+actual stay/help capture qualify. All jobs drained, originals58klRnHV; no
+timing/biology/full-parity win claimed. Final independent review/scoped closure
+count ordinal8 ONCE at ACTIVE8/10; two later scopes unselected.
 
 ## Campaign89 — checkpoint-retaining same-endpoint fanout: complete,7/10
 

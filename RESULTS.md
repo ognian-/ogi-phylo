@@ -5,7 +5,61 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [checkpoint-retaining same-endpoint fanout](#eighty-ninth-campaign-checkpoint-retaining-same-endpoint-fanout), qualified as below; paired final review/scoped clean closure PASS, counted ONCE at ACTIVE7/10. Preceding completed histories are not recounted.
+Current implementation: [scripting checkpoint-retaining fanout](#ninetieth-campaign-scripting-checkpoint-retaining-fanout), qualified as below; paired final review/scoped clean-drained closure PASS, counted ONCE at ACTIVE8/10. Preceding completed histories are not recounted.
+
+## Ninetieth campaign: scripting checkpoint-retaining fanout
+
+Reviewed plan `3397e42` precedes frontend `60fa47c`, copied response composition
+`f923e28`, private grammar `60a30ab`, actual command `6cceaf3` and CLI `445ef7c`.
+`merger_walk_checkpoints_fanout(...,search(STEPS,THRESHOLD,BUDGET,MOVES))`
+reaches ONLY typed89, explicitly sharing RADIUS/CAP. It retains every accepted
+walk checkpoint, then strictly ranks alternatives from THOSE final working
+owners/source/IDs. No resampling, final-endpoint duplicate, new native algorithm
+or implicit public output is introduced; old50/51 paths/wires stay unchanged.
+
+New kind52 uses an additional immutable18-atom outer description because the
+existing54 atoms plus18 exceed max_atoms64; no capacity growth hides this.
+Original outer8/search4 wrappers/parent and hierarchical NO-FOLD checks retain
+source order, all-name-before-fold, ten checked expressions/constants and
+existing facts/read24/constants22. Whole diagnostic108+NUL fits112; all help
+signatures remain. Success counts once before I/O; failure counts once iff ANY
+baseline/checkpoint/rank public add was attempted, including added0. Public
+prefixes, sticky failures and EPIPE never replay scientific effects.
+
+Combined summary60, baseline18, level32, job37, LAST32, assignment19, final28,
+scan29, rank14 and move32 key schemas preserve concrete old body/tail formats
+under new tags, at most85 rows. Only the new final extends old16 by twelve
+whole-working/assigned history fields. Saved checkpoint score/UA/RNG/spend and
+counts remain WALK-only; final scans/ranks are separate, whole histories count
+once. Factory timers/status/budgets cover fanout; caller composite sizeof differs
+from copied checkpoint-level bytes and is neither controller charge nor RSS.
+
+Independent script-level oracles pin id12 S2 checkpoint16N25E7M then17N28E7M,
+five inputs/53N48E; mixed ids12/13 give21N38E11M/eight inputs85N77E. Exact
+witnesses/genomes/weights/global spend, duplicate directed import occurrences,
+P1/P4, source-free survivors/full16 slots, reachable guard0 versus attempted1,
+zero-added poison, late prefixes, constants/NeedInput/sticky once and EPIPE are
+covered by independently reviewed tests and actual qualification below.
+
+FIRST production Release compile failed in9.693s: early `<stdint.h>` macros
+collided with libogi integer names in the new private response header. Reviewed
+`db5d6a2` (+3/-3) uses macro-safe libogi types; ABI/wires unchanged. The next
+combined build failed in9.779s on a TEST-only prepared-publish report member
+qualification; `ee6fbd7` changes only `pub.merge` to `pub.common.merge`, preserving
+the predicate. Both originals remain external `campaign58-larch90.klRnHV`;
+neither failed build had executed runtime tests.
+
+FIRST actual CTest results PASS: Release17/17 in3.484s; D/A/U/T10/10 in
+2.569/4.914/3.193/10.029s, captured CTest status0 in all five. New CLI four
+methods/28 actual children pass each profile, alongside old checkpoint27 and
+fanout28-child controls; Release also includes budgeted38. No runtime failure,
+repair or rerun occurred. Final combined Release build-attempt3 takes5.815s;
+FIRST D/A/U/T builds11.710/18.913/21.795/15.097s. Actual j4 exclusive build
+lanes ran after C drained; configured incremental/nonisolated shell walls are
+not cold/isolated compiler costs, compiler RSS, scaling or library speedups.
+All compiler/native jobs drained. Paired final review/scoped clean closure
+owns counting ordinal8 ONCE under the SAME goal; no new performance experiment,
+biology/full-parity claim or selected later scope is implied.
 
 ## Eighty-ninth campaign: checkpoint-retaining same-endpoint fanout
 
