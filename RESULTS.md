@@ -5,7 +5,110 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [bounded repeated complete radius-best descent](#seventy-second-campaign-bounded-repeated-complete-radius-best-descent), with all five runtime/technical/FIRST finite and author/nonauthor original-packet checks PASS. Final documentation review and scoped clean/drained closure PASS. The SAME ten-campaign goal is COMPLETE at10/10; ordinal10 is counted ONCE. Earlier completed counts/ledgers remain historical and are not recounted.
+Current implementation: [private baseline-first minimum-descent feedback](#seventy-third-campaign-private-baseline-first-minimum-descent-feedback), IMPLEMENTED/VERIFYING and UNCOUNTED at0/5 under the new C41–45/larch73–77 goal. The preceding ten-campaign goal remains COMPLETE10/10; earlier counts/ledgers stay historical.
+
+## Seventy-third campaign: private baseline-first minimum-descent feedback
+
+IMPLEMENTED/VERIFYING, ordinal1 UNCOUNTED at0/5. Reviewed plan `7ebd270`
+precedes production `449a9ca`, registration `5459953`, described frontend
+`670840f`, independent fixture/resident/actual-semantic-helper tests `157be81`
+and actual CLI `342fc16`. Independent source reviews PASS. Source review caught
+one combined candidate+epoch journal-size overflow omission before the first
+build; the narrow outer cheap guard now rejects before source/private work.
+No native kernel change, duplicate pipeline or new public session was needed.
+
+`spr_min_feedback(DEST,BASE,SEED,COUNT,RADIUS,PAIR_CAP,MAX_EPOCHS,ROUNDS)`
+and `workspace::spr_min_feedback` retain ONE private merger seeded BASE once,
+count1..4 and rounds1..2, deriving IDs `round*count+i`. Canonical snapshot/full
+validation is mandatory BEFORE round0: valid no-op records and duplicate
+alternatives mean raw BASE is not an equivalent minimum-sampling source.
+Each round freezes the actual full canonical generation through joined minimum
+views, private initialization and every search/assignment borrower.
+
+ALL sampled baselines are freshly Fitch-assigned/fully verified before ordered
+BASELINE-FIRST ingestion. Their graphs/projections retire before the SAME output
+budgets serve scoring and strict endpoint assignment. Only trajectories with
+`committed_epochs>0` receive endpoint assignment/ingestion; a zero-eligible phase
+is genuinely skipped, with no synthetic dispatch/success. This differs from
+larch2's alternative-first chronology and is not full all-move/top-K/novelty or
+optimizer parity. Direct raw working ingestion would preserve stale ancestral
+records and is not substituted for required assigned graphs.
+
+ALL borrowers retire before one private generation budget is reused. Initial
+and post-round snapshots total `rounds+1`, each fully validated. Only the final
+graph/budget descriptors enter ONE public slot; even successful private merge
+prefixes/poison are destroyed on any failure, not described as native rollback.
+Public scientific owners/handles/result stay unchanged on failure; admitted MAIN
+allocation/peak history can rise. The output survives BASE drop. Admission adds
+held workspace LIMITs +MERGE +generation OUTPUT +controller
++COUNT*(working+output), distinct from native CURRENT-based phase admissions.
+Whole-owner budget histories count ONCE, never summed from per-round prefixes.
+The executor initializes ONCE outside the round loop; copied runtime-prepare
+observations are neither per-round work nor nested in every round prepare timer.
+
+The real command uses one18-atom production/eight existing captures,
+kind42/bit41/action16/bindings17, with immutable prefix groups12+5 and separate
+kind/count semantics. No shared cap growth or handwritten signature fallback.
+New summary/round/view/job/owner schemas have115/160/31/125/13 keys respectively;
+private generation indices are not fabricated public graph handles. Older
+command schemas/RNG/once-only/check/NeedInput behavior remain unchanged.
+
+Independent C++ and separately encoded actual-CLI science now prove the genuine
+11N/12E/11-record source with two stored worlds5/8. Canonical sampled BFS differs
+from the raw Campaign72 IDs: leaf roles2a/4b/6c/8d/9e, strict winners(4,7) then
+(4,9). Baseline Fitch4/UA0, complete descent4→3→2→terminal and compact5→assigned2
+are distinct quantities. Baseline plus endpoint yields17N/26E/17M and EXACT
+represented costs{2,4,5,8}. Round2 actually samples minimum2, assigns baseline2,
+then completes no-improvement search without a duplicate endpoint ingestion.
+For k trajectories the two-round count is BASE1+3k actual inputs,
+sourceN11+30k/sourceE12+27k, duplicates27k−6 non-UA nodes/27k−14 edges.
+Tests also cover source normalization, one free destination slot, source-free
+outputs, exact histories/weights, genuine accepted baseline/endpoint failure
+prefixes, quotas, stopped boundaries, old outputs and ABA.
+
+FIRST focused execution FAILED its independent final-snapshot oracle's optional
+`has_reference` expectation. Canonical snapshots omit that metadata, unlike
+temporary Fitch assignments. TEST-only `4761c58` changes that exact expectation;
+topology/genomes/mutations/weights/history and production remain unchanged.
+Corrected focused attempt2 PASS3/3 in0.235625571s. FIRST actual CLI attempt also
+FAILED after29 children: the oracle combined all BASE mutation work into the
+primary first-incoming projection bucket. TEST-only `949e98f` distinguishes
+primary10edges/7records from the real alternative2edges/4records work, retaining
+all scientific assertions. Corrected CLI attempt2 PASS five methods/30 children
+in0.299587966s. Both original failure logs/LastTest artifacts are preserved under
+`../ogi-phylo-results/campaign41-larch73-verification.P6mawF/`; these are not
+production repairs or first-runtime-pass claims.
+
+FIRST configured incremental j2 production build PASS12.523849324s,
+maximum-child RSS109264KiB: nonisolated, not cold/aggregate memory or isolated-TU
+cost. All five FIRST qualifying runtime scopes PASS (earlier focused/CLI
+oracle failures above are not erased):
+
+| Profile / checks | Test elapsed, s |
+|---|---:|
+| Release55/55 |18.904657368|
+| Debug25/25 |8.100566803|
+| ASan25/25 |17.265530|
+| fail-fast UBSan25/25 |10.978646|
+| TSan25/25 |37.612258|
+
+The optional `OGI_PHYLO_BUILD_LARCH3=OFF` configuration PASS2.734s/39760KiB;
+that configuration check is not an additional runtime profile. Configuration/
+generated-flags preflight PASS336 TU contexts/111 links is NOT the pending final
+actual-object/ELF audit. Coordinated C41 all five4/4 profiles PASS separately.
+FIRST pure host9-method scope FAILED1F/4E in synthetic bool formatting (`False`
+instead of strict0/1) and default temporary/archive fixture controls. A narrow
+TEST-only `2afe61f` repairs these fixture controls; attempt2 PASS9/9 in0.853270473s.
+Driver/native behavior is unchanged and no finite child has run. Remaining work:
+the frozen tiny chainP1/P4 two-round functional pair, original
+packet audits, final documentation review and clean/drained closure remain
+PENDING. No finite performance result or timing/biology/allocator/scaling win
+is claimed. Progress remains0/5 until actual coordinated closure.
+
+Recommendation ONLY, unselected: complete frozen-baseline profitable-move
+collection with bounded ranked alternatives and verified merge-back, rather
+than retaining only one best/descent endpoint. No Campaign74 plan/source work
+has started; select the next scope after this campaign's actual findings.
 
 ## Seventy-second campaign: bounded repeated complete radius-best descent
 

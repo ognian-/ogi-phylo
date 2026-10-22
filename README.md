@@ -43,6 +43,21 @@ radius-best descent; runtime/technical/FIRST finite and author/nonauthor packet
 checks, final documentation review and scoped clean/drained closure PASS.
 Ordinal10 is counted ONCE and the SAME goal is COMPLETE at10/10.
 
+A new FIVE-campaign authorization starts C41–45/larch73–77 at0/5.
+Campaign73 is IMPLEMENTED/VERIFYING, not yet counted. The actual command
+`spr_min_feedback(joined,source,1979,3,2,20,3,2);` runs count1..4 trajectories
+over1..2 private feedback rounds, IDs `round*count+i`, then publishes ONE owned
+merged result. Each round samples a canonical minimum-record source, verifies
+and ingests all Fitch baselines FIRST, reuses their output budgets for complete
+descent, and ingests freshly assigned endpoints only after strict commits.
+No intermediate graph slots or public merge prefixes escape on failure.
+Baseline-first differs from larch2's alternative-first order; this is bounded
+workflow progress, not full optimizer parity. Independent C++/actual CLI proofs
+establish17N/26E/17M with represented costs2/4/5/8. All five qualifying profiles
+pass (Release55, Debug/ASan/UBSan/TSan25 each), with earlier focused/CLI test-only
+failures retained. Host attempt2 PASS9/9 after TEST-only `2afe61f`; artifact/finite/final checks are pending; no
+finite child has run. See [current evidence](RESULTS.md#seventy-third-campaign-private-baseline-first-minimum-descent-feedback).
+
 Large measurement artifacts are stored outside Git in the sibling
 `../ogi-phylo-results` directory. See the [evidence storage policy](results/README.md)
 and [checksum index](results/ARCHIVE.tsv); small summaries/test logs remain tracked.
