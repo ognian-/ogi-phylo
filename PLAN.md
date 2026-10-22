@@ -249,6 +249,14 @@ math.h AFTER native/libogi type headers (respect known macro ordering). Scope
 radius_spr_walk.hpp/.cpp, one retained prework call in larch3_workspace.cpp and
 app CMake link only, unless source-backed review establishes a concrete need.
 
+One concrete compiled post-scan selection leaf may be declared in the EXISTING
+radius_spr_walk_detail namespace/header and used by the real kernel. Document
+validated complete-scan/candidate-prefix/eligible-count preconditions; no owner,
+allocation, replay or test-only alternate algorithm. Independent synthetic
+candidate records can then exercise REAL >2^53 cost subtraction/underflow /
+support behavior that tiny biological graphs cannot reach. Distinguish this
+direct leaf evidence from actual graph/Fitch end-to-end science.
+
 Disjoint independent science/guards/retained-executor tests + production review.
 Pin explicit-zero/nearzero greedy and ties, equal-cost old uniform exactly,
 mixed cost0/1 witness away from broad analytic CDF bounds (not native exp bits),
