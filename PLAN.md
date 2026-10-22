@@ -223,6 +223,13 @@ This adds bounded neutral RETENTION capability, not larch2's evolving/random dri
 worsening/temperature, novelty/global penalties, patience/background optimizer,
 condensation, novel algorithms or full optimizer parity. Those gaps remain honest.
 
+Campaign76 coordinated runtime correction: actual C44 deep-expression worker
+crashes justify shared Run4's explicit native-worker stack option. Default0
+preserves this consumer's existing OS-default behavior; no scientific, ownership,
+resource/wire policy or new stack reservation is introduced here. Affected final
+native/CLI/profile artifacts must link the corrected shared core, with original
+App focused-test cap failures and their narrow test-only repair preserved.
+
 ## Campaign75 — ranked collection into the retained merger
 
 Selected AFTER actual C42/larch74 clean/drained closure2026-10-22 07:34:55UTC:
