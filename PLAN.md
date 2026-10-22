@@ -179,6 +179,127 @@ completed Campaign42 below stays historical. Existing libogi/resource/lifetime
 and deferred-production rules remain; no automatic20B or historical acquisition
 replay is implied by the new authorization.
 
+## Campaign82 — typed retained budgeted walks and final legacy command grammars
+
+Selected AFTER genuine ordinal4 closure16:58:24UTC: shared `49d3216`,
+C `1ee9cc7`, app `0c15714`, libogi `cd0b04f`, all clean/drained. The SAME goal
+is ACTIVE4/5; FINAL ordinal5 is uncounted. PLAN ONLY until independent review
+and ROOT's concrete-plan commit precede relevant source/tests. No sixth scope,
+new script command/flag or shared capacity/framework growth is authorized.
+
+### Typed retained budgeted-walk API
+
+- Native ownership is exactly `include/ogi_phylo/larch3.hpp`,
+  `src/larch3_merger.cpp` and `src/larch3_workspace.cpp`. Add typed
+  `workspace::walk_merger(merger_handle,uint64_t sample_seed,uint64_t start,
+  size_t count,const radius_spr_walk_options&,resident_merger_walk_report&,
+  error&)`. The old scalar neutral overload forwards the existing four-field
+  initializer, so threshold/budget remain0. Copy the input options BEFORE report
+  reset, including when they borrow a copied config value inside that report.
+- Append the concrete `radius_spr_walk_options operation{}` value to the outer
+  resident report and `resident_walk_phase_report`. Copy outer→phase→job; never
+  retain a caller reference. Existing scalar report fields stay synchronized;
+  old neutral command keys/order/meaning stay EXACT. This is a small value copy,
+  not a new policy/cache owner, native kernel, script grammar or runtime.
+- Reuse ONE retained-owner/minimum-source/sampling/executor/assignment path.
+  Preserve READY-only entry, count1..4/max_steps1..4, START+COUNT−1 checks,
+  positive radius/cap and checked S*(cap+1)/four-edge history plus journal-byte
+  arithmetic BEFORE snapshot. All threshold/budget uint64 values are valid;
+  UINT64_MAX remains finite and EACH trajectory has its own committed budget.
+- Take/validate ONE current canonical source snapshot, prepare minimum/init once,
+  then ALL baseline Fitch/verify jobs join before ordered PUBLIC baseline-FIRST
+  ingestion. Join all walks. Only all-success joined endpoints with accepted
+  steps>0 receive fresh full Fitch verification of BOTH total and UA before
+  ordered PUBLIC ingestion. A normal selected-but-budget-blocked0-commit walk
+  adds no endpoint; prior commits followed by budget stop add ONE known CURRENT
+  endpoint. Failed joined walks add NO endpoints, but public baselines already
+  added remain; later poison/prefix/cumulative/status truth is unchanged.
+- No new MERGE/output-result slot, implicit reconciliation or end snapshot;
+  source/plan/view pointers cannot escape. Held admission remains workspace/
+  MERGE ONCE +one temporary source OUTPUT +controller +N(work+assigned OUTPUT),
+  with NO budget/steps multiplier. Use actual enlarged sizeof records and copied
+  SOURCE/controller CURRENT rather than guessed byte constants; count lifetime
+  histories once. Freeze actual overload/copied-config ABI early for independent
+  tests. Existing `merger_walk_neutral` calls ONLY the old overload; old RNG and
+  scientific behavior remain unchanged.
+
+### Complete six remaining whole-command migrations
+
+- Frontend ownership is exactly the existing FOUR files `src/larch3.cpp`,
+  `src/larch3_grammar.hpp`, `src/larch3_syntax_grammar.cpp`,
+  `src/larch3_semantic_grammar.cpp`. Reuse81's actual original-token/closed-
+  grammarlet argument composer. Describe all twelve alternatives and twelve
+  meaning clauses for `spr`, `begin`, `clades`, `merge_clade`, `merge_clades`,
+  `merge_clades_into`; preserve old IDs, signatures, scientific actions and wires.
+  No selected malformed command may enter a hidden acceptance fallback.
+
+| Family | Original argument roles (N=NAME, E=full expression) | Existing fact layout |
+|---|---|---|
+| spr, four arities5..8 | N, E,E,E, N1..4 | NAME spans1..10; name count15; E11..13 |
+| begin, arity9 | N,N, E×7 | NAME spans1..4; numeric count5=7; E6..12 |
+| clades, arity6 | N, E×5 | NAME span1..2; numeric count5=5; E6..10 |
+| merge_clade, arity4 | N,N,E,N | NAME spans1..6, including words5/6; E7, NO numeric count word |
+| merge_clades, three arities4/6/8 | N,N,(E,N)1..3 | NAME spans1..10; name count15; E11..13 |
+| merge_clades_into, two arities5/7 | N,N,N,(E,N)1..2 | NAME spans1..10; name count15; E11..12 |
+
+- Whole syntax groups stay within existing caps: spr60 atoms/four alternatives;
+  begin20+clades14+merge_clade10=44 atoms/three alternatives; merge_clades42/
+  three; merge_clades_into28/two. Maximum normal captures8; begin's nine original
+  roles are STAGED through the existing ranges9/separators8 artifact, with two-
+  NAME head and seven-expression capture composition, not a ninth shared capture.
+  Role order/capture mapping belongs to authored production data, not a new
+  verb-specific mapping switch. Keep pointer-free original ranges and actual
+  live wrapper identity; no fabricated collapsed token/source metadata.
+- Preserve WHOLE ARITY before role diagnostics. Then check NAME lexical role
+  versus numeric NO-FOLD syntax in ORIGINAL SOURCE ARGUMENT ORDER. Stage the
+  first bad NAME position/span while retaining earlier expression ranges, or
+  equivalent genuine described composition: `spr(p,1+,0,1,(tree))` and
+  `merge_clade(out,parent,1+,(frag))` must diagnose early `1+`, not the later bad
+  NAME. No arithmetic/binding lookup occurs during this syntax pass; every
+  numeric range uses the existing described binary syntax before whole syntax
+  publication. Preserve original empty/count/suffix-close/ninth-range priority.
+- Semantic meaning deliberately has a DIFFERENT order: validate ALL name63/
+  PREFIX61 limits before ANY numeric fold, then fold numeric positions left to
+  right with immediate grammar-selected policy cuts. PREFIX61 applies ONLYspr.
+  Preserve begin WAVES numericidx4 in1..4 before TRIALSidx5 in1..8; clades MINidx1
+  >=2, MAXidx2>=MIN, SCANidx3>0, LIMITidx4 in1..64; spr STARTidx1+source-count−1
+  overflow before TRIALSidx2 in1..8. Keep zero literals/uint64 errors/full
+  expressions32tokens/depth8, actual predecessor/environment14 and22-constant/
+  read24 limits, unknown versus present-zero support and original use spans.
+- PHYSICALLY DELETE old `split_arguments`, the six-verb acceptance ladder and
+  their handwritten semantic role/policy fallback after the described routes
+  replace them. Keep native numeric conversion/folding, constant/path binding,
+  storage and scientific dispatch as legitimate compiled leaves. ACTIVE legacy
+  whole-command fallback becomes ZERO; do not claim every numeric primary/native
+  handler or all compiler/language coverage is therefore complete.
+
+### Independent checks and bounded evaluation
+
+- ROOT owns compact real-context whole/range/meaning fixtures; freeze staged
+  begin/capture/role-policy APIs early after plan commit. Pin all twelve arities,
+  literal source-order maps/old16-word layouts, eight-capture boundary, real
+  grammarlet owner/edit retirement, pending/stale/present-zero/reuse/P1P4/read
+  budgets, and mixed early-numeric/later-bad-NAME controls. Independent compact
+  actual CLI regressions cover six verbs, unchanged science/ownership/wires,
+  original diagnostics, constants/full expression limits and NeedInput/once/
+  check-only/sticky/EPIPE. No narrowing to decimal literals or default-mode change.
+- Separate resident tests derive the CURRENT canonical six-taxon oracle rather
+  than blindly reusing raw81 IDs. Cover budget0 selected-worse stop/no endpoint,
+  paid worsening with verified total+positive UA, worsening→return cumulative
+  spend, block after prior commits, threshold0 old-overload identity, input
+  options=report.operation alias copy, failed-one joined batch/public baselines,
+  later cap/quota/prestop/late poison, full public slots and source-free explicit
+  publication/retirement, P1/P4 and chain/CDRA. Use independent mathematical
+  Fitch/RNG/literals, not a production transcript as the expected oracle.
+- Small actual retained-API P1/P4 functional evaluation plus six-verb CLI
+  regressions suffices; no new benchmark tool,20B, speed/biology/escape or full
+  optimizer-parity gate. ROOT freezes exact proportional R/D/ASan/fail-fast
+  UBSan/TSan scopes before admission, max4 GLOBAL compiler jobs; keep first
+  failures/large artifacts in external `campaign50-larch82.ABhlwH`. Record
+  practical configured build costs/actual lifetime accounting, review actual
+  evidence/update living docs/scoped clean-drained closure before counting5/5.
+  Complete the SAME goal then; do not start a sixth campaign.
+
 ## Campaign81 — budgeted-worsening SPR and original-range command composition
 
 Selected AFTER genuine ordinal3 closure16:14:34UTC: shared `63380f3`,
@@ -194,7 +315,7 @@ fail-fast UBSan/TSan34/34 each PASS in15.997/34.285/22.074/81.929s; all native
 qualification jobs are drained. Actual four-job P1/P4 native functional checks
 agree on359 queries/seven commits/two committed worsening units; these are NOT
 isolated timing/scaling observations. Independent final profile-document review
-and scoped clean/drained closure PASS; App82 remains unselected.
+and scoped clean/drained closure PASS; App82 was unselected at that closure.
 No new resident command/flag/shared capacity is introduced. See
 [current implementation and limits](RESULTS.md#eighty-first-campaign-budgeted-worsening-and-original-range-command-grammars).
 
