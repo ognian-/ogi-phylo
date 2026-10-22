@@ -1,6 +1,22 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C46–50 / larch78–82
+## Current authorization — C51–60 / larch83–92
+
+The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
+after completed C50/larch82. Progress is **0/10; SAME goal ACTIVE**, counted only
+in the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c5160--larch8392).
+App83 selects script access to the existing typed budgeted retained walk through
+a concrete nested budget literal, without new shared capture limits or an options
+owner/framework. Record the concrete plan before source edits; preserve existing
+neutral commands, science, explicit budgets and public failure prefixes. Later
+scopes follow actual results and the full non-ML parity priorities below, not a
+ten-feature promise. No compulsory benchmark/20B/production gate. Use disjoint
+authors, non-author review, proportionate checks, concise results and scoped
+commits before each clean/drained closure. Root owns max4 global compiler jobs.
+Continue under the SAME goal to genuine10/10, with no eleventh campaign; earlier
+completed runs remain historical and are not recounted.
+
+## Completed authorization — C46–50 / larch78–82
 
 The latest user request authorizes exactly FIVE NEW consecutive campaigns after
 completed C45/larch77. Progress is **5/5; SAME goal COMPLETE**, counted only in the
