@@ -32,7 +32,53 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign106 is closed; ordinal9 is counted once.
+Campaign106 is closed. Final campaign107 follows; ordinal10 is not counted.
+
+## Campaign107 — CURRENT-source automatic rounds and raw-DP patience: planned,9/10
+
+Selected after actual paired74/106 reviewed clean/drained closure18:33:45UTC.
+Final authorized campaign. Add bounded typed CURRENT-source optimization rounds,
+COUNT1..4, max_iterations/patience1..4, four scalar traces plus ONE full LAST106.
+Each iteration privately snapshots CURRENT/prepares minDP, captures ORIGINAL
+PRE-iteration rawDP objective BEFORE any baseline, samples and freshly Fitch-
+assigns independent owned TREEs, then feeds those private pointers into existing
+automatic selection/weighted radius/conditional-refresh execution. No fabricated
+public handles or hidden registry slots. Factor/reuse106's actual source builder
+once; no second sampler/Fitch algorithm. Existing external TREE APIs stay valid.
+
+Use a small concrete private factory/execution context and the same executor;
+private compiled helper separation is permitted for this actual reuse, not a
+new framework. Retire SOURCE/minplan/views/TEMP borrowers before radius handoff;
+keep independently owned initial TREEs through their iteration/proper atlas work,
+then retire before the next CURRENT generation. Admit their REAL per-row INITIAL
+TREE LIMITs in addition to selected EXTRACT/WORK/ASSIGNED/QUERY, with stable budget
+addresses. Report MAX held reservation across iterations, SUM actual work, and
+ONE cumulative MERGE observation; never sum LAST histories twice. Initial CURRENT
+preparation is purposeful outer work, separate from106's skipped-refresh contract.
+
+Selection.iteration=base_iteration+outer_index checked. Let inner_start=start+
+iteration*(max_stages*COUNT); initial sample IDs inner_start+row, radius refresh
+generation g inner_start+g*COUNT+row. Prevalidate the full I*S*COUNT ID window and
+all scalar/LIMIT/stop admission before the first snapshot. Copy options/report
+aliases before reset. No implicit old walk continuation across source changes.
+
+Observe ONLY successful iterations' ORIGINAL rawDP: first sets best/idle0,
+strictly lower resets idle, otherwise increment; test patience after the complete
+pass. Intermediate refresh DP, fresh Fitch and post-import CURRENT must not
+replace that original observation. Failed iteration keeps actual earlier imports /
+public attempts but does not fabricate best/idle progress. Preserve exact caller
+budget/source/phase/LAST fields and honest cancellation/failure prefixes.
+
+Independent pre-objectives5->2->2/freshFitch4/patience1 stopping after3, MAXITER1
+finalCURRENT2 while recorded pre-objective stays5, keyed P1/P4, automatic switching
+/proper boundaries, full16/private ownership/source-free publication, SOURCE quota
+and late-prefix failures, prestop/no work, MAX rather than iteration-SUM budgets
+qualify. Proportionate Release/focused D/A/U/T and ordinary compile/runtime/RSS /
+fanout feedback apply. Scope resident header/merger/workspace implementation;
+a small private compiled helper only if factoring actually needs it. Root max4
+jobs/external75.la2rpY/scoped reviews/actual paired clean closure count10 once.
+Drift/escape/resume orchestration, other sampling objectives, full-DAG novelty /
+CLI and full non-ML parity remain gaps; no novel algorithms or eleventh campaign.
 
 ## Campaign106 — conditional whole-tree CURRENT refresh: complete at reviewed clean closure,9/10
 
