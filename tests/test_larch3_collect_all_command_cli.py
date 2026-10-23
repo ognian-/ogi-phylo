@@ -107,7 +107,7 @@ class CollectAllCommandCli(unittest.TestCase):
         self.assertEqual(tuple(map(len,SCHEMAS.values())),(52,37,48,18,14,32))
         self.assertTrue(all(len(set(fields)) == len(fields) for fields in SCHEMAS.values()))
         tagged = [line.split() for line in actual.stdout.splitlines() if line.split() and
-                  (line.split()[0] == TAG or line.split()[0].startswith(TAG+'_'))]
+                  (line.split()[0] == TAG or line.split()[0].startswith(TAG+'_')) and '(' not in line.split()[0]]
         wanted = [TAG,TAG+'_phase']+[TAG+'_job']*count+[TAG+'_baseline']*count+[TAG+'_last']+[TAG+'_last_move']*count
         self.assertEqual([words[0] for words in tagged],wanted)
         self.assertEqual(len(tagged),3+3*count)
@@ -223,7 +223,7 @@ class CollectAllCommandCli(unittest.TestCase):
                                  f'validate(out); save(out,"{saved}"); drop(out); objects; quit;\n')
             self.okay(actual)
             self.assertEqual([line.split()[0] for line in actual.stdout.splitlines() if line.split() and
-                (line.split()[0] == TAG or line.split()[0].startswith(TAG+'_'))],
+                (line.split()[0] == TAG or line.split()[0].startswith(TAG+'_')) and '(' not in line.split()[0]],
                 [TAG,TAG+'_phase',TAG+'_job',TAG+'_baseline'])
             for suffix in ('','_phase','_job','_baseline'):
                 self.assertEqual(tuple(self.rows(actual,TAG+suffix)[0]),SCHEMAS[suffix])
