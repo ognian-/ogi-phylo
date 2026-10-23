@@ -5,7 +5,84 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [opt-in structural merge preparation](#ninety-eighth-campaign-opt-in-structural-merge-preparation), qualified as below. Final paired review and scoped actual clean-drained commit fence close ordinal1 ONCE at1/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+Current implementation: [resident structural prepared transactions](#ninety-ninth-campaign-resident-structural-prepared-transactions), qualified as below. Final paired review and scoped actual four-repo clean-drained commit fence close ordinal2 ONCE at2/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+
+## Ninety-ninth campaign: resident structural prepared transactions
+
+Reviewed plan `da4b2f6` precedes production `de21125`, independent science/real
+driver `90493f8` and guards `b4a9993`. BOTH merge_graphs_prepared and
+add_merger_prepared now accept explicit per-call structural scope through the
+SAME unique-job/ordered-import helper. Old overloads still select genomes_only;
+existing scripts/defaults/wires and parent report layouts remain unchanged.
+Actual scope/work is already present in nested98 preparation/import reports.
+No new kernel, command, owner family, scheduler or capacity is introduced.
+
+Independent98 literals are reused unchanged. Whole[D,B,C,B] prepares U3/imports
+N4; retained seedD+[B,C,B] prepares U2/imports N3, giving the SAME four physical
+inputs34N33E/duplicates21N21E/final10N12E11M. Every final genotype/partition /
+mutation/weight, repeated argument, signed-zero choice and input occurrence
+remains exact; raw98 owns the underlying per-canonical-record count proof.
+P1/P4, chain/CDRA, binary/generated names, frozen source payloads, full16 retained
+slots and publication after input drops qualify. Retained preparation acquires
+no output/registry slot. All borrows join/retire before independently owned
+publication; the native merger may retire without invalidating that output.
+
+Structural imports actually consume prepared labels without source rank-sort /
+clade-union repetition; retained cumulative metrics still include ordinary seed
+work. Invalid scope rejects before report reset or input interpretation. Guards
+cover aliased handles/report storage, quota/prestop, all-preparation barriers,
+whole no-publication failures and honest retained destination-conflict prefixes /
+poison, including added0 and preserved dirty/WAITING intents. Caller report
+sizeof4760/4800 is physical caller storage, NEVER an owned-budget charge.
+
+FIRST production build PASS19.899s/123356KiB. FIRST actual Release9/9 PASS0.843s
+with50 old CLI children28+22; FIRST D/A/U/T5/5 PASS0.315/0.604/0.432/1.544s.
+FIRST builds R/D/A/U/T15.106/17.225/26.731/32.201/21.578s; configure.417/.577/
+.575/.586/.583s. Build max-child RSS KiB99812/115332/211180/214596/149048;
+Release logs7 C++ actions/7 links; each development build23/3 archives/5 links,
+including App public-header and shared-library dependency work. All captured/tool statuses0, with no
+compile/runtime failure, repair/retry or UNKNOWN outcome in this campaign.
+
+After ALL compiler/native jobs drained, exactly THREE fresh sequential chain /
+shared processes ran the frozen [real10k DAG,T12,T13,T12] request, N4/U3.
+Inputs/driver/helper were bound before acquisition and unchanged afterwards;
+no extra warmup process, repeats, budget increase or historical-output replay.
+Hashing pre-accesses inputs; filesystem cache state is not controlled. Every
+source drops before compact/native semantic survivor validation and exclusive
+export; no dense real-data validator is used. Fresh exports are pairwise cmp0
+and individually match expected SHA256
+`1e31ec077bc73e540dadf47c58495fc4044aa505d45d45f2a80bd7fb0c09a22f`:
+1,179,973B,13490N17517E23417M/alleles,9984 samples. History is four inputs /
+53356 source nodes/55468 edges,39863/37951 duplicates; repeats are occurrences.
+
+| Fixed-order observation | Process ms | Transaction ms | Prep batch ms | Serial imports SUM ms | Snapshot ms | max RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| genomes P1 | 276.280 | 182.444 | 27.182 | 94.884 | 44.843 | 55248 |
+| structural P1 | 365.650 | 279.089 | 79.751 | 142.568 | 40.487 | 65724 |
+| structural P4 | 328.132 | 239.824 | 34.628 | 148.024 | 40.337 | 65776 |
+
+P4 requests four workers but uses THREE preparation workers for its three unique
+jobs; imports remain serial1. Structural P1/P4 are slower and higher-RSS than
+genomes P1 HERE. P4's
+own preparation wall is lower than structural P1, without a robust/global
+whole-path win; genomes_only remains the default. These are ONE fixed-order
+workload observations, not repeated statistics or a scaling result.
+Tracked copy bytes SUM across DISTINCT budgets are2,936,782/6,887,185/6,898,705;
+allocation counts1264/1556/1568. This includes MAIN, preparation, controller,
+MERGE, output, survivor validation and writer ONCE, not phase CURRENT/peak sums
+or all process malloc/copy traffic. Structural array payloads total5,773,376B;
+four serial leaf-transfer maps total1,066,424B of attempted map work, not peak.
+Whole held LIMIT1312MiB fits aggregate2048MiB; native source/controller CURRENT
+admission is a separate scope. Leaf-transfer/genome-transfer intervals nest
+imports, while parallel preparation job-time SUM is not batch wall time.
+
+Original qualification/manifest/post-SHA/real summaries remain external
+`campaign67-larch99.TatOZD`; all native jobs are drained. Build costs are
+configured incremental/nonisolated j2 observations; wait4 RSS is max child /
+descendant, not aggregate simultaneous or compiler-only memory. No full20B,
+biological improvement or full non-ML parity is claimed. Final paired review /
+scoped actual four-repo clean-drained fence closes ordinal2 ONCE at2/10 under
+the SAME ACTIVE ten-campaign goal; no App100 implementation is started here.
 
 ## Ninety-eighth campaign: opt-in structural merge preparation
 

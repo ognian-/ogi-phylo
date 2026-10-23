@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **1/10; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **2/10 at final reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign98 is closed. Current Campaign99 follows; no second campaign counted.
+Campaign99 qualifies below; count ordinal2 only at paired reviewed clean closure.
 
-## Campaign99 — resident structural prepared transactions: planned,1/10
+## Campaign99 — resident structural prepared transactions: complete at final clean closure,2/10
 
 Selected after actual paired66/98 clean/drained closure at1/10. Expose98's real
 structural work through BOTH existing resident merge_graphs_prepared and
@@ -75,6 +75,36 @@ Shared C67 framing work proceeds in parallel. External67/99 originals, independe
 authors/review, scoped commits and actual clean/drained closure precede ordinal2
 ONCE under the same active ten-campaign goal. Broader fragment parallelism and
 optimizer orchestration remain to be advanced from verified findings.
+
+Production `de21125`, science/real harness `90493f8` and guards `b4a9993` pass
+independent reviews and FIRST qualification. Both resident APIs forward explicit
+scope through the same U-dedup/N-ordered helper; old signatures/defaults/wires /
+parent layouts stay unchanged. Whole D,B,C,B/U3 and retained seedD+B,C,B/U2
+preserve34N33E history/21N21E duplicates/10N12E11M science. Actual source-free /
+full16-slot admission, aliases/prep barriers/poison prefixes and preserved
+WAITING→STAGED→explicit reconcile pass. FIRST Release9/9 with50 old CLI children
+and D/A/U/T5/5 pass without failed builds/runtime, repairs or UNKNOWN outcomes.
+
+Exactly three exclusive fresh real10k G1/S1/S4 processes pass; all input/binary
+hashes stay unchanged. Every1,179,973B export matches pairwise and archived SHA
+1e31ec077bc73e540dadf47c58495fc4044aa505d45d45f2a80bd7fb0c09a22f,
+13490N17517E23417M/9984 samples, source53356N55468E/dup39863N37951E.
+Transaction ms182.444/279.089/239.824, prep27.182/79.751/34.628, serial import
+SUM94.884/142.568/148.024 and process RSS KiB55248/65724/65776 are ONE fixed-order
+observation: structural is slower/higher RSS than genomes_only HERE; P4 improves
+its own prep wall but not the whole-path result. Keep defaults. Tracked-copy
+SUM across distinct budgets2,936,782/6,887,185/6,898,705B and caller4760/4800B
+are separate domains, not all physical copies or total memory. RESULTS and
+external67.TatOZD retain full receipts. No full20B or robust scaling claim.
+
+Final paired C67/shared review/scoped commits/actual clean-drained closure count
+ordinal2 ONCE at ACTIVE2/10. Next candidate: native prepared anchored TREE context
+ingestion, not promotion of structural mode. Subset lexical ranks change Patricia
+shape and require memoized remapping with destination unions, explicit fixed-UA
+projection and preserved outside/context/occurrence/poison semantics. Ordinary
+prepared APIs stay ordinary. Shared operand composition can additionally retire
+native scripting expression routing. Select the concrete scope after closure;
+no App100 implementation is started here.
 
 ## Campaign98 — opt-in parallel structural merge preparation: complete at final clean closure,1/10
 
