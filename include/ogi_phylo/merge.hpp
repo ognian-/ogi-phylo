@@ -275,8 +275,11 @@ class merge_dag {
   // This deliberately simple failure contract avoids publishing partial work.
   bool add(const graph&, error&) noexcept;
   // Explicit prepared path: borrow a successful immutable preparation/source
-  // through return, transfer genomes once, then use the ordinary canonical
-  // suffix in source order. No mutation projection is repeated. Each import
+  // through return, transfer genomes once, then publish in source order.
+  // Structural preparations also supply exact lexical/clade labels: import
+  // proves the identical binary-name universe and transfers their set roots,
+  // without repeating name generation, rank sorting or source clade unions.
+  // No mutation projection is repeated. Each import
   // contributes one input occurrence; accepted failures poison as ordinary add.
   bool add_prepared(const merge_preparation&, merge_prepared_add_report&, error&) noexcept;
   // Serial ingestion of the active complete topology. The usable working

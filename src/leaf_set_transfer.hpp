@@ -1,0 +1,30 @@
+#pragma once
+
+#include <ogi_phylo/leaf_set.hpp>
+
+namespace ogi_phylo::merge_detail {
+
+// One import-local session, bound to BOTH immutable source and mutable
+// destination stores. The caller has proved identical lexical rank universes.
+// Source cursors/metrics are never touched. The dense historical-branch map
+// belongs to the destination budget as scratch; no member list is flattened.
+// Stores outlive the session; imported handles outlive source/session. A failed
+// session is destroy-only; partial destination branches may remain charged.
+class leaf_set_transfer {
+  const leaf_set_store* source_{};
+  leaf_set_store* destination_{};
+  buffer<uint64_t> map_{};
+  uint64_t bound_{};
+  bool attempted_{}, ready_{};
+  bool import_root(uint64_t, unsigned, uint64_t&, error&) noexcept;
+ public:
+  leaf_set_transfer() noexcept = default;
+  leaf_set_transfer(const leaf_set_transfer&) = delete;
+  leaf_set_transfer& operator=(const leaf_set_transfer&) = delete;
+  uint64_t roots{}, branches{}, memo_hits{}, intern_attempts{};
+  bool prepare(const leaf_set_store&, leaf_set_store&, error&) noexcept;
+  bool import(leaf_set_handle, leaf_set_handle&, error&) noexcept;
+  uint64_t source_branches() const noexcept { return bound_; }
+  uint64_t map_bytes() const noexcept { return map_.capacity() * sizeof(uint64_t); }
+};
+} // namespace ogi_phylo::merge_detail

@@ -1,4 +1,5 @@
 #include <ogi_phylo/leaf_set.hpp>
+#include "leaf_set_transfer.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -94,6 +95,49 @@ bool leaf_set_store::singleton(uint64_t rank, leaf_set_handle& out, error& err) 
   if (!memory_ || rank > uint64_t(__INT64_MAX__))
     return fail(err, errc::invalid_graph, rank, "leaf-set rank exceeds the supported lexical universe");
   out = {leaf_tag | rank, 1}; return true;
+}
+
+bool merge_detail::leaf_set_transfer::prepare(const leaf_set_store& source,
+                                             leaf_set_store& destination,
+                                             error& err) noexcept {
+  if (attempted_) { ready_ = false; return fail(err, errc::invalid_graph, 0, "leaf-set transfer is one-shot"); }
+  attempted_ = true;
+  if (&source == &destination || !source.memory_ || !destination.memory_ ||
+      source.memory_ == destination.memory_)
+    return fail(err, errc::invalid_graph, 0, "leaf-set transfer needs independent initialized stores");
+  source_ = &source; destination_ = &destination; bound_ = source.nodes_.size();
+  uint64_t bytes{};
+  if (!checked_mul(bound_, sizeof(uint64_t), bytes) || bytes > __SIZE_MAX__)
+    return fail(err, errc::overflow, 0, "leaf-set transfer map overflow");
+  map_ = buffer<uint64_t>{*destination.memory_, true};
+  if (!map_.resize(size_t(bound_), err)) return false;
+  ready_ = true; return true;
+}
+bool merge_detail::leaf_set_transfer::import_root(uint64_t root, unsigned depth,
+                                                uint64_t& out, error& err) noexcept {
+  if (!root || leaf(root)) { out = root; return true; }
+  if (depth >= 64 || root > bound_)
+    return fail(err, errc::invalid_graph, 0, "invalid prepared leaf-set branch");
+  if (map_[size_t(root - 1)]) { ++memo_hits; out = map_[size_t(root - 1)]; return true; }
+  ++branches;
+  const auto node = source_->nodes_[root - 1];
+  uint64_t left{}, right{}, imported{};
+  if (!import_root(node.left, depth + 1, left, err) ||
+      !import_root(node.right, depth + 1, right, err)) return false;
+  ++intern_attempts;
+  if (!destination_->intern(left, right, imported, err)) return false;
+  map_[size_t(root - 1)] = imported; out = imported; return true;
+}
+bool merge_detail::leaf_set_transfer::import(leaf_set_handle input,
+                                           leaf_set_handle& out, error& err) noexcept {
+  ++roots;
+  if (!ready_ || source_ == destination_ || source_->nodes_.size() != bound_ || !source_->valid(input)) {
+    ready_ = false;
+    return fail(err, errc::invalid_graph, 0, "invalid leaf-set transfer binding or handle");
+  }
+  uint64_t root{};
+  if (!import_root(input.id, 0, root, err)) { ready_ = false; return false; }
+  out = {root, input.count}; return true;
 }
 bool leaf_set_store::unite_roots(uint64_t a, uint64_t b, uint64_t& out,
                                 bool& overlap, error& err) noexcept {

@@ -31,7 +31,17 @@ struct timer {
 bool merge_preparation::initialize(const graph& g, const load_options& options,
                                   merge_preparation_report& report, error& err,
                                   ogi::stop_token stop) noexcept {
+  return initialize(g, options, merge_preparation_scope::genomes_only, report, err, stop);
+}
+
+bool merge_preparation::initialize(const graph& g, const load_options& options,
+                                  merge_preparation_scope scope,
+                                  merge_preparation_report& report, error& err,
+                                  ogi::stop_token stop) noexcept {
+  if (scope != merge_preparation_scope::genomes_only && scope != merge_preparation_scope::structural)
+    return fail(err, errc::invalid_graph, 0, "invalid merge preparation scope");
   report = {}; report_account account{report, err, options.memory};
+  report.scope = scope;
   if (attempted_) return fail(err, errc::invalid_graph, 0, "merge preparation is one-shot");
   attempted_ = true; report.attempted = true;
   report.source_nodes = g.nodes.size(); report.source_edges = g.edges.size();
@@ -124,6 +134,7 @@ bool merge_preparation::initialize(const graph& g, const load_options& options,
         return fail(err, errc::invalid_graph, i, "inconsistent genome across merge input incoming edges");
     }
   }
+  if (scope == merge_preparation_scope::structural && !prepare_structure(g, options, report, err, stop)) return false;
   if (cancelled()) return false;
   source_ = &g; ready_ = report.prepared = true;
   return true;
@@ -141,6 +152,8 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
     return fail(err, errc::invalid_graph, 0, "merge preparation jobs overlap controller");
   for (size_t i = 0; i < count; ++i) {
     const auto& job = jobs[i];
+    if (job.scope != merge_preparation_scope::genomes_only && job.scope != merge_preparation_scope::structural)
+      return fail(err, errc::invalid_graph, i, "invalid merge preparation scope");
     if (!fits(job.source, sizeof(graph)) || reinterpret_cast<uintptr_t>(job.source) % alignof(graph) ||
         !fits(job.output, sizeof(merge_preparation)) || reinterpret_cast<uintptr_t>(job.output) % alignof(merge_preparation) ||
         !fits(job.options.memory, sizeof(memory_budget)) || reinterpret_cast<uintptr_t>(job.options.memory) % alignof(memory_budget))

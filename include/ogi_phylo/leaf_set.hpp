@@ -3,6 +3,7 @@
 #include <ogi_phylo/storage.hpp>
 
 namespace ogi_phylo {
+namespace merge_detail { class leaf_set_transfer; }
 
 // Immutable handles are local to one store. Zero is the empty set. Ranks are
 // unsigned lexical sample ranks in [0, INT64_MAX]; IDs are not portable ranks.
@@ -46,6 +47,7 @@ class leaf_set_workspace {
 // At most 63 rank bits bound recursion and traversal stacks independently of
 // member count. Versions live until this store is destroyed; no per-set erase.
 class leaf_set_store {
+  friend class merge_detail::leaf_set_transfer;
   struct branch {
     uint64_t left{}, right{}, representative{}, count{};
     uint8_t split{};

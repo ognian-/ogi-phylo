@@ -3,6 +3,11 @@
 #include <ogi_phylo/merge.hpp>
 
 namespace ogi_phylo::merge_projection_detail {
+// Shared compiled spelling rules. Keeping suffix append separate preserves
+// the legacy generated-index allocation order after spelling the base name.
+bool sample_name(const graph&, uint64_t node, const genome_store&, genome_handle,
+                 buffer<uint8_t>&, error&) noexcept;
+bool sample_name_suffix(uint64_t suffix, buffer<uint8_t>&, error&) noexcept;
 inline void count(uint64_t& value) noexcept { if (value != __UINT64_MAX__) ++value; }
 inline int reference_base(uint8_t ch) noexcept {
   switch (ch) { case 'C': case 'c': return 1; case 'G': case 'g': return 2;
