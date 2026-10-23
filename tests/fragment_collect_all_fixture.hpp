@@ -162,9 +162,8 @@ constexpr uint64_t c_prefix_nodes[13]{16,18,21,23,26,28,30,30,34,35,35,35,36},
   c_prefix_mutations[13]{15,19,24,26,29,32,34,34,39,42,42,42,44};
 
 // Full canonical equality by absolute genotypes, leaf partitions and exact
-// first-equal weight bits. Optional native owner checks LOCAL occurrence counts;
-// snapshot source_id is the actual canonical owner index, never an oracle ID.
-inline bool science(const graph& g,const projection& p,const merge_dag* owner=nullptr){
+// first-equal weight bits. Snapshot presentation IDs are not native owner IDs.
+inline bool science(const graph& g,const projection& p){
   if(!g.finalized||g.nodes.size()!=p.nodes||g.edges.size()!=p.count||g.mutations.size()!=p.mutations||g.alleles.size()!=p.mutations||
      g.samples.size()!=6||g.reference_sequence.size!=3||g.newick.size)return false;
   for(unsigned s=0;s<3;++s)if(g.strings[g.reference_sequence.offset+s]!='A')return false;
@@ -181,16 +180,14 @@ inline bool science(const graph& g,const projection& p,const merge_dag* owner=nu
       uint64_t entries{};for(unsigned s=0;s<3;++s){same&=fitch_test::base(g,n,int32_t(s+1))==roles[r].state[s];entries+=roles[r].state[s]!=0;}
       if(!same||g.nodes[n].genome.count!=entries)continue;break;}
     if(r==37)return false;used[r]=true;map[n]=r;
-    if(g.nodes[n].sample_count!=uint64_t(bool(roles[r].name))||g.nodes[n].compat_sample_present!=bool(roles[r].name))return false;
-    if(owner&&(g.nodes[n].source_id<0||uint64_t(g.nodes[n].source_id)>=owner->node_count()||owner->node_at(uint64_t(g.nodes[n].source_id)).source_count!=p.node_occurrences[r]))return false;}
+    if(g.nodes[n].sample_count!=uint64_t(bool(roles[r].name))||g.nodes[n].compat_sample_present!=bool(roles[r].name))return false;}
   for(uint64_t e=0;e<p.count;++e){const auto& a=g.edges[e];const auto parent=map[a.parent],child=map[a.child];uint64_t at{};
     while(at<p.count&&(seen[at]||p.edges[at].parent!=parent||p.edges[at].child!=child))++at;
     if(at==p.count||final_context_test::bits(a.weight)!=final_context_test::bits(p.edges[at].weight))return false;seen[at]=true;
     uint64_t clade{};for(auto part:roles[parent].parts)if(part&&less(part,mask(child)))++clade;if(a.clade!=clade)return false;
     uint64_t mutation{};for(unsigned s=0;s<3;++s)if(roles[parent].state[s]!=roles[child].state[s]){if(mutation==a.mutation_count)return false;
       const auto& m=g.mutations[a.mutation_begin+mutation++];if(m.position!=int32_t(s+1)||m.parent!=roles[parent].state[s]||m.reference||m.has_reference||m.chromosome.size||m.allele_count!=1||g.alleles[m.alleles_begin]!=roles[child].state[s])return false;}
-    if(mutation!=a.mutation_count)return false;
-    if(owner&&(a.source_id<0||uint64_t(a.source_id)>=owner->edge_count()||owner->edge_at(uint64_t(a.source_id)).source_count!=p.occurrences[at]))return false;}
+    if(mutation!=a.mutation_count)return false;}
   return true;
 }
 

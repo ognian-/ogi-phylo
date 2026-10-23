@@ -36,12 +36,56 @@ void metrics(const merge_metrics& m,const fa::projection& p){
     m.fragment_projection_work.allele_values==p.projection_mutations&&m.duplicate_nodes==22+9*p.calls-(p.nodes-1)&&
     m.duplicate_edges==22+10*p.calls-p.count);
 }
+// Snapshot source_id is its sorted presentation index, not a merge-owner ID.
+// Anchor the unmodified seed by its literal weighted paths, then identify each
+// final owner record by genotype equivalence and leaf partitions, NEVER counts.
+struct owner_identity{
+  uint64_t seed[13]{};
+  bool capture(const merge_dag& owner){
+    if(owner.node_count()!=13||owner.edge_count()!=14)return false;
+    for(auto& id:seed)id=fa::none;seed[0]=0;
+    const auto path=[&](unsigned from,unsigned to,float weight){uint64_t found=fa::none;
+      for(uint64_t e=0;e<owner.edge_count();++e){const auto& a=owner.edge_at(e);
+        if(a.parent!=seed[from]||final_context_test::bits(a.weight)!=final_context_test::bits(weight))continue;
+        if(found!=fa::none)return false;found=a.child;}
+      if(found==fa::none)return false;seed[to]=found;return true;};
+    if(!path(0,1,11)||!path(0,2,12)||!path(1,3,14)||!path(1,4,0.0f)||
+       !path(4,5,2)||!path(4,6,3)||!path(6,7,5)||!path(6,8,4)||
+       !path(8,9,7)||!path(8,10,6)||!path(10,11,8)||!path(10,12,9))return false;
+    for(unsigned r=0;r<13;++r){if(seed[r]>=13)return false;
+      for(unsigned s=0;s<r;++s)if(seed[r]==seed[s])return false;}
+    return matches(owner,fa::base());
+  }
+  bool matches(const merge_dag& owner,const fa::projection& p)const{
+    if(owner.node_count()!=p.nodes||owner.edge_count()!=p.count||p.nodes>fa::node_capacity||p.count>fa::edge_capacity)return false;
+    uint64_t masks[fa::node_capacity]{},map[fa::node_capacity]{};bool used[37]{},seen[fa::edge_capacity]{};
+    for(unsigned r=0;r<13;++r)if(fa::roles[r].name){if(seed[r]>=p.nodes)return false;masks[seed[r]]=fa::mask(r);}
+    for(uint64_t e=0;e<p.count;++e)if(owner.edge_at(e).parent>=p.nodes||owner.edge_at(e).child>=p.nodes)return false;
+    for(uint64_t pass=0;pass<p.nodes;++pass)for(uint64_t e=0;e<p.count;++e){const auto& a=owner.edge_at(e);masks[a.parent]|=masks[a.child];}
+    for(uint64_t n=0;n<p.nodes;++n){const auto& a=owner.node_at(n);uint64_t parts[2]{},degree{};
+      for(uint64_t e=0;e<p.count;++e)if(owner.edge_at(e).parent==n){const auto bits=masks[owner.edge_at(e).child];uint64_t at{};
+        while(at<degree&&parts[at]!=bits)++at;if(at==degree){if(degree==2)return false;parts[degree++]=bits;}}
+      uint64_t r{};for(;r<37;++r){if(used[r]||masks[n]!=fa::mask(r)||
+          a.kind!=(r==0?node_kind::ua:fa::roles[r].name?node_kind::leaf:node_kind::inner)||
+          degree!=uint64_t(bool(fa::roles[r].parts[0]))+bool(fa::roles[r].parts[1]))continue;
+        bool partition=true;for(uint64_t k=0;k<degree;++k)partition&=parts[k]==fa::roles[r].parts[0]||parts[k]==fa::roles[r].parts[1];
+        unsigned genotype{};for(;genotype<13;++genotype){bool same=true;for(unsigned s=0;s<3;++s)same&=fa::roles[genotype].state[s]==fa::roles[r].state[s];if(same)break;}
+        if(!partition||genotype==13||a.genome!=owner.node_at(seed[genotype]).genome)continue;
+        if(fa::roles[r].name&&n!=seed[r])continue;break;}
+      if(r==37||a.source_count!=p.node_occurrences[r])return false;used[r]=true;map[n]=r;}
+    for(uint64_t e=0;e<p.count;++e){const auto& a=owner.edge_at(e);uint64_t at{};
+      while(at<p.count&&(seen[at]||p.edges[at].parent!=map[a.parent]||p.edges[at].child!=map[a.child]))++at;
+      if(at==p.count||a.source_count!=p.occurrences[at]||final_context_test::bits(a.weight)!=final_context_test::bits(p.edges[at].weight))return false;seen[at]=true;}
+    return true;
+  }
+};
 void native_occurrences(storage_backend backing,const unsigned* boundaries,size_t count){
   memory_budget output_memory{32*fa::mib},validation{16*fa::mib};graph out{};error e{};
   auto p=fa::expected(boundaries,count);
   {memory_budget merge_memory{64*fa::mib};merge_dag sink{};REQUIRE(sink.initialize(options(merge_memory,backing),e));
     {memory_budget source_memory{32*fa::mib};graph c{},g{};REQUIRE(fa::emit(fa::whole(1),c,options(source_memory,backing),e)&&
       fa::emit(fa::whole(2),g,options(source_memory,backing),e)&&sink.add(c,e)&&sink.add(g,e));}
+    owner_identity identity{};REQUIRE(identity.capture(sink));
     const auto ingest=[&](unsigned b,uint64_t ordinal){memory_budget memory{32*fa::mib};graph fragment{};
       return fa::emit(fa::local(b,ordinal),fragment,options(memory,backing),e)&&sink.add_fragment_contexts(fragment,e);};
     uint64_t maximum{};for(size_t i=0;i<count;++i){REQUIRE(ingest(boundaries[i],fa::none));if(fa::ranks(boundaries[i])>maximum)maximum=fa::ranks(boundaries[i]);}
@@ -49,7 +93,7 @@ void native_occurrences(storage_backend backing,const unsigned* boundaries,size_
     metrics(sink.metrics,p);REQUIRE(sink.snapshot(out,options(output_memory,backing),e));
     // Full outside/leaf genotypes and EVERY native occurrence are matched by
     // independent semantic roles, not by an interner ID or native score oracle.
-    CHECK(fa::science(out,p,&sink));}
+    CHECK(fa::science(out,p)&&identity.matches(sink,p));}
   CHECK(validate_semantics(out,options(validation,backing),e)&&fa::science(out,p));
 }
 struct prepared{larch3::merger_handle merger{};larch3::object_handle fragments[3]{},full{};};
