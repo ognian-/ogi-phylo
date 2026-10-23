@@ -2,7 +2,7 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **4/10 complete; SAME goal
+Exactly ten NEW campaigns under one active goal, **5/10 complete; SAME goal
 ACTIVE**, counted after reviewed scoped commits and actual clean/drained closure in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
@@ -13,7 +13,7 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign112 — bounded repeated global-gated drift attempts: planned
+## Campaign112 — bounded repeated global-gated drift attempts: complete at reviewed clean closure,5/10
 
 Selected after actual79/111 clean/drained closure21:36:00UTC. Two files larch3.hpp
 and larch3_merger.cpp. Append max_attempts1..4, default1, to existing optional
@@ -37,6 +37,22 @@ local-only profit, no remaining ordinary budget, P1/P4/source-free, later failur
 prefix, full windows/aliases/stop and identical MAX versus different work SUM.
 Reference auto endpoint-depth fanout, other sampling and persistent caller
 progress remain separate gaps. No new kernel/command/pool/authority framework.
+
+Production `c375abc`, guards `d5b6272`/`f7453c8` and independent science `99bd509`
+implement fresh CURRENT retries with full identity windows, unchanged phase-MAX
+reservation and per-attempt SUM accounting; legacy drift summaries remain LAST.
+The independent pure and actual witness uses IDs8/9: noescape4→4 before a fresh
+retry4→2, literal22N39E23M. Guards cover default/disabled/windows/stop/no-next/MAX versus
+SUM, real later native add0 failure and an immutable prior owned survivor.
+FIRST guard compile FAILED .591s/status1 on nonexistent merger_phase::poisoned. The reviewed
+one-token TEST repair selects declared failed; assertions/data and production
+are unchanged, with the actual failed attempt preserved externally80.ETFBtZ.
+All actual runtimes FIRST PASS: staged Release8 retains old6+new2; FIRST
+D/A/U/T6 each PASS, without runtime failure/UNKNOWN/CLI/replay or production
+change. Paired C80 FIRST Release6/132 CLI and D/A/U/T NEW2/48 all PASS without
+failures/repairs/retries. Qualification lanes are drained; final review/scoped
+commits and actual clean/drained closure count5 once under the SAME ACTIVE goal;
+five remain. Full auto/parity gaps remain; no next scope or timing win.
 
 ## Campaign111 — extraction-only native and resident parallel jobs: complete at reviewed clean closure,4/10
 

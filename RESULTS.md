@@ -5,7 +5,29 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [parallel extraction-only batches](#one-hundred-and-eleventh-campaign-parallel-extraction-only-batches), qualified as below. Ordinal4 reaches4/10 only at reviewed paired C79/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [repeated drift with global escape](#one-hundred-and-twelfth-campaign-repeated-drift-with-global-escape), qualified as below. Ordinal5 reaches5/10 only at reviewed paired C80/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and twelfth campaign: repeated drift with global escape
+
+Reviewed plan `bfbde41` precedes production `c375abc`, science `99bd509` and guards `d5b6272`. Optional max_attempts1..4 repeats the existing drift/probe leaf with fresh CURRENT/source/WORK/RNG/budget per attempt. IDs are checked start+I*S*COUNT+(outer*A+attempt)*COUNT+row; A1 preserves108 and disabled behavior is unchanged. Noescape additions persist; only strictly lower postDP versus THAT attempt's entryDP resets idle/resumes, preserving historical best.
+The explicit ordinary pc=nc=0 policy observes pre5/4/4. CT start0/I4/S1/A2 triggers IDs8/9: seed2718 first chooses neutral a2→b4/index1, adding16N25E18M with global4/no strict alternative. Fresh sample1979/id9 takes the new AB|CDE root (ticket1/2); DE7→b5/index25 reaches3, then strict b5→e9/index7 reaches GLOBAL2 and ordinary pre2 resumes. Independent final22N39E23M has10 physical inputs/source101N93E/duplicates70N54E; this deliberate baseline-only policy is not default biological-gain evidence.
+A1/A4 first-escape controls retain108's ID24 and19N31E20M while skipping unused attempts. Six-taxon IDs12/13 instead retain GLOBAL2 despite local paid3→strict2; the genuinely fresh second source has11 nodes and another paid endpoint, then exhaustion stops without reset/resume (17N28E8M,8 inputs/source84N76E). Endpoint/checkpoint/P1/P4, exact partitions/genomes/mutations/alleles/names/weight bits, full16 slots and source-free owned outputs agree. Original RAW bytes/graph/genome metrics stay fixed while shared MAIN allocation history grows legitimately.
+Reservation remains phase-MAX LIMITs, independent of A; work SUMs normal plus unique entered4x4 attempt cells ONCE. Legacy drift[trigger] is only LAST-attempt copy, never another sum. LAST rows/probe describe actual final work; per-attempt entry/post geometry proves changed CURRENT. Guards retain the first complete16/25/18 prefix and actual second-attempt native add0 failure, plus windows/aliases/stops/disabled/no-next and exact admission truth.
+
+FIRST old6 pass. The original new guard COMPILE FAIL .591149214s/status1 used nonexistent merger_phase::poisoned; TEST-only `f7453c8` selects actual ::failed without changing any oracle or production. New2 build-attempt2 is guard compile retry + science FIRST compile, and BOTH tests' FIRST actual runtime; no earlier new runtime occurred. Final Release8 is staged old6+new2, not one matrix/replay. FIRST D/A/U/T6 each pass; no runtime failures, further repairs, UNKNOWN outcomes or CLI runs.
+
+| Actual scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release old6 FIRST | 17.009008640 | .973032075 | 104956 |
+| Release guard compile FIRST FAIL | .591149214 | — | 86288 |
+| Release new2 build retry / runtime FIRST | 5.408138516 | .635720316 | 103648 |
+| Debug6 FIRST | 15.642822298 | 3.187548317 | 127700 |
+| ASan6 FIRST | 24.193670886 | 5.455865885 | 214120 |
+| UBSan6 FIRST | 31.603454084 | 4.462278263 | 215436 |
+| TSan6 FIRST | 20.076644358 | 15.022751459 | 150032 |
+
+FIRST production configure.444421053/build19.314009366s/max-child RSS125852KiB,14 C++/one archive. Production/old6 used j2; failed guard/new2/Dev used exclusive j4 after C drain. Old6 six C++/six links; failed guard one attempted C++/no link; new2 two/two; each Dev20 C++/one archive/six links. Original build status1 and final captured/tool statuses0 are preserved.
+Originals, full metrics and standalone source-first topology/Sankoff/RNG proof remain external `campaign80-larch112.ETFBtZ/app-qualification-summary.json` and `app112-independent-retry-oracle.{py,stdout}`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data run, timing/scaling win, persistent caller progress, automatic endpoint-depth fanout or full optimizer parity is claimed. Ordinal5 counts ONCE at final paired C80/reviewed commits/actual clean-drained fence,5/10 under the same active goal.
 
 ## One hundred and eleventh campaign: parallel extraction-only batches
 
