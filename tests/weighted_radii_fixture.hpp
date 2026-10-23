@@ -51,9 +51,9 @@ inline uint64_t partitions(const wt::model& m,wb::partition* out,bool proper=fal
 struct membership {
   wb::partition entries[64]{};uint64_t count{};
   bool contains(const wb::partition& p)const {for(uint64_t n=0;n<count;++n)if(wb::equal(entries[n],p))return true;return false;}
-  bool add(const wt::model& m,bool proper=false) {wb::partition p[16]{};const auto size=partitions(m,p,proper);
+  bool add(const wt::model& m,bool proper=false) {wb::partition p[16]{};const auto size=weighted_radii_test::partitions(m,p,proper);
     for(uint64_t n=0;n<size;++n)if(!contains(p[n])){if(count==64)return false;entries[count++]=p[n];}return true;}
-  uint64_t novelty(const wt::model& m,bool proper=false)const {wb::partition p[16]{};const auto size=partitions(m,p,proper);uint64_t out{};
+  uint64_t novelty(const wt::model& m,bool proper=false)const {wb::partition p[16]{};const auto size=weighted_radii_test::partitions(m,p,proper);uint64_t out{};
     for(uint64_t n=0;n<size;++n)out+=!contains(p[n]);return out;}
 };
 inline bool predict(const wt::model& source,uint64_t radius,const membership& prefix,
