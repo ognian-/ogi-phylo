@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **0/10; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **1/10 at final reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Concrete App98 scope follows below; no implementation is counted yet.
+Concrete App98 scope and qualification follow below; count only at paired closure.
 
-## Campaign98 — opt-in parallel structural merge preparation: planned,0/10
+## Campaign98 — opt-in parallel structural merge preparation: complete at final clean closure,1/10
 
 Extend the existing merge_preparation artifact/executor with an explicit
 genomes_only(default)/structural scope and an initialize overload; preserve old
@@ -86,6 +86,34 @@ incremental wall/fanout/wait4 max-child RSS, root max4 jobs/external66/98.
 Count ordinal1 only with paired C66/shared reviewed documented scoped-committed
 actual clean/drained closure. This does not claim full parallel fragment batches,
 optimizer/parity, scaling or a timing win; derive run2 from verified results.
+
+Production `b63a6eb`, independent science `82dcfc5`, guards `c901ba2` and reviewed
+TEST-only fixture repair `7d70cce` pass source/oracle reviews and qualification.
+Structural worker results are actually consumed: no repeated name generation,
+source rank-sort, clade equality/union or partition sort in structural import.
+Literal D,B,C,B10N12E11M/all occurrences, real DAG incoming alternatives,
+binary/fallback/nonzero-root labels, anonymous physical #N, signed zero,
+genotype/partition distinctions, source/preparation retirement, memo bounds and
+P1/P4 pass. Source-local prep failure/barrier differs from real destination
+poison/prefix; quotas/aliases and transfer-session invalidation pass.
+
+FIRST production build passes20.218s. FIRST combined TEST build fails41.354s on
+four fixture uses of nonexistent paged strings.data(); reviewed indexed-byte
+repair preserves every literal/byte/count/assertion. Build retry passes4.922s;
+FIRST actual Release13/13 with50 old CLI children passes1.834s. FIRST D/A/U/T9/9
+pass5.262/10.681/8.174/28.140s, no runtime repair or unknown status. Earlier unsafe
+transfer moves/reprepare reuse were caught/fixed in PREcompile review, not native
+failures. RESULTS/external66.Fj9te3 retain exact statuses/costs/fanout/max-child
+RSS and scope limits. Final paired C66/shared review, scoped docs commits and
+actual four-repo clean/drained closure count ordinal1 ONCE at ACTIVE1/10.
+
+Recommended next candidate: explicit structural-scope overloads through both
+existing resident prepared transactions, using the same unique-job/ordered-import
+helper and preserving old genomes-only defaults. Prove real complete/retained
+ownership, admission and failure prefixes, then use one bounded distinct-source
+10k recipe if practical. No new command permutation/kernel or compulsory timing
+win. The current structural path is native typed/executor only; resident routes,
+generic fragment parallelism and full optimizer/parity remain unfinished.
 
 ## Completed authorization — C61–65 / larch93–97
 
