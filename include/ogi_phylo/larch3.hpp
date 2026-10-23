@@ -896,6 +896,33 @@ bool cost(uint64_t baseline, uint64_t candidate, uint64_t novel,
           int32_t parsimony_coefficient, int32_t novelty_coefficient,
           int64_t& delta, int64_t& combined, error&) noexcept;
 }
+struct weighted_radius_options {
+  weighted_collect_options scoring{};
+  uint64_t max_stages{1}; // Caller-advertised cumulative history bound, 1..64.
+};
+struct resident_weighted_radius_trace {
+  uint64_t index{}, radius{}, active_count{};
+  bool active[4]{}, attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t partition_prefix{}, baseline_added{}, alternatives_added{}, public_add_attempts{};
+  uint64_t pairs{}, scored_pairs{}, scan_queries{}, novelty_queries{}, evaluated{}, negative{}, selected{};
+  uint64_t evaluation_batches{}, import_batches{}, total_ns{}; // Actual attempted batches.
+  uint64_t initial_node_slots[4]{}, final_node_slots[4]{};
+};
+struct resident_merger_auto_radii_report {
+  // Selection/extraction/direct baseline control execute ONCE. Search,
+  // baseline/import/evaluation records are LAST entered radius only. LAST's
+  // owner budgets/working histories and cumulative MERGE describe the WHOLE
+  // ladder once; total/factory timers include all radii, not LAST alone.
+  // last.common.operation.radius stays the initial2; phase.radius is LAST
+  // entered radius. Depth0 rows have no radius work or baseline occurrences.
+  resident_merger_auto_best_report last{};
+  weighted_radius_options operation{};
+  uint64_t depth[4]{}, radius_bound[4]{}, completed_per_row[4]{};
+  bool row_complete[4]{}, completed{}, cancelled{}, stage_limit_reached{}, radius_bound_reached{};
+  uint64_t attempted_stages{}, completed_stages{}, baseline_added{}, alternatives_added{}, public_add_attempts{}, total_ns{};
+  resident_weighted_radius_trace stages[64]{};
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -1129,10 +1156,12 @@ class workspace {
                             resident_merger_collect_all_report* = nullptr,
                             resident_merger_fragments_all_report* = nullptr,
                             resident_merger_auto_all_report* = nullptr,
-                            resident_merger_auto_best_report* = nullptr) noexcept;
+                            resident_merger_auto_best_report* = nullptr,
+                            resident_merger_auto_radii_report* = nullptr) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
-                                resident_merger_auto_best_report* = nullptr) noexcept;
+                                resident_merger_auto_best_report* = nullptr,
+                                resident_merger_auto_radii_report* = nullptr) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1587,6 +1616,16 @@ class workspace {
                                  uint64_t start, const automatic_clade_options& selection,
                                  const weighted_collect_options&,
                                  resident_merger_auto_best_report&, error&) noexcept;
+  // Fixed-source DOUBLING radii2,4,8,...<=2*real-root depth. selection.radius must2;
+  // no re-selection, extraction, CURRENT snapshot or resampling between radii.
+  // Both options/handles stage before reset. SAME working/query/runtime owners
+  // survive all stages; every active radius repeats real baseline imports and
+  // captures a fresh CURRENT novelty prefix before them. Stage-limit completion
+  // is not convergence. Earlier PUBLIC prefixes survive later errors.
+  bool collect_merger_auto_radii(merger_handle, const object_handle* trees, size_t count,
+                                  uint64_t start, const automatic_clade_options& selection,
+                                  const weighted_radius_options&,
+                                  resident_merger_auto_radii_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.
