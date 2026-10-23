@@ -969,6 +969,58 @@ struct resident_merger_auto_radii_report {
   resident_radius_refresh_report last_refresh{};
   resident_spr_budget refresh_source{}; // ONE shared snapshot owner, retired; zero if disabled.
 };
+// Real CURRENT snapshot/minimum/sample/fresh-Fitch preparation. Generation0
+// builds initial TREEs; positive generations are radius refreshes. Original
+// logical row indices are retained. No registry objects publish.
+struct resident_current_tree_report {
+  bool attempted{}, complete{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{}, count{}, total_ns{};
+  resident_feedback_snapshot snapshot{};
+  minimum_mutation_report preparation{};
+  sampling_batch_metrics sampling{};
+  sampling_spr_batch_metrics assignment{};
+  uint64_t sampling_source_current_bytes{}, sampling_controller_current_bytes{};
+  uint64_t assignment_source_current_bytes{}, assignment_controller_current_bytes{};
+  resident_radius_refresh_row rows[4]{};
+};
+struct automatic_round_options {
+  automatic_clade_options selection{};
+  weighted_radius_options radii{};
+  uint64_t sample_seed{}, max_iterations{1}, patience{1};
+  // Additional real LIMITs: ONE original snapshot and COUNT initial TREEs,
+  // separate from selected extraction and optional inner refresh SOURCE.
+  uint64_t source_bytes{uint64_t{128} << 20}, initial_tree_bytes{uint64_t{128} << 20};
+};
+struct resident_auto_round_trace {
+  uint64_t iteration{}, start{}, selection_iteration{};
+  bool attempted{}, prepared{}, collector_entered{}, completed{}, cancelled{}, objective_observed{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  // Successful original PRE-iteration rawDP only, never a post-import minimum.
+  uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
+  uint64_t initial_score[4]{}, initial_ua_score[4]{};
+  uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{}, completed_stages{}, refresh_completed{};
+  uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
+};
+struct resident_merger_auto_rounds_report {
+  automatic_round_options operation{};
+  merger_stats before{}, status{};
+  uint64_t start{}, count{}, caller_report_bytes{};
+  bool attempted{}, completed{}, cancelled{}, objective_observed{}, patience_triggered{}, iteration_limit_reached{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t attempted_iterations{}, completed_iterations{};
+  uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
+  uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{}, completed_stages{}, refresh_completed{};
+  // MAX simultaneous LIMIT reservation, not iteration SUM. Work sums retired
+  // private budgets once; excludes MAIN, retained MERGE and caller records.
+  uint64_t reserved_bytes{}, iterations_ns{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
+  resident_auto_round_trace iterations[4]{};
+  resident_current_tree_report initial{}; // Actual LAST original preparation, even on failure.
+  resident_spr_budget initial_source{}, initial_trees[4]{}; // Retired LAST histories.
+  // LAST iteration: collection observations remain unattempted when its
+  // initial preparation fails. Shared runtime/budget admission may be observed.
+  resident_merger_auto_radii_report last{};
+  merge_metrics merge{}; // ONE cumulative retained-owner observation, never SUM.
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -1203,11 +1255,19 @@ class workspace {
                             resident_merger_fragments_all_report* = nullptr,
                             resident_merger_auto_all_report* = nullptr,
                             resident_merger_auto_best_report* = nullptr,
-                            resident_merger_auto_radii_report* = nullptr) noexcept;
+                            resident_merger_auto_radii_report* = nullptr,
+                            resident_merger_auto_rounds_report* = nullptr) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
                                 resident_merger_auto_best_report* = nullptr,
-                                resident_merger_auto_radii_report* = nullptr) noexcept;
+                                resident_merger_auto_radii_report* = nullptr,
+                                resident_merger_auto_rounds_report* = nullptr) noexcept;
+  bool build_current_trees(merge_dag&, sampling_executor&, memory_budget& controller,
+                          memory_budget& source, memory_budget* working_memory,
+                          memory_budget* tree_memory, working_tree** working, graph* trees,
+                          const size_t* rows, size_t size, uint64_t seed, uint64_t start,
+                          size_t count, uint64_t generation,
+                          resident_current_tree_report&, error&) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1674,6 +1734,14 @@ class workspace {
                                   uint64_t start, const automatic_clade_options& selection,
                                   const weighted_radius_options&,
                                   resident_merger_auto_radii_report&, error&) noexcept;
+  // Each iteration builds real private CURRENT minimum/Fitch TREEs, then runs
+  // the existing automatic ladder. Original rawDP is observed only after whole
+  // iteration success. Fixed sample IDs occupy I*S*COUNT; selection.iteration
+  // advances from its copied base. No registry slots, drift or continuation
+  // across sources. Options may alias the previous report.operation.
+  bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
+                                   const automatic_round_options&,
+                                   resident_merger_auto_rounds_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.
