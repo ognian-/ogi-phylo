@@ -1,8 +1,44 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C66–75 / larch98–107
+## Current authorization — C76–85 / larch108–117
 
-The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
+Exactly ten NEW campaigns under one active goal, **0/10 complete**, counted in
+the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
+Previous107 and earlier are completed history. Plan scopes before code, derive
+each successor from verified findings. Close actual non-ML/NN merging/optimizer
+gaps, deterministic parallel private preparation and ordered global integration;
+retain genomes_only default. Selected-DAG preparation and extraction fanout
+remain candidates, not preselected campaigns. Preserve full payloads, occurrences,
+weights, boundaries, explicit resource planning and honest prefixes. Root max4
+GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
+
+## Campaign108 — bounded objective-gated drift and round resume: planned
+
+Opt-in ONE existing whole-CURRENT walk/checkpoint/strict-fanout batch at a107
+patience stop ONLY if another ordinary iteration remains. Reuse typed scientific
+pipeline; no copied walk/search algorithm. Fresh drift SOURCE/WORK/RNG per
+trigger; never carry native continuation across CURRENT generations. Bound COUNT,
+steps/caps/K/worsening and reserve enabled-only IDs after normal I*S*COUNT window.
+Default-disabled path preserves107. Keep scalar trace/one LAST normal report,
+not nested duplicate checkpoint histories.
+
+After drift, perform real objective-only CURRENT snapshot/minDP preparation,
+factoring the existing concrete preparation leaf. Compare postDP with fresh
+DRIFT ENTRY DP, not local endpoint ranks, old PREround or historical best.
+Resume on strict global decrease only; reset idle count, retain best. Preserve
+ordinary successful-original-PREround observation. Checkpoint escape may be real
+even if final endpoint worsens; local alternative with unchanged global DP must
+stop normally. This is bounded parsimony orchestration, not all sampling/objective
+or MT RNG/full-radius parity. Retire drift/probe borrowers before next iteration.
+MAX phase LIMIT reservation; SUM each retired private owner once, honest failed
+attempts and accepted public prefixes/poison. Independent science tests include
+actual escape/resume, local-only noescape, zero remaining budget, P1/P4 exact
+payloads and source-free ownership; independent guards and affected controls /
+sanitizers. No biological-improvement or timing-win requirement.
+
+## Historical authorization — C66–75 / larch98–107
+
+The preceding request2026-10-23 authorized TEN NEW consecutive coordinated campaigns
 after completed C65/larch97. Progress **10/10 complete; SAME goal COMPLETE at reviewed clean closure**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
