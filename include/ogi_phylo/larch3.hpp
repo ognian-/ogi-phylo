@@ -741,6 +741,34 @@ struct resident_merger_collect_rounds_report {
   resident_merger_collect_all_report last{}; // Real LAST call, including failure.
   merge_metrics merge{}; // CUMULATIVE retained-owner history; never summed.
 };
+// Direct fixed-boundary TREE inputs, not minimum-selected complete sources.
+// Imported counts below are fragment-context calls, NOT complete graphs_added.
+struct resident_merger_fragments_all_report {
+  merger_stats before{}, status{};
+  object_handle sources[4]{};
+  uint64_t start{}, count{}, radius{}, pair_cap{}, reserved_bytes{}, total_ns{}, caller_report_bytes{};
+  bool attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  // Neutral collection observations: preparation/sampling/views and sample_seed
+  // stay unattempted/default. Jobs name their actual donor handles.
+  resident_collect_phase_report phase{};
+  sampling_spr_batch_metrics baseline_score_batch{};
+  working_fitch_metrics baseline_score[4]{};
+  sampling_job_status baseline_score_status[4]{};
+  sampling_spr_batch_metrics baseline_batch{};
+  // Phase/baseline/LAST source CURRENT sums ALL distinct held donor budgets,
+  // not owner LIMITs. Native packed rank-batch admission uses ACTIVE rows;
+  // these domains must not be equated for mixed-eligible ranks.
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  uint64_t baseline_added{}, alternatives_added{}, alternatives_added_per_row[4]{};
+  uint64_t replay_batches_attempted{}, replay_batches_verified{}, replay_batches_completed{};
+  resident_feedback_assignment baseline[4]{};
+  resident_collect_rank_report last{}; // Actual LAST traversal ordinal only.
+  uint64_t fragment_calls{}, fragment_successes{}, fragment_failures{}, fragment_attempt_ns{};
+  fragment_context_work context_work{}; // THIS call's native deltas, including failure.
+  merge_metrics merge{}; // CUMULATIVE retained owner; never sum with context_work.
+  resident_spr_budget controller{}, working[4]{}, assigned[4]{}; // Post-drain, once.
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -965,7 +993,9 @@ class workspace {
                             resident_merger_collect_report*, resident_merger_walk_report*, error&,
                             resident_merger_walk_checkpoints_report* = nullptr,
                             resident_walk_fanout_report* = nullptr,
-                            resident_merger_collect_all_report* = nullptr) noexcept;
+                            resident_merger_collect_all_report* = nullptr,
+                            resident_merger_fragments_all_report* = nullptr) noexcept;
+  bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1359,6 +1389,17 @@ class workspace {
                                   uint64_t radius, uint64_t pair_cap,
                                   uint64_t max_rounds, uint64_t patience,
                                   resident_merger_collect_rounds_report&, error&) noexcept;
+  // Explicit anchored TREE donors only; preserve each actual fixed UA, including
+  // empty boundaries. Stage 1..4 handles before resetting an aliased report.
+  // Complete strict ALL scans and fresh total+UA barriers precede rollback-all /
+  // ordered add_fragment_contexts into ALL matching child-clade contexts, never
+  // a parent-genome filter. Local improvement is not global improvement.
+  // No minimum sampling, source snapshot, new graph slot or implicit publication.
+  // Public prefixes/native poison survive failure; donors may drop after this
+  // joined call returns, before explicit retained publication.
+  bool collect_merger_fragments_all(merger_handle, const object_handle* fragments, size_t count,
+                                     uint64_t start, uint64_t radius, uint64_t pair_cap,
+                                     resident_merger_fragments_all_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.

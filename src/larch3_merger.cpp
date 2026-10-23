@@ -427,6 +427,54 @@ bool workspace::collect_merger_all(merger_handle handle, uint64_t seed, uint64_t
   return produce_merger_impl(handle, seed, 0, start, count, radius, pair_cap,
     0, radius_spr_collect_acceptance::strict_profitable, nullptr, nullptr, err, nullptr, nullptr, &report);
 }
+bool workspace::collect_merger_fragments_all(merger_handle handle, const object_handle* requested,
+                                             size_t count, uint64_t start, uint64_t radius,
+                                             uint64_t pair_cap, resident_merger_fragments_all_report& report,
+                                             error& err) noexcept {
+  object_handle sources[4]{};
+  const bool bounded = requested && count && count <= 4;
+  if (bounded) for (size_t i = 0; i < count; ++i) sources[i] = requested[i];
+  report = {}; report.count = count; report.start = start;
+  report.radius = radius; report.pair_cap = pair_cap; report.caller_report_bytes = sizeof(report);
+  if (bounded) for (size_t i = 0; i < count; ++i) report.sources[i] = sources[i];
+  operation_timer elapsed{report.total_ns};
+  if (!bounded) {
+    error observation{};
+    if (valid_merger(handle,observation)) {
+      inspect_merger(handle,report.before,observation); report.status = report.before;
+      report.merge = merger_->native.metrics;
+    }
+    fail(err,errc::resource_limit,0,"fragment ALL collection needs 1..4 donor handles");
+    report.problem = err.code; report.problem_offset = err.offset; return false;
+  }
+  merge_metrics before{}; error ignored{};
+  if (valid_merger(handle,ignored)) before = merger_->native.metrics;
+  const bool succeeded = produce_merger_impl(handle,0,0,start,count,radius,pair_cap,0,
+    radius_spr_collect_acceptance::strict_profitable,nullptr,nullptr,err,nullptr,nullptr,nullptr,&report);
+  const auto& after = report.merge;
+  if (report.before.handle.owner == this) {
+    report.fragment_calls = after.fragment_calls-before.fragment_calls;
+    report.fragment_successes = after.fragment_successes-before.fragment_successes;
+    report.fragment_failures = after.fragment_failures-before.fragment_failures;
+    report.fragment_attempt_ns = after.fragment_attempt_ns-before.fragment_attempt_ns;
+    auto& w = report.context_work;
+    w.setup_ns = after.fragment_setup_ns-before.fragment_setup_ns;
+    w.validation_ns = after.fragment_validation_ns-before.fragment_validation_ns;
+    w.local_ns = after.fragment_local_ns-before.fragment_local_ns;
+    w.context_ns = after.fragment_context_ns-before.fragment_context_ns;
+    w.statistics_ns = after.fragment_statistics_ns-before.fragment_statistics_ns;
+    w.local_nodes = after.fragment_local_nodes-before.fragment_local_nodes;
+    w.internal_edges = after.fragment_internal_edges-before.fragment_internal_edges;
+    w.context_attachments = after.fragment_context_attachments-before.fragment_context_attachments;
+    w.context_node_scans = after.fragment_context_node_scans-before.fragment_context_node_scans;
+    w.context_partition_probes = after.fragment_context_partition_probes-before.fragment_context_partition_probes;
+    w.statistics_leaf_sets = after.fragment_statistics_leaf_sets-before.fragment_statistics_leaf_sets;
+    const auto& a = after.fragment_projection_work; const auto& b = before.fragment_projection_work;
+    w.projection = {a.edges-b.edges,a.mutation_records-b.mutation_records,a.allele_values-b.allele_values,
+      a.shared_updates-b.shared_updates,a.copied_materializations-b.copied_materializations,a.copied_builds-b.copied_builds};
+  }
+  return succeeded;
+}
 bool workspace::collect_merger_all_rounds(merger_handle handle, uint64_t seed, uint64_t start,
                                           size_t count, uint64_t radius, uint64_t pair_cap,
                                           uint64_t max_rounds, uint64_t patience,
@@ -605,8 +653,9 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
                                      resident_merger_walk_report* walk, error& err,
                                      resident_merger_walk_checkpoints_report* checkpoints,
                                      resident_walk_fanout_report* fanout,
-                                     resident_merger_collect_all_report* all) noexcept {
-  auto report = all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
+                                     resident_merger_collect_all_report* all,
+                                     resident_merger_fragments_all_report* fragments) noexcept {
+  auto report = fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
   if (fanout && fanout->operation.acceptance != radius_spr_collect_acceptance::strict_profitable) {
@@ -642,6 +691,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     // The helper owns scalar/journal/LIMIT/stop admission before its initial
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
+    if (fragments) return collect_merger_fragments_impl(owner.native,*fragments,err);
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
       radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all);
   }();
