@@ -1,5 +1,6 @@
 #include <ogi_phylo/merge_prepare.hpp>
 #include "merge_projection.hpp"
+#include "merge_selection.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -44,6 +45,101 @@ bool merge_preparation::initialize_fragment(const graph& g, const load_options& 
     merge_preparation_report& report, error& err, ogi::stop_token stop) noexcept {
   return initialize_impl(g, options, merge_preparation_scope::structural,
                          merge_preparation_kind::anchored_tree, report, err, stop);
+}
+bool merge_preparation::initialize_subdag(const graph& g, uint64_t source_edge,
+    const load_options& options, merge_preparation_report& report, error& err,
+    ogi::stop_token stop) noexcept {
+  report = {}; report_account account{report,err,options.memory};
+  report.scope = merge_preparation_scope::structural;
+  if (attempted_) return fail(err,errc::invalid_graph,0,"merge preparation is one-shot");
+  attempted_ = true; report.attempted = true;
+  kind_ = report.kind = merge_preparation_kind::selected_dag;
+  report.source_nodes = g.nodes.size(); report.source_edges = g.edges.size();
+  if (!options.memory || !options.workers || !options.max_nodes || options.memory == g.memory)
+    return fail(err,errc::invalid_graph,0,"merge preparation needs private memory and a valid graph plan");
+  if (options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count)
+    return fail(err,errc::unsupported,0,"selected preparation uses only the donor edge parent's boundary");
+  if (!merge_selection_detail::check_source(g,source_edge,options,report.selection,err)) return false;
+  const auto cancelled = [&]() noexcept {
+    if (!stop.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err,errc::unsupported,0,"merge preparation cancelled at a synchronous boundary"); return true;
+  };
+  if (cancelled()) return false;
+  {
+    timer elapsed{report.validation_ns};
+    // Strict ALL-donor validation precedes trust in cached parent genomes,
+    // including nonfirst incoming paths outside the selected descendant mask.
+    if (!validate_semantics(g,options,err,&report.validation)) return false;
+    for (uint64_t i = 0; i < g.edges.size(); ++i)
+      if (!finite(g.edges[i].weight)) return fail(err,errc::invalid_graph,i,"subdag contexts require finite donor edge weights");
+    report.selection.source_validated = true;
+  }
+  if (cancelled()) return false;
+  memory_ = options.memory;
+  auto* allocation = memory_->allocate(sizeof(merge_selection_detail::subdag_selection),err);
+  if (!allocation) return false;
+  selected_ = ::new (allocation) merge_selection_detail::subdag_selection{*memory_,false};
+  const bool selected = merge_selection_detail::select_subdag(g,source_edge,*selected_,report.selection,err);
+  report.selection_payload_bytes = selected_->scratch_bytes();
+  if (!selected || cancelled()) return false;
+  if (!pool_.initialize(*memory_,options.storage,err) ||
+      !genomes_.initialize(*memory_,pool_,options.genomes,err,options.force_hash_collisions)) return false;
+  nodes_ = buffer<genome_handle>{*memory_};
+  if (!nodes_.resize(size_t(g.nodes.size()),err)) return false;
+  report.payload_bytes = nodes_.capacity()*sizeof(genome_handle);
+  {
+    timer elapsed{report.projection_ns};
+    const auto boundary = g.nodes[selected_->parent].genome;
+    if (boundary.count > __SIZE_MAX__) return fail(err,errc::overflow,0,"fragment boundary import workspace overflow");
+    buffer<genome_entry> entries{*memory_,true};
+    if (!entries.reserve(size_t(boundary.count),err)) return false;
+    auto cursor = g.genome_storage.begin(boundary); genome_entry entry{};
+    while (g.genome_storage.next(cursor,entry)) if (!entries.push(entry,err)) return false;
+    if (!genomes_.from_entries(entries.data(),entries.size(),nodes_[size_t(selected_->parent)],err)) return false;
+    report.boundary_entries = report.selection.boundary_entries = entries.size();
+    for (const auto id : selected_->order) {
+      if (cancelled()) return false;
+      const auto& node = g.nodes[id];
+      if (node.outgoing_count == 1)
+        return fail(err,errc::unsupported,id,"fragment contexts do not support unary real inner nodes");
+      if (node.kind == node_kind::leaf) {
+        if (node.sample_count > 1 || (node.compat_sample_present && !node.compat_sample.size))
+          return fail(err,errc::unsupported,id,"fragment leaves require one nonempty explicit sample identity");
+        const auto text = node.compat_sample_present ? node.compat_sample : node.sample_count ? g.samples[node.samples_begin] : text_ref{};
+        if (!text.size) return fail(err,errc::invalid_graph,id,"fragment leaves require explicit sample identities");
+        if (node.compat_sample_present && node.sample_count) {
+          const auto other = g.samples[node.samples_begin];
+          if (other.size != text.size) return fail(err,errc::invalid_graph,id,"fragment sample identity aliases disagree");
+          for (uint64_t k = 0; k < text.size; ++k)
+            if (g.strings[other.offset+k] != g.strings[text.offset+k])
+              return fail(err,errc::invalid_graph,id,"fragment sample identity aliases disagree");
+        }
+      }
+      const auto& edge = g.edges[selected_->incoming[size_t(id)]];
+      if (!merge_projection_detail::apply_source_edge(*memory_,genomes_,options.genomes,g,edge,
+            nodes_[size_t(edge.parent)],nodes_[size_t(id)],report.projection_work,g.reference_sequence.size,
+            [&](uint64_t position) { return g.strings[g.reference_sequence.offset+position]; },err)) return false;
+    }
+  }
+  {
+    timer elapsed{report.alternative_ns};
+    for (const auto edge_id : selected_->edges) {
+      if (cancelled()) return false;
+      ++report.alternative_scanned_edges;
+      const auto& edge = g.edges[edge_id];
+      if (selected_->incoming[size_t(edge.child)] == edge_id) continue;
+      genome_handle candidate{};
+      if (!merge_projection_detail::apply_source_edge(*memory_,genomes_,options.genomes,g,edge,
+            nodes_[size_t(edge.parent)],candidate,report.alternative_work,g.reference_sequence.size,
+            [&](uint64_t position) { return g.strings[g.reference_sequence.offset+position]; },err)) return false;
+      ++report.alternative_checks;
+      if (!genomes_.exact_equal(candidate,nodes_[size_t(edge.child)]))
+        return fail(err,errc::invalid_graph,edge_id,"inconsistent genome across selected DAG incoming paths");
+    }
+  }
+  if (!prepare_structure(g,options,report,err,stop) || cancelled()) return false;
+  source_ = &g; ready_ = report.prepared = true; return true;
 }
 bool merge_preparation::initialize_impl(const graph& g, const load_options& options,
     merge_preparation_scope scope, merge_preparation_kind kind,
@@ -209,8 +305,9 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
     const auto& job = jobs[i];
     if (job.scope != merge_preparation_scope::genomes_only && job.scope != merge_preparation_scope::structural)
       return fail(err, errc::invalid_graph, i, "invalid merge preparation scope");
-    if ((job.kind != merge_preparation_kind::complete && job.kind != merge_preparation_kind::anchored_tree) ||
-        (job.kind == merge_preparation_kind::anchored_tree && job.scope != merge_preparation_scope::structural))
+    if ((job.kind != merge_preparation_kind::complete && job.kind != merge_preparation_kind::anchored_tree &&
+         job.kind != merge_preparation_kind::selected_dag) ||
+        (job.kind != merge_preparation_kind::complete && job.scope != merge_preparation_scope::structural))
       return fail(err, errc::invalid_graph, i, "invalid merge preparation kind/scope combination");
     if (!fits(job.source, sizeof(graph)) || reinterpret_cast<uintptr_t>(job.source) % alignof(graph) ||
         !fits(job.output, sizeof(merge_preparation)) || reinterpret_cast<uintptr_t>(job.output) % alignof(merge_preparation) ||

@@ -197,6 +197,13 @@ struct prepared_fragment_context_batch_report {
   fragment_context_batch_report common{};
   prepared_fragment_stage_work stages[3]{};
 };
+struct prepared_subdag_stage_work : prepared_fragment_stage_work {
+  uint64_t source_edge{}, source_parent{}, source_root{}, selected_nodes{}, selected_edges{}, selected_leaves{};
+};
+struct prepared_subdag_context_batch_report {
+  fragment_context_batch_report common{};
+  prepared_subdag_stage_work stages[3]{}; // Actual stage-only work, no prep/validation replay.
+};
 
 // One directly selected proper-subset DAG; no intermediate graph or borrowed
 // state survives return. Selection counters are actual visits; its scratch
@@ -416,6 +423,12 @@ class merge_dag {
   // artifact/source/map survives return. Invalid requests also poison.
   bool add_fragments_prepared_final_contexts(const merge_preparation* const*, size_t,
                                              prepared_fragment_context_batch_report&, error&) noexcept;
+  // Joined selected_dag artifacts only. Every logical occurrence stages once,
+  // then ALL roots attach against ONE final prefix, including late contexts.
+  // No selector/projection/label computation repeats here. Native failure poisons
+  // its real partial prefix, even invalid requests/added0; only owned IDs survive.
+  bool add_subdags_prepared_final_contexts(const merge_preparation* const*, size_t,
+                                           prepared_subdag_context_batch_report&, error&) noexcept;
   // Fully validate ordinary DONOR before trusting the selected edge parent's
   // absolute genome. Select its child's closed descendant DAG, retain all local
   // alternatives/shared descendants once, and attach its root to every matching

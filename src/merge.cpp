@@ -1,6 +1,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
 #include "merge_projection.hpp"
+#include "merge_selection.hpp"
 #include <ogi_phylo/anchored.hpp>
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/leaf_set.hpp>
@@ -366,6 +367,7 @@ struct merge_preparation::structure {
 
 merge_preparation::~merge_preparation() {
   if (structure_) { structure_->~structure(); memory_->deallocate(structure_); }
+  if (selected_) { selected_->~subdag_selection(); memory_->deallocate(selected_); }
 }
 
 bool merge_preparation::prepare_structure(const graph& g, const load_options& options,
@@ -398,7 +400,8 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
     name_index.memory = genome_index.memory = memory_;
     for (uint64_t i = 0; i < g.nodes.size(); ++i) {
       if (cancelled()) return false;
-      const auto& node = g.nodes[i]; if (i == g.root || node.kind != node_kind::leaf) continue;
+      const auto& node = g.nodes[i];
+      if (i == g.root || node.kind != node_kind::leaf || (selected_ && !selected_->marked[size_t(i)])) continue;
       ++report.structural_names;
       const auto text = node.compat_sample_present ? node.compat_sample : node.sample_count ? g.samples[node.samples_begin] : text_ref{};
       uint64_t suffix{};
@@ -433,7 +436,9 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
         }
         if (!s.names.push(record, err) || !name_index.insert(hash, identity, err)) return false;
         ++report.structural_unique_names;
-      } else if (!genomes_.exact_equal(s.names[size_t(identity)].genome, nodes_[size_t(i)]))
+      } else if (selected_)
+        return fail(err,errc::unsupported,i,"selected DAG repeats a sample identity in distinct leaf records");
+      else if (!genomes_.exact_equal(s.names[size_t(identity)].genome, nodes_[size_t(i)]))
         return fail(err, errc::invalid_graph, i, "sample identity has inconsistent merge genomes");
       s.labels[size_t(i)].name = identity;
     }
@@ -449,6 +454,7 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
     add_timer elapsed{report.structure_ns};
     uint64_t max_operands{};
     for (uint64_t i = 0; i < g.nodes.size(); ++i) {
+      if (selected_ && !selected_->marked[size_t(i)]) continue;
       const auto& node = g.nodes[i]; if (!node.outgoing_count) continue;
       uint64_t count{};
       if (!checked_add(g.edges[g.outgoing[node.outgoing_begin + node.outgoing_count - 1]].clade, 1, count))
@@ -459,10 +465,12 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
     buffer<leaf_set_handle> clades{*memory_, true}; leaf_set_workspace workspace{*memory_};
     if (!clades.reserve(size_t(max_operands), err) ||
         (max_operands > 1 && !workspace.reserve(size_t(max_operands), err))) return false;
-    for (uint64_t order = g.topological.size(); order-- > 0;) {
+    const auto order_count = selected_ ? uint64_t(selected_->order.size()) : g.topological.size();
+    for (uint64_t order = order_count; order-- > 0;) {
       if (cancelled()) return false;
       ++report.structural_nodes;
-      const auto id = g.topological[order]; const auto& n = g.nodes[id]; auto& value = s.labels[size_t(id)];
+      const auto id = selected_ ? selected_->order[size_t(order)] : g.topological[order];
+      const auto& n = g.nodes[id]; auto& value = s.labels[size_t(id)];
       clades.clear();
       if (n.kind == node_kind::leaf) {
         if (!s.sets.singleton(s.names[size_t(value.name)].rank, value.leaves, err) || !clades.push(value.leaves, err)) return false;
@@ -478,6 +486,8 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
           } else if (current.id != child.id)
             return fail(err, errc::invalid_graph, id, "clade alternatives have different sample identity sets");
         }
+        if (selected_ && clades.size() < 2)
+          return fail(err,errc::unsupported,id,"selected DAG inner nodes require two distinct child clades");
         bool overlap{};
         if (!s.sets.unite_many(clades.data(), clades.size(), workspace, value.leaves, overlap, err)) return false;
         if (overlap) return fail(err, errc::invalid_graph, id, "different clades overlap in sample identities");
@@ -954,8 +964,10 @@ struct merge_impl {
     if (shared && !transfer.prepare(prepared.genomes_, genome_storage, err)) return false;
     if (shared) map_bytes = transfer.metrics().map_bytes;
     buffer<genome_entry> copied{memory, true};
-    for (uint64_t order = 0; order < g.topological.size(); ++order) {
-      const auto id = g.topological[order];
+    const auto* selected = prepared.selected_;
+    const auto order_count = selected ? uint64_t(selected->order.size()) : g.topological.size();
+    for (uint64_t order = 0; order < order_count; ++order) {
+      const auto id = selected ? selected->order[size_t(order)] : g.topological[order];
       if (id == g.root) { local[size_t(id)].canonical = 0; continue; }
       genome_handle owned{}; ++roots;
       const auto input = prepared.nodes_[size_t(id)];
@@ -977,6 +989,7 @@ struct merge_impl {
       merge_prepared_fragment_report& report, uint64_t& canonical_root,
       uint64_t& source_root, float& weight, merge_metrics& metrics, error& err) noexcept {
     const auto& g = *prepared.source_; const auto& s = *prepared.structure_;
+    const auto* selected = prepared.selected_;
     auto& work = report.work;
     add_timer setup{work.setup_ns};
     if (!metrics.graphs_added || universe == none)
@@ -991,15 +1004,15 @@ struct merge_impl {
     buffer<uint8_t> name{memory, true};
     if (!local.resize(size_t(g.nodes.size()), err) || !ranks.resize(s.names.size(), err)) return false;
     report.rank_map_bytes = ranks.capacity() * sizeof(uint64_t);
-    report.boundary_entries = prepared.nodes_[0].count;
+    report.boundary_entries = prepared.nodes_[selected ? size_t(selected->parent) : 0].count;
     setup.finish();
     add_timer ingestion{work.local_ns};
     const auto transferred = import_prepared_genomes(prepared, local, report.transfer_roots,
         report.transfer_map_bytes, report.transfer_ns, err);
     work.local_nodes = report.transfer_roots;
     if (!transferred) return false;
-    for (uint64_t id = 1; id < g.nodes.size(); ++id) {
-      if (g.nodes[id].kind != node_kind::leaf) continue;
+    for (uint64_t id = selected ? 0 : 1; id < g.nodes.size(); ++id) {
+      if (g.nodes[id].kind != node_kind::leaf || (selected && !selected->marked[size_t(id)])) continue;
       auto& value = local[size_t(id)]; const auto& identity = s.names[size_t(s.labels[size_t(id)].name)];
       if (identity.text.size > __SIZE_MAX__ || !name.resize(size_t(identity.text.size), err)) return false;
       uint64_t hash = 14695981039346656037ULL;
@@ -1030,8 +1043,10 @@ struct merge_impl {
       snapshot_observation_timer elapsed{&report.leaf_transfer_ns};
       if (!transfer.prepare_remapped(s.sets, leaf_storage, ranks.data(), ranks.size(), err)) return false;
     }
-    for (uint64_t order = g.topological.size(); order-- > 1;) {
-      const auto id = g.topological[order]; const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
+    const auto order_count = selected ? uint64_t(selected->order.size()) : g.topological.size();
+    for (uint64_t order = order_count; order-- > (selected ? 0U : 1U);) {
+      const auto id = selected ? selected->order[size_t(order)] : g.topological[order];
+      const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
       ++report.structural_nodes;
       if (n.kind == node_kind::leaf) { ++nodes[value.canonical].source_count; ++metrics.duplicate_nodes; continue; }
       const auto& label = s.labels[size_t(id)]; clades.clear();
@@ -1052,12 +1067,15 @@ struct merge_impl {
       if (!intern_sequence(partitions, partition_index, clades.data(), clades.size(), partition, err) ||
           !publish_node(value, n.kind, false, partition, metrics, err)) return false;
     }
-    const auto root_edge = g.outgoing[g.nodes[0].outgoing_begin]; source_root = g.edges[root_edge].child;
+    const auto root_edge = selected ? selected->edge : g.outgoing[g.nodes[0].outgoing_begin];
+    source_root = g.edges[root_edge].child;
     canonical_root = local[size_t(source_root)].canonical; weight = g.edges[root_edge].weight;
     if (leaf_sets[local[size_t(source_root)].leaves].count >= leaf_sets[universe].count)
       return fail(err, errc::unsupported, source_root, "fragment contexts require a proper subset of the complete sample universe");
-    for (uint64_t i = 0; i < g.edges.size(); ++i) {
-      const auto& e = g.edges[i]; if (!e.parent) continue;
+    const auto edge_count = selected ? uint64_t(selected->edges.size()) : g.edges.size();
+    for (uint64_t at = 0; at < edge_count; ++at) {
+      const auto i = selected ? selected->edges[size_t(at)] : at;
+      const auto& e = g.edges[i]; if (selected ? i == root_edge : !e.parent) continue;
       const auto p = local[size_t(e.parent)].canonical, c = local[size_t(e.child)].canonical;
       if (leaf_sets[nodes[p].leaves].count <= leaf_sets[nodes[c].leaves].count)
         return fail(err, errc::unsupported, i, "fragment edges must strictly decrease the sample set");
@@ -1925,20 +1943,27 @@ struct staged_fragment {
   uint64_t canonical_root{}, source_root{};
   float weight{};
 };
-// A concrete closed-descendant mask, not a graph or a retained source view.
-// incoming chooses a selected parent, which need not be the source's first one.
-struct subdag_selection {
-  buffer<uint8_t> marked;
-  buffer<uint64_t> order, edges, incoming;
-  uint64_t edge{}, parent{}, root{};
-  explicit subdag_selection(memory_budget& memory) noexcept
-    : marked{memory, true}, order{memory, true}, edges{memory, true}, incoming{memory, true} {}
-  uint64_t scratch_bytes() const noexcept {
-    return marked.capacity() + uint64_t(order.capacity() + edges.capacity() + incoming.capacity()) * sizeof(uint64_t);
-  }
-};
-
-bool select_subdag(const graph& g, uint64_t edge, subdag_selection& selected,
+} // namespace
+bool merge_selection_detail::check_source(const graph& donor, uint64_t source_edge,
+    const load_options& options, subdag_selection_report& report, error& err) noexcept {
+  report.source_edge = source_edge;
+  report.source_nodes = donor.nodes.size(); report.source_edges = donor.edges.size();
+  if (!donor.finalized || !donor.memory || donor.root >= donor.nodes.size() ||
+      donor.nodes.size() > __SIZE_MAX__ || donor.edges.size() > __SIZE_MAX__)
+    return fail(err,errc::invalid_graph,0,"subdag contexts require a finalized ordinary donor");
+  if (donor.nodes[donor.root].genome.id || donor.nodes[donor.root].genome.count)
+    return fail(err,errc::unsupported,donor.root,"subdag donor requires an ordinary reference UA");
+  if (donor.nodes.size() > options.max_nodes || donor.edges.size() > options.max_edges)
+    return fail(err,errc::resource_limit,0,"subdag donor exceeds global graph bounds");
+  if (source_edge >= donor.edges.size())
+    return fail(err,errc::invalid_graph,source_edge,"subdag source edge is outside the donor");
+  const auto& edge = donor.edges[source_edge];
+  if (edge.parent >= donor.nodes.size() || edge.child >= donor.nodes.size() ||
+      edge.parent == donor.root || edge.child == donor.root)
+    return fail(err,errc::unsupported,source_edge,"subdag source edge requires a real non-UA parent and child");
+  report.source_parent = edge.parent; report.source_root = edge.child; return true;
+}
+bool merge_selection_detail::select_subdag(const graph& g, uint64_t edge, subdag_selection& selected,
                     subdag_selection_report& report, error& err) noexcept {
   add_timer selection{report.selection_ns};
   struct scratch_observation {
@@ -1990,6 +2015,8 @@ bool select_subdag(const graph& g, uint64_t edge, subdag_selection& selected,
   report.selection_complete = true;
   return true;
 }
+namespace {
+using merge_selection_detail::subdag_selection;
 // The same helpers feed either the original cumulative counters or the new
 // per-call work report. New final-context calls never reinterpret legacy fields.
 struct fragment_work_view {
@@ -2231,23 +2258,7 @@ bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
 
 bool check_subdag_request(merge_impl& m, const graph& donor, uint64_t source_edge,
                           subdag_selection_report& report, error& err) noexcept {
-  report.source_edge = source_edge;
-  report.source_nodes = donor.nodes.size(); report.source_edges = donor.edges.size();
-  if (!donor.finalized || !donor.memory || donor.root >= donor.nodes.size() ||
-      donor.nodes.size() > __SIZE_MAX__ || donor.edges.size() > __SIZE_MAX__)
-    return fail(err, errc::invalid_graph, 0, "subdag contexts require a finalized ordinary donor");
-  if (donor.nodes[donor.root].genome.id || donor.nodes[donor.root].genome.count)
-    return fail(err, errc::unsupported, donor.root, "subdag donor requires an ordinary reference UA");
-  if (donor.nodes.size() > m.options.max_nodes || donor.edges.size() > m.options.max_edges)
-    return fail(err, errc::resource_limit, 0, "subdag donor exceeds global graph bounds");
-  if (source_edge >= donor.edges.size())
-    return fail(err, errc::invalid_graph, source_edge, "subdag source edge is outside the donor");
-  const auto& edge = donor.edges[source_edge];
-  if (edge.parent >= donor.nodes.size() || edge.child >= donor.nodes.size() ||
-      edge.parent == donor.root || edge.child == donor.root)
-    return fail(err, errc::unsupported, source_edge, "subdag source edge requires a real non-UA parent and child");
-  report.source_parent = edge.parent; report.source_root = edge.child;
-  return true;
+  return merge_selection_detail::check_source(donor,source_edge,m.options,report,err);
 }
 
 bool validate_subdag_donor(merge_impl& m, const graph& donor, error& err) noexcept {
@@ -2536,6 +2547,60 @@ bool merge_dag::add_fragments_prepared_final_contexts(const merge_preparation* c
   m.okay = true; batch.complete = true; return true;
 }
 
+bool merge_dag::add_subdags_prepared_final_contexts(const merge_preparation* const* requested,
+    size_t count, prepared_subdag_context_batch_report& report, error& err) noexcept {
+  const bool valid_span = requested && count && count <= 3;
+  const merge_preparation* sources[3]{};
+  if (valid_span) for (size_t i = 0; i < count; ++i) sources[i] = requested[i];
+  report = {}; auto& batch = report.common; batch.attempted = true;
+  if (valid_span) batch.count = count;
+  final_fragment_account account{batch,err};
+  if (!usable()) return fail(err,errc::invalid_graph,0,"merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false;
+  {
+    add_timer setup{batch.work.setup_ns};
+    if (!valid_span) return fail(err,errc::resource_limit,0,"prepared final subdag contexts require 1..3 inputs");
+    if (!metrics.graphs_added || m.universe == none)
+      return fail(err,errc::invalid_graph,0,"subdag contexts require a seeded complete merge owner");
+    for (size_t i = 0; i < count; ++i) {
+      const auto* source = sources[i];
+      if (source && source->usable() && source->source_ && source->structure_ && source->selected_ &&
+          source->kind_ == merge_preparation_kind::selected_dag &&
+          source->memory_ != &m.memory && source->source_->memory != &m.memory) continue;
+      fail(err,errc::invalid_graph,i,"prepared final subdag contexts require independent selected-DAG preparations");
+      batch.inputs[i].problem = err.code; batch.inputs[i].problem_offset = err.offset; return false;
+    }
+  }
+  const auto leaf_sets_before = m.leaf_sets.size(); staged_fragment staged[3]{};
+  for (size_t i = 0; i < count; ++i) {
+    const auto& prepared = *sources[i]; const auto& selected = *prepared.selected_;
+    auto& row = batch.inputs[i]; auto& observed = report.stages[i];
+    observed.source_edge = selected.edge; observed.source_parent = selected.parent; observed.source_root = selected.root;
+    observed.selected_nodes = selected.order.size(); observed.selected_edges = selected.edges.size();
+    for (const auto id : selected.order) observed.selected_leaves += prepared.source_->nodes[id].kind == node_kind::leaf;
+    row.stage_attempted = true; ++batch.stage_attempted;
+    merge_prepared_fragment_report local{};
+    local.source_nodes = prepared.source_->nodes.size(); local.source_edges = prepared.source_->edges.size();
+    const auto started = clock_ns();
+    row.staged = m.stage_prepared_fragment(prepared,local,staged[i].canonical_root,
+                                          staged[i].source_root,staged[i].weight,metrics,err);
+    row.stage_ns = clock_ns()-started;
+    copy_prepared_stage(local,observed); add_fragment_work(batch.work,local.work);
+    if (!row.staged) { row.problem = err.code; row.problem_offset = err.offset; return false; }
+    ++batch.staged;
+  }
+  batch.final_prefix_nodes = m.nodes.size(); fragment_work_view work{batch.work};
+  for (size_t i = 0; i < count; ++i) {
+    auto& row = batch.inputs[i]; row.attach_attempted = true; ++batch.attach_attempted;
+    const auto started = clock_ns();
+    row.attached = attach_fragment(m,staged[i],batch.final_prefix_nodes,metrics,work,err);
+    row.attach_ns = clock_ns()-started;
+    if (!row.attached) { row.problem = err.code; row.problem_offset = err.offset; return false; }
+    ++batch.attached;
+  }
+  if (!fragment_statistics(m,leaf_sets_before,metrics,work,err)) return false;
+  m.okay = true; batch.complete = true; return true;
+}
 bool merge_dag::add_subdag_contexts(const graph& donor, uint64_t source_edge,
                                     subdag_context_report& report, error& err) noexcept {
   report = {};

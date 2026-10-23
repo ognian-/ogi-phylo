@@ -4,9 +4,10 @@
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
+namespace merge_selection_detail { struct subdag_selection; }
 
 enum class merge_preparation_scope : uint8_t { genomes_only, structural };
-enum class merge_preparation_kind : uint8_t { complete, anchored_tree };
+enum class merge_preparation_kind : uint8_t { complete, anchored_tree, selected_dag };
 
 struct merge_preparation_report {
   bool attempted{}, prepared{}, cancelled{};
@@ -32,6 +33,10 @@ struct merge_preparation_report {
   merge_preparation_kind kind{merge_preparation_kind::complete};
   uint64_t boundary_entries{}, validation_ns{};
   validation_metrics validation{};
+  // Selected-DAG only: actual whole-donor validation and source-local closure.
+  // Indexed handles/labels and selector metadata are donor-sized, not O(selected).
+  subdag_selection_report selection{};
+  uint64_t selection_payload_bytes{}; // Retained selector buffer capacities only.
 };
 struct merge_prepared_add_report {
   bool attempted{}, added{};
@@ -64,6 +69,7 @@ class merge_preparation {
   friend struct merge_impl;
   struct structure;
   structure* structure_{};
+  merge_selection_detail::subdag_selection* selected_{};
   const graph* source_{};
   memory_budget* memory_{};
   bool attempted_{}, ready_{};
@@ -93,6 +99,11 @@ class merge_preparation {
   // This artifact is not accepted by ordinary add_prepared.
   bool initialize_fragment(const graph&, const load_options&, merge_preparation_report&,
                            error&, ogi::stop_token = {}) noexcept;
+  // Explicit ordinary DONOR+runtime edge. Strict validation covers EVERY donor
+  // path before cloning the actual edge parent's fixed boundary. Closed local
+  // alternatives/shared descendants prepare once; no graph is copied/published.
+  bool initialize_subdag(const graph&, uint64_t source_edge, const load_options&,
+                          merge_preparation_report&, error&, ogi::stop_token = {}) noexcept;
   bool usable() const noexcept { return ready_; }
   bool fresh() const noexcept { return !attempted_; }
   const graph* source() const noexcept { return ready_ ? source_ : nullptr; }
@@ -112,6 +123,7 @@ struct merge_preparation_job {
   // anchored_tree requires structural scope; queued/preflight failures do not
   // turn an unattempted report into a claimed anchored preparation.
   merge_preparation_kind kind{merge_preparation_kind::complete};
+  uint64_t source_edge{}; // Only selected_dag; other roles ignore it.
 };
 struct merge_preparation_batch_metrics {
   uint32_t workers_requested{}, workers_used{};
