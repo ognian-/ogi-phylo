@@ -48,7 +48,7 @@ struct fixture {
   uint64_t calls[16]{}, native_calls[16]{}, selected_action[16]{};
   grammar::status outcomes[16]{};
   grammar::native_result native_mode{grammar::native_result::ready};
-  size_t extra_reads{}, prefill_outputs{}, action_count{21};
+  size_t extra_reads{}, prefill_outputs{}, action_count{22};
   bool invalid_optional_owner{};
   bool objects{}, parse_objects{}, named_graphs{}, parse_named_graphs{}, controls{}, parse_controls{};
   language::object_command_syntax parsed[16]{};
@@ -60,7 +60,7 @@ grammar::native_result leaf(ckit::context& context, void* opaque, uint16_t actio
     ckit::diagnostic& diagnostic) noexcept {
   auto& state = *static_cast<fixture*>(opaque);
   const auto slot = context.subject().handle.slot;
-  CHECK(slot < 16 && action < 21 && count == 2 && inputs);
+  CHECK(slot < 16 && action < 22 && count == 2 && inputs);
   ++state.native_calls[slot]; state.selected_action[slot] = action;
   // A zero-valued present predecessor is accepted support, not unknown. These
   // values only exercise the compiled leaf contract; no native publication.
