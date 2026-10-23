@@ -32,7 +32,60 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Concrete App98 scope is being source-audited; no implementation is counted yet.
+Concrete App98 scope follows below; no implementation is counted yet.
+
+## Campaign98 — opt-in parallel structural merge preparation: planned,0/10
+
+Extend the existing merge_preparation artifact/executor with an explicit
+genomes_only(default)/structural scope and an initialize overload; preserve old
+signatures/default behavior. Structural private workers resolve leaf names and
+unique lexical ranks, build exact persistent descendant sets and sorted
+child-clade partitions, in addition to existing projected genomes/all-incoming
+checks. Retain physical node/edge order and every occurrence; no deduplicated
+private graph or destination IDs in the artifact.
+
+add_prepared imports genome/name identities in physical order, proves matching
+complete lexical universe and consumes prepared structure WITHOUT repeating
+source name generation, rank sorting, alternative-clade comparisons, unions or
+partition sorting. Destination interning and public occurrence/edge-weight /
+compatibility accounting stay serial. A small memoized cross-store Patricia-set
+transfer copies each source branch once using charged scratch; local handles
+and lexical ranks must never be blindly treated as destination IDs. Avoid
+flattening descendant sets (quadratic on deep trees). Factor one shared compiled
+name builder so explicit/binary/compat names and anonymous native #N suffixes
+retain original NODE order and exact-genome grouping.
+
+Scope merge_prepare.hpp/.cpp, merge.hpp/.cpp, leaf_set.hpp/.cpp, one small private
+set-transfer seam, sampling_batch.cpp for scope preflight/forwarding only, and
+the existing private projection/name seam if needed. Tables/transfers stay
+compiled, no broad templates or payloads in public headers. No new scheduler,
+workspace/script command, whole optimizer, graph capacities or speculative
+libogi abstraction. Old serial/genomes-only paths remain scientific controls.
+
+Source-local malformed structure now fails private preparation BEFORE any
+public import; destination/reference/universe/sample-genome conflicts retain
+real ordered prefixes/poison. All preparations join/drain before imports; every
+source remains immutable and borrowed through the final import/join. Repeated
+arguments may share preparation, but EACH physical argument still imports once.
+Output survives all source/preparation drops. Existing admission counts each
+unique source CURRENT plus controller CURRENT and private LIMITs; charge actual
+larger payload/backing/scratch. Reports expose real structural work/time/payload
+and set-transfer/map work separately from projection and cumulative ownership.
+
+Independent science: literal balanced((a,b),(c,d))8N7E7M, caterpillar
+(((a,b),c),d)8N7E6M and shared10N12E11M DAG with AAA leaves, CAA roots and GAA
+internal nodes. Equal-genome roots have different partitions; shared DAG has
+three genuine nonfirst incoming edges. Request[D,B,C,B] prepares three unique
+sources but imports four, source34N33E/duplicates21N21E/final10N12E11M.
+Pin EVERY occurrence/genotype/clade/weight, physical duplicates and first-equal
+signed zero, reimports, binary/generated labels, P1/P4, source ledgers, aliases,
+quotas/stops and local-failure barrier versus destination-poison prefixes.
+Do not calibrate the oracle against native output. Guards/science independent
+of production, nonauthor review, affected Release and focused D/A/U/T, normal
+incremental wall/fanout/wait4 max-child RSS, root max4 jobs/external66/98.
+Count ordinal1 only with paired C66/shared reviewed documented scoped-committed
+actual clean/drained closure. This does not claim full parallel fragment batches,
+optimizer/parity, scaling or a timing win; derive run2 from verified results.
 
 ## Completed authorization — C61–65 / larch93–97
 
