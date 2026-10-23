@@ -47,6 +47,7 @@ constexpr atom merger_collect_keyword{atom_kind::literal, {"merger_collect", 14}
 constexpr atom merger_collect_neutral_keyword{atom_kind::literal, {"merger_collect_neutral", 22}};
 constexpr atom merger_walk_neutral_keyword{atom_kind::literal, {"merger_walk_neutral", 19}};
 constexpr atom merger_collect_all_keyword{atom_kind::literal, {"merger_collect_all", 18}};
+constexpr atom merger_collect_all_rounds_keyword{atom_kind::literal, {"merger_collect_all_rounds", 25}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -522,6 +523,8 @@ constexpr atom merger_walk_neutral_production[]{merger_walk_neutral_keyword, ope
 // only whole roles; numeric syntax/folding is independently staged later.
 constexpr atom merger_collect_all_production[]{merger_collect_all_keyword, opening, rn0, comma,
   re1, comma, re2, comma, re3, comma, re4, comma, re5, closing};
+constexpr atom merger_collect_all_rounds_production[]{merger_collect_all_rounds_keyword, opening, rn0, comma,
+  re1, comma, re2, comma, re3, comma, re4, comma, re5, comma, re6, comma, re7, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -605,6 +608,9 @@ constexpr production merger_walk_neutral_alternatives[]{
 constexpr production merger_collect_all_alternatives[]{
   {uint32_t(merger_collect_all_kind), uint64_t{1} << (merger_collect_all_kind - 1), merger_collect_all_production, 14}
 };
+constexpr production merger_collect_all_rounds_alternatives[]{
+  {uint32_t(merger_collect_all_rounds_kind), uint64_t{1} << (merger_collect_all_rounds_kind - 1), merger_collect_all_rounds_production, 18}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -658,7 +664,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merger_walk_neutral_kind), {merger_walk_neutral_alternatives, 1, true},
    "expected merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS)", 1, 1, 7},
   {uint32_t(merger_collect_all_kind), {merger_collect_all_alternatives, 1, true},
-   "expected merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)", 1, 1, 5}
+   "expected merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)", 1, 1, 5},
+  {uint32_t(merger_collect_all_rounds_kind), {merger_collect_all_rounds_alternatives, 1, true},
+   "expected merger_collect_all_rounds(M,S,I,N,R,C,ROUNDS,PATIENCE)", 1, 1, 7}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -682,12 +690,13 @@ constexpr production fragment_prefix[]{
   {uint32_t(spr_min_descent_many_kind), 0, spr_min_descent_many_production, 1},
   {uint32_t(spr_min_feedback_kind), 0, spr_min_feedback_production, 1},
   {uint32_t(spr_min_collect_kind), 0, spr_min_collect_production, 1},
-  {uint32_t(merger_collect_all_kind), 0, merger_collect_all_production, 1}
+  {uint32_t(merger_collect_all_kind), 0, merger_collect_all_production, 1},
+  {uint32_t(merger_collect_all_rounds_kind), 0, merger_collect_all_rounds_production, 1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 16, false}, {fragment_prefix + 16, 6, false}
+  {fragment_prefix, 16, false}, {fragment_prefix + 16, 7, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
@@ -1521,7 +1530,7 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
   if (!operation) return status::invalid;
   output = {};
   output.kind = operation->kind;
-  if (operation->kind == merger_collect_all_kind) {
+  if (operation->kind == merger_collect_all_kind || operation->kind == merger_collect_all_rounds_kind) {
     // The same token-tree boundary composition used by the other expression
     // commands retains exact nested ranges and their real wrapper parent.
     output.problem = context.subject().source;
@@ -1541,8 +1550,8 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     const auto& selected = matched.matches[0];
     resident_command_syntax prepared{};
     prepared.kind = selected.id; prepared.candidates = selected.candidates;
-    prepared.name_count = 1; prepared.edge_count = 5;
-    for (size_t i = 0; i < 6; ++i) {
+    prepared.name_count = 1; prepared.edge_count = operation->edge_captures;
+    for (size_t i = 0; i <= prepared.edge_count; ++i) {
       const auto& capture = selected.captures[i];
       if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)
         return status::invalid;
