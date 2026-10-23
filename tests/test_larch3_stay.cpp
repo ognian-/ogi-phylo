@@ -1,6 +1,7 @@
 #include "larch3_science_fixture.hpp"
 #include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 using namespace ogi_phylo;
@@ -14,6 +15,30 @@ FILE* input(const char* source){auto* file=tmpfile();if(!file)return nullptr;con
   if(fwrite(source,1,size,file)!=size||fseek(file,0,SEEK_SET)){fclose(file);return nullptr;}return file;}
 bool contents(FILE* file,char* destination,size_t size){if(fflush(file)||fseek(file,0,SEEK_SET))return false;
   const auto count=fread(destination,1,size-1,file);destination[count]=0;return !ferror(file)&&fgetc(file)==EOF;}
+// Help has no product size cap. Keep only one chunk plus the substring's
+// overlap, and continue reading to EOF even after an early match.
+bool streamed_contains(FILE* file,const char* needle,bool& found,bool& empty){
+  constexpr size_t chunk=256;char window[2*chunk]{};const auto length=strlen(needle);
+  found=false;empty=true;if(!length||length>chunk||fflush(file)||fseek(file,0,SEEK_SET))return false;
+  size_t kept{};
+  for(;;){const auto count=fread(window+kept,1,chunk,file);if(!count)break;
+    empty=false;const auto size=kept+count;window[size]=0;
+    if(strstr(window,needle))found=true;
+    kept=length-1<size?length-1:size;memmove(window,window+size-kept,kept);
+  }
+  return !ferror(file)&&feof(file);
+}
+void help_scan_boundaries(){
+  auto* file=tmpfile();REQUIRE(file);char padding[256]{};memset(padding,'x',sizeof(padding));
+  constexpr char witness[]="cross-chunk-help-witness";
+  REQUIRE(fwrite(padding,1,253,file)==253&&fwrite(witness,1,strlen(witness),file)==strlen(witness));
+  for(unsigned i=0;i<70;++i)REQUIRE(fwrite(padding,1,sizeof(padding),file)==sizeof(padding));
+  const auto expected=long(253+strlen(witness)+70*sizeof(padding));bool found{},empty{};
+  REQUIRE(streamed_contains(file,witness,found,empty));CHECK(found&&!empty&&feof(file)&&ftell(file)==expected&&expected>16384);
+  REQUIRE(streamed_contains(file,"absent-help-witness",found,empty));CHECK(!found&&!empty&&feof(file)&&ftell(file)==expected);
+  CHECK(!fclose(file));file=tmpfile();REQUIRE(file);
+  REQUIRE(streamed_contains(file,witness,found,empty));CHECK(!found&&empty&&feof(file));CHECK(!fclose(file));
+}
 struct charge {uint64_t current{},peak{},allocations{},copies{};};
 charge observe(const memory_budget& memory){return {memory.current(),memory.peak(),memory.allocation_count(),memory.tracked_copy_bytes()};}
 bool same(charge a,charge b){return a.current==b.current&&a.peak==b.peak&&a.allocations==b.allocations&&a.copies==b.copies;}
@@ -25,15 +50,14 @@ void diagnostics(uint32_t workers,uint64_t prior,bool legacy=false,bool no_comma
     const bool okay=legacy?larch3::run_stream(in,output,errors,false,w,frontend,workers,err):
       larch3::run_stream(in,output,errors,false,w,frontend,workers,err,prior);
     CHECK(!okay&&err.code==errc::malformed&&!w.object_count()&&!w.load_count()&&!memory.current());
-    // Command HELP grows with the workbench; keep capture bounded while the
-    // contents() EOF check still rejects truncation instead of hiding it.
-    char actual[1024]{},expected[1024]{},response[16384]{};REQUIRE(contents(errors,actual,sizeof(actual))&&contents(output,response,sizeof(response)));
+    char actual[1024]{},expected[1024]{};bool help_found{},empty_output{};
+    REQUIRE(contents(errors,actual,sizeof(actual))&&streamed_contains(output,"load(NAME, \"PATH\")",help_found,empty_output));
     const uint64_t local=no_commands?0:1;
     if(prior<=__UINT64_MAX__-local)snprintf(expected,sizeof(expected),"larch3: stopped after committed_commands=%llu; %s (offset %llu)\n",
       (unsigned long long)(prior+local),err.message,(unsigned long long)err.offset);
     else snprintf(expected,sizeof(expected),"larch3: stopped after committed_commands=overflow; prior_committed_commands=%llu; stream_committed_commands=%llu; %s (offset %llu)\n",
       (unsigned long long)prior,(unsigned long long)local,err.message,(unsigned long long)err.offset);
-    CHECK(!strcmp(actual,expected));CHECK(no_commands?!*response:strstr(response,"load(NAME, \"PATH\")")!=nullptr);
+    CHECK(!strcmp(actual,expected));CHECK(no_commands?empty_output:!empty_output&&help_found);
     // Overflow is diagnostic-only: HELP genuinely ran, and the real malformed
     // command remains the error rather than an artificial accounting gate.
     CHECK(fclose(in)==0&&fclose(output)==0&&fclose(errors)==0);
@@ -82,6 +106,7 @@ void interactive_recovery(uint32_t workers){
 }
 } // namespace
 int main(){
+  help_scan_boundaries();
   char path[]="/tmp/ogi-stay-XXXXXX";const auto descriptor=mkstemp(path);if(descriptor<0){perror("mkstemp");return 1;}close(descriptor);unlink(path);
   {memory_budget memory{uint64_t{32}<<20};graph source{};error err{};if(!larch3_test::fixture(source,{.memory=&memory},err)||!save_native(source,path,memory,err)){
       fprintf(stderr,"stay fixture: %s\n",err.message);unlink(path);return 1;}}
