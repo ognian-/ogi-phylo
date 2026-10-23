@@ -1,6 +1,74 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C51–60 / larch83–92
+## Current authorization — C61–65 / larch93–97
+
+The latest request2026-10-23 authorizes exactly FIVE NEW consecutive coordinated
+campaigns after completed C60/larch92. Progress **0/5; SAME goal ACTIVE**, counted
+only in the [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c6165--larch9397).
+First audit bounded ALL-profitable directed-move collection and usable retained
+merge-back beyond the fixed top-four prefix, then write the concrete plan BEFORE
+code. Subsequent scopes follow actual predecessor results and the full non-ML
+parity priorities below; no ML/NN porting or novel algorithms before parity.
+Preserve explicit admission/lifetimes, scientific oracles, serial public prefixes
+and useful parallel libogi work. Disjoint implementation/tests, non-author
+review, proportionate checks, honest results and scoped commits precede each
+clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
+and large artifacts externally. No automatic20B/history replay, release/timing /
+biology gate or sixth campaign. Previous completed boundaries remain historical.
+
+## Campaign93 — all-profitable directed collection and retained merge-back: planned
+
+Add radius_spr_collect_mode{ranked=0,all_profitable=1} as an appended options
+field, ranked default preserving old aggregate initializers/acceptance/order.
+ALL explicitly requires max_moves==0 and strict_profitable; reject contradictory
+K/nonworsening/unknown mode BEFORE interpreting owners. Require complete declared
+candidate and rank spans of at least PAIR_CAP, checked bytes/aliases/admission.
+After the SAME complete scan publish EVERY scored score<baseline directed
+witness in original candidate/traversal order, without sorting/topology dedup.
+Incomplete scan/cap27/stop publishes ranked_moves0, even if raw storage changed.
+Plan actual stable history plus2*PAIR_CAP graft slots/four times that edge
+history for scan+all replay; no invented allocated bytes or stop rollback claim.
+
+Expose ONE usable native typed workspace::collect_merger_all(M,seed,start,
+count,R,CAP,report,error) with count1..4 and READY-only retained owner behavior.
+Scope five production files: radius_spr_collect.hpp/.cpp, larch3.hpp,
+larch3_merger.cpp and larch3_workspace.cpp. Reuse the existing executor/factory
+transaction, no new scheduler/kernel/owner family/script command. Old topK /
+nonworsening/walk/fanout APIs, defaults and wire schemas remain exact. Internal
+ALL replay capacity is CAP, not fake topK; copied phase.max_moves0 means N/A.
+
+New compact report uses existing value types plus aggregate attempted/verified/
+completed replay-batch and per-row actual-added counts and ONE LAST rank report,
+not an expanded historical rank[4] array or CAP-sized copied reports. Reset LAST
+before each attempted ordinal so failure cannot expose stale witness/effects.
+Snapshot/min-sample/initialize/freeze source ONCE; complete ALL rows' scans before
+alternatives. For each ordinal, begin all eligible rows' baseline trials, join
+fresh assigned Fitch, verify BOTH total and fixed-UA scores for ALL rows, drain
+queries and rollback EVERY begun token BEFORE serial logical-row public imports.
+Failure adds none of the unverified ordinal; earlier baseline/ordinal prefixes
+survive, while real add failure can poison even added0. Never resample against
+the growing merger or mistake duplicate directed imports for topology novelty.
+
+Admission counts held inventory including retained MERGE once, one source /
+controller LIMIT and count*(one WORK+one reusable ASSIGNED). Controller owns
+checked count*CAP candidate/rank journals; no owner per alternative. Reports
+separate whole history/current/limits/cumulative MERGE and actual caller bytes
+where exposed; do not claim RSS. Source-free survivors/full16 slots/explicit
+publish, real late failure/zero-added poison, cap/overflow/aliases/prestop and
+exact quota boundaries remain part of independent tests.
+
+Five-leaf R3 literal baseline4 has28 directed pairs,20 scored,8 invalid,21queries
+and SIX profitable records in native indices8,9,10,18,20,27 (scores3,3,2,3,3,3),
+not old sorted topK indices10,8,9,... . They include a duplicate topology and a
+genuinely new beyond-four topology; independently derive ALL-six genomes/weights/
+UA, per-ordinal public prefixes and final union rather than widening K4 tables.
+Use independent raw science/retained science and guard authors plus non-author
+review; affected Release old collector/fanout/CLI controls and focused NEW/affected
+native D/A/U/T. Root max4 GLOBAL jobs, preserve originals externally61/93. Count
+ordinal1 only after actual paired reviewed/scoped committed clean-drained closure;
+derive94 from findings. No timing/biology/full-parity claim or novel algorithm.
+
+## Completed authorization — C51–60 / larch83–92
 
 The latest request authorizes exactly TEN NEW consecutive coordinated campaigns
 after completed C50/larch82. Progress is **10/10; SAME goal COMPLETE**, counted only
