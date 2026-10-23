@@ -5,7 +5,89 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [checked ALL-round scripting](#ninety-sixth-campaign-checked-all-round-scripting), qualified as below; paired final review/scoped committed clean-drained closure counts ordinal4 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE4/5; no97 is selected in this closure and previous histories are not recounted.
+Current implementation: [fixed-boundary fragment ALL collection](#ninety-seventh-campaign-fixed-boundary-fragment-all-collection), qualified as below; paired final review/whole-goal audit/scoped committed actual clean-drained closure count FINAL5 ONCE and complete the SAME C61–65/larch93–97 goal5/5. No sixth campaign or historical recount.
+
+## Ninety-seventh campaign: fixed-boundary fragment ALL collection
+
+Reviewed plan `63abdf8` precedes production `11b0e20`, independent science
+`8286ccc` and guards `eae1733`; reviewed test-only identity repairs are below.
+Typed `collect_merger_fragments_all` consumes1..4 owned, explicitly anchored
+TREE fragments from actual extraction. Each row uses its OWN fixed UA boundary;
+ordinary complete graphs remain invalid for this route. The existing ALL loop
+and context sink are reused, with no script, minimum/source snapshot, seed/RNG,
+automatic clade selection or implicit public output.
+
+One joined DIRECT working-Fitch baseline-control batch precedes ALL fresh
+baseline assignments: compare BOTH local TOTAL and UA before any context add.
+These actual extra queries are reported separately from native scan queries.
+ALL rows must finish scanning before alternatives; each traversal ordinal joins
+ALL eligible fresh assignments/verification, drains and rolls back EVERY begun
+trial before serial context imports. One ASSIGNED output is reused per row.
+Compact aggregates/per-row counts and ONE actual LAST retain honest prefixes;
+fragment-call deltas and cumulative MERGE are distinct, not repeated histories.
+
+Independent literal CAA/AAA/GAA boundaries give fresh baselines5/1,4/0,5/1.
+CAA changes the strict set to12 native-order directed records versus A/G6;
+all use28 pairs/20 scores/8 invalid/21 native queries. Their inherited compact
+scores6/5 differ from fresh optima. TWO complete seed TREEs supply CAA and GAA
+exterior parents of the SAME proper ABCDE clade. Every matching child-clade
+context receives each fragment; parent-genome equality never filters it.
+Strict LOCAL improvement is not a global improvement claim at the other parent.
+
+Full CAA collection gives36N75E44M; repeated/mixed[C,C,A] gives37N79E48M,
+33 fragment calls/66 context attachments/123 projected mutation records.
+The two complete occurrences and source24N22E remain unchanged. Each fragment
+adds nine real-node/eight internal-edge occurrences ONCE and two attachments;
+outside/UA genomes and occurrences stay fixed. Full semantic-role comparisons
+check every genotype, leaf partition, edge mutation, directed duplicate and
+first-equal signed-zero weight. Every native node/edge occurrence is checked
+after a count-independent seeded-genotype/leaf-partition identity mapping.
+
+P1-chain/P4-CDRA, repeated/mixed/nonempty/explicit-empty boundaries, full16 slots,
+frozen donors dropped BEFORE explicit publication and source-free owner-retired
+survivors qualify. R1 has no alternatives; cap27 keeps verified baseline contexts
+16N21E15M. Genuine no-match/leaf-mismatch/full-universe and late native resource
+failures poison honestly, preserving prior owned outputs and public prefixes.
+Aliases/prestop/overflow and exact272MiB±1 admission qualify. Two shape guards
+use explicitly labelled, automatically restored metadata fault loans; these
+are test injections, not claims about public immutable-object workflows.
+Held donor budgets
+count once, plus controller and COUNT*(WORK+one ASSIGNED), without a fictitious
+SOURCE limit. Explicit phase/LAST source CURRENT covers ALL distinct configured
+donors; packed native rank admission covers ONLY eligible submitted donors and
+private limits. Post-drain CURRENT0, live phase observations, limits and caller
+sizeof are separate domains. Owner peaks are MAX; whole allocation/copy
+histories are observed ONCE, not summed phase snapshots or RSS.
+
+FIRST production Release compile failed9.548s on private genome_store::valid.
+Reviewed `11b0e20` uses public exact_equal(h,h) for the same boundary-validity
+guard; retry18.239s passes. First remaining Release run passed12/13 in2.340s;
+the new science alone failed its inside-owner occurrence lookup at line52:
+snapshot source_id is a sorted OUTPUT index, not an owner-local ID. Source-free
+payload validation at53 and every workspace scenario already passed. TEST-only
+`f3c2f34` maps identities from literal seed paths/genotype classes/partitions;
+its SCI-only retry failed0.105s at initial capture88 because native UA.genome
+is an unused placeholder. TEST-only `676fc01` anchors real genotype classes to
+real seed nodes and binds UA explicitly. No literal/count/weight assertion or
+production algorithm changed; both original failures remain external.
+
+Release14 qualification is composite: original guard1 PASS0.079s, twelve
+original remaining passes and final affected SCI-only1 PASS0.112s, NOT FIRST14
+or a replay of the old CLI suites. Combined build27.729s, guard build4.461s and
+affected rebuilds5.688/5.486s pass (j2). FIRST D/A/U/T8/8 PASS
+2.684/4.952/3.760/12.717s; FIRST builds24.330/38.249/47.651/30.215s pass.
+Configure costs D/A/U/T.558/.578/.606/.594s; Release production attempts
+.399/.410s, guard.416s and combined.408s are actual separate configure calls.
+All final captured statuses/tool status0, no UNKNOWN wrapper outcome or final
+sanitizer diagnostic. Release retains old ALL CLI five methods/28 printed
+actual children and fragment-SPR three passing methods/26 source-derived
+invokes (that older helper prints no subprocess counter); no new97 CLI.
+Originals/summary remain external `campaign65-larch97.P4gAzm`; all App native
+jobs are drained. Configured incremental/nonisolated shell-wall costs imply
+no benchmark, cold/RSS, speedup, biological improvement or full non-ML parity
+claim. Paired C65 qualifies; final independent documentation/evidence/whole-goal
+audit and scoped committed actual clean-drained closure count FINAL5 ONCE and
+finish the SAME goal5/5; no sixth scope is started.
 
 ## Ninety-sixth campaign: checked ALL-round scripting
 

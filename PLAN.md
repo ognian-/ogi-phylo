@@ -3,7 +3,7 @@
 ## Current authorization — C61–65 / larch93–97
 
 The latest request2026-10-23 authorizes exactly FIVE NEW consecutive coordinated
-campaigns after completed C60/larch92. Progress **4/5; SAME goal ACTIVE**, counted
+campaigns after completed C60/larch92. Progress **5/5; SAME goal COMPLETE at final clean closure**, counted
 only in the [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c6165--larch9397).
 First audit bounded ALL-profitable directed-move collection and usable retained
 merge-back beyond the fixed top-four prefix, then write the concrete plan BEFORE
@@ -16,7 +16,7 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
-## Campaign97 — fixed-boundary fragment ALL collection/context merge-back: planned (FINAL)
+## Campaign97 — fixed-boundary fragment ALL collection/context merge-back: complete,5/5 (FINAL)
 
 Selected after genuine paired64/96 closure at4/5. Add ONE typed retained-merger
 consumer of1..4 already owned, explicitly tagged anchored TREE fragments:
@@ -85,6 +85,35 @@ Separate science/guard authors and nonauthor review, affected Release/focused
 D/A/U/T, max4 global jobs/external65/97. Count FINAL5 only after actual paired
 implemented/qualified/reviewed/documented/scoped committed clean-drained closure;
 then finish the SAME5-campaign goal, not full parity or a sixth campaign.
+
+Production `11b0e20`, guards `eae1733`, science `8286ccc` plus reviewed test
+repairs `f3c2f34`/`676fc01` and independent source/oracle reviews qualify this
+typed route. CAA/AAA/GAA baselines5/1,4/0,5/1, twelve CAA strict records versus
+A/Gsix and two exterior parent contexts prove actual fixed-boundary behavior.
+Full C36N75E44M and mixed[C,C,A]37N79E48M,33 calls/66 attachments/123 projected
+records, wholegraphs2/source24N22E, every native occurrence/genotype/weight and
+outside/UA invariance qualify. Donor-drop/source-free/full16slots/P1/P4,
+native zero/late poison prefixes, cap27 and exact272MiB admission pass. Extra
+DIRECT baseline control costs are separate from the collector's queries;
+all-held donor CURRENT is not eligible packed-batch admission or a LIMIT sum.
+
+FIRST production compile fails9.548s on private genome_store::valid; public
+exact_equal(h,h) preserves the same validation and retry18.239s passes. Release14
+is composite guard1 +twelve original remaining passes +final affected science1,
+not FIRST14 or replayed old CLI suites. Two source-proven TEST-only identity
+repairs distinguish sorted snapshot presentation IDs from owner IDs and unused
+native-UA genome metadata from real genotype classes. Every literal/per-record
+count/weight and source-free proof remains; no production runtime repair.
+FIRST D/A/U/T8/8 PASS. RESULTS/external65.P4gAzm retain all failed originals,
+successful supplements and actual costs, not benchmark/global/biology claims.
+Paired C65/final whole-goal review/scoped actual clean-drained closure count
+FINAL5 ONCE and complete THIS SAME goal; no sixth campaign starts.
+
+Full non-ML/NN larch2 parity remains a target. Typed fragment collection does
+not supply automatic clade choice, its interactive command, full optimizer
+orchestration or out-of-core/20B validation. Novel algorithms still follow that
+parity; release tasks remain deferred. These are unstarted later directions,
+not conditions silently substituted for the completed five bounded campaigns.
 
 ## Campaign96 — checked ALL-round scripting: complete,4/5
 
