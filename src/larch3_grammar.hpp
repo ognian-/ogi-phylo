@@ -52,6 +52,7 @@ inline constexpr size_t source_edges_word = 11;
 inline constexpr size_t initializer_word = 13;
 enum class initializer : uint64_t { quoted_path = 1, alias = 2, numeric = 3 };
 enum class arithmetic_action : uint16_t { add, subtract, multiply };
+enum class numeric_leaf_action : uint16_t { integer, name };
 
 struct constant_syntax {
   size_t name_begin{}, name_end{}, initializer_begin{}, initializer_end{};
@@ -229,5 +230,8 @@ ckit::grammar::status apply_resident_command_semantics(
     ckit::grammar::semantic_bindings const&, ckit::context&, ckit::delta&) noexcept;
 ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept;
 ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept;
+ckit::grammar::operand_syntax_description const& numeric_operands() noexcept;
+ckit::grammar::operand_semantic_description const& numeric_operand_semantics() noexcept;
+extern ckit::grammar::syntax_description const numeric_closing_syntax;
 
 } // namespace ogi_phylo::larch3::grammar_detail

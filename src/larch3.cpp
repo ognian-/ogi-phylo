@@ -330,7 +330,6 @@ struct numeric_expression {
   bool evaluate{};
   uint64_t environment{};
   size_t raw[32]{}, count{};
-  unsigned depth{};
   ckit::grammar::binary_budget budget{};
 
   ckit::span here(size_t cursor, size_t end) const noexcept {
@@ -341,11 +340,53 @@ struct numeric_expression {
     const auto token = expression.context.token_at(expression.raw[ordinal]);
     return {token.kind, expression.context.text(token)};
   }
-  static ckit::grammar::status operand(void* opaque, ckit::grammar::token_stream const&,
-                                       size_t& cursor, size_t end, uint64_t& value) noexcept {
+  static ckit::grammar::status leaf(void* opaque,uint16_t action,uint32_t,
+      ckit::grammar::token_range head,uint64_t,uint64_t,uint64_t& value) noexcept {
     auto& expression = *static_cast<numeric_expression*>(opaque);
-    if (expression.primary(cursor, end, value)) return ckit::grammar::status::matched;
-    return expression.delta.blocked ? ckit::grammar::status::blocked : ckit::grammar::status::native_error;
+    if(!head.present||head.begin>=head.end||head.end>expression.count||head.end-head.begin!=1)
+      return ckit::grammar::status::invalid;
+    const auto token=expression.context.token_at(expression.raw[head.begin]);
+    value=0;
+    switch(grammar_detail::numeric_leaf_action(action)){
+      case grammar_detail::numeric_leaf_action::integer:
+        if(expression.evaluate&&!unsigned_decimal(expression.context.text(token),value)){
+          expression.delta.fail("integer must be unsigned decimal within uint64 range",token.source);
+          return ckit::grammar::status::native_error;
+        }
+        return ckit::grammar::status::matched;
+      case grammar_detail::numeric_leaf_action::name: {
+        if(!expression.evaluate)return ckit::grammar::status::matched;
+        constant_value constant{};
+        if(!named_constant(expression.context,expression.delta,expression.environment,
+                           expression.context.text(token),token.source,constant))
+          return expression.delta.blocked?ckit::grammar::status::blocked:ckit::grammar::status::native_error;
+        if(constant.type!=constant_type::number){
+          expression.delta.fail("numeric expression requires a uint64 constant",token.source);
+          return ckit::grammar::status::native_error;
+        }
+        value=constant.number;return ckit::grammar::status::matched;
+      }
+    }
+    return ckit::grammar::status::invalid;
+  }
+  static void diagnose(void* opaque,ckit::grammar::expression_diagnostic const& problem) noexcept {
+    auto& expression=*static_cast<numeric_expression*>(opaque);
+    if(expression.delta.failed||expression.delta.blocked)return;
+    const char* message{};
+    auto source=expression.here(problem.cursor,problem.end);
+    switch(problem.problem){
+      case ckit::grammar::expression_problem::operand:
+        message="expected unsigned integer or parenthesized expression";break;
+      case ckit::grammar::expression_problem::closing:
+        message="expected ')' in numeric expression";break;
+      case ckit::grammar::expression_problem::group_depth:
+        message="numeric expression exceeds parenthesis depth 8";
+        source=expression.here(problem.head.begin,expression.count);break;
+      default:
+        message=problem.outcome==ckit::grammar::status::exhausted?
+          "numeric expression grammar budget exhausted":"invalid numeric expression grammar";break;
+    }
+    expression.delta.fail(message,source);
   }
   static ckit::grammar::status reduce(void* opaque, uint16_t action, uint32_t,
       ckit::grammar::token_range operation, uint64_t left, uint64_t right, uint64_t& value) noexcept {
@@ -372,9 +413,12 @@ struct numeric_expression {
   }
   bool expression(size_t& cursor, size_t end, uint64_t& value) noexcept {
     const ckit::grammar::token_stream stream{this, count, token_at};
-    const ckit::grammar::binary_callbacks callbacks{operand, reduce, nullptr, {}, this, 3};
-    const auto result = ckit::grammar::parse_binary(grammar_detail::numeric_syntax(),
-      grammar_detail::numeric_semantics(), stream, cursor, end, value, callbacks, budget);
+    ckit::grammar::expression_callbacks callbacks{};
+    callbacks.leaf=leaf;callbacks.reduce=reduce;callbacks.diagnose=diagnose;
+    callbacks.user=this;callbacks.leaf_action_count=2;callbacks.binary_action_count=3;
+    const auto result = ckit::grammar::parse_expression(grammar_detail::numeric_syntax(),
+      grammar_detail::numeric_semantics(),grammar_detail::numeric_operands(),
+      grammar_detail::numeric_operand_semantics(),stream,cursor,end,value,callbacks,budget,8);
     if (result == ckit::grammar::status::matched) return true;
     if (result == ckit::grammar::status::blocked) delta.block();
     if (!delta.failed && !delta.blocked) {
@@ -385,39 +429,6 @@ struct numeric_expression {
       delta.fail(message, here(cursor, end));
     }
     return false;
-  }
-  bool primary(size_t& cursor, size_t end, uint64_t& value) noexcept {
-    if (cursor == end) { delta.fail("expected unsigned integer or parenthesized expression", here(cursor, end)); return false; }
-    const auto token = context.token_at(raw[cursor++]);
-    value = 0;
-    if (token.kind == ckit::token_kind::integer) {
-      if (evaluate && !unsigned_decimal(context.text(token), value)) {
-        delta.fail("integer must be unsigned decimal within uint64 range", token.source); return false;
-      }
-      return true;
-    }
-    if (token.kind == ckit::token_kind::identifier) {
-      if (!evaluate) return true;
-      constant_value constant{};
-      if (!named_constant(context, delta, environment, context.text(token), token.source, constant)) return false;
-      if (constant.type != constant_type::number) {
-        delta.fail("numeric expression requires a uint64 constant", token.source); return false;
-      }
-      value = constant.number;
-      return true;
-    }
-    if (token.kind == ckit::token_kind::punctuation && text_is(context.text(token), "(")) {
-      if (depth == 8) { delta.fail("numeric expression exceeds parenthesis depth 8", token.source); return false; }
-      ++depth;
-      const auto parsed = expression(cursor, end, value);
-      --depth;
-      if (!parsed) return false;
-      if (cursor == end || !punctuation(context, raw[cursor], ")")) {
-        delta.fail("expected ')' in numeric expression", here(cursor, end)); return false;
-      }
-      ++cursor; return true;
-    }
-    delta.fail("expected unsigned integer or parenthesized expression", token.source); return false;
   }
   bool read(uint64_t& value) noexcept {
     if (range.begin >= range.end || range.end > context.token_count()) {

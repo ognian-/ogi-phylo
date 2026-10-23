@@ -425,6 +425,23 @@ constexpr binary_semantic_binding arithmetic[]{
   {3, uint16_t(arithmetic_action::multiply)}
 };
 constexpr binary_semantic_description numeric_arithmetic{arithmetic, 3};
+constexpr predicate numeric_operand_routes[][2]{
+  {{0,1,~uint64_t{0},uint64_t(operand_phase::primary)},{0,0,1,1}},
+  {{0,1,~uint64_t{0},uint64_t(operand_phase::primary)},{0,0,2,2}},
+  {{0,1,~uint64_t{0},uint64_t(operand_phase::primary)},{0,0,4,4}}
+};
+constexpr clause numeric_operand_rules[]{
+  {numeric_operand_routes[0],2,0},{numeric_operand_routes[1],2,1},
+  {numeric_operand_routes[2],2,2}
+};
+constexpr operand_binding numeric_operand_bindings[]{
+  {operand_phase::primary,1,operand_form::atom,no_native,uint16_t(numeric_leaf_action::integer)},
+  {operand_phase::primary,2,operand_form::atom,no_native,uint16_t(numeric_leaf_action::name)},
+  {operand_phase::primary,3,operand_form::group,no_native,no_native,&numeric_closing_syntax}
+};
+constexpr operand_semantic_description numeric_operand_meanings{
+  numeric_operand_rules,3,numeric_operand_bindings,3
+};
 }
 
 ckit::grammar::semantic_description const& constant_semantics() noexcept {
@@ -504,6 +521,9 @@ ckit::grammar::status apply_resident_command_semantics(
 
 ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept {
   return numeric_arithmetic;
+}
+ckit::grammar::operand_semantic_description const& numeric_operand_semantics() noexcept {
+  return numeric_operand_meanings;
 }
 
 } // namespace ogi_phylo::larch3::grammar_detail

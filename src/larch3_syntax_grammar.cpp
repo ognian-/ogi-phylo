@@ -710,6 +710,17 @@ constexpr binary_operator numeric_operators[]{
   {3, times, 1, 2, associativity::left}
 };
 constexpr binary_syntax_description numeric{numeric_operators, 3};
+constexpr atom numeric_integer_head[]{ {atom_kind::token_kind, {}, ckit::token_kind::integer} };
+constexpr atom numeric_name_head[]{ {atom_kind::token_kind, {}, ckit::token_kind::identifier} };
+constexpr atom numeric_punctuation{atom_kind::token_kind, {}, ckit::token_kind::punctuation,
+                                   0, no_capture, true};
+constexpr atom numeric_group_head[]{numeric_punctuation,{atom_kind::literal,{"(",1}}};
+constexpr atom numeric_group_close[]{numeric_punctuation,{atom_kind::literal,{")",1}}};
+constexpr production numeric_heads[]{
+  {1,1,numeric_integer_head,1},{2,2,numeric_name_head,1},{3,4,numeric_group_head,2}
+};
+constexpr production numeric_closer[]{ {1,0,numeric_group_close,2} };
+constexpr operand_syntax_description numeric_operand_syntax{{},{numeric_heads,3,false}};
 
 struct lexical_input {
   ckit::context* context{};
@@ -1604,6 +1615,11 @@ char const* resident_command_signature(uint64_t kind) noexcept {
 
 ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept {
   return numeric;
+}
+
+ckit::grammar::syntax_description const numeric_closing_syntax{numeric_closer,1,false};
+ckit::grammar::operand_syntax_description const& numeric_operands() noexcept {
+  return numeric_operand_syntax;
 }
 
 } // namespace ogi_phylo::larch3::grammar_detail
