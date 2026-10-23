@@ -13,6 +13,32 @@ bridge110 qualify; extraction fanout remains a candidate. Preserve full payloads
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign111 — extraction-only native and resident parallel jobs: planned
+
+Selected after actual78/110 clean/drained closure21:03:27UTC. Six existing files:
+anchored.hpp/.cpp compiled extract->verify job leaf, sampling.hpp/sampling_batch.cpp
+typed run on SAME prepared executor, larch3.hpp/larch3_extract.cpp opt-in resident
+parallel extraction sharing existing multi-output transaction. Existing serial
+API/script behavior remains. No new kernel/scheduler/TU or forced seed/WORK /
+Fitch/SPR/assigned owners: ONE fresh graph/private OUTPUT budget per row.
+Prepare ONE immutable atlas and ALL anchors/bounds before any output owner.
+Keep source/atlas/anchors/stable descriptors alive through joined jobs; repeated,
+nested and singleton clades each get independent outputs. All extraction and
+verification plus final stop check must succeed before ALL public slots commit;
+failure discards private successful siblings and leaves result arrays unchanged.
+Native jobs may retain actual private successes; resident publication is atomic.
+Whole held admission is inventory LIMITs+CTRL+N OUTPUT LIMITs. Native admission
+uses unique owning source/atlas CURRENT plus controller CURRENT+private OUTPUT
+LIMITs, deduplicating shared owners. Capture after legitimate MAIN wrappers;
+payload/store metrics, not global MAIN allocation history, define immutability.
+Reject nonfresh/overlapping outputs, source/atlas/controller/job/budget aliases
+before interpretation; drain before any owner retires. New scalar/job/batch report
+leaves old reports valid. Independent native+resident science tests pin nonempty
+CAA boundary/labels/mutations/annotations/signed weights, repeated/overlapping
+clades, P1/P4 and source-free outputs. Guards cover late bad anchors before owners,
+sibling quota failure, prestop/aliases/slots/held-minus1 and honest partial work.
+Measure affected build/runtime/resources; no timing/scaling/parity win required.
+
 ## Campaign110 — resident prepared selected-DAG transactions: complete at reviewed clean closure,3/10
 
 Selected after actual77/109 clean/drained closure20:40:10UTC. Opt-in typed
