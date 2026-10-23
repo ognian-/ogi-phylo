@@ -5,7 +5,83 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [resident structural prepared transactions](#ninety-ninth-campaign-resident-structural-prepared-transactions), qualified as below. Final paired review and scoped actual four-repo clean-drained commit fence close ordinal2 ONCE at2/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+Current implementation: [prepared anchored TREE contexts and numeric expression composition](#one-hundredth-campaign-prepared-anchored-tree-contexts-and-numeric-expression-composition), qualified as below. Closing ordinal3 at3/10 under the SAME ACTIVE C66–75/larch98–107 goal requires final paired review/scoped actual four-repo clean-drained commit fence; previous completed goals remain historical.
+
+## One hundredth campaign: prepared anchored TREE contexts and numeric expression composition
+
+Reviewed plan `e732f4c` precedes native production `389be56`, numeric composition
+`387ff06`, independent fragment science `7bcc6a8` and expression controls
+`34fe060`; independent guards are `e142e94`. Explicit initialize_fragment
+prepares owned anchored TREEs with structural labels and their ACTUAL owned
+node0 boundary; typed preparation jobs
+carry the same explicit role. add_fragment_prepared_contexts consumes that
+artifact in serial request order. Old complete/genomes-only defaults remain;
+an empty anchored boundary still has a distinct role. No resident/script fragment
+batch, automatic extraction or new executor is introduced.
+
+Private validation/projection/name/partition preparation borrows the immutable
+source through every joined import. Real local ranks a/e/f0/1/2 map to complete
+a/b/c/d/e/f0/4/5: memoized destination unions rebuild the changed Patricia shape,
+without flattened descendant arrays or a one-destination-branch-per-source claim.
+Exact source branches, remap union work/map scratch and whole owning budgets
+are distinct observations. The sink repeats no mutation projection or validation;
+PREP owns that actual work. Existing identity-rank transfer remains available.
+
+Independent CAA/GAA complete TREEs seed13N14E9M with TWO exterior contexts of
+the SAME proper a/e/f clade. A CAA-bound6N5E fragment inherits absolute CAA
+across empty edges, with three mutation records; an explicit empty anchor needs
+four. Both parent contexts receive each artifact, without a parent-genome filter.
+The literal full union is15N20E13M. Four ordered calls reuse three artifacts,
+including a repeated artifact occurrence, first-equal +/-0 attachment bits and a
+later lower internal weight19. Tests check EVERY native node/edge occurrence,
+genotype, child partition, exact mutation and weight through an identity mapping
+independent of counts, snapshot IDs and the unused native-UA genome placeholder.
+
+Complete history stays two inputs/24N22E; fragment history is20 real-node visits,
+16 internal edges/eight attachments/54 call-entry context scans and28N26E
+duplicates. Outside/ordinary-UA genomes and occurrences stay fixed. Preparation
+visits six nodes/eight partition entries; import visits five REAL nodes/four
+inner entries. Serial controls, P1/P4, chain/CDRA/shared/copied genomes, frozen
+source/private ledgers, all-preparation-before-import and retirement of ALL
+sources/preparations before snapshot qualify; owned outputs survive merger
+retirement. Guards prove invalid kind/scope prework rejection, stale boundary
+caches, prestop, private joined failure with zero imports, real no-match /
+full-universe/cap14 poison and immutable earlier publication after leaf conflict.
+Sparse0/100/101 remapping creates THREE destination branches from TWO source
+branches, with source metrics/ledger unchanged and surviving transferred sets;
+strict injectivity, short-map failure and root memo reuse qualify. No global
+optimization or large-data performance claim is made.
+
+Numeric syntax and meaning now use the shared fixed-form expression driver for
+group/child/close composition. Native uint64 conversion, binding and checked
+arithmetic leaves remain. Reviewed actual-command controls pin full-syntax before
+folding, source-local constants, depth8/9, valid31 versus33-token rejection,
+NeedInput/reuse, once-only dispatch and P1/P4 independent sampling science.
+Existing commands, wire layouts and default scientific policies remain unchanged.
+
+FIRST production build PASS37.112115093s/max-child RSS128180KiB, configure
+0.425569563s,32 planned build steps. FIRST known-scope test build failed before
+runtime14.597679725s/max-child99376KiB: the new fixture model aliases an existing
+namespace's type, so its unqualified add helper triggered ambiguous ADL.
+Reviewed HEADER-only `c39b9a8` renames the helper/calls; ALL literals/science
+predicates remain unchanged. Build completion and actual Release/D/A/U/T
+qualification use the SAME repaired scientific assertions. Known-scope build
+completion PASS6.013078659s/91216KiB, then FIRST actual13/13 PASS1.957580139s;
+guard supplement build4.654248980s/91040KiB and FIRST1/1 PASS0.017465630s.
+Release is this composite14, not one FIRST14 matrix or replay of old controls.
+The known Release scope includes the three old submission/prepared-merge /
+sampling-extraction CLI suites; development scopes are native tests.
+FIRST D/A/U/T9/9 PASS1.296999749/2.406227219/1.845347848/6.393413209s;
+builds23.363105187/37.101962544/45.206388567/30.707151392s, configure.571868898/
+.581586195/.588129206/.606419173s and build max-child RSS KiB129972/212160/
+214224/149484. All final captured statuses0; no runtime failure or repair.
+Originals remain external `campaign68-larch100.u6es8C`; native jobs are drained.
+Build wall/RSS describe configured incremental/nonisolated work and maximum
+child/descendant RSS, not aggregate compiler memory, cold builds or a timing win.
+The build cap began at j2 and later moved to a sole App j4 lane; the costs do
+not form a constant-concurrency performance comparison.
+Final paired review/scoped actual clean-drained fence closes ordinal3 ONCE at
+3/10 under the SAME ACTIVE ten-campaign goal; no fourth scope starts here.
 
 ## Ninety-ninth campaign: resident structural prepared transactions
 

@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **2/10; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **3/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign99 is closed. Current Campaign100 follows; no third campaign counted.
+Campaign100 qualifies below; its reviewed clean closure counts ordinal3 once.
 
-## Campaign100 — prepared anchored TREE contexts and expression composition: planned,2/10
+## Campaign100 — prepared anchored TREE contexts and expression composition: complete at reviewed clean closure,3/10
 
 Selected after actual paired67/99 clean closure at2/10. Keep genomes-only defaults
 after real99's slower/higher-RSS structural whole result; advance actual gaps.
@@ -84,6 +84,31 @@ D/A/U/T and ordinary per-grammar build wall/RSS/fanout apply. ROOT shared CMake,
 max4 global jobs/external68/100 originals. Count ordinal3 only after native
 fragment AND both grammar consumers qualify, scoped commits and actual all-four
 clean/drained closure. Full parity/migration remain unfinished.
+
+Native `389be56`, numeric `387ff06`/tests `34fe060`, independent science
+`7bcc6a8`, fixture-only repair `c39b9a8` and guards `e142e94` qualify. Actual
+{a,e,f} subset ranks0/1/2→0/4/5 and sparse0/100/101 transfer rebuild Patricia
+shape; destination branches are correctly separate from source-visit bounds.
+Two exterior parent genotypes, exact15N20E13M union, every occurrence/weight/±0,
+empty anchors, joined private failure barriers, poison prefixes and owned output
+after source/preparation retirement pass at P1/P4. Numeric child/close routing is
+engine-owned, preserving real constants, blocked names and depth8/9.
+
+FIRST production build passes37.112s/max-child128180KiB. FIRST combined TEST build
+fails on fixture helper ADL ambiguity; a reviewed helper/call rename preserves
+all scientific literals and assertions. Retry passes. FIRST known13 runtime
+plus separate guard1 gives composite Release14, not a single FIRST14 run;
+FIRST D/A/U/T9 pass. No runtime repair. RESULTS/external68.u6es8C retain actual
+attempts, build fanout and max-child versus aggregate domains. No new real-data
+timing claim; slower99 structural results still justify retaining old defaults.
+
+Shared/C68 qualify too, including an honestly recorded C diagnostic regression /
+one-line repair with unchanged old test. Independent review/scoped commits and
+actual four-repo clean/drained closure count ordinal3 once at ACTIVE3/10. Next
+useful merging candidate is request-final resident prepared fragments: parallel
+private preparation, ordered global staging, then one final attachment prefix
+with real late-context rescue. Selected-DAG prep and optimizer orchestration
+remain gaps; no next scope or complete non-ML parity is claimed here.
 
 ## Campaign99 — resident structural prepared transactions: complete at final clean closure,2/10
 
