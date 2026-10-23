@@ -5,7 +5,76 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [resident request-final prepared fragments](#one-hundred-and-first-campaign-resident-request-final-prepared-fragments), qualified as below. Closing ordinal4 at4/10 under the SAME ACTIVE C66–75/larch98–107 goal requires paired C69 qualification, final five-document review/scoped commits and the actual four-repo clean-drained fence; previous completed goals remain historical.
+Current implementation: [automatic clade-routing ALL over owned Fitch trees](#one-hundred-and-second-campaign-automatic-clade-routing-all-over-owned-fitch-trees), qualified as below. Closing ordinal5 at5/10 under the SAME ACTIVE C66–75/larch98–107 goal requires paired C70 checks, final five-document review/scoped commits and the actual four-repo clean-drained fence; previous completed goals remain historical.
+
+## One hundred and second campaign: automatic clade-routing ALL over owned Fitch trees
+
+Reviewed plan `a0d34a1` precedes production `95842ed`, shared `568d384`,
+independent science `e17ccd3` and guards `e4f309c`. Typed collect_merger_auto_all
+routes1..4 owned Fitch TREEs through the existing direct-source ALL factory.
+Before the explicit iteration switch, the SAME whole input TREE is used. After
+it, physical-node-order eligible inner nodes include the real root and use
+checked incoming-mutation-count squared plus1 weights. An unbiased keyed integer
+CDF selects once: root/no-candidate fallback uses the original whole TREE;
+proper selection extracts its actual fixed parent boundary. No redraw filters
+an oversized selection, and no resampling or implicit graph publication occurs.
+
+The independent annotated selector fixture has incoming counts0/1/2/3 and
+literal weights1/2/5/10, total18; it is explicitly NOT claimed to be Fitch-optimal.
+Eight independently keyed tickets9/15/6/11/12/12/5/2 reproduce the CDF choices.
+Pre-switch selection is unattempted; empty/singleton selection uses zero draws.
+This deterministic stream is P1/P4 invariant, without reference-engine RNG-bit
+parity. Atlas initialization still validates pre-switch whole inputs: source
+review corrected that report predicate BEFORE test compilation/runtime, leaving
+all selection/RNG/extraction assertions and literal models unchanged.
+
+Actual sample_min_trees annotations cost5 while fresh fitch_trees costs4.
+The automatic whole route accepts the Fitch role, keeps its actual handle /
+compact4 source, and produces the independently literal25N46E28M ALL union.
+No minimum/DP/sampling phase or temporary public source replaces that choice.
+Root-only and empty-eligible fallbacks reach the same result with zero draws.
+
+Proper a/e/f selection has a nonempty CAA parent; its input outsideCAA is
+excluded while BASE outsideAAA stays fixed. BOTH CAA/GAA exterior contexts
+receive the zero-cost local baseline. Repeated rows give15N20E10M, complete
+graphs2/source24N22E unchanged, duplicates18N14E and four attachments/26 scans.
+A compatible whole row followed by a proper row gives16N23E11M, completegraphs3 /
+source36N33E, duplicates23N17E; the new whole-root context makes THREE matching
+proper attachments/15 scans. Full absolute genomes, partitions, mutation records,
+weight bits, physical import histories and outside/UA behavior are independently
+checked at P1/P4. These local results are not a global improvement claim.
+
+All selections/extractions validate before baseline imports, then existing fresh
+TOTAL+UA/ALL-scan/join/verification/rollback barriers precede ordered imports.
+Guards distinguish zero-effect role/range/alias/quota/prestop/oversize rejection
+from real baseline/late-native prefixes and poison. Oversize fails, never redraws.
+Full16 registry slots remain full through the pass; input owners may ALL drop
+before explicit publication and merger retirement, with owned science surviving.
+Held admission includes inventory+CTRL+COUNT*(extraction OUTPUT+WORK+ASSIGNED
+OUTPUT), even for whole rows whose extraction allocations remain zero. Actual
+selected-source/controller CURRENT and active packed rank admissions are separate
+domains; post-drain extraction/working/assigned/controller CURRENT is zero.
+
+FIRST production build PASS42.326588193s/max-child RSS127832KiB, configure
+0.445349453s;28 C++ actions/four archives. FIRST Release14/14 PASS1.696344676s;
+FIRST D/A/U/T9/9 PASS1.683670858/3.185825542/2.346585135/8.252143694s.
+FIRST builds R/D/A/U/T31.381727488/33.453058828/51.577032190/65.054466842/
+41.780008475s; configure.440729732/.620141798/.591155359/.588408292/.591753271s.
+Build max-child RSS KiB98880/130400/214796/215404/148572. Release logs13 C++ /
+13 executable links; each development build38/four archives/ten links. All j2,
+captured/tool statuses0; no compile/runtime failure, retry or UNKNOWN outcome.
+Old sampling/extraction CLI prints five methods/30 actual subprocesses; submission
+prints13 methods without a child counter, so no combined child total is inferred.
+Copied old R/D failure indices are stale; current LastTest scopes all pass.
+
+Originals/summary remain external `campaign70-larch102.lAyRgd`; App native jobs
+are drained. Costs include configured incremental/nonisolated public-header /
+shared-expression fanout and concurrent C work; wait4 RSS is max child/descendant,
+not simultaneous aggregate/compiler-only memory. No real-data acquisition or
+timing/scaling win is claimed. This is one typed pass; a full optimizer loop,
+novelty/radius/resampling and objective-patience/drift orchestration remain later
+work. Ordinal5 closes ONCE at5/10 only after paired C70 checks/final reviewed
+scoped commits/actual clean-drained closure under the SAME ACTIVE ten-campaign goal.
 
 ## One hundred and first campaign: resident request-final prepared fragments
 

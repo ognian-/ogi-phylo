@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **4/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **5/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign101 is closed. Campaign102 follows; ordinal5 is not counted.
+Campaign102 qualifies below; reviewed clean closure counts ordinal5 once.
 
-## Campaign102 — automatic clade-routing ALL over owned Fitch trees: planned,4/10
+## Campaign102 — automatic clade-routing ALL over owned Fitch trees: complete at reviewed clean closure,5/10
 
 Selected after actual paired69/101 clean/drained closure at4/10. Add one typed
 automatic ALL pass over1..4 owned Fitch TREE handles, explicit zero-based iteration /
@@ -72,6 +72,28 @@ normal performance/build/RSS/fanout feedback; root max4 jobs/external70/102,
 disjoint authors/reviews/scoped actual clean closure count ordinal5 once. This
 closes one useful selection/routing gap; whole iteration orchestration, shared
 novelty, radius/resampling and objective-patience/drift/resume remain later work.
+
+Production `95842ed`, independent science `e17ccd3` and guards `e4f309c`
+qualify with full source/test review. The selector's annotated weight/CDF tests
+are separate from real public Fitch inputs (sample5→assigned4). Root/pre-switch /
+empty fallback retains the SAME whole input, proper selection uses real fixed
+parent boundaries, and mixed rows share the existing ALL verified/rollback path.
+Proper15N20E10M and mixed16N23E11M, source/weight/occurrence histories, P1/P4 /
+RNG, full16 slots/source-free ownership, held LIMIT versus selected CURRENT and
+preadd versus genuine baseline/native poison prefixes pass. A PRE-execution
+atlas-prepared assertion correction records mandatory validation, preserving
+zero selection/RNG draws and science; it was not a runtime failure.
+
+FIRST production42.327s/max-child127832KiB includes shared public-header work.
+FIRST Release14 and D/A/U/T9 all pass, no compile/runtime failure or retry.
+RESULTS/external70.lAyRgd retain normalj2 costs/fanout/RSS domains, not a timing
+win. Paired C70 qualifies composite Release9 (8 native first passes plus repaired
+CLI48 supplement) and FIRST D/A/U/T2/48; shared2 all profiles FIRST pass.
+Reviewed scoped actual four-repo clean/drained closure counts ordinal5 once at
+ACTIVE5/10. Next useful candidate is read-only call-entry CURRENT partition
+novelty with an opt-in positive-penalty ALL filter; zero must skip query work.
+Signed weighting/best-K ranking, radius/resampling and outer objective/drift
+orchestration remain real gaps. No next scope or complete parity is claimed here.
 
 ## Campaign101 — resident request-final prepared fragments: complete at reviewed clean closure,4/10
 
