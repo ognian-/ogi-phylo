@@ -36,6 +36,13 @@ struct anchored_extraction_metrics {
   uint64_t nodes{}, edges{}, leaves{}, workspace_bytes{}, payload_copied_bytes{};
   uint64_t plan_ns{}, emit_ns{}, finalize_ns{}, total_ns{};
 };
+struct anchored_clade_selection_report {
+  bool attempted{}, selected{}, no_eligible{}, full_tree{};
+  uint64_t eligible{}, total_weight{}, selected_weight{}, selected_mutations{}, selected_leaves{};
+  uint64_t selected_node{__UINT64_MAX__}, selected_parent{}, selected_edge{}, ticket{};
+  uint64_t initial_rng_state{}, final_rng_state{}, rng_draws{}, total_ns{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+};
 struct anchored_source_impl;
 // One immutable eligible TREE and source generation. Source graph AND budgets
 // outlive atlas, bound merger and active jobs. Global DFS/rank planning occurs
@@ -55,6 +62,16 @@ class anchored_source {
   const anchored_source_metrics& metrics() const noexcept;
   // Includes singleton leaves, but never UA; caller chooses useful SPR clades.
   bool prepare_anchor(uint64_t source_node, anchor_handle&, error&) const noexcept;
+  // Physical-node order; eligible non-UA inner nodes include the real root.
+  // Exact checked weights are parent mutation-record count squared plus one.
+  // Keyed SplitMix64/rejection CDF is independent of scheduling (not mt19937
+  // bit parity). Empty/singleton candidate sets consume no draws. No member
+  // array/allocation is needed; output anchor changes only on selected success.
+  // Initial state is scored_spr_seed(seed,id); each draw adds the SplitMix64
+  // golden increment before mixing. Reject below (-total_weight)%total_weight.
+  bool select_clade(uint64_t seed, uint64_t logical_id, uint64_t min_leaves,
+                     uint64_t max_leaves, anchor_handle&,
+                     anchored_clade_selection_report&, error&) const noexcept;
   bool validate_anchor(const anchor_handle&, error&) const noexcept;
   uint64_t preorder_node(uint64_t rank) const noexcept;
   uint64_t preorder_rank(uint64_t source_node) const noexcept;

@@ -782,6 +782,52 @@ struct resident_merger_fragments_all_report {
   merge_metrics merge{}; // CUMULATIVE retained owner; never sum with context_work.
   resident_spr_budget controller{}, working[4]{}, assigned[4]{}; // Post-drain, once.
 };
+struct automatic_clade_options {
+  uint64_t iteration{}, switch_after{}, min_leaves{2}, max_leaves{__UINT64_MAX__};
+  uint64_t selection_seed{}, radius{}, pair_cap{};
+};
+struct resident_auto_clade_row {
+  object_handle tree{};
+  bool before_switch{}, whole{}, proper{}, no_eligible{}, atlas_prepared{}, extracted{}, validated{};
+  anchored_source_metrics atlas{};
+  anchored_clade_selection_report selection{};
+  anchored_extraction_metrics extraction{};
+  // Additional proper-fragment validation only. Whole sources were already
+  // semantically validated by atlas initialization (atlas.validation_ns).
+  validation_metrics validation{};
+  uint64_t boundary_entries{}, atlas_ns{}, extraction_ns{}, validation_ns{};
+};
+struct resident_merger_auto_all_report {
+  merger_stats before{}, status{};
+  object_handle sources[4]{};
+  automatic_clade_options operation{};
+  uint64_t start{}, count{}, reserved_bytes{}, total_ns{}, caller_report_bytes{};
+  bool attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  resident_auto_clade_row rows[4]{};
+  // Direct sources: no DP/sampling/views. Whole job.source is the original
+  // TREE handle; proper job.source is invalid for its private extracted graph.
+  // rows[].tree/sources[] always retain the actual public origin handles.
+  resident_collect_phase_report phase{};
+  sampling_spr_batch_metrics baseline_score_batch{};
+  working_fitch_metrics baseline_score[4]{};
+  sampling_job_status baseline_score_status[4]{};
+  sampling_spr_batch_metrics baseline_batch{};
+  // CURRENT of distinct ACTUAL selected source budgets (private proper graphs
+  // or borrowed whole trees), not all held TREE LIMITs; packed native rank
+  // admission may use only eligible rows. MAIN-backed whole sources can include
+  // other live descriptor charges in that same budget at each observation.
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  uint64_t baseline_added{}, alternatives_added{}, alternatives_added_per_row[4]{};
+  uint64_t whole_baselines_added{}, fragment_baselines_added{}, whole_alternatives_added{}, fragment_alternatives_added{};
+  uint64_t replay_batches_attempted{}, replay_batches_verified{}, replay_batches_completed{};
+  resident_feedback_assignment baseline[4]{};
+  resident_collect_rank_report last{};
+  merge_metrics merge{}; // ONE cumulative retained-owner history.
+  // Post-retirement histories, once per owner. Extraction LIMITs are reserved
+  // conservatively for all rows, but whole rows acquire no extraction payload.
+  resident_spr_budget controller{}, extracted[4]{}, working[4]{}, assigned[4]{};
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -1013,8 +1059,10 @@ class workspace {
                             resident_merger_walk_checkpoints_report* = nullptr,
                             resident_walk_fanout_report* = nullptr,
                             resident_merger_collect_all_report* = nullptr,
-                            resident_merger_fragments_all_report* = nullptr) noexcept;
+                            resident_merger_fragments_all_report* = nullptr,
+                            resident_merger_auto_all_report* = nullptr) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
+  bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1440,6 +1488,13 @@ class workspace {
   bool collect_merger_fragments_all(merger_handle, const object_handle* fragments, size_t count,
                                      uint64_t start, uint64_t radius, uint64_t pair_cap,
                                      resident_merger_fragments_all_report&, error&) noexcept;
+  // Automatic source selection/routing over ALREADY assigned Fitch TREEs.
+  // Whole/root/empty fallback uses the SAME tree, never CURRENT resampling.
+  // Proper clades retain their actual parent boundary. No public temporary
+  // handles/slots or output publication; actual PUBLIC prefixes survive errors.
+  bool collect_merger_auto_all(merger_handle, const object_handle* trees, size_t count,
+                                uint64_t start, const automatic_clade_options&,
+                                resident_merger_auto_all_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.

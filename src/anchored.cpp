@@ -189,6 +189,60 @@ bool anchored_source::prepare_anchor(uint64_t id, anchor_handle& result, error& 
     return fail(err, errc::overflow, id, "anchor interval overflow");
   result = value; return true;
 }
+bool anchored_source::select_clade(uint64_t seed, uint64_t logical_id, uint64_t min_leaves,
+    uint64_t max_leaves, anchor_handle& result, anchored_clade_selection_report& report,
+    error& err) const noexcept {
+  report = {}; report.attempted = true;
+  struct observed {
+    anchored_clade_selection_report& report; error& problem; uint64_t started{clock_ns()}; bool okay{};
+    ~observed() {
+      report.total_ns = clock_ns() - started;
+      if (!okay) { report.problem = problem.code; report.problem_offset = problem.offset; }
+    }
+  } observation{report, err};
+  const auto* g = source();
+  if (!g) return fail(err, errc::invalid_graph, 0, "clade selection requires a prepared anchored atlas");
+  if (!min_leaves || max_leaves < min_leaves)
+    return fail(err, errc::resource_limit, 0, "invalid automatic clade leaf bounds");
+  report.initial_rng_state = report.final_rng_state = scored_spr_seed(seed, logical_id);
+  const auto eligible = [&](uint64_t id) noexcept {
+    return id != g->root && g->nodes[id].kind == node_kind::inner &&
+      subtree_leaves(id) >= min_leaves && subtree_leaves(id) <= max_leaves;
+  };
+  const auto weight = [&](uint64_t id, uint64_t& mutations, uint64_t& value) noexcept {
+    const auto edge = g->incoming[g->nodes[id].incoming_begin]; mutations = g->edges[edge].mutation_count;
+    return (checked_mul(mutations, mutations, value) && checked_add(value, 1, value)) ||
+      fail(err, errc::overflow, id, "automatic clade mutation weight overflows");
+  };
+  for (uint64_t id = 0; id < g->nodes.size(); ++id) if (eligible(id)) {
+    ++report.eligible; uint64_t mutations{}, value{};
+    if (!weight(id, mutations, value)) return false;
+    if (!checked_add(report.total_weight, value, report.total_weight))
+      return fail(err, errc::overflow, id, "automatic clade weight sum overflows");
+  }
+  if (!report.eligible) { report.no_eligible = true; observation.okay = true; return true; }
+  if (report.eligible > 1) {
+    const auto threshold = (uint64_t{0} - report.total_weight) % report.total_weight;
+    uint64_t value{};
+    do {
+      report.final_rng_state += 0x9e3779b97f4a7c15ULL; value = report.final_rng_state; ++report.rng_draws;
+      value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ULL;
+      value = (value ^ (value >> 27)) * 0x94d049bb133111ebULL; value ^= value >> 31;
+    } while (value < threshold);
+    report.ticket = value % report.total_weight;
+  }
+  auto ticket = report.ticket;
+  for (uint64_t id = 0; id < g->nodes.size(); ++id) if (eligible(id)) {
+    uint64_t mutations{}, value{}; if (!weight(id, mutations, value)) return false;
+    if (ticket >= value) { ticket -= value; continue; }
+    anchor_handle anchor{}; if (!prepare_anchor(id, anchor, err)) return false;
+    report.selected = true; report.full_tree = subtree_leaves(id) == metrics().leaves;
+    report.selected_node = id; report.selected_parent = anchor.source_parent(); report.selected_edge = anchor.source_edge();
+    report.selected_leaves = subtree_leaves(id); report.selected_weight = value; report.selected_mutations = mutations;
+    result = anchor; observation.okay = true; return true;
+  }
+  return fail(err, errc::invalid_graph, 0, "automatic clade CDF has no selected node");
+}
 bool anchored_source::validate_anchor(const anchor_handle& a, error& err) const noexcept {
   anchor_handle expected{};
   if (a.source_ != this || a.generation_ != generation() || !prepare_anchor(a.source_node_, expected, err))

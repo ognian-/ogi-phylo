@@ -482,6 +482,26 @@ bool workspace::collect_merger_fragments_all(merger_handle handle, const object_
   }
   return succeeded;
 }
+bool workspace::collect_merger_auto_all(merger_handle handle, const object_handle* requested,
+    size_t count, uint64_t start, const automatic_clade_options& operation,
+    resident_merger_auto_all_report& report, error& err) noexcept {
+  const auto copied = operation; object_handle sources[4]{};
+  const bool bounded = requested && count && count <= 4;
+  if (bounded) for (size_t i = 0; i < count; ++i) sources[i] = requested[i];
+  report = {}; report.operation = copied; report.count = count; report.start = start;
+  report.caller_report_bytes = sizeof(report);
+  if (bounded) for (size_t i = 0; i < count; ++i) report.sources[i] = report.rows[i].tree = sources[i];
+  if (!bounded) {
+    error observation{};
+    if (valid_merger(handle, observation)) {
+      inspect_merger(handle, report.before, observation); report.status = report.before; report.merge = merger_->native.metrics;
+    }
+    fail(err, errc::resource_limit, 0, "automatic ALL needs 1..4 owned Fitch TREE handles");
+    report.problem = err.code; report.problem_offset = err.offset; return false;
+  }
+  return produce_merger_impl(handle,0,0,start,count,copied.radius,copied.pair_cap,0,
+    radius_spr_collect_acceptance::strict_profitable,nullptr,nullptr,err,nullptr,nullptr,nullptr,nullptr,&report);
+}
 bool workspace::collect_merger_all_rounds(merger_handle handle, uint64_t seed, uint64_t start,
                                           size_t count, uint64_t radius, uint64_t pair_cap,
                                           uint64_t max_rounds, uint64_t patience,
@@ -661,8 +681,9 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
                                      resident_merger_walk_checkpoints_report* checkpoints,
                                      resident_walk_fanout_report* fanout,
                                      resident_merger_collect_all_report* all,
-                                     resident_merger_fragments_all_report* fragments) noexcept {
-  auto report = fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
+                                     resident_merger_fragments_all_report* fragments,
+                                     resident_merger_auto_all_report* automatic) noexcept {
+  auto report = automatic ? producer_observation{*automatic} : fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
   if (fanout && fanout->operation.acceptance != radius_spr_collect_acceptance::strict_profitable) {
@@ -698,6 +719,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     // The helper owns scalar/journal/LIMIT/stop admission before its initial
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
+    if (automatic) return collect_merger_auto_impl(owner.native,*automatic,err);
     if (fragments) return collect_merger_fragments_impl(owner.native,*fragments,err);
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
       radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all);

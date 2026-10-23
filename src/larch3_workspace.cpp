@@ -240,8 +240,20 @@ struct workspace::feedback_step {
   all_collect_observation* all{};
   const graph* const* fragment_sources{}; // Actual per-row frozen donors, never a synthetic source.
   resident_merger_fragments_all_report* fragment_report{};
+  resident_merger_auto_all_report* automatic{};
+  const bool* proper_sources{};
   bool ranking{};
   bool collecting() const noexcept { return all || collect || (fanout && ranking); }
+  bool fragment_sink(size_t i) const noexcept { return fragment_sources && (!automatic || proper_sources[i]); }
+  sampling_spr_batch_metrics& control_batch() noexcept {
+    return automatic ? automatic->baseline_score_batch : fragment_report->baseline_score_batch;
+  }
+  working_fitch_metrics& control_score(size_t i) noexcept {
+    return automatic ? automatic->baseline_score[i] : fragment_report->baseline_score[i];
+  }
+  sampling_job_status& control_status(size_t i) noexcept {
+    return automatic ? automatic->baseline_score_status[i] : fragment_report->baseline_score_status[i];
+  }
   uint64_t source_current(size_t count) const noexcept {
     if (!fragment_sources) return source.memory->current();
     uint64_t bytes{};
@@ -279,6 +291,10 @@ struct workspace::feedback_step {
     return collect ? collect->baseline_controller_current_bytes : descent->baseline_controller_current_bytes;
   }
   void added(bool baseline, size_t i) noexcept {
+    if (automatic) {
+      if (baseline) { if (proper_sources[i]) ++automatic->fragment_baselines_added; else ++automatic->whole_baselines_added; }
+      else { if (proper_sources[i]) ++automatic->fragment_alternatives_added; else ++automatic->whole_alternatives_added; }
+    }
     if (all) {
       if (baseline) ++all->baseline_added;
       else { ++all->last.added; ++all->alternatives_added; ++all->alternatives_added_per_row[i]; }
@@ -1248,6 +1264,130 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   }
   return succeeded;
 }
+bool workspace::collect_merger_auto_impl(merge_dag& merger,
+    resident_merger_auto_all_report& report, error& err) noexcept {
+  const auto count = size_t(report.count); const auto& operation = report.operation;
+  const auto start = report.start, cap = operation.pair_cap;
+  if (!count || count > 4 || !operation.radius || !cap || !operation.min_leaves || operation.max_leaves < operation.min_leaves)
+    return fail(err,errc::resource_limit,0,"automatic ALL needs count1..4, positive radius/cap and valid leaf bounds");
+  uint64_t last_id{}, slots{}, edge_slots{}, cells{}, candidates_bytes{}, ranks_bytes{}, bytes{};
+  if (!checked_add(start,count-1,last_id) || !checked_mul(cap,2,slots) ||
+      !checked_mul(slots,4,edge_slots) || edge_slots > uint64_t(__INT64_MAX__) ||
+      slots > __SIZE_MAX__/(2*sizeof(uint64_t)) || !checked_mul(count,cap,cells) ||
+      !checked_mul(cells,sizeof(radius_spr_candidate),candidates_bytes) ||
+      !checked_mul(cells,sizeof(radius_spr_rank),ranks_bytes) ||
+      !checked_add(candidates_bytes,ranks_bytes,bytes) || bytes > __SIZE_MAX__)
+    return fail(err,errc::overflow,0,"automatic ALL logical ID/history/journal plan overflows");
+  if (!valid_genome_access(options_.genome_access) || !valid_emission(options_.emission))
+    return fail(err,errc::invalid_graph,0,"invalid automatic ALL Fitch policy");
+  if (!options_.workers || options_.workers > 64 || !options_.controller_bytes || !options_.working_bytes ||
+      !options_.output_bytes || !options_.max_nodes || !options_.max_edges || !options_.max_search_nodes ||
+      !options_.max_search_leaves || !options_.tile_sites)
+    return fail(err,errc::resource_limit,0,"invalid automatic ALL worker/graph/private budget plan");
+  const graph* inputs[4]{};
+  for (size_t i = 0; i < count; ++i) {
+    inputs[i] = graph_view(report.sources[i],err); if (!inputs[i]) { err.offset = i; return false; }
+    const auto& g = *inputs[i];
+    if (objects_[report.sources[i].slot].kind != object_kind::fitch_tree)
+      return fail(err,errc::invalid_graph,i,"automatic ALL requires already assigned owned Fitch TREEs");
+    if (!g.finalized || !g.memory || g.root >= g.nodes.size() || g.nodes.size() > options_.max_nodes || g.edges.size() > options_.max_edges)
+      return fail(err,errc::resource_limit,i,"automatic ALL source exceeds graph bounds");
+    uint64_t nodes{}, edges{};
+    if (!checked_add(g.nodes.size(),slots,nodes) || nodes > uint64_t(__INT64_MAX__) ||
+        nodes > __SIZE_MAX__/(2*sizeof(uint64_t)) || !checked_add(g.edges.size(),edge_slots,edges) || edges > uint64_t(__INT64_MAX__))
+      return fail(err,errc::overflow,i,"automatic ALL source plus stable history overflows");
+  }
+  workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return false;
+  uint64_t per_row{}, limits{}, reservation{};
+  if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
+      !checked_add(per_row,options_.output_bytes,per_row) || !checked_mul(count,per_row,limits) ||
+      !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) || !checked_add(reservation,limits,reservation))
+    return fail(err,errc::overflow,0,"automatic ALL aggregate reservation overflows");
+  report.reserved_bytes = reservation;
+  if (reservation > options_.aggregate_bytes)
+    return fail(err,errc::resource_limit,0,"automatic ALL held/private LIMITs exceed aggregate capacity");
+  const auto cancelled = [&]() noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err,errc::unsupported,0,"automatic ALL cancelled; accepted input prefix is retained"); return true;
+  };
+  if (cancelled()) return false;
+  memory_budget controller{options_.controller_bytes};
+  memory_budget extracted[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
+    memory_budget{options_.output_bytes},memory_budget{options_.output_bytes}};
+  memory_budget working[4]{memory_budget{options_.working_bytes},memory_budget{options_.working_bytes},
+    memory_budget{options_.working_bytes},memory_budget{options_.working_bytes}};
+  memory_budget assigned[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
+    memory_budget{options_.output_bytes},memory_budget{options_.output_bytes}};
+  bool succeeded{};
+  {
+    graph fragments[4]{}; const graph* sources[4]{}; bool proper[4]{};
+    succeeded = [&]() noexcept {
+      report.attempted = true;
+      for (size_t i = 0; i < count; ++i) {
+        if (cancelled()) return false;
+        auto& row = report.rows[i]; row.before_switch = operation.iteration < operation.switch_after;
+        anchored_source atlas{};
+        const load_options atlas_options{.memory=&controller,.storage=options_.storage,.workers=1,
+          .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+        auto started = clock_ns();
+        row.atlas_prepared = atlas.initialize(*inputs[i],report.sources[i].generation,atlas_options,err);
+        row.atlas_ns = clock_ns()-started; row.atlas = atlas.metrics();
+        if (!row.atlas_prepared || cancelled()) return false;
+        anchor_handle anchor{};
+        if (!row.before_switch && !atlas.select_clade(operation.selection_seed,start+i,operation.min_leaves,
+              operation.max_leaves,anchor,row.selection,err)) return false;
+        row.no_eligible = !row.before_switch && row.selection.no_eligible;
+        row.proper = row.selection.selected && !row.selection.full_tree;
+        row.whole = !row.proper; proper[i] = row.proper; sources[i] = inputs[i];
+        if (cancelled()) return false;
+        if (row.proper) {
+          row.boundary_entries = atlas.boundary(anchor).genome.count;
+          uint64_t nodes{};
+          if (!checked_add(atlas.subtree_nodes(anchor.source_node()),1,nodes))
+            return fail(err,errc::overflow,i,"automatic extraction size overflows");
+          if (nodes > options_.max_search_nodes || atlas.subtree_leaves(anchor.source_node()) > options_.max_search_leaves)
+            return fail(err,errc::resource_limit,i,"selected automatic clade exceeds search bounds");
+          const load_options output{.memory=&extracted[i],.storage=options_.storage,.workers=1,
+            .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+          started = clock_ns(); row.extracted = atlas.extract(anchor,fragments[i],output,row.extraction,err);
+          row.extraction_ns = clock_ns()-started;
+          if (!row.extracted || cancelled()) return false;
+          auto validation = output;
+          validation.root_boundary = {&fragments[i].genome_storage,fragments[i].nodes[0].genome};
+          started = clock_ns(); row.validated = validate_semantics(fragments[i],validation,err,&row.validation);
+          row.validation_ns = clock_ns()-started;
+          if (!row.validated || cancelled()) return false;
+          sources[i] = &fragments[i];
+        } else if (inputs[i]->nodes.size() > options_.max_search_nodes || atlas.metrics().leaves > options_.max_search_leaves)
+          return fail(err,errc::resource_limit,i,"automatic whole route exceeds search bounds");
+      } // ALL selection/extraction/validation precedes working or native adds.
+      if (cancelled()) return false;
+      sampling_executor executor{};
+      buffer<radius_spr_candidate> candidates{controller,true}; buffer<radius_spr_rank> ranks{controller,true};
+      buffer<radius_spr_report> epochs{controller,true};
+      const sampling_batch_options options{.memory=&controller,.workers=options_.workers,
+        .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation};
+      const bool ready = executor.initialize(count,options,err); report.phase.runtime = executor.metrics();
+      if (!ready || cancelled()) return false;
+      all_collect_observation collection{report};
+      feedback_step step{*sources[0],merger,controller,working,assigned,executor,candidates,epochs,ranks,
+        nullptr,nullptr,reservation};
+      step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
+      report.phase.start = start; report.phase.count = count; report.phase.radius = operation.radius; report.phase.pair_cap = cap;
+      object_handle unused[4]{};
+      const bool collected = spr_trees_impl(nullptr,report.sources,count,0,start,0,unused,
+        nullptr,nullptr,nullptr,nullptr,err,&step,&report.phase);
+      report.cancelled = report.cancelled || report.phase.cancelled; return collected;
+    }();
+  } // Runtime, working/query borrowers and extracted source graphs have retired.
+  report.completed = succeeded; report.controller = spr_budget(controller);
+  for (size_t i = 0; i < count; ++i) {
+    report.extracted[i] = spr_budget(extracted[i]); report.working[i] = spr_budget(working[i]); report.assigned[i] = spr_budget(assigned[i]);
+  }
+  return succeeded;
+}
+
 bool workspace::spr_trees_impl(const char* prefix, const object_handle* requested, size_t count,
                               uint64_t seed, uint64_t start, uint64_t trials,
                               object_handle (&outputs)[4], resident_spr_report* random,
@@ -1320,6 +1460,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   object_handle handles[4]{};
   for (size_t i = 0; i < count; ++i) {
     if (!feedback || fragments) handles[i] = requested[i];
+    if (feedback && feedback->automatic && feedback->proper_sources[i]) handles[i] = {};
     report.jobs[i].source = handles[i];
   }
   uint64_t last_id{};
@@ -1352,7 +1493,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     }
     sources[i] = fragments ? feedback->fragment_sources[i] : feedback ? &feedback->source : graph_view(handles[i], err);
     if (!sources[i]) { err.offset = i; return false; }
-    const auto kind = fragments ? object_kind::anchored_fragment : feedback ? object_kind::merged_result : objects_[handles[i].slot].kind;
+    const auto kind = fragments ? (feedback->fragment_sink(i) ? object_kind::anchored_fragment : object_kind::fitch_tree)
+                               : feedback ? object_kind::merged_result : objects_[handles[i].slot].kind;
     if (minimum_mode && kind == object_kind::anchored_fragment)
       return fail(err, errc::unsupported, i, "minimum SPR requires an ordinary complete source, not an anchored fragment");
     if (!minimum_mode && kind != object_kind::sampled_tree && kind != object_kind::fitch_tree && kind != object_kind::anchored_fragment)
@@ -1709,7 +1851,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         report.cancelled = report.cancelled || batch.cancelled != 0;
         if (!assigned || cancelled()) return false;
         if (baseline && fragments) for (size_t i = 0; i < count; ++i) {
-          const auto& raw = feedback->fragment_report->baseline_score[i];
+          const auto& raw = feedback->control_score(i);
           const auto& actual = publication_jobs[i];
           if (actual.score != raw.score || actual.ua_score != raw.ua_score) {
             auto& observed = report.jobs[i]; observed.status = sampling_job_status::failed;
@@ -1749,7 +1891,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           auto& record = feedback->assignment(baseline, i);
           if (cancelled()) return false;
           record.add_attempted = true; const auto started = clock_ns();
-          record.added = fragments ? feedback->merger.add_fragment_contexts(*values[i], err)
+          record.added = fragments && feedback->fragment_sink(i) ? feedback->merger.add_fragment_contexts(*values[i], err)
                                    : feedback->merger.add(*values[i], err);
           record.add_ns = clock_ns() - started;
           if (!record.added) { record.problem = err.code; record.problem_offset = err.offset; return false; }
@@ -1869,24 +2011,23 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         return fanout->completed;
       };
       if (fragments) {
-        auto& observed = *feedback->fragment_report;
         for (size_t i = 0; i < count; ++i) {
           auto& query = publication_jobs[i]; const auto& source_job = collect_jobs[i];
           query = {}; query.id = start+i; query.input = working[i]; query.memory = output_memory[i];
           query.options = source_job.options; query.algorithm = source_job.algorithm;
           query.mode = working_fitch_mode::direct; query.leaf_access = working_fitch_leaf_access::stream;
         }
-        const bool scored = executor.run_working_fitch(publication_jobs,count,observed.baseline_score_batch,err);
+        const bool scored = executor.run_working_fitch(publication_jobs,count,feedback->control_batch(),err);
         for (size_t i = 0; i < count; ++i) {
-          observed.baseline_score[i] = publication_jobs[i].direct;
-          observed.baseline_score_status[i] = publication_jobs[i].status;
+          feedback->control_score(i) = publication_jobs[i].direct;
+          feedback->control_status(i) = publication_jobs[i].status;
           if (!scored) {
             auto& job = report.jobs[i]; job.status = publication_jobs[i].status;
             job.problem = publication_jobs[i].problem.code; job.problem_offset = publication_jobs[i].problem.offset;
           }
           publication_jobs[i] = {}; // Joined read-only query ends before graph/budget reuse.
         }
-        report.cancelled = report.cancelled || observed.baseline_score_batch.cancelled != 0;
+        report.cancelled = report.cancelled || feedback->control_batch().cancelled != 0;
         if (!scored || cancelled()) return false;
       }
       if (feedback && (!assign(true) || !ingest(true))) return false;
