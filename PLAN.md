@@ -14,6 +14,32 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign115 — counted sampling throughout the automatic optimizer: planned
+
+Selected after actual82/114 closure22:56:35UTC. Three resident files larch3.hpp,
+larch3_workspace.cpp and larch3_merger.cpp. Add ONE default-local policy to
+automatic_round_options, validated before source work and copied before reset.
+Use it in normal initial CURRENT trees, conditional whole refresh and every fresh
+drift retry through the existing private builders/producers. Private fanout entry
+accepts policy; public standalone fanout signatures/defaults remain local. No
+second drift override or API cross-product. Objective-only global DP probes
+remain count-free; fixed proper sources do not resample. No new pool, native
+kernel, script surface or owner role. Existing count table shares actual source /
+controller ownership and CURRENT/LIMIT once; no stage-multiplied reservation.
+
+Record compact initial/per-attempt count/payload/work facts and LAST-row sampling
+draws/signature separately from move RNG, reusing existing preparation reports.
+Initial failure publishes no baseline; refresh/retry failure retains honest prior
+ordered effects. Preserve best/idle/objective, IDs/seeds, default-local streams,
+SUM-work/MAX-live budgeting and retirement. Independent real optimizer science
+must use actual canonical CURRENT counts rather than assume raw fixture counts,
+exercise counted policy through refresh and fresh retries, P1/P4/source retirement
+and default controls. Guards cover enum/alias/prestop/quota/full registry and
+feasible count-overflow transaction boundaries without fake hooks or unfit unary
+SPR fixtures. Exact64 overflow is already native-qualified, not arbitrary-range
+parity. Scoped relevant existing/new tests, sanitizers and actual build costs;
+no full20B/history/timing-win or release gate.
+
 ## Campaign114 — exact64 full-minimum-tree uniform sampling: complete at reviewed clean closure,7/10
 
 Selected after actual81/113 clean/drained closure22:26:50UTC. Opt-in two-value
