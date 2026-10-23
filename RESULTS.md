@@ -5,7 +5,84 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [automatic clade-routing ALL over owned Fitch trees](#one-hundred-and-second-campaign-automatic-clade-routing-all-over-owned-fitch-trees), qualified as below. Closing ordinal5 at5/10 under the SAME ACTIVE C66–75/larch98–107 goal requires paired C70 checks, final five-document review/scoped commits and the actual four-repo clean-drained fence; previous completed goals remain historical.
+Current implementation: [read-only CURRENT novelty and opt-in positive ALL penalty](#one-hundred-and-third-campaign-read-only-current-novelty-and-opt-in-positive-all-penalty), qualified as below. Closing ordinal6 at6/10 under the SAME ACTIVE C66–75/larch98–107 goal requires paired C71 qualification/final five-document review/scoped commits and the actual four-repo clean-drained fence; previous completed goals remain historical.
+
+## One hundred and third campaign: read-only CURRENT novelty and opt-in positive ALL penalty
+
+Reviewed plan `892d09c` precedes production `7a592d2`, independent science
+`99987df` and guards `ef5ee40`. A borrowed merge_partition_view captures the
+call-entry partition prefix. The QUERY-budget TREE query compares each REAL
+inner node's sorted child-clade partition, including the real root and excluding
+UA/leaves, against membership under ANY genotype. Equal descendant leaf sets
+alone do not identify a partition; genotype disagreement alone is not novelty.
+This is TREE partition counting, not full-DAG canonical-label multiplicity.
+
+Independent balanced AB|CD versus ABC|D/AB|C yields two novel partitions;
+changing only genomes yields zero. Anchored AB is existing while proper AC
+rank holes0/1→0/2 yield one novel partition. One unknown leaf makes only its
+two containing inner partitions novel. After adding the new C topology, its
+partitions STILL count novel2 through the old captured view and novel0 through
+a new view. Every owner node/edge byte, metric and budget history, source/cache
+payload and ledger stays unchanged by capture/query; only private QUERY incurs
+work. Query scratch retires on return, and the independently checked10N12E11M
+merged output survives every source/owner retirement. Forced-collision queries
+at chain/CDRA leave owner interning/union and genome projection untouched.
+
+Direct-fragment/automatic ALL optionally admit a strict candidate iff its
+baseline-minus-candidate TOTAL gain is GREATER than checked penalty*novel_count.
+The prefix is captured before any baseline import. Preserve ALL fresh TOTAL+UA
+verification → query/cost ALL rows → rollback ALL → filtered serial imports.
+Ranked/parsimony counts and traversal order remain actual; this is not weighted
+sorting/top-K. Default penalty0 bypasses capture/query/allocation/QUERY LIMIT
+reservation entirely, including when an unused tiny query_bytes is supplied.
+
+The six literal gains are1/1/2/1/1/1. Three independent call-entry membership
+fixtures pin exact query counts, strict decisions and complete owned science:
+
+| Entry membership | Six novel counts | Admitted traversal ordinals at penalty1 | Final N/E/M |
+| --- | --- | --- | --- |
+| Original CT | 2,3,3,3,2,3 (sum16) | none | 14/19/15 |
+| Plus candidate0 partitions | 0,2,2,2,0,3 (sum9) | 0,4 | 17/26/18 |
+| Plus candidate0+5 partitions | 0,2,1,2,0,0 (sum5) | 0,2,4,5 | 21/36/23 |
+
+Gain2/cost2 gives adjusted0 and rejects; gain2/cost1 admits. Repeated physical
+rows still import each admitted directed record, including duplicate topology /
+weight updates. Direct CAA fragments independently give12 queries/30 novel
+partitions and all filter to baseline16N21E15M, versus default36N75E44M. Complete
+input history remains graphs2/source24N22E; full absolute genotypes, partitions,
+mutations/weights, fixed boundaries and outside invariance are checked.
+
+P1/P4, repeated rows/full16 slots and input drops before explicit publication /
+merger retirement qualify. Positive per-row QUERY LIMITs are coadmitted COUNT
+times; retired QUERY currents are zero, with actual allocation/peak histories.
+Queries/novel sums/admitted/filtered describe entered queries and completed cost
+decisions, not imports or all-row success. Existing source/controller CURRENT,
+held LIMITs, caller report bytes and cumulative MERGE remain distinct. Guards
+pin zero-effect preflight, query quota/overflow/all-row rollback, baseline/CAP /
+late-native prefixes and prior owned-output survival without failure hooks.
+
+Two production counter-observation relocations, guard include/API/comment fixes
+and an explicit mature candidate TREE file were PRE-execution source-review
+changes. The TREE file separates candidate identity from BASE membership DAGs;
+no traversal reversal was established, and all literal oracles remain unchanged.
+FIRST production build PASS41.076999293s/max-child RSS128088KiB, configure
+0.443382374s;22 C++ actions/two archives. FIRST Release13/13 PASS1.336388906s;
+FIRST D/A/U/T9/9 PASS2.507950912/4.276907269/4.420912108/13.736799834s.
+FIRST builds R/D/A/U/T34.672670031/32.320376069/49.238486345/61.575662135/
+40.340344422s; configure.492236702/.614770165/.596449958/.605032753/.611013681s.
+Build max-child RSS KiB104116/130596/213972/214620/148540. Release logs13 C++ /
+13 executable links; each development build32/two archives/ten links. All j2,
+captured/tool statuses0; no compile/runtime failure, retry, supplement or UNKNOWN
+outcome. Old ALL CLI prints five methods/28 subprocesses. Copied R/D old failure
+indices are stale; current LastTest scopes all pass.
+
+Originals/summary remain external `campaign71-larch103.qxSXvd`; App native jobs
+are drained. Costs are configured incremental/nonisolated observations with
+normal public-header fanout and a separate C lane; wait4 RSS is max child /
+descendant, not simultaneous aggregate/compiler-only memory. No real-data run,
+timing/scaling win or full signed-weight optimizer parity is claimed. Ordinal6
+closes ONCE at6/10 only after paired C71 qualification/final reviewed scoped
+commits/actual clean-drained closure under the SAME ACTIVE ten-campaign goal.
 
 ## One hundred and second campaign: automatic clade-routing ALL over owned Fitch trees
 

@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **5/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **6/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign102 is closed. Campaign103 follows; ordinal6 is not counted.
+Campaign103 qualifies below; reviewed clean closure counts ordinal6 once.
 
-## Campaign103 — read-only CURRENT novelty and opt-in positive ALL penalty: planned,5/10
+## Campaign103 — read-only CURRENT novelty and opt-in positive ALL penalty: complete at reviewed clean closure,6/10
 
 Selected after actual paired70/102 clean/drained closure at5/10. Add a QUERY-budget
 TREE partition-novelty query and consume it in strict direct/auto ALL. Compare
@@ -66,13 +66,33 @@ larch3_merger.cpp/larch3_workspace.cpp; default old methods retain behavior.
 
 Independent same-total/different-partition, same-partition/different-genotype,
 root/holes/unknown/forced-collision and full source/owner immutability tests
-qualify the query. Literal acceptance/zero-cost/default0-no-work, checked overflow,
+qualify the query. Literal acceptance/gain-equals-cost rejection/default0-no-work, checked overflow,
 query quota/all-row rollback/CAP/incomplete/native prefixes and earlier-added-P
 STILL novel qualify the consumer. P1/P4/source-free/full16 and explicit held LIMIT
 versus actual QUERY/current/peak accounting apply. Affected Release/focused
 D/A/U/T, build/memory/scaling feedback, root max4 jobs/external71/103, disjoint
 authors/reviews/scoped actual clean closure count ordinal6 once. Signed weighting /
 best-K, radius/resampling and outer patience/drift/resume remain later frontiers.
+
+Production `7a592d2`, independent science `99987df` and guards `ef5ee40`
+qualify after full source/test reviews. Exact child partitions, proper rank
+holes/unknown names and genotype-independent membership use existing indexes
+without owner/source allocation, metric or history changes. The captured prefix
+keeps later-added partitions novel. Literal novelty/admission tables, strict
+rejection when gain equals penalty cost, positive gain, default0 no work/reservation, P1/P4/full16 /
+source-free unions and query quota/overflow/rollback/prior-prefix proofs pass.
+Two phase-counter corrections and guard include/API/comment corrections were
+PRE-execution. A distinct explicit TREE fixture removes sampling ambiguity;
+there was no substantiated reversal and no observed runtime fixture failure.
+
+FIRST production41.077s/max-child128088KiB, FIRST Release13 and D/A/U/T9 all
+pass without compile/runtime failures/retries. RESULTS/external71.qxSXvd retain
+ordinaryj2 costs/fanout/RSS domains, not a performance win. Paired C71 qualifies
+composite5 after correcting new-test operator expectations, plus FIRST D/A/U/T2 /
+48. Reviewed scoped actual four-repo clean/drained closure counts ordinal6 once
+at ACTIVE6/10. Full signed weighting/best-K sorting, selection bounds and outer
+radius/resampling/patience/drift orchestration remain gaps; no such parity is
+claimed by the positive traversal-order filter or this closure.
 
 ## Campaign102 — automatic clade-routing ALL over owned Fitch trees: complete at reviewed clean closure,5/10
 
