@@ -181,6 +181,22 @@ struct fragment_context_batch_report {
   fragment_context_work work{};
   fragment_context_input_report inputs[3]{};
 };
+// Stage-only prepared transfer observations. Status/active stage and attachment
+// times live in common.inputs; these are not copied single-import totals or
+// successful attachments. work is also included in common.work, not extra work.
+struct prepared_fragment_stage_work {
+  uint64_t source_nodes{}, source_edges{}, boundary_entries{}, rank_map_bytes{};
+  uint64_t transfer_roots{}, transfer_map_bytes{}, transfer_ns{};
+  uint64_t structural_nodes{}, structural_partition_entries{};
+  uint64_t leaf_transfer_roots{}, leaf_transfer_source_branches{}, leaf_transfer_map_bytes{};
+  uint64_t leaf_transfer_branches{}, leaf_transfer_memo_hits{}, leaf_transfer_union_calls{};
+  uint64_t leaf_transfer_union_visits{}, leaf_transfer_new_branches{}, leaf_transfer_ns{};
+  fragment_context_work work{};
+};
+struct prepared_fragment_context_batch_report {
+  fragment_context_batch_report common{};
+  prepared_fragment_stage_work stages[3]{};
+};
 
 // One directly selected proper-subset DAG; no intermediate graph or borrowed
 // state survives return. Selection counters are actual visits; its scratch
@@ -362,6 +378,13 @@ class merge_dag {
   // No borrowed state survives return; only destruction is supported on failure.
   bool add_fragments_final_contexts(const graph* const* fragments, size_t count,
                                     fragment_context_batch_report&, error&) noexcept;
+  // ALL anchored preparations must have joined before entry. Stage EVERY
+  // logical occurrence in request order, then attach against ONE post-stage
+  // prefix, including contexts created by later rows. Same poison/local counts
+  // as raw final mode; legacy fragment_* counters remain untouched. No borrowed
+  // artifact/source/map survives return. Invalid requests also poison.
+  bool add_fragments_prepared_final_contexts(const merge_preparation* const*, size_t,
+                                             prepared_fragment_context_batch_report&, error&) noexcept;
   // Fully validate ordinary DONOR before trusting the selected edge parent's
   // absolute genome. Select its child's closed descendant DAG, retain all local
   // alternatives/shared descendants once, and attach its root to every matching

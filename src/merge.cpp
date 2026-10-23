@@ -1861,6 +1861,29 @@ struct fragment_work_view {
       context_partition_probes{w.context_partition_probes}, statistics_leaf_sets{w.statistics_leaf_sets},
       projection{w.projection} {}
 };
+void add_fragment_work(fragment_context_work& out, const fragment_context_work& value) noexcept {
+  accumulate(out.setup_ns, value.setup_ns); accumulate(out.validation_ns, value.validation_ns);
+  accumulate(out.local_ns, value.local_ns); accumulate(out.context_ns, value.context_ns);
+  accumulate(out.statistics_ns, value.statistics_ns); accumulate(out.local_nodes, value.local_nodes);
+  accumulate(out.internal_edges, value.internal_edges); accumulate(out.context_attachments, value.context_attachments);
+  accumulate(out.context_node_scans, value.context_node_scans); accumulate(out.context_partition_probes, value.context_partition_probes);
+  accumulate(out.statistics_leaf_sets, value.statistics_leaf_sets);
+  accumulate(out.projection.edges, value.projection.edges); accumulate(out.projection.mutation_records, value.projection.mutation_records);
+  accumulate(out.projection.allele_values, value.projection.allele_values); accumulate(out.projection.shared_updates, value.projection.shared_updates);
+  accumulate(out.projection.copied_materializations, value.projection.copied_materializations);
+  accumulate(out.projection.copied_builds, value.projection.copied_builds);
+}
+void copy_prepared_stage(const merge_prepared_fragment_report& from, prepared_fragment_stage_work& to) noexcept {
+  to.source_nodes = from.source_nodes; to.source_edges = from.source_edges;
+  to.boundary_entries = from.boundary_entries; to.rank_map_bytes = from.rank_map_bytes;
+  to.transfer_roots = from.transfer_roots; to.transfer_map_bytes = from.transfer_map_bytes; to.transfer_ns = from.transfer_ns;
+  to.structural_nodes = from.structural_nodes; to.structural_partition_entries = from.structural_partition_entries;
+  to.leaf_transfer_roots = from.leaf_transfer_roots; to.leaf_transfer_source_branches = from.leaf_transfer_source_branches;
+  to.leaf_transfer_map_bytes = from.leaf_transfer_map_bytes; to.leaf_transfer_branches = from.leaf_transfer_branches;
+  to.leaf_transfer_memo_hits = from.leaf_transfer_memo_hits; to.leaf_transfer_union_calls = from.leaf_transfer_union_calls;
+  to.leaf_transfer_union_visits = from.leaf_transfer_union_visits; to.leaf_transfer_new_branches = from.leaf_transfer_new_branches;
+  to.leaf_transfer_ns = from.leaf_transfer_ns; to.work = from.work;
+}
 
 bool stage_fragment(merge_impl& m, const graph& g, staged_fragment& staged,
                     merge_metrics& metrics, fragment_work_view work, error& err,
@@ -2310,6 +2333,57 @@ bool merge_dag::add_fragments_final_contexts(const graph* const* requested, size
   m.okay = true;
   report.complete = true;
   return true;
+}
+
+bool merge_dag::add_fragments_prepared_final_contexts(const merge_preparation* const* requested,
+    size_t count, prepared_fragment_context_batch_report& report, error& err) noexcept {
+  const bool valid_span = requested && count && count <= 3;
+  const merge_preparation* sources[3]{};
+  if (valid_span) for (size_t i = 0; i < count; ++i) sources[i] = requested[i];
+  report = {}; auto& batch = report.common; batch.attempted = true;
+  if (valid_span) batch.count = count;
+  final_fragment_account account{batch, err};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false;
+  {
+    add_timer setup{batch.work.setup_ns};
+    if (!valid_span) return fail(err, errc::resource_limit, 0, "prepared final fragment contexts require 1..3 inputs");
+    if (!metrics.graphs_added || m.universe == none)
+      return fail(err, errc::invalid_graph, 0, "fragment contexts require a seeded complete merge owner");
+    for (size_t i = 0; i < count; ++i) {
+      const auto* source = sources[i];
+      if (source && source->usable() && source->source_ && source->structure_ &&
+          source->kind_ == merge_preparation_kind::anchored_tree &&
+          source->memory_ != &m.memory && source->source_->memory != &m.memory) continue;
+      fail(err, errc::invalid_graph, i, "prepared final fragment contexts require independent anchored TREE preparations");
+      batch.inputs[i].problem = err.code; batch.inputs[i].problem_offset = err.offset; return false;
+    }
+  }
+  const auto leaf_sets_before = m.leaf_sets.size(); staged_fragment staged[3]{};
+  for (size_t i = 0; i < count; ++i) {
+    auto& row = batch.inputs[i]; row.stage_attempted = true; ++batch.stage_attempted;
+    merge_prepared_fragment_report local{};
+    local.source_nodes = sources[i]->source_->nodes.size(); local.source_edges = sources[i]->source_->edges.size();
+    const auto started = clock_ns();
+    row.staged = m.stage_prepared_fragment(*sources[i], local, staged[i].canonical_root,
+                                          staged[i].source_root, staged[i].weight, metrics, err);
+    row.stage_ns = clock_ns() - started;
+    copy_prepared_stage(local, report.stages[i]); add_fragment_work(batch.work, local.work);
+    if (!row.staged) { row.problem = err.code; row.problem_offset = err.offset; return false; }
+    ++batch.staged;
+  }
+  batch.final_prefix_nodes = m.nodes.size();
+  fragment_work_view work{batch.work};
+  for (size_t i = 0; i < count; ++i) {
+    auto& row = batch.inputs[i]; row.attach_attempted = true; ++batch.attach_attempted;
+    const auto started = clock_ns();
+    row.attached = attach_fragment(m, staged[i], batch.final_prefix_nodes, metrics, work, err);
+    row.attach_ns = clock_ns() - started;
+    if (!row.attached) { row.problem = err.code; row.problem_offset = err.offset; return false; }
+    ++batch.attached;
+  }
+  if (!fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
+  m.okay = true; batch.complete = true; return true;
 }
 
 bool merge_dag::add_subdag_contexts(const graph& donor, uint64_t source_edge,

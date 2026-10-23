@@ -300,6 +300,19 @@ struct resident_fragment_final_report {
   resident_merge_report common{};
   fragment_context_batch_report fragments{};
 };
+struct resident_fragment_prepared_final_report {
+  resident_merge_report common{};
+  prepared_fragment_context_batch_report fragments{};
+  // Mapping indexes logical FRAGMENTS only (BASE is never a preparation job).
+  // preparation.input_index is the corresponding common.inputs index (1..3).
+  uint64_t unique_sources{}, input_to_preparation[3]{};
+  merge_preparation_batch_metrics batch{};
+  resident_prepared_merge_job_report preparations[3]{};
+  resident_merge_budget controller{};
+  // Actual unique donor-budget/controller CURRENT immediately before batch,
+  // distinct from common.reserved_bytes' held LIMIT reservation.
+  uint64_t source_current_bytes{}, controller_current_bytes{};
+};
 struct resident_subdag_merge_report {
   resident_merge_report common{};
   subdag_context_report subdag{};
@@ -917,7 +930,7 @@ struct workspace_options {
   uint64_t seed_bytes{uint64_t{128} << 20}, working_bytes{uint64_t{128} << 20};
   uint64_t score_bytes{uint64_t{128} << 20}, merge_bytes{uint64_t{2} << 30};
   uint64_t output_bytes{uint64_t{2} << 30};
-  // Opt-in prepared ordinary merge only: one LIMIT per unique exact source.
+  // Opt-in prepared inputs: one LIMIT per unique exact source within the call.
   uint64_t merge_preparation_bytes{uint64_t{128} << 20};
   uint64_t max_search_nodes{4096}, max_search_leaves{2048}, attempts{1000};
   uint64_t tile_sites{16}, max_active_sites{1000000}, max_node_site_work{1000000000};
@@ -965,7 +978,11 @@ class workspace {
                             object_handle&, resident_merge_report&,
                             fragment_context_batch_report*, subdag_context_report*,
                             uint64_t source_edge, const resident_subdag_request*,
-                            subdag_context_final_report*, error&) noexcept;
+                            subdag_context_final_report*, error&,
+                            resident_fragment_prepared_final_report* = nullptr) noexcept;
+  bool run_prepared_final_fragments(merge_dag&, const graph* const*, const size_t*,
+                                    const size_t*, size_t, size_t,
+                                    resident_fragment_prepared_final_report&, error&) noexcept;
   bool publish_merger_impl(const char*, merger_handle, object_handle&,
                            resident_merger_publish_report&, snapshot_plan_report*, error&) noexcept;
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
@@ -1325,6 +1342,16 @@ class workspace {
                              const object_handle* fragments, size_t count,
                              object_handle& result, resident_fragment_final_report&,
                              error&) noexcept;
+  // Explicit structural anchored preparation on the existing pool, then the
+  // SAME request-final transaction. Exact fragment handles share preparation;
+  // EACH ordered occurrence stages. ALL jobs join before ANY fragment stage,
+  // all stages precede the final prefix, and borrowers retire before snapshot.
+  // Invalid result/report overlap rejects before writes. Input handles/name
+  // may borrow report storage and are captured before reset. Old APIs/wires stay.
+  bool merge_fragments_final_prepared(const char* destination, object_handle base,
+                                      const object_handle* fragments, size_t count,
+                                      object_handle&, resident_fragment_prepared_final_report&,
+                                      error&) noexcept;
   // Direct closed-descendant DAG merge-back; DONOR is ordinary/reference-UA,
   // not an anchored fragment. No intermediate graph/controller/atlas quota.
   // Full donor semantic validation and selection are charged to the merge
