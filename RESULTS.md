@@ -5,7 +5,77 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [read-only CURRENT novelty and opt-in positive ALL penalty](#one-hundred-and-third-campaign-read-only-current-novelty-and-opt-in-positive-all-penalty), qualified as below. Closing ordinal6 at6/10 under the SAME ACTIVE C66–75/larch98–107 goal requires paired C71 qualification/final five-document review/scoped commits and the actual four-repo clean-drained fence; previous completed goals remain historical.
+Current implementation: [signed weighted best-K over complete scored SPR journals](#one-hundred-and-fourth-campaign-signed-weighted-best-k-over-complete-scored-spr-journals), qualified as below. Ordinal7 is counted once at reviewed paired C72/scoped-commit/four-repo clean-drained closure,7/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+
+## One hundred and fourth campaign: signed weighted best-K over complete scored SPR journals
+
+Reviewed plan `b35679c` precedes production `6307f5f`, independent science
+`57223a4` and guards `0740d58`. Typed collect_merger_auto_best evaluates the
+complete scored journal, including ties/worse, within an inclusive parsimony-delta
+ceiling (default0), or an explicit all-scored domain. Cost is checked signed
+parsimony_coefficient*delta + novelty_coefficient*novel_partitions: int32
+coefficients, int64 delta/products/sum. Only negative costs select. K1..4 recipes
+sort by cost/src/dst/candidate-index; no graph is retained per evaluated candidate.
+
+An independent ordered-tree/partition oracle establishes actual public
+sample→Fitch IDs/genotypes. Six taxa give baseline TOTAL2/UA1,44 pairs,42 valid,
+18 ties/24 worse and ZERO native strict-profitable ranks. At coefficients1/−2
+and ceiling1 all42 costs are negative. Best indices11/12/13/17 are a→c/a→d/a→f/
+b→c: each TOTAL3/UA1, delta+1, novel4, cost−7. A worse-parsimony candidate truly
+wins this declared objective. K4 yields22N41E12M, six physical inputs/source64N58E;
+repeated two-row imports retain11 inputs/source118N107E and duplicate86N66E.
+Default ceiling0 evaluates18 ties/best index10 cost−6; all-scored overrides a
+negative ceiling. Negative/zero parsimony coefficients and cost0 rejection qualify.
+Proper ABC has a nonempty CAA boundary and BOTH CAA/GAA exterior contexts:
+local0/UA0 selects a→c, novel2/cost−2, full13N22E11M; complete inputs2/source16N14E
+stay unchanged. Full absolute genomes/partitions/occurrences/exact weight bits,
+outside/UA, P1-chain/P4-CDRA, repeated rows/full16 slots and input drops BEFORE
+explicit publication/merger retirement qualify against independent owned science.
+
+ALL allowed candidates finish fresh ALL-row TOTAL+UA verification and frozen-prefix
+query/cost, then ALL rollback, before ANY selected import. Guards pin evaluation
+failure's baseline-only effects and real chosen-import prefix/poison. Evaluation
+LAST/counters describe entered evaluations; common LAST/replay counters describe
+selected imports only. Nonzero novelty coadmits QUERY LIMIT per row; zero skips
+capture/query/allocation. Retired private CURRENT is zero. Caller bytes are sizeof
+the OUTER report, separate from budgets. Working planning2*CAP+K and history count
+scan/evaluation/selected once: K4 reaches98 node/285 edge slots, all trials rolled
+back, no working commits. No global biological-improvement claim follows from cost.
+
+After FIRST production compiled, source review repaired the synthetic product
+novel2^63*−1→INT64_MIN; final-source refresh passed BEFORE tests. Huge absolute
+scores/delta±1 and positive overflow with unchanged output refs test the actual
+cost leaf separately from graph science. No production compile/runtime failure
+or runtime repair occurred. FIRST R13 ran12 PASS/one SCI FAIL: the proper oracle
+assumed BFS while extraction emits preorder ABC/AB/a/b/c. TEST-only `8909ff5`
+pins best index2/src3→dst5 and corrects inherited C/G attachment−0/b bridge1.
+All13N22E11M/genotypes/occurrence literals remain; the move assertion strengthens.
+Original assertions62/114 each failed twice and remain archived. Only SCI rebuilt/
+retried: Release13 is COMPOSITE original12+retry1, not FIRST13 or an old-suite replay.
+
+| Actual attempt | Configure s | Build s | Test s | Result |
+| --- | ---: | ---: | ---: | --- |
+| Release original | .450843868 | 17.514023574 | 1.360613286 | 12/13, CTest8 |
+| Release SCI supplement | — | 5.087289396 | .207183964 | 1/1 PASS |
+| Debug FIRST | .569179240 | 20.488295950 | 1.883316294 | 9/9 PASS |
+| ASan FIRST | .596720104 | 30.619291473 | 3.481969076 | 9/9 PASS |
+| UBSan FIRST | .587910603 | 36.942500362 | 2.632234807 | 9/9 PASS |
+| TSan FIRST | .588997613 | 24.127522528 | 8.851502053 | 9/9 PASS |
+
+Production j2: initial configure.446151511/build18.798449726s/RSS123664KiB,
+14 C++/one archive; final refresh10.884701657s/RSS119308, one C++/one archive.
+Combined/supplement builds j4: original R11 C++/11 links; SCI one/one; each Dev
+23 C++/one archive/nine links. Build max-child RSS KiB R/D/A/U/T
+103872/115108/211312/216432/150116; SCI97496. All builds/final tests captured/tool0;
+only original SCI CTest8 failed, no UNKNOWN. Old ALL CLI five methods/28 subprocesses
+is retained from the original matrix, without replay. Original logs and summary
+remain external `campaign72-larch104.bcScQm`; App native jobs are drained.
+Costs are reused configured incremental/nonisolated observations; wait4 RSS is
+max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data
+run, timing/scaling win or reference-engine byte/RNG parity is claimed. Reference
+heuristic3K pretrim is omitted in this defined complete domain. Ordinal7 closes
+ONCE at7/10 at the final reviewed paired C72/scoped commit/actual clean-drained
+fence under the SAME ACTIVE ten-campaign goal.
 
 ## One hundred and third campaign: read-only CURRENT novelty and opt-in positive ALL penalty
 

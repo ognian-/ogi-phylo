@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **6/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **7/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign103 is closed. Campaign104 follows; ordinal7 is not counted.
+Campaign104 is closed; ordinal7 is counted once.
 
-## Campaign104 — signed weighted best-K automatic pass: planned,6/10
+## Campaign104 — signed weighted best-K automatic pass: complete at reviewed clean closure,7/10
 
 Selected after actual paired71/103 clean/drained closure at6/10. New typed
 automatic weighted-best operation reuses the SAME owned Fitch whole/proper
@@ -73,6 +73,20 @@ that heuristic. Affected Release/focused D/A/U/T/build-memory feedback, root max
 jobs/external72/104/disjoint authors-reviews/scoped actual clean closure count
 ordinal7 once. Outer radius/resampling/patience/drift and full-DAG novelty/script
 integration remain later frontiers, not claimed here.
+
+Production `6307f5f`, guards `0740d58` and science `57223a4` qualify after
+independent reviews. Signed/K science, proper holes/P1P4/source-free/full16,
+history bounds and baseline-only versus chosen-prefix/poison controls pass.
+Source review fixed the INT64_MIN cost boundary AFTER successful FIRST
+production compile, BEFORE runtime. FIRST Release12/13 fails only the proper
+oracle's BFS assumption/inherited weights; literal TEST-only `8909ff5` plus
+SCI1 supplement gives composite13, not FIRST13. FIRST D/A/U/T9 pass; no production
+runtime repair/timing/biology/parity win. RESULTS/external72.bcScQm retain costs /
+originals; App header fanout is distinct from practical compiled grammar tables.
+Paired C72 composite6/150 plus FIRST D/A/U/T2/48 qualifies; all native/compiler
+work is drained. Reviewed scoped actual clean/drained closure counts ordinal7
+ONCE at ACTIVE7/10. Retained-source radius/resampling is a next CANDIDATE only;
+outer optimizer/full non-ML parity remain unfinished; campaign105 is unselected.
 
 ## Campaign103 — read-only CURRENT novelty and opt-in positive ALL penalty: complete at reviewed clean closure,6/10
 
