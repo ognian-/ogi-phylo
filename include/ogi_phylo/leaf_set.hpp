@@ -22,6 +22,9 @@ struct leaf_set_metrics {
   uint64_t multiway_calls{}, multiway_operands{}, multiway_node_visits{};
   uint64_t multiway_new_branches{}, multiway_workspace_bytes{};
 };
+struct leaf_set_lookup_metrics {
+  uint64_t roots{}, branches{}, memo_hits{}, index_probes{}, missing_branches{};
+};
 
 // Explicit, reusable union scratch. reserve() plans for at most max_operands
 // roots and charges every allocation to the supplied budget as scratch. It
@@ -67,6 +70,8 @@ class leaf_set_store {
   bool unite_roots(uint64_t, uint64_t, uint64_t&, bool&, error&) noexcept;
   bool unite_frontier(leaf_set_workspace&, uint64_t*, size_t, unsigned, uint64_t&,
                       bool&, error&) noexcept;
+  bool find_existing_root(const leaf_set_store&, uint64_t, uint64_t*, unsigned,
+                          uint64_t&, bool&, leaf_set_lookup_metrics&, error&) const noexcept;
  public:
   leaf_set_store() noexcept = default;
   leaf_set_store(const leaf_set_store&) = delete;
@@ -88,6 +93,20 @@ class leaf_set_store {
   bool unite_many(const leaf_set_handle* operands, size_t count,
                   leaf_set_workspace&, leaf_set_handle& out,
                   bool& overlap, error&) noexcept;
+  // Read-only canonical lookup: query already uses this store's GLOBAL ranks;
+  // the caller resolves unknown names before calling. Empty/singleton sets
+  // need no stored branch. No allocation or store/cursor/comparison metrics.
+  // memo is separate caller-owned QUERY scratch, zeroed and bound to these TWO
+  // unchanged stores until discarded/reset. It spans query.stored_nodes();
+  // cells hold0 unseen, UINT64_MAX missing, or a destination BRANCH ID (never
+  // singleton IDs, for which UINT64_MAX is valid). Memo/metrics/out/error must
+  // not alias either store. Memo and caller metrics may retain partial failed
+  // work; stores remain unchanged and errors are reported through error.
+  // Successful missing lookup writes found=false, preserving out; errors
+  // preserve both out/found. A found result retains input.count.
+  bool find_existing(const leaf_set_store& query, leaf_set_handle input,
+                     uint64_t* memo, size_t memo_count, leaf_set_handle& out,
+                     bool& found, leaf_set_lookup_metrics&, error&) const noexcept;
   // Valid same-owner handles are required. Comparison follows the ascending
   // rank sequence, including ordinary lexicographic proper-prefix ordering.
   int compare(leaf_set_handle, leaf_set_handle) const noexcept;

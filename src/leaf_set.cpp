@@ -97,6 +97,57 @@ bool leaf_set_store::singleton(uint64_t rank, leaf_set_handle& out, error& err) 
   out = {leaf_tag | rank, 1}; return true;
 }
 
+bool leaf_set_store::find_existing_root(const leaf_set_store& query,uint64_t root,
+    uint64_t* memo,unsigned depth,uint64_t& out,bool& found,
+    leaf_set_lookup_metrics& metrics,error& err) const noexcept {
+  if(!root||leaf(root)){out=root;found=true;return true;}
+  if(depth>=64||root>query.nodes_.size())
+    return fail(err,errc::invalid_graph,root,"invalid query leaf-set branch");
+  auto& cached=memo[size_t(root-1)];
+  if(cached){
+    ++metrics.memo_hits;
+    if(cached==__UINT64_MAX__){found=false;return true;}
+    if(leaf(cached)||cached>nodes_.size()||nodes_[cached-1].count!=query.nodes_[root-1].count)
+      return fail(err,errc::invalid_graph,root,"invalid leaf-set lookup memo binding");
+    out=cached;found=true;return true;
+  }
+  ++metrics.branches;
+  const auto node=query.nodes_[root-1];uint64_t left{},right{};bool present{};
+  if(!find_existing_root(query,node.left,memo,depth+1,left,present,metrics,err))return false;
+  if(present){
+    if(!find_existing_root(query,node.right,memo,depth+1,right,present,metrics,err))return false;
+  }
+  if(present&&!index_.empty()){
+    size_t slot=size_t(key_hash(left,right))&(index_.size()-1);
+    for(size_t probes=0;probes<index_.size();++probes){
+      ++metrics.index_probes;const auto id=index_[slot];if(!id)break;
+      if(id>nodes_.size())return fail(err,errc::invalid_graph,id,"invalid leaf-set lookup index");
+      const auto& candidate=nodes_[id-1];
+      if(candidate.left==left&&candidate.right==right){
+        if(candidate.count!=node.count)
+          return fail(err,errc::invalid_graph,id,"inconsistent leaf-set lookup count");
+        cached=id;out=id;found=true;return true;
+      }
+      slot=(slot+1)&(index_.size()-1);
+    }
+  }
+  cached=__UINT64_MAX__;++metrics.missing_branches;found=false;return true;
+}
+bool leaf_set_store::find_existing(const leaf_set_store& query,leaf_set_handle input,
+    uint64_t* memo,size_t memo_count,leaf_set_handle& out,bool& found,
+    leaf_set_lookup_metrics& metrics,error& err) const noexcept {
+  uint64_t bytes{};
+  if(!memory_||!query.memory_||!query.valid(input)||query.nodes_.size()>memo_count||
+     !checked_mul(memo_count,sizeof(uint64_t),bytes)||bytes>__SIZE_MAX__||
+     (memo_count&&(!memo||reinterpret_cast<uintptr_t>(memo)%alignof(uint64_t)||
+       bytes>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(memo))))
+    return fail(err,errc::invalid_graph,0,"invalid leaf-set lookup input or memo span");
+  ++metrics.roots;uint64_t root{};bool present{};
+  if(!find_existing_root(query,input.id,memo,0,root,present,metrics,err))return false;
+  if(present)out={root,input.count};
+  found=present;return true;
+}
+
 bool merge_detail::leaf_set_transfer::prepare(const leaf_set_store& source,
                                              leaf_set_store& destination,
                                              error& err) noexcept {

@@ -438,10 +438,18 @@ bool workspace::collect_merger_fragments_all(merger_handle handle, const object_
                                              size_t count, uint64_t start, uint64_t radius,
                                              uint64_t pair_cap, resident_merger_fragments_all_report& report,
                                              error& err) noexcept {
+  return collect_merger_fragments_all(handle,requested,count,start,radius,pair_cap,all_novelty_options{},report,err);
+}
+bool workspace::collect_merger_fragments_all(merger_handle handle, const object_handle* requested,
+                                             size_t count, uint64_t start, uint64_t radius,
+                                             uint64_t pair_cap, const all_novelty_options& operation,
+                                             resident_merger_fragments_all_report& report, error& err) noexcept {
+  const auto copied = operation;
   object_handle sources[4]{};
   const bool bounded = requested && count && count <= 4;
   if (bounded) for (size_t i = 0; i < count; ++i) sources[i] = requested[i];
   report = {}; report.count = count; report.start = start;
+  report.novelty.operation = copied;
   report.radius = radius; report.pair_cap = pair_cap; report.caller_report_bytes = sizeof(report);
   if (bounded) for (size_t i = 0; i < count; ++i) report.sources[i] = sources[i];
   operation_timer elapsed{report.total_ns};
@@ -489,6 +497,7 @@ bool workspace::collect_merger_auto_all(merger_handle handle, const object_handl
   const bool bounded = requested && count && count <= 4;
   if (bounded) for (size_t i = 0; i < count; ++i) sources[i] = requested[i];
   report = {}; report.operation = copied; report.count = count; report.start = start;
+  report.novelty.operation = copied.novelty;
   report.caller_report_bytes = sizeof(report);
   if (bounded) for (size_t i = 0; i < count; ++i) report.sources[i] = report.rows[i].tree = sources[i];
   if (!bounded) {

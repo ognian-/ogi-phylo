@@ -1225,6 +1225,156 @@ bool merge_dag::initialize(const load_options& options, error& err) noexcept {
   return true;
 }
 bool merge_dag::usable() const noexcept { return impl_ && impl_->okay; }
+bool merge_dag::capture_partition_view(merge_partition_view& out, error& err) const noexcept {
+  if (!usable() || impl_->universe == none)
+    return fail(err,errc::invalid_graph,0,"partition view requires a seeded usable merge owner");
+  out = {this,impl_->partitions.size()}; return true;
+}
+bool merge_dag::count_novel_tree_partitions(const merge_partition_view& requested, const graph& g,
+    memory_budget& query, merge_partition_novelty_report& report, error& err) const noexcept {
+  const auto view = requested;
+  if (!usable() || view.owner != this || view.partition_prefix > impl_->partitions.size() || impl_->universe == none)
+    return fail(err,errc::invalid_graph,0,"invalid partition novelty owner/view");
+  if (&query == memory_ || &query == g.memory)
+    return fail(err,errc::invalid_graph,0,"partition novelty needs a distinct private QUERY budget");
+  report = {}; report.partition_prefix = view.partition_prefix;
+  struct account {
+    merge_partition_novelty_report& report; error& err; uint64_t start{clock_ns()};
+    ~account() { report.total_ns = clock_ns()-start;
+      if (!report.complete) { report.problem = err.code; report.problem_offset = err.offset; } }
+  } observed{report,err};
+  report.attempted = true; const auto& m = *impl_;
+  if (!g.finalized || !g.memory || g.nodes.size() < 2 || g.root >= g.nodes.size() ||
+      g.nodes[g.root].kind != node_kind::ua || g.nodes[g.root].incoming_count ||
+      g.nodes[g.root].outgoing_count != 1 || g.edges.size() != g.nodes.size()-1 ||
+      g.topological.size() != g.nodes.size() || g.nodes.size() > __SIZE_MAX__)
+    return fail(err,errc::invalid_graph,0,"partition novelty requires a finalized branching TREE");
+  struct local { leaf_set_handle leaves{}; text_ref name{}; bool unknown{}, seen{}; };
+  buffer<local> nodes{query,true}; buffer<uint64_t> leaf_ids{query,true}; uint64_t max_children{};
+  if (!nodes.resize(size_t(g.nodes.size()),err)) return false;
+  for (uint64_t order = 0; order < g.topological.size(); ++order) {
+    const auto id = g.topological[order];
+    if (id >= g.nodes.size() || nodes[size_t(id)].seen)
+      return fail(err,errc::invalid_graph,order,"invalid partition TREE topological order");
+    const auto& n = g.nodes[id];
+    if (n.outgoing_begin > g.outgoing.size() || n.outgoing_count > g.outgoing.size()-n.outgoing_begin ||
+        n.incoming_begin > g.incoming.size() || n.incoming_count > g.incoming.size()-n.incoming_begin ||
+        (id != g.root && n.incoming_count != 1) ||
+        (id != g.root && n.kind != node_kind::leaf && n.kind != node_kind::inner) ||
+        (n.kind == node_kind::leaf ? n.outgoing_count != 0 : id != g.root && n.outgoing_count < 2))
+      return fail(err,errc::invalid_graph,id,"partition novelty requires single parents and branching inner nodes");
+    if (id != g.root) {
+      const auto e = g.incoming[n.incoming_begin];
+      if (e >= g.edges.size() || g.edges[e].child != id || g.edges[e].parent >= g.nodes.size() ||
+          !nodes[size_t(g.edges[e].parent)].seen)
+        return fail(err,errc::invalid_graph,id,"invalid partition TREE incoming edge/order");
+    }
+    for (uint64_t k = 0; k < n.outgoing_count; ++k) {
+      const auto e = g.outgoing[n.outgoing_begin+k];
+      if (e >= g.edges.size()) return fail(err,errc::invalid_graph,id,"invalid partition TREE outgoing edge");
+      const auto& edge = g.edges[e];
+      if (edge.parent != id || edge.child >= g.nodes.size() || edge.clade != k ||
+          g.nodes[edge.child].incoming_count != 1 || g.nodes[edge.child].incoming_begin >= g.incoming.size() ||
+          g.incoming[g.nodes[edge.child].incoming_begin] != e)
+        return fail(err,errc::invalid_graph,id,"partition novelty requires one edge per child clade");
+    }
+    if (n.outgoing_count > max_children) max_children = n.outgoing_count;
+    if (n.kind == node_kind::leaf) {
+      if (n.sample_count > 1 || n.samples_begin > g.samples.size() || n.sample_count > g.samples.size()-n.samples_begin)
+        return fail(err,errc::invalid_graph,id,"partition TREE leaf needs one explicit identity");
+      const auto text = n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+      if (!text.size || text.offset > g.strings.size() || text.size > g.strings.size()-text.offset)
+        return fail(err,errc::invalid_graph,id,"partition TREE leaf needs a nonempty explicit identity");
+      if (n.compat_sample_present && n.sample_count) {
+        const auto other = g.samples[n.samples_begin];
+        if (other.offset > g.strings.size() || other.size > g.strings.size()-other.offset || other.size != text.size)
+          return fail(err,errc::invalid_graph,id,"partition TREE leaf identities disagree");
+        for (uint64_t k = 0; k < text.size; ++k) if (g.strings[text.offset+k] != g.strings[other.offset+k])
+          return fail(err,errc::invalid_graph,id,"partition TREE leaf identities disagree");
+      }
+      nodes[size_t(id)].name = text; if (!leaf_ids.push(id,err)) return false;
+    }
+    nodes[size_t(id)].seen = true;
+  }
+  const auto compare_name = [&](uint64_t a,uint64_t b) noexcept {
+    const auto x = nodes[size_t(a)].name, y = nodes[size_t(b)].name;
+    const auto length = x.size < y.size ? x.size : y.size;
+    for (uint64_t k = 0; k < length; ++k)
+      if (g.strings[x.offset+k] != g.strings[y.offset+k]) return g.strings[x.offset+k] < g.strings[y.offset+k] ? -1 : 1;
+    return x.size == y.size ? 0 : x.size < y.size ? -1 : 1;
+  };
+  heap_sort(leaf_ids.data(),leaf_ids.size(),[&](uint64_t a,uint64_t b) { return compare_name(a,b) < 0; });
+  for (size_t i = 1; i < leaf_ids.size(); ++i) if (!compare_name(leaf_ids[i-1],leaf_ids[i]))
+    return fail(err,errc::invalid_graph,leaf_ids[i],"partition TREE leaf identities must be unique");
+  storage_pool pool{}; leaf_set_store sets{};
+  if (!pool.initialize(query,m.options.storage,err) || !sets.initialize(query,pool,err,m.options.force_hash_collisions)) return false;
+  for (auto id : leaf_ids) {
+    auto& value = nodes[size_t(id)]; const auto text = value.name;
+    uint64_t hash = 14695981039346656037ULL;
+    for (uint64_t k = 0; k < text.size; ++k) hash = (hash ^ g.strings[text.offset+k])*1099511628211ULL;
+    const auto sample = m.text_index.find(m.hashed(hash),[&](uint64_t candidate) {
+      const auto& known = m.texts[candidate]; if (known.count != text.size) return false;
+      for (uint64_t k = 0; k < text.size; ++k) if (m.bytes[known.begin+k] != g.strings[text.offset+k]) return false;
+      return true;
+    });
+    ++report.leaves;
+    if (sample == none) { value.unknown = true; ++report.unknown_leaves; }
+    else if (sample >= m.sample_ranks.size()) return fail(err,errc::invalid_graph,id,"invalid owner lexical rank");
+    else if (!sets.singleton(m.sample_ranks[size_t(sample)],value.leaves,err)) return false;
+  }
+  buffer<leaf_set_handle> children{query,true}; leaf_set_workspace workspace{query};
+  if (max_children > __SIZE_MAX__ || !children.resize(size_t(max_children),err) ||
+      !workspace.reserve(size_t(max_children),err)) return false;
+  for (uint64_t order = g.topological.size(); order-- > 0;) {
+    const auto id = g.topological[order]; const auto& n = g.nodes[id];
+    if (n.kind == node_kind::leaf) continue;
+    for (uint64_t k = 0; k < n.outgoing_count; ++k) {
+      const auto& child = nodes[size_t(g.edges[g.outgoing[n.outgoing_begin+k]].child)];
+      children[size_t(k)] = child.leaves; nodes[size_t(id)].unknown = nodes[size_t(id)].unknown || child.unknown;
+    }
+    bool overlap{};
+    if (!sets.unite_many(children.data(),size_t(n.outgoing_count),workspace,nodes[size_t(id)].leaves,overlap,err)) return false;
+    if (overlap) return fail(err,errc::invalid_graph,id,"partition TREE child clades overlap");
+  }
+  report.query_branches = sets.stored_nodes();
+  buffer<uint64_t> memo{query,true}, partition{query,true};
+  if (sets.stored_nodes() > __SIZE_MAX__ || !memo.resize(size_t(sets.stored_nodes()),err) ||
+      !partition.resize(size_t(max_children),err)) return false;
+  report.memo_bytes = memo.capacity()*sizeof(uint64_t);
+  leaf_set_lookup_metrics lookup{};
+  struct lookup_account {
+    merge_partition_novelty_report& r; const leaf_set_lookup_metrics& l;
+    ~lookup_account() { r.lookup_roots=l.roots; r.lookup_branches=l.branches; r.lookup_memo_hits=l.memo_hits;
+      r.lookup_index_probes=l.index_probes; r.lookup_missing_branches=l.missing_branches; }
+  } lookup_observed{report,lookup};
+  for (uint64_t id = 0; id < g.nodes.size(); ++id) {
+    const auto& n = g.nodes[id]; if (n.kind != node_kind::inner) continue;
+    ++report.inner_nodes; bool exists = !nodes[size_t(id)].unknown;
+    if (exists) {
+      for (uint64_t k = 0; k < n.outgoing_count; ++k)
+        children[size_t(k)] = nodes[size_t(g.edges[g.outgoing[n.outgoing_begin+k]].child)].leaves;
+      heap_sort(children.data(),size_t(n.outgoing_count),[&](leaf_set_handle a,leaf_set_handle b) { return sets.compare(a,b)<0; });
+      for (uint64_t k = 0; k < n.outgoing_count && exists; ++k) {
+        leaf_set_handle found{}; bool present{};
+        if (!m.leaf_storage.find_existing(sets,children[size_t(k)],memo.data(),memo.size(),found,present,lookup,err)) return false;
+        if (!present) { exists = false; break; }
+        const auto wrapper = m.leaf_index.find(m.hashed(mix(0x13de8c57ULL,found.id)),
+          [&](uint64_t candidate) { return m.leaf_sets[candidate].id == found.id; });
+        if (wrapper == none) exists = false; else partition[size_t(k)] = wrapper;
+      }
+      if (exists) {
+        auto hash = mix(0xcbf29ce484222325ULL,n.outgoing_count);
+        for (uint64_t k = 0; k < n.outgoing_count; ++k) hash = mix(hash,partition[size_t(k)]);
+        const auto found = m.partition_index.find(m.hashed(hash),[&](uint64_t candidate) {
+          return m.sequence_equal(m.partitions,candidate,partition.data(),size_t(n.outgoing_count));
+        });
+        exists = found != none && found < view.partition_prefix;
+      }
+    }
+    if (exists) ++report.existing_partitions; else ++report.novel_partitions;
+  }
+  report.complete = true; return true;
+}
 retained_subdag_state merge_dag::retained_subdag_status() const noexcept {
   if (!impl_) return {};
   const auto& m = *impl_;

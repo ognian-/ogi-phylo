@@ -286,6 +286,22 @@ struct snapshot_plan_report {
   uint64_t problem_offset{};
 };
 
+class merge_dag;
+// Borrowed membership view of the owner's call-entry partition prefix. The
+// initialized owner outlives this value and every synchronous query. Later
+// serial additions may grow indexes, but queries never overlap owner mutation.
+struct merge_partition_view {
+  const merge_dag* owner{};
+  uint64_t partition_prefix{};
+};
+struct merge_partition_novelty_report {
+  bool attempted{}, complete{};
+  uint64_t partition_prefix{}, leaves{}, unknown_leaves{}, inner_nodes{};
+  uint64_t existing_partitions{}, novel_partitions{};
+  uint64_t query_branches{}, memo_bytes{}, lookup_roots{}, lookup_branches{};
+  uint64_t lookup_memo_hits{}, lookup_index_probes{}, lookup_missing_branches{}, total_ns{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+};
 struct merge_impl;
 class merge_dag {
   memory_budget* memory_{};
@@ -300,6 +316,21 @@ class merge_dag {
   // This owner always uses an ordinary reference UA; root_boundary options
   // are unsupported here and for snapshots. Anchored input has its own API.
   bool initialize(const load_options&, error&) noexcept;
+  // No owner allocation, interning, ledger/counter or layout mutation. TREE
+  // queries count real inner-node child-clade partitions (UA/leaves excluded),
+  // independent of genotypes. Unique nonempty explicit leaf names are required;
+  // an unknown name makes every containing inner partition novel. Proper rank
+  // holes map by exact binary names into this owner's lexical ranks. This is
+  // not general-DAG canonical-label multiplicity. QUERY must be a distinct
+  // private budget, not the owner or source budget; all its scratch retires on
+  // return. Query report/error/view outputs must not alias either graph owner
+  // or its payload; QUERY itself must not contain either owner. Errors do not
+  // poison or change the owner/view/source. No genome validation/projection is
+  // performed: this query checks TREE topology and explicit identities only.
+  bool capture_partition_view(merge_partition_view&, error&) const noexcept;
+  bool count_novel_tree_partitions(const merge_partition_view&, const graph&,
+                                    memory_budget& query, merge_partition_novelty_report&,
+                                    error&) const noexcept;
   // Complete semantically valid reference-UA inputs only. References must
   // match byte for byte, and one sample identity must have one genome.
   // Genomes are projected from edge records; invalid cached handles are

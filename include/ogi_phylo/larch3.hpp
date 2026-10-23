@@ -754,6 +754,25 @@ struct resident_merger_collect_rounds_report {
   resident_merger_collect_all_report last{}; // Real LAST call, including failure.
   merge_metrics merge{}; // CUMULATIVE retained-owner history; never summed.
 };
+struct all_novelty_options {
+  uint64_t novelty_penalty{};
+  uint64_t query_bytes{uint64_t{128} << 20}; // Private per-row LIMIT; unused at penalty0.
+};
+struct resident_all_novelty_term {
+  bool attempted{}, admitted{};
+  uint64_t parsimony_gain{}, penalty_cost{};
+  merge_partition_novelty_report query{};
+};
+struct resident_all_novelty_report {
+  all_novelty_options operation{};
+  bool captured{};
+  // Queries count actual attempts; novel_partitions sums completed query
+  // results. admitted/filtered count completed cost decisions, not imports or
+  // all-row barrier success. total_ns sums entered query/cost phase time.
+  uint64_t partition_prefix{}, queries{}, novel_partitions{}, admitted{}, filtered{}, total_ns{};
+  resident_all_novelty_term last[4]{}; // Actual LAST replay ordinal, original logical rows.
+  resident_spr_budget query[4]{}; // Retired QUERY histories, counted once per row.
+};
 // Direct fixed-boundary TREE inputs, not minimum-selected complete sources.
 // Imported counts below are fragment-context calls, NOT complete graphs_added.
 struct resident_merger_fragments_all_report {
@@ -781,10 +800,12 @@ struct resident_merger_fragments_all_report {
   fragment_context_work context_work{}; // THIS call's native deltas, including failure.
   merge_metrics merge{}; // CUMULATIVE retained owner; never sum with context_work.
   resident_spr_budget controller{}, working[4]{}, assigned[4]{}; // Post-drain, once.
+  resident_all_novelty_report novelty{};
 };
 struct automatic_clade_options {
   uint64_t iteration{}, switch_after{}, min_leaves{2}, max_leaves{__UINT64_MAX__};
   uint64_t selection_seed{}, radius{}, pair_cap{};
+  all_novelty_options novelty{};
 };
 struct resident_auto_clade_row {
   object_handle tree{};
@@ -827,6 +848,7 @@ struct resident_merger_auto_all_report {
   // Post-retirement histories, once per owner. Extraction LIMITs are reserved
   // conservatively for all rows, but whole rows acquire no extraction payload.
   resident_spr_budget controller{}, extracted[4]{}, working[4]{}, assigned[4]{};
+  resident_all_novelty_report novelty{};
 };
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
@@ -1487,6 +1509,16 @@ class workspace {
   // joined call returns, before explicit retained publication.
   bool collect_merger_fragments_all(merger_handle, const object_handle* fragments, size_t count,
                                      uint64_t start, uint64_t radius, uint64_t pair_cap,
+                                     resident_merger_fragments_all_report&, error&) noexcept;
+  // Optional positive novelty penalty: query the call-entry CURRENT partition
+  // prefix after fresh Fitch verification, then keep gain > penalty*novel.
+  // Default0 bypasses capture/query/reservation entirely; baseline FIRST and
+  // directed traversal counts/order remain unchanged. Checked cost overflow or
+  // query failure rolls back ALL current-ordinal trials before returning; prior
+  // public prefixes survive. Options/handles may borrow the previous report.
+  bool collect_merger_fragments_all(merger_handle, const object_handle* fragments, size_t count,
+                                     uint64_t start, uint64_t radius, uint64_t pair_cap,
+                                     const all_novelty_options&,
                                      resident_merger_fragments_all_report&, error&) noexcept;
   // Automatic source selection/routing over ALREADY assigned Fitch TREEs.
   // Whole/root/empty fallback uses the SAME tree, never CURRENT resampling.

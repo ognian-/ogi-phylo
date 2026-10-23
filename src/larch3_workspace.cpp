@@ -242,6 +242,9 @@ struct workspace::feedback_step {
   resident_merger_fragments_all_report* fragment_report{};
   resident_merger_auto_all_report* automatic{};
   const bool* proper_sources{};
+  resident_all_novelty_report* novelty{}; // Positive policy only; default has no query owners/work.
+  memory_budget* novelty_memory{};
+  merge_partition_view novelty_view{};
   bool ranking{};
   bool collecting() const noexcept { return all || collect || (fanout && ranking); }
   bool fragment_sink(size_t i) const noexcept { return fragment_sources && (!automatic || proper_sources[i]); }
@@ -1173,6 +1176,9 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
                                               error& err) noexcept {
   const size_t count = size_t(report.count);
   const auto start = report.start, radius = report.radius, cap = report.pair_cap;
+  const auto& novelty = report.novelty.operation;
+  if (novelty.novelty_penalty && !novelty.query_bytes)
+    return fail(err,errc::resource_limit,0,"positive novelty penalty requires a private QUERY limit");
   if (!count || count > 4 || !radius || !cap)
     return fail(err,errc::resource_limit,0,"fragment ALL needs count1..4 and positive radius/pair cap");
   uint64_t last_id{}, slots{}, edge_slots{}, cells{}, candidates_bytes{}, ranks_bytes{}, bytes{};
@@ -1220,6 +1226,7 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   uint64_t per_job{}, private_limits{}, reservation{};
   // Retained MERGE and every borrowed donor LIMIT are ALREADY in inventory.
   if (!checked_add(options_.working_bytes,options_.output_bytes,per_job) ||
+      (novelty.novelty_penalty && !checked_add(per_job,novelty.query_bytes,per_job)) ||
       !checked_mul(count,per_job,private_limits) ||
       !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) ||
       !checked_add(reservation,private_limits,reservation))
@@ -1231,11 +1238,18 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
     report.cancelled = true;
     return fail(err,errc::unsupported,0,"fragment ALL cancelled; accepted input prefix is retained");
   }
+  merge_partition_view novelty_view{};
+  if (novelty.novelty_penalty) {
+    if (!merger.capture_partition_view(novelty_view,err)) return false;
+    report.novelty.captured = true; report.novelty.partition_prefix = novelty_view.partition_prefix;
+  }
   memory_budget controller{options_.controller_bytes};
   memory_budget working[4]{memory_budget{options_.working_bytes},memory_budget{options_.working_bytes},
                           memory_budget{options_.working_bytes},memory_budget{options_.working_bytes}};
   memory_budget assigned[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
                            memory_budget{options_.output_bytes},memory_budget{options_.output_bytes}};
+  const auto query_limit = novelty.novelty_penalty ? novelty.query_bytes : 0;
+  memory_budget query[4]{memory_budget{query_limit},memory_budget{query_limit},memory_budget{query_limit},memory_budget{query_limit}};
   bool succeeded{};
   {
     sampling_executor executor{};
@@ -1250,6 +1264,10 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
       feedback_step step{*sources[0],merger,controller,working,assigned,executor,candidates,epochs,ranks,
                          nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.fragment_report = &report;
+      if (novelty.novelty_penalty) {
+        step.novelty_view = novelty_view;
+        step.novelty = &report.novelty; step.novelty_memory = query;
+      }
       report.phase.start = start; report.phase.count = count; report.phase.radius = radius; report.phase.pair_cap = cap;
       object_handle unused[4]{};
       succeeded = spr_trees_impl(nullptr,report.sources,count,0,start,0,unused,
@@ -1261,6 +1279,7 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   report.controller = spr_budget(controller);
   for (size_t i = 0; i < count; ++i) {
     report.working[i] = spr_budget(working[i]); report.assigned[i] = spr_budget(assigned[i]);
+    if (novelty.novelty_penalty) report.novelty.query[i] = spr_budget(query[i]);
   }
   return succeeded;
 }
@@ -1268,6 +1287,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     resident_merger_auto_all_report& report, error& err) noexcept {
   const auto count = size_t(report.count); const auto& operation = report.operation;
   const auto start = report.start, cap = operation.pair_cap;
+  const auto& novelty = report.novelty.operation;
+  if (novelty.novelty_penalty && !novelty.query_bytes)
+    return fail(err,errc::resource_limit,0,"positive novelty penalty requires a private QUERY limit");
   if (!count || count > 4 || !operation.radius || !cap || !operation.min_leaves || operation.max_leaves < operation.min_leaves)
     return fail(err,errc::resource_limit,0,"automatic ALL needs count1..4, positive radius/cap and valid leaf bounds");
   uint64_t last_id{}, slots{}, edge_slots{}, cells{}, candidates_bytes{}, ranks_bytes{}, bytes{};
@@ -1300,7 +1322,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return false;
   uint64_t per_row{}, limits{}, reservation{};
   if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
-      !checked_add(per_row,options_.output_bytes,per_row) || !checked_mul(count,per_row,limits) ||
+      !checked_add(per_row,options_.output_bytes,per_row) ||
+      (novelty.novelty_penalty && !checked_add(per_row,novelty.query_bytes,per_row)) ||
+      !checked_mul(count,per_row,limits) ||
       !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) || !checked_add(reservation,limits,reservation))
     return fail(err,errc::overflow,0,"automatic ALL aggregate reservation overflows");
   report.reserved_bytes = reservation;
@@ -1312,6 +1336,11 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     fail(err,errc::unsupported,0,"automatic ALL cancelled; accepted input prefix is retained"); return true;
   };
   if (cancelled()) return false;
+  merge_partition_view novelty_view{};
+  if (novelty.novelty_penalty) {
+    if (!merger.capture_partition_view(novelty_view,err)) return false;
+    report.novelty.captured = true; report.novelty.partition_prefix = novelty_view.partition_prefix;
+  }
   memory_budget controller{options_.controller_bytes};
   memory_budget extracted[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
     memory_budget{options_.output_bytes},memory_budget{options_.output_bytes}};
@@ -1319,6 +1348,8 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     memory_budget{options_.working_bytes},memory_budget{options_.working_bytes}};
   memory_budget assigned[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
     memory_budget{options_.output_bytes},memory_budget{options_.output_bytes}};
+  const auto query_limit = novelty.novelty_penalty ? novelty.query_bytes : 0;
+  memory_budget query[4]{memory_budget{query_limit},memory_budget{query_limit},memory_budget{query_limit},memory_budget{query_limit}};
   bool succeeded{};
   {
     graph fragments[4]{}; const graph* sources[4]{}; bool proper[4]{};
@@ -1374,6 +1405,10 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       feedback_step step{*sources[0],merger,controller,working,assigned,executor,candidates,epochs,ranks,
         nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
+      if (novelty.novelty_penalty) {
+        step.novelty_view = novelty_view;
+        step.novelty = &report.novelty; step.novelty_memory = query;
+      }
       report.phase.start = start; report.phase.count = count; report.phase.radius = operation.radius; report.phase.pair_cap = cap;
       object_handle unused[4]{};
       const bool collected = spr_trees_impl(nullptr,report.sources,count,0,start,0,unused,
@@ -1384,6 +1419,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   report.completed = succeeded; report.controller = spr_budget(controller);
   for (size_t i = 0; i < count; ++i) {
     report.extracted[i] = spr_budget(extracted[i]); report.working[i] = spr_budget(working[i]); report.assigned[i] = spr_budget(assigned[i]);
+    if (novelty.novelty_penalty) report.novelty.query[i] = spr_budget(query[i]);
   }
   return succeeded;
 }
@@ -1888,6 +1924,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         // PRIVATE ingestion. Owned outputs outlive their projection queries.
         for (size_t i = 0; i < count; ++i) {
           if (!values[i]) continue;
+          if (!baseline && feedback->novelty && !feedback->novelty->last[i].admitted) {
+            // All trials are resolved; retire borrowers before budget reuse.
+            values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
+            projections[i]->~graph(); memory_->deallocate(projections[i]); projections[i] = nullptr;
+            continue;
+          }
           auto& record = feedback->assignment(baseline, i);
           if (cancelled()) return false;
           record.add_attempted = true; const auto started = clock_ns();
@@ -1915,6 +1957,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         for (size_t rank_index = 0; rank_index < size_t(replay_count); ++rank_index) {
           feedback->rank = rank_index;
           if (all) all->last = {}; // New ordinal, never stale copied effects.
+          if (feedback->novelty) for (auto& term : feedback->novelty->last) term = {};
           auto& rank = feedback->rank_report(); rank.rank = rank_index;
           for (size_t i = 0; i < count; ++i) {
             if (rank_index >= collect_jobs[i].report.ranked_moves) continue;
@@ -1945,6 +1988,35 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           if (replayed) {
             replayed = assign(false);
             if (replayed && all) ++all->replay_batches_verified;
+            if (replayed && feedback->novelty) {
+              auto& novelty = *feedback->novelty;
+              const auto query_start = clock_ns();
+              for (size_t i = 0; i < count; ++i) {
+                auto& observed = rank.jobs[i]; if (!observed.eligible) continue;
+                auto& term = novelty.last[i]; term.attempted = true;
+                const auto failed = [&]() noexcept {
+                  observed.problem = err.code; observed.problem_offset = err.offset;
+                  observed.assignment.problem = err.code; observed.assignment.problem_offset = err.offset;
+                  replayed = false;
+                };
+                if (cancelled()) { failed(); break; }
+                ++novelty.queries;
+                if (!feedback->merger.count_novel_tree_partitions(feedback->novelty_view,*values[i],
+                      feedback->novelty_memory[i],term.query,err)) { failed(); break; }
+                novelty.novel_partitions += term.query.novel_partitions;
+                const auto baseline = collect_jobs[i].report.baseline_score;
+                if (observed.selected.score >= baseline) {
+                  fail(err,errc::invalid_graph,i,"novelty filter requires a strict profitable witness"); failed(); break;
+                }
+                term.parsimony_gain = baseline-observed.selected.score;
+                if (!checked_mul(novelty.operation.novelty_penalty,term.query.novel_partitions,term.penalty_cost)) {
+                  fail(err,errc::overflow,i,"novelty penalty product overflows"); failed(); break;
+                }
+                term.admitted = term.parsimony_gain > term.penalty_cost;
+                if (term.admitted) ++novelty.admitted; else ++novelty.filtered;
+              }
+              novelty.total_ns += clock_ns()-query_start;
+            }
           }
           error original = err;
           // ALL query scopes drained before resolving tokens; resolve EVERY
