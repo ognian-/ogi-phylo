@@ -5,7 +5,67 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [bounded retained ALL rounds](#ninety-fifth-campaign-bounded-retained-all-rounds), qualified as below; paired final review/scoped committed clean-drained closure counts ordinal3 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE3/5; no96 is selected in this closure and previous histories are not recounted.
+Current implementation: [checked ALL-round scripting](#ninety-sixth-campaign-checked-all-round-scripting), qualified as below; paired final review/scoped committed clean-drained closure counts ordinal4 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE4/5; no97 is selected in this closure and previous histories are not recounted.
+
+## Ninety-sixth campaign: checked ALL-round scripting
+
+Reviewed plan `51604af` precedes frontend `839dd08`, writer `3724b4a`, private
+grammar/help tests `c67ba14`, actual command `c693455` and CLI `d7dbe58`
+(final SHA119b8fea). Canonical
+`merger_collect_all_rounds(M,SEED,START,COUNT,RADIUS,PAIR_CAP,ROUNDS,PATIENCE)`
+reaches ONLY verified typed95; no new optimizer kernel, owner or scoring pass.
+
+Kind55 uses WHOLE18 atoms/eight original captures, within actual64/8/16
+grammar limits. Seven existing checked expression/constant roles stage ALL
+NO-FOLD syntax before name semantics and ordered folds/guards. Prefix groups
+16+6→16+7 and third immutable semantic group1→2 preserve old errors/only-no_match
+composition. Fact16/read24/constants22 and old bindings/layouts remain; new
+numeric-count word5=7, values6..12, environment14 and name-count15 are explicit.
+COUNT/ROUNDS/PATIENCE and FULL START+ROUNDS*COUNT-1 are checked even when patience
+could stop early. There is no literal-only fallback or shared-capacity growth.
+
+Exact integer summary53 and attempted scalar-trace22 rows precede UNCHANGED94
+actual-LAST tags/keysets52/37/48/18/14/32. At most20 rows=1+4+15, independent
+of CAP; the suffix is one real LAST call, not another command or four copied
+histories. PRE-round objective/best/idle/stop reasons remain separate from a
+nonexistent final-current measurement. Reservation is MAX, temporary owner
+allocations/copies SUM once per retired round, cumulative MERGE observed ONCE;
+caller bytes/LAST bytes/CURRENT/limits are not RSS or interchangeable totals.
+Success counts ONE command before stdio regardless of rounds. Failure counts
+once iff aggregate public_add_attempts>0, not merely an add in LAST; sticky /
+EPIPE never replay earlier public effects.
+
+Independent science pins true PRE-round5,2,2 versus fresh baseline Fitch4;
+limit1 reports observed5 after imports create the known stored2 world.
+Hand-encoded already-optimal input gives2,2. Independent pure-model scans of
+later CURRENT2 give4 ties/16 worse among20 scored pairs, not all worse.
+C1/C3, P1-chain/P4-CDRA,
+fixed seed/contiguous IDs, exact25N46E28M/eight-world genomes/weights and physical
+10 inputs/101N93E versus28/281N255E qualify. Full16 MAIN-loaded slots, explicit
+source-free publication/retirement, scalar guard0, cap27 baseline prefixes and
+zero-added poison/count-once/NeedInput/environment reset qualify. EPIPE follows
+three successful rounds but counts once; no deterministic later native failure
+after a completed round was forced, and no hook/convergence claim is added.
+
+Help writes directly to FILE*, with no product16KiB cap. The planned stay-only
+help helper now streams256-byte chunks/at most255-byte overlap through EOF;
+actual empty-output and synthetic >16KiB cross-chunk witness cases pass all five
+profiles. Other diagnostic/output captures remain unchanged. Decoded16452B is
+a source count, NOT a separately measured output or extra help child. Reviewed
+PRE-execution `7c5d96a` aligns two old94 filters to exclude help signatures from
+protocol rows; this is not a failed run, production fix or science adjustment.
+
+FIRST actual Release14/14 PASS2.559s; D/A/U/T9/9 PASS1.952/4.036/2.521/8.824s,
+all captured CTest0. New CLI four methods/35 children pass EACH profile;
+Release adds old weighted34/ALL28 for97 children total. FIRST combined
+R/D/A/U/T builds14.928/15.400/22.939/24.708/17.751s and production Release9.505s
+pass (j2); Debug was already built before first Release runtime, not rebuilt.
+No App compile/runtime failure, repair, retry or UNKNOWN wrapper discrepancy.
+Original receipts/summary remain external `campaign64-larch96.dQzuEo`; all App
+compiler/runtime jobs are drained. Configured incremental/nonisolated costs
+imply no cold compiler/RSS, speedup, biological improvement or full non-ML parity.
+Paired C64 qualifies; final independent documentation/evidence review and scoped
+committed clean-drained closure count ordinal4 ONCE at SAME ACTIVE4/5.
 
 ## Ninety-fifth campaign: bounded retained ALL rounds
 

@@ -3,7 +3,7 @@
 ## Current authorization — C61–65 / larch93–97
 
 The latest request2026-10-23 authorizes exactly FIVE NEW consecutive coordinated
-campaigns after completed C60/larch92. Progress **3/5; SAME goal ACTIVE**, counted
+campaigns after completed C60/larch92. Progress **4/5; SAME goal ACTIVE**, counted
 only in the [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c6165--larch9397).
 First audit bounded ALL-profitable directed-move collection and usable retained
 merge-back beyond the fixed top-four prefix, then write the concrete plan BEFORE
@@ -16,7 +16,7 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
-## Campaign96 — checked ALL-round scripting: planned
+## Campaign96 — checked ALL-round scripting: complete,4/5
 
 Selected after actual paired63/95 clean closure at3/5. Expose ONE
 merger_collect_all_rounds(M,SEED,START,COUNT,RADIUS,PAIR_CAP,ROUNDS,PATIENCE)
@@ -61,6 +61,35 @@ NeedInput/environment reset/EPIPE and exact bounded wires. Preserve old commands
 wires/bindings; label unforced post-success failure honestly, no hook. Affected
 Release/focused D/A/U/T, max4 global jobs/external64/96; count4 only after genuine
 paired reviewed/scoped committed clean-drained closure, then derive FINAL97.
+
+Frontend `839dd08`, writer `3724b4a`, tests `c67ba14`/`c693455`/`d7dbe58` and
+independent source reviews PASS. WHOLE18/eight original captures/seven roles,
+third-group composition, scalar guards/full advertised IDs and real typed95
+count-once behavior qualify within unchanged capacities. Summary53/trace22
+compose one unchanged94 actual-LAST suffix, max20 rows; no fabricated final
+minimum or repeated cumulative totals. Independent forced BE/BDE clades and a
+pure host Sankoff/topology model corroborate four equal/twelve score3/four score4
+neighbors at CURRENT2, independent of native output. Literal5,2,2, physical
+imports, P1/P4, source-free/fullslots and NeedInput/EPIPE qualify.
+
+PRE-execution `7c5d96a` narrows two old94 row filters to exclude help signatures,
+preserving all actual schema/order guards. The planned stay-only bounded chunk /
+overlap scan drains EOF and proves empty and >16KiB crossing cases. Source16452B
+is not a separately measured byte count or a product limit. FIRST Release14/14
+with97 CLI children and D/A/U/T9/9 with35 new children each PASS without executed
+compile/runtime failure, repair or retry. RESULTS/external64.dQzuEo retain actual
+costs. Paired C64/final review/scoped actual clean-drained closure count ordinal4
+ONCE at SAME ACTIVE4/5; FINAL97 remains unselected in this closure.
+
+Recommended next: typed ALL collection from1..4 already owned explicit anchored
+tree fragments, rather than automatic clade choice or relaxing ordinary minimum
+source checks. Use direct per-row sources/real fixed-UA boundaries and the
+existing fresh TOTAL+UA/drain/rollback barrier, then serial fragment-context
+imports into the retained merger. Admission counts held fragment owners once,
+not invented SOURCE snapshots. Nonempty-boundary/two-exterior-context literal
+union and outside-preservation tests are essential; matching uses child-clades,
+not parent-genome filtering. Local strict improvement is not a global objective
+claim. Write the final concrete source/report/failure plan after this closure.
 
 ## Campaign95 — bounded retained ALL rounds and observed-objective patience: complete,3/5
 
