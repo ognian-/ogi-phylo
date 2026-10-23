@@ -3,18 +3,20 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **9/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **10/10 complete; SAME goal COMPLETE at reviewed clean closure**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
 
-Start with useful parallel local merge preparation and fragment-batch execution.
-Larch2 also integrates into its shared merger serially; concurrent public writes
-are not a parity requirement. Our present parallel preparation reconstructs
-genomes/checks incoming edges, leaving more leaf/clade/label work serial. Ordered
-and request-final fragments exist; their generic extraction/staging/reconciliation
-still expose parallelism gaps. Preserve exact order-dependent contexts, absolute
-genomes, occurrences/weights, fixed boundaries, ownership and failure prefixes.
+At this continuation's starting baseline, parallel preparation reconstructed
+genomes/checked incoming edges while leaf/clade/label work stayed serial.
+Campaign98 added opt-in structural name/rank/clade/partition preparation;
+99–101 consume it in resident, anchored and request-final fragment paths. The
+genomes_only default remains after99's bounded10k comparison, where structural
+work was slower and used more RSS. Generic selected-DAG extraction/staging and
+reconciliation still expose parallelism gaps. Larch2 also serializes global
+integration; concurrent public writes are not a parity requirement. Preserve
+contexts, absolute genomes, occurrences/weights, boundaries and failure prefixes.
 
 Then advance the actual optimizer gaps as dependencies permit: automatic subtree
 selection/switching, shared-DAG novelty penalties, integrated radius/resampling
@@ -32,9 +34,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign106 is closed. Final campaign107 follows; ordinal10 is not counted.
+Campaign107 is closed; ordinal10 is counted once. This goal is complete; no eleventh campaign.
 
-## Campaign107 — CURRENT-source automatic rounds and raw-DP patience: planned,9/10
+## Campaign107 — CURRENT-source automatic rounds and raw-DP patience: complete at reviewed clean closure,10/10
 
 Selected after actual paired74/106 reviewed clean/drained closure18:33:45UTC.
 Final authorized campaign. Add bounded typed CURRENT-source optimization rounds,
@@ -79,6 +81,22 @@ a small private compiled helper only if factoring actually needs it. Root max4
 jobs/external75.la2rpY/scoped reviews/actual paired clean closure count10 once.
 Drift/escape/resume orchestration, other sampling objectives, full-DAG novelty /
 CLI and full non-ML parity remain gaps; no novel algorithms or eleventh campaign.
+
+Production `93dd95a`, guards `06bd524`, core science `1554240` and proper science
+`9bebced` pass independent reviews. Private initial TREEs, original rawDP5/2/2
+versus fresh Fitch4, success-only patience, checked IDs/MAX held/SUM work,
+whole-to-proper CAA/GAA boundaries, full16/source-free ownership and honest
+initial-quota versus later-public-prefix failures are covered. Release guard1
+and old/proper8 pass; CORE1's sole failure froze global shared-MAIN history.
+TEST-only `401e2e9` scopes that history correctly, preserving source/policy /
+payload/metrics/live/depth assertions. CORE1 retry and FIRST D/A/U/T6 all pass;
+final R10 is composite1+8+1, not a single FIRST matrix or replay. Native/compiler
+work is drained; no production defect found or timing/parity win claimed.
+Paired C75 FIRST R5/142 and D/A/U/T2/48 pass. Final review/audit/scoped actual
+clean-drained closure counts10 once; THIS SAME ten-campaign goal is complete.
+Structural prep
+remains opt-in/genomes_only default; drift/escape/resume, other sampling/full-DAG
+novelty/CLI and full non-ML parity remain gaps. No eleventh campaign.
 
 ## Campaign106 — conditional whole-tree CURRENT refresh: complete at reviewed clean closure,9/10
 

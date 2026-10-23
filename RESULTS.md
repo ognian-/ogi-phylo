@@ -5,7 +5,84 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [conditional whole-tree CURRENT refresh](#one-hundred-and-sixth-campaign-conditional-whole-tree-current-refresh), qualified as below. Ordinal9 is counted once at reviewed paired C74/scoped-commit/four-repo clean-drained closure,9/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+Current implementation: [CURRENT-source automatic rounds with raw-DP patience](#one-hundred-and-seventh-campaign-current-source-automatic-rounds-with-raw-dp-patience), qualified as below. Final ordinal10 is counted once at reviewed paired C75/scoped-commit/four-repo clean-drained closure; the SAME C66–75/larch98–107 goal is complete10/10; previous completed goals remain historical.
+
+## One hundred and seventh campaign: CURRENT-source automatic rounds with raw-DP patience
+
+Reviewed plan `de4f6bd` precedes production `93dd95a`, guards `06bd524`, core
+science `1554240` and proper science `9bebced`. Typed automatic rounds bound
+iterations/patience/COUNT1..4. Each iteration privately snapshots CURRENT, computes
+its original minimum stored-record DP, samples minimum views and assigns fresh
+Fitch TREEs before entering the existing automatic weighted radius collector.
+The same executor is reused; no public temporary handles or extra registry slots.
+Only a COMPLETE successful iteration updates best/idle from its ORIGINAL objective;
+strict improvement resets idle, then patience is checked after the full iteration.
+
+Independent literal worlds give PRE-iteration5→2→2, with best/idle(5,0),(2,0),(2,1):
+patience1 stops after THREE rounds. First fresh Fitch4, inner refresh DP/Fitch3
+and post-import CURRENT2 are separate observations. MAXITER1 still records pre5 /
+best5/idle0 although its exact final payload contains cost2; no final native DP is
+invented. Later fresh2 sources have allowed domains4/4 at radii2/4, no negative
+candidate, and44 rolled-back trials give54N185E MAIN history. Real depth4/bound8
+preserves the two-stage limit flag. Keyed windows use start+k*S*COUNT+row, inner
+refresh adds generation*COUNT, and selection iteration is base7+k. Unique minima
+make these sampled paths zero-draw; COUNT1/2 and P1-chain/P4-CDRA agree.
+
+Three rounds physically import8C inputs: source11+80C nodes/12+72C edges, final
+19N31E20M, duplicate72C−8 nodes/72C−19 edges. COUNT2 therefore has17 complete
+inputs/source171N156E/duplicates136N125E. Refreshed bridge weight1 and every
+genome/partition/mutation/allele/sample/weight bit are literal, not native output
+calibration. Full16 slots, unchanged RAW source payloads, input drops BEFORE
+explicit publication/merger retirement and both semantic validators qualify the
+independent owned survivor.
+
+Separate whole→proper switching starts from CAA/GAA exterior contexts with the
+same CAA ABC interior/outside. Global objectives1→1 remain distinct from proper
+local0. Two baseline attempts leave9N10E4M, three complete inputs/source24N21E,
+one fragment call/two context attachments and duplicates18N17E. Fixed CAA boundary,
+outside/genomes/signed weights survive private initial-TREE/extraction retirement.
+
+SOURCE and INITIAL_TREE LIMITs are explicit, with a separate optional inner SOURCE.
+Conservative reservation coadmits held+CTRL+SOURCE+innerSOURCE+C*(INITIAL_TREE+
+WORK+2*OUTPUT); MAX across iterations is not their SUM. Temporary allocation/copy
+work SUMs each distinct retired private owner once, excluding MAIN descriptors,
+retained MERGE and caller sizeof. LAST initial/collector facts stay actual LAST;
+cumulative MERGE is copied once. Guards cover aliases/scalars/ID windows/stops,
+exact256MiB versus one byte short, initial SOURCE/TREE failures before collector
+entry, and an honest four-import prefix on inner SOURCE1B failure. That failed
+iteration does not advance observed objective/best/idle; all private CURRENT drains.
+
+FIRST remainder runtime passed8/9; only core assertion67 failed four times. Its
+reader incorrectly froze GLOBAL MAIN allocation/copy history along with a loaded
+RAW graph. Private descriptors legitimately allocate/retire in that shared MAIN.
+TEST-only `401e2e9` preserves the SAME witness's exact bytes/sizes, graph/genome
+metrics and restored live CURRENT, while separately checking MAIN allocation growth
+and monotone copies. Inputs/policy/literals/depth/flags and production are unchanged.
+Original failure remains; the CORE-only retry passes. Release10 is COMPOSITE retained
+guard1 + original proper/old8 + corrected CORE1, with no old replay or FIRST10 claim.
+Each D/A/U/T6 passes on its FIRST attempt. The entire scope is native; NO CLI tests.
+
+| Actual scope | Configure s | Build s | Test s | Result | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Release guard | .431081019 | 4.812841219 | .177129584 | 1/1 PASS | 104384 / 17852 |
+| Release remainder FIRST | .430106942 | 14.651887457 | 1.063005460 | 8/9; core FAIL | 105056 / 18272 |
+| Release CORE-only retry | — | 5.079310029 | .140154698 | 1/1 PASS | 103472 / 18164 |
+| Debug FIRST | .583745338 | 16.051884245 | 1.760329422 | 6/6 PASS | 127848 / 17428 |
+| ASan FIRST | .572584492 | 23.978672449 | 3.065570581 | 6/6 PASS | 213584 / 342552 |
+| UBSan FIRST | .577993420 | 30.361025314 | 2.548033873 | 6/6 PASS | 216688 / 23480 |
+| TSan FIRST | .572438454 | 19.468679039 | 8.648082952 | 6/6 PASS | 149236 / 87660 |
+
+FIRST production configure.428303989/build11.771840474s/RSS123592KiB,14 C++/one
+archive. ALL builds requested j4: guard/core retry one C++/one link; remainder
+ten/ten; each Dev21 C++/one archive/seven links. No compile failure or production
+repair; original runtime status8 and final captured/tool statuses0 are preserved.
+No UNKNOWN outcomes. Originals/summary remain external `campaign75-larch107.la2rpY`;
+App native work is drained. Reused incremental/nonisolated wait4 costs report max
+child/descendant RSS, not simultaneous aggregate/compiler-only memory or a timing
+win. No real-data run, full-tree-uniform/reference RNG parity, biological gain,
+drift/escape/resume orchestration or full optimizer parity is claimed. Final ordinal10
+closes ONCE at10/10 at final paired C75/reviewed commits/actual clean-drained
+fence; this ten-campaign goal is complete and authorizes no eleventh campaign.
 
 ## One hundred and sixth campaign: conditional whole-tree CURRENT refresh
 
