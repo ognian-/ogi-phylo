@@ -3,7 +3,7 @@
 ## Current authorization — C61–65 / larch93–97
 
 The latest request2026-10-23 authorizes exactly FIVE NEW consecutive coordinated
-campaigns after completed C60/larch92. Progress **2/5; SAME goal ACTIVE**, counted
+campaigns after completed C60/larch92. Progress **3/5; SAME goal ACTIVE**, counted
 only in the [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c6165--larch9397).
 First audit bounded ALL-profitable directed-move collection and usable retained
 merge-back beyond the fixed top-four prefix, then write the concrete plan BEFORE
@@ -16,7 +16,7 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
-## Campaign95 — bounded retained ALL rounds and observed-objective patience: planned
+## Campaign95 — bounded retained ALL rounds and observed-objective patience: complete,3/5
 
 Selected after genuine paired62/94 closure at2/5. Add ONE typed workspace driver
 on the SAME retained merger, composed from verified collect_merger_all; scope
@@ -56,6 +56,31 @@ Use separate science/guard authors and non-author review, affected Release and
 focused native D/A/U/T, max4 global jobs/external63/95. No mandatory20B replay,
 timing/biology/full-parity gate. Count3 only after actual paired clean closure;
 select96 from these results, not now.
+
+Production `2a092a5`, independent science `e6681fc` and guards `c0e6467` pass
+source review. FIRST combined build fails21.220s before runtime on the new
+guard's private merger_name call; public list_objects/!has_merger replaces it
+without weakening assertions. Completion4.850s recompiles the guard and finishes
+the original pending links. FIRST actual Release10/10 and D/A/U/T6/6 PASS;
+Release includes28 unchanged94 CLI children, no new95 script. Literal true
+pre-round5,2,2 versus fresh baseline4, limit1/observed5 after actual improvement,
+alreadyoptimal2,2, physical C1/C3 imports, P1-chain/P4-CDRA and source-free/full
+slots qualify. Aggregate14+2+2 attempts differs from LAST2; actual poison/cap27
+prefixes and per-round MAX/temporary SUM/cumulative MERGE stay distinct. A
+deterministic failure AFTER a successful round was not forced and is not claimed
+as a runtime fault case. No hook, production/science/runtime repair, timing win
+or convergence claim. RESULTS/external63.n46T7T own exact costs/chronology.
+Paired C63 and final review/scoped clean-drained closure count ordinal3 ONCE
+at SAME ACTIVE3/5; later scope remains unselected in this closure.
+
+Recommended next: ONE actual checked scripting command for this typed ALL-round
+driver. Eight flat arguments/eighteen atoms/eight captures and seven existing
+numeric slots fit64/8/16 grammar bounds and fact16/read24/constants22. Preserve
+original argument ranges, syntax-before-name-before-fold order and aggregate
+public_add_attempts for failure count-once, rather than LAST alone. A compact
+summary/scalar-traces/LAST writer stays CAP-independent. Actual help writes
+directly to FILE*:16384 is a test-only stay capture, not a product output cap;
+adapt that test honestly instead of truncating help or growing shared limits.
 
 ## Campaign94 — checked ALL-collector scripting: complete,2/5
 

@@ -5,7 +5,70 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [checked ALL-collector scripting](#ninety-fourth-campaign-checked-all-collector-scripting), qualified as below; paired final review/scoped committed clean-drained closure counts ordinal2 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE2/5; no95 is selected in this closure and previous histories are not recounted.
+Current implementation: [bounded retained ALL rounds](#ninety-fifth-campaign-bounded-retained-all-rounds), qualified as below; paired final review/scoped committed clean-drained closure counts ordinal3 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE3/5; no96 is selected in this closure and previous histories are not recounted.
+
+## Ninety-fifth campaign: bounded retained ALL rounds
+
+Reviewed plan `e98c194` precedes production `2a092a5`, independent science
+`e6681fc` and guards `c0e6467`. Native-only `collect_merger_all_rounds` composes
+typed93 on the SAME retained merger, fixed seed and contiguous round IDs.
+COUNT/MAX_ROUNDS/PATIENCE1..4 and the ENTIRE START+MAX_ROUNDS*COUNT-1 plus
+history/journal bounds are checked before work. No new kernel, script, pool,
+owner family or implicit public output; old APIs/reports/wires remain exact.
+
+Only a successful round observes phase.preparation.minimum_mutations: the
+frozen CURRENT PRE-ROUND stored-record objective, NOT fresh baseline Fitch or
+the final post-import minimum. First observation sets best/idle0; strictly
+smaller resets idle, otherwise increment it. Patience checks AFTER successful
+collection and wins an exact round-limit tie. Failed/cancelled calls preserve
+accepted public prefixes without advancing completed rounds, objective or idle.
+This observed-objective policy is not proof that the latest DAG stalled.
+
+Reports retain four bounded scalar traces plus ONE actual LAST ALL report.
+Aggregate actual public attempts retain earlier rounds even if LAST has none;
+attempted-but-added0 ingestion still counts. Cumulative MERGE is observed ONCE,
+private LIMIT reservation is MAX across rounds, not rounds×MAX. Temporary
+allocation/copy counts SUM each retired source/controller/WORK/ASSIGNED budget
+once per round, excluding MAIN wrappers, retained MERGE and caller report.
+Physical caller sizeof is not a budget charge or RSS. Private owners/queries
+retire between calls; no extra snapshot/DP pass measures a final objective.
+
+Independent literal science pins pre-round5,2,2 against first fresh Fitch4:
+best5→2, idle0→0→1, patience1 stops after THREE successful collections. Already
+optimal hand-encoded25N46E28M input observes2,2 and still imports both baselines.
+Limit1 reports observed5 although its resulting literal DAG already contains
+the stored2 world; no final-current score is claimed. Explicit limit/patience
+ties, reset, fixed seed1979/IDs12+round*COUNT, P1-chain/P4-CDRA, full16 slots,
+source-free explicit publication/retirement and exact genomes/weights qualify.
+
+Normal three-round C1 adds three baselines/six alternatives:10 inputs,
+101 source nodes/93 edges,67/47 duplicates. C3 gives28 inputs/281N255E and
+229/209 duplicates; all retain the same25N46E28M/eight-world DAG. Node duplicate
+math excludes one forced UA PER input. Completed two-row attempt traces14+2+2
+remain18 aggregate attempts versus LAST2; these are physical occurrences, not
+topology novelty or cumulative histories summed repeatedly.
+
+Guards cover whole-ID overflow, aliases, stale/READY owners, prestop and exact
+272MiB per-round admission/full slots. Real cap27 failure retains verified
+baselines without observing its prepared5; retry sees CURRENT4. Real added0
+poison preserves three public attempts. A deterministic failure AFTER an
+already successful round was NOT forced: that edge remains source-reviewed,
+not a claimed runtime fault case. No hooks, fabricated counters or timing hunt.
+
+FIRST combined Release build failed21.220s before ANY runtime: the new guard
+called private workspace::merger_name. Reviewed TEST-only `c0e6467`/`fa48a15d`
+uses public list_objects/!has_merger with the same predicates. Completion4.850s
+recompiles that guard and finishes pending scoped links; production/science stay.
+FIRST actual Release10/10 PASS1.256s; D/A/U/T6/6 PASS1.072/2.095/1.562/4.860s,
+all captured CTest0. Release includes the unchanged94 CLI's five methods/28
+children; no new95 CLI. FIRST D/A/U/T builds19.301/31.623/36.994/26.700s;
+production-only Release18.018s also passes (j2). No runtime failure, production /
+science repair or UNKNOWN wrapper discrepancy. Originals/summary remain external
+`campaign63-larch95.n46T7T`; all App compiler/runtime jobs are drained.
+Configured incremental/nonisolated costs imply no cold compiler/RSS, speedup,
+biological improvement or full non-ML parity. Paired C63 qualifies; final
+independent documentation/evidence review and scoped committed clean-drained
+closure count ordinal3 ONCE at SAME ACTIVE3/5.
 
 ## Ninety-fourth campaign: checked ALL-collector scripting
 
