@@ -5,7 +5,65 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [ALL-profitable directed collection](#ninety-third-campaign-all-profitable-directed-collection), qualified as below; paired final review/scoped clean-drained closure counts ordinal1 ONCE at ACTIVE1/5 under the NEW C61–65/larch93–97 goal. No94 is selected here; previous completed histories are not recounted.
+Current implementation: [checked ALL-collector scripting](#ninety-fourth-campaign-checked-all-collector-scripting), qualification as below; paired final review/scoped clean-drained closure is pending before counting ordinal2 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE1/5; no95 is selected and previous histories are not recounted.
+
+## Ninety-fourth campaign: checked ALL-collector scripting
+
+Reviewed plan `98e7c18` precedes frontend `b1536b4`, copied writer `1530bfe`,
+private grammar `489c236`, actual command `7e7e19d` and CLI `d8a494c`.
+`merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)` reaches ONLY typed93.
+It adds no kernel, topology deduplication, resampling, owner or implicit public
+output. Existing ranked/nonworsening/walk/fanout routes and wires stay exact.
+
+Kind54 independently describes WHOLE14 atoms/six original argument captures:
+one name and five checked expression/constant roles. ALL five NO-FOLD syntax
+checks precede name semantics and ordered folds/guards. The full16-clause old
+semantic group stays intact; a third immutable one-clause group composes only
+on no_match.
+Existing fact16/read24/constants22/capture caps, environment14, numeric-count
+word5 and name-count15 remain. COUNT/START/R/CAP and actual2CAP/journal arithmetic
+are checked before dispatch; native93 still owns genuine held-limit admission.
+
+Exact decimal integer schemas52/37/48/18/14/32 emit summary, phase, row jobs
+and baselines; ONLY an attempted replay adds ONE LAST ordinal and its eligible
+original-row moves/assignments. At most15 rows, independent of CAP; no invented
+skipped LAST rows/full journal/topK history. phase.max_moves0 is N/A. Caller
+sizeof, whole owner histories, postcleanup CURRENT and pre-native phase CURRENT
+versus limits remain distinct; requested pool workers differ from active clamps.
+Success counts once before I/O; failure once iff ANY baseline/LAST public add
+was attempted, including added0. Sticky errors/EPIPE never replay effects.
+
+Independent command/CLI science reaches ALL indices8,9,10,18,20,27 and literal
+25N46E28M/eight worlds[2,3,3,3,3,4,5,8], versus old top4's23N41E25M. The
+duplicate record's real weight7→1 update and every physical import remain;
+C1 gives8 inputs/81N75E, C3 gives22/221N201E. Fresh baseline4 and alternative
+scores3,3,2,3,3,3 differ from inherited compact5. P1-chain/P4-CDRA, full16 slots,
+source-free publication/retirement, R1 zero-alternative LAST absence, whole-submission
+constants, NeedInput/env reset, cap27 baseline prefixes, guard0 versus actual
+native attempt1, canonical-cap zero-added/late poison and EPIPE are covered.
+
+Pre-execution review corrected a Python reservation expectation: ordinary
+loaded graphs share MAIN, not one OUTPUT limit per occupied graph slot.
+The first Release runtime then passed18/19 in3.365s; only the new CLI's positive
+constant case failed because a physical newline ended its default stream
+submission. Reviewed TEST-only `d548463` changes that newline to a space,
+keeping the numeric-expression newline and all science/assertions intact.
+ONLY the affected CLI suite retried:1/1 PASS0.319s, five methods/28 children.
+Release19 qualification is18 original passes plus that retry, NOT FIRST19 or
+a replayed matrix. Original180 CLI children=155 old+25 new before abort;
+old155 were not rerun, final covered scope is155+28. No production/science repair.
+
+FIRST D/A/U/T10/10 PASS2.113/4.212/2.683/9.253s, all captured CTest0; the new
+CLI completes28 children EACH development profile. FIRST combined R/D/A/U/T
+builds17.320/16.037/25.253/29.158/20.192s and separate production9.884s capture0
+(j2). No compile failures or UNKNOWN wrapper discrepancies occurred. Actual
+native stay passes all five with fread16383 plus fgetcEOF; new CLI help contains
+the full signature. Decoded16314B is a source count, not a separately measured
+byte count; no extra help child ran. Originals remain external
+`campaign62-larch94.9caItb`; all App compiler/runtime jobs are drained.
+Configured incremental/nonisolated observations imply no cold compiler/RSS,
+speedup, biological improvement or full non-ML parity. Paired closure is pending;
+the SAME five-campaign goal remains1/5 until ordinal2 is counted ONCE.
 
 ## Ninety-third campaign: ALL-profitable directed collection
 
