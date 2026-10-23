@@ -67,10 +67,10 @@ inline bool emit(const model& m,graph& g,const load_options& o,error& err,labels
   if(m.nodes>node_capacity||m.edges>edge_capacity||root(m)==none||m.state[root(m)])return false;
   uint64_t samples{},strings=3;for(uint64_t n=0;n<m.nodes;++n)if(m.taxon[n]&&mode!=labels::anonymous){const auto text=name(m.taxon[n],mode);if(!text.count)return false;++samples;strings+=text.count;}
   const auto changes=mutations(m);if(!g.initialize({.nodes=m.nodes,.edges=m.edges,.mutations=changes,.alleles=changes,.strings=strings,.samples=samples},o,err))return false;
-  g.format=source_format::native;memcpy(g.strings.data(),"AAA",3);g.reference_sequence={0,3};uint64_t sample{},text_at=3,mutation{};
+  g.format=source_format::native;for(unsigned p=0;p<3;++p)g.strings[p]='A';g.reference_sequence={0,3};uint64_t sample{},text_at=3,mutation{};
   for(uint64_t n=0;n<m.nodes;++n){auto& out=g.nodes[n];out.source_id=-int64_t(500+17*n);
     if(!m.taxon[n]||mode==labels::anonymous)continue;const auto text=name(m.taxon[n],mode);
-    memcpy(g.strings.data()+text_at,text.data,size_t(text.count));g.samples[sample]={text_at,text.count};
+    for(uint64_t i=0;i<text.count;++i)g.strings[text_at+i]=text.data[i];g.samples[sample]={text_at,text.count};
     out.samples_begin=sample++;out.sample_count=1;out.compat_sample_present=!(fallback&&m.taxon[n]==2);out.compat_sample={text_at,text.count};text_at+=text.count;}
   for(uint64_t e=0;e<m.edges;++e){const auto& a=m.arcs[e];auto& out=g.edges[e];out={.source_id=-int64_t(900+19*e),.parent=a.parent,.child=a.child,.clade=a.clade,.mutation_begin=mutation,.weight=a.weight};
     const auto from=m.state[a.parent],to=m.state[a.child];if(from!=to){g.mutations[mutation]={.position=1,.parent=from,.reference=0,.has_reference=true,.alleles_begin=mutation,.allele_count=1};g.alleles[mutation++]=to;++out.mutation_count;}}
@@ -78,13 +78,14 @@ inline bool emit(const model& m,graph& g,const load_options& o,error& err,labels
 }
 inline uint32_t bits(float value){uint32_t out{};memcpy(&out,&value,sizeof out);return out;}
 inline uint64_t taxon(const graph& g,uint64_t n,labels mode){const auto& a=g.nodes[n];const auto text=a.compat_sample_present?a.compat_sample:a.sample_count?g.samples[a.samples_begin]:text_ref{};
-  for(unsigned t=1;t<=4;++t){const auto wanted=name(t,mode);if(text.size==wanted.count&&!memcmp(g.strings.data()+text.offset,wanted.data,size_t(text.size)))return t;}return 0;}
+  for(unsigned t=1;t<=4;++t){const auto wanted=name(t,mode);if(text.size!=wanted.count)continue;bool same=true;
+    for(uint64_t i=0;i<text.size;++i)same&=g.strings[text.offset+i]==wanted.data[i];if(same)return t;}return 0;}
 inline void masks(const model& m,uint64_t* out){for(uint64_t n=0;n<m.nodes;++n)out[n]=m.taxon[n]?uint64_t{1}<<(m.taxon[n]-1):0;
   for(uint64_t pass=0;pass<m.nodes;++pass)for(uint64_t e=0;e<m.edges;++e)out[m.arcs[e].parent]|=out[m.arcs[e].child];}
 inline bool science(const graph& g,const model& expected,labels mode,memory_budget& scratch,error& err){
   if(!g.finalized||g.nodes.size()!=expected.nodes||g.edges.size()!=expected.edges||g.nodes.size()>node_capacity||g.edges.size()>edge_capacity||
      g.mutations.size()!=mutations(expected)||g.alleles.size()!=mutations(expected)||g.reference_sequence.size!=3||g.newick.size||g.annotations.size())return false;
-  if(memcmp(g.strings.data()+g.reference_sequence.offset,"AAA",3))return false;
+  for(unsigned p=0;p<3;++p)if(g.strings[g.reference_sequence.offset+p]!='A')return false;
   uint64_t wanted[node_capacity]{},actual[node_capacity]{},mapping[node_capacity]{};bool used[node_capacity]{},seen[edge_capacity]{};masks(expected,wanted);uint64_t leaves{};
   for(uint64_t n=0;n<g.nodes.size();++n)if(g.nodes[n].kind==node_kind::leaf){const auto t=taxon(g,n,mode);if(!t)return false;actual[n]=uint64_t{1}<<(t-1);++leaves;}
   if(g.samples.size()!=leaves)return false;
