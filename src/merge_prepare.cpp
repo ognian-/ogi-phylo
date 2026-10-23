@@ -38,17 +38,32 @@ bool merge_preparation::initialize(const graph& g, const load_options& options,
                                   merge_preparation_scope scope,
                                   merge_preparation_report& report, error& err,
                                   ogi::stop_token stop) noexcept {
-  if (scope != merge_preparation_scope::genomes_only && scope != merge_preparation_scope::structural)
+  return initialize_impl(g, options, scope, merge_preparation_kind::complete, report, err, stop);
+}
+bool merge_preparation::initialize_fragment(const graph& g, const load_options& options,
+    merge_preparation_report& report, error& err, ogi::stop_token stop) noexcept {
+  return initialize_impl(g, options, merge_preparation_scope::structural,
+                         merge_preparation_kind::anchored_tree, report, err, stop);
+}
+bool merge_preparation::initialize_impl(const graph& g, const load_options& options,
+    merge_preparation_scope scope, merge_preparation_kind kind,
+    merge_preparation_report& report, error& err, ogi::stop_token stop) noexcept {
+  if ((scope != merge_preparation_scope::genomes_only && scope != merge_preparation_scope::structural) ||
+      (kind != merge_preparation_kind::complete && kind != merge_preparation_kind::anchored_tree) ||
+      (kind == merge_preparation_kind::anchored_tree && scope != merge_preparation_scope::structural))
     return fail(err, errc::invalid_graph, 0, "invalid merge preparation scope");
   report = {}; report_account account{report, err, options.memory};
   report.scope = scope;
   if (attempted_) return fail(err, errc::invalid_graph, 0, "merge preparation is one-shot");
   attempted_ = true; report.attempted = true;
+  kind_ = report.kind = kind;
   report.source_nodes = g.nodes.size(); report.source_edges = g.edges.size();
   if (!options.memory || !options.workers || !options.max_nodes || options.memory == g.memory)
     return fail(err, errc::invalid_graph, 0, "merge preparation needs private memory and a valid graph plan");
   if (options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count)
-    return fail(err, errc::unsupported, 0, "merge preparation requires an ordinary reference UA");
+    return fail(err, errc::unsupported, 0, kind == merge_preparation_kind::complete
+      ? "merge preparation requires an ordinary reference UA"
+      : "fragment preparation uses only its source-owned UA boundary");
   if (!g.finalized || !g.memory || !g.nodes.size() || g.root >= g.nodes.size() ||
       g.nodes[g.root].kind != node_kind::ua || !g.reference_sequence.size ||
       g.reference_sequence.offset > g.strings.size() ||
@@ -57,7 +72,7 @@ bool merge_preparation::initialize(const graph& g, const load_options& options,
     return fail(err, errc::invalid_graph, 0, "merge requires a finalized complete graph");
   if (g.nodes.size() > options.max_nodes || g.edges.size() > options.max_edges || g.nodes.size() > __SIZE_MAX__)
     return fail(err, errc::resource_limit, 0, "merge preparation input exceeds graph limits");
-  if (g.nodes[g.root].genome.id || g.nodes[g.root].genome.count) {
+  if (kind == merge_preparation_kind::complete && (g.nodes[g.root].genome.id || g.nodes[g.root].genome.count)) {
     genome_difference_cursor probe{}; error ignored{};
     if (g.genome_storage.begin_difference(g.nodes[g.root].genome, g.nodes[g.root].genome, probe, ignored))
       return fail(err, errc::unsupported, g.root, "ordinary merge input requires a reference UA; use anchored ingestion for fixed boundaries");
@@ -69,6 +84,35 @@ bool merge_preparation::initialize(const graph& g, const load_options& options,
     return true;
   };
   if (cancelled()) return false;
+  if (kind == merge_preparation_kind::anchored_tree) {
+    timer elapsed{report.validation_ns};
+    if (g.root != 0 || g.nodes.size() < 2 || g.edges.size() != g.nodes.size() - 1)
+      return fail(err, errc::invalid_graph, 0, "fragment preparation requires a compact finalized TREE with UA node0");
+    auto checked_options = options;
+    checked_options.root_boundary = {&g.genome_storage, g.nodes[0].genome};
+    if (!validate_semantics(g, checked_options, err, &report.validation)) return false;
+    if (!report.validation.tree_fast_path || g.nodes[0].outgoing_count != 1)
+      return fail(err, errc::unsupported, 0, "fragment preparation requires one synthetic-UA attachment and no alternatives");
+    for (uint64_t i = 1; i < g.nodes.size(); ++i) {
+      const auto& n = g.nodes[i];
+      if (n.outgoing_count == 1)
+        return fail(err, errc::unsupported, i, "fragment contexts do not support unary real inner nodes");
+      if (n.kind != node_kind::leaf) continue;
+      if (n.sample_count > 1 || (n.compat_sample_present && !n.compat_sample.size))
+        return fail(err, errc::unsupported, i, "fragment leaves require one nonempty explicit sample identity");
+      const auto text = n.compat_sample_present ? n.compat_sample : n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+      if (!text.size) return fail(err, errc::invalid_graph, i, "fragment leaves require explicit sample identities");
+      if (n.compat_sample_present && n.sample_count) {
+        const auto other = g.samples[n.samples_begin];
+        if (other.size != text.size)
+          return fail(err, errc::invalid_graph, i, "fragment sample identity aliases disagree");
+        for (uint64_t j = 0; j < other.size; ++j)
+          if (g.strings[other.offset + j] != g.strings[text.offset + j])
+            return fail(err, errc::invalid_graph, i, "fragment sample identity aliases disagree");
+      }
+    }
+    if (cancelled()) return false;
+  }
   for (uint64_t i = 0; i < g.edges.size(); ++i) {
     const auto& edge = g.edges[i];
     if (!finite(edge.weight)) return fail(err, errc::invalid_graph, i, "merge requires finite edge weights");
@@ -84,6 +128,17 @@ bool merge_preparation::initialize(const graph& g, const load_options& options,
   report.payload_bytes = nodes_.capacity() * sizeof(genome_handle);
   {
     timer elapsed{report.projection_ns};
+    if (kind == merge_preparation_kind::anchored_tree) {
+      const auto boundary = g.nodes[0].genome;
+      if (boundary.count > __SIZE_MAX__)
+        return fail(err, errc::overflow, 0, "fragment boundary import workspace overflow");
+      buffer<genome_entry> entries{*memory_, true};
+      if (!entries.reserve(size_t(boundary.count), err)) return false;
+      auto cursor = g.genome_storage.begin(boundary); genome_entry entry{};
+      while (g.genome_storage.next(cursor, entry)) if (!entries.push(entry, err)) return false;
+      if (!genomes_.from_entries(entries.data(), entries.size(), nodes_[0], err)) return false;
+      report.boundary_entries = entries.size();
+    }
     for (uint64_t order = 0; order < g.topological.size(); ++order) {
       if (cancelled()) return false;
       const auto id = g.topological[order];
@@ -154,6 +209,9 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
     const auto& job = jobs[i];
     if (job.scope != merge_preparation_scope::genomes_only && job.scope != merge_preparation_scope::structural)
       return fail(err, errc::invalid_graph, i, "invalid merge preparation scope");
+    if ((job.kind != merge_preparation_kind::complete && job.kind != merge_preparation_kind::anchored_tree) ||
+        (job.kind == merge_preparation_kind::anchored_tree && job.scope != merge_preparation_scope::structural))
+      return fail(err, errc::invalid_graph, i, "invalid merge preparation kind/scope combination");
     if (!fits(job.source, sizeof(graph)) || reinterpret_cast<uintptr_t>(job.source) % alignof(graph) ||
         !fits(job.output, sizeof(merge_preparation)) || reinterpret_cast<uintptr_t>(job.output) % alignof(merge_preparation) ||
         !fits(job.options.memory, sizeof(memory_budget)) || reinterpret_cast<uintptr_t>(job.options.memory) % alignof(memory_budget))

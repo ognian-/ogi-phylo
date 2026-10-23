@@ -233,7 +233,10 @@ ogi::task<void, job_traits> run_merge_preparation_job(merge_preparation_job* job
   if (co_await ogi::cancel_point{}) {
     job->status = merge_preparation_status::cancelled; job->report.cancelled = true; co_return;
   }
-  if (job->output->initialize(*job->source, job->options, job->scope, job->report, job->problem, token))
+  const auto prepared = job->kind == merge_preparation_kind::anchored_tree
+    ? job->output->initialize_fragment(*job->source, job->options, job->report, job->problem, token)
+    : job->output->initialize(*job->source, job->options, job->scope, job->report, job->problem, token);
+  if (prepared)
     job->status = merge_preparation_status::succeeded;
   else job->status = job->report.cancelled ? merge_preparation_status::cancelled : merge_preparation_status::failed;
 }

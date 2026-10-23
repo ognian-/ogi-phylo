@@ -100,11 +100,31 @@ bool leaf_set_store::singleton(uint64_t rank, leaf_set_handle& out, error& err) 
 bool merge_detail::leaf_set_transfer::prepare(const leaf_set_store& source,
                                              leaf_set_store& destination,
                                              error& err) noexcept {
+  return prepare_impl(source, destination, nullptr, 0, false, err);
+}
+bool merge_detail::leaf_set_transfer::prepare_remapped(const leaf_set_store& source,
+    leaf_set_store& destination, const uint64_t* ranks, size_t count, error& err) noexcept {
+  return prepare_impl(source, destination, ranks, count, true, err);
+}
+bool merge_detail::leaf_set_transfer::prepare_impl(const leaf_set_store& source,
+    leaf_set_store& destination, const uint64_t* ranks, size_t count, bool remapped,
+    error& err) noexcept {
   if (attempted_) { ready_ = false; return fail(err, errc::invalid_graph, 0, "leaf-set transfer is one-shot"); }
   attempted_ = true;
   if (&source == &destination || !source.memory_ || !destination.memory_ ||
       source.memory_ == destination.memory_)
     return fail(err, errc::invalid_graph, 0, "leaf-set transfer needs independent initialized stores");
+  if (remapped) {
+    uint64_t bytes{};
+    if (!checked_mul(count, sizeof(uint64_t), bytes) || bytes > __SIZE_MAX__ ||
+        (count && (!ranks || reinterpret_cast<uintptr_t>(ranks) % alignof(uint64_t) ||
+                   bytes > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(ranks))))
+      return fail(err, errc::invalid_graph, 0, "invalid leaf-set lexical rank map span");
+    for (size_t i = 0; i < count; ++i)
+      if (ranks[i] > uint64_t(__INT64_MAX__) || (i && ranks[i - 1] >= ranks[i]))
+        return fail(err, errc::invalid_graph, i, "leaf-set lexical rank map must be injective and increasing");
+    ranks_ = ranks; rank_count_ = count; remapped_ = true;
+  }
   source_ = &source; destination_ = &destination; bound_ = source.nodes_.size();
   uint64_t bytes{};
   if (!checked_mul(bound_, sizeof(uint64_t), bytes) || bytes > __SIZE_MAX__)
@@ -115,7 +135,13 @@ bool merge_detail::leaf_set_transfer::prepare(const leaf_set_store& source,
 }
 bool merge_detail::leaf_set_transfer::import_root(uint64_t root, unsigned depth,
                                                 uint64_t& out, error& err) noexcept {
-  if (!root || leaf(root)) { out = root; return true; }
+  if (!root) { out = root; return true; }
+  if (leaf(root)) {
+    if (!remapped_) { out = root; return true; }
+    const auto rank = rank_of(root);
+    if (rank >= rank_count_) return fail(err, errc::invalid_graph, rank, "prepared leaf rank is outside its map");
+    out = leaf_tag | ranks_[size_t(rank)]; return true;
+  }
   if (depth >= 64 || root > bound_)
     return fail(err, errc::invalid_graph, 0, "invalid prepared leaf-set branch");
   if (map_[size_t(root - 1)]) { ++memo_hits; out = map_[size_t(root - 1)]; return true; }
@@ -124,8 +150,21 @@ bool merge_detail::leaf_set_transfer::import_root(uint64_t root, unsigned depth,
   uint64_t left{}, right{}, imported{};
   if (!import_root(node.left, depth + 1, left, err) ||
       !import_root(node.right, depth + 1, right, err)) return false;
-  ++intern_attempts;
-  if (!destination_->intern(left, right, imported, err)) return false;
+  if (remapped_) {
+    ++union_calls;
+    const auto visits = destination_->metrics_.union_node_visits, nodes = destination_->nodes_.size();
+    leaf_set_handle result{}; bool overlap{};
+    const auto okay = destination_->unite({left, destination_->count(left)},
+        {right, destination_->count(right)}, result, overlap, err);
+    union_visits += destination_->metrics_.union_node_visits - visits;
+    new_branches += destination_->nodes_.size() - nodes;
+    if (!okay) return false;
+    if (overlap) return fail(err, errc::invalid_graph, 0, "mapped leaf-set branches overlap");
+    imported = result.id;
+  } else {
+    ++intern_attempts;
+    if (!destination_->intern(left, right, imported, err)) return false;
+  }
   map_[size_t(root - 1)] = imported; out = imported; return true;
 }
 bool merge_detail::leaf_set_transfer::import(leaf_set_handle input,

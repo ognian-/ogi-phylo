@@ -6,6 +6,7 @@
 namespace ogi_phylo {
 
 enum class merge_preparation_scope : uint8_t { genomes_only, structural };
+enum class merge_preparation_kind : uint8_t { complete, anchored_tree };
 
 struct merge_preparation_report {
   bool attempted{}, prepared{}, cancelled{};
@@ -28,6 +29,9 @@ struct merge_preparation_report {
   // the whole owning-budget observations include every charged allocation.
   uint64_t names_ns{}, ranks_ns{}, structure_ns{}, structural_payload_bytes{};
   uint64_t structural_leaf_branches{}, structural_leaf_branch_bytes{}, structural_leaf_index_bytes{};
+  merge_preparation_kind kind{merge_preparation_kind::complete};
+  uint64_t boundary_entries{}, validation_ns{};
+  validation_metrics validation{};
 };
 struct merge_prepared_add_report {
   bool attempted{}, added{};
@@ -63,11 +67,15 @@ class merge_preparation {
   const graph* source_{};
   memory_budget* memory_{};
   bool attempted_{}, ready_{};
+  merge_preparation_kind kind_{merge_preparation_kind::complete};
   storage_pool pool_{};
   genome_store genomes_{};
   buffer<genome_handle> nodes_{};
   bool prepare_structure(const graph&, const load_options&, merge_preparation_report&,
                          error&, ogi::stop_token) noexcept;
+  bool initialize_impl(const graph&, const load_options&, merge_preparation_scope,
+                       merge_preparation_kind, merge_preparation_report&,
+                       error&, ogi::stop_token) noexcept;
  public:
   merge_preparation() noexcept = default;
   ~merge_preparation();
@@ -79,6 +87,12 @@ class merge_preparation {
                   error&, ogi::stop_token = {}) noexcept;
   bool initialize(const graph&, const load_options&, merge_preparation_scope,
                   merge_preparation_report&, error&, ogi::stop_token = {}) noexcept;
+  // Explicit compact TREE role, including an empty owned UA boundary. The
+  // boundary is source.node0, never options.root_boundary; private validation
+  // checks caches/explicit identities before reconstructing absolute genomes.
+  // This artifact is not accepted by ordinary add_prepared.
+  bool initialize_fragment(const graph&, const load_options&, merge_preparation_report&,
+                           error&, ogi::stop_token = {}) noexcept;
   bool usable() const noexcept { return ready_; }
   bool fresh() const noexcept { return !attempted_; }
   const graph* source() const noexcept { return ready_ ? source_ : nullptr; }
@@ -95,6 +109,9 @@ struct merge_preparation_job {
   error problem{};
   merge_preparation_report report{};
   merge_preparation_scope scope{merge_preparation_scope::genomes_only};
+  // anchored_tree requires structural scope; queued/preflight failures do not
+  // turn an unattempted report into a claimed anchored preparation.
+  merge_preparation_kind kind{merge_preparation_kind::complete};
 };
 struct merge_preparation_batch_metrics {
   uint32_t workers_requested{}, workers_used{};

@@ -944,6 +944,129 @@ struct merge_impl {
     statistics.finish();
     return true;
   }
+  bool import_prepared_genomes(const merge_preparation& prepared,
+      buffer<local_node>& local, uint64_t& roots, uint64_t& map_bytes,
+      uint64_t& elapsed, error& err, merge_metrics* observed = nullptr) noexcept {
+    snapshot_observation_timer transfer_timer{&elapsed};
+    const auto& g = *prepared.source_;
+    snapshot_detail::shared_genome_transfer transfer{};
+    const bool shared = prepared.genomes_.mode() == genome_mode::shared && options.genomes == genome_mode::shared;
+    if (shared && !transfer.prepare(prepared.genomes_, genome_storage, err)) return false;
+    if (shared) map_bytes = transfer.metrics().map_bytes;
+    buffer<genome_entry> copied{memory, true};
+    for (uint64_t order = 0; order < g.topological.size(); ++order) {
+      const auto id = g.topological[order];
+      if (id == g.root) { local[size_t(id)].canonical = 0; continue; }
+      genome_handle owned{}; ++roots;
+      const auto input = prepared.nodes_[size_t(id)];
+      if (shared) {
+        if (!transfer.import(input, owned, err)) return false;
+      } else {
+        if (input.count > __SIZE_MAX__ || !copied.resize(size_t(input.count), err)) return false;
+        auto cursor = prepared.genomes_.begin(input); genome_entry entry{}; size_t written{};
+        while (prepared.genomes_.next(cursor, entry)) copied[written++] = entry;
+        memory.note_copy(written * sizeof(genome_entry));
+        if (!genome_storage.from_entries(copied.data(), written, owned, err)) return false;
+      }
+      if (observed) accumulate(observed->add_genome_intern_attempts);
+      if (!intern_genome(owned, local[size_t(id)].genome, err)) return false;
+    }
+    return true;
+  }
+  bool stage_prepared_fragment(const merge_preparation& prepared,
+      merge_prepared_fragment_report& report, uint64_t& canonical_root,
+      uint64_t& source_root, float& weight, merge_metrics& metrics, error& err) noexcept {
+    const auto& g = *prepared.source_; const auto& s = *prepared.structure_;
+    auto& work = report.work;
+    add_timer setup{work.setup_ns};
+    if (!metrics.graphs_added || universe == none)
+      return fail(err, errc::invalid_graph, 0, "fragment contexts require a seeded complete merge owner");
+    if (g.reference_sequence.size != reference.size())
+      return fail(err, errc::invalid_graph, 0, "fragment reference sequences differ");
+    for (size_t i = 0; i < reference.size(); ++i)
+      if (g.strings[g.reference_sequence.offset + i] != reference[i])
+        return fail(err, errc::invalid_graph, i, "fragment reference sequences differ");
+    buffer<local_node> local{memory, true};
+    buffer<uint64_t> ranks{memory, true}, clades{memory, true};
+    buffer<uint8_t> name{memory, true};
+    if (!local.resize(size_t(g.nodes.size()), err) || !ranks.resize(s.names.size(), err)) return false;
+    report.rank_map_bytes = ranks.capacity() * sizeof(uint64_t);
+    report.boundary_entries = prepared.nodes_[0].count;
+    setup.finish();
+    add_timer ingestion{work.local_ns};
+    const auto transferred = import_prepared_genomes(prepared, local, report.transfer_roots,
+        report.transfer_map_bytes, report.transfer_ns, err);
+    work.local_nodes = report.transfer_roots;
+    if (!transferred) return false;
+    for (uint64_t id = 1; id < g.nodes.size(); ++id) {
+      if (g.nodes[id].kind != node_kind::leaf) continue;
+      auto& value = local[size_t(id)]; const auto& identity = s.names[size_t(s.labels[size_t(id)].name)];
+      if (identity.text.size > __SIZE_MAX__ || !name.resize(size_t(identity.text.size), err)) return false;
+      uint64_t hash = 14695981039346656037ULL;
+      for (size_t i = 0; i < name.size(); ++i) { name[i] = s.byte(identity, i); hash = (hash ^ name[i]) * 1099511628211ULL; }
+      value.sample = text_index.find(hashed(hash), [&](uint64_t candidate) {
+        return text_equal(candidate, name.data(), name.size());
+      });
+      if (value.sample == none) return fail(err, errc::invalid_graph, id, "fragment introduces a sample identity");
+      const auto record = sample_index.find(hashed(mix(0x6437caabULL, value.sample)), [&](uint64_t candidate) {
+        return samples[candidate].sample == value.sample;
+      });
+      if (record == none || samples[record].genome != value.genome || samples[record].canonical == none)
+        return fail(err, errc::invalid_graph, id, "fragment sample identity has a changed genome");
+      value.canonical = samples[record].canonical; value.leaves = nodes[value.canonical].leaves;
+      ranks[size_t(identity.rank)] = sample_ranks[size_t(value.sample)];
+    }
+    merge_detail::leaf_set_transfer transfer;
+    struct observed {
+      const merge_detail::leaf_set_transfer& transfer; merge_prepared_fragment_report& out;
+      ~observed() {
+        out.leaf_transfer_roots = transfer.roots; out.leaf_transfer_source_branches = transfer.source_branches();
+        out.leaf_transfer_map_bytes = transfer.map_bytes(); out.leaf_transfer_branches = transfer.branches;
+        out.leaf_transfer_memo_hits = transfer.memo_hits; out.leaf_transfer_union_calls = transfer.union_calls;
+        out.leaf_transfer_union_visits = transfer.union_visits; out.leaf_transfer_new_branches = transfer.new_branches;
+      }
+    } observe{transfer, report};
+    {
+      snapshot_observation_timer elapsed{&report.leaf_transfer_ns};
+      if (!transfer.prepare_remapped(s.sets, leaf_storage, ranks.data(), ranks.size(), err)) return false;
+    }
+    for (uint64_t order = g.topological.size(); order-- > 1;) {
+      const auto id = g.topological[order]; const auto& n = g.nodes[id]; auto& value = local[size_t(id)];
+      ++report.structural_nodes;
+      if (n.kind == node_kind::leaf) { ++nodes[value.canonical].source_count; ++metrics.duplicate_nodes; continue; }
+      const auto& label = s.labels[size_t(id)]; clades.clear();
+      {
+        snapshot_observation_timer elapsed{&report.leaf_transfer_ns};
+        leaf_set_handle owned{};
+        if (!transfer.import(label.leaves, owned, err) || !intern_leaf_set(owned, value.leaves, err)) return false;
+        for (uint64_t i = 0; i < label.count; ++i) {
+          uint64_t clade{};
+          if (!transfer.import(s.partitions[size_t(label.begin + i)], owned, err) ||
+              !intern_leaf_set(owned, clade, err) || !clades.push(clade, err)) return false;
+          ++report.structural_partition_entries;
+        }
+      }
+      // A strictly increasing rank map preserves set-sequence lexical order;
+      // prepared partitions need no second sort after exact subset binding.
+      uint64_t partition{};
+      if (!intern_sequence(partitions, partition_index, clades.data(), clades.size(), partition, err) ||
+          !publish_node(value, n.kind, false, partition, metrics, err)) return false;
+    }
+    const auto root_edge = g.outgoing[g.nodes[0].outgoing_begin]; source_root = g.edges[root_edge].child;
+    canonical_root = local[size_t(source_root)].canonical; weight = g.edges[root_edge].weight;
+    if (leaf_sets[local[size_t(source_root)].leaves].count >= leaf_sets[universe].count)
+      return fail(err, errc::unsupported, source_root, "fragment contexts require a proper subset of the complete sample universe");
+    for (uint64_t i = 0; i < g.edges.size(); ++i) {
+      const auto& e = g.edges[i]; if (!e.parent) continue;
+      const auto p = local[size_t(e.parent)].canonical, c = local[size_t(e.child)].canonical;
+      if (leaf_sets[nodes[p].leaves].count <= leaf_sets[nodes[c].leaves].count)
+        return fail(err, errc::unsupported, i, "fragment edges must strictly decrease the sample set");
+      bool duplicate{}; ++work.internal_edges;
+      if (!intern_edge(p, c, e.weight, duplicate, err)) return false;
+      if (duplicate) ++metrics.duplicate_edges;
+    }
+    return true;
+  }
   bool intern_edge(uint64_t parent, uint64_t child, float weight,
                    bool& duplicate, error& err, uint64_t* canonical = nullptr) noexcept {
     if (parent == child) return fail(err, errc::unsupported, child, "canonicalization collapses a degenerate unary edge");
@@ -1215,7 +1338,8 @@ bool merge_dag::add_prepared(const merge_preparation& prepared,
   add_account account{metrics};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
   auto& m = *impl_; m.okay = false; report.attempted = true;
-  if (!prepared.usable() || !prepared.source_ || prepared.memory_ == &m.memory || prepared.source_->memory == &m.memory)
+  if (!prepared.usable() || !prepared.source_ || prepared.kind_ != merge_preparation_kind::complete ||
+      prepared.memory_ == &m.memory || prepared.source_->memory == &m.memory)
     return fail(err, errc::invalid_graph, 0, "merge import requires a usable independent preparation and frozen source");
   const auto& g = *prepared.source_;
   report.source_nodes = g.nodes.size(); report.source_edges = g.edges.size();
@@ -1248,33 +1372,8 @@ bool merge_dag::add_prepared(const merge_preparation& prepared,
   if (!clades.reserve(size_t(max_operands), err) || !operands.reserve(size_t(max_operands), err) ||
       (max_operands > 1 && !workspace.reserve(size_t(max_operands), err))) return false;
   setup.finish();
-  {
-    snapshot_observation_timer transfer_timer{&report.transfer_ns};
-    snapshot_detail::shared_genome_transfer transfer{};
-    const bool shared = prepared.genomes_.mode() == genome_mode::shared && m.options.genomes == genome_mode::shared;
-    if (shared && !transfer.prepare(prepared.genomes_, m.genome_storage, err)) return false;
-    if (shared) report.transfer_map_bytes = transfer.metrics().map_bytes;
-    buffer<genome_entry> copied{m.memory, true};
-    for (uint64_t order = 0; order < g.topological.size(); ++order) {
-      const auto id = g.topological[order];
-      if (id == g.root) { local[size_t(id)].canonical = 0; continue; }
-      genome_handle owned{}; ++report.transfer_roots;
-      const auto input = prepared.nodes_[size_t(id)];
-      if (shared) {
-        if (!transfer.import(input, owned, err)) return false;
-      } else {
-        // materialize() charges its SOURCE ledger; use private destination
-        // scratch and a read-only cursor instead, including cross-mode import.
-        if (input.count > __SIZE_MAX__ || !copied.resize(size_t(input.count), err)) return false;
-        auto cursor = prepared.genomes_.begin(input); genome_entry entry{}; size_t written{};
-        while (prepared.genomes_.next(cursor, entry)) copied[written++] = entry;
-        m.memory.note_copy(written * sizeof(genome_entry));
-        if (!m.genome_storage.from_entries(copied.data(), written, owned, err)) return false;
-      }
-      accumulate(metrics.add_genome_intern_attempts);
-      if (!m.intern_genome(owned, local[size_t(id)].genome, err)) return false;
-    }
-  }
+  if (!m.import_prepared_genomes(prepared, local, report.transfer_roots,
+        report.transfer_map_bytes, report.transfer_ns, err, &metrics)) return false;
   if (prepared.structure_) {
     if (!m.finish_structural_add(*prepared.structure_, local, metrics, report, start, err)) return false;
   } else if (!m.finish_graph_add(g, local, name, generated, clades, operands, workspace, metrics, start, err)) return false;
@@ -2108,6 +2207,47 @@ bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
       !fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
   m.okay = true;
   account.succeeded = true;
+  return true;
+}
+
+bool merge_dag::add_fragment_prepared_contexts(const merge_preparation& prepared,
+    merge_prepared_fragment_report& report, error& err) noexcept {
+  report = {};
+  retained_stage_account observed{report.total_ns, report.problem, report.problem_offset, err};
+  fragment_account account{metrics};
+  if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
+  auto& m = *impl_; m.okay = false; report.attempted = true;
+  report.context_prefix_nodes = m.nodes.size();
+  struct work_account {
+    merge_metrics& metrics; const fragment_context_work& work;
+    ~work_account() {
+      accumulate(metrics.fragment_setup_ns, work.setup_ns); accumulate(metrics.fragment_validation_ns, work.validation_ns);
+      accumulate(metrics.fragment_local_ns, work.local_ns); accumulate(metrics.fragment_context_ns, work.context_ns);
+      accumulate(metrics.fragment_statistics_ns, work.statistics_ns); accumulate(metrics.fragment_local_nodes, work.local_nodes);
+      accumulate(metrics.fragment_internal_edges, work.internal_edges); accumulate(metrics.fragment_context_attachments, work.context_attachments);
+      accumulate(metrics.fragment_context_node_scans, work.context_node_scans); accumulate(metrics.fragment_context_partition_probes, work.context_partition_probes);
+      accumulate(metrics.fragment_statistics_leaf_sets, work.statistics_leaf_sets);
+      accumulate(metrics.fragment_projection_work.edges, work.projection.edges);
+      accumulate(metrics.fragment_projection_work.mutation_records, work.projection.mutation_records);
+      accumulate(metrics.fragment_projection_work.allele_values, work.projection.allele_values);
+      accumulate(metrics.fragment_projection_work.shared_updates, work.projection.shared_updates);
+      accumulate(metrics.fragment_projection_work.copied_materializations, work.projection.copied_materializations);
+      accumulate(metrics.fragment_projection_work.copied_builds, work.projection.copied_builds);
+    }
+  } work_observation{metrics, report.work};
+  if (!prepared.usable() || !prepared.source_ || !prepared.structure_ ||
+      prepared.kind_ != merge_preparation_kind::anchored_tree || prepared.memory_ == &m.memory ||
+      prepared.source_->memory == &m.memory)
+    return fail(err, errc::invalid_graph, 0, "fragment import requires an independent anchored TREE preparation");
+  report.source_nodes = prepared.source_->nodes.size(); report.source_edges = prepared.source_->edges.size();
+  const auto leaf_sets_before = m.leaf_sets.size(); staged_fragment staged{};
+  report.local_staged = m.stage_prepared_fragment(prepared, report, staged.canonical_root,
+                                                 staged.source_root, staged.weight, metrics, err);
+  if (!report.local_staged) return false;
+  fragment_work_view work{report.work};
+  report.attached = attach_fragment(m, staged, report.context_prefix_nodes, metrics, work, err);
+  if (!report.attached || !fragment_statistics(m, leaf_sets_before, metrics, work, err)) return false;
+  m.okay = true; account.succeeded = observed.succeeded = true;
   return true;
 }
 
