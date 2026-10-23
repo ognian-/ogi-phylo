@@ -32,7 +32,46 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign101 qualifies below; reviewed clean closure counts ordinal4 once.
+Campaign101 is closed. Campaign102 follows; ordinal5 is not counted.
+
+## Campaign102 — automatic clade-routing ALL over owned Fitch trees: planned,4/10
+
+Selected after actual paired69/101 clean/drained closure at4/10. Add one typed
+automatic ALL pass over1..4 owned Fitch TREE handles, explicit zero-based iteration /
+switch_after, min/max leaf bounds, selection seed and existing radius/CAP. A small
+anchored helper scans physical node-ID order, filters non-UA/nonleaf INCLUDING
+real root, computes checked parent-edge mutation_count²+1 weights and unbiased
+keyed CDF choices. Pre-switch/no eligible/singleton need0 draws; new deterministic
+P1/P4 contract, not reference mt19937 bit parity. Full-root/no-candidate routes
+the SAME original whole tree; proper selection extracts its actual owned parent
+boundary. Reject sampled_tree role: its edge annotations may precede fresh Fitch
+assignment. Existing sample_min_trees→fitch_trees supplies valid public sources.
+
+The old whole-merger collector resamples; extend the existing direct-source ALL
+factory with per-row whole/proper sinks instead. Scope anchored.hpp/.cpp,
+larch3.hpp, larch3_merger.cpp and larch3_workspace.cpp, no new kernel/copied
+pipeline/command framework/public fragment handles or CURRENT snapshot/DP.
+Preserve raw score→fresh Fitch TOTAL/UA verification→baseline imports and the
+all-scan/all-candidate verified/join/rollback barriers before candidate imports.
+All selection/extraction validation is pre-baseline; later errors retain honest
+baseline/public import prefixes and native poison. Keep all proper private graph
+owners until runtime/query borrowers drain, then retire before return.
+
+Conservative held admission counts inventory(MERGE/source LIMITs)+CTRL+COUNT*
+(proper-extraction OUTPUT+WORK+ASSIGNED OUTPUT), with actual CURRENT separate and
+unused whole-row extraction current0. Caller radius/CAP remain explicit; selected
+oversized rows fail before imports, never redraw/filter by budget. Reports carry
+actual selection/RNG, mixed whole/local imports and LAST/work/budget/status;
+no invented published handles. No extra registry slots, including full16.
+
+Independent literal eligible weights/CDF/root/switch/empty fallback, raw sampled5
+versus Fitch4 annotation control, proper CAA/GAA exterior contexts/fixed boundary,
+mixed/repeated rows/P1P4 science/RNG, source-free ownership and preadd versus
+incomplete/late-poison prefixes qualify. Affected Release/focused D/A/U/T and
+normal performance/build/RSS/fanout feedback; root max4 jobs/external70/102,
+disjoint authors/reviews/scoped actual clean closure count ordinal5 once. This
+closes one useful selection/routing gap; whole iteration orchestration, shared
+novelty, radius/resampling and objective-patience/drift/resume remain later work.
 
 ## Campaign101 — resident request-final prepared fragments: complete at reviewed clean closure,4/10
 
