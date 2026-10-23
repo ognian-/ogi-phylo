@@ -2,9 +2,9 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **6/10 complete; SAME goal
+Exactly ten NEW campaigns under one active goal, **7/10 complete; SAME goal
 ACTIVE** after reviewed scoped commits and actual clean/drained closure;
-four campaigns remain, as recorded in
+three campaigns remain, as recorded in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
@@ -14,7 +14,7 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign114 — exact64 full-minimum-tree uniform sampling: planned
+## Campaign114 — exact64 full-minimum-tree uniform sampling: complete at reviewed clean closure,7/10
 
 Selected after actual81/113 clean/drained closure22:26:50UTC. Opt-in two-value
 local_edges/full_minimum_trees policy on minimum-plan preparation and typed
@@ -49,6 +49,30 @@ owned-view equivalence, raw minimum versus fresh Fitch distinction. About64
 independent binary choices prove2^64 overflow before outputs; a nonoptimal huge
 branch must be ignored. Alias/prestop/quota/resource/lifetime checks and honest
 build/runtime costs. Optimizer integration and arbitrary counts remain later.
+
+Production `f8bb3c0`, guards `696431e` and science `e564043` retain old local
+defaults while adding root-optimal exact64 counts and integer-weighted physical
+edge choice.
+The one extra table is an existing source/controller-owned charge counted once;
+views retain the policy and owned outputs survive all borrowed owners.
+Independent valid63/64-choice families distinguish2^63 success from2^64 overflow
+before plan/output publication. A real stored no-op record excludes a huge
+nonoptimal branch, preserving root count1; no fake trusted plan/source fields.
+Guards cover policy/reinit/quota/prestop/view mismatch, native
+CURRENT dedup and resident112MiB/−1/ALLNONE/aliases/full16/source-free cleanup.
+The independent1-versus3 completion oracle pins four exact1/4 probabilities versus
+local1/2,1/6,1/6,1/6, keyed integer CDFs and full owned/view/WORK payloads. Equal
+payload paths remain distinct physical occurrences; raw minimum records and
+fresh Fitch are separate objectives. No unrestricted-count/parity claim follows.
+FIRST production PASS42.385s/max-child130,972KiB/32TUs, reused incremental raw /
+resident header fanout rather than a timing/scaling win. FIRST staged Release9
+is old7+guard1 then science1; FIRST D/A/U/T6 each PASS without failures/repairs /
+retries/UNKNOWN/CLI/replay. Fixture source-review refinements preceded execution.
+Paired C82 FIRST Release6/144 CLI and D/A/U/T NEW2/48 all PASS. Qualification
+lanes are drained; originals/costs stay external82.2ZFUeY. Final review/scoped
+commits and actual clean/drained closure count7 once under the SAME ACTIVE goal;
+three remain. Exact64 range stays bounded; optimizer integration/arbitrary counts
+and remaining non-ML parity are unfinished; no next scope is selected.
 
 ## Campaign113 — actual-endpoint-depth fanout radius: complete at reviewed clean closure,6/10
 

@@ -5,7 +5,28 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [actual endpoint-depth fanout](#one-hundred-and-thirteenth-campaign-actual-endpoint-depth-fanout), qualified as below. Ordinal6 reaches6/10 only at reviewed paired C81/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [exact64 full-minimum-tree sampling](#one-hundred-and-fourteenth-campaign-exact64-full-minimum-tree-sampling), qualified as below. Ordinal7 reaches7/10 only at reviewed paired C82/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and fourteenth campaign: exact64 full-minimum-tree sampling
+
+Reviewed plan `71248f7` precedes production `f8bb3c0`, guards `696431e` and science `e564043`. Opt-in full_minimum_trees reuses the sampler/views/executor and typed resident sample_min_trees transaction; old APIs/default local_edges streams and allocations remain unchanged. After whole-source record-cost DP, ONE extra uint64/node table marks root-optimal reachability and counts SUMs within clades/PRODUCTs across clades. Checked overflow fails before plan/output publication; excluded nonoptimal subtrees are not counted, although ordinary validation/cost work still visits the source. No saturation, floating approximation or bigint fallback.
+The legal9N15E literal source has1 versus3 optimal completions below the root: four physical source-edge-occurrence trees get exact1/4 each, versus old local1/2,1/6,1/6,1/6. Integer prefixes/keyed IDs0/1/3/14 select full forms1/0/3/2 versus local1/0/3/0; these are exact stream/CDF assertions, not empirical frequency tolerances. Three payload-identical binary alternatives still count separately despite only two unique topologies. Equal/negative/signed-zero float weights do not replace mutation-record costs or physical identity.
+The8N11E record fixture has source minimum4/count2, while the SAME selected WORK topology's fresh Fitch score is2. A sole eligible UA edge consumes0 draws despite two descendant completions. Each mark/count pass visits9 nodes and records30 physical edge examinations (15 edges visited twice); counting covers12 clades, versus filtered7 nodes/18 examinations/7 clades. Root count and count payload remain distinct from cost payload and owning-budget charges. Guards prove2^64 overflow, irrelevant nonoptimal multiplicity, cancellation/quota/aliases/reinit and unchanged outputs on failed resident publication.
+
+Native P1/shared and P4/copied paths verify every owned/view payload, genome, source ID, annotation, mutation/allele/chromosome and weight bit; WORK preserves selected topology/genomes/weights and survives plan/view retirement while still borrowing source. Owned graphs survive source retirement. Resident P1/P4 uses the actual wire projection, old/default controls, full16 slots and source-free outputs. RAW payload/store metrics stay fixed while shared MAIN wrapper histories grow. Native SOURCE/CTRL CURRENT includes the count table ONCE; resident inventory/private LIMIT admission is separate. Source-only fixture shape corrections preceded execution, with no runtime repair or weakened WORK proof.
+ALL actual FIRST attempts pass: Release9 is deliberately retained(old7+guard1) + science1, not one matrix/replay; each D/A/U/T6 is a first exact scope. No compile/runtime failures, repairs/retries, UNKNOWN outcomes or CLI runs; captured/tool statuses0.
+
+| Actual first scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release old7+guard1 | 12.268874923 | 4.843578508 | 108004 |
+| Release science1 | 4.463379800 | .060350833 | 94912 |
+| Debug6 | 19.455312186 | 2.855779512 | 130968 |
+| ASan6 | 30.119384592 | 6.805730179 | 215492 |
+| UBSan6 | 38.149530706 | 4.333271002 | 216416 |
+| TSan6 | 24.610919209 | 15.859928474 | 150216 |
+
+FIRST production configure.436439172/build42.385322269s/max-child RSS130972KiB,32 C++/two archives, j2. After C drain all test builds used exclusive j4: initial eight C++/eight links; science one/one; each Dev38 C++/two archives/six links. The header rebuild fanout is an actual coupling cost.
+Originals and complete configuration/runtime metrics remain external `campaign82-larch114.2ZFUeY/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. Exact uint64 completion range is bounded; no unrestricted-count/20B, real-data, timing/scaling win, optimizer-policy propagation, script integration or full sampling parity is claimed. Ordinal7 counts ONCE at final paired C82/reviewed commits/actual clean-drained fence,7/10 under the same active goal.
 
 ## One hundred and thirteenth campaign: actual endpoint-depth fanout
 
