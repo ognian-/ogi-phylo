@@ -5,7 +5,81 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [retained-source weighted radius ladder](#one-hundred-and-fifth-campaign-retained-source-weighted-radius-ladder), qualified as below. Ordinal8 is counted once at reviewed paired C73/scoped-commit/four-repo clean-drained closure,8/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+Current implementation: [conditional whole-tree CURRENT refresh](#one-hundred-and-sixth-campaign-conditional-whole-tree-current-refresh), qualified as below. Ordinal9 is counted once at reviewed paired C74/scoped-commit/four-repo clean-drained closure,9/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+
+## One hundred and sixth campaign: conditional whole-tree CURRENT refresh
+
+Reviewed plan `3427997` precedes production `e91d090`, guards `21a745e`, core
+science `05959cc` and mixed science `9ab51c6`. The existing typed radius ladder
+optionally refreshes next-active WHOLE rows after ANY successful selected import,
+only with remaining old-bound radius/stage budget. Proper rows stay fixed.
+One shared CURRENT snapshot/SOURCE LIMIT, minimum plan/selected views and fresh
+Fitch TREE assignments replace those whole sources; no reselection, extra pool,
+public slot or per-row snapshot. Default disabled preserves105 without SOURCE
+reservation. No-accept/no-next/proper-only paths do no actual refresh work.
+
+Original owned SOURCE Fitch4 is independently fixed in the disabled control.
+Enabled CT stages have generations0/1/2 and fresh baselines4/3/2. Actual stored
+refresh DP minima3/2 and fresh Fitch3/2 happen to agree here but occupy separate
+report fields. Domains12/10/4, best indices6 then18 (new IDs b6→e9), and changed
+CC→AC inner genomes derive from literal canonical TREE/Sankoff math. Final
+19N31E20M has six inputs/source61N57E/duplicates37N26E; the refreshed bridge is1,
+versus inherited6 in the frozen control. Source input payloads/ledgers stay intact.
+
+An independently keyed three-way minimum choice seed1979/id13 gives ticket0,
+selecting the literal STAR; real depth2→1/bound4→2 prevents radius4 work. Its
+9N14E0M union pins UA bridge1 and preserved b weight5. Compatible mixed rows
+separately give20N43E14M, six complete inputs/source46N40E, fragment calls4 /
+attachments8/duplicates41N21E. CAA proper source/boundary and CAA outside plus
+BOTH CAA/GAA exterior contexts survive whole refresh. Whole source shrinks2→1;
+only original proper row13 continues radius4, generation0/continuous24N77E WORK.
+Fallback P1/P4 and keyed selection seed7/ticket2 agree; refresh seed0/id14 chooses
+STAR among FOUR minimum UA edges, even though one edge has two inner worlds.
+This is locally uniform minimum-edge sampling, not full-tree uniformity or
+reference MT19937 bit parity. Full16 slots, repeated owned-source checks and
+input drops before explicit publication/merger retirement qualify exact genomes,
+partitions, occurrences, signed weights and independent owned-output validation.
+
+Old whole WORK retires before its source replacement. Each actual refresh does
+TWO topology initializations (temporary selected-view WORK for fresh Fitch, then
+new MAIN WORK), an explicit copy cost. Whole TREE sources reuse unused extraction
+OUTPUT budgets with an honest private-TREE role; proper sources retain theirs.
+SOURCE is admitted once; persistent WORK/QUERY/OUTPUT budget histories cover the
+whole call once. LAST MAIN metrics differ from SUM retired MAIN generations and
+LAST temporary metrics: CT retired80N258E versus final38N121E, temporary10N9E.
+All private CURRENT is zero after drain; caller sizeof is not a budget charge.
+Guards preserve preflight/skip paths and the real17N26E18M public prefix on late
+SOURCE1B failure, with no next-radius baseline. No initial global-objective
+snapshot/DP is added; objective-aware pre-iteration accounting remains outer work.
+
+All actual FIRST attempts pass: Release11 is deliberately staged guard1 + core /
+old9 + mixed1, and each D/A/U/T7 is base6 + mixed1. There was no base/guard replay
+or single all-pass11/7 matrix. The entire selected scope is native; NO CLI tests.
+
+| Actual first scope | Configure s | Base build / test s | Mixed build / test s | Native checks |
+| --- | ---: | ---: | ---: | --- |
+| Release guard | .430558117 | 4.814871785 / .302647154 | — | 1 |
+| Release core/old | .422914965 | 15.333097708 / 1.025559287 | 4.368720065 / .061044846 | 9+1 |
+| Debug | .576824696 | 16.813390463 / 2.406840076 | 1.862436264 / .123490497 | 6+1 |
+| ASan | .571876650 | 25.484857674 / 4.174410573 | 2.657723034 / .214521769 | 6+1 |
+| UBSan | .580937021 | 32.407037162 / 3.421124465 | 3.206977325 / .169461848 | 6+1 |
+| TSan | .578080093 | 20.619497275 / 11.606303566 | 2.175159281 / .505381182 | 6+1 |
+
+FIRST production configure.426363309/build11.483805863s/max-child RSS123400KiB;
+14 C++/one archive. ALL builds j4: guard one C++/one link, core ten/ten, each Dev
+base21 C++/one archive/seven links; every mixed supplement one C++/one link with
+no repeated configure. Guard/core build RSS102788/104060KiB; Dev base
+127348/211760/215344/149284; mixed R/D/A/U/T102688/110280/110644/117528/112900.
+All captured/tool statuses0, no compile/runtime failure, repair/retry or UNKNOWN.
+Copied reused-profile failure indices are stale, not current failures. Originals /
+summary remain external `campaign74-larch106.V1VWrU`; App native work is drained.
+Costs are configured incremental/nonisolated observations; wait4 RSS is max
+child/descendant, not simultaneous aggregate/compiler-only memory. No real-data
+run, timing/scaling win or full optimizer parity is claimed. Accepted-import-only
+refresh is intentional; reference nonempty-move quirks, outer objective-aware
+patience/drift/resume and other sampling objectives remain gaps. Ordinal9 closes
+ONCE at9/10 at final reviewed paired C74/scoped commits/actual clean-drained
+fence under the SAME ACTIVE ten-campaign goal.
 
 ## One hundred and fifth campaign: retained-source weighted radius ladder
 

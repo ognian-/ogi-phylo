@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **8/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **9/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign105 is closed. Campaign106 follows; ordinal9 is not counted.
+Campaign106 is closed; ordinal9 is counted once.
 
-## Campaign106 — conditional whole-tree CURRENT refresh: planned,8/10
+## Campaign106 — conditional whole-tree CURRENT refresh: complete at reviewed clean closure,9/10
 
 Selected after actual paired73/105 clean/drained closure17:37:28UTC. Extend the
 105 typed ladder, only larch3.hpp and resident merger/workspace implementations.
@@ -74,6 +74,21 @@ original failures externally. Affected Release/focused D/A/U/T and build/RSS /
 fanout feedback, root max4 jobs/external74.V1VWrU. Paired C74/reviews/scoped docs /
 actual clean-drained closure count ordinal9 once. Outer objective-aware patience
 /drift/resume, other sampling objectives and full non-ML parity remain gaps.
+
+Production `e91d090`, guards `21a745e`, core science `05959cc` and mixed science
+`9ab51c6` pass independent reviews. Conditional ONE-SOURCE admission/zero skipped
+work, two topology initializations per refresh, private genotype/ID/weight/bound
+changes and generation-LAST versus whole budgets are explicit. Mixed20N/43E/14M
+keeps proper CAA/exterior fixed while only whole refreshes; SOURCE1B failure and
+late chosen-native poison retain honest earlier prefixes/source-free ownership.
+Release guard1 + core/base9 + mixed1 and each D/A/U/T base6 + mixed1 pass on
+FIRST attempts. R11/Dev7 are staged composites, not single matrices or replays;
+no actual failure/production defect found, no speed/parity claim. Native/compiler
+work is drained; RESULTS/external74.V1VWrU own exact attempts/costs. Paired C74
+FIRST R6/144 and D/A/U/T2/48 qualifies. Reviewed scoped actual clean/drained
+closure counts ordinal9 ONCE at ACTIVE9/10.
+CURRENT-source rounds/raw-DP patience are next UNSELECTED candidates; outer
+orchestration/full non-ML parity remain unfinished.
 
 ## Campaign105 — retained-source weighted radius ladder: complete at reviewed clean closure,8/10
 
