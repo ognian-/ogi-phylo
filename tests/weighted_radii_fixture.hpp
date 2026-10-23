@@ -76,4 +76,23 @@ inline fc::model proper_complete() {
   fc::add(out,1,13,0,-0.0f);fc::add(out,2,13,0,-0.0f);fc::add(out,13,14,1,1);
   fc::add(out,13,7,0,1);fc::add(out,14,8,0,1);fc::add(out,14,6,1,1);return out;
 }
+// Genotype plus descendant leaves alone cannot distinguish binary/star roots
+// or the three CAA/ABC partitions. Build identities ONLY from literal semantics.
+inline bool science(const graph& g,const fc::model& expected,memory_budget& scratch,error& err) {
+  if(expected.nodes>fc::node_cap||expected.edges>fc::edge_cap)return false;
+  cp::union_model model{};model.nodes=expected.nodes;model.edges=expected.edges;uint64_t masks[fc::node_cap]{};
+  for(uint64_t n=0;n<expected.nodes;++n)if(expected.name[n])masks[n]=uint64_t{1}<<(expected.name[n]-'a');
+  for(uint64_t pass=0;pass<expected.nodes;++pass)for(uint64_t e=0;e<expected.edges;++e)
+    masks[expected.arcs[e].parent]|=masks[expected.arcs[e].child];
+  for(uint64_t n=0;n<expected.nodes;++n){auto& role=model.roles[n];role.kind=!n?node_kind::ua:expected.name[n]?node_kind::leaf:node_kind::inner;
+    role.name=expected.name[n];role.leaves=masks[n];for(unsigned s=0;s<3;++s)role.bases[s]=expected.state[n][s];
+    for(uint64_t e=0;e<expected.edges;++e)if(expected.arcs[e].parent==n){const auto mask=masks[expected.arcs[e].child];uint64_t at{};
+      while(at<role.degree&&role.parts[at]!=mask)++at;if(at==role.degree){if(at==16)return false;role.parts[role.degree++]=mask;}}
+    cp::union_model::sort(role);
+  }
+  for(uint64_t e=0;e<expected.edges;++e){const auto& arc=expected.arcs[e];const auto& parent=model.roles[arc.parent];uint64_t clade{};
+    while(clade<parent.degree&&parent.parts[clade]!=masks[arc.child])++clade;
+    if(clade==parent.degree||clade!=arc.clade)return false;model.arcs[e]={arc.parent,arc.child,arc.weight};}
+  return model.matches(g)&&validate_semantics(g,{.memory=&scratch},err)&&validate_semantics_dense(g,{.memory=&scratch},err);
+}
 } // namespace weighted_radii_test

@@ -36,10 +36,12 @@ void retired(const larch3::resident_merger_auto_radii_report& r,const larch3::wo
 }
 void fixed(const char* const* paths,storage_backend backing,uint32_t workers,uint64_t stages,bool legacy=false){
   const auto model=wr::fixed();wr::membership unused{};const larch3::weighted_collect_options policy{.max_moves=1,.query_bytes=0};
-  const uint64_t n=stages<3?stages:3,radius[]{2,4,8},pairs[]{20,32,32},valid[]{12,24,24},negative[]{2,6,6},
-    slots[]{10,35,84,133},edges[]{9,109,305,501},index[]{6,12,12},dst[]{7,9,9};
+  const uint64_t n=stages<3?stages:3,radius[]{2,4,8},pairs[]{20,32,32},valid[]{12,24,24},allowed[]{12,20,20},negative[]{2,6,6},
+    slots[]{10,35,80,125},edges[]{9,109,289,469},index[]{6,12,12},dst[]{7,9,9};
+  wt::pair scored[wt::pair_capacity]{};size_t pair_count{};REQUIRE(model.enumerate(4,scored,pair_count)&&pair_count==32);
+  const uint64_t worse[]{5,6,27,31};for(auto i:worse)CHECK(scored[i].valid&&scored[i].score==5); // delta+1 is outside the SAME default domain.
   for(unsigned s=0;s<3;++s){wb::prediction p{};REQUIRE(wr::predict(model,radius[s],unused,policy,p));
-    CHECK(p.baseline==4&&!p.ua&&p.pairs==pairs[s]&&p.valid==valid[s]&&p.evaluated==valid[s]&&p.negative==negative[s]&&
+    CHECK(p.baseline==4&&!p.ua&&p.pairs==pairs[s]&&p.valid==valid[s]&&p.evaluated==allowed[s]&&p.negative==negative[s]&&
       p.best[0].index==index[s]&&p.best[0].move.src==4&&p.best[0].move.dst==dst[s]&&p.best[0].move.score==(s?2:3));}
   const auto expected=wr::fixed_expected(unsigned(n));CHECK(expected.nodes==(n==1?17:19)&&expected.count==(n==1?26:31)&&expected.mutations==(n==1?18:20));
   uint64_t worlds[16]{},count{},minimum=__UINT64_MAX__;REQUIRE(ac::world_scores(expected,0,worlds,count));
@@ -58,7 +60,7 @@ void fixed(const char* const* paths,storage_backend backing,uint32_t workers,uin
         r.baseline_added==n&&r.alternatives_added==n&&r.public_add_attempts==2*n);
       for(uint64_t s=0;s<n;++s){const auto& t=r.stages[s];CHECK(t.index==s&&t.radius==radius[s]&&t.active_count==1&&t.active[0]&&t.attempted&&t.completed&&
         !t.cancelled&&t.baseline_added==1&&t.alternatives_added==1&&t.public_add_attempts==2&&t.pairs==pairs[s]&&t.scored_pairs==valid[s]&&
-        t.scan_queries==valid[s]+1&&t.evaluated==valid[s]&&t.negative==negative[s]&&t.selected==1&&t.evaluation_batches==valid[s]&&
+        t.scan_queries==valid[s]+1&&t.evaluated==allowed[s]&&t.negative==negative[s]&&t.selected==1&&t.evaluation_batches==allowed[s]&&
         t.import_batches==1&&!t.novelty_queries&&!t.partition_prefix&&t.initial_node_slots[0]==slots[s]&&t.final_node_slots[0]==slots[s+1]);}}
     const auto& c=r.last.common;const auto& search=c.phase.jobs[0].search;const auto& work=c.phase.jobs[0].working;
     CHECK(w.object_count()==16&&c.operation.radius==2&&c.phase.radius==radius[n-1]&&c.baseline[0].score==4&&!c.baseline[0].ua_score&&
@@ -94,7 +96,7 @@ void proper(const char* const* paths,storage_backend backing,uint32_t workers){
       a.merge.duplicate_nodes==20&&a.merge.duplicate_edges==10&&a.status.nodes==15&&a.status.edges==28&&
       a.phase.jobs[0].working.node_slots==24&&a.phase.jobs[0].working.edge_slots==77&&r.stages[0].initial_node_slots[0]==6&&r.stages[0].final_node_slots[0]==15&&
       r.stages[1].initial_node_slots[0]==15&&r.stages[1].final_node_slots[0]==24&&frozen.unchanged(*source)&&w.object_count()==16);
-    larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));CHECK(fc::science(*w.graph_view(out,e),wr::proper_complete(),scratch,e));w.clear();
+    larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));CHECK(wr::science(*w.graph_view(out,e),wr::proper_complete(),scratch,e));w.clear();
   }CHECK(!main.current()&&!scratch.current());
 }
 void packed(const char* const* paths,storage_backend backing,uint32_t workers){
@@ -113,7 +115,7 @@ void packed(const char* const* paths,storage_backend backing,uint32_t workers){
       c.merge.graphs_added==6&&c.merge.source_nodes==35&&c.merge.source_edges==29&&c.merge.duplicate_nodes==23&&c.merge.duplicate_edges==20&&
       c.status.nodes==7&&c.status.edges==9&&c.phase.jobs[0].working.node_slots==17&&c.phase.jobs[1].working.node_slots==22&&c.phase.jobs[2].working.node_slots==22&&w.object_count()==16);
     for(unsigned i=0;i<3;++i)CHECK(r.row_complete[i]&&!c.rows[i].selection.attempted&&!c.rows[i].selection.rng_draws&&!c.rows[i].extracted);
-    larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));CHECK(fc::science(*w.graph_view(out,e),wr::tiny_mixed(),scratch,e));w.clear();
+    larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));CHECK(wr::science(*w.graph_view(out,e),wr::tiny_mixed(),scratch,e));w.clear();
   }CHECK(!main.current()&&!scratch.current());
 }
 } // namespace
