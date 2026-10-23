@@ -220,31 +220,40 @@ struct workspace::feedback_step {
   buffer<radius_spr_walk_step>* walk_steps{};
   resident_merger_walk_checkpoints_report* checkpoints{};
   resident_walk_fanout_report* fanout{};
+  resident_merger_collect_all_report* all{};
   bool ranking{};
-  bool collecting() const noexcept { return collect || (fanout && ranking); }
+  bool collecting() const noexcept { return all || collect || (fanout && ranking); }
   resident_collect_rank_report& rank_report() noexcept {
+    if (all) return all->last;
     return fanout && ranking ? fanout->rank[rank] : collect->rank[rank];
   }
   resident_feedback_assignment& assignment(bool baseline, size_t i) noexcept {
+    if (all) return baseline ? all->baseline[i] : all->last.jobs[i].assignment;
     if (!baseline && fanout && ranking) return fanout->rank[rank].jobs[i].assignment;
     if (checkpoints) return baseline ? checkpoints->baseline[i] : checkpoints->level[rank].jobs[i].checkpoint;
     if (collect) return baseline ? collect->baseline[i] : collect->rank[rank].jobs[i].assignment;
     return baseline ? descent->baseline[i] : descent->endpoint[i];
   }
   sampling_spr_batch_metrics& baseline_batch() noexcept {
+    if (all) return all->baseline_batch;
     if (checkpoints) return checkpoints->baseline_batch;
     return collect ? collect->baseline_batch : descent->baseline_batch;
   }
   uint64_t& baseline_source_current() noexcept {
+    if (all) return all->baseline_source_current_bytes;
     if (checkpoints) return checkpoints->baseline_source_current_bytes;
     return collect ? collect->baseline_source_current_bytes : descent->baseline_source_current_bytes;
   }
   uint64_t& baseline_controller_current() noexcept {
+    if (all) return all->baseline_controller_current_bytes;
     if (checkpoints) return checkpoints->baseline_controller_current_bytes;
     return collect ? collect->baseline_controller_current_bytes : descent->baseline_controller_current_bytes;
   }
   void added(bool baseline, size_t i) noexcept {
-    if (!baseline && fanout && ranking) {
+    if (all) {
+      if (baseline) ++all->baseline_added;
+      else { ++all->last.added; ++all->alternatives_added; ++all->alternatives_added_per_row[i]; }
+    } else if (!baseline && fanout && ranking) {
       ++fanout->rank[rank].added; ++fanout->alternatives_added;
     } else if (checkpoints) {
       if (baseline) ++checkpoints->baseline_added;
@@ -956,14 +965,16 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
                                           resident_merger_collect_report* collect,
                                           resident_merger_walk_report* walk, error& err,
                                           resident_merger_walk_checkpoints_report* checkpoints,
-                                          resident_walk_fanout_report* fanout) noexcept {
+                                          resident_walk_fanout_report* fanout,
+                                          resident_merger_collect_all_report* all) noexcept {
   const bool walking = walk || checkpoints;
-  auto report = checkpoints ? retained_work_observation{*checkpoints}
+  auto report = all ? retained_work_observation{*all} : checkpoints ? retained_work_observation{*checkpoints}
               : walk ? retained_work_observation{*walk} : retained_work_observation{*collect};
   // The owner TU already established usable READY state. Do every scalar,
   // history/journal and held-LIMIT check before the first native snapshot.
-  if (!count || count > 4 || !radius || !pair_cap || !bound || bound > 4)
-    return fail(err, errc::resource_limit, 0, walking
+  if (!count || count > 4 || !radius || !pair_cap || (!all && (!bound || bound > 4)))
+    return fail(err, errc::resource_limit, 0, all
+      ? "retained ALL collection needs count1..4 and positive radius/pair cap" : walking
       ? "retained walk needs count1..4, max steps1..4 and positive radius/pair cap"
       : "retained collection needs count1..4, max moves1..4 and positive radius/pair cap");
   if (fanout && (!fanout->operation.radius || !fanout->operation.pair_cap ||
@@ -973,9 +984,10 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
     return false;
   uint64_t last_id{}, slots{}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
   uint64_t fanout_slots{}, fanout_ranks{}, fanout_bytes{};
+  const auto replay_capacity = all ? pair_cap : bound;
   const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
   const uint64_t result_size = walking ? sizeof(radius_spr_walk_step) : sizeof(radius_spr_rank);
-  if (!checked_add(start, count - 1, last_id) || !checked_add(pair_cap, walking ? 1 : bound, slots) ||
+  if (!checked_add(start, count - 1, last_id) || !checked_add(pair_cap, walking ? 1 : replay_capacity, slots) ||
       (walking && !checked_mul(slots, bound, slots)) ||
       (fanout && (!checked_add(fanout->operation.pair_cap, fanout->operation.max_moves, fanout_slots) ||
                   !checked_add(slots, fanout_slots, slots))) ||
@@ -983,7 +995,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)) ||
       !checked_mul(count, candidate_cap, candidates_count) || candidates_count > __SIZE_MAX__ / sizeof(radius_spr_candidate) ||
       !checked_mul(candidates_count, sizeof(radius_spr_candidate), candidate_bytes) ||
-      !checked_mul(count, bound, ranks_count) || ranks_count > __SIZE_MAX__ / result_size ||
+      !checked_mul(count, replay_capacity, ranks_count) || ranks_count > __SIZE_MAX__ / result_size ||
       !checked_mul(ranks_count, result_size, rank_bytes) ||
       !checked_add(candidate_bytes, rank_bytes, bytes) || bytes > __SIZE_MAX__)
     return fail(err, errc::overflow, 0, "retained collection logical ID/history/journal plan overflows");
@@ -1053,7 +1065,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       const sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
         .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
       const bool ready = executor.initialize(count, batch_options, err);
-      if (checkpoints) checkpoints->phase.runtime = executor.metrics();
+      if (all) all->phase.runtime = executor.metrics();
+      else if (checkpoints) checkpoints->phase.runtime = executor.metrics();
       else if (walk) walk->phase.runtime = executor.metrics();
       else collect->phase.runtime = executor.metrics();
       if (!ready || cancelled()) return false;
@@ -1079,15 +1092,20 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
         }
         report.cancelled = report.cancelled || phase.cancelled;
       } else {
-        auto& phase = collect->phase;
+        auto& phase = all ? all->phase : collect->phase;
         phase.sample_seed = sample_seed; phase.start = start; phase.count = count;
         phase.radius = radius; phase.pair_cap = pair_cap; phase.max_moves = bound;
-        collect_step_observation collection{*collect};
         feedback_step step{source, merger, controller, working_memory, assigned_memory,
-                           executor, candidates, unused_epochs, ranks, nullptr, &collection, reservation};
+                           executor, candidates, unused_epochs, ranks, nullptr, nullptr, reservation};
         step.acceptance = acceptance;
-        produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
+        step.all = all;
+        if (all) produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
           nullptr, nullptr, nullptr, nullptr, err, &step, &phase);
+        else {
+          collect_step_observation collection{*collect}; step.collect = &collection;
+          produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
+            nullptr, nullptr, nullptr, nullptr, err, &step, &phase);
+        }
         report.cancelled = report.cancelled || phase.cancelled;
       }
       // No second snapshot/publication: the retained owner keeps actual adds.
@@ -1113,6 +1131,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                               resident_walk_phase_report* walk) noexcept {
   auto* checkpoints = feedback ? feedback->checkpoints : nullptr;
   auto* fanout = feedback ? feedback->fanout : nullptr;
+  auto* all = feedback ? feedback->all : nullptr;
   auto report = walk ? spr_flow_observation{*walk} : collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
   const bool radius_mode = best || descent || collect || walk;
@@ -1135,11 +1154,11 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   const uint64_t radius = walk ? walk->radius : collect ? collect->radius : descent ? descent->radius : best ? best->radius : 0;
   const uint64_t pair_cap = walk ? walk->pair_cap : collect ? collect->pair_cap : descent ? descent->pair_cap : best ? best->pair_cap : 0;
   const uint64_t max_epochs = descent ? descent->max_epochs : 1;
-  const uint64_t max_moves = collect ? collect->max_moves : fanout ? fanout->operation.max_moves : 1;
+  const uint64_t max_moves = all ? pair_cap : collect ? collect->max_moves : fanout ? fanout->operation.max_moves : 1;
   const uint64_t max_steps = walk ? walk->max_steps : 1;
   const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
   if (radius_mode) {
-    if (!radius || !pair_cap || !max_epochs || !max_moves || max_moves > 4 || !max_steps || max_steps > 4)
+    if (!radius || !pair_cap || !max_epochs || !max_moves || (!all && max_moves > 4) || !max_steps || max_steps > 4)
       return fail(err, errc::resource_limit, 0, descent
         ? "SPR descent needs positive radius, pair cap and max epochs"
         : "radius SPR needs positive radius and pair cap");
@@ -1324,7 +1343,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               auto& job = collect_jobs[i];
               job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
               job.options = options; job.algorithm = algorithm;
-              job.operation = {radius, pair_cap, max_moves, feedback->acceptance};
+              job.operation = {radius, pair_cap, all ? 0 : max_moves, feedback->acceptance,
+                all ? radius_spr_collect_mode::all_profitable : radius_spr_collect_mode::ranked};
               job.leaf_access = working_fitch_leaf_access::stream;
               job.candidates = candidates.data() + i * size_t(pair_cap);
               job.candidate_capacity = size_t(pair_cap);
@@ -1599,8 +1619,15 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       const auto replay_ranks = [&]() noexcept {
         // ALL complete scans precede this loop. Each rank is reconstructed
         // against its unchanged baseline, never against a preceding rank.
-        for (size_t rank_index = 0; rank_index < size_t(max_moves); ++rank_index) {
+        uint64_t replay_count = max_moves;
+        if (all) {
+          replay_count = 0;
+          for (size_t i = 0; i < count; ++i)
+            if (collect_jobs[i].report.ranked_moves > replay_count) replay_count = collect_jobs[i].report.ranked_moves;
+        }
+        for (size_t rank_index = 0; rank_index < size_t(replay_count); ++rank_index) {
           feedback->rank = rank_index;
+          if (all) all->last = {}; // New ordinal, never stale copied effects.
           auto& rank = feedback->rank_report(); rank.rank = rank_index;
           for (size_t i = 0; i < count; ++i) {
             if (rank_index >= collect_jobs[i].report.ranked_moves) continue;
@@ -1608,6 +1635,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             observed.selected = collect_jobs[i].ranks[rank_index]; ++rank.eligible;
           }
           if (!rank.eligible) continue;
+          if (all) ++all->replay_batches_attempted;
           spr_trial_token tokens[4]{}; bool pending[4]{};
           bool replayed = true;
           for (size_t i = 0; i < count; ++i) {
@@ -1627,7 +1655,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               replayed = false; break;
             }
           }
-          if (replayed) replayed = assign(false);
+          if (replayed) {
+            replayed = assign(false);
+            if (replayed && all) ++all->replay_batches_verified;
+          }
           error original = err;
           // ALL query scopes drained before resolving tokens; resolve EVERY
           // begun trial even on assignment, stop or sibling-begin failure.
@@ -1645,6 +1676,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           }
           if (!replayed) { err = original; return false; }
           if (cancelled() || !ingest(false)) return false;
+          if (all) ++all->replay_batches_completed;
         }
         return !cancelled();
       };

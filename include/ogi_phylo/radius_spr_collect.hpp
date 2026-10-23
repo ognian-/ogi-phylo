@@ -8,9 +8,11 @@ enum class radius_spr_collect_acceptance : uint8_t {
   strict_profitable = 0,
   nonworsening = 1,
 };
+enum class radius_spr_collect_mode : uint8_t { ranked = 0, all_profitable = 1 };
 struct radius_spr_collect_options {
   uint64_t radius{2}, pair_cap{8}, max_moves{1};
   radius_spr_collect_acceptance acceptance{radius_spr_collect_acceptance::strict_profitable};
+  radius_spr_collect_mode mode{radius_spr_collect_mode::ranked};
 };
 struct radius_spr_rank {
   uint64_t candidate_index{spr_no_id}, src{spr_no_id}, dst{spr_no_id}, lca{spr_no_id};
@@ -28,8 +30,9 @@ struct radius_spr_collect_report {
 };
 // Exclusive working topology and its frozen source survive this call/join.
 // Score memory differs from both owners. Caller owns ALL pair_cap candidate
-// records and max_moves rank records; their complete declared spans are checked.
-// Plan pair_cap+max_moves stable graft slots and four times that edge history:
+// records and max_moves rank records (pair_cap ranks in ALL); their complete
+// declared spans are checked. Plan pair_cap+max_moves stable graft slots in
+// ranked mode, or 2*pair_cap in ALL, and four times that edge history:
 // collection itself never commits; the extra slots permit caller rank replay.
 struct radius_spr_collect_job {
   uint64_t id{};
@@ -55,6 +58,11 @@ struct radius_spr_collect_job {
 // Equal output topologies are NOT deduplicated. Failure/stop leaves no consumable
 // rank prefix and never commits a working trial; charged inactive slot history
 // remains observable.
+// Explicit ALL requires max_moves==0 and strict_profitable acceptance. It emits
+// EVERY profitable directed record in original candidate/traversal order, not
+// score order; no topology deduplication or topK truncation. Both caller spans
+// must hold at least pair_cap records. Only a complete successful call publishes
+// ranked_moves; raw partial rank writes on failure/stop are not consumable.
 bool run_radius_spr_collect(radius_spr_collect_job&, ogi::stop_token = {}) noexcept;
 
 namespace radius_spr_collect_detail {

@@ -682,6 +682,30 @@ struct resident_merger_collect_report {
   // retained MERGE budget is already present in before/status, never duplicated.
   resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
 };
+// ALL collection has no K-sized copied history. LAST is reset before each
+// attempted replay ordinal; its rank is that ordinal, NOT score rank. Native
+// phase.jobs[].search.ranked_moves counts ALL selected records; phase.max_moves
+// is zero (not applicable). Every baseline/replay borrows the same frozen source.
+struct resident_merger_collect_all_report {
+  merger_stats before{}, status{};
+  uint64_t sample_seed{}, start{}, count{}, radius{}, pair_cap{};
+  uint64_t reserved_bytes{}, total_ns{}, caller_report_bytes{};
+  bool attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  resident_feedback_snapshot initial{};
+  resident_collect_phase_report phase{};
+  sampling_spr_batch_metrics baseline_batch{};
+  uint64_t baseline_source_current_bytes{}, baseline_controller_current_bytes{};
+  uint64_t baseline_added{}, alternatives_added{}, alternatives_added_per_row[4]{};
+  // Attempted before begins; verified after the ALL-row total+UA assignment
+  // barrier; completed only after all rollbacks and ordered imports succeed.
+  uint64_t replay_batches_attempted{}, replay_batches_verified{}, replay_batches_completed{};
+  resident_feedback_assignment baseline[4]{};
+  resident_collect_rank_report last{};
+  merge_metrics merge{}; // CUMULATIVE retained-owner history, not this call only.
+  // Post-cleanup temporary histories, each counted once. MERGE is already held.
+  resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -905,13 +929,15 @@ class workspace {
                             uint64_t bound, radius_spr_collect_acceptance,
                             resident_merger_collect_report*, resident_merger_walk_report*, error&,
                             resident_merger_walk_checkpoints_report* = nullptr,
-                            resident_walk_fanout_report* = nullptr) noexcept;
+                            resident_walk_fanout_report* = nullptr,
+                            resident_merger_collect_all_report* = nullptr) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
                                   resident_merger_collect_report*, resident_merger_walk_report*, error&,
                                   resident_merger_walk_checkpoints_report* = nullptr,
-                                  resident_walk_fanout_report* = nullptr) noexcept;
+                                  resident_walk_fanout_report* = nullptr,
+                                  resident_merger_collect_all_report* = nullptr) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;
@@ -1281,6 +1307,13 @@ class workspace {
                        uint64_t radius, uint64_t pair_cap, uint64_t max_moves,
                        radius_spr_collect_acceptance,
                        resident_merger_collect_report&, error&) noexcept;
+  // Complete strict ALL-record collection from one CURRENT minimum source.
+  // No K cap or new graph slot: baseline FIRST, then traversal ordinal and
+  // logical-row ordered verified imports. Public prefixes survive failure;
+  // native poison may occur even when the failing import adds zero records.
+  bool collect_merger_all(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
+                           uint64_t radius, uint64_t pair_cap,
+                           resident_merger_collect_all_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.

@@ -21,6 +21,13 @@ bool spans(const radius_spr_collect_job& job, uint64_t& candidates,
     fail(err, errc::overflow, job.id, "radius collect candidate/rank spans overflow");
 }
 bool records(const radius_spr_collect_job& job, bool batch, error& err) noexcept {
+  if (job.operation.mode != radius_spr_collect_mode::ranked &&
+      job.operation.mode != radius_spr_collect_mode::all_profitable)
+    return fail(err, errc::invalid_graph, job.id, "invalid radius collect mode");
+  const bool all = job.operation.mode == radius_spr_collect_mode::all_profitable;
+  if (all && (job.operation.max_moves ||
+      job.operation.acceptance != radius_spr_collect_acceptance::strict_profitable))
+    return fail(err, errc::invalid_graph, job.id, "ALL radius collect requires max moves0 and strict acceptance");
   if (job.operation.acceptance != radius_spr_collect_acceptance::strict_profitable &&
       job.operation.acceptance != radius_spr_collect_acceptance::nonworsening)
     return fail(err, errc::invalid_graph, job.id, "invalid radius collect acceptance policy");
@@ -30,10 +37,11 @@ bool records(const radius_spr_collect_job& job, bool batch, error& err) noexcept
       !fits(job.memory, sizeof(memory_budget)) || job.options.memory != job.memory ||
       !job.options.workers || job.options.workers > 256 || !job.algorithm.tile_sites ||
       !job.operation.radius || !job.operation.pair_cap ||
-      !job.operation.max_moves || job.operation.max_moves > 4 ||
+      (!all && (!job.operation.max_moves || job.operation.max_moves > 4)) ||
       !job.candidates || reinterpret_cast<uintptr_t>(job.candidates) % alignof(radius_spr_candidate) ||
       !job.ranks || reinterpret_cast<uintptr_t>(job.ranks) % alignof(radius_spr_rank) ||
-      job.candidate_capacity < job.operation.pair_cap || job.rank_capacity < job.operation.max_moves ||
+      job.candidate_capacity < job.operation.pair_cap ||
+      job.rank_capacity < (all ? job.operation.pair_cap : job.operation.max_moves) ||
       (job.leaf_access != working_fitch_leaf_access::point &&
        job.leaf_access != working_fitch_leaf_access::stream) ||
       (job.status != sampling_job_status::pending &&
@@ -141,7 +149,9 @@ bool preflight(radius_spr_collect_job* jobs, size_t count, memory_budget* contro
     if (working.live_node_count() > job.options.max_nodes || working.live_edge_count() > job.options.max_edges)
       return fail(err, errc::resource_limit, i, "radius collect input exceeds graph bounds");
     uint64_t nodes{}, edges{}, node_bound{}, edge_bound{};
-    if (!checked_add(job.operation.pair_cap, job.operation.max_moves, nodes) || !checked_mul(nodes, 4, edges) ||
+    const auto replays = job.operation.mode == radius_spr_collect_mode::all_profitable
+      ? job.operation.pair_cap : job.operation.max_moves;
+    if (!checked_add(job.operation.pair_cap, replays, nodes) || !checked_mul(nodes, 4, edges) ||
         !checked_add(working.node_slots(), nodes, node_bound) ||
         !checked_add(working.edge_slots(), edges, edge_bound) ||
         node_bound > uint64_t(__INT64_MAX__) || edge_bound > uint64_t(__INT64_MAX__) ||
@@ -188,7 +198,9 @@ bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) n
     job.report.total_ns = clock_ns() - started; return false;
   }
   job.problem = {}; job.report = {}; job.status = sampling_job_status::running;
-  for (uint64_t i = 0; i < job.operation.max_moves; ++i) job.ranks[i] = {};
+  const auto capacity = job.operation.mode == radius_spr_collect_mode::all_profitable
+    ? job.operation.pair_cap : job.operation.max_moves;
+  for (uint64_t i = 0; i < capacity; ++i) job.ranks[i] = {};
   struct elapsed {
     radius_spr_collect_report& report; uint64_t start;
     ~elapsed() { report.total_ns = clock_ns() - start; }
@@ -201,6 +213,28 @@ bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) n
   const bool complete = radius_spr_detail::run_scan(scan, stop);
   copy_scan(job.report, scan.report);
   if (!complete) { job.problem = scan.problem; job.status = scan.status; return false; }
+
+  if (job.operation.mode == radius_spr_collect_mode::all_profitable) {
+    const auto ranking = clock_ns(); uint64_t selected{};
+    for (uint64_t i = 0; i < job.report.pairs; ++i) {
+      if (stop.stop_requested()) {
+        job.report.rank_ns = clock_ns() - ranking;
+        job.report.cancelled = true; job.status = sampling_job_status::cancelled;
+        return fail(job.problem, errc::unsupported, job.id, "radius collect cancelled before rank publication");
+      }
+      const auto& candidate = job.candidates[i];
+      if (!candidate.scored || candidate.score >= job.report.baseline_score) continue;
+      job.ranks[selected++] = {i, candidate.src, candidate.dst, candidate.lca,
+                              candidate.score, candidate.ua_score};
+    }
+    job.report.rank_ns = clock_ns() - ranking;
+    if (stop.stop_requested()) {
+      job.report.cancelled = true; job.status = sampling_job_status::cancelled;
+      return fail(job.problem, errc::unsupported, job.id, "radius collect cancelled before rank publication");
+    }
+    job.report.ranked_moves = selected; job.status = sampling_job_status::succeeded;
+    return true;
+  }
 
   // A bounded local selection prevents a stop/error from publishing a ranked
   // prefix. No caller rank is meaningful until ranked_moves is published below.

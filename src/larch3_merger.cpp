@@ -418,6 +418,15 @@ bool workspace::collect_merger(merger_handle handle, uint64_t seed, uint64_t sta
   return produce_merger_impl(handle, seed, 0, start, count, radius, pair_cap,
     max_moves, acceptance, &report, nullptr, err);
 }
+bool workspace::collect_merger_all(merger_handle handle, uint64_t seed, uint64_t start,
+                                   size_t count, uint64_t radius, uint64_t pair_cap,
+                                   resident_merger_collect_all_report& report, error& err) noexcept {
+  report = {};
+  report.sample_seed = seed; report.start = start; report.count = count;
+  report.radius = radius; report.pair_cap = pair_cap; report.caller_report_bytes = sizeof(report);
+  return produce_merger_impl(handle, seed, 0, start, count, radius, pair_cap,
+    0, radius_spr_collect_acceptance::strict_profitable, nullptr, nullptr, err, nullptr, nullptr, &report);
+}
 bool workspace::walk_merger(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                             uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                             uint64_t max_steps, resident_merger_walk_report& report,
@@ -474,12 +483,18 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
                                      resident_merger_collect_report* collect,
                                      resident_merger_walk_report* walk, error& err,
                                      resident_merger_walk_checkpoints_report* checkpoints,
-                                     resident_walk_fanout_report* fanout) noexcept {
-  auto report = checkpoints ? producer_observation{*checkpoints}
+                                     resident_walk_fanout_report* fanout,
+                                     resident_merger_collect_all_report* all) noexcept {
+  auto report = all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
   if (fanout && fanout->operation.acceptance != radius_spr_collect_acceptance::strict_profitable) {
     fail(err, errc::invalid_graph, 0, "walk endpoint fanout requires strict-profitable collection");
+    report.problem = err.code; report.problem_offset = err.offset;
+    return false;
+  }
+  if (fanout && fanout->operation.mode != radius_spr_collect_mode::ranked) {
+    fail(err, errc::invalid_graph, 0, "walk endpoint fanout requires ranked collection");
     report.problem = err.code; report.problem_offset = err.offset;
     return false;
   }
@@ -507,7 +522,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
-      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout);
+      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all);
   }();
   if (!owner.native.usable()) {
     owner.phase = merger_phase::failed;
