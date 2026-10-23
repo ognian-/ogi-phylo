@@ -32,7 +32,47 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign105 is closed; ordinal8 is counted once.
+Campaign105 is closed. Campaign106 follows; ordinal9 is not counted.
+
+## Campaign106 — conditional whole-tree CURRENT refresh: planned,8/10
+
+Selected after actual paired73/105 clean/drained closure17:37:28UTC. Extend the
+105 typed ladder, only larch3.hpp and resident merger/workspace implementations.
+Default disabled preserves105 exactly, including no extra SOURCE reservation.
+Enabled mode admits ONE explicit shared CURRENT-snapshot SOURCE LIMIT upfront.
+After a successful radius with ANY selected import (including proper imports),
+refresh all next-active WHOLE rows together only if another old-bound radius AND
+caller stage budget remain. Proper rows always keep the same source/boundary /
+WORK; no-accept/no-next/proper-only paths allocate no snapshot or refresh work.
+
+Drain jobs/tokens; retire old whole WORK before replacing its private TREE source.
+ONE shared CURRENT snapshot -> one minimum plan/selected views on SAME executor
+-> existing run_working_fitch compact/fresh assignment and verification into
+independently owned Fitch TREE sources. Reuse whole rows' unused extraction
+OUTPUT budgets with an honest TREE-SOURCE role label. Retire temporary WORK /
+views/plan/snapshot before continuation, then initialize next WORK from fresh
+TREEs, update actual boundary/control TOTAL+UA and recompute depth/bounds. No
+reselection/re-extraction, extra pool/kernel, per-row snapshots or pinned old
+snapshot generations. Two topology initializations per actual refresh are an
+explicit copy cost, not zero-copy. Keep source budget addresses stable.
+
+Preserve105 prefix/evaluation/rollback/import barriers and all earlier public
+prefixes on late snapshot/sample/Fitch/reinit failure. Distinguish generation /
+LAST working counters from WHOLE persistent-budget histories; report actual
+snapshot/minDP/sample/Fitch/init work and old/new depth/bounds, no summed LAST
+copies. Reference default locally-uniform minimum-edge sampling is policy-close;
+full-tree-uniform, MT19937 bits/order and reference nonempty-move refresh quirk
+are not claimed. Accepted-import-only is intentional. Retain initial pre-iteration
+objective separately from intermediate refresh/Fitch values for later patience.
+
+Independent frozen-versus-refreshed baseline/genotype/depth, keyed P1/P4 choices,
+zero skipped-path work, proper/mixed ownership, SOURCE1B late failure/no next
+baseline, exact held versus actual budgets, full16/source-free publication and
+honest prefixes qualify. Reuse strengthened partition-aware science; preserve
+original failures externally. Affected Release/focused D/A/U/T and build/RSS /
+fanout feedback, root max4 jobs/external74.V1VWrU. Paired C74/reviews/scoped docs /
+actual clean-drained closure count ordinal9 once. Outer objective-aware patience
+/drift/resume, other sampling objectives and full non-ML parity remain gaps.
 
 ## Campaign105 — retained-source weighted radius ladder: complete at reviewed clean closure,8/10
 
