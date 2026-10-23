@@ -850,6 +850,52 @@ struct resident_merger_auto_all_report {
   resident_spr_budget controller{}, extracted[4]{}, working[4]{}, assigned[4]{};
   resident_all_novelty_report novelty{};
 };
+struct weighted_collect_options {
+  int32_t parsimony_coefficient{1}, novelty_coefficient{};
+  int64_t delta_ceiling{}; // Inclusive; ignored only when all_scored is true.
+  bool all_scored{};
+  uint64_t max_moves{1}, query_bytes{uint64_t{128} << 20};
+};
+struct resident_weighted_recipe {
+  radius_spr_rank move{};
+  int64_t parsimony_delta{}, cost{};
+  uint64_t novel_partitions{};
+};
+struct resident_weighted_term {
+  bool attempted{}, complete{}, negative{};
+  int64_t parsimony_delta{}, cost{};
+  merge_partition_novelty_report query{};
+};
+struct resident_merger_auto_best_report {
+  // Same selection/baseline/strict native scan/lifecycle/cumulative MERGE facts.
+  // common.last and replay_batches_* describe SELECTED imports only; native
+  // strict ranked_moves are not weighted eligibility counts. phase.publication
+  // is LAST actual assignment (possibly evaluation when nothing is selected).
+  // Working histories include scan + evaluation + selected replay, counted once.
+  resident_merger_auto_all_report common{};
+  weighted_collect_options operation{};
+  bool evaluation_complete{}, captured{};
+  uint64_t partition_prefix{}, evaluation_batches_attempted{}, evaluation_batches_verified{}, evaluation_batches_completed{};
+  // evaluated/negative count completed cost decisions, including prefixes on
+  // failure. verified counts fresh ALL-row TOTAL+UA before later query/cost.
+  uint64_t evaluated[4]{}, negative[4]{}, selected_count[4]{}, queries{}, evaluation_ns{}, import_ns{};
+  // Prefix selection is not consumable until evaluation_complete. Stable order
+  // is (cost,src,dst,candidate_index), retaining duplicate directed occurrences.
+  resident_weighted_recipe selected[4][4]{};
+  resident_collect_rank_report evaluation_last{};
+  resident_weighted_term cost_last[4]{};
+  resident_spr_budget query[4]{}; // Retired QUERY histories; zero at node coefficient0.
+};
+namespace weighted_collect_detail {
+// Actual compiled cost leaf used by the producer. No allocation. Unsigned
+// subtraction precedes checked int64 delta/products/sum; output refs stay
+// unchanged on overflow. Each delta/product/sum must fit int64 (terms that
+// overflow are rejected even if their mathematical sum could cancel).
+// Synthetic costs are not graph-scoring evidence.
+bool cost(uint64_t baseline, uint64_t candidate, uint64_t novel,
+          int32_t parsimony_coefficient, int32_t novelty_coefficient,
+          int64_t& delta, int64_t& combined, error&) noexcept;
+}
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -1082,9 +1128,11 @@ class workspace {
                             resident_walk_fanout_report* = nullptr,
                             resident_merger_collect_all_report* = nullptr,
                             resident_merger_fragments_all_report* = nullptr,
-                            resident_merger_auto_all_report* = nullptr) noexcept;
+                            resident_merger_auto_all_report* = nullptr,
+                            resident_merger_auto_best_report* = nullptr) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
-  bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&) noexcept;
+  bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
+                                resident_merger_auto_best_report* = nullptr) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1527,6 +1575,18 @@ class workspace {
   bool collect_merger_auto_all(merger_handle, const object_handle* trees, size_t count,
                                 uint64_t start, const automatic_clade_options&,
                                 resident_merger_auto_all_report&, error&) noexcept;
+  // Complete explicit-delta-domain weighted bestK over the SAME selected TREE.
+  // Both options/handles stage before reset. selection.novelty must be disabled;
+  // signed coefficients belong only to weighted options. Baselines import FIRST,
+  // then ALL rows finish evaluation/trim before any candidate add. Query the
+  // frozen call-entry prefix only when novelty_coefficient!=0. Fresh TOTAL+UA /
+  // ALL rollback barriers apply during evaluation and selected replay. Cost<0
+  // only; checked arithmetic failure keeps baseline prefix, while later selected
+  // import failure retains its real public prefix/poison. No parsimony3K pretrim.
+  bool collect_merger_auto_best(merger_handle, const object_handle* trees, size_t count,
+                                 uint64_t start, const automatic_clade_options& selection,
+                                 const weighted_collect_options&,
+                                 resident_merger_auto_best_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.

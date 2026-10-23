@@ -25,6 +25,17 @@ bool valid_genome_access(fitch_genome_access access) noexcept {
 bool valid_emission(fitch_emission emission) noexcept {
   return emission == fitch_emission::two_pass || emission == fitch_emission::transition_journal;
 }
+bool weighted_domain(uint64_t baseline, uint64_t score, const weighted_collect_options& options) noexcept {
+  if (options.all_scored) return true;
+  if (score >= baseline) return options.delta_ceiling >= 0 && score-baseline <= uint64_t(options.delta_ceiling);
+  if (options.delta_ceiling >= 0) return true;
+  const auto magnitude = uint64_t(-(options.delta_ceiling+1))+1;
+  return baseline-score >= magnitude;
+}
+bool weighted_less(const resident_weighted_recipe& a,const resident_weighted_recipe& b) noexcept {
+  return a.cost != b.cost ? a.cost < b.cost : a.move.src != b.move.src ? a.move.src < b.move.src
+    : a.move.dst != b.move.dst ? a.move.dst < b.move.dst : a.move.candidate_index < b.move.candidate_index;
+}
 bool run_reservation(const workspace_options& o, uint64_t& result) noexcept {
   uint64_t slot{};
   if (!checked_add(o.seed_bytes, o.working_bytes, slot) || !add(slot, o.score_bytes) ||
@@ -219,6 +230,35 @@ struct staged_fitch_output {
 };
 }
 
+bool weighted_collect_detail::cost(uint64_t baseline, uint64_t candidate, uint64_t novel,
+    int32_t parsimony_coefficient, int32_t novelty_coefficient,
+    int64_t& delta, int64_t& combined, error& err) noexcept {
+  int64_t difference{}, parsimony{}, novelty{}, total{};
+  if (candidate >= baseline) {
+    const auto magnitude = candidate-baseline;
+    if (magnitude > uint64_t(__INT64_MAX__))
+      return fail(err,errc::overflow,0,"weighted parsimony delta overflows int64");
+    difference = int64_t(magnitude);
+  } else {
+    const auto magnitude = baseline-candidate;
+    constexpr auto minimum_magnitude = uint64_t{1} << 63;
+    if (magnitude > minimum_magnitude)
+      return fail(err,errc::overflow,0,"weighted parsimony delta overflows int64");
+    difference = magnitude == minimum_magnitude ? (-__INT64_MAX__-1) : -int64_t(magnitude);
+  }
+  const bool negative_novelty = novelty_coefficient < 0;
+  const auto coefficient_magnitude = negative_novelty ? uint64_t(-int64_t(novelty_coefficient)) : uint64_t(novelty_coefficient);
+  const auto product_bound = negative_novelty ? uint64_t{1} << 63 : uint64_t(__INT64_MAX__);
+  uint64_t magnitude{};
+  if (!checked_mul(novel,coefficient_magnitude,magnitude) || magnitude > product_bound)
+    return fail(err,errc::overflow,0,"weighted cost product/sum overflows int64");
+  novelty = negative_novelty ? (magnitude == (uint64_t{1} << 63) ? (-__INT64_MAX__-1) : -int64_t(magnitude)) : int64_t(magnitude);
+  if (__builtin_mul_overflow(difference,int64_t(parsimony_coefficient),&parsimony) ||
+      __builtin_add_overflow(parsimony,novelty,&total))
+    return fail(err,errc::overflow,0,"weighted cost product/sum overflows int64");
+  delta = difference; combined = total; return true;
+}
+
 struct workspace::feedback_step {
   const graph& source;
   merge_dag& merger;
@@ -245,6 +285,8 @@ struct workspace::feedback_step {
   resident_all_novelty_report* novelty{}; // Positive policy only; default has no query owners/work.
   memory_budget* novelty_memory{};
   merge_partition_view novelty_view{};
+  resident_merger_auto_best_report* weighted{};
+  bool evaluating{};
   bool ranking{};
   bool collecting() const noexcept { return all || collect || (fanout && ranking); }
   bool fragment_sink(size_t i) const noexcept { return fragment_sources && (!automatic || proper_sources[i]); }
@@ -268,11 +310,12 @@ struct workspace::feedback_step {
     return bytes;
   }
   resident_collect_rank_report& rank_report() noexcept {
+    if (weighted && evaluating) return weighted->evaluation_last;
     if (all) return all->last;
     return fanout && ranking ? fanout->rank[rank] : collect->rank[rank];
   }
   resident_feedback_assignment& assignment(bool baseline, size_t i) noexcept {
-    if (all) return baseline ? all->baseline[i] : all->last.jobs[i].assignment;
+    if (all) return baseline ? all->baseline[i] : rank_report().jobs[i].assignment;
     if (!baseline && fanout && ranking) return fanout->rank[rank].jobs[i].assignment;
     if (checkpoints) return baseline ? checkpoints->baseline[i] : checkpoints->level[rank].jobs[i].checkpoint;
     if (collect) return baseline ? collect->baseline[i] : collect->rank[rank].jobs[i].assignment;
@@ -300,7 +343,7 @@ struct workspace::feedback_step {
     }
     if (all) {
       if (baseline) ++all->baseline_added;
-      else { ++all->last.added; ++all->alternatives_added; ++all->alternatives_added_per_row[i]; }
+      else { ++rank_report().added; ++all->alternatives_added; ++all->alternatives_added_per_row[i]; }
     } else if (!baseline && fanout && ranking) {
       ++fanout->rank[rank].added; ++fanout->alternatives_added;
     } else if (checkpoints) {
@@ -1284,16 +1327,22 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   return succeeded;
 }
 bool workspace::collect_merger_auto_impl(merge_dag& merger,
-    resident_merger_auto_all_report& report, error& err) noexcept {
+    resident_merger_auto_all_report& report, error& err, resident_merger_auto_best_report* weighted) noexcept {
   const auto count = size_t(report.count); const auto& operation = report.operation;
   const auto start = report.start, cap = operation.pair_cap;
   const auto& novelty = report.novelty.operation;
-  if (novelty.novelty_penalty && !novelty.query_bytes)
-    return fail(err,errc::resource_limit,0,"positive novelty penalty requires a private QUERY limit");
+  const bool query_enabled = weighted ? weighted->operation.novelty_coefficient != 0 : novelty.novelty_penalty != 0;
+  const auto query_limit = weighted ? weighted->operation.query_bytes : novelty.query_bytes;
+  if (weighted && (operation.novelty.novelty_penalty || !weighted->operation.max_moves || weighted->operation.max_moves > 4))
+    return fail(err,errc::invalid_graph,0,"weighted best needs K1..4 and no simultaneous positive ALL policy");
+  if (query_enabled && !query_limit)
+    return fail(err,errc::resource_limit,0,weighted ? "weighted novelty requires a private QUERY limit"
+                                                : "positive novelty penalty requires a private QUERY limit");
   if (!count || count > 4 || !operation.radius || !cap || !operation.min_leaves || operation.max_leaves < operation.min_leaves)
     return fail(err,errc::resource_limit,0,"automatic ALL needs count1..4, positive radius/cap and valid leaf bounds");
   uint64_t last_id{}, slots{}, edge_slots{}, cells{}, candidates_bytes{}, ranks_bytes{}, bytes{};
   if (!checked_add(start,count-1,last_id) || !checked_mul(cap,2,slots) ||
+      (weighted && !checked_add(slots,weighted->operation.max_moves,slots)) ||
       !checked_mul(slots,4,edge_slots) || edge_slots > uint64_t(__INT64_MAX__) ||
       slots > __SIZE_MAX__/(2*sizeof(uint64_t)) || !checked_mul(count,cap,cells) ||
       !checked_mul(cells,sizeof(radius_spr_candidate),candidates_bytes) ||
@@ -1323,7 +1372,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   uint64_t per_row{}, limits{}, reservation{};
   if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
       !checked_add(per_row,options_.output_bytes,per_row) ||
-      (novelty.novelty_penalty && !checked_add(per_row,novelty.query_bytes,per_row)) ||
+      (query_enabled && !checked_add(per_row,query_limit,per_row)) ||
       !checked_mul(count,per_row,limits) ||
       !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) || !checked_add(reservation,limits,reservation))
     return fail(err,errc::overflow,0,"automatic ALL aggregate reservation overflows");
@@ -1337,9 +1386,10 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   };
   if (cancelled()) return false;
   merge_partition_view novelty_view{};
-  if (novelty.novelty_penalty) {
+  if (query_enabled) {
     if (!merger.capture_partition_view(novelty_view,err)) return false;
-    report.novelty.captured = true; report.novelty.partition_prefix = novelty_view.partition_prefix;
+    if (weighted) { weighted->captured = true; weighted->partition_prefix = novelty_view.partition_prefix; }
+    else { report.novelty.captured = true; report.novelty.partition_prefix = novelty_view.partition_prefix; }
   }
   memory_budget controller{options_.controller_bytes};
   memory_budget extracted[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
@@ -1348,8 +1398,8 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     memory_budget{options_.working_bytes},memory_budget{options_.working_bytes}};
   memory_budget assigned[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
     memory_budget{options_.output_bytes},memory_budget{options_.output_bytes}};
-  const auto query_limit = novelty.novelty_penalty ? novelty.query_bytes : 0;
-  memory_budget query[4]{memory_budget{query_limit},memory_budget{query_limit},memory_budget{query_limit},memory_budget{query_limit}};
+  const auto actual_query_limit = query_enabled ? query_limit : 0;
+  memory_budget query[4]{memory_budget{actual_query_limit},memory_budget{actual_query_limit},memory_budget{actual_query_limit},memory_budget{actual_query_limit}};
   bool succeeded{};
   {
     graph fragments[4]{}; const graph* sources[4]{}; bool proper[4]{};
@@ -1405,9 +1455,11 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       feedback_step step{*sources[0],merger,controller,working,assigned,executor,candidates,epochs,ranks,
         nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
-      if (novelty.novelty_penalty) {
+      step.weighted = weighted;
+      if (query_enabled) {
         step.novelty_view = novelty_view;
-        step.novelty = &report.novelty; step.novelty_memory = query;
+        if (!weighted) step.novelty = &report.novelty;
+        step.novelty_memory = query;
       }
       report.phase.start = start; report.phase.count = count; report.phase.radius = operation.radius; report.phase.pair_cap = cap;
       object_handle unused[4]{};
@@ -1419,7 +1471,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   report.completed = succeeded; report.controller = spr_budget(controller);
   for (size_t i = 0; i < count; ++i) {
     report.extracted[i] = spr_budget(extracted[i]); report.working[i] = spr_budget(working[i]); report.assigned[i] = spr_budget(assigned[i]);
-    if (novelty.novelty_penalty) report.novelty.query[i] = spr_budget(query[i]);
+    if (query_enabled) {
+      if (weighted) weighted->query[i] = spr_budget(query[i]); else report.novelty.query[i] = spr_budget(query[i]);
+    }
   }
   return succeeded;
 }
@@ -1435,6 +1489,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto* checkpoints = feedback ? feedback->checkpoints : nullptr;
   auto* fanout = feedback ? feedback->fanout : nullptr;
   auto* all = feedback ? feedback->all : nullptr;
+  auto* weighted = feedback ? feedback->weighted : nullptr;
   const bool fragments = feedback && feedback->fragment_sources;
   auto report = walk ? spr_flow_observation{*walk} : collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
@@ -1467,6 +1522,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         ? "SPR descent needs positive radius, pair cap and max epochs"
         : "radius SPR needs positive radius and pair cap");
     if (!checked_add(pair_cap, collect ? max_moves : 1, additional_slots) ||
+        (weighted && !checked_add(additional_slots,weighted->operation.max_moves,additional_slots)) ||
         !checked_mul(additional_slots, max_epochs, additional_slots) ||
         (walk && !checked_mul(additional_slots, max_steps, additional_slots)) ||
         (fanout && (!checked_add(fanout->operation.pair_cap, max_moves, fanout_slots) ||
@@ -1948,24 +2004,57 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       const auto replay_ranks = [&]() noexcept {
         // ALL complete scans precede this loop. Each rank is reconstructed
         // against its unchanged baseline, never against a preceding rank.
+        for (unsigned pass = 0; pass < (weighted ? 2u : 1u); ++pass) {
+        const bool evaluating = weighted && !pass;
+        feedback->evaluating = evaluating;
+        struct pass_timer {
+          uint64_t* total; uint64_t start;
+          ~pass_timer() { if (total) *total = clock_ns()-start; }
+        } observed_time{weighted ? (evaluating ? &weighted->evaluation_ns : &weighted->import_ns) : nullptr,
+                        weighted ? clock_ns() : 0};
         uint64_t replay_count = max_moves;
         if (all) {
           replay_count = 0;
           for (size_t i = 0; i < count; ++i)
-            if (collect_jobs[i].report.ranked_moves > replay_count) replay_count = collect_jobs[i].report.ranked_moves;
+            if (const auto available = weighted ? (evaluating ? collect_jobs[i].report.pairs : weighted->selected_count[i])
+                                                : collect_jobs[i].report.ranked_moves; available > replay_count)
+              replay_count = available;
         }
         for (size_t rank_index = 0; rank_index < size_t(replay_count); ++rank_index) {
+          if (evaluating) {
+            bool any{};
+            for (size_t i = 0; i < count; ++i) if (rank_index < collect_jobs[i].report.pairs) {
+              const auto& candidate = collect_jobs[i].candidates[rank_index];
+              any = any || (candidate.scored && weighted_domain(collect_jobs[i].report.baseline_score,candidate.score,weighted->operation));
+            }
+            if (!any) continue; // LAST means actual entered evaluation batch.
+          }
           feedback->rank = rank_index;
-          if (all) all->last = {}; // New ordinal, never stale copied effects.
+          if (evaluating) { weighted->evaluation_last = {}; for (auto& term : weighted->cost_last) term = {}; }
+          else if (all) all->last = {}; // New ordinal, never stale copied effects.
           if (feedback->novelty) for (auto& term : feedback->novelty->last) term = {};
           auto& rank = feedback->rank_report(); rank.rank = rank_index;
           for (size_t i = 0; i < count; ++i) {
-            if (rank_index >= collect_jobs[i].report.ranked_moves) continue;
-            auto& observed = rank.jobs[i]; observed.eligible = true;
-            observed.selected = collect_jobs[i].ranks[rank_index]; ++rank.eligible;
+            auto& observed = rank.jobs[i];
+            if (weighted) {
+              if (evaluating) {
+                if (rank_index >= collect_jobs[i].report.pairs) continue;
+                const auto& candidate = collect_jobs[i].candidates[rank_index];
+                if (!candidate.scored || !weighted_domain(collect_jobs[i].report.baseline_score,candidate.score,weighted->operation)) continue;
+                observed.selected = {rank_index,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
+              } else {
+                if (rank_index >= weighted->selected_count[i]) continue;
+                observed.selected = weighted->selected[i][rank_index].move;
+              }
+            } else {
+              if (rank_index >= collect_jobs[i].report.ranked_moves) continue;
+              observed.selected = collect_jobs[i].ranks[rank_index];
+            }
+            observed.eligible = true; ++rank.eligible;
           }
           if (!rank.eligible) continue;
-          if (all) ++all->replay_batches_attempted;
+          if (evaluating) ++weighted->evaluation_batches_attempted;
+          else if (all) ++all->replay_batches_attempted;
           spr_trial_token tokens[4]{}; bool pending[4]{};
           bool replayed = true;
           for (size_t i = 0; i < count; ++i) {
@@ -1987,7 +2076,38 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           }
           if (replayed) {
             replayed = assign(false);
-            if (replayed && all) ++all->replay_batches_verified;
+            if (replayed && evaluating) ++weighted->evaluation_batches_verified;
+            else if (replayed && all) ++all->replay_batches_verified;
+            if (replayed && evaluating) {
+              for (size_t i = 0; i < count; ++i) {
+                auto& observed = rank.jobs[i]; if (!observed.eligible) continue;
+                auto& term = weighted->cost_last[i]; term.attempted = true;
+                const auto failed = [&]() noexcept {
+                  observed.problem = err.code; observed.problem_offset = err.offset;
+                  observed.assignment.problem = err.code; observed.assignment.problem_offset = err.offset;
+                  replayed = false;
+                };
+                if (cancelled()) { failed(); break; }
+                if (weighted->operation.novelty_coefficient) {
+                  ++weighted->queries;
+                  if (!feedback->merger.count_novel_tree_partitions(feedback->novelty_view,*values[i],
+                        feedback->novelty_memory[i],term.query,err)) { failed(); break; }
+                }
+                if (!weighted_collect_detail::cost(collect_jobs[i].report.baseline_score,observed.selected.score,
+                      term.query.novel_partitions,weighted->operation.parsimony_coefficient,weighted->operation.novelty_coefficient,
+                      term.parsimony_delta,term.cost,err)) { err.offset = i; failed(); break; }
+                term.complete = true; term.negative = term.cost < 0; ++weighted->evaluated[i];
+                if (!term.negative) continue;
+                ++weighted->negative[i];
+                const resident_weighted_recipe recipe{observed.selected,term.parsimony_delta,term.cost,term.query.novel_partitions};
+                auto& selected = weighted->selected_count[i]; const auto capacity = weighted->operation.max_moves;
+                size_t at{}; while (at < selected && !weighted_less(recipe,weighted->selected[i][at])) ++at;
+                if (at == capacity) continue;
+                if (selected < capacity) ++selected;
+                for (size_t k = size_t(selected)-1; k > at; --k) weighted->selected[i][k] = weighted->selected[i][k-1];
+                weighted->selected[i][at] = recipe;
+              }
+            }
             if (replayed && feedback->novelty) {
               auto& novelty = *feedback->novelty;
               const auto query_start = clock_ns();
@@ -2034,9 +2154,23 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             }
           }
           if (!replayed) { err = original; return false; }
-          if (cancelled() || !ingest(false)) return false;
-          if (all) ++all->replay_batches_completed;
+          if (cancelled()) return false;
+          if (evaluating) {
+            // No candidate can import during evaluation. All tokens have been
+            // resolved before retiring borrowers/reusing the ASSIGNED budgets.
+            for (size_t i = 0; i < count; ++i) if (values[i]) {
+              values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
+              projections[i]->~graph(); memory_->deallocate(projections[i]); projections[i] = nullptr;
+            }
+            for (auto& job : publication_jobs) job = {};
+            ++weighted->evaluation_batches_completed;
+          } else {
+            if (!ingest(false)) return false;
+            if (all) ++all->replay_batches_completed;
+          }
         }
+        if (evaluating) weighted->evaluation_complete = true;
+        } // Complete evaluation across ALL rows before selected replay/import.
         return !cancelled();
       };
       const auto run_fanout = [&]() noexcept {
