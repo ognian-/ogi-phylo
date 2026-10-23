@@ -14,6 +14,42 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign117 — resident prepared selected-DAG novelty diagnostics: planned, final campaign
+
+Selected after actual84/116 closure23:45:26UTC. Two resident files larch3.hpp /
+larch3_merge_fragment.cpp. One default-off typed option/overload on the existing
+merge_subdags_final_prepared transaction enables COUNTS-ONLY novelty diagnostics.
+No new cost coefficient/filter/order policy. Copy options/name/requests before
+reset for input/report aliases; old signature delegates disabled and ignores the
+QUERY byte field entirely when disabled, preserving old receipts/reservations.
+
+At the existing joined-preparation barrier, capture ONE BASE-seeded partition
+view and query each unique U(handle,edge) artifact once before ANY of N ordered
+stages. Keep original mapping, all occurrences/context providers and one final
+prefix, including late-context rescue. Expose per-U native query reports, logical
+mapping and checked unique/logical novel-label totals. One reusable serial QUERY
+budget retires on success/error and adds its LIMIT ONCE to existing held+MERGE /
+futureOUTPUT+CTRL+U*PREP admission only when enabled; no U/N query multiplication.
+Existing preparation batch CURRENT accounting stays separate. No extra projection,
+TREE/output copy, pool, executor, script or public allocation role.
+
+All queries must succeed before staging; query/quota/cancellation failure leaves
+private BASE1/no stages/no published output. Later native errors preserve actual
+stage/attachment poison truth and ALLNONE output. Artifacts/controller live through
+queries, then all private owners retire before output snapshot. Observe real QUERY
+current/peak/payload work, distinguishing budgets from caller report storage.
+
+Independent late-context fixture pins N3=[A,B,A]/U2 mapping[0,1,0], BASE-prefix
+novel counts[1,3] (unique4/logical5), unchanged15N23E23M. Distinct byte-identical
+handles query3; distinct selectors stay separate, known partitions yield0.
+P1/P4 preparation, source-free payloads, aliases/full16/prestop, default-off zero
+work, exact/−1 admission and actual QUERY1 failure/no stages, native late failures
+and no poison on query errors. NEW science/guard plus nearest prepared-subdag2 /
+prepared-fragment2 controls and relevant sanitizers. Capture pending116 public
+header rebuild in combined resident production costs; no raw116/CLI/history replay.
+Final117 closes this goal after reviewed commits/actual clean-drained count10 and
+final audit. General-DAG optimizer policy/full non-ML parity remain unfinished.
+
 ## Campaign116 — prepared-DAG canonical-label novelty: complete at reviewed clean closure,9/10
 
 Selected after actual83/115 closure23:24:43UTC. Four production files merge.hpp /
