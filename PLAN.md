@@ -1,10 +1,44 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C61–65 / larch93–97
+## Current authorization — C66–75 / larch98–107
+
+The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
+after completed C65/larch97. Progress **0/10; SAME goal ACTIVE**, counted only in
+the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
+Write each concrete plan before code and derive later scopes from verified
+predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
+
+Start with useful parallel local merge preparation and fragment-batch execution.
+Larch2 also integrates into its shared merger serially; concurrent public writes
+are not a parity requirement. Our present parallel preparation reconstructs
+genomes/checks incoming edges, leaving more leaf/clade/label work serial. Ordered
+and request-final fragments exist; their generic extraction/staging/reconciliation
+still expose parallelism gaps. Preserve exact order-dependent contexts, absolute
+genomes, occurrences/weights, fixed boundaries, ownership and failure prefixes.
+
+Then advance the actual optimizer gaps as dependencies permit: automatic subtree
+selection/switching, shared-DAG novelty penalties, integrated radius/resampling
+schedules and objective-aware patience → existing drift → resume orchestration.
+Neutral/weighted/cooled walks, checkpoints, fanout, ALL and bounded patience /
+CURRENT refresh already exist. Do not recount those primitives or spend the
+campaigns on command permutations. Build useful end-to-end typed/script workflows
+with normal performance/memory/scaling feedback; no forced biological/timing win.
+
+Full non-ML/NN parity remains the target, with merging and optimizer first.
+ML/NN are excluded; novel algorithms follow parity. Shared ckit/C work prioritizes
+existing language-policy migration and practical grammar compilation costs.
+Disjoint implementation/tests, nonauthor review, proportionate science/CLI /
+ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
+precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
+drain before reserved large/timing runs, retain originals/large artifacts outside
+Git. No automatic20B/history replay, release framework or eleventh campaign.
+Concrete App98 scope is being source-audited; no implementation is counted yet.
+
+## Completed authorization — C61–65 / larch93–97
 
 The latest request2026-10-23 authorizes exactly FIVE NEW consecutive coordinated
 campaigns after completed C60/larch92. Progress **5/5; SAME goal COMPLETE at final clean closure**, counted
-only in the [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c6165--larch9397).
+only in the [shared ledger](../ckit/PLAN.md#completed-five-campaign-continuation--c6165--larch9397).
 First audit bounded ALL-profitable directed-move collection and usable retained
 merge-back beyond the fixed top-four prefix, then write the concrete plan BEFORE
 code. Subsequent scopes follow actual predecessor results and the full non-ML
