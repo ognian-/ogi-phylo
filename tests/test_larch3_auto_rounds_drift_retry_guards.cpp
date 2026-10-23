@@ -162,7 +162,7 @@ void second_native_failure(const char* path){auto o=options();o.max_nodes=16;mem
       r.attempted_drifts==2&&r.completed_drifts==1&&r.attempted_per_trigger[2]==2&&r.completed_per_trigger[2]==1&&
       !r.attempt_limit_reached[2]&&!r.escapes&&!r.resumed_iterations&&r.public_add_attempts==7&&
       r.rounds.merge.add_calls==8&&r.rounds.merge.graphs_added==7&&r.rounds.merge.add_failures==1&&
-      r.rounds.status.phase==larch3::merger_phase::poisoned&&r.rounds.status.nodes==16&&r.rounds.status.edges==25&&
+      r.rounds.status.phase==larch3::merger_phase::failed&&r.rounds.status.nodes==16&&r.rounds.status.edges==25&&
       !r.objective.attempted&&!r.objective.preparation.prepared);
     // LAST probe is now unattempted, but the earlier completed attempt and the
     // failed zero-added native import still belong to whole-call accounting.
