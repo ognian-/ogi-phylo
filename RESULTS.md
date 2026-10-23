@@ -5,7 +5,28 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [resident prepared selected-DAG transactions](#one-hundred-and-tenth-campaign-resident-prepared-selected-dag-transactions), qualified as below. Ordinal3 reaches3/10 only at reviewed paired C78/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [parallel extraction-only batches](#one-hundred-and-eleventh-campaign-parallel-extraction-only-batches), qualified as below. Ordinal4 reaches4/10 only at reviewed paired C79/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and eleventh campaign: parallel extraction-only batches
+
+Reviewed plan `82401ba` precedes production `2898b11`, guards `bf1a198` and independent science `1c82e60`. The opt-in native batch uses the SAME executor and compiled extract/verify leaf; the typed resident API prepares ONE immutable atlas and ALL anchors before allocating ONE private OUTPUT per row. Repeated/nested/singleton anchors are independent outputs, without Fitch, WORK, SEED or MERGE owners; existing serial/default behavior is unchanged.
+The literal annotated8N7E9M TREE supplies CAA/GCA/ACA fixed boundaries. Anchors ABC/AB/b/ABC produce6/4/2/6 nodes,5/3/1/5 edges and7/4/1/7 mutations. P1/P4 compare every absolute genome, boundary, mutation/allele, label/sample/name, source ID, topology and weight bit (including signed zero) against independent literals AND serial extraction. Native rich metadata survives extraction; the resident native-wire input intentionally lacks labels/annotations/optional reference flags and uses wire-native IDs, matching the serializer's actual projection rather than an archival-metadata claim.
+Native healthy private outputs survive a genuine resource-failed sibling; resident publication remains ALL-or-NONE after join/verification/final stop. Outputs survive atlas/source retirement, repeated-output sibling drops and full16 resident slots. The actual resident `w.sample()` source shares MAIN: exact source bytes/graph/genome metrics remain fixed while legitimate descriptor allocation/copy histories grow. Pre-batch SOURCE CURRENT includes those live wrappers.
+Whole admission is inventory LIMITs +CTRL +N OUTPUT LIMITs; native batch admission instead deduplicates source/atlas owning-budget CURRENT plus controller CURRENT and private OUTPUT LIMITs. Runtime geometry is not another budget charge. Guards cover aliases/preflight/stops, distinct output owners, exact quotas, joined private outcomes and unchanged resident results on failure. Source/wire ownership clarifications were pre-execution review, with no failed run or repair.
+ALL actual FIRST attempts pass: Release7 is deliberately retained controls4 + guards2 + science1, not one matrix or replay; each D/A/U/T6 is a first exact scope. No compile/runtime failures, retries, UNKNOWN outcomes or CLI runs; captured/tool statuses are0.
+
+| Actual first scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release controls4 | 6.567390855 | .415055586 | 107132 |
+| Release guards2 | 4.568590878 | .072740607 | 95268 |
+| Release science1 | 4.335973790 | .063191138 | 93404 |
+| Debug6 | 21.132580064 | 1.472033325 | 130840 |
+| ASan6 | 33.275607905 | 3.867487176 | 215228 |
+| UBSan6 | 42.421785567 | 2.275671996 | 215624 |
+| TSan6 | 27.011856859 | 8.135224284 | 149472 |
+
+FIRST raw+resident production configure.429887431/build53.521727660s/max-child RSS130896KiB,36 C++/two archives, j2. After C drain, Release controls/guards/science and Dev used exclusive j4:4/2/1 C++ and links respectively; each Dev42 C++/two archives/six links.
+Originals and complete configuration/runtime metrics remain external `campaign79-larch111.wM59aK/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data run, timing/scaling win, optimizer integration or full merging parity is claimed. Ordinal4 counts ONCE at final paired C79/reviewed commits/actual clean-drained fence,4/10 under the same active goal.
 
 ## One hundred and tenth campaign: resident prepared selected-DAG transactions
 

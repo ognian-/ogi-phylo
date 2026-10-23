@@ -2,18 +2,18 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **3/10 complete; SAME goal
+Exactly ten NEW campaigns under one active goal, **4/10 complete; SAME goal
 ACTIVE**, counted after reviewed scoped commits and actual clean/drained closure in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
 gaps, deterministic parallel private preparation and ordered global integration;
 retain genomes_only default. Native selected-DAG preparation109 and its resident
-bridge110 qualify; extraction fanout remains a candidate. Preserve full payloads, occurrences,
+bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, occurrences,
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign111 — extraction-only native and resident parallel jobs: planned
+## Campaign111 — extraction-only native and resident parallel jobs: complete at reviewed clean closure,4/10
 
 Selected after actual78/110 clean/drained closure21:03:27UTC. Six existing files:
 anchored.hpp/.cpp compiled extract->verify job leaf, sampling.hpp/sampling_batch.cpp
@@ -38,6 +38,23 @@ CAA boundary/labels/mutations/annotations/signed weights, repeated/overlapping
 clades, P1/P4 and source-free outputs. Guards cover late bad anchors before owners,
 sibling quota failure, prestop/aliases/slots/held-minus1 and honest partial work.
 Measure affected build/runtime/resources; no timing/scaling/parity win required.
+
+Production `2898b11`, guards `bf1a198` and science `1c82e60` add one extraction-only
+leaf/executor run plus opt-in resident parallel extraction. Native failure retains
+healthy private siblings; resident failure discards them and publishes NONE.
+One shared atlas/one OUTPUT per row, CURRENT-owner dedup versus held LIMITs,
+aliases/ABA/full16/prestop/late bounds and joined quota cleanup qualify.
+Native rich labels/annotations/reference flags and resident wire-projected
+payload are distinct oracles; absolute boundaries/genotypes/weights remain exact.
+The serially sampled TREE shares MAIN, whose CURRENT includes legitimate output
+descriptors. Existing serial API/script behavior remains.
+FIRST staged Release7=old4+guards2+science1 and D/A/U/T6 each PASS, with no
+failures/repairs/retries/UNKNOWN/CLI/replay. Paired C79 FIRST Release6/152 CLI
+and D/A/U/T NEW2/48 all PASS. Qualification lanes are drained; originals/costs
+stay external79.wM59aK. The36-TU production dependency rebuild is an explicit
+coupling cost, not a speed/scaling win. Final review/scoped commits and actual
+clean/drained closure count4 once under the SAME ACTIVE goal; six remain.
+Full merging/non-ML parity and remaining pipelines stay gaps; no next scope.
 
 ## Campaign110 — resident prepared selected-DAG transactions: complete at reviewed clean closure,3/10
 
