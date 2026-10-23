@@ -534,6 +534,8 @@ bool workspace::collect_merger_auto_best(merger_handle handle, const object_hand
 bool workspace::collect_merger_auto_radii(merger_handle handle, const object_handle* requested,
     size_t count, uint64_t start, const automatic_clade_options& selection,
     const weighted_radius_options& operation, resident_merger_auto_radii_report& report, error& err) noexcept {
+  // Includes refresh seed/SOURCE limit: aliases into the previous report are
+  // copied before reset, just like the fixed-source ladder options.
   const auto copied_selection = selection; const auto copied = operation; object_handle sources[4]{};
   const bool bounded = requested && count && count <= 4;
   if (bounded) for (size_t i = 0; i < count; ++i) sources[i] = requested[i];

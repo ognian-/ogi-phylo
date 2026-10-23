@@ -899,6 +899,38 @@ bool cost(uint64_t baseline, uint64_t candidate, uint64_t novel,
 struct weighted_radius_options {
   weighted_collect_options scoring{};
   uint64_t max_stages{1}; // Caller-advertised cumulative history bound, 1..64.
+  bool refresh_whole{};
+  // Only after a chosen import and another OLD-bound radius/stage; refresh ALL
+  // next-active whole rows from ONE shared snapshot. Proper rows stay fixed.
+  // Sampling id=start+refresh_generation*COUNT+original_row; first generation1.
+  uint64_t refresh_seed{}, refresh_source_bytes{uint64_t{128} << 20};
+};
+struct resident_retired_work_totals {
+  // SUM retired MAIN working generations, not simultaneously live geometry.
+  uint64_t generations{}, attempted{}, accepted{}, rejected{}, trial_started{}, trial_committed{}, trial_rolled_back{};
+  uint64_t node_slots{}, edge_slots{};
+};
+struct resident_radius_refresh_row {
+  bool active{}, temporary_initialized{}, assigned{}, initialized{}, controlled{};
+  sampling_job_status sample_status{sampling_job_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{}, id{}, generation{};
+  uint64_t old_depth{}, new_depth{}, old_bound{}, new_bound{}, nodes{}, edges{}, mutations{}, score{}, ua_score{};
+  uint64_t temporary_initialize_ns{}, initialize_ns{};
+  sampling_metrics sampling{}; sampling_validation_metrics sample_validation{};
+  compact_snapshot_metrics compact{}; fitch_metrics reassignment{}; fitch_validation_metrics validation{};
+  spr_metrics retired_working{}, temporary_working{}; // LAST refresh only, never SUM.
+};
+struct resident_radius_refresh_report {
+  bool attempted{}, complete{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{}, trigger_stage{}, next_radius{}, generation{}, count{}, total_ns{};
+  resident_feedback_snapshot snapshot{};
+  minimum_mutation_report preparation{};
+  sampling_batch_metrics sampling{};
+  sampling_spr_batch_metrics assignment{}, control{};
+  uint64_t sampling_source_current_bytes{}, sampling_controller_current_bytes{};
+  uint64_t assignment_source_current_bytes{}, assignment_controller_current_bytes{};
+  uint64_t control_source_current_bytes{}, control_controller_current_bytes{};
+  resident_radius_refresh_row rows[4]{};
 };
 struct resident_weighted_radius_trace {
   uint64_t index{}, radius{}, active_count{};
@@ -908,11 +940,13 @@ struct resident_weighted_radius_trace {
   uint64_t pairs{}, scored_pairs{}, scan_queries{}, novelty_queries{}, evaluated{}, negative{}, selected{};
   uint64_t evaluation_batches{}, import_batches{}, total_ns{}; // Actual attempted batches.
   uint64_t initial_node_slots[4]{}, final_node_slots[4]{};
+  uint64_t source_generation[4]{};
 };
 struct resident_merger_auto_radii_report {
-  // Selection/extraction/direct baseline control execute ONCE. Search,
+  // Selection/extraction execute ONCE. Direct baseline controls rerun only for
+  // refreshed rows (the copied batch is LAST actual control, not a SUM). Search,
   // baseline/import/evaluation records are LAST entered radius only. LAST's
-  // owner budgets/working histories and cumulative MERGE describe the WHOLE
+  // owner budgets and cumulative MERGE describe the WHOLE
   // ladder once; total/factory timers include all radii, not LAST alone.
   // last.common.operation.radius stays the initial2; phase.radius is LAST
   // entered radius. Depth0 rows have no radius work or baseline occurrences.
@@ -922,6 +956,18 @@ struct resident_merger_auto_radii_report {
   bool row_complete[4]{}, completed{}, cancelled{}, stage_limit_reached{}, radius_bound_reached{};
   uint64_t attempted_stages{}, completed_stages{}, baseline_added{}, alternatives_added{}, public_add_attempts{}, total_ns{};
   resident_weighted_radius_trace stages[64]{};
+  uint64_t refresh_attempts{}, refresh_completed{}, source_generation[4]{};
+  uint64_t working_initializations[4]{}, temporary_initializations[4]{};
+  bool private_whole_source[4]{}, working_ready[4]{};
+  // Refreshed last working metrics describe LAST MAIN generation (retained if
+  // refresh fails after retirement); working_ready observes binding readiness
+  // before final cleanup, not a surviving owner. retired_work sums prior MAIN
+  // generations. Persistent budgets retain WHOLE history. Existing
+  // last.common.extracted is the same selected-SOURCE budget: proper extraction
+  // or refreshed whole Fitch TREE (private_whole_source), counted ONCE.
+  resident_retired_work_totals retired_work[4]{};
+  resident_radius_refresh_report last_refresh{};
+  resident_spr_budget refresh_source{}; // ONE shared snapshot owner, retired; zero if disabled.
 };
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
@@ -1617,9 +1663,11 @@ class workspace {
                                  const weighted_collect_options&,
                                  resident_merger_auto_best_report&, error&) noexcept;
   // Fixed-source DOUBLING radii2,4,8,...<=2*real-root depth. selection.radius must2;
-  // no re-selection, extraction, CURRENT snapshot or resampling between radii.
-  // Both options/handles stage before reset. SAME working/query/runtime owners
-  // survive all stages; every active radius repeats real baseline imports and
+  // No re-selection/extraction. Default refresh_whole=false takes no CURRENT
+  // snapshot/resample or extra reservation. Opt-in refresh uses one explicit
+  // shared SOURCE limit; only actual refresh replaces whole WORK/TREE bindings.
+  // Both options/handles stage before reset. QUERY/runtime survive all stages;
+  // every active radius repeats real baseline imports and
   // captures a fresh CURRENT novelty prefix before them. Stage-limit completion
   // is not convergence. Earlier PUBLIC prefixes survive later errors.
   bool collect_merger_auto_radii(merger_handle, const object_handle* trees, size_t count,
