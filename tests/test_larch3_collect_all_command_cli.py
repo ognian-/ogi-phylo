@@ -190,7 +190,7 @@ class CollectAllCommandCli(unittest.TestCase):
                     script += 'merger_begin(grow,source); drop(source);\n'
                     if count == 3:
                         script += ''.join(f'load(held{i},"{path}");\n' for i in range(16))+'objects;\n'
-                    script += ('const seed=2000-21; const first=10+2; const amount='+str(count)+';\n'
+                    script += ('const seed=2000-21; const first=10+2; const amount='+str(count)+'; '
                                f'{TAG}(grow,seed,first,amount,(1+\n2),7*4); objects;\n')
                     if count == 3: script += 'drop(held0);\n'
                     script += 'merger_publish_prepared(out,grow); merger_retire(grow);\n'
