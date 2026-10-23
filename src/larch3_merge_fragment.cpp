@@ -22,6 +22,38 @@ bool copy_name(const char* source, char (&destination)[64]) noexcept {
   }
   return false;
 }
+// Concrete observations for the two prepared request-final modes. Scientific
+// execution/storage stays in one helper; public rows keep their actual roles.
+struct prepared_final_observation {
+  resident_fragment_prepared_final_report* fragments;
+  resident_subdag_prepared_final_report* subdags;
+  resident_merge_report& common;
+  uint64_t& unique;
+  uint64_t* mapping;
+  merge_preparation_batch_metrics& batch;
+  resident_merge_budget& controller;
+  uint64_t& source_current;
+  uint64_t& controller_current;
+  prepared_final_observation(resident_fragment_prepared_final_report* f,
+                             resident_subdag_prepared_final_report* d) noexcept
+    : fragments{f},subdags{d},common{f ? f->common : d->common},
+      unique{f ? f->unique_sources : d->unique_preparations},
+      mapping{f ? f->input_to_preparation : d->input_to_preparation},
+      batch{f ? f->batch : d->batch},controller{f ? f->controller : d->controller},
+      source_current{f ? f->source_current_bytes : d->source_current_bytes},
+      controller_current{f ? f->controller_current_bytes : d->controller_current_bytes} {}
+  void identify(size_t i, object_handle source, uint64_t edge, uint64_t input) noexcept {
+    if (fragments) { fragments->preparations[i].source = source; fragments->preparations[i].input_index = input; }
+    else { subdags->preparations[i].request = {source,edge}; subdags->preparations[i].input_index = input; }
+  }
+  void capture(size_t i, const merge_preparation_job& job) noexcept {
+    if (fragments) { fragments->preparations[i].status = job.status; fragments->preparations[i].preparation = job.report; }
+    else { subdags->preparations[i].status = job.status; subdags->preparations[i].preparation = job.report; }
+  }
+  resident_merge_budget& memory(size_t i) noexcept {
+    return fragments ? fragments->preparations[i].memory : subdags->preparations[i].memory;
+  }
+};
 } // namespace
 
 bool workspace::merge_fragment(const char* destination, object_handle base_handle,
@@ -65,9 +97,11 @@ bool workspace::merge_fragments_final_prepared(const char* destination, object_h
     result, report.common, &report.fragments.common, nullptr, 0, nullptr, nullptr, err, &report);
 }
 
-bool workspace::run_prepared_final_fragments(merge_dag& merger, const graph* const* sources,
-    const size_t* first, const size_t* mapping, size_t count, size_t unique,
-    resident_fragment_prepared_final_report& report, error& err) noexcept {
+bool workspace::run_prepared_final_inputs(merge_dag& merger, const graph* const* sources,
+    const uint64_t* source_edges, const size_t* first, const size_t* mapping, size_t count, size_t unique,
+    resident_fragment_prepared_final_report* fragments, resident_subdag_prepared_final_report* subdags,
+    error& err) noexcept {
+  prepared_final_observation report{fragments,subdags};
   memory_budget controller{options_.controller_bytes};
   memory_budget memory[3]{memory_budget{options_.merge_preparation_bytes},
     memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes}};
@@ -77,7 +111,9 @@ bool workspace::run_prepared_final_fragments(merge_dag& merger, const graph* con
     succeeded = [&]() noexcept {
       for (size_t i = 0; i < unique; ++i) {
         auto& job = jobs[i]; job.id = first[i]; job.source = sources[first[i]]; job.output = &inputs[i];
-        job.kind = merge_preparation_kind::anchored_tree; job.scope = merge_preparation_scope::structural;
+        job.kind = subdags ? merge_preparation_kind::selected_dag : merge_preparation_kind::anchored_tree;
+        job.scope = merge_preparation_scope::structural;
+        if (subdags) job.source_edge = source_edges[first[i]-1];
         job.options = {.memory=&memory[i], .storage=options_.storage, .workers=1,
           .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
       }
@@ -88,11 +124,11 @@ bool workspace::run_prepared_final_fragments(merge_dag& merger, const graph* con
         bool first_budget = true;
         for (size_t k = 0; k < i; ++k)
           if (sources[first[k]]->memory == sources[first[i]]->memory) first_budget = false;
-        if (first_budget && !checked_add(report.source_current_bytes,
-              sources[first[i]]->memory->current(), report.source_current_bytes))
+        if (first_budget && !checked_add(report.source_current,
+              sources[first[i]]->memory->current(), report.source_current))
           return fail(err, errc::overflow, i, "prepared fragment source CURRENT overflow");
       }
-      report.controller_current_bytes = controller.current();
+      report.controller_current = controller.current();
       if (!executor.run_merge_preparation(jobs, unique, report.batch, err)) {
         if (report.batch.cancelled) report.common.cancelled = true;
         return false;
@@ -103,13 +139,14 @@ bool workspace::run_prepared_final_fragments(merge_dag& merger, const graph* con
       }
       const merge_preparation* logical[3]{};
       for (size_t i = 0; i < count; ++i) logical[i] = &inputs[mapping[i]];
-      return merger.add_fragments_prepared_final_contexts(logical, count, report.fragments, err);
+      return subdags ? merger.add_subdags_prepared_final_contexts(logical,count,subdags->subdags,err)
+                     : merger.add_fragments_prepared_final_contexts(logical,count,fragments->fragments,err);
     }();
     for (size_t i = 0; i < unique; ++i) {
-      report.preparations[i].status = jobs[i].status; report.preparations[i].preparation = jobs[i].report;
+      report.capture(i,jobs[i]);
     }
   } // All jobs, executor and artifact borrowers retire before output snapshot.
-  for (size_t i = 0; i < unique; ++i) report.preparations[i].memory = observe(memory[i]);
+  for (size_t i = 0; i < unique; ++i) report.memory(i) = observe(memory[i]);
   report.controller = observe(controller); return succeeded;
 }
 
@@ -130,6 +167,24 @@ bool workspace::merge_subdags_final(const char* destination, object_handle base_
                               report.common, &report.subdags.fragment, nullptr, 0,
                               requested, &report.subdags, err);
 }
+bool workspace::merge_subdags_final_prepared(const char* destination, object_handle base_handle,
+    const resident_subdag_request* requested, size_t count, object_handle& result,
+    resident_subdag_prepared_final_report& report, error& err) noexcept {
+  const auto result_address = reinterpret_cast<uintptr_t>(&result);
+  const auto report_address = reinterpret_cast<uintptr_t>(&report);
+  if (result_address <= report_address ? report_address-result_address < sizeof(result)
+                                       : result_address-report_address < sizeof(report))
+    return fail(err,errc::invalid_graph,0,"prepared subdag result overlaps its report");
+  char name[64]{}; const bool name_valid = copy_name(destination,name);
+  resident_subdag_request staged[3]{}; const auto* inputs = requested;
+  if (requested && count && count <= 3) {
+    for (size_t i = 0; i < count; ++i) staged[i] = requested[i];
+    inputs = staged;
+  }
+  report = {};
+  return merge_fragments_impl(name_valid ? name : nullptr,base_handle,nullptr,count,result,
+    report.common,&report.subdags.common,nullptr,0,inputs,nullptr,err,nullptr,&report);
+}
 
 bool workspace::merge_fragments_impl(const char* destination, object_handle base_handle,
                                      const object_handle* requested, size_t count,
@@ -138,20 +193,23 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
                                      subdag_context_report* subdag_report, uint64_t source_edge,
                                      const resident_subdag_request* subdag_requests,
                                      subdag_context_final_report* subdags_report,
-                                     error& err, resident_fragment_prepared_final_report* prepared) noexcept {
+                                     error& err, resident_fragment_prepared_final_report* prepared,
+                                     resident_subdag_prepared_final_report* prepared_subdags) noexcept {
   const auto started = clock_ns();
   char name[64]{};
   const bool name_valid = copy_name(destination, name);
-  const bool requests_valid = (subdags_report ? subdag_requests != nullptr : requested != nullptr) && count && count <= 3;
-  const bool dag_mode = subdag_report || subdags_report;
+  const bool selected_requests = subdags_report || prepared_subdags;
+  const bool preparing = prepared || prepared_subdags;
+  const bool requests_valid = (selected_requests ? subdag_requests != nullptr : requested != nullptr) && count && count <= 3;
+  const bool dag_mode = subdag_report || selected_requests;
   object_handle handles[4]{base_handle};
   uint64_t source_edges[3]{source_edge};
   // Copy before resetting a report that may contain the caller's count1 source
   // handle. Never dereference or add to an invalid/unbounded request span.
   if (requests_valid) {
     for (size_t i = 0; i < count; ++i) {
-      handles[i + 1] = subdags_report ? subdag_requests[i].donor : requested[i];
-      if (subdags_report) source_edges[i] = subdag_requests[i].source_edge;
+      handles[i + 1] = selected_requests ? subdag_requests[i].donor : requested[i];
+      if (selected_requests) source_edges[i] = subdag_requests[i].source_edge;
     }
   }
   report = {};
@@ -215,20 +273,21 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
     }
   }
   size_t unique{}, first[3]{}, mapping[3]{};
-  if (prepared) {
+  if (preparing) {
+    prepared_final_observation work{prepared,prepared_subdags};
     for (size_t i = 0; i < count; ++i) {
       size_t index = unique;
       for (size_t k = 0; k < unique; ++k) {
         const auto& prior = handles[first[k]]; const auto& input = handles[i + 1];
-        if (prior.owner == input.owner && prior.slot == input.slot && prior.generation == input.generation) { index = k; break; }
+        if (prior.owner == input.owner && prior.slot == input.slot && prior.generation == input.generation &&
+            (!prepared_subdags || source_edges[first[k]-1] == source_edges[i])) { index = k; break; }
       }
       if (index == unique) {
-        first[unique] = i + 1; prepared->preparations[unique].source = handles[i + 1];
-        prepared->preparations[unique].input_index = i + 1; ++unique;
+        first[unique] = i+1; work.identify(unique,handles[i+1],source_edges[i],i+1); ++unique;
       }
-      mapping[i] = index; prepared->input_to_preparation[i] = index;
+      mapping[i] = index; work.mapping[i] = index;
     }
-    prepared->unique_sources = unique;
+    work.unique = unique;
     if (!options_.controller_bytes || !options_.merge_preparation_bytes)
       return fail(err, errc::resource_limit, 0, "prepared fragment merge requires positive controller/preparation limits");
   }
@@ -241,14 +300,15 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
   if (!checked_add(snapshot.reserved_bytes, options_.merge_bytes, reservation) ||
       !checked_add(reservation, options_.output_bytes, reservation))
     return fail(err, errc::overflow, 0, "resident fragment-merge aggregate reservation overflow");
-  if (prepared) {
+  if (preparing) {
+    prepared_final_observation work{prepared,prepared_subdags};
     uint64_t private_limits{};
     if (!checked_mul(unique, options_.merge_preparation_bytes, private_limits) ||
         !checked_add(reservation, options_.controller_bytes, reservation) ||
         !checked_add(reservation, private_limits, reservation))
       return fail(err, errc::overflow, 0, "prepared fragment aggregate reservation overflow");
-    prepared->controller.limit_bytes = options_.controller_bytes;
-    for (size_t i = 0; i < unique; ++i) prepared->preparations[i].memory.limit_bytes = options_.merge_preparation_bytes;
+    work.controller.limit_bytes = options_.controller_bytes;
+    for (size_t i = 0; i < unique; ++i) work.memory(i).limit_bytes = options_.merge_preparation_bytes;
   }
   report.reserved_bytes = reservation;
   if (reservation > options_.aggregate_bytes)
@@ -281,8 +341,9 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
         if (cancelled(i)) return false;
         if (final_report && i == 1) {
           bool complete{};
-          if (prepared)
-            complete = run_prepared_final_fragments(merger, sources, first, mapping, count, unique, *prepared, err);
+          if (preparing)
+            complete = run_prepared_final_inputs(merger,sources,source_edges,first,mapping,count,unique,
+                                                  prepared,prepared_subdags,err);
           else if (subdags_report) {
             subdag_context_request native[3]{};
             for (size_t j = 0; j < count; ++j) native[j] = {sources[j + 1], source_edges[j]};

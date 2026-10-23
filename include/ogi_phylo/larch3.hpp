@@ -325,6 +325,27 @@ struct resident_subdag_final_report {
   resident_merge_report common{};
   subdag_context_final_report subdags{};
 };
+struct resident_prepared_subdag_job_report {
+  resident_subdag_request request{};
+  uint64_t input_index{}; // First corresponding common.inputs index, 1..3.
+  merge_preparation_status status{merge_preparation_status::pending};
+  merge_preparation_report preparation{};
+  resident_merge_budget memory{};
+};
+struct resident_subdag_prepared_final_report {
+  resident_merge_report common{}; // workers_used describes SERIAL canonical integration.
+  prepared_subdag_context_batch_report subdags{};
+  // Exact validated (donor handle,source_edge) jobs, not distinct donor count.
+  // Every ordered logical request still stages/attaches once.
+  uint64_t unique_preparations{}, input_to_preparation[3]{};
+  merge_preparation_batch_metrics batch{};
+  resident_prepared_subdag_job_report preparations[3]{};
+  resident_merge_budget controller{};
+  // Distinct DONOR-budget CURRENT and controller CURRENT before the batch.
+  // Native admission adds U PREP LIMITs; common.reserved_bytes instead includes
+  // the whole inventory plus private MERGE/future OUTPUT/controller/U PREP.
+  uint64_t source_current_bytes{}, controller_current_bytes{};
+};
 struct resident_merger_begin_report {
   object_handle source{};
   merger_stats status{};
@@ -1267,10 +1288,12 @@ class workspace {
                             fragment_context_batch_report*, subdag_context_report*,
                             uint64_t source_edge, const resident_subdag_request*,
                             subdag_context_final_report*, error&,
-                            resident_fragment_prepared_final_report* = nullptr) noexcept;
-  bool run_prepared_final_fragments(merge_dag&, const graph* const*, const size_t*,
-                                    const size_t*, size_t, size_t,
-                                    resident_fragment_prepared_final_report&, error&) noexcept;
+                            resident_fragment_prepared_final_report* = nullptr,
+                            resident_subdag_prepared_final_report* = nullptr) noexcept;
+  bool run_prepared_final_inputs(merge_dag&, const graph* const*, const uint64_t* source_edges,
+                                  const size_t*, const size_t*, size_t, size_t,
+                                  resident_fragment_prepared_final_report*,
+                                  resident_subdag_prepared_final_report*, error&) noexcept;
   bool publish_merger_impl(const char*, merger_handle, object_handle&,
                            resident_merger_publish_report&, snapshot_plan_report*, error&) noexcept;
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
@@ -1679,6 +1702,16 @@ class workspace {
                            const resident_subdag_request*, size_t count,
                            object_handle& result, resident_subdag_final_report&,
                            error&) noexcept;
+  // Opt-in parallel selected-DAG preparation on the same request-final
+  // transaction. Exact handle+edge repeats share a job; ALL logical requests
+  // stage before ONE final prefix. BASE is seeded first; all jobs join before
+  // any selected stage. Artifacts/runtime retire before snapshot allocation.
+  // Alias requests/name are staged before reset; result/report overlap rejects
+  // before any writes. Outer failures preserve result and publish no output.
+  bool merge_subdags_final_prepared(const char* destination, object_handle base,
+                                    const resident_subdag_request*, size_t count,
+                                    object_handle&, resident_subdag_prepared_final_report&,
+                                    error&) noexcept;
   // One independently named private merger; no BASE/DONOR graph is retained.
   // All limits/current bytes participate in ordinary workspace admissions.
   // Cheap preflight preserves the owner; accepted native failures poison it.
