@@ -16,6 +16,72 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
+## Campaign97 — fixed-boundary fragment ALL collection/context merge-back: planned (FINAL)
+
+Selected after genuine paired64/96 closure at4/5. Add ONE typed retained-merger
+consumer of1..4 already owned, explicitly tagged anchored TREE fragments:
+collect_merger_fragments_all(M,FRAGMENTS,COUNT,START,RADIUS,PAIR_CAP,report,error).
+Existing extraction supplies a useful caller workflow; no automatic clade
+choice, minimum sampling, seed/RNG, whole-DAG round driver or script is added.
+Scope public larch3 header, merger wrapper and shared workspace factory ONLY;
+escalate a concrete additional seam before changing other production files.
+
+Stage all input handles before resetting an aliased report. Validate handles,
+source category/tree shape/owned boundary and scalar/full START+COUNT-1/journal /
+2CAP stable-history bounds before native work. Borrow each immutable donor
+through all jobs/queries/barriers, then allow callers to drop it before explicit
+publication. Ordinary complete inputs remain invalid for this route. Empty UA
+is still explicitly anchored, never an ordinary-UA fallback. Preserve existing
+ordinary/minimum/walk/fanout APIs, source checks, reports and wire behavior.
+
+Use a concrete direct-fragment input/sink on the EXISTING bounded shared ALL
+scan/replay/fresh-assignment loop, not a copied400-line pipeline or general
+mode/callback framework. Radius mode is NOT automatically minimum mode here;
+each row initializes directly from its own graph and REAL fixed parent-UA
+boundary, including compact/full Fitch initialization/reassignment/verification.
+No fictitious shared source generation, minimum plan/views, output-registry
+handles or source snapshot. COUNT*(one WORK+one reused ASSIGNED), controller
+CAP journals and existing executor suffice. Held admission counts MAIN, MERGE
+and actual borrowed-fragment owner LIMITs once, plus CTRL and those private
+rows; do not add a nonexistent SOURCE snapshot limit or multiply MERGE/history.
+
+Freshly assign/verify every baseline first. Complete ALL rows' strict directed
+scans before any alternative import; incomplete raw witnesses are unconsumable.
+For each ordinal begin all eligible rows, fresh-Fitch verify BOTH local TOTAL
+and fixed-UA score for ALL rows, drain queries and rollback ALL begun tokens
+BEFORE serial logical-row PUBLIC add_fragment_contexts. Reuse actual baselines /
+outputs per row, no owner per alternative. Strict improvement is LOCAL to each
+frozen boundary; it is not proof of global improvement at another parent.
+
+The existing context sink attaches every call-entry matching child-clade
+context, NOT only matching parent genomes. Preserve absolute leaf genomes,
+sample universe, outside/UA states and complete-input occurrence counts;
+attachment edges/counts/weights and local interned alternatives may change.
+Its no-match/full-universe/leaf-identity/native resource failures poison the
+owner, even added0: retain honest attempted native calls/partial context effects
+and earlier baseline/ordinal prefixes, not fictitious rollback or guard0. Local
+semantic/resource failures before an add remain effect-free. Do not duplicate
+native context validation merely to promise a prework failure it does not offer.
+
+Reports distinguish actual fragment calls/context attachments and local work
+from cumulative MERGE; compact aggregates/per-row actual baseline plus ONE LAST
+ordinal suffice, not CAP-sized copied journals. No graphs_added/minimum/RNG or
+public output is fabricated. Copy actual caller bytes/owner CURRENT/limits and
+post-drain histories where exposed; local occurrence deltas are not RSS.
+
+Independent literal science MUST use a NONEMPTY boundary affecting TOTAL/UA
+versus ordinary A and TWO exterior contexts with different parent genomes.
+Prove full canonical union, outside/genome/UA/whole-occurrence preservation and
+actual attachments/weights, duplicate directed records and signed-zero minima.
+Check baseline-only/noeligible, cap-incomplete prefix/noalternatives, ALL-row
+fresh-score/rollback barriers, native poison/earlier prefixes, exact admission /
+overflow/aliases/prestop/full16slots/source-free survivor and P1/P4 with repeated
+and mixed explicit boundaries. No output-calibrated oracle or timing fault hook.
+Separate science/guard authors and nonauthor review, affected Release/focused
+D/A/U/T, max4 global jobs/external65/97. Count FINAL5 only after actual paired
+implemented/qualified/reviewed/documented/scoped committed clean-drained closure;
+then finish the SAME5-campaign goal, not full parity or a sixth campaign.
+
 ## Campaign96 — checked ALL-round scripting: complete,4/5
 
 Selected after actual paired63/95 clean closure at3/5. Expose ONE
