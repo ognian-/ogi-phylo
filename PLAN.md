@@ -36,6 +36,8 @@ larch3_merger.cpp and larch3_workspace.cpp. Reuse the existing executor/factory
 transaction, no new scheduler/kernel/owner family/script command. Old topK /
 nonworsening/walk/fanout APIs, defaults and wire schemas remain exact. Internal
 ALL replay capacity is CAP, not fake topK; copied phase.max_moves0 means N/A.
+Existing fixed-rank walk/fanout consumers explicitly reject non-ranked mode
+PREWORK; adding an options field must not route ALL into their rank[4] reports.
 
 New compact report uses existing value types plus aggregate attempted/verified/
 completed replay-batch and per-row actual-added counts and ONE LAST rank report,
