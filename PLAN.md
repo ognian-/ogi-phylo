@@ -14,6 +14,40 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign116 — prepared-DAG canonical-label novelty: planned
+
+Selected after actual83/115 closure23:24:43UTC. Four production files merge.hpp /
+merge.cpp and private leaf_set_transfer.hpp/leaf_set.cpp. Add a synchronous const
+query over an existing ready STRUCTURAL merge_preparation (complete/anchored /
+selected as applicable), reusing its projected genomes, binary identities, local
+ranks, sorted clade sets and selected order. No materialized TREE, repeated
+preparation, resident bridge, new pool or dependency. Preserve old TREE query.
+
+Deduplicate exact INNER labels by (projected genome, local child-clade partition),
+excluding UA/leaves. Count physical inners, unique labels and duplicates; classify
+each unique label by partition presence before captured view.partition_prefix,
+independent of genotype. Two C/G labels sharing one novel partition count2;
+identical duplicated labels count1; same genome/different partitions stay distinct.
+Use exact equality under forced collisions. QUERY owns all hash/remap/memo work
+and retires on success/error, distinct from owner/PREP/source budgets. All three
+borrowed owners and their bytes/ledgers/metrics remain immutable during query.
+
+Add a small PRIVATE transfer entry accepting unknown rank sentinels while
+validating known monotone injective ranks; strict old remap stays unchanged.
+Propagate unknown-containing sets once through prepared topology; containing
+labels are novel, and only known sets import to QUERY global-rank storage. Reuse
+memoized Patricia transfer/find_existing without member flattening or owner
+interning. Preserve proper rank holes and binary names. Report actual payload /
+map/branch/lookup work, not owner allocations or a timing win.
+
+Independent existing structural DAG/duplicate fixtures pin canonical-label
+multiplicity, nonfirst alternatives/shared children, physical permutations,
+rank holes/unknown containment, frozen prefix before/after add, source/PREP/owner
+immutability, private quota/alias/retirement and useful parallel preparation /
+queries. NEW native science/guard plus nearest structural, TREE-query and leaf-set
+controls; relevant sanitizers, actual affected compile costs. This closes a
+merging query prerequisite, not full general-DAG optimizer or non-ML parity.
+
 ## Campaign115 — counted sampling throughout the automatic optimizer: complete at reviewed clean closure,8/10
 
 Selected after actual82/114 closure22:56:35UTC. Three resident files larch3.hpp,
