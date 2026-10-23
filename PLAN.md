@@ -13,6 +13,31 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign112 — bounded repeated global-gated drift attempts: planned
+
+Selected after actual79/111 clean/drained closure21:36:00UTC. Two files larch3.hpp
+and larch3_merger.cpp. Append max_attempts1..4, default1, to existing optional
+drift policy. Reuse ONE attempt leaf under a bounded per-patience loop; each retry
+gets fresh CURRENT/source/WORK/RNG/budget/cooling and retires before the next.
+Same fixed seeds with checked keyed IDs: start+I*S*COUNT+(outer*A+attempt)*COUNT
++row; enabled admission checks full I*(S+A)*COUNT upfront. A1 preserves existing
+IDs/behavior; disabled policy ignores the new bound. No old native continuation.
+After each successful batch, probe real CURRENT and compare strictly with that
+attempt's original entry DP. Escape resets idle only, retains best, then resumes
+ordinary rounds; noescape retains actual additions and tries the next fresh
+CURRENT until A, then normal patience stop. Failure/cancellation retains all real
+earlier prefix and halts, including failed native add0 attempts. No fake escape
+from local ranks. No required biological improvement.
+Phase-MAX LIMIT reservation is unchanged across A; SUM actual retired private work
+once. Compact scalar4x4 attempt traces plus existing LAST normal and LAST drift
+rows/probe; avoid duplicate checkpoint/graph histories and legacy-summary sums.
+Independent pure topology/Sankoff/RNG receipts before execution should exercise
+noescape then fresh retry/escape where feasible, first-escape skips, exhaustion,
+local-only profit, no remaining ordinary budget, P1/P4/source-free, later failure
+prefix, full windows/aliases/stop and identical MAX versus different work SUM.
+Reference auto endpoint-depth fanout, other sampling and persistent caller
+progress remain separate gaps. No new kernel/command/pool/authority framework.
+
 ## Campaign111 — extraction-only native and resident parallel jobs: complete at reviewed clean closure,4/10
 
 Selected after actual78/110 clean/drained closure21:03:27UTC. Six existing files:
