@@ -62,8 +62,9 @@ LAST working counters from WHOLE persistent-budget histories; report actual
 snapshot/minDP/sample/Fitch/init work and old/new depth/bounds, no summed LAST
 copies. Reference default locally-uniform minimum-edge sampling is policy-close;
 full-tree-uniform, MT19937 bits/order and reference nonempty-move refresh quirk
-are not claimed. Accepted-import-only is intentional. Retain initial pre-iteration
-objective separately from intermediate refresh/Fitch values for later patience.
+are not claimed. Accepted-import-only is intentional. Report actual refresh rawDP and fresh Fitch
+separately. Obtaining the original PRE-iteration objective belongs to later outer
+orchestration; never infer it from LAST or add a skipped-path snapshot for it.
 
 Independent frozen-versus-refreshed baseline/genotype/depth, keyed P1/P4 choices,
 zero skipped-path work, proper/mixed ownership, SOURCE1B late failure/no next
