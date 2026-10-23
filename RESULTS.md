@@ -5,7 +5,28 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [repeated drift with global escape](#one-hundred-and-twelfth-campaign-repeated-drift-with-global-escape), qualified as below. Ordinal5 reaches5/10 only at reviewed paired C80/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [actual endpoint-depth fanout](#one-hundred-and-thirteenth-campaign-actual-endpoint-depth-fanout), qualified as below. Ordinal6 reaches6/10 only at reviewed paired C81/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and thirteenth campaign: actual endpoint-depth fanout
+
+Reviewed plan `7a230e8` precedes production `1ebe3ff`, science `cce3b41` and guards `c500e21`. Opt-in final/checkpoint fanout and automatic drift use per-row max(1,2*actual WORK real-root depth), excluding UA and inactive history. One checked allocation-free traversal computes ALL radii before collect; the SAME endpoint/known score+UA/RNG/spend and replay barriers remain. Configured radius0/MAX is ignored only in endpoint-depth mode; CAP and K remain explicit, with no extra snapshot/Fitch/owner/pool/quota. Old signatures/scripts/defaults remain fixed-radius.
+The independent active-topology oracle gives CT IDs8..11 depths3/3/4/4 and effective radii6/6/8/8 despite source depth4 and31 historical slots. COUNT2 IDs9/10 gives6/8, using the same original source for BOTH rows. Complete ordered scans, selected recipes, RNG/spend and every genome/partition/mutation/allele/name/weight bit match explicit full-radius8 controls. COUNT2 preserves30N57E33M/9 inputs/source91N84E; COUNT4 preserves32N64E38M/17 inputs/source171N156E/duplicates123N92E. P1/P4 final paths and P4 checkpoint paths, full16 slots, unchanged RAW payload/live ownership and owned outputs after ALL sources/merger retire agree.
+
+Singleton real-root depth0 selects radius1 with no eligible move/RNG draw. Automatic drift with the explicit ordinary pc=nc=0 policy computes depth3/radius6 after neutral ID8, then strict fanout lowers GLOBAL4→2 on the FIRST attempt, skips retry and resumes ordinary pre2; its distinct full literal union is19N32E20M/source81N75E. Local rank presence still cannot replace the real global probe. Fixed mode leaves depth unknown and reports configured radius; new scalar observations are copied, not another work/budget total.
+Guards retain the actual16N25E18M baseline+endpoint/checkpoint prefix on CAP1 incomplete fanout with no rank replay, exact152MiB/−1 admission, aliases/stops/enum/disabled/no-next and ignored-radius domains. Existing phase LIMIT and CURRENT ownership scopes remain; shared MAIN allocation history may grow while source bytes/graph/genome metrics stay fixed. ALL actual FIRST attempts pass: Release8 is retained old6 + science1 + guard1, not one matrix/replay; each D/A/U/T6 is a first exact scope. No failures, repairs/retries, UNKNOWN outcomes or CLI runs; captured/tool statuses0.
+
+| Actual first scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release old6 | 16.960083004 | 1.153854586 | 103600 |
+| Release science1 | 5.391226239 | .236315742 | 100008 |
+| Release guard1 | 4.782147999 | .106552589 | 105316 |
+| Debug6 | 15.770730118 | 2.737075307 | 127960 |
+| ASan6 | 24.407559473 | 4.587923574 | 214796 |
+| UBSan6 | 31.786307789 | 3.747033168 | 216404 |
+| TSan6 | 20.140548925 | 12.639595610 | 150252 |
+
+FIRST production configure.439356233/build19.598956574s/max-child RSS126084KiB,14 C++/one archive. Production/old6 used j2; science/guard/Dev used exclusive j4 after C drain. Old6 six C++/six links; science/guard each one/one; each Dev20 C++/one archive/six links.
+Originals and complete configuration/runtime metrics remain external `campaign81-larch113.jALWn5/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data run, timing/scaling win, implicit CAP growth, persistent caller progress, other sampling-policy completion or full optimizer parity is claimed. Ordinal6 counts ONCE at final paired C81/reviewed commits/actual clean-drained fence,6/10 under the same active goal.
 
 ## One hundred and twelfth campaign: repeated drift with global escape
 

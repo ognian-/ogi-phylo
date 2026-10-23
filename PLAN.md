@@ -2,8 +2,9 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **5/10 complete; SAME goal
-ACTIVE**, counted after reviewed scoped commits and actual clean/drained closure in
+Exactly ten NEW campaigns under one active goal, **6/10 complete; SAME goal
+ACTIVE** after reviewed scoped commits and actual clean/drained closure;
+four campaigns remain, as recorded in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
@@ -13,7 +14,7 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign113 — actual-endpoint-depth fanout radius: planned
+## Campaign113 — actual-endpoint-depth fanout radius: complete at reviewed clean closure,6/10
 
 Selected after actual80/112 clean/drained closure21:58:59UTC. Three resident files
 larch3.hpp/larch3_merger.cpp/larch3_workspace.cpp. Add a two-value fixed versus
@@ -37,6 +38,25 @@ Independent changed-height and heterogeneous COUNT2/4 P1P4 depth oracles,
 singleton0->R1, fixed-policy receipts, cap-incomplete prefix, aliases/invalid enum /
 sizeof/resource guards and retry global-probe semantics. This closes radius
 choice only; bounded K, explicit CAP, other sampling/progress gaps remain.
+
+Production `1ebe3ff`, science `cce3b41` and guards `c500e21` retain fixed defaults
+while opt-in endpoint-depth fanout uses the SAME final WORK, without new graph /
+Fitch/pool/quota. Independent active-topology math gives heterogeneous depths
+3/3/4/4 and radii6/6/8/8, singleton0->1, exact weighted P1/P4/full16/source-free
+unions and global-gated automatic resume. Guard CAP1 retains the real16N25E18M
+baseline/endpoint or checkpoint prefix while replaying no ranks; aliases, policy
+domain/skips and unchanged152MiB/−1 admission are explicit.
+FIRST staged Release8 is old6+science1+guard1; FIRST D/A/U/T6 each PASS without
+failures/repairs/retries/UNKNOWN/CLI/replay. Safe real-root/UA checks were hardened
+in source review before the first production compile, not an executed repair.
+Production19.599s/max-child126,084KiB/14TUs is nonisolated incremental feedback;
+the resident header's rebuild fanout is a cost, not a timing/scaling win.
+Paired C81 FIRST Release6/180 CLI and D/A/U/T NEW2/48 all PASS. Qualification
+lanes are drained; costs/original attempts remain external81.jALWn5.
+Final review/scoped commits and actual clean/drained closure count6 once under
+the SAME ACTIVE goal; four remain. Explicit CAP/bounded K and remaining
+sampling/optimizer/full non-ML parity gaps persist; no next scope,
+timing/scaling or full-parity win is selected.
 
 ## Campaign112 — bounded repeated global-gated drift attempts: complete at reviewed clean closure,5/10
 
