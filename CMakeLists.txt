@@ -77,7 +77,8 @@ if(OGI_PHYLO_BUILD_LARCH3)
     src/larch3_merge_clades_into.cpp src/larch3_merge_fragment.cpp src/larch3_merger.cpp
     src/larch3_syntax_grammar.cpp src/larch3_semantic_grammar.cpp src/larch3_walk_response.cpp
     src/larch3_checkpoint_response.cpp src/larch3_fanout_response.cpp
-    src/larch3_checkpoint_fanout_response.cpp src/larch3_weighted_response.cpp)
+    src/larch3_checkpoint_fanout_response.cpp src/larch3_weighted_response.cpp
+    src/larch3_collect_all_response.cpp)
   target_include_directories(ogi_larch3 PUBLIC include)
   target_link_libraries(ogi_larch3 PUBLIC ogi_phylo ckit::core ckit::grammar)
   target_compile_options(ogi_larch3 PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
@@ -267,6 +268,8 @@ if(BUILD_TESTING)
     set_tests_properties(test_larch3_checkpoints_fanout_command_cli PROPERTIES TIMEOUT 180)
     add_test(NAME test_larch3_weighted_command_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_weighted_command_cli.py" --larch3 "$<TARGET_FILE:larch3>")
     set_tests_properties(test_larch3_weighted_command_cli PROPERTIES TIMEOUT 180)
+    add_test(NAME test_larch3_collect_all_command_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_collect_all_command_cli.py" --larch3 "$<TARGET_FILE:larch3>")
+    set_tests_properties(test_larch3_collect_all_command_cli PROPERTIES TIMEOUT 180)
     add_test(NAME test_larch3_stay_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_stay_cli.py" --larch3 "$<TARGET_FILE:larch3>")
     add_test(NAME test_larch3_stay_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_stay_campaign.py")
     set_tests_properties(test_larch3_stay_cli test_larch3_stay_campaign PROPERTIES TIMEOUT 180)
