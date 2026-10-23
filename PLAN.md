@@ -13,6 +13,31 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign113 — actual-endpoint-depth fanout radius: planned
+
+Selected after actual80/112 clean/drained closure21:58:59UTC. Three resident files
+larch3.hpp/larch3_merger.cpp/larch3_workspace.cpp. Add a two-value fixed versus
+endpoint-depth policy through overloads of existing final/checkpoint fanout APIs
+and default-fixed automatic_drift_options. Old signatures/scripts/writers remain
+fixed. Report copied policy and each row's depth-known/depth/effective radius;
+configured operation.radius is explicitly ignored only in endpoint-depth mode.
+Match reference max(1,2*real-root depth), excluding UA and historical tombstones.
+There is no existing WORK depth helper: use one small private allocation-free
+DFS over active first_child/parent_edge/next links, starting actual tree_root at0.
+Bound visits by authoritative live counts; reject unusable/pending/invalid links
+and check depth/doubling overflow. Immutable graph.topological/source IDs are
+insufficient after grafts. Compute ALL row depths/radii before any collect job.
+Validate policy/strict-ranked/K/CAP before source work and stage report aliases
+before reset. Reuse exact final WORK/known total+UA/scan/evaluate/rollback/import
+barriers, without snapshot/Fitch/output graph/pool/kernel or extra quota.
+CAP remains the caller's complete-scan bound; never autoexpand it. Incomplete
+fanout admits no ranks and reports real already-public baseline/checkpoint /
+endpoint prefix. RNG/spending/cooling and checkpoint no-duplicate-final stay.
+Independent changed-height and heterogeneous COUNT2/4 P1P4 depth oracles,
+singleton0->R1, fixed-policy receipts, cap-incomplete prefix, aliases/invalid enum /
+sizeof/resource guards and retry global-probe semantics. This closes radius
+choice only; bounded K, explicit CAP, other sampling/progress gaps remain.
+
 ## Campaign112 — bounded repeated global-gated drift attempts: complete at reviewed clean closure,5/10
 
 Selected after actual79/111 clean/drained closure21:36:00UTC. Two files larch3.hpp
