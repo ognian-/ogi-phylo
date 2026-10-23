@@ -5,7 +5,28 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [exact64 full-minimum-tree sampling](#one-hundred-and-fourteenth-campaign-exact64-full-minimum-tree-sampling), qualified as below. Ordinal7 reaches7/10 only at reviewed paired C82/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [counted sampling throughout the optimizer](#one-hundred-and-fifteenth-campaign-counted-sampling-throughout-the-optimizer), qualified as below. Ordinal8 reaches8/10 only at reviewed paired C83/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and fifteenth campaign: counted sampling throughout the optimizer
+
+Reviewed plan `2053987` precedes production `67ae5d8`, guards `e4b7563` and science `84a7c18`. ONE outer default-local sampling_policy reaches original CURRENT TREE preparation, conditional whole refresh and EVERY fresh drift retry through existing private builders. Public standalone fanout/default streams remain local; fixed proper sources do not resample. Objective-only global DP probes remain LOCAL/count-free. Actual preparation/count facts and sampling draws/signature are reported separately from move RNG and successful PRE-iteration objectives.
+The independently canonical13N22E0M CURRENT preserves four completions: one star versus three distinct ABC|d completions, not raw duplicate nodes assumed to survive MERGE. Lexical child partitions fix snapshot IDs and integer CDFs. Normal IDs3/4 select binary/binary in full mode versus binary/star by default; fresh drift IDs8/9 select binary sources with two sampling draws and ZERO move draws/no eligible R1 move. Counted retries each report actual root4; local metadata0 means uncounted, not no trees. Global0 never escapes; full/default physical totals45N50E versus43N48E (five inputs, duplicates28/28 versus26/26) preserve the SAME exact canonical payload.
+
+Actual CT refresh separately preserves original rawDP5 versus first fresh Fitch4, then refresh rawDP/Fitch3 and2 with unique counted minimum1. MAXITER1 still records PRE5, while the final owned19N31E20M has source61N57E/duplicates37N26E. P1/P4 configurations, final/checkpoint retries, full16 slots and source-free outputs retain every partition/genome/mutation/allele/name/weight bit. RAW bytes/store metrics stay fixed while shared MAIN wrapper history grows legitimately; partition-aware readers avoid ambiguous same-genome identities.
+No new owner/LIMIT is added: the actual count table shares SOURCE/CTRL charges once, phase reservation stays MAX and retired work SUMs unique actual phases once. Guards cover mode/alias/prestop/quota/full registry, canonical2^64 initial overflow/no publication, proper fixed sources, count-free probes and honest refresh SOURCE1 failure after a successful17N26E18M prefix. ALL actual FIRST attempts pass: Release11 is old9+guard1+SCI1; EACH D/A/U/T6 is separately base5+SCI1. No single-matrix, replay, failure, repair/retry, UNKNOWN outcome or CLI run; captured/tool statuses0.
+
+| Actual FIRST scope | Build s (base / SCI for Dev) | Test s (same stages) | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release old9 | 26.263980727 | 1.725796398 | 105124 |
+| Release guard1 | 4.823759367 | .170246026 | 107032 |
+| Release SCI1 | 4.809021320 | .273799700 | 100452 |
+| Debug5 / SCI1 | 14.036938010 / 1.953090881 | 2.024250980 / .674380260 | 127960 / 111444 |
+| ASan5 / SCI1 | 21.803365525 / 2.801372032 | 3.535194352 / 1.063137251 | 214528 / 109716 |
+| UBSan5 / SCI1 | 28.404482946 / 3.610396654 | 2.858531118 / .919160977 | 216380 / 123640 |
+| TSan5 / SCI1 | 18.191816280 / 2.391805203 | 9.260420475 / 2.972890776 | 149108 / 115640 |
+
+FIRST production configure.443687650/build19.536849582s/max-child RSS125868KiB,14 C++/one archive. Production/Release old9/guard used j2; SCI and Dev used exclusive j4 after C drain. Old9 nine C++/nine links; guard and EVERY SCI supplement one/one; each Dev base19 C++/one archive/five links. Slash-separated cells are distinct measured stages, not one merged run or RSS sum.
+Originals and complete configuration/runtime metrics remain external `campaign83-larch115.OuLCMR/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. Exact64 range, caller-owned continuation and remaining general-DAG policy gaps are explicit; no real-data run, timing/scaling win, script integration or full optimizer parity is claimed. Ordinal8 counts ONCE at final paired C83/reviewed commits/actual clean-drained fence,8/10 under the same active goal.
 
 ## One hundred and fourteenth campaign: exact64 full-minimum-tree sampling
 

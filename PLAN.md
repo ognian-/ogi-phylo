@@ -2,9 +2,9 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **7/10 complete; SAME goal
+Exactly ten NEW campaigns under one active goal, **8/10 complete; SAME goal
 ACTIVE** after reviewed scoped commits and actual clean/drained closure;
-three campaigns remain, as recorded in
+two campaigns remain, as recorded in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
@@ -14,7 +14,7 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign115 — counted sampling throughout the automatic optimizer: planned
+## Campaign115 — counted sampling throughout the automatic optimizer: complete at reviewed clean closure,8/10
 
 Selected after actual82/114 closure22:56:35UTC. Three resident files larch3.hpp,
 larch3_workspace.cpp and larch3_merger.cpp. Add ONE default-local policy to
@@ -39,6 +39,30 @@ feasible count-overflow transaction boundaries without fake hooks or unfit unary
 SPR fixtures. Exact64 overflow is already native-qualified, not arbitrary-range
 parity. Scoped relevant existing/new tests, sanitizers and actual build costs;
 no full20B/history/timing-win or release gate.
+
+Production `67ae5d8`, guards `e4b7563` and science `84a7c18` carry ONE default-local
+policy through normal initial CURRENT sampling, conditional whole refresh and
+fresh drift.
+Counts describe canonical CURRENT physical edge-occurrence trees, not assumed
+raw-fixture multiplicity. Proper fixed sources do not resample; objective-only
+DP remains local/count-free, and public standalone defaults stay local.
+Existing source/controller CURRENT charges include the table once; phase-MAX
+LIMITs, unique-owner work SUM and separate sample/move RNG observations persist.
+Guards check canonical binary2^64 overflow before baseline, prepared-count
+quota/late-refresh prefixes, defaults/aliases/full16/fixed proper and count-free
+objectives. Independent canonical13N22E/four-completion counts and exact keyed
+paths qualify normal/fresh retries; CT refreshes retain rawDP/Fitch distinction,
+19N31E20M payloads, P1/P4 and source-free ownership. Counted and local controls
+use actual canonical worlds; equal input graphs need not retain raw multiplicity.
+FIRST Release11 is staged old9+guard1+science1; each FIRST D/A/U/T6 retains
+base5+science1. All actual attempts PASS without failures/repairs/retries/UNKNOWN /
+CLI/replay; no single-matrix claim. Production19.537s/max-child125,868KiB/14TUs
+is nonisolated incremental feedback, with resident-header rebuild coupling.
+Paired C83 FIRST Release6/144 CLI and D/A/U/T NEW2/48 all PASS. Qualification
+lanes are drained; originals/costs stay external83.OuLCMR. Final review/scoped
+commits and actual clean/drained closure count8 once under the SAME ACTIVE goal;
+two remain. Exact64 range is bounded; remaining optimizer/merging and non-ML
+parity are unfinished, with no next scope or timing/parity win selected.
 
 ## Campaign114 — exact64 full-minimum-tree uniform sampling: complete at reviewed clean closure,7/10
 
