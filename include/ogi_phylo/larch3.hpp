@@ -342,6 +342,23 @@ struct resident_prepared_subdag_job_report {
   merge_preparation_report preparation{};
   resident_merge_budget memory{};
 };
+struct subdag_novelty_options {
+  bool enabled{};
+  uint64_t query_bytes{uint64_t{128} << 20}; // Ignored entirely when disabled.
+};
+struct resident_subdag_novelty_report {
+  subdag_novelty_options operation{};
+  // Diagnostic phase only; complete remains true after a later native
+  // staging/attachment failure. Preparation failures never enter this phase.
+  bool attempted{}, captured{}, complete{}, cancelled{};
+  uint64_t partition_prefix{}, attempted_queries{}, completed_queries{};
+  // Each U preparation is queried once. The logical total repeats its count
+  // for every N occurrence using input_to_preparation, without another query.
+  uint64_t unique_novel_labels{}, logical_novel_labels{}, total_ns{};
+  merge_prepared_partition_novelty_report queries[3]{};
+  resident_merge_budget query{}; // ONE reused serial budget, retired before snapshot.
+  errc problem{errc::none}; uint64_t problem_offset{};
+};
 struct resident_subdag_prepared_final_report {
   resident_merge_report common{}; // workers_used describes SERIAL canonical integration.
   prepared_subdag_context_batch_report subdags{};
@@ -353,8 +370,11 @@ struct resident_subdag_prepared_final_report {
   resident_merge_budget controller{};
   // Distinct DONOR-budget CURRENT and controller CURRENT before the batch.
   // Native admission adds U PREP LIMITs; common.reserved_bytes instead includes
-  // the whole inventory plus private MERGE/future OUTPUT/controller/U PREP.
+  // the whole inventory plus private MERGE/future OUTPUT/controller/U PREP
+  // and, only for enabled diagnostics, ONE reusable QUERY LIMIT.
   uint64_t source_current_bytes{}, controller_current_bytes{};
+  resident_subdag_novelty_report novelty{};
+  uint64_t caller_report_bytes{}; // Caller-owned record, not an allocated private owner.
 };
 struct resident_merger_begin_report {
   object_handle source{};
@@ -1777,6 +1797,12 @@ class workspace {
                                     const resident_subdag_request*, size_t count,
                                     object_handle&, resident_subdag_prepared_final_report&,
                                     error&) noexcept;
+  // Optional counts-only diagnostics: one BASE prefix, each unique preparation
+  // queried before ANY logical stage. No request is filtered or reordered.
+  bool merge_subdags_final_prepared(const char* destination, object_handle base,
+                                    const resident_subdag_request*, size_t count,
+                                    const subdag_novelty_options&, object_handle&,
+                                    resident_subdag_prepared_final_report&, error&) noexcept;
   // One independently named private merger; no BASE/DONOR graph is retained.
   // All limits/current bytes participate in ordinary workspace admissions.
   // Cheap preflight preserves the owner; accepted native failures poison it.

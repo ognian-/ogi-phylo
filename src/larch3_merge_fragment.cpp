@@ -137,6 +137,41 @@ bool workspace::run_prepared_final_inputs(merge_dag& merger, const graph* const*
         report.common.cancelled = true;
         return fail(err, errc::unsupported, 1, "resident fragment merge cancelled at a synchronous boundary; no result published");
       }
+      if (subdags && subdags->novelty.operation.enabled) {
+        auto& novelty = subdags->novelty;
+        memory_budget query{novelty.operation.query_bytes};
+        const bool diagnosed = [&]() noexcept {
+          elapsed_timer elapsed{novelty.total_ns,clock_ns()};
+          novelty.attempted = true;
+          merge_partition_view view{};
+          novelty.captured = merger.capture_partition_view(view,err);
+          if (!novelty.captured) return false;
+          novelty.partition_prefix = view.partition_prefix;
+          const auto cancelled = [&]() noexcept {
+            if (!options_.cancellation.stop_requested()) return false;
+            novelty.cancelled = report.common.cancelled = true;
+            fail(err,errc::unsupported,0,"prepared subdag diagnostics cancelled; no result published");
+            return true;
+          };
+          // The same BASE prefix classifies every U artifact. None of the N
+          // logical context stages may start until every query has succeeded.
+          for (size_t i = 0; i < unique; ++i) {
+            if (cancelled()) return false;
+            ++novelty.attempted_queries;
+            if (!merger.count_novel_prepared_partitions(view,inputs[i],query,novelty.queries[i],err)) return false;
+            ++novelty.completed_queries;
+            if (!checked_add(novelty.unique_novel_labels,novelty.queries[i].novel_labels,novelty.unique_novel_labels))
+              return fail(err,errc::overflow,i,"prepared subdag unique novelty total overflows");
+          }
+          for (size_t i = 0; i < count; ++i)
+            if (!checked_add(novelty.logical_novel_labels,novelty.queries[mapping[i]].novel_labels,novelty.logical_novel_labels))
+              return fail(err,errc::overflow,i,"prepared subdag logical novelty total overflows");
+          if (cancelled()) return false;
+          novelty.complete = true; return true;
+        }();
+        novelty.query = observe(query); // Every native query retired its scratch.
+        if (!diagnosed) { novelty.problem = err.code; novelty.problem_offset = err.offset; return false; }
+      }
       const merge_preparation* logical[3]{};
       for (size_t i = 0; i < count; ++i) logical[i] = &inputs[mapping[i]];
       return subdags ? merger.add_subdags_prepared_final_contexts(logical,count,subdags->subdags,err)
@@ -170,6 +205,12 @@ bool workspace::merge_subdags_final(const char* destination, object_handle base_
 bool workspace::merge_subdags_final_prepared(const char* destination, object_handle base_handle,
     const resident_subdag_request* requested, size_t count, object_handle& result,
     resident_subdag_prepared_final_report& report, error& err) noexcept {
+  return merge_subdags_final_prepared(destination,base_handle,requested,count,subdag_novelty_options{},result,report,err);
+}
+bool workspace::merge_subdags_final_prepared(const char* destination, object_handle base_handle,
+    const resident_subdag_request* requested, size_t count, const subdag_novelty_options& novelty,
+    object_handle& result, resident_subdag_prepared_final_report& report, error& err) noexcept {
+  const auto copied = novelty;
   const auto result_address = reinterpret_cast<uintptr_t>(&result);
   const auto report_address = reinterpret_cast<uintptr_t>(&report);
   if (result_address <= report_address ? report_address-result_address < sizeof(result)
@@ -181,7 +222,7 @@ bool workspace::merge_subdags_final_prepared(const char* destination, object_han
     for (size_t i = 0; i < count; ++i) staged[i] = requested[i];
     inputs = staged;
   }
-  report = {};
+  report = {}; report.novelty.operation = copied; report.caller_report_bytes = sizeof(report);
   return merge_fragments_impl(name_valid ? name : nullptr,base_handle,nullptr,count,result,
     report.common,&report.subdags.common,nullptr,0,inputs,nullptr,err,nullptr,&report);
 }
@@ -290,6 +331,8 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
     work.unique = unique;
     if (!options_.controller_bytes || !options_.merge_preparation_bytes)
       return fail(err, errc::resource_limit, 0, "prepared fragment merge requires positive controller/preparation limits");
+    if (prepared_subdags && prepared_subdags->novelty.operation.enabled && !prepared_subdags->novelty.operation.query_bytes)
+      return fail(err,errc::resource_limit,0,"prepared subdag diagnostics require a positive QUERY limit");
   }
   if (!options_.workers || options_.workers > 64 || !options_.max_nodes || !options_.max_edges ||
       !options_.merge_bytes || !options_.output_bytes)
@@ -309,6 +352,12 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
       return fail(err, errc::overflow, 0, "prepared fragment aggregate reservation overflow");
     work.controller.limit_bytes = options_.controller_bytes;
     for (size_t i = 0; i < unique; ++i) work.memory(i).limit_bytes = options_.merge_preparation_bytes;
+    if (prepared_subdags && prepared_subdags->novelty.operation.enabled) {
+      const auto query_bytes = prepared_subdags->novelty.operation.query_bytes;
+      prepared_subdags->novelty.query.limit_bytes = query_bytes;
+      if (!checked_add(reservation,query_bytes,reservation))
+        return fail(err,errc::overflow,0,"prepared subdag QUERY aggregate reservation overflows");
+    }
   }
   report.reserved_bytes = reservation;
   if (reservation > options_.aggregate_bytes)
