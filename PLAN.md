@@ -32,7 +32,47 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign103 qualifies below; reviewed clean closure counts ordinal6 once.
+Campaign103 is closed. Campaign104 follows; ordinal7 is not counted.
+
+## Campaign104 — signed weighted best-K automatic pass: planned,6/10
+
+Selected after actual paired71/103 clean/drained closure at6/10. New typed
+automatic weighted-best operation reuses the SAME owned Fitch whole/proper
+selection/direct-source factory, complete scored journal and103 prefix query.
+Scope larch3.hpp/larch3_merger.cpp/larch3_workspace.cpp, no new native SPR kernel /
+pool/copied pipeline. K1..4 per row bounds metadata, never all assigned graphs.
+Explicit candidate domain is maximum signed parsimony delta (default0) or all
+scored records. Do not evaluate only strict ranks: signed novelty may prefer
+neutral or worse moves admitted by an explicit positive ceiling.
+
+ALL rows finish complete allowed-candidate evaluation before ANY candidate
+import: replay recipe → fresh TOTAL/UA ALL → frozen novelty/cost ALL → rollback
+ALL → discard graphs. Retain only bestK negative-cost recipes per row, stable
+cost/src/dst/index ties. After complete evaluation replay selected ranks, fresh
+verify/rollback ALL and serially import chosen rank/logical-row order. Incomplete
+scan/evaluation/query/cost failure retains baseline-only public state; later
+selected-import failure retains its honest chosen prefix. Prefix captured before
+baselines remains authoritative despite later additions.
+
+Use int32 coefficients/int64 checked products and sum; strict cost<0, equality
+rejects. Unsigned magnitude subtraction precedes signed delta conversion so large
+absolute scores differing1 are valid; unrepresentable admitted cost fails before
+candidate imports. Zero node coefficient skips QUERY allocation/reservation.
+Old positive/default APIs remain unchanged. Reserve2*CAP+K graft histories and
+four-times edge histories, existing candidate/rank journals plus at most16 recipe
+records and one reusable ASSIGNED/QUERY budget per row. No new public slots or
+CURRENT snapshot. Keep strict native ranks distinct from weighted evaluation /
+negative/selected/completeness and evaluation-LAST versus import-LAST reports.
+
+Independent signed cost/order/K/zero/negative coefficients, genuine worse winner,
+overflow and huge-score delta1; incomplete/query failure baseline-only versus
+later-import prefix; prefix membership after growth/P1P4/proper holes/source-free /
+full16/history-budget tests qualify. We omit reference's heuristic3K pretrim and
+define exact bestK over the explicit complete domain, not tie/byte parity with
+that heuristic. Affected Release/focused D/A/U/T/build-memory feedback, root max4
+jobs/external72/104/disjoint authors-reviews/scoped actual clean closure count
+ordinal7 once. Outer radius/resampling/patience/drift and full-DAG novelty/script
+integration remain later frontiers, not claimed here.
 
 ## Campaign103 — read-only CURRENT novelty and opt-in positive ALL penalty: complete at reviewed clean closure,6/10
 
