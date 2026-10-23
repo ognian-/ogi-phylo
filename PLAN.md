@@ -2,18 +2,18 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **1/10 complete; SAME goal
+Exactly ten NEW campaigns under one active goal, **2/10 complete; SAME goal
 ACTIVE**, counted after reviewed scoped commits and actual clean/drained closure in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
 gaps, deterministic parallel private preparation and ordered global integration;
-retain genomes_only default. Selected-DAG preparation and extraction fanout
-remain candidates, not preselected campaigns. Preserve full payloads, occurrences,
+retain genomes_only default. Native selected-DAG preparation is selected in109;
+its resident bridge and extraction fanout remain candidates. Preserve full payloads, occurrences,
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign109 — native prepared selected-DAG final contexts: planned
+## Campaign109 — native prepared selected-DAG final contexts: complete at reviewed clean closure,2/10
 
 Selected after actual76/108 clean/drained closure20:11:15UTC. Extend existing
 merge preparation/job executor with explicit selected_dag kind/source_edge and
@@ -40,6 +40,28 @@ descendants/nonfirst incoming/rank holes/repeats/weights, malformed NONselected
 path, quota/alias/stop/drain/poison, immutable ledgers, P1/P4 and source-free merged
 survivors. Record affected build costs and private preparation resources honestly;
 no required timing/biological win, full-data replay or parity claim.
+
+Production `cb6af41`, native guards `a4f0d97` and science `6e836ad` qualify. The
+explicit selected_dag artifact owns closure/absolute genomes/labels /
+partitions while borrowing its exact immutable donor; workers join before ordered
+global staging and ONE final attachment prefix. ALL-donor nonselected/nonfirst
+path validation, aliases/private quotas/stops/drain, serial namespace/universe
+poison prefixes and a source-free owned survivor pass the new guards. Literal
+15N/23E/23M late-context rescue, alternatives/shared descendants/nonfirst incoming,
+rank holes and repeated logical occurrences pass P1/P4 science. Two report-field
+paths were corrected in source review BEFORE science execution; FIRST staged
+Release12 (retained guard1 + remaining11) and D/A/U/T7 each PASS, with no actual
+App failures/retries/UNKNOWN/replay. Paired C77's
+FIRST production compile failed on a removed helper's orphan assignment call;
+reviewed `fa32b9d` repair and production retry2 pass, followed by FIRST Release6 /
+194 unique CLI children and D/A/U/T2/48, with no runtime failure/replay and drained
+C jobs. The original failed build remains recorded separately. All native/compiler
+jobs are drained; RESULTS/external77.4UjLaI retain actual attempts/costs. Final
+review, scoped commits and actual paired clean closure count2 once under the SAME
+ACTIVE goal; eight campaigns remain. Donor-sized
+metadata and repeated validation for different selectors remain explicit costs;
+resident bridging/extraction fanout remain unselected, with no new command,
+default change, timing win or full non-ML parity claim. No App110 scope yet.
 
 ## Campaign108 — bounded objective-gated drift and round resume: complete at reviewed clean closure,1/10
 

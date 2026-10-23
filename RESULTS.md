@@ -5,7 +5,29 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [objective-gated drift and round resume](#one-hundred-and-eighth-campaign-objective-gated-drift-and-round-resume), qualified as below. Ordinal1 reaches1/10 only at reviewed paired C76/scoped-commit/four-repo clean-drained closure under the NEW ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [native prepared selected-DAG final contexts](#one-hundred-and-ninth-campaign-native-prepared-selected-dag-final-contexts), qualified as below. Ordinal2 reaches2/10 only at reviewed paired C77/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and ninth campaign: native prepared selected-DAG final contexts
+
+Reviewed plan `5ff50f9` precedes production `cb6af41`, guards `a4f0d97` and independent science `6e836ad`. Explicit selected_dag preparation reuses the selector once, validates ALL donor paths (including nonselected/nonfirst paths), and privately owns selected closure/topological/genome/name/rank/partition recipes without an intermediate graph. Donor-sized indexed buffers and repeated whole-donor validation for different selectors remain explicit costs; complete/anchored defaults are unchanged.
+ALL private jobs join before serial global binding. EVERY logical artifact occurrence stages, including repeats, then attachments use ONE poststage prefix. Two unique preparations serve two/three logical imports; source CURRENT is admitted once per distinct budget. Primary projection counts selectedN and alternative checks selectedE−N; stage projection is0, with selected real nodes and no fake UA. Payload capacities differ from whole owning-budget costs.
+
+Literal late rescue is15N23E23M: the first request has no BASE context, supplied only by the later staged DAG. Actual old ordered ingestion fails; raw final and prepared final match the independent oracle. Selected a/c ranks0/1 remap to global0/2. Another genuinely shared closure has8 nodes/10 selected edges, two alternatives and nonfirst incoming selectors1/4. Repeated artifacts preserve14N21E22M, every physical occurrence (duplicates21N24E), both exterior contexts, minimum−3.5 and FIRST signed-zero tie weights. P1/P4/shared/copied stores, all absolute genomes/partitions/mutations/alleles/names and exact weight bits agree.
+Source and artifact bytes/ledgers remain immutable through joins/imports; ALL donors/preparations retire before the merger snapshot, whose independent output survives merger retirement and both semantic validators. Guards distinguish zero-effect private failure from real serial accepted-prefix poison. The pre-execution two-member report-path correction preserves literal0/2 alternative counts/data; it was not an executed failure.
+
+ALL actual FIRST attempts pass: Release12 is staged guard1 + remaining11, with no guard replay/single-matrix claim; each D/A/U/T7 is a first exact scope. No App compile/runtime failures, repairs/retries or UNKNOWN outcomes; captured/tool statuses0. This is raw native qualification, without resident/ogi_larch3/CLI coverage.
+
+| Actual first scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release guard1 | 4.732116425 | .031241474 | 90828 |
+| Release remaining11 | 25.913889898 | .610743536 | 91632 |
+| Debug7 | 15.116541321 | .554146742 | 129340 |
+| ASan7 | 23.237389824 | .987182618 | 135612 |
+| UBSan7 | 28.481982608 | .744322607 | 162600 |
+| TSan7 | 18.316917387 | 2.614981076 | 128804 |
+
+FIRST raw ogi_phylo production configure.429172047/build17.827183727s/max-child RSS127452KiB, six C++/one archive. Production/guard/remaining used j2; exclusive Dev j4 after C drain. Guard one C++/one link; remaining ten/eleven; each Dev13 C++/one archive/seven links.
+Originals and complete configuration/runtime metrics remain external `campaign77-larch109.4UjLaI/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data run, timing/scaling win, resident integration or full merging parity is claimed. Ordinal2 counts ONCE at final paired C77/reviewed commits/actual clean-drained fence,2/10 under the same active goal.
 
 ## One hundred and eighth campaign: objective-gated drift and round resume
 
