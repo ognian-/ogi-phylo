@@ -16,6 +16,47 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
+## Campaign95 — bounded retained ALL rounds and observed-objective patience: planned
+
+Selected after genuine paired62/94 closure at2/5. Add ONE typed workspace driver
+on the SAME retained merger, composed from verified collect_merger_all; scope
+larch3.hpp and larch3_merger.cpp, not the native collector/factory or scripting.
+Accept seed/start/count/radius/pair-cap plus max-rounds and patience. COUNT,
+MAX_ROUNDS and PATIENCE are each1..4; check the ENTIRE START+MAX_ROUNDS*COUNT-1
+range and all scalar/history/journal arithmetic before first work. Keep existing
+owner-ready/admission/alias/cancellation and exact resource limits; no new pool,
+owner per alternative, score kernel, shared capacity or implicit output graph.
+
+Every successful round's phase.preparation.minimum_mutations is the exact
+CURRENT frozen PRE-ROUND uint64 objective. First successful observation sets
+best/idle0; a strictly smaller observation resets idle, otherwise increment it.
+Check patience AFTER successful collection, like reference larch2; stop success
+is distinct from exhausting the round limit. Failed/cancelled rounds never
+advance completed rounds or idle. Name fields observed_pre_round_objective /
+best_observed_objective, not final_current_minimum: the last import may improve
+CURRENT after its observation, so patience is NOT proof the latest DAG stalled
+or a convergence claim. No extra snapshot/DP pass is needed for this policy.
+Use fixed seed and contiguous round IDs, deterministic logical serial imports
+around the existing internally parallel row work.
+
+Copy bounded scalar traces for at most four rounds plus ONE actual LAST ALL
+report; aggregate actual attempts/completions/imports/times carefully, never
+sum cumulative MERGE or call-owner CURRENT as an allocation total. Held/private
+LIMIT bound is a per-round maximum, not multiplied by rounds: source/controller /
+working/assigned/query owners retire before the next call. Public baselines and
+verified ordinal prefixes survive later failure/poison; no fictitious rollback,
+last-score update or output publication. Preserve old APIs/reports/wires.
+
+Independent science pins inherited compact5 versus baseline Fitch4 and true
+pre-round objectives5,2,2, patience1 stopping after three completed rounds;
+an already-optimal source gives2,2. Check explicit limit1, patience reset, P1/P4,
+fixed IDs, source-free/fullslots and actual prefix effects, cap27 failure,
+overflow/quota/prestop/READY/alias guards and honest report resource/owner costs.
+Use separate science/guard authors and non-author review, affected Release and
+focused native D/A/U/T, max4 global jobs/external63/95. No mandatory20B replay,
+timing/biology/full-parity gate. Count3 only after actual paired clean closure;
+select96 from these results, not now.
+
 ## Campaign94 — checked ALL-collector scripting: complete,2/5
 
 Selected from actual C61/App93 closure at1/5. Expose ONE
