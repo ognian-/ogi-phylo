@@ -5,7 +5,26 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [counted sampling throughout the optimizer](#one-hundred-and-fifteenth-campaign-counted-sampling-throughout-the-optimizer), qualified as below. Ordinal8 reaches8/10 only at reviewed paired C83/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [prepared-DAG canonical-label novelty](#one-hundred-and-sixteenth-campaign-prepared-dag-canonical-label-novelty), qualified as below. Ordinal9 counts once at reviewed paired C84/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and sixteenth campaign: prepared-DAG canonical-label novelty
+
+Reviewed plan `24954ab` precedes native production `d630e21`, science `26ea5bc` and guards `8673f3f`. The synchronous const query consumes an existing ready STRUCTURAL complete/anchored/selected-DAG preparation, without materializing a TREE, repeating mutation projection/preparation or changing old TREE-query/default behavior. Real INNER labels deduplicate by exact projected genome plus sorted child-clade partition; membership in the captured CURRENT prefix ignores genotype. UA/leaves are excluded.
+Independent literals distinguish two identical physical roots (one unique label) from CAA/GAA roots with the same novel partition (two labels), and two CAA roots with different partitions. The shared/nonfirst-path DAG has five unique labels, two novel against balanced CURRENT; physical reversal agrees. Proper AC ranks map into0/2, binary names retain embedded NUL, and one unknown z raises DAG novelty to4 while known AB still matches. Forced hash collisions preserve exact equality.
+Existing executor preparation P1/P4 and simultaneous immutable queries with separate QUERY owners preserve SOURCE/PREP/owner bytes, metrics and full budget ledgers. After adding the prepared DAG, its old star-prefix novelty stays5 while the new prefix reports0. All sources/preparations retire BEFORE snapshot: the owned11N17E11M literal union retains source16N17E/duplicates4N0E, every partition/genome/mutation/allele/name/weight bit and survives MERGE retirement.
+Private partial rank transfer admits unknown sentinels but preserves strict old remapping; known ranks remain monotone/injective. Guards cover all preparation roles, invalid views/owners/aliases, tiny quota and unchanged outputs/no poisoning, sparse0/100/101 transfer, memo reuse and retired-source survivors. QUERY scratch fully retires on success/error. Payload counts buffer/hash capacities including rank-map bytes, excluding store backing/pool/index and separately reported transfer/lookup memo maps; whole QUERY peak includes all charged history, and reported CURRENT is post-retirement. No owner allocation or extra projection is attributed to query work.
+ALL actual FIRST attempts pass: raw-only Release6 is deliberately (old4+science1) then guard1; each D/A/U/T3 is a first exact scope. Captured/tool statuses0; no failure, repair/retry, UNKNOWN outcome, resident/CLI run or replay.
+
+| Actual FIRST scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release old4+science1 | 5.472670816 | .207717342 | 93824 |
+| Release guard1 | 4.553711680 | .058293448 | 91012 |
+| Debug3 | 6.834264325 | .841495442 | 130576 |
+| ASan3 | 10.491662349 | 1.271719648 | 135536 |
+| UBSan3 | 14.118285368 | 1.930069657 | 165708 |
+| TSan3 | 8.449134184 | 5.753392906 | 129780 |
+
+FIRST raw production configure.443917917/build12.178359499s/max-child RSS130496KiB, seven C++/one archive. All builds used exclusive j4 after C drain. Release initial four C++/five links, guard one/one; each Dev nine C++/one archive/three links. Complete configuration/runtime metrics and originals remain external `campaign84-larch116.ZT106t/app-qualification-summary.json`; native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. This qualifies a native merging-query prerequisite; no resident optimizer propagation, real-data run, timing/scaling win or full general-DAG/non-ML parity is claimed. Ordinal9 closes once at the paired reviewed-commit/actual clean-drained fence.
 
 ## One hundred and fifteenth campaign: counted sampling throughout the optimizer
 

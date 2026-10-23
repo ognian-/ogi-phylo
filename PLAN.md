@@ -2,9 +2,9 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **8/10 complete; SAME goal
+Exactly ten NEW campaigns under one active goal, **9/10 complete; SAME goal
 ACTIVE** after reviewed scoped commits and actual clean/drained closure;
-two campaigns remain, as recorded in
+one campaign remains, as recorded in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
@@ -14,7 +14,7 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign116 — prepared-DAG canonical-label novelty: planned
+## Campaign116 — prepared-DAG canonical-label novelty: complete at reviewed clean closure,9/10
 
 Selected after actual83/115 closure23:24:43UTC. Four production files merge.hpp /
 merge.cpp and private leaf_set_transfer.hpp/leaf_set.cpp. Add a synchronous const
@@ -47,6 +47,24 @@ immutability, private quota/alias/retirement and useful parallel preparation /
 queries. NEW native science/guard plus nearest structural, TREE-query and leaf-set
 controls; relevant sanitizers, actual affected compile costs. This closes a
 merging query prerequisite, not full general-DAG optimizer or non-ML parity.
+
+Production `d630e21`, science `26ea5bc` and guards `8673f3f` query actual complete/anchored/selected
+STRUCTURAL preparations without owner/PREP/source mutation. Exact local INNER
+labels deduplicate by genome plus partition; captured membership is genome-blind.
+Unknown-containing labels are novel; known binary rank holes use private QUERY
+Patricia transfer/lookup, preserving strict old remap behavior. Independent
+multiplicity/collisions/prefix/P1P4 and source-free ownership checks qualify.
+FIRST production12.178s/max-child130,496KiB/7TUs PASS; FIRST staged Release6
+retains old4+science1 then guard1, and FIRST D/A/U/T3 each PASS. No App actual
+failures/repairs/retries/UNKNOWN/resident/CLI/replay. QUERY payload, historical
+source-branch maps and exact lookup work stay explicit; build costs are affected,
+nonisolated incremental feedback, not matched-baseline or timing-win measurements.
+Paired C84 completes composite Release5/all130 CLI and FIRST D/A/U/T NEW2/48
+after a TEST-only two-scope expectation repair, with no production change/replay.
+Both lanes are drained; final paired review/scoped commits and actual clean /
+drained closure count9 once under the SAME ACTIVE goal, leaving one. No resident /
+optimizer integration, full general-DAG optimization or remaining non-ML parity
+is claimed; originals stay external84.ZT106t, with no next scope selected.
 
 ## Campaign115 — counted sampling throughout the automatic optimizer: complete at reviewed clean closure,8/10
 
