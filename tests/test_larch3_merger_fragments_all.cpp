@@ -69,9 +69,9 @@ struct owner_identity{
           a.kind!=(r==0?node_kind::ua:fa::roles[r].name?node_kind::leaf:node_kind::inner)||
           degree!=uint64_t(bool(fa::roles[r].parts[0]))+bool(fa::roles[r].parts[1]))continue;
         bool partition=true;for(uint64_t k=0;k<degree;++k)partition&=parts[k]==fa::roles[r].parts[0]||parts[k]==fa::roles[r].parts[1];
-        unsigned genotype{};for(;genotype<13;++genotype){bool same=true;for(unsigned s=0;s<3;++s)same&=fa::roles[genotype].state[s]==fa::roles[r].state[s];if(same)break;}
-        if(!partition||genotype==13||a.genome!=owner.node_at(seed[genotype]).genome)continue;
-        if(fa::roles[r].name&&n!=seed[r])continue;break;}
+        unsigned genotype=1;for(;genotype<13;++genotype){bool same=true;for(unsigned s=0;s<3;++s)same&=fa::roles[genotype].state[s]==fa::roles[r].state[s];if(same)break;}
+        if(!partition||genotype==13||(r&&a.genome!=owner.node_at(seed[genotype]).genome))continue;
+        if((r==0||fa::roles[r].name)&&n!=seed[r])continue;break;}
       if(r==37||a.source_count!=p.node_occurrences[r])return false;used[r]=true;map[n]=r;}
     for(uint64_t e=0;e<p.count;++e){const auto& a=owner.edge_at(e);uint64_t at{};
       while(at<p.count&&(seen[at]||p.edges[at].parent!=map[a.parent]||p.edges[at].child!=map[a.child]))++at;
