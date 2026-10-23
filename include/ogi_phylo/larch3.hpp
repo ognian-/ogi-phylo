@@ -1021,6 +1021,55 @@ struct resident_merger_auto_rounds_report {
   resident_merger_auto_radii_report last{};
   merge_metrics merge{}; // ONE cumulative retained-owner observation, never SUM.
 };
+struct automatic_drift_options {
+  bool enabled{}, every_step{};
+  uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
+  radius_spr_walk_options walk{};
+  radius_spr_collect_options fanout{}; // Strict ranked only, K1..4.
+};
+struct resident_current_objective_report {
+  bool attempted{}, completed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{}, reserved_bytes{}, total_ns{};
+  resident_feedback_snapshot snapshot{};
+  minimum_mutation_report preparation{}; // Raw CURRENT DP, no sampling/Fitch.
+  resident_spr_budget source{}, controller{}; // Retired owners, once each.
+};
+struct resident_auto_drift_row {
+  uint64_t id{};
+  sampling_job_status status{sampling_job_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  bool score_known{}, no_eligible{}, budget_blocked{};
+  uint64_t initial_score{}, initial_ua_score{}, score{}, ua_score{};
+  uint64_t initial_rng_state{}, final_rng_state{}, rng_draws{}, accepted_steps{};
+  uint64_t profitable_commits{}, neutral_commits{}, worsening_commits{}, worsening_spent{};
+  uint64_t endpoint_added{}, checkpoint_added{}, fanout_ranked{}, fanout_added{};
+  sampling_job_status fanout_status{sampling_job_status::pending};
+  errc fanout_problem{errc::none}; uint64_t fanout_problem_offset{};
+  radius_spr_walk_step last{}; // Actual LAST attempted segment step, not scan-best.
+};
+struct resident_auto_drift_trace {
+  uint64_t iteration{}, start{}, count{};
+  // walk_completed covers the existing combined walk/checkpoint+fanout call;
+  // completed additionally requires its post-CURRENT objective probe.
+  bool attempted{}, walk_completed{}, completed{}, entry_observed{}, post_observed{}, escaped{}, resumed{}, cancelled{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t entry_objective{}, post_objective{}, best_observed_objective{}, idle_before{}, idle_after{};
+  uint64_t public_add_attempts{}, baseline_added{}, endpoint_added{}, checkpoint_added{}, alternatives_added{};
+  uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
+};
+struct resident_merger_auto_drift_report {
+  automatic_drift_options operation{};
+  // ONE normal LAST. Scientific counters/work stay normal-only; lifecycle,
+  // total_ns/status and cumulative MERGE include the whole orchestrated call.
+  resident_merger_auto_rounds_report rounds{};
+  uint64_t attempted_drifts{}, completed_drifts{}, escapes{}, resumed_iterations{};
+  // Whole-call totals include normal iterations, drift and the objective probe.
+  // MAX phase LIMITs; SUM distinct retired owners, never cumulative MERGE.
+  uint64_t public_add_attempts{}, reserved_bytes{}, total_ns{}, caller_report_bytes{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
+  resident_auto_drift_trace drift[4]{}; // Indexed by the triggering ordinary iteration.
+  resident_auto_drift_row last[4]{}; // LAST actual drift batch, original logical rows.
+  resident_current_objective_report objective{}; // LAST real post-drift probe.
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -1268,6 +1317,14 @@ class workspace {
                           const size_t* rows, size_t size, uint64_t seed, uint64_t start,
                           size_t count, uint64_t generation,
                           resident_current_tree_report&, error&) noexcept;
+  bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
+                                 resident_current_objective_report&, error&) noexcept;
+  bool collect_merger_auto_rounds_impl(merger_handle, uint64_t start, size_t count,
+                                       const automatic_round_options&,
+                                       resident_merger_auto_rounds_report&, error&,
+                                       resident_merger_auto_drift_report* = nullptr) noexcept;
+  bool run_auto_drift(merger_handle, uint64_t iteration, uint64_t start, size_t count,
+                       resident_merger_auto_drift_report&, error&) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1742,6 +1799,16 @@ class workspace {
   bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
                                    const automatic_round_options&,
                                    resident_merger_auto_rounds_report&, error&) noexcept;
+  // Opt-in one fresh whole-CURRENT drift batch at patience, only with another
+  // ordinary iteration available. Drift IDs follow the full I*S*COUNT normal
+  // window: start+I*S*COUNT+iteration*COUNT+row. Global rawDP must strictly
+  // decrease from fresh drift entry to the real post-probe before idle resets;
+  // best is retained. New sources start new native RNG/budget trajectories.
+  // Both options may alias the previous report; disabled policy ignores its
+  // geometry and adds no ID/LIMIT/probe work to the original107 path.
+  bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
+                                   const automatic_round_options&, const automatic_drift_options&,
+                                   resident_merger_auto_drift_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.

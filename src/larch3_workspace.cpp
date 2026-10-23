@@ -57,6 +57,33 @@ void retire_work(resident_retired_work_totals& total, const spr_metrics& value) 
   add_counter(total.trial_rolled_back,value.trial_rolled_back);
   add_counter(total.node_slots,value.node_slots); add_counter(total.edge_slots,value.edge_slots);
 }
+// Concrete shared snapshot/validation/raw-DP leaf. The caller owns graph/plan
+// lifetimes; sampling may follow, or an objective-only observer may retire them.
+bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_plan& plan,
+    const workspace_options& options, memory_budget& source, memory_budget& controller,
+    resident_feedback_snapshot& snapshot, minimum_mutation_report& preparation,
+    bool& was_cancelled, error& err, const char* cancellation_message) noexcept {
+  const auto cancelled = [&]() noexcept {
+    if (!options.cancellation.stop_requested()) return false;
+    was_cancelled = true; fail(err,errc::unsupported,0,cancellation_message); return true;
+  };
+  const load_options source_options{.memory=&source,.storage=options.storage,.workers=1,
+    .max_nodes=options.max_nodes,.max_edges=options.max_edges};
+  snapshot.attempted = true; auto started = clock_ns();
+  snapshot.complete = merger.snapshot_prepared(current,source_options,snapshot.plan,err);
+  snapshot.snapshot_ns = clock_ns()-started;
+  if (!snapshot.complete || cancelled()) return false;
+  snapshot.nodes = current.nodes.size(); snapshot.edges = current.edges.size();
+  snapshot.mutations = current.mutations.size(); snapshot.alleles = current.alleles.size();
+  started = clock_ns(); snapshot.validated = validate_semantics(current,source_options,err,&snapshot.validation);
+  snapshot.validation_ns = clock_ns()-started;
+  if (!snapshot.validated || cancelled()) return false;
+  auto preparation_options = source_options; preparation_options.memory = &controller;
+  preparation_options.root_boundary = {&current.genome_storage,current.nodes[current.root].genome};
+  const bool prepared = plan.initialize(current,preparation_options,preparation,err,options.cancellation);
+  was_cancelled = was_cancelled || preparation.cancelled;
+  return prepared;
+}
 bool run_reservation(const workspace_options& o, uint64_t& result) noexcept {
   uint64_t slot{};
   if (!checked_add(o.seed_bytes, o.working_bytes, slot) || !add(slot, o.score_bytes) ||
@@ -1354,6 +1381,45 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   }
   return succeeded;
 }
+bool workspace::observe_merger_objective(merge_dag& merger, uint64_t source_bytes,
+    resident_current_objective_report& report, error& err) noexcept {
+  report = {}; const auto began = clock_ns();
+  const auto finish = [&](bool succeeded) noexcept {
+    report.completed = succeeded; report.total_ns = clock_ns()-began;
+    if (!succeeded) { report.problem = err.code; report.problem_offset = err.offset; }
+    return succeeded;
+  };
+  if (!source_bytes || !options_.controller_bytes) {
+    fail(err,errc::resource_limit,0,"CURRENT objective needs positive SOURCE/controller limits"); return finish(false);
+  }
+  workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
+  if (!checked_add(inventory.reserved_bytes,source_bytes,report.reserved_bytes) ||
+      !checked_add(report.reserved_bytes,options_.controller_bytes,report.reserved_bytes)) {
+    fail(err,errc::overflow,0,"CURRENT objective aggregate reservation overflows"); return finish(false);
+  }
+  if (report.reserved_bytes > options_.aggregate_bytes) {
+    fail(err,errc::resource_limit,0,"CURRENT objective held/private LIMITs exceed aggregate capacity"); return finish(false);
+  }
+  if (options_.cancellation.stop_requested()) {
+    report.cancelled = true;
+    fail(err,errc::unsupported,0,"CURRENT objective cancelled; accepted public prefix is retained"); return finish(false);
+  }
+  memory_budget source{source_bytes}, controller{options_.controller_bytes};
+  bool succeeded{};
+  {
+    graph current{}; minimum_mutation_plan plan{};
+    report.attempted = true;
+    succeeded = prepare_current_source(merger,current,plan,options_,source,controller,
+      report.snapshot,report.preparation,report.cancelled,err,
+      "CURRENT objective cancelled; accepted public prefix is retained");
+    if (succeeded && options_.cancellation.stop_requested()) {
+      report.cancelled = true; succeeded = false;
+      fail(err,errc::unsupported,0,"CURRENT objective cancelled; accepted public prefix is retained");
+    }
+  }
+  report.source = spr_budget(source); report.controller = spr_budget(controller);
+  return finish(succeeded);
+}
 bool workspace::build_current_trees(merge_dag& merger, sampling_executor& executor,
     memory_budget& controller, memory_budget& source_memory, memory_budget* working_memory,
     memory_budget* tree_memory, working_tree** working, graph* trees, const size_t* rows,
@@ -1374,24 +1440,16 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     return true;
   };
   const bool completed = [&]() noexcept {
-    graph current{};
-    const load_options source_options{.memory=&source_memory,.storage=options_.storage,
-      .workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
-    auto& snapshot = observed.snapshot; snapshot.attempted = true; auto started = clock_ns();
-    snapshot.complete = merger.snapshot_prepared(current,source_options,snapshot.plan,err);
-    snapshot.snapshot_ns = clock_ns()-started;
-    if (!snapshot.complete || cancelled()) return false;
-    snapshot.nodes = current.nodes.size(); snapshot.edges = current.edges.size();
-    snapshot.mutations = current.mutations.size(); snapshot.alleles = current.alleles.size();
-    started = clock_ns(); snapshot.validated = validate_semantics(current,source_options,err,&snapshot.validation);
-    snapshot.validation_ns = clock_ns()-started;
-    if (!snapshot.validated || cancelled()) return false;
-    minimum_mutation_plan plan{}; tree_sampler sampler{};
-    auto preparation_options = source_options; preparation_options.memory = &controller;
-    preparation_options.root_boundary = {&current.genome_storage,current.nodes[current.root].genome};
-    const bool prepared = plan.initialize(current,preparation_options,observed.preparation,err,options_.cancellation);
-    observed.cancelled = observed.cancelled || observed.preparation.cancelled;
-    if (!prepared || !sampler.initialize(plan,err) || cancelled()) return false;
+    graph current{}; minimum_mutation_plan plan{};
+    const auto message = generation ? "resident SPR cancelled at a synchronous boundary; no outputs published"
+                                    : "CURRENT TREE preparation cancelled; accepted public prefix is retained";
+    if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
+          observed.snapshot,observed.preparation,observed.cancelled,err,message)) return false;
+    tree_sampler sampler{};
+    if (!sampler.initialize(plan,err) || cancelled()) return false;
+    const load_options preparation_options{.memory=&controller,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
+      .root_boundary={&current.genome_storage,current.nodes[current.root].genome}};
     sampled_tree_view views[4]{}; sampling_job samples[4]{};
     for (size_t j = 0; j < size; ++j) {
       const auto i = rows[j]; auto& row = observed.rows[i];
@@ -1432,7 +1490,7 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     for (size_t j = 0; j < size; ++j) {
       const auto i = rows[j]; auto& row = observed.rows[i]; temporary[i] = true;
       auto options = preparation_options; options.memory = &working_memory[i];
-      started = clock_ns(); row.temporary_initialized = working[i]->initialize(views[i],options,err);
+      const auto started = clock_ns(); row.temporary_initialized = working[i]->initialize(views[i],options,err);
       row.temporary_initialize_ns = clock_ns()-started;
       if (!row.temporary_initialized) { row.problem = err.code; row.problem_offset = err.offset; return false; }
       auto& job = jobs[j]; job.id = start+i; job.input = working[i]; job.memory = tree_memory+i;

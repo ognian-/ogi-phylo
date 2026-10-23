@@ -19,6 +19,39 @@ struct operation_timer {
   uint64_t start{clock_ns()};
   ~operation_timer() { elapsed = clock_ns() - start; }
 };
+void observe_drift_segment(const radius_spr_walk_report& native, resident_auto_drift_row& row,
+                           bool& seen) noexcept {
+  if (!native.attempted) return;
+  if (!seen) {
+    row.initial_score = native.initial_score; row.initial_ua_score = native.initial_ua_score;
+    row.initial_rng_state = native.initial_rng_state; seen = true;
+  }
+  row.score_known = native.score_known; row.score = native.score; row.ua_score = native.ua_score;
+  row.final_rng_state = native.final_rng_state; row.rng_draws += native.rng_draws;
+  row.accepted_steps += native.accepted_steps; row.profitable_commits += native.profitable_commits;
+  row.neutral_commits += native.neutral_commits; row.worsening_commits += native.worsening_commits;
+  row.worsening_spent += native.worsening_spent;
+  row.no_eligible = row.no_eligible || native.no_eligible;
+  row.budget_blocked = row.budget_blocked || native.worsening_budget_exhausted;
+  row.last = native.last;
+}
+uint64_t failed_add(const resident_feedback_assignment& value) noexcept {
+  return value.add_attempted && !value.added;
+}
+void observe_drift_fanout(const resident_walk_fanout_report& fanout, size_t count,
+                         resident_auto_drift_row* rows, resident_auto_drift_trace& trace) noexcept {
+  trace.alternatives_added = fanout.alternatives_added;
+  for (size_t i = 0; i < count; ++i) {
+    rows[i].fanout_ranked = fanout.jobs[i].search.ranked_moves;
+    rows[i].fanout_status = fanout.jobs[i].status; rows[i].fanout_problem = fanout.jobs[i].problem;
+    rows[i].fanout_problem_offset = fanout.jobs[i].problem_offset;
+    for (const auto& rank : fanout.rank) {
+      const auto& assignment = rank.jobs[i].assignment;
+      rows[i].fanout_added += assignment.added;
+      trace.public_add_attempts += failed_add(assignment);
+    }
+  }
+}
 // Concrete retained producers share owner admission/state, not leaf reports.
 struct producer_observation {
   merger_stats& before; merger_stats& status;
@@ -558,6 +591,19 @@ bool workspace::collect_merger_auto_radii(merger_handle handle, const object_han
 bool workspace::collect_merger_auto_rounds(merger_handle handle, uint64_t start, size_t count,
     const automatic_round_options& operation, resident_merger_auto_rounds_report& report,
     error& err) noexcept {
+  return collect_merger_auto_rounds_impl(handle,start,count,operation,report,err);
+}
+bool workspace::collect_merger_auto_rounds(merger_handle handle, uint64_t start, size_t count,
+    const automatic_round_options& operation, const automatic_drift_options& drift,
+    resident_merger_auto_drift_report& report, error& err) noexcept {
+  const auto copied = operation; const auto copied_drift = drift;
+  report = {}; report.operation = copied_drift; report.caller_report_bytes = sizeof(report);
+  operation_timer elapsed{report.total_ns};
+  return collect_merger_auto_rounds_impl(handle,start,count,copied,report.rounds,err,&report);
+}
+bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t start, size_t count,
+    const automatic_round_options& operation, resident_merger_auto_rounds_report& report,
+    error& err, resident_merger_auto_drift_report* drift) noexcept {
   const auto copied = operation;
   report = {}; err = {}; report.operation = copied; report.start = start; report.count = count;
   report.caller_report_bytes = sizeof(report); operation_timer elapsed{report.total_ns};
@@ -569,6 +615,17 @@ bool workspace::collect_merger_auto_rounds(merger_handle handle, uint64_t start,
     report.merge = merger_->native.metrics;
     observation = {}; inspect_merger(handle,report.status,observation);
     if (!succeeded) { report.problem = err.code; report.problem_offset = err.offset; }
+    if (drift) {
+      drift->public_add_attempts = report.public_add_attempts;
+      drift->temporary_allocations = report.temporary_allocations;
+      drift->temporary_tracked_copy_bytes = report.temporary_tracked_copy_bytes;
+      if (report.reserved_bytes > drift->reserved_bytes) drift->reserved_bytes = report.reserved_bytes;
+      for (const auto& trace : drift->drift) {
+        drift->public_add_attempts += trace.public_add_attempts;
+        drift->temporary_allocations += trace.temporary_allocations;
+        drift->temporary_tracked_copy_bytes += trace.temporary_tracked_copy_bytes;
+      }
+    }
     return succeeded;
   };
   if (!merger_->native.usable()) {
@@ -601,6 +658,52 @@ bool workspace::collect_merger_auto_rounds(merger_handle handle, uint64_t start,
       !checked_add(candidate_bytes,rank_bytes,bytes) || bytes > __SIZE_MAX__) {
     fail(err,errc::overflow,0,"automatic rounds full ID/selection/history/journal plan overflows"); return finish(false);
   }
+  uint64_t drift_start{};
+  if (drift && drift->operation.enabled) {
+    const auto& policy = drift->operation; const auto& walk = policy.walk; const auto& fanout = policy.fanout;
+    if (!walk.radius || !walk.pair_cap || !walk.max_steps || walk.max_steps > 4 ||
+        !fanout.radius || !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4 || !policy.objective_source_bytes) {
+      fail(err,errc::resource_limit,0,"automatic drift needs positive radii/caps/probe limit, steps/K1..4"); return finish(false);
+    }
+    if (fanout.acceptance != radius_spr_collect_acceptance::strict_profitable || fanout.mode != radius_spr_collect_mode::ranked) {
+      fail(err,errc::invalid_graph,0,"automatic drift fanout requires strict ranked collection"); return finish(false);
+    }
+    if (!validate_radius_spr_walk_selection(walk,err)) return finish(false);
+    uint64_t extra{}, total{}, slots{}, edge_slots{}, journals{}, step_bytes{}, fanout_bytes{};
+    const auto cap = walk.pair_cap > fanout.pair_cap ? walk.pair_cap : fanout.pair_cap;
+    if (!checked_add(start,identities,drift_start) || !checked_mul(copied.max_iterations,count,extra) ||
+        !checked_add(identities,extra,total) || !checked_add(start,total-1,last_id) ||
+        !checked_add(walk.pair_cap,1,slots) || !checked_mul(slots,walk.max_steps,slots) ||
+        !checked_add(slots,fanout.pair_cap,slots) || !checked_add(slots,fanout.max_moves,slots) ||
+        !checked_mul(slots,4,edge_slots) || edge_slots > uint64_t(__INT64_MAX__) || slots > __SIZE_MAX__/(2*sizeof(uint64_t)) ||
+        !checked_mul(count,cap,journals) || !checked_mul(journals,sizeof(radius_spr_candidate),bytes) ||
+        !checked_mul(count,walk.max_steps,journals) || !checked_mul(journals,sizeof(radius_spr_walk_step),step_bytes) ||
+        !checked_mul(count,fanout.max_moves,journals) || !checked_mul(journals,sizeof(radius_spr_rank),fanout_bytes) ||
+        !checked_add(bytes,step_bytes,bytes) || !checked_add(bytes,fanout_bytes,bytes) ||
+        (policy.every_step && !checked_add(bytes,4*sizeof(resident_walk_checkpoint_level_report),bytes)) || bytes > __SIZE_MAX__) {
+      fail(err,errc::overflow,0,"automatic drift full ID/history/journal plan overflows"); return finish(false);
+    }
+    workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
+    uint64_t per_row{}, limits{}, normal{}, walking{}, probe{};
+    if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
+        !checked_add(per_row,options_.output_bytes,per_row) || !checked_add(per_row,copied.initial_tree_bytes,per_row) ||
+        (scoring.novelty_coefficient && !checked_add(per_row,scoring.query_bytes,per_row)) ||
+        !checked_mul(count,per_row,limits) || !checked_add(inventory.reserved_bytes,options_.controller_bytes,normal) ||
+        !checked_add(normal,limits,normal) || !checked_add(normal,copied.source_bytes,normal) ||
+        (radii.refresh_whole && !checked_add(normal,radii.refresh_source_bytes,normal)) ||
+        !checked_add(options_.working_bytes,options_.output_bytes,per_row) || !checked_mul(count,per_row,limits) ||
+        !checked_add(inventory.reserved_bytes,options_.controller_bytes,walking) ||
+        !checked_add(walking,options_.output_bytes,walking) || !checked_add(walking,limits,walking) ||
+        !checked_add(inventory.reserved_bytes,options_.controller_bytes,probe) ||
+        !checked_add(probe,policy.objective_source_bytes,probe)) {
+      fail(err,errc::overflow,0,"automatic drift phase LIMIT plan overflows"); return finish(false);
+    }
+    drift->reserved_bytes = normal > walking ? normal : walking;
+    if (probe > drift->reserved_bytes) drift->reserved_bytes = probe;
+    if (drift->reserved_bytes > options_.aggregate_bytes) {
+      fail(err,errc::resource_limit,0,"automatic drift MAX phase LIMITs exceed aggregate capacity"); return finish(false);
+    }
+  }
   const auto cancelled = [&]() noexcept {
     if (!options_.cancellation.stop_requested()) return false;
     report.cancelled = true;
@@ -608,6 +711,9 @@ bool workspace::collect_merger_auto_rounds(merger_handle handle, uint64_t start,
   };
   for (uint64_t iteration = 0; iteration < copied.max_iterations; ++iteration) {
     if (cancelled()) return finish(false);
+    if (drift && iteration && drift->drift[iteration-1].escaped) {
+      drift->drift[iteration-1].resumed = true; ++drift->resumed_iterations;
+    }
     auto& trace = report.iterations[iteration];
     trace.iteration = iteration; trace.start = start+iteration*block;
     trace.selection_iteration = selection.iteration+iteration;
@@ -661,10 +767,104 @@ bool workspace::collect_merger_auto_rounds(merger_handle handle, uint64_t start,
     // Only the ORIGINAL pre-iteration rawDP is observed, AFTER full success.
     // Inner refresh scores and the post-import CURRENT are different facts.
     if (report.idle_iterations >= copied.patience) {
+      if (drift && drift->operation.enabled && iteration+1 < copied.max_iterations) {
+        if (!run_auto_drift(handle,iteration,drift_start+iteration*count,count,*drift,err)) {
+          report.cancelled = report.cancelled || drift->drift[iteration].cancelled; return finish(false);
+        }
+        if (drift->drift[iteration].escaped) {
+          report.idle_iterations = 0; // Preserve historical best, as reference reset().
+          continue;
+        }
+      }
       report.completed = report.patience_triggered = true; return finish(true);
     }
   }
   report.completed = report.iteration_limit_reached = true; return finish(true);
+}
+bool workspace::run_auto_drift(merger_handle handle, uint64_t iteration, uint64_t start,
+    size_t count, resident_merger_auto_drift_report& report, error& err) noexcept {
+  auto& trace = report.drift[iteration]; trace = {};
+  trace.iteration = iteration; trace.start = start; trace.count = count; trace.attempted = true;
+  trace.best_observed_objective = report.rounds.best_observed_objective;
+  trace.idle_before = trace.idle_after = report.rounds.idle_iterations;
+  ++report.attempted_drifts; report.objective = {};
+  for (size_t i = 0; i < 4; ++i) { report.last[i] = {}; if (i < count) report.last[i].id = start+i; }
+  const auto began = clock_ns();
+  const auto account = [&](const resident_spr_budget& budget) noexcept {
+    trace.temporary_allocations += budget.allocations;
+    trace.temporary_tracked_copy_bytes += budget.tracked_copy_bytes;
+  };
+  const auto finish = [&](bool succeeded) noexcept {
+    trace.total_ns = clock_ns()-began;
+    if (!succeeded) { trace.problem = err.code; trace.problem_offset = err.offset; }
+    return succeeded;
+  };
+  const auto& policy = report.operation;
+  bool walked{};
+  if (policy.every_step) {
+    resident_merger_walk_checkpoints_fanout_report work{};
+    walked = walk_merger_checkpoints_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,work,err);
+    const auto& common = work.common;
+    trace.entry_observed = common.phase.preparation.prepared;
+    trace.entry_objective = common.phase.preparation.minimum_mutations;
+    trace.baseline_added = common.baseline_added; trace.checkpoint_added = common.checkpoint_added;
+    trace.reserved_bytes = common.reserved_bytes; trace.cancelled = common.cancelled;
+    for (size_t i = 0; i < count; ++i) {
+      auto& row = report.last[i]; bool seen{};
+      trace.public_add_attempts += failed_add(common.baseline[i]);
+      for (const auto& level : common.level) if (level.jobs[i].active) {
+        observe_drift_segment(level.jobs[i].segment,row,seen);
+        trace.public_add_attempts += failed_add(level.jobs[i].checkpoint);
+      }
+      const auto& final = common.final[i]; row.status = final.search_status;
+      row.problem = final.problem; row.problem_offset = final.problem_offset;
+      row.score_known = final.score_known; row.score = final.score; row.ua_score = final.ua_score;
+      row.final_rng_state = final.rng_state; row.worsening_spent = final.worsening_spent;
+      row.checkpoint_added = final.checkpoint_added;
+    }
+    observe_drift_fanout(work.fanout,count,report.last,trace);
+    account(common.source_budget); account(common.controller);
+    for (size_t i = 0; i < count; ++i) { account(common.working[i]); account(common.assigned[i]); }
+  } else {
+    resident_merger_walk_fanout_report work{};
+    walked = walk_merger_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,work,err);
+    const auto& common = work.common;
+    trace.entry_observed = common.phase.preparation.prepared;
+    trace.entry_objective = common.phase.preparation.minimum_mutations;
+    trace.baseline_added = common.baseline_added; trace.endpoint_added = common.endpoint_added;
+    trace.reserved_bytes = common.reserved_bytes; trace.cancelled = common.cancelled;
+    for (size_t i = 0; i < count; ++i) {
+      auto& row = report.last[i]; const auto& job = common.phase.jobs[i]; bool seen{};
+      observe_drift_segment(job.search,row,seen); row.status = job.search_status;
+      row.problem = job.problem; row.problem_offset = job.problem_offset;
+      row.endpoint_added = common.endpoint[i].added;
+      trace.public_add_attempts += failed_add(common.baseline[i])+failed_add(common.endpoint[i]);
+    }
+    observe_drift_fanout(work.fanout,count,report.last,trace);
+    account(common.source_budget); account(common.controller);
+    for (size_t i = 0; i < count; ++i) { account(common.working[i]); account(common.assigned[i]); }
+  } // All drift sources/WORK/queries/outputs and the existing runtime retired.
+  trace.public_add_attempts += trace.baseline_added+trace.endpoint_added+trace.checkpoint_added+trace.alternatives_added;
+  trace.walk_completed = walked;
+  if (!walked) return finish(false);
+  if (!trace.entry_observed) {
+    fail(err,errc::invalid_graph,iteration,"successful drift lacks its original CURRENT objective"); return finish(false);
+  }
+  const bool probed = observe_merger_objective(merger_->native,policy.objective_source_bytes,report.objective,err);
+  if (!merger_->native.usable()) {
+    merger_->phase = merger_phase::failed; merger_->problem = err.code; merger_->problem_offset = err.offset;
+  }
+  const auto& objective = report.objective;
+  account(objective.source); account(objective.controller);
+  if (objective.reserved_bytes > trace.reserved_bytes) trace.reserved_bytes = objective.reserved_bytes;
+  trace.cancelled = trace.cancelled || objective.cancelled;
+  trace.post_observed = objective.completed;
+  if (!probed) return finish(false);
+  trace.post_objective = objective.preparation.minimum_mutations;
+  trace.completed = true; ++report.completed_drifts;
+  trace.escaped = trace.post_objective < trace.entry_objective;
+  if (trace.escaped) { ++report.escapes; trace.idle_after = 0; }
+  return finish(true);
 }
 bool workspace::collect_merger_all_rounds(merger_handle handle, uint64_t seed, uint64_t start,
                                           size_t count, uint64_t radius, uint64_t pair_cap,
