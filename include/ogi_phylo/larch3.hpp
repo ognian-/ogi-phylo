@@ -1057,6 +1057,7 @@ struct automatic_drift_options {
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
   radius_spr_walk_options walk{};
   radius_spr_collect_options fanout{}; // Strict ranked only, K1..4.
+  uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
 };
 struct resident_current_objective_report {
   bool attempted{}, completed{}, cancelled{};
@@ -1079,7 +1080,7 @@ struct resident_auto_drift_row {
   radius_spr_walk_step last{}; // Actual LAST attempted segment step, not scan-best.
 };
 struct resident_auto_drift_trace {
-  uint64_t iteration{}, start{}, count{};
+  uint64_t iteration{}, start{}, count{}, attempt{};
   // walk_completed covers the existing combined walk/checkpoint+fanout call;
   // completed additionally requires its post-CURRENT objective probe.
   bool attempted{}, walk_completed{}, completed{}, entry_observed{}, post_observed{}, escaped{}, resumed{}, cancelled{};
@@ -1087,6 +1088,8 @@ struct resident_auto_drift_trace {
   uint64_t entry_objective{}, post_objective{}, best_observed_objective{}, idle_before{}, idle_after{};
   uint64_t public_add_attempts{}, baseline_added{}, endpoint_added{}, checkpoint_added{}, alternatives_added{};
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
+  // Actual entry/post snapshot geometry, separate from raw-DP observations.
+  uint64_t source_nodes{}, source_edges{}, source_mutations{}, post_nodes{}, post_edges{}, post_mutations{};
 };
 struct resident_merger_auto_drift_report {
   automatic_drift_options operation{};
@@ -1097,7 +1100,12 @@ struct resident_merger_auto_drift_report {
   // Whole-call totals include normal iterations, drift and the objective probe.
   // MAX phase LIMITs; SUM distinct retired owners, never cumulative MERGE.
   uint64_t public_add_attempts{}, reserved_bytes{}, total_ns{}, caller_report_bytes{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
-  resident_auto_drift_trace drift[4]{}; // Indexed by the triggering ordinary iteration.
+  // LAST attempt at each trigger (not SUM). attempts is the unique scalar work
+  // history; whole-call totals sum it once and never sum these copied summaries.
+  resident_auto_drift_trace drift[4]{};
+  resident_auto_drift_trace attempts[4][4]{};
+  uint64_t attempted_per_trigger[4]{}, completed_per_trigger[4]{};
+  bool attempt_limit_reached[4]{}; // All configured attempts completed without escape.
   resident_auto_drift_row last[4]{}; // LAST actual drift batch, original logical rows.
   resident_current_objective_report objective{}; // LAST real post-drift probe.
 };
@@ -1361,6 +1369,9 @@ class workspace {
                                        resident_merger_auto_drift_report* = nullptr) noexcept;
   bool run_auto_drift(merger_handle, uint64_t iteration, uint64_t start, size_t count,
                        resident_merger_auto_drift_report&, error&) noexcept;
+  bool run_auto_drift_attempt(merger_handle, uint64_t iteration, uint64_t attempt,
+                               uint64_t start, size_t count, resident_merger_auto_drift_report&,
+                               resident_auto_drift_trace&, error&) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1852,9 +1863,12 @@ class workspace {
   bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
                                    const automatic_round_options&,
                                    resident_merger_auto_rounds_report&, error&) noexcept;
-  // Opt-in one fresh whole-CURRENT drift batch at patience, only with another
+  // Opt-in bounded fresh whole-CURRENT drift attempts at patience, only with another
   // ordinary iteration available. Drift IDs follow the full I*S*COUNT normal
-  // window: start+I*S*COUNT+iteration*COUNT+row. Global rawDP must strictly
+  // window: start+I*S*COUNT+(iteration*A+attempt)*COUNT+row; check I*(S+A)*COUNT.
+  // Each noescape attempt retains additions and resamples fresh CURRENT, up to
+  // A=max_attempts; each source starts a new native RNG/budget/cooling binding.
+  // A1 preserves the original IDs and trajectory. Global rawDP must strictly
   // decrease from fresh drift entry to the real post-probe before idle resets;
   // best is retained. New sources start new native RNG/budget trajectories.
   // Both options may alias the previous report; disabled policy ignores its

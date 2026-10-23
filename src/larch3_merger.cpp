@@ -620,11 +620,12 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       drift->temporary_allocations = report.temporary_allocations;
       drift->temporary_tracked_copy_bytes = report.temporary_tracked_copy_bytes;
       if (report.reserved_bytes > drift->reserved_bytes) drift->reserved_bytes = report.reserved_bytes;
-      for (const auto& trace : drift->drift) {
-        drift->public_add_attempts += trace.public_add_attempts;
-        drift->temporary_allocations += trace.temporary_allocations;
-        drift->temporary_tracked_copy_bytes += trace.temporary_tracked_copy_bytes;
-      }
+      for (const auto& trigger : drift->attempts)
+        for (const auto& trace : trigger) {
+          drift->public_add_attempts += trace.public_add_attempts;
+          drift->temporary_allocations += trace.temporary_allocations;
+          drift->temporary_tracked_copy_bytes += trace.temporary_tracked_copy_bytes;
+        }
     }
     return succeeded;
   };
@@ -661,6 +662,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   uint64_t drift_start{};
   if (drift && drift->operation.enabled) {
     const auto& policy = drift->operation; const auto& walk = policy.walk; const auto& fanout = policy.fanout;
+    if (!policy.max_attempts || policy.max_attempts > 4) {
+      fail(err,errc::resource_limit,0,"automatic drift needs max attempts1..4"); return finish(false);
+    }
     if (!walk.radius || !walk.pair_cap || !walk.max_steps || walk.max_steps > 4 ||
         !fanout.radius || !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4 || !policy.objective_source_bytes) {
       fail(err,errc::resource_limit,0,"automatic drift needs positive radii/caps/probe limit, steps/K1..4"); return finish(false);
@@ -672,6 +676,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     uint64_t extra{}, total{}, slots{}, edge_slots{}, journals{}, step_bytes{}, fanout_bytes{};
     const auto cap = walk.pair_cap > fanout.pair_cap ? walk.pair_cap : fanout.pair_cap;
     if (!checked_add(start,identities,drift_start) || !checked_mul(copied.max_iterations,count,extra) ||
+        !checked_mul(extra,policy.max_attempts,extra) ||
         !checked_add(identities,extra,total) || !checked_add(start,total-1,last_id) ||
         !checked_add(walk.pair_cap,1,slots) || !checked_mul(slots,walk.max_steps,slots) ||
         !checked_add(slots,fanout.pair_cap,slots) || !checked_add(slots,fanout.max_moves,slots) ||
@@ -713,6 +718,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (cancelled()) return finish(false);
     if (drift && iteration && drift->drift[iteration-1].escaped) {
       drift->drift[iteration-1].resumed = true; ++drift->resumed_iterations;
+      const auto entered = drift->attempted_per_trigger[iteration-1];
+      if (entered) drift->attempts[iteration-1][entered-1].resumed = true;
     }
     auto& trace = report.iterations[iteration];
     trace.iteration = iteration; trace.start = start+iteration*block;
@@ -768,7 +775,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     // Inner refresh scores and the post-import CURRENT are different facts.
     if (report.idle_iterations >= copied.patience) {
       if (drift && drift->operation.enabled && iteration+1 < copied.max_iterations) {
-        if (!run_auto_drift(handle,iteration,drift_start+iteration*count,count,*drift,err)) {
+        if (!run_auto_drift(handle,iteration,drift_start+iteration*drift->operation.max_attempts*count,count,*drift,err)) {
           report.cancelled = report.cancelled || drift->drift[iteration].cancelled; return finish(false);
         }
         if (drift->drift[iteration].escaped) {
@@ -783,8 +790,26 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
 }
 bool workspace::run_auto_drift(merger_handle handle, uint64_t iteration, uint64_t start,
     size_t count, resident_merger_auto_drift_report& report, error& err) noexcept {
-  auto& trace = report.drift[iteration]; trace = {};
-  trace.iteration = iteration; trace.start = start; trace.count = count; trace.attempted = true;
+  for (uint64_t attempt = 0; attempt < report.operation.max_attempts; ++attempt) {
+    if (attempt && options_.cancellation.stop_requested()) {
+      report.rounds.cancelled = true;
+      return fail(err,errc::unsupported,iteration,"automatic drift cancelled between fresh attempts; accepted prefix is retained");
+    }
+    auto& trace = report.attempts[iteration][attempt];
+    ++report.attempted_per_trigger[iteration];
+    const bool succeeded = run_auto_drift_attempt(handle,iteration,attempt,start+attempt*count,count,report,trace,err);
+    if (trace.completed) ++report.completed_per_trigger[iteration];
+    report.drift[iteration] = trace; // LAST copied observation, not another work total.
+    if (!succeeded) return false;
+    if (trace.escaped) return true;
+  }
+  report.attempt_limit_reached[iteration] = true; return true;
+}
+bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration, uint64_t attempt,
+    uint64_t start, size_t count, resident_merger_auto_drift_report& report,
+    resident_auto_drift_trace& trace, error& err) noexcept {
+  trace = {}; trace.iteration = iteration; trace.attempt = attempt;
+  trace.start = start; trace.count = count; trace.attempted = true;
   trace.best_observed_objective = report.rounds.best_observed_objective;
   trace.idle_before = trace.idle_after = report.rounds.idle_iterations;
   ++report.attempted_drifts; report.objective = {};
@@ -807,6 +832,8 @@ bool workspace::run_auto_drift(merger_handle handle, uint64_t iteration, uint64_
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations;
+    trace.source_nodes = common.initial.nodes; trace.source_edges = common.initial.edges;
+    trace.source_mutations = common.initial.mutations;
     trace.baseline_added = common.baseline_added; trace.checkpoint_added = common.checkpoint_added;
     trace.reserved_bytes = common.reserved_bytes; trace.cancelled = common.cancelled;
     for (size_t i = 0; i < count; ++i) {
@@ -831,6 +858,8 @@ bool workspace::run_auto_drift(merger_handle handle, uint64_t iteration, uint64_
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations;
+    trace.source_nodes = common.initial.nodes; trace.source_edges = common.initial.edges;
+    trace.source_mutations = common.initial.mutations;
     trace.baseline_added = common.baseline_added; trace.endpoint_added = common.endpoint_added;
     trace.reserved_bytes = common.reserved_bytes; trace.cancelled = common.cancelled;
     for (size_t i = 0; i < count; ++i) {
@@ -859,6 +888,8 @@ bool workspace::run_auto_drift(merger_handle handle, uint64_t iteration, uint64_
   if (objective.reserved_bytes > trace.reserved_bytes) trace.reserved_bytes = objective.reserved_bytes;
   trace.cancelled = trace.cancelled || objective.cancelled;
   trace.post_observed = objective.completed;
+  trace.post_nodes = objective.snapshot.nodes; trace.post_edges = objective.snapshot.edges;
+  trace.post_mutations = objective.snapshot.mutations;
   if (!probed) return finish(false);
   trace.post_objective = objective.preparation.minimum_mutations;
   trace.completed = true; ++report.completed_drifts;
