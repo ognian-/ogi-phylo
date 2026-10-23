@@ -246,6 +246,10 @@ ogi::task<void, job_traits> run_anchored_retained_job(anchored_retained_job* job
   if(co_await ogi::cancel_point{}){job->status=sampling_job_status::cancelled;co_return;}
   (void)ogi_phylo::run_anchored_retained(*job,token);
 }
+ogi::task<void, job_traits> run_anchored_extraction_job(anchored_extraction_job* job,ogi::stop_token token) {
+  if (co_await ogi::cancel_point{}) { job->status = anchored_job_status::cancelled; co_return; }
+  (void)ogi_phylo::run_anchored_extraction(*job,token);
+}
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
   metrics.owned_peak_upper_bound_bytes = add(metrics.owned_peak_upper_bound_bytes, memory.peak());
@@ -1368,6 +1372,55 @@ bool sampling_executor::run_merge_preparation(merge_preparation_job* jobs, size_
   return true;
 }
 
+bool sampling_executor::run_anchored_extraction(anchored_extraction_job* jobs, size_t count,
+    anchored_extraction_batch_metrics& metrics, error& err) noexcept {
+  err = {}; metrics = {};
+  if (!impl_ || !impl_->ready || !count || count > impl_->capacity)
+    return fail(err,errc::invalid_graph,0,"extraction executor unprepared or capacity exceeded");
+  auto& state = *impl_; metrics.workers_requested = state.options.workers;
+  metrics.workers_used = count < state.options.workers ? uint32_t(count) : state.options.workers;
+  if (!anchored_extraction_detail::check_jobs(jobs,count,state.options.memory,state.options.aggregate_owned_bytes,
+        metrics.aggregate_reserved_bytes,err)) return false;
+  auto reservation = state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
+  const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
+    state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+  if (!reservation || !region) return fail(err,errc::resource_limit,0,"extraction scope reservation failed");
+  auto scope = scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
+  if (!scope) return fail(err,errc::resource_limit,0,"extraction scope preparation failed");
+  metrics.started = true; const auto began = clock_ns(); error admission_problem{};
+  for (size_t i = 0; i < count; ++i) {
+    auto& job = jobs[i]; job.problem = {}; job.attempted = job.extracted = job.verified = false;
+    job.extraction = {}; job.extract_ns = job.verification_ns = job.total_ns = 0;
+  }
+  {
+    ogi::stop_callback cancel{state.options.cancellation,[owner=&*scope]() noexcept { (void)owner->request_cancel(); }};
+    for (size_t i = 0; i < count; ++i) {
+      const auto submitted = scope->try_spawn([job=jobs+i,token=state.options.cancellation]() {
+        return run_anchored_extraction_job(job,token);
+      });
+      if (!submitted) {
+        admission_problem = {errc::resource_limit,i,"extraction admission failed or cancelled"};
+        (void)scope->request_cancel(); break;
+      }
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  while (state.pool->drain_destroy(state.capacity)) {}
+  metrics.total_ns = clock_ns()-began; size_t earliest = count;
+  for (size_t i = 0; i < count; ++i) {
+    auto& job = jobs[i];
+    if (job.status == anchored_job_status::pending) job.status = anchored_job_status::cancelled;
+    if (job.status == anchored_job_status::succeeded) ++metrics.succeeded;
+    else if (job.status == anchored_job_status::failed) {
+      ++metrics.failed; if (earliest == count) earliest = i;
+    } else ++metrics.cancelled;
+  }
+  if (earliest != count) { err = jobs[earliest].problem; return false; }
+  if (admission_problem.code != errc::none) { err = admission_problem; return false; }
+  if (metrics.cancelled) return fail(err,errc::unsupported,0,"extraction batch cancelled");
+  return true;
+}
 bool sampling_executor::run_anchored_retained(anchored_retained_job* jobs,size_t count,
                                               sampling_spr_batch_metrics& metrics,error& err) noexcept {
   err={};metrics={};

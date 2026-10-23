@@ -187,6 +187,8 @@ struct radius_spr_walk_job;
 struct merge_preparation_job;
 struct merge_preparation_batch_metrics;
 struct anchored_retained_job;
+struct anchored_extraction_job;
+struct anchored_extraction_batch_metrics;
 // Serial synchronous controller for repeated, bounded batches. One worker pool
 // and frame domain survive all calls. Each call reconstructs a one-shot scope
 // on the SAME scope backing, joins every accepted task AND drains deferred frame
@@ -259,6 +261,10 @@ class sampling_executor {
   // not mutate a merger. Invalid preflight preserves every caller record.
   bool run_anchored_retained(anchored_retained_job*, size_t count,
                              sampling_spr_batch_metrics&, error&) noexcept;
+  // Const atlas extract/verify only; one private output per job. Join and
+  // drain every accepted task before any caller publishes/retires owners.
+  bool run_anchored_extraction(anchored_extraction_job*, size_t count,
+                                anchored_extraction_batch_metrics&, error&) noexcept;
   sampling_batch_metrics metrics() const noexcept;
   // Permanently stop idle workers; root backing remains owned until destroy.
   void stop() noexcept;

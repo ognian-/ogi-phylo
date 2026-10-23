@@ -156,6 +156,29 @@ bool workspace::extract_clades(const char* prefix, object_handle source_handle,
                                const uint64_t* requested, size_t count,
                                object_handle (&outputs)[4], resident_extraction_batch_report& report,
                                error& err) noexcept {
+  return extract_clades_impl(prefix,source_handle,requested,count,outputs,report,err);
+}
+bool workspace::extract_clades_parallel(const char* prefix, object_handle source_handle,
+    const uint64_t* requested, size_t count, object_handle (&outputs)[4],
+    resident_parallel_extraction_report& report, error& err) noexcept {
+  const auto output_address = reinterpret_cast<uintptr_t>(&outputs);
+  const auto report_address = reinterpret_cast<uintptr_t>(&report);
+  if (output_address <= report_address ? report_address-output_address < sizeof(outputs)
+                                       : output_address-report_address < sizeof(report))
+    return fail(err,errc::invalid_graph,0,"parallel extraction outputs overlap their report");
+  char copied_prefix[64]{}; const bool valid_prefix = copy_name(prefix,copied_prefix);
+  uint64_t nodes[4]{}; const auto* inputs = requested;
+  if (requested && count && count <= 4) {
+    for (size_t i = 0; i < count; ++i) nodes[i] = requested[i];
+    inputs = nodes;
+  }
+  report = {};
+  return extract_clades_impl(valid_prefix ? copied_prefix : nullptr,source_handle,inputs,count,
+                              outputs,report.common,err,&report);
+}
+bool workspace::extract_clades_impl(const char* prefix, object_handle source_handle,
+    const uint64_t* requested, size_t count, object_handle (&outputs)[4],
+    resident_extraction_batch_report& report, error& err, resident_parallel_extraction_report* parallel) noexcept {
   const auto started = clock_ns();
   // Both borrowed inputs may refer into the previous report. An invalid count
   // never grants permission to read the node span, even if it is nonnull.
@@ -280,17 +303,50 @@ bool workspace::extract_clades(const char* prefix, object_handle source_handle,
         if (cancelled(i)) return false;
       }
 
-      // This first bounded batch deliberately has no runtime/jobs: one shared
-      // immutable atlas serves serial native bodies and distinct output LIMITs.
-      for (size_t i = 0; i < count; ++i) {
-        if (cancelled(i)) return false;
-        auto& job = report.jobs[i];
-        auto* allocation = memory_->allocate(sizeof(memory_budget), err);
+      const auto acquire_output = [&](size_t i) noexcept {
+        auto* allocation = memory_->allocate(sizeof(memory_budget),err);
         if (!allocation) return remember(i);
         output_memory[i] = ::new (allocation) memory_budget{options_.output_bytes};
-        allocation = memory_->allocate(sizeof(graph), err);
+        allocation = memory_->allocate(sizeof(graph),err);
         if (!allocation) return remember(i);
-        values[i] = ::new (allocation) graph{};
+        values[i] = ::new (allocation) graph{}; return true;
+      };
+      if (parallel) {
+        // Stable caller-owned descriptors and ONE private OUTPUT per row.
+        // All anchors and local bounds above precede every owner acquisition.
+        for (size_t i = 0; i < count; ++i)
+          if (cancelled(i) || !acquire_output(i)) return false;
+        sampling_executor executor{}; anchored_extraction_job jobs[4]{};
+        const sampling_batch_options batch_options{.memory=&controller,.workers=options_.workers,
+          .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation};
+        const bool ready = executor.initialize(count,batch_options,err);
+        parallel->runtime = executor.metrics();
+        if (!ready || cancelled(count)) return false;
+        for (size_t i = 0; i < count; ++i) {
+          auto& job = jobs[i]; job.id = i; job.anchor = anchors+i; job.output = values[i];
+          job.options = {.memory=output_memory[i],.storage=options_.storage,.workers=1,
+            .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+        }
+        parallel->source_current_bytes = source->memory->current();
+        parallel->controller_current_bytes = controller.current();
+        const bool extracted = executor.run_anchored_extraction(jobs,count,parallel->batch,err);
+        for (size_t i = 0; i < count; ++i) {
+          const auto& native = jobs[i]; auto& job = report.jobs[i];
+          parallel->status[i] = native.status; parallel->attempted[i] = native.attempted;
+          job.extracted = native.extracted; job.verified = native.verified; job.extraction = native.extraction;
+          job.cancelled = native.status == anchored_job_status::cancelled;
+          job.problem = native.problem.code; job.problem_offset = native.problem.offset;
+          job.extract_ns = native.extract_ns; job.verification_ns = native.verification_ns;
+          if (native.extracted) {
+            job.output_nodes = values[i]->nodes.size(); job.output_edges = values[i]->edges.size();
+            job.output_mutations = values[i]->mutations.size(); job.output_alleles = values[i]->alleles.size();
+          }
+        }
+        report.cancelled = report.cancelled || parallel->batch.cancelled != 0;
+        if (!extracted || cancelled(count)) return false;
+      } else for (size_t i = 0; i < count; ++i) {
+        if (cancelled(i) || !acquire_output(i)) return false;
+        auto& job = report.jobs[i];
         const load_options output_options{.memory=output_memory[i], .storage=options_.storage, .workers=1,
           .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
         phase = clock_ns();

@@ -46,6 +46,14 @@ bool same_text(const graph& a, text_ref x, const graph& b, text_ref y) noexcept 
 bool weight_equal(float a, float b) noexcept {
   uint32_t x{}, y{}; memcpy(&x, &a, sizeof(x)); memcpy(&y, &b, sizeof(y)); return x == y;
 }
+bool extraction_span(const void* p, uint64_t bytes, size_t alignment) noexcept {
+  return p && reinterpret_cast<uintptr_t>(p)%alignment == 0 &&
+    bytes <= __UINTPTR_MAX__-reinterpret_cast<uintptr_t>(p);
+}
+bool extraction_overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
+  const auto x = reinterpret_cast<uintptr_t>(a), y = reinterpret_cast<uintptr_t>(b);
+  return n && m && (x <= y ? y-x < n : x-y < m);
+}
 bool copy_text(const graph& source, text_ref text, graph& output, uint64_t& at,
                text_ref& result, error& err) noexcept {
   if (at > output.strings.size() || text.size > output.strings.size() - at)
@@ -368,5 +376,162 @@ bool anchored_source::verify(const anchor_handle& a,const graph& candidate,const
     }
   }
   return true;
+}
+bool anchored_extraction_detail::check_jobs(const anchored_extraction_job* jobs, size_t count,
+    memory_budget* controller, uint64_t aggregate, uint64_t& admission, error& err) noexcept {
+  uint64_t bytes{};
+  if (!count || !checked_mul(count,sizeof(anchored_extraction_job),bytes) || bytes > __SIZE_MAX__ ||
+      !extraction_span(jobs,bytes,alignof(anchored_extraction_job)) ||
+      (controller && !extraction_span(controller,sizeof(memory_budget),alignof(memory_budget))))
+    return fail(err,errc::invalid_graph,0,"invalid extraction records/controller span");
+  if (controller && extraction_overlap(jobs,bytes,controller,sizeof(memory_budget)))
+    return fail(err,errc::invalid_graph,0,"extraction records overlap controller");
+  // Raw spans first: no anchor, graph or budget has been interpreted yet.
+  for (size_t i = 0; i < count; ++i) {
+    const auto& job = jobs[i]; const auto& options = job.options;
+    if (!extraction_span(job.anchor,sizeof(anchor_handle),alignof(anchor_handle)) ||
+        !extraction_span(job.output,sizeof(graph),alignof(graph)) ||
+        !extraction_span(options.memory,sizeof(memory_budget),alignof(memory_budget)) ||
+        !options.workers || options.workers > 256 || !options.max_nodes || !options.max_edges ||
+        (options.storage != storage_backend::chain && options.storage != storage_backend::cdra) ||
+        (options.genomes != genome_mode::shared && options.genomes != genome_mode::copied) ||
+        options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count ||
+        job.status != anchored_job_status::pending)
+      return fail(err,errc::invalid_graph,i,"extraction needs pending jobs, anchors and fresh private output plans");
+    if (extraction_overlap(job.anchor,sizeof(anchor_handle),jobs,bytes) ||
+        (controller && extraction_overlap(job.anchor,sizeof(anchor_handle),controller,sizeof(memory_budget))))
+      return fail(err,errc::invalid_graph,i,"extraction anchor overlaps records/controller");
+    for (size_t k = 0; k < i; ++k)
+      if (job.anchor != jobs[k].anchor && extraction_overlap(job.anchor,sizeof(anchor_handle),jobs[k].anchor,sizeof(anchor_handle)))
+        return fail(err,errc::invalid_graph,i,"extraction anchor spans partially overlap");
+    const void* writable[]{job.output,options.memory};
+    const uint64_t sizes[]{sizeof(graph),sizeof(memory_budget)};
+    for (size_t a = 0; a < 2; ++a) {
+      if (extraction_overlap(writable[a],sizes[a],jobs,bytes) ||
+          (controller && extraction_overlap(writable[a],sizes[a],controller,sizeof(memory_budget))))
+        return fail(err,errc::invalid_graph,i,"extraction output overlaps records/controller");
+      for (size_t k = 0; k < count; ++k) {
+        if (extraction_overlap(writable[a],sizes[a],jobs[k].anchor,sizeof(anchor_handle)) ||
+            ((i != k || a != 0) && extraction_overlap(writable[a],sizes[a],jobs[k].output,sizeof(graph))) ||
+            ((i != k || a != 1) && extraction_overlap(writable[a],sizes[a],jobs[k].options.memory,sizeof(memory_budget))))
+          return fail(err,errc::invalid_graph,i,"extraction private owners/anchors overlap");
+      }
+    }
+  }
+  // Validate every atlas span before following any atlas to its source.
+  for (size_t i = 0; i < count; ++i) {
+    const auto* atlas = jobs[i].anchor->source();
+    if (!extraction_span(atlas,sizeof(anchored_source),alignof(anchored_source)) ||
+        extraction_overlap(atlas,sizeof(anchored_source),jobs,bytes) ||
+        (controller && extraction_overlap(atlas,sizeof(anchored_source),controller,sizeof(memory_budget))))
+      return fail(err,errc::invalid_graph,i,"extraction atlas overlaps records/controller or is absent");
+    for (size_t k = 0; k < count; ++k)
+      if (extraction_overlap(atlas,sizeof(anchored_source),jobs[k].anchor,sizeof(anchor_handle)) ||
+          extraction_overlap(atlas,sizeof(anchored_source),jobs[k].output,sizeof(graph)) ||
+          extraction_overlap(atlas,sizeof(anchored_source),jobs[k].options.memory,sizeof(memory_budget)))
+        return fail(err,errc::invalid_graph,i,"extraction atlas overlaps anchor/private owners");
+    for (size_t k = 0; k < i; ++k) {
+      const auto* previous = jobs[k].anchor->source();
+      if (atlas != previous && extraction_overlap(atlas,sizeof(anchored_source),previous,sizeof(anchored_source)))
+        return fail(err,errc::invalid_graph,i,"extraction atlas spans partially overlap");
+    }
+  }
+  // Source graphs next; budget fields are read only after ALL source spans pass.
+  for (size_t i = 0; i < count; ++i) {
+    const auto* source = jobs[i].anchor->source()->source();
+    if (!extraction_span(source,sizeof(graph),alignof(graph)) || extraction_overlap(source,sizeof(graph),jobs,bytes) ||
+        (controller && extraction_overlap(source,sizeof(graph),controller,sizeof(memory_budget))))
+      return fail(err,errc::invalid_graph,i,"extraction source overlaps records/controller or is absent");
+    for (size_t k = 0; k < count; ++k)
+      if (extraction_overlap(source,sizeof(graph),jobs[k].anchor,sizeof(anchor_handle)) ||
+          extraction_overlap(source,sizeof(graph),jobs[k].anchor->source(),sizeof(anchored_source)) ||
+          extraction_overlap(source,sizeof(graph),jobs[k].output,sizeof(graph)) ||
+          extraction_overlap(source,sizeof(graph),jobs[k].options.memory,sizeof(memory_budget)))
+        return fail(err,errc::invalid_graph,i,"extraction source overlaps anchor/atlas/private owners");
+    for (size_t k = 0; k < i; ++k) {
+      const auto* previous = jobs[k].anchor->source()->source();
+      if (source != previous && extraction_overlap(source,sizeof(graph),previous,sizeof(graph)))
+        return fail(err,errc::invalid_graph,i,"extraction source spans partially overlap");
+    }
+  }
+  // Shared budgets may equal each other or the controller, never partially
+  // overlap it, a source object, or any private writable span. Check before current().
+  for (size_t i = 0; i < count; ++i) {
+    const auto* atlas = jobs[i].anchor->source();
+    memory_budget* shared[]{atlas->memory(),atlas->source()->memory};
+    for (const auto* memory : shared) {
+      if (!extraction_span(memory,sizeof(memory_budget),alignof(memory_budget)) ||
+          extraction_overlap(memory,sizeof(memory_budget),jobs,bytes) ||
+          (controller && memory != controller && extraction_overlap(memory,sizeof(memory_budget),controller,sizeof(memory_budget))))
+        return fail(err,errc::invalid_graph,i,"extraction borrowed budget is absent or overlaps records/controller");
+      for (size_t k = 0; k < count; ++k) {
+        const auto* other = jobs[k].anchor->source();
+        if (extraction_overlap(memory,sizeof(memory_budget),jobs[k].anchor,sizeof(anchor_handle)) ||
+            extraction_overlap(memory,sizeof(memory_budget),other,sizeof(anchored_source)) ||
+            extraction_overlap(memory,sizeof(memory_budget),other->source(),sizeof(graph)) ||
+            extraction_overlap(memory,sizeof(memory_budget),jobs[k].output,sizeof(graph)) ||
+            extraction_overlap(memory,sizeof(memory_budget),jobs[k].options.memory,sizeof(memory_budget)))
+          return fail(err,errc::invalid_graph,i,"extraction borrowed budget overlaps source/private objects");
+        const memory_budget* budgets[]{other->memory(),other->source()->memory};
+        for (const auto* budget : budgets)
+          if (memory != budget && extraction_overlap(memory,sizeof(memory_budget),budget,sizeof(memory_budget)))
+            return fail(err,errc::invalid_graph,i,"extraction borrowed budgets partially overlap");
+      }
+    }
+  }
+  for (size_t i = 0; i < count; ++i) {
+    const auto& job = jobs[i]; const auto* atlas = job.anchor->source();
+    if (!atlas->validate_anchor(*job.anchor,err)) return false;
+    if (job.output->memory || job.output->finalized || job.output->nodes.size() || job.output->edges.size())
+      return fail(err,errc::invalid_graph,i,"extraction output is not fresh");
+    const auto extent = job.anchor->preorder_end()-job.anchor->preorder_begin(); uint64_t nodes{};
+    if (!checked_add(extent,1,nodes)) return fail(err,errc::overflow,i,"extraction size overflows");
+    if (nodes > job.options.max_nodes || extent > job.options.max_edges)
+      return fail(err,errc::resource_limit,i,"extraction topology exceeds output bounds");
+  }
+  admission = controller ? controller->current() : 0;
+  for (size_t i = 0; i < count; ++i) {
+    const auto* atlas = jobs[i].anchor->source(); memory_budget* shared[]{atlas->memory(),atlas->source()->memory};
+    for (size_t a = 0; a < 2; ++a) {
+      bool first = shared[a] != controller && (!a || shared[a] != shared[0]);
+      for (size_t k = 0; k < i; ++k) {
+        const auto* previous = jobs[k].anchor->source();
+        if (shared[a] == previous->memory() || shared[a] == previous->source()->memory) first = false;
+      }
+      if (first && !checked_add(admission,shared[a]->current(),admission))
+        return fail(err,errc::overflow,i,"extraction shared CURRENT admission overflows");
+    }
+    if (!checked_add(admission,jobs[i].options.memory->limit(),admission))
+      return fail(err,errc::overflow,i,"extraction private LIMIT admission overflows");
+  }
+  return admission <= aggregate || fail(err,errc::resource_limit,0,"extraction aggregate reservation exceeded");
+}
+
+bool run_anchored_extraction(anchored_extraction_job& job, ogi::stop_token stop) noexcept {
+  const auto began = clock_ns(); error problem{}; uint64_t admission{};
+  if (!anchored_extraction_detail::check_jobs(&job,1,nullptr,__UINT64_MAX__,admission,problem)) {
+    job.problem = problem; job.status = anchored_job_status::failed; job.total_ns = clock_ns()-began; return false;
+  }
+  job.status = anchored_job_status::running; job.problem = {}; job.attempted = true;
+  job.extracted = job.verified = false; job.extraction = {};
+  job.extract_ns = job.verification_ns = 0;
+  const auto cancelled = [&]() noexcept {
+    if (!stop.stop_requested()) return false;
+    job.status = anchored_job_status::cancelled;
+    fail(job.problem,errc::unsupported,job.id,"extraction cancelled between synchronous phases"); return true;
+  };
+  const bool succeeded = [&]() noexcept {
+    if (cancelled()) return false;
+    const auto& atlas = *job.anchor->source(); auto started = clock_ns();
+    job.extracted = atlas.extract(*job.anchor,*job.output,job.options,job.extraction,job.problem);
+    job.extract_ns = clock_ns()-started;
+    if (!job.extracted || cancelled()) return false;
+    started = clock_ns(); job.verified = atlas.verify(*job.anchor,*job.output,job.options,job.problem);
+    job.verification_ns = clock_ns()-started;
+    return job.verified && !cancelled();
+  }();
+  if (succeeded) job.status = anchored_job_status::succeeded;
+  else if (job.status != anchored_job_status::cancelled) job.status = anchored_job_status::failed;
+  job.total_ns = clock_ns()-began; return succeeded;
 }
 }  // namespace ogi_phylo

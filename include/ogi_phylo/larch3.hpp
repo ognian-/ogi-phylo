@@ -108,6 +108,16 @@ struct resident_extraction_batch_report {
   resident_extraction_budget controller{};
   resident_extraction_job_report jobs[4]{};
 };
+struct resident_parallel_extraction_report {
+  resident_extraction_batch_report common{};
+  sampling_batch_metrics runtime{}; // Actual prepared executor geometry, not SUM with controller.
+  anchored_extraction_batch_metrics batch{};
+  anchored_job_status status[4]{};
+  bool attempted[4]{}; // Native entry, distinct from queued cancellation.
+  // Actual pre-batch CURRENT after legitimate MAIN output-wrapper allocations.
+  // Controller includes the ONE atlas and runtime; held LIMITs stay in common.
+  uint64_t source_current_bytes{}, controller_current_bytes{};
+};
 struct workspace_graph_row {
   char name[64]{};
   object_handle handle{};
@@ -1294,6 +1304,9 @@ class workspace {
                                   const size_t*, const size_t*, size_t, size_t,
                                   resident_fragment_prepared_final_report*,
                                   resident_subdag_prepared_final_report*, error&) noexcept;
+  bool extract_clades_impl(const char*, object_handle, const uint64_t*, size_t,
+                             object_handle (&)[4], resident_extraction_batch_report&, error&,
+                             resident_parallel_extraction_report* = nullptr) noexcept;
   bool publish_merger_impl(const char*, merger_handle, object_handle&,
                            resident_merger_publish_report&, snapshot_plan_report*, error&) noexcept;
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
@@ -1426,6 +1439,13 @@ class workspace {
   // as single extraction; independent outputs survive every source drop.
   bool extract_clades(const char* prefix, object_handle source, const uint64_t* nodes, size_t count,
                       object_handle (&outputs)[4], resident_extraction_batch_report&, error&) noexcept;
+  // Opt-in extraction-only jobs on the existing executor. Same source/slot /
+  // ALL-anchor preflight and atomic publication as extract_clades; one private
+  // output per row, no working/Fitch owners. Outputs/report must be disjoint;
+  // incompatible overlap rejects before writes, and input aliases stage first.
+  bool extract_clades_parallel(const char* prefix, object_handle source, const uint64_t* nodes,
+                                size_t count, object_handle (&outputs)[4],
+                                resident_parallel_extraction_report&, error&) noexcept;
   // Save a checked graph's existing native wire PROJECTION, not an archival
   // representation. Path is nonempty, at most 4095 bytes and not "-"; existing
   // files/stream aliases are never overwritten by the exclusive writer.

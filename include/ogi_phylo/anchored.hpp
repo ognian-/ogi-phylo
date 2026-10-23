@@ -89,6 +89,32 @@ class anchored_source {
 };
 
 enum class anchored_job_status { pending, running, succeeded, failed, cancelled };
+// Extraction only: one fresh stable output/private budget. Atlas, source,
+// anchor and every owning budget outlive the synchronous call/enclosing join.
+// Repeated/overlapping anchors are permitted with distinct output owners.
+struct anchored_extraction_job {
+  uint64_t id{};
+  const anchor_handle* anchor{};
+  graph* output{};
+  load_options options{}; // Fixed boundary comes only from the anchor.
+  anchored_job_status status{anchored_job_status::pending};
+  error problem{};
+  bool attempted{}, extracted{}, verified{};
+  anchored_extraction_metrics extraction{};
+  uint64_t extract_ns{}, verification_ns{}, total_ns{};
+};
+struct anchored_extraction_batch_metrics {
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t submitted{}, succeeded{}, failed{}, cancelled{}, aggregate_reserved_bytes{}, total_ns{};
+  bool started{};
+};
+bool run_anchored_extraction(anchored_extraction_job&, ogi::stop_token = {}) noexcept;
+namespace anchored_extraction_detail {
+// Batch preflight changes no records, owners or source/atlas history. Admit
+// controller CURRENT + distinct source/atlas budget CURRENT + private LIMITs.
+bool check_jobs(const anchored_extraction_job*, size_t, memory_budget* controller,
+                 uint64_t aggregate, uint64_t& admission, error&) noexcept;
+}
 struct anchored_job {
   uint64_t id{};
   const anchor_handle* anchor{};
