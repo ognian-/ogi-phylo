@@ -16,6 +16,48 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
+## Campaign94 — checked ALL-collector scripting: planned
+
+Selected from actual C61/App93 closure at1/5. Expose ONE
+merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP) command reaching ONLY the
+verified typed93 collect_merger_all route, no new optimizer/kernel/owner/script
+permutation. All five unsigned numeric roles accept existing checked expression
+grammar/constants. Independently described WHOLE14-atom/6-capture syntax uses
+original argument ranges: M identifier and five nonempty expression subtrees,
+exact parent/wrappers, not token-flattening or the old literal-only resident path.
+
+New kind54/bit53/action21/bindcount22; word5=count5, words6..10 roles,
+environment14/namecount15 unchanged. Keep fact16/read24/constants22/capture caps.
+Append prefix to existing16+5 groups (second becomes6). Existing builder semantic
+group is FULL16: compose a third immutable one-clause group with only-no_match
+continuation, preserving earlier errors and old bindings/layouts. Stage ALL five
+NO-FOLD expression checks in source order, then name checks before folds; fold
+five in order. COUNT1..4, checked START+COUNT-1, positive R/CAP, checked2CAP /
+four-edge stable history and checked COUNT*CAP*(candidate+rank sizes) guard before
+dispatch. Native93 owns genuine snapshot/controller/held LIMIT admission.
+
+Frontend four private files plus isolated copied-report writer header/source
+and source/test CMake registration; no93 kernel/workspace edits. Writer freezes
+exact integer schemas before tests: aggregate counts/cumulative owner, phase,
+per-row scan/baseline/actual-added/history, and ONLY actual LAST replay/assignment
+when present, at most15 rows independent ofCAP. No full witness journal or old
+rank[4] reinterpretation; LAST is traversal ordinal, phase.max_moves0 N/A. Keep
+caller sizeof/CURRENT/limits/source-controller/whole histories honest. Success
+counts once BEFORE I/O; failure iff ANY actual baseline/LAST add_attempted,
+including added0, with sticky/no replay/EPIPE and prior public prefixes intact.
+
+Whole diagnostic63+NUL64 fits context64/diagnostic112. Existing decoded help16171B
+plus proposed143B line=16314B, fitting actual stay capture16384 includingNUL;
+preserve all old signatures/contracts and verify actual EOF/help, not arithmetic
+alone. Independent private grammar/edit-reuse, actual command and CLI tests pin
+five roles/environment/third-group composition/P1P4; real all-six25N46E28M versus
+old K4, duplicate weights/physical occurrences/final-only source-free/fullslots,
+scalar/prework0, cap27 baseline-prefix failure, zero/late poison/count-once and
+NeedInput/EPIPE. Use existing independent literal science, not production output
+as oracle. Affected Release/focused D/A/U/T, max4 GLOBAL jobs/external62/94;
+count2 only after paired reviewed/scoped committed clean-drained closure, then
+derive95. No timing/biology/full-parity or CURRENT-objective/patience claim.
+
 ## Campaign93 — all-profitable directed collection and retained merge-back: complete,1/5
 
 Add radius_spr_collect_mode{ranked=0,all_profitable=1} as an appended options
