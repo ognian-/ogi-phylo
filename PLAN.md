@@ -47,6 +47,10 @@ rows; do not add a nonexistent SOURCE snapshot limit or multiply MERGE/history.
 
 Freshly assign/verify every baseline first. Complete ALL rows' strict directed
 scans before any alternative import; incomplete raw witnesses are unconsumable.
+Because those scans follow baseline import, first run one joined DIRECT
+working-Fitch baseline-control batch, then compare fresh assigned TOTAL+UA for
+ALL rows before any context add. Report these actual extra control queries
+separately; never relabel the native collector's own query counts.
 For each ordinal begin all eligible rows, fresh-Fitch verify BOTH local TOTAL
 and fixed-UA score for ALL rows, drain queries and rollback ALL begun tokens
 BEFORE serial logical-row PUBLIC add_fragment_contexts. Reuse actual baselines /
