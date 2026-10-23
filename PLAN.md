@@ -16,6 +16,52 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
+## Campaign96 — checked ALL-round scripting: planned
+
+Selected after actual paired63/95 clean closure at3/5. Expose ONE
+merger_collect_all_rounds(M,SEED,START,COUNT,RADIUS,PAIR_CAP,ROUNDS,PATIENCE)
+command dispatching ONLY verified typed95. Seven numeric roles use the existing
+checked expression/constants language. Independent WHOLE18-atom/eight-capture
+syntax retains M plus seven ORIGINAL argument subtrees and exact parent/wrappers;
+do not flatten tokens or use an old literal fallback. Actual shared limits are
+64 atoms/eight captures/16 alternatives, not an assumed16-atom cap.
+
+Kind55/bit54/action22/bindcount23; word5=count7, numeric values6..12,
+environment14/namecount15 unchanged. Keep fact16/read24/constants22 and the
+existing seven source_edges. Resident prefix groups16+6→16+7; third immutable
+semantic group1→2 clauses, old groups/errors and only-no_match composition exact.
+Stage ALL seven NO-FOLD syntax checks in source order, then names before ordered
+folds/guards. COUNT/ROUNDS/PATIENCE1..4, positive R/CAP, actual journal/history
+arithmetic and whole START+ROUNDS*COUNT-1 checked before dispatch; do not report
+only a shorter range because patience might stop early. Native owns real READY /
+held-budget/cancellation and per-round lifetime admission.
+
+One isolated copied-report writer owns exact integer summary/scalar-trace/LAST
+schemas, frozen before independent command/CLI tests. Output is bounded by four
+traces and ONE actual LAST, independent of CAP; no four large copied histories,
+fake final-current minimum or cumulative MERGE sum. Report observed PRE-round
+objective/best/idle/stop reason, actual public attempts and import prefixes,
+reservation MAX, temporary SUM and actual caller bytes honestly. Success counts
+once BEFORE stdio; failure iff aggregate public_add_attempts>0, never LAST alone.
+Sticky/no replay/EPIPE and earlier effects remain; a round is not a command.
+
+Scope frontend4, isolated writer2 and CMake registration; no95 kernel/workspace
+changes. Whole abbreviated diagnostic63+NUL64 fits actual context64/diagnostic112.
+Full help signature/prose stays intact. Help writes directly to FILE* and has
+NO16KiB product cap: independently replace ONLY the stay test's help capture with
+a bounded chunk/overlap substring scan that drains to EOF and still proves empty
+output on the no-command case. Keep unrelated diagnostic captures/other tests
+unchanged; test the scan across a chunk boundary. No shared/API capacity growth.
+
+Independent private grammar/third-group/live edits, actual command and CLI
+science pin seven roles/constants/source-order guards/full-ID overflow,
+pre-round5,2,2 versus Fitch4, limit1/observed5, alreadyoptimal2,2, physical C1/C3
+imports and fullslots/source-free ownership/P1P4. Check failed prefixes/count-once,
+NeedInput/environment reset/EPIPE and exact bounded wires. Preserve old commands /
+wires/bindings; label unforced post-success failure honestly, no hook. Affected
+Release/focused D/A/U/T, max4 global jobs/external64/96; count4 only after genuine
+paired reviewed/scoped committed clean-drained closure, then derive FINAL97.
+
 ## Campaign95 — bounded retained ALL rounds and observed-objective patience: complete,3/5
 
 Selected after genuine paired62/94 closure at2/5. Add ONE typed workspace driver
