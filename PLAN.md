@@ -32,7 +32,44 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign100 qualifies below; its reviewed clean closure counts ordinal3 once.
+Campaign100 is closed. Campaign101 follows; ordinal4 is not counted.
+
+## Campaign101 — resident request-final prepared fragments: planned,3/10
+
+Selected after actual paired68/100 clean/drained closure at3/10. New native
+add_fragments_prepared_final_contexts and typed resident merge_fragments_final_prepared
+reuse the existing stage_prepared_fragment/attach_fragment and fragment transaction.
+Scope merge.hpp/.cpp and larch3.hpp/larch3_merge_fragment.cpp only. No new script
+synonym, executor/kernel, automatic extraction, selected-DAG or retained-intent work.
+
+Deduplicate exact fragment handles into U≤3 private structural anchored jobs;
+import/stage EACH ordered logical argument including repetitions. ALL private
+jobs join before ANY fragment staging; ALL stages precede attachment against
+ONE final post-stage context prefix. This must rescue a genuinely missing early
+context supplied by a later fragment, matching the mature raw-final control
+while raw-ordered fails. Preserve100's owned boundary/rank-hole transfer, all
+absolute genotypes/partitions/occurrences/weights, ±0 and outside invariance.
+
+The same private merger adds BASE once; preparation failure can report that
+actual seed work but no fragment stage or resident publication. Native failures
+retain honest staged/attached prefixes and poison, while resident destination /
+result/registry are ALL-NONE. Stage aliased handles/name before parent reset and
+reject result/report overlap. Whole held admission is inventory LIMITs+MERGE+
+OUTPUT+CTRL+U*PREP; native CURRENT admission counts unique donor budgets, not a
+fictitious BASE job. Reuse existing options/caps and distinguish caller report
+storage from owned charges. Keep real unique mapping/batch/preparation cleanup,
+per-stage transfer work and final stage/attachment flags/times; no invented100
+single-import totals. Retire executor/artifacts before snapshot/publication.
+
+Independent late-context full-science fixture/old-final oracle, repeated exact
+handles/U-versus-N/P1P4, sparse ranks/nonempty boundaries, every weight/occurrence,
+source-free output and quota/aliases/fullslots/prestop/private-barrier versus
+native-prefix failures qualify. Affected raw-final/resident controls plus focused
+D/A/U/T; normal compile costs/RSS/fanout, root max4 jobs/external69/101 originals,
+disjoint authors/review/scoped actual clean closure count ordinal4 once. No forced
+timing/biology win or real20B acquisition. Once useful merging integration passes,
+derive the optimizer frontier from actual automatic selection/novelty/controller
+gaps; global public writes need not become parallel for larch2 parity.
 
 ## Campaign100 — prepared anchored TREE contexts and expression composition: complete at reviewed clean closure,3/10
 
