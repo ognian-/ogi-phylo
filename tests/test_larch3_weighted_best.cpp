@@ -42,7 +42,7 @@ void literal_costs(){
   CHECK(restricted.evaluated==18&&restricted.best[0].index==10&&restricted.best[0].move.src==4&&restricted.best[0].move.dst==3&&restricted.best[0].move.score==2&&restricted.best[0].cost==-6&&
     negative_pc.negative==24&&negative_pc.best[0].index==1&&negative_pc.best[0].move.src==2&&negative_pc.best[0].move.dst==7&&negative_pc.best[0].cost==-1);
   wb::prediction proper{};REQUIRE(wb::predict(wb::proper(),3,1,-1,0,false,false,proper));CHECK(proper.baseline==0&&!proper.ua&&proper.negative&&
-    proper.best[0].move.src==3&&proper.best[0].move.dst==4&&proper.best[0].move.score==0&&proper.best[0].novelty==2&&proper.best[0].cost==-2);
+    proper.best[0].index==2&&proper.best[0].move.src==3&&proper.best[0].move.dst==5&&proper.best[0].move.score==0&&proper.best[0].novelty==2&&proper.best[0].cost==-2);
 }
 void observations(const larch3::resident_merger_auto_best_report& r,const larch3::workspace_options& o,uint64_t held,uint64_t count,
                   const wb::prediction& p,const larch3::weighted_collect_options& policy){

@@ -14,7 +14,8 @@ inline wt::model six(){wt::model m{};m.root=0;m.slots=m.count=m.source_nodes=10;
   const unsigned c[]{3,7,8,9};for(auto n:c)m.nodes[n].bases[0]=1;
   for(uint64_t e=0;e<9;++e){m.edges[e]={parent[e],child[e],weights[e],true};auto& p=m.nodes[parent[e]];p.children[p.degree++]=child[e];m.nodes[child[e]].parent=parent[e];m.nodes[child[e]].incoming=e;}return m;}
 inline wt::model proper(){wt::model m{};m.root=0;m.slots=m.count=m.source_nodes=6;m.edge_slots=5;
-  const uint64_t parent[]{0,1,1,2,2},child[]{1,2,3,4,5};const float weights[]{-0.0f,17,18,19,20};
+  // Anchored extraction numbers REAL nodes in preorder: ABC,AB,a,b,c.
+  const uint64_t parent[]{0,1,2,2,1},child[]{1,2,3,4,5};const float weights[]{-0.0f,17,19,20,18};
   for(uint64_t n=0;n<6;++n){m.active[n]=n;m.nodes[n].active=true;m.nodes[n].kind=n==0?node_kind::ua:n<3?node_kind::inner:node_kind::leaf;m.nodes[n].bases[0]=1;}
   for(uint64_t e=0;e<5;++e){m.edges[e]={parent[e],child[e],weights[e],true};auto& p=m.nodes[parent[e]];p.children[p.degree++]=child[e];m.nodes[child[e]].parent=parent[e];m.nodes[child[e]].incoming=e;}return m;}
 struct partition{uint64_t parts[16]{},degree{};};
@@ -22,7 +23,7 @@ inline bool equal(const partition& a,const partition& b){if(a.degree!=b.degree)r
 inline uint64_t partitions(const wt::model& m,partition* out,bool six_taxa){uint64_t masks[wt::capacity]{},order[wt::capacity]{m.root},n=1,count{};
   for(uint64_t i=0;i<n;++i)for(uint64_t c=0;c<m.nodes[order[i]].degree;++c)order[n++]=m.nodes[order[i]].children[c];
   for(uint64_t i=n;i--;){const auto id=order[i];if(m.nodes[id].kind==node_kind::leaf){const uint8_t names[]{'a','b','e','c','d','f'};
-      const auto name=six_taxa?names[id-4]:id==3?'c':id==4?'a':'b';masks[id]=uint64_t{1}<<(name-'a');}
+      const auto name=six_taxa?names[id-4]:id==3?'a':id==4?'b':'c';masks[id]=uint64_t{1}<<(name-'a');}
     else for(uint64_t c=0;c<m.nodes[id].degree;++c)masks[id]|=masks[m.nodes[id].children[c]];
     if(id==m.root||m.nodes[id].kind!=node_kind::inner)continue;auto& p=out[count++];p.degree=m.nodes[id].degree;
     for(uint64_t c=0;c<p.degree;++c)p.parts[c]=masks[m.nodes[id].children[c]];
@@ -48,5 +49,5 @@ inline fc::model proper_expected(){fc::model m{};m.nodes=13;m.state[1][0]=1;m.st
   fc::add(m,0,1,0,11);fc::add(m,0,2,0,11);fc::add(m,1,3,0,-0.0f);fc::add(m,1,4,1,14);fc::add(m,2,3,0,-0.0f);fc::add(m,2,4,1,14);
   fc::add(m,3,5,0,17);fc::add(m,3,6,1,18);fc::add(m,5,7,0,19);fc::add(m,5,8,1,20);
   fc::add(m,1,9,0,-0.0f);fc::add(m,2,9,0,-0.0f);fc::add(m,9,10,0,17);fc::add(m,9,6,1,18);fc::add(m,10,7,0,19);fc::add(m,10,8,1,20);
-  fc::add(m,1,11,0,1);fc::add(m,2,11,0,1);fc::add(m,11,12,0,1);fc::add(m,11,8,1,20);fc::add(m,12,7,0,1);fc::add(m,12,6,1,1);return m;}
+  fc::add(m,1,11,0,-0.0f);fc::add(m,2,11,0,-0.0f);fc::add(m,11,12,0,1);fc::add(m,11,8,1,1);fc::add(m,12,7,0,1);fc::add(m,12,6,1,1);return m;}
 } // namespace weighted_best_test
