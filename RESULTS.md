@@ -5,7 +5,72 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [prepared anchored TREE contexts and numeric expression composition](#one-hundredth-campaign-prepared-anchored-tree-contexts-and-numeric-expression-composition), qualified as below. Closing ordinal3 at3/10 under the SAME ACTIVE C66–75/larch98–107 goal requires final paired review/scoped actual four-repo clean-drained commit fence; previous completed goals remain historical.
+Current implementation: [resident request-final prepared fragments](#one-hundred-and-first-campaign-resident-request-final-prepared-fragments), qualified as below. Closing ordinal4 at4/10 under the SAME ACTIVE C66–75/larch98–107 goal requires paired C69 qualification, final five-document review/scoped commits and the actual four-repo clean-drained fence; previous completed goals remain historical.
+
+## One hundred and first campaign: resident request-final prepared fragments
+
+Reviewed plan `7b081f2` precedes production `609590c`, independent science
+`608dc87` and guards `6771dda`. Native add_fragments_prepared_final_contexts
+stages EVERY ordered occurrence before attaching against ONE final context
+prefix. Typed merge_fragments_final_prepared prepares exact unique fragment
+handles on the existing pool, then uses that native transaction. ALL private
+jobs join before any fragment stage; BASE is ingested once, never a preparation
+job. Existing ordered/raw-final APIs, script commands and defaults stay unchanged.
+
+Independent literal BASE has no AC child-clade. The first AAT/AC fragment has
+an actual TCA boundary and cannot attach in old ordered mode; the later TCA/ABC
+fragment, with its own CAA boundary and GAA/AC descendant, CREATES the missing
+context. Old ordered mode genuinely fails/poisons; old raw-final and new
+prepared-final pass the independent full11N15E16M/allele oracle. Local AC
+ranks0/1 map to global0/2. BASE has3 mutations and the eight new edges add13;
+source review corrected those derived scalar expectations BEFORE any test
+compilation/runtime, without changing a model, topology, genotype or record.
+
+Request[needed,provider,needed] is N3/U2: two private jobs, THREE physical stages
+and attachments. A distinct-needed signed-zero control is N3/U3; first equal
++/-0 weight bits survive. Every native node/edge occurrence and weight, absolute
+genotype, partition, mutation and outside/UA invariance is checked independently.
+Complete history remains BASE8N7E/graphs1; local work is11 real-node visits /
+eight internal edges/three attachments/30 final-prefix scans, duplicates8N3E.
+Legacy fragment_* counters remain unchanged; per-call batch work describes the
+actual stage/attach transaction. Prepared staging repeats no mutation projection.
+
+Reports separate U preparation jobs from N ordered stages. Stage-only transfer /
+structural/remap work is already included in common batch work; attachment
+flags/times remain in common rows, without fabricated single-import totals.
+Held workspace LIMITs include inventory+MERGE+OUTPUT+CTRL+U*PREP; native admission
+instead uses actual unique donor-budget/controller CURRENT plus private LIMITs.
+Caller reports are physical caller storage. P1/P4, chain/CDRA/shared/copied,
+frozen source/private ledgers and15 held objects→slot16 publication qualify.
+All borrowers/preparations retire before native snapshots, and owned outputs
+survive merger retirement or every resident input drop and independent validation.
+
+Guards cover role/handle/name/result-report aliases, exact quota/prestop/private
+barriers, and real fixed-leaf/native no-match staging/attachment prefixes.
+Private preparation failure may retain actual BASE work but starts no fragment
+stage. Later native failure poisons with truthful staged/attached distinctions;
+resident result/name/registry publication remains all-or-none and prior owned
+outputs survive. No failure hook, new executor or automatic extraction is used.
+
+FIRST production build PASS34.985080928s/max-child RSS127372KiB, configure
+0.421459403s;20 C++ actions/two archives. FIRST Release12/12 PASS1.616155357s;
+FIRST D/A/U/T8/8 PASS2.285532189/3.979651722/3.173435209/11.291182269s.
+FIRST builds R/D/A/U/T29.713240265/29.853393636/47.154677161/56.515499583/
+37.628811750s; configure.436952435/.582332100/.643851378/.577493007/.584373142s.
+Build max-child RSS KiB106864/130076/210772/216452/148864. Release logs11 C++ /
+11 executable links; each development build29/two archives/nine links. All j2,
+captured/tool statuses0; no compile/runtime failure, retry or UNKNOWN outcome.
+Release includes two old CLI suites, three printed methods each; no child
+counter was printed, so no inferred child total is claimed. Copied old failure
+indices are stale; actual current LastTest scopes all pass.
+
+Originals/summary remain external `campaign69-larch101.lsM3yU`; App native jobs
+are drained. Costs are configured incremental/nonisolated observations with
+shared/public-header fanout and concurrent C work; wait4 RSS is maximum child /
+descendant, not simultaneous aggregate/compiler-only memory. No real-data
+acquisition, timing/scaling win or biological improvement is claimed. Ordinal4
+closes ONCE at4/10 only after paired C69 qualification/final reviewed scoped
+commits and actual clean-drained closure under the SAME ACTIVE ten-campaign goal.
 
 ## One hundredth campaign: prepared anchored TREE contexts and numeric expression composition
 

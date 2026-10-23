@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **3/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **4/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign100 is closed. Campaign101 follows; ordinal4 is not counted.
+Campaign101 qualifies below; reviewed clean closure counts ordinal4 once.
 
-## Campaign101 — resident request-final prepared fragments: planned,3/10
+## Campaign101 — resident request-final prepared fragments: complete at reviewed clean closure,4/10
 
 Selected after actual paired68/100 clean/drained closure at3/10. New native
 add_fragments_prepared_final_contexts and typed resident merge_fragments_final_prepared
@@ -70,6 +70,30 @@ disjoint authors/review/scoped actual clean closure count ordinal4 once. No forc
 timing/biology win or real20B acquisition. Once useful merging integration passes,
 derive the optimizer frontier from actual automatic selection/novelty/controller
 gaps; global public writes need not become parallel for larch2 parity.
+
+Production `609590c`, independent science `608dc87` and guards `6771dda`
+qualify with full source/test reviews. U2 preparations feed EACH of N3 ordered
+stages; one final prefix then rescues an early AC context supplied by a later
+fragment. Old ordered mode genuinely fails; old raw-final and prepared-final
+match an independent11N15E16M union, every occurrence/weight/±0, fixed boundaries
+and sparse ranks. P1/P4, exact-handle U3, source-free output,15→16 slots, aliases,
+208MiB held LIMIT versus unique donor CURRENT, private failure barriers and real
+stage/attachment poison prefixes pass. The BASE3/final16 scalar correction was
+an independent PRE-execution finding; literal models and records stay unchanged.
+
+FIRST production34.985s/max-child127372KiB, FIRST Release12 and focused
+D/A/U/T8 all pass with no compiler/runtime failure or retry. All builds usej2;
+RESULTS/external69.lsM3yU retain actual costs/fanout/RSS domains, not a timing-win
+claim. Paired C69 qualifies FIRST Release4/36 CLI and D/A/U/T2/36. Reviewed scoped
+actual four-repo clean/drained closure counts ordinal4 once at ACTIVE4/10.
+
+Next useful optimizer candidate: automatic weighted clade routing over already
+owned Fitch trees, with iteration switch/fallback, proper fixed-boundary routing
+and whole-root routing through the SAME original tree. The current whole-merger
+collector resamples, so it cannot preserve that selection; extend the existing
+direct-source collector rather than copy a pipeline. Selected-DAG preparation,
+shared novelty/radius/resampling/patience orchestration remain honest gaps; no
+next scope, full loop or complete non-ML parity is claimed here.
 
 ## Campaign100 — prepared anchored TREE contexts and expression composition: complete at reviewed clean closure,3/10
 
