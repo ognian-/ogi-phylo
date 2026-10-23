@@ -9,9 +9,34 @@ Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
 gaps, deterministic parallel private preparation and ordered global integration;
 retain genomes_only default. Native selected-DAG preparation is selected in109;
-its resident bridge and extraction fanout remain candidates. Preserve full payloads, occurrences,
+its resident bridge is selected in110; extraction fanout remains a candidate. Preserve full payloads, occurrences,
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
+
+## Campaign110 — resident prepared selected-DAG transactions: planned
+
+Selected after actual77/109 clean/drained closure20:40:10UTC. Opt-in typed
+workspace merge_subdags_final_prepared over existing transaction/helper in
+larch3.hpp and larch3_merge_fragment.cpp; reuse109, no copied scientific pipeline,
+new registry/kernel/command or default change. N1..3 requests deduplicate exact
+validated handle(owner,slot,generation)+source_edge into U private preparations;
+different selector/handle is distinct. Stage all N logical occurrences in order,
+then one final prefix. Different selectors may repeat donor validation honestly.
+
+Preflight all donor roles/edges/name/output slot and stage request values before
+reset/aliases. Whole reservation includes inventory LIMITs once +private MERGE /
+future OUTPUT/CTRL/U PREPLIMIT; native batch uses unique donor-budget CURRENT +
+controller CURRENT +U private LIMIT, not quota and not N. Seed BASE first, then
+ALL preparations join before selected staging. Failed preparation reports BASE
+added but zero selected work; late native poison retains its actual private
+prefix, while outer failure publishes no result. Donors/artifacts remain live
+through ingestion; runtime/artifacts retire before output snapshot allocation.
+Reports distinguish serial integration workers from actual preparation workers,
+U jobs from N occurrences, actual stage/attach attempts and retired budget work.
+Independent exact109 late rescue/shared alternatives/weights/P1P4/source-free
+science, U2/N3 repeats/same donor different selector/different handles, quotas,
+aliases/full16/prestop/drain/BASE-only failure and poison/no-publication guards.
+Record configured build/runtime costs; no timing/parity win or full-data gate.
 
 ## Campaign109 — native prepared selected-DAG final contexts: complete at reviewed clean closure,2/10
 
