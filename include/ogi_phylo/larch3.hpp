@@ -972,10 +972,12 @@ class workspace {
                          size_t count, object_handle (&outputs)[4], resident_sample_report&,
                          resident_minimum_sample_report*, error&) noexcept;
   bool merge_graphs_impl(const char*, const object_handle*, size_t, object_handle&,
-                         resident_merge_report&, resident_prepared_merge_report*, error&) noexcept;
+                         resident_merge_report&, resident_prepared_merge_report*,
+                         merge_preparation_scope, error&) noexcept;
   bool run_prepared_imports(merge_dag&, const graph* const*, const size_t* first,
                             const size_t* mapping, size_t count, size_t unique,
-                            resident_prepared_merge_report&, error&, bool retained = false) noexcept;
+                            resident_prepared_merge_report&, merge_preparation_scope,
+                            error&, bool retained = false) noexcept;
   bool spr_trees_impl(const char*, const object_handle*, size_t count, uint64_t seed,
                       uint64_t start, uint64_t trials, object_handle (&outputs)[4],
                       resident_spr_report*, resident_minimum_spr_report*,
@@ -1273,6 +1275,12 @@ class workspace {
   // result/input aliasing remains allowed.
   bool merge_graphs_prepared(const char* destination, const object_handle* sources,
                              size_t count, object_handle&, resident_prepared_merge_report&, error&) noexcept;
+  // Explicit structural scope consumes source-local labels as well as genomes.
+  // The old overload remains genomes_only. Invalid scope rejects before reset
+  // or input interpretation; nested native reports record actual scope/work.
+  bool merge_graphs_prepared(const char* destination, const object_handle* sources,
+                             size_t count, merge_preparation_scope, object_handle&,
+                             resident_prepared_merge_report&, error&) noexcept;
   // Enrich one complete BASE with 1..3 ordered anchored_fragment inputs.
   // Ingest BASE ordinarily, then attach each fragment to ALL existing matching
   // child-clade contexts through add_fragment_contexts. The boundary reconstructs
@@ -1360,6 +1368,11 @@ class workspace {
   // prefixes/poison on failure. Donors may retire after all borrows join/return.
   bool add_merger_prepared(merger_handle, const object_handle* sources, size_t count,
                            resident_merger_prepared_add_report&, error&) noexcept;
+  // Same public-prefix/WAITING contract with explicit private preparation scope.
+  // The old overload remains genomes_only; invalid scope changes no report or
+  // owner state and does not interpret the requested input span.
+  bool add_merger_prepared(merger_handle, const object_handle* sources, size_t count,
+                           merge_preparation_scope, resident_merger_prepared_add_report&, error&) noexcept;
   // READY-only one-batch collection into the CURRENT retained complete DAG.
   // Baseline/rank accepted prefixes survive failure; callers explicitly publish
   // or reconcile afterwards. No BASE/source handle or graph slot is acquired.

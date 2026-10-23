@@ -305,6 +305,13 @@ bool workspace::add_merger(merger_handle handle, object_handle source_handle,
 bool workspace::add_merger_prepared(merger_handle handle, const object_handle* requested,
                                     size_t count, resident_merger_prepared_add_report& report,
                                     error& err) noexcept {
+  return add_merger_prepared(handle, requested, count, merge_preparation_scope::genomes_only, report, err);
+}
+bool workspace::add_merger_prepared(merger_handle handle, const object_handle* requested,
+                                    size_t count, merge_preparation_scope scope,
+                                    resident_merger_prepared_add_report& report, error& err) noexcept {
+  if (scope != merge_preparation_scope::genomes_only && scope != merge_preparation_scope::structural)
+    return fail(err, errc::invalid_graph, 0, "invalid merge preparation scope");
   object_handle handles[4]{};
   if (requested && count && count <= 4)
     for (size_t i = 0; i < count; ++i) handles[i] = requested[i];
@@ -374,7 +381,7 @@ bool workspace::add_merger_prepared(merger_handle handle, const object_handle* r
     work.common.count = count;
     for (size_t i = 0; i < count; ++i) work.common.inputs[i].source = handles[i];
     const bool imported = run_prepared_imports(owner.native, sources, first, mapping,
-                                               count, unique, work, err, true);
+                                               count, unique, work, scope, err, true);
     report.added = work.common.added; report.cancelled = work.common.cancelled;
     report.batch = work.batch; report.controller = work.controller;
     report.source_current_bytes = work.source_current_bytes;

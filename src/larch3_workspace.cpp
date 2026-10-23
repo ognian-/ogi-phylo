@@ -2209,7 +2209,8 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
 bool workspace::run_prepared_imports(merge_dag& merger, const graph* const* sources,
                                       const size_t* first, const size_t* mapping,
                                       size_t count, size_t unique,
-                                      resident_prepared_merge_report& prepared, error& err,
+                                      resident_prepared_merge_report& prepared,
+                                      merge_preparation_scope scope, error& err,
                                       bool retained) noexcept {
   auto& report = prepared.common;
   const auto cancelled = [&](uint64_t offset) noexcept {
@@ -2230,6 +2231,7 @@ bool workspace::run_prepared_imports(merge_dag& merger, const graph* const* sour
     imported = [&]() noexcept {
       for (size_t i = 0; i < unique; ++i) {
         jobs[i].id = first[i]; jobs[i].source = sources[first[i]]; jobs[i].output = &inputs[i];
+        jobs[i].scope = scope;
         jobs[i].options = {.memory=&preparation_memory[i], .storage=options_.storage, .workers=1,
                            .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
       }
@@ -2271,10 +2273,19 @@ bool workspace::run_prepared_imports(merge_dag& merger, const graph* const* sour
 }
 bool workspace::merge_graphs(const char* destination, const object_handle* requested, size_t count,
                             object_handle& result, resident_merge_report& report, error& err) noexcept {
-  return merge_graphs_impl(destination, requested, count, result, report, nullptr, err);
+  return merge_graphs_impl(destination, requested, count, result, report, nullptr,
+                           merge_preparation_scope::genomes_only, err);
 }
 bool workspace::merge_graphs_prepared(const char* destination, const object_handle* requested, size_t count,
                                      object_handle& result, resident_prepared_merge_report& report, error& err) noexcept {
+  return merge_graphs_prepared(destination, requested, count, merge_preparation_scope::genomes_only,
+                               result, report, err);
+}
+bool workspace::merge_graphs_prepared(const char* destination, const object_handle* requested, size_t count,
+                                     merge_preparation_scope scope, object_handle& result,
+                                     resident_prepared_merge_report& report, error& err) noexcept {
+  if (scope != merge_preparation_scope::genomes_only && scope != merge_preparation_scope::structural)
+    return fail(err, errc::invalid_graph, 0, "invalid merge preparation scope");
   // A result inside the reset/copied report cannot also remain unchanged on
   // failure. Reject that incompatible output alias before touching either.
   const auto result_address = reinterpret_cast<uintptr_t>(&result);
@@ -2291,11 +2302,12 @@ bool workspace::merge_graphs_prepared(const char* destination, const object_hand
     inputs = staged;
   }
   report = {};
-  return merge_graphs_impl(destination, inputs, count, result, report.common, &report, err);
+  return merge_graphs_impl(destination, inputs, count, result, report.common, &report, scope, err);
 }
 bool workspace::merge_graphs_impl(const char* destination, const object_handle* requested, size_t count,
                                  object_handle& result, resident_merge_report& report,
-                                 resident_prepared_merge_report* prepared, error& err) noexcept {
+                                 resident_prepared_merge_report* prepared,
+                                 merge_preparation_scope scope, error& err) noexcept {
   report = {};
   resident_merge_timer elapsed{report.total_ns};
   report.count = count; report.workers_requested = options_.workers;
@@ -2381,7 +2393,7 @@ bool workspace::merge_graphs_impl(const char* destination, const object_handle* 
       report.initialize_ns = clock_ns() - initialize_start;
       if (!initialized) return false;
       if (prepared) {
-        if (!run_prepared_imports(merger, sources, first, mapping, count, unique, *prepared, err)) return false;
+        if (!run_prepared_imports(merger, sources, first, mapping, count, unique, *prepared, scope, err)) return false;
       } else for (size_t i = 0; i < count; ++i) {
         if (cancelled(i)) return false;
         auto& input = report.inputs[i]; input.attempted = true;
