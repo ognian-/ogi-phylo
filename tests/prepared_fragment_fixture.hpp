@@ -7,21 +7,21 @@ using namespace ogi_phylo;
 using model=final_context_test::model;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 inline uint32_t bits(float f){return final_context_test::bits(f);}
-inline void add(model& m,uint64_t p,uint64_t c,uint64_t clade,float w){final_context_test::add(m,p,c,clade,w);}
+inline void append_fixture_arc(model& m,uint64_t p,uint64_t c,uint64_t clade,float w){final_context_test::add(m,p,c,clade,w);}
 inline model whole(unsigned boundary=1,unsigned variant=0){
   model m{};m.nodes=12;m.state[1][0]=uint8_t(boundary);
   m.name[4]='a';m.name[8]='e';m.name[9]='f';m.name[6]='b';m.name[10]='c';m.name[11]='d';
   m.state[4][0]=m.state[8][0]=m.state[9][0]=1;
   if(variant==1){m.name[4]='b';m.name[6]='a';m.state[4][0]=0;m.state[6][0]=1;}
   if(variant==2)m.state[8][0]=2;
-  add(m,0,1,0,boundary==1?11:12);add(m,1,2,0,boundary==1?0.0f:-0.0f);add(m,1,3,1,boundary==1?14:16);
-  add(m,2,4,0,2);add(m,2,5,1,3);add(m,3,6,0,4);add(m,3,7,1,5);
-  add(m,5,8,0,6);add(m,5,9,1,7);add(m,7,10,0,8);add(m,7,11,1,9);return m;
+  append_fixture_arc(m,0,1,0,boundary==1?11:12);append_fixture_arc(m,1,2,0,boundary==1?0.0f:-0.0f);append_fixture_arc(m,1,3,1,boundary==1?14:16);
+  append_fixture_arc(m,2,4,0,2);append_fixture_arc(m,2,5,1,3);append_fixture_arc(m,3,6,0,4);append_fixture_arc(m,3,7,1,5);
+  append_fixture_arc(m,5,8,0,6);append_fixture_arc(m,5,9,1,7);append_fixture_arc(m,7,10,0,8);append_fixture_arc(m,7,11,1,9);return m;
 }
 inline model fragment(bool empty=false,bool minus=false,bool lower=false){
   model m{};m.nodes=6;m.state[0][0]=empty?0:1;m.state[1][0]=m.state[2][0]=m.state[4][0]=m.state[5][0]=1;m.state[3][0]=2;
-  m.name[2]='a';m.name[4]='e';m.name[5]='f';add(m,0,1,0,minus?-0.0f:0.0f);
-  add(m,1,2,0,lower?19:21);add(m,1,3,1,22);add(m,3,4,0,23);add(m,3,5,1,24);return m;
+  m.name[2]='a';m.name[4]='e';m.name[5]='f';append_fixture_arc(m,0,1,0,minus?-0.0f:0.0f);
+  append_fixture_arc(m,1,2,0,lower?19:21);append_fixture_arc(m,1,3,1,22);append_fixture_arc(m,3,4,0,23);append_fixture_arc(m,3,5,1,24);return m;
 }
 inline model full_fragment(bool empty=false){auto m=whole();m.state[0][0]=empty?0:1;return m;}
 // Roles: UA, exterior CAA/GAA, old aef, outside bcd, a, old ef, b, cd,
@@ -30,11 +30,11 @@ inline model expected(uint64_t calls=1,bool minus_first=false,bool lower=true){
   model m{};m.nodes=calls?15:13;m.state[1][0]=1;m.state[2][0]=2;
   m.name[5]='a';m.name[7]='b';m.name[11]='c';m.name[12]='d';m.name[9]='e';m.name[10]='f';
   m.state[5][0]=m.state[9][0]=m.state[10][0]=1;
-  add(m,0,1,0,11);add(m,0,2,0,12);add(m,1,3,0,0.0f);add(m,1,4,1,14);add(m,2,3,0,-0.0f);add(m,2,4,1,16);
-  add(m,3,5,0,2);add(m,3,6,1,3);add(m,4,7,0,4);add(m,4,8,1,5);
-  add(m,6,9,0,6);add(m,6,10,1,7);add(m,8,11,0,8);add(m,8,12,1,9);
-  if(calls){m.state[13][0]=1;m.state[14][0]=2;add(m,13,5,0,lower?19:21);add(m,13,14,1,22);add(m,14,9,0,23);add(m,14,10,1,24);
-    add(m,1,13,0,minus_first?-0.0f:0.0f);add(m,2,13,0,minus_first?-0.0f:0.0f);}return m;
+  append_fixture_arc(m,0,1,0,11);append_fixture_arc(m,0,2,0,12);append_fixture_arc(m,1,3,0,0.0f);append_fixture_arc(m,1,4,1,14);append_fixture_arc(m,2,3,0,-0.0f);append_fixture_arc(m,2,4,1,16);
+  append_fixture_arc(m,3,5,0,2);append_fixture_arc(m,3,6,1,3);append_fixture_arc(m,4,7,0,4);append_fixture_arc(m,4,8,1,5);
+  append_fixture_arc(m,6,9,0,6);append_fixture_arc(m,6,10,1,7);append_fixture_arc(m,8,11,0,8);append_fixture_arc(m,8,12,1,9);
+  if(calls){m.state[13][0]=1;m.state[14][0]=2;append_fixture_arc(m,13,5,0,lower?19:21);append_fixture_arc(m,13,14,1,22);append_fixture_arc(m,14,9,0,23);append_fixture_arc(m,14,10,1,24);
+    append_fixture_arc(m,1,13,0,minus_first?-0.0f:0.0f);append_fixture_arc(m,2,13,0,minus_first?-0.0f:0.0f);}return m;
 }
 inline bool emit(const model& m,graph& out,const load_options& o,error& e){return final_context_test::emit(m,out,o,e);}
 inline uint64_t mutations(const model& m){uint64_t count{};for(uint64_t e=0;e<m.edges;++e)for(unsigned p=0;p<3;++p)count+=m.state[m.arcs[e].parent][p]!=m.state[m.arcs[e].child][p];return count;}
