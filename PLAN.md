@@ -14,6 +14,42 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign114 — exact64 full-minimum-tree uniform sampling: planned
+
+Selected after actual81/113 clean/drained closure22:26:50UTC. Opt-in two-value
+local_edges/full_minimum_trees policy on minimum-plan preparation and typed
+sample_min_trees overload; old APIs/default local RNG and allocations stay exact.
+Eight existing files sampling.hpp/minimum_sampling.cpp/sampling_plan.hpp /
+sampling.cpp/sampling_view.hpp/.cpp/larch3.hpp/larch3_workspace.cpp, additional
+batch change only for a demonstrated preflight need. Reuse existing sampler,
+views/executor/owned-output transaction; no new bigint/cache/pool or script.
+
+After all existing exact costs are prepared, allocate ONE uint64/node table only
+for new mode. Mark source.root; forward-topological propagate marks through exact
+minimum edges of reached clades, then reverse-topological replace marks by exact
+counts. Leaves1; SUM eligible child counts inside each clade, PRODUCT across
+clades. Unmarked nodes stay0, so huge nonoptimal branches do not force overflow.
+All add/mul checked; overflow/quota/cancel fails before plan/source/output
+publication, no saturation or floating approximation. Report count payload and
+actual pass work/root count separately from cost and owning-budget charges.
+Counts distinguish physical source-edge-occurrence trees, not unique topology
+deduplication or MERGE occurrence metrics. Exact64 range is a deliberate bounded
+feature, not unrestricted reference count-range or20B parity.
+
+One production choice walk draws unbiased bounded integers into clade count and
+uses physical-order integer prefixes. A SINGLE eligible edge consumes zero draws
+even if its descendant count>1; choices occur downstream. Copy policy metadata
+into source views and independent replay, reject mismatches; owned/view/WORK
+consumers share one real sampler and immutable plan/source/controller lifetimes.
+Existing executor admits actual controller/source CURRENT once, no new private
+owner role. Published owned graphs survive all borrowed plan/source retirement.
+Independent1-vs3 completion oracle pins four probabilities1/4 versus local
+1/2,1/6,1/6,1/6, exact keyed streams/CDF/ties/singletons/duplicates/payload/P1P4 /
+owned-view equivalence, raw minimum versus fresh Fitch distinction. About64
+independent binary choices prove2^64 overflow before outputs; a nonoptimal huge
+branch must be ignored. Alias/prestop/quota/resource/lifetime checks and honest
+build/runtime costs. Optimizer integration and arbitrary counts remain later.
+
 ## Campaign113 — actual-endpoint-depth fanout radius: complete at reviewed clean closure,6/10
 
 Selected after actual80/112 clean/drained closure21:58:59UTC. Three resident files
