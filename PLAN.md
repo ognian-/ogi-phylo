@@ -32,7 +32,47 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign102 qualifies below; reviewed clean closure counts ordinal5 once.
+Campaign102 is closed. Campaign103 follows; ordinal6 is not counted.
+
+## Campaign103 — read-only CURRENT novelty and opt-in positive ALL penalty: planned,5/10
+
+Selected after actual paired70/102 clean/drained closure at5/10. Add a QUERY-budget
+TREE partition-novelty query and consume it in strict direct/auto ALL. Compare
+each supported inner canonical label's sorted CHILD-CLADE PARTITION against
+CURRENT membership under ANY genotype, not its whole descendant leafset or
+allocation count. UA/leaves are excluded, real root included; proper subset rank
+holes and unknown names must behave explicitly. Genotype mismatch alone adds no
+novelty. Keep TREE counting scope honest; full DAG canonical multiplicity is later.
+
+Reuse existing leaf/partition indexes with private query sets, const Patricia
+lookup and memoized existing/missing branch IDs. No owner intern/union/cursor /
+compare, hidden allocation or metrics/history changes; some existing const-looking
+methods mutate counters. Query/source/owner bytes and all budget/index histories
+must stay unchanged except private QUERY charges/counters. No genotype clone just
+for a query. Capture a call-entry partition prefix BEFORE baseline imports;
+later baseline/candidate partitions do not discount later candidates' novelty.
+
+Optional uint64 novelty_penalty defaults0, which skips capture/query/allocation /
+QUERY reservation entirely. Explicit per-row QUERY limits are coadmitted only
+when enabled. At each ordinal preserve fresh Fitch TOTAL/UA verification ALL
+rows → query/cost ALL rows → rollback ALL → filtered serial native imports.
+Accept iff baseline-minus-candidate parsimony > checked(penalty*novel_count);
+zero cost rejects. Query/quota/overflow failure suppresses that ordinal's adds
+while retaining real earlier baselines/public prefixes. Keep actual traversal /
+parsimony ranked counts, add real query/LAST term/admission/filter observations;
+do not claim weighted sorting/top-K/full signed-coefficient parity. No new kernel /
+pool/output slots. Scope leaf_set.hpp/.cpp, merge.hpp/.cpp, larch3.hpp and
+larch3_merger.cpp/larch3_workspace.cpp; default old methods retain behavior.
+
+Independent same-total/different-partition, same-partition/different-genotype,
+root/holes/unknown/forced-collision and full source/owner immutability tests
+qualify the query. Literal acceptance/zero-cost/default0-no-work, checked overflow,
+query quota/all-row rollback/CAP/incomplete/native prefixes and earlier-added-P
+STILL novel qualify the consumer. P1/P4/source-free/full16 and explicit held LIMIT
+versus actual QUERY/current/peak accounting apply. Affected Release/focused
+D/A/U/T, build/memory/scaling feedback, root max4 jobs/external71/103, disjoint
+authors/reviews/scoped actual clean closure count ordinal6 once. Signed weighting /
+best-K, radius/resampling and outer patience/drift/resume remain later frontiers.
 
 ## Campaign102 — automatic clade-routing ALL over owned Fitch trees: complete at reviewed clean closure,5/10
 
