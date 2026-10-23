@@ -1329,7 +1329,8 @@ class workspace {
                            resident_merger_publish_report&, snapshot_plan_report*, error&) noexcept;
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
                          size_t count, object_handle (&outputs)[4], resident_sample_report&,
-                         resident_minimum_sample_report*, error&) noexcept;
+                         resident_minimum_sample_report*, error&,
+                         minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
   bool merge_graphs_impl(const char*, const object_handle*, size_t, object_handle&,
                          resident_merge_report&, resident_prepared_merge_report*,
                          merge_preparation_scope, error&) noexcept;
@@ -1528,6 +1529,11 @@ class workspace {
   bool sample_min_trees(const char* prefix, object_handle source, uint64_t seed,
                         uint64_t start, size_t count, object_handle (&outputs)[4],
                         resident_minimum_sample_report&, error&) noexcept;
+  // Same transaction, with opt-in exact64 full minimum-tree sampling. The
+  // count table shares the existing controller; overflow publishes no output.
+  bool sample_min_trees(const char* prefix, object_handle source, uint64_t seed,
+                        uint64_t start, size_t count, minimum_sampling_policy,
+                        object_handle (&outputs)[4], resident_minimum_sample_report&, error&) noexcept;
   // One-shot 1..4 independent retained-SPR trajectories from sampled/Fitch
   // trees or anchored fragments, followed by assigned exact-verified owners
   // PREFIX_0.._3. EACH fragment input remains anchored_fragment, including

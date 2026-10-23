@@ -20,6 +20,7 @@ class sampled_tree_view {
   graph_plan plan_{};
   sampling_metrics selection_{};
   bool ready_{}, minimum_policy_{};
+  minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
   friend class tree_sampler;
  public:
   sampled_tree_view() noexcept = default;
@@ -34,6 +35,7 @@ class sampled_tree_view {
   uint64_t seed() const noexcept { return seed_; }
   uint64_t logical_id() const noexcept { return logical_id_; }
   bool minimum_policy() const noexcept { return minimum_policy_; }
+  minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
   // IDs and addresses are stable until destruction. As with graph tables,
   // callers must supply an in-range view node/edge ID.
   const uint64_t& source_node_id(uint64_t i) const noexcept { return nodes_[i]; }
@@ -68,7 +70,8 @@ bool consume_graph(const graph&, sampling_consumer_metrics&, error&) noexcept;
 // against the ONCE exactly validated immutable source; it does not rerun payload
 // or genome semantics. Thus its genome counters and semantics_ns remain zero.
 // A view stores its selection policy, never a minimum-plan pointer. Minimum
-// replay also proves exact eligible ties and root mutation-record minimum.
+// replay also proves exact eligible ties, optional integer count prefixes and
+// root mutation-record minimum.
 // Both verification and materialization require the sampler's matching policy;
 // the view and plan need not survive its successfully initialized working tree.
 // The immutable source still outlives that working owner and all its queries.

@@ -25,8 +25,9 @@ struct sampling_consumer_metrics {
   uint64_t text_bytes{}, genome_entries{}, signature{}, total_ns{};
 };
 class sampled_tree_view;
+enum class minimum_sampling_policy : uint8_t { local_edges, full_minimum_trees };
 
-// One preparation attempt. Payload is the retained uint64 cost table only;
+// One preparation attempt. payload_bytes is the uint64 cost table only;
 // budget observations include all current/peak charges in its owning budget.
 struct minimum_mutation_report {
   bool attempted{}, prepared{}, cancelled{};
@@ -36,6 +37,13 @@ struct minimum_mutation_report {
   uint64_t budget_current_bytes{}, budget_peak_bytes{};
   errc problem{};
   uint64_t problem_offset{};
+  minimum_sampling_policy policy{minimum_sampling_policy::local_edges};
+  // Opt-in exact source-edge-occurrence counts, not unique topology counts.
+  // Mark/count edge counters include each physical examination in those passes.
+  // count_payload_bytes is the attempt's allocated table capacity; on failure
+  // that candidate retires before the final owning-budget CURRENT observation.
+  uint64_t minimum_trees{}, count_payload_bytes{}, count_mark_nodes{}, count_mark_edges{};
+  uint64_t count_nodes{}, count_edges{}, count_clades{}, count_ns{};
 };
 
 // Owns one cost per source node and borrows an exactly validated, immutable
@@ -47,6 +55,8 @@ class minimum_mutation_plan {
   const graph* source_{};
   memory_budget* memory_{};
   buffer<uint64_t> costs_{};
+  buffer<uint64_t> counts_{};
+  minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
   friend class tree_sampler;
  public:
   minimum_mutation_plan() noexcept = default;
@@ -56,18 +66,29 @@ class minimum_mutation_plan {
   minimum_mutation_plan& operator=(minimum_mutation_plan&&) = delete;
   bool initialize(const graph&, const load_options&, minimum_mutation_report&,
                   error&, ogi::stop_token = {}) noexcept;
+  // full_minimum_trees owns one extra uint64/source-node table. Only nodes
+  // reached by root-optimal choices are counted; any exact count overflow
+  // fails before publishing this plan. Invalid policy leaves report unchanged.
+  bool initialize(const graph&, const load_options&, minimum_sampling_policy,
+                  minimum_mutation_report&, error&, ogi::stop_token = {}) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
   const memory_budget* memory() const noexcept { return memory_; }
   uint64_t minimum_mutations() const noexcept {
     return source_ ? costs_[size_t(source_->root)] : 0;
   }
+  minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
+  uint64_t minimum_trees() const noexcept {
+    return source_ && policy_ == minimum_sampling_policy::full_minimum_trees
+      ? counts_[size_t(source_->root)] : 0;
+  }
 };
 
 // Borrows an exactly validated, immutable source. Source and sampler must
 // outlive active calls. Initialization is serial; sample/verify are read-only
 // and use caller-private output/options/metrics/error. No shared query counters.
-// Choices are locally uniform per reached clade, NOT uniform over full trees.
+// Default choices are locally uniform per reached clade. An opt-in counted
+// minimum plan instead makes complete minimum source-edge trees equiprobable.
 // Fixed source bytes/runtime order + seed + logical ID fix output independently
 // of worker scheduling. Arbitrary source reorderings need not keep seed choices.
 class tree_sampler {
@@ -75,7 +96,7 @@ class tree_sampler {
   const minimum_mutation_plan* minimum_{};
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
-  // Local uniform choice among exact minimum-mutation alternatives. The plan
+  // Use the prepared local-edge or exact full-minimum-tree choice policy. The plan
   // and frozen source outlive every sampler copy/call. Views retain their
   // policy and selected source IDs, not this plan; verification still requires
   // a matching live sampler/plan.
@@ -83,6 +104,9 @@ class tree_sampler {
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
   bool minimum_policy() const noexcept { return minimum_ != nullptr; }
+  minimum_sampling_policy sampling_policy() const noexcept {
+    return minimum_ ? minimum_->sampling_policy() : minimum_sampling_policy::local_edges;
+  }
   const memory_budget* preparation_memory() const noexcept {
     return minimum_ ? minimum_->memory() : nullptr;
   }

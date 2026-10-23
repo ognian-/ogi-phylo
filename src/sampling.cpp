@@ -73,7 +73,9 @@ bool tree_sampler::initialize(const minimum_mutation_plan& plan, error& err) noe
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
   minimum_ = nullptr;
   if (!plan.source_ || !plan.source_->finalized || !plan.memory_ ||
-      plan.costs_.size() != plan.source_->nodes.size())
+      plan.costs_.size() != plan.source_->nodes.size() ||
+      (plan.policy_ == minimum_sampling_policy::full_minimum_trees &&
+        (plan.counts_.size() != plan.source_->nodes.size() || !plan.counts_[size_t(plan.source_->root)])))
     return fail(err, errc::invalid_graph, 0, "tree sampler needs a prepared minimum-mutation plan");
   source_ = plan.source_; minimum_ = &plan;
   return true;
@@ -108,7 +110,8 @@ bool tree_sampler::sample(uint64_t seed, uint64_t logical_sample_id, graph& resu
     sampling_detail::discard_offsets offsets{};
     if (!sampling_detail::select(source, seed, logical_sample_id, remap,
                                  selected_nodes, selected_edges, offsets, metrics, err,
-                                 minimum_ ? minimum_->costs_.data() : nullptr)) return false;
+                                 minimum_ ? minimum_->costs_.data() : nullptr,
+                                 minimum_ ? minimum_->counts_.data() : nullptr)) return false;
     plan = sampling_detail::graph_shape(source, metrics);
     uint64_t payload_bytes{};
     if (!sampling_detail::payload_size(plan, payload_bytes, err)) return false;

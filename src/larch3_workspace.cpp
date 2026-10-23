@@ -781,13 +781,21 @@ bool workspace::sample_trees(const char* prefix, object_handle source_handle, ui
 bool workspace::sample_min_trees(const char* prefix, object_handle source_handle, uint64_t seed,
                                  uint64_t start, size_t count, object_handle (&outputs)[4],
                                  resident_minimum_sample_report& report, error& err) noexcept {
-  report = {};
-  return sample_trees_impl(prefix, source_handle, seed, start, count, outputs, report.common, &report, err);
+  return sample_min_trees(prefix,source_handle,seed,start,count,minimum_sampling_policy::local_edges,outputs,report,err);
+}
+bool workspace::sample_min_trees(const char* prefix, object_handle source_handle, uint64_t seed,
+                                 uint64_t start, size_t count, minimum_sampling_policy policy,
+                                 object_handle (&outputs)[4], resident_minimum_sample_report& report,
+                                 error& err) noexcept {
+  if (policy != minimum_sampling_policy::local_edges && policy != minimum_sampling_policy::full_minimum_trees)
+    return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
+  report = {}; report.preparation.policy = policy;
+  return sample_trees_impl(prefix,source_handle,seed,start,count,outputs,report.common,&report,err,policy);
 }
 bool workspace::sample_trees_impl(const char* prefix, object_handle source_handle, uint64_t seed,
                                   uint64_t start, size_t count, object_handle (&outputs)[4],
                                   resident_sample_report& report, resident_minimum_sample_report* minimum,
-                                  error& err) noexcept {
+                                  error& err, minimum_sampling_policy policy) noexcept {
   report = {};
   resident_sample_timer elapsed{report.total_ns};
   report.source = source_handle; report.seed = seed; report.start = start; report.count = count;
@@ -860,7 +868,7 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
       .root_boundary={&source->genome_storage, source->nodes[source->root].genome}};
     const auto prepare_start = clock_ns();
     if (minimum) {
-      report.source_prepared = minimum_plan.initialize(*source, prepare_options,
+      report.source_prepared = minimum_plan.initialize(*source, prepare_options, policy,
         minimum->preparation, err, options_.cancellation) && sampler.initialize(minimum_plan, err);
       if (minimum->preparation.cancelled) report.cancelled = true;
     } else report.source_prepared = sampler.initialize(*source, prepare_options, err);

@@ -50,7 +50,8 @@ template<class Remap, class Nodes, class Edges, class Offsets>
 bool select(const graph& source, uint64_t seed, uint64_t logical_id,
             Remap& remap, Nodes& selected_nodes, Edges& selected_edges,
             Offsets& offsets, sampling_metrics& metrics, error& err,
-            const uint64_t* minimum_costs = nullptr) noexcept {
+            const uint64_t* minimum_costs = nullptr,
+            const uint64_t* minimum_counts = nullptr) noexcept {
   const auto source_nodes = source.nodes.size();
   for (uint64_t i = 0; i < source_nodes; ++i) remap[i] = no_id;
   if (source.root >= source_nodes)
@@ -87,7 +88,24 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
         }
       }
       if (eligible > 1) add(metrics.choice_groups);
-      auto picked = choice(state, eligible, metrics);
+      auto choices = eligible;
+      if (minimum_counts && eligible > 1) {
+        choices = 0;
+        for (auto at = begin; at < end; ++at) {
+          const auto candidate_id = source.outgoing[n.outgoing_begin+at];
+          const auto& candidate = source.edges[candidate_id]; uint64_t cost{};
+          if (!checked_add(candidate.mutation_count,minimum_costs[candidate.child],cost))
+            return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice cost overflow");
+          if (cost != minimum) continue;
+          const auto weight = minimum_counts[candidate.child];
+          if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
+          if (!checked_add(choices,weight,choices))
+            return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice sum overflow");
+        }
+      }
+      // A single eligible edge never draws, even with many completions below
+      // that edge. Every descendant makes its own conditional choice later.
+      auto picked = choice(state, choices, metrics);
       uint64_t edge_id{};
       if (!minimum_costs) edge_id = source.outgoing[n.outgoing_begin + begin + picked];
       else {
@@ -98,8 +116,10 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           if (!checked_add(candidate.mutation_count, minimum_costs[candidate.child], cost))
             return fail(err, errc::overflow, candidate_id, "minimum-mutation choice cost overflow");
           if (cost == minimum) {
-            if (!picked) { edge_id = candidate_id; break; }
-            --picked;
+            const auto weight = minimum_counts ? minimum_counts[candidate.child] : uint64_t{1};
+            if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
+            if (picked < weight) { edge_id = candidate_id; break; }
+            picked -= weight;
           }
         }
       }
