@@ -24,7 +24,7 @@ bool same(ledger a,ledger b){return a.current==b.current&&a.peak==b.peak&&a.allo
   a.copies==b.copies&&a.scratch==b.scratch&&a.scratch_peak==b.scratch_peak;}
 larch3::workspace_options options(){larch3::workspace_options o{};o.storage=storage_backend::cdra;o.workers=4;
   o.max_nodes=128;o.max_edges=512;o.max_search_nodes=64;o.max_search_leaves=8;
-  o.aggregate_bytes=512*mib;o.merge_bytes=o.output_bytes=32*mib;o.controller_bytes=o.merge_preparation_bytes=16*mib;return o;}
+  o.aggregate_bytes=512*mib;o.merge_bytes=o.output_bytes=32*mib;o.controller_bytes=o.merge_preparation_bytes=16*mib;o.score_bytes=16*mib;return o;}
 struct inputs{larch3::object_handle base{},a{},b{};uint64_t ae{},be{};};
 uint64_t selection(larch3::workspace& w,larch3::object_handle h,int32_t x,int32_t y,int32_t z,error& e){
   const auto* g=w.graph_view(h,e);if(!g)return __UINT64_MAX__;
