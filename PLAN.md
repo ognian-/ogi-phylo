@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **2/10 at final reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **2/10; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,7 +32,58 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign99 qualifies below; count ordinal2 only at paired reviewed clean closure.
+Campaign99 is closed. Current Campaign100 follows; no third campaign counted.
+
+## Campaign100 — prepared anchored TREE contexts and expression composition: planned,2/10
+
+Selected after actual paired67/99 clean closure at2/10. Keep genomes-only defaults
+after real99's slower/higher-RSS structural whole result; advance actual gaps.
+
+Native: explicit merge_preparation::initialize_fragment for owned anchored TREEs,
+always structural, and merge_dag::add_fragment_prepared_contexts. Append explicit
+defaultcomplete kind metadata to artifact/report/jobs; validate kind/scope before
+mutation. Old ordinary initialize/add_prepared remain COMPLETE; empty-UA anchors
+stay tagged. Boundary comes ONLY from actual owned node0, options.root_boundary
+external overrides remain invalid. Clone via read-only cursors and validate old
+tree/cache/explicit-name/boundary rules with private scratch, no source ledger
+materialize. No automatic extraction/selected-DAG/resident verb/final-batch mode.
+
+Exact binary-name subset lookup builds monotone injective local→global ranks.
+{a,e,f} within{a,b,c,d,e,f} maps0,1,2→0,4,5, changing Patricia shape. Map singleton
+and memoized source branches through destination unions, not raw intern or
+flattened ancestor lists. Preserve old identity path. Report actual source
+branches versus remap unions/visits/new branches/map scratch, never promise one
+destination branch per source. MERGE owns transferred state; sources/boundaries /
+rank-map borrows stay immutable through joins/imports and then may retire.
+
+Reuse existing call-entry ALL child-clade attachment regardless of parent genome.
+Every real node/internal edge contributes once; absolute leaves/outside/UA and
+complete-input graphs_added stay unchanged. Native ref/leaf/universe/no-match /
+resource failure including added0 poisons with honest prefixes. ALL prep jobs
+join before caller imports; private failures allow zero-import barrier. Scope
+merge/merge_prepare pairs, private leaf-transfer/projection helper and pool kind
+dispatch only; compact actual fragment reports/no new executor/TU/framework.
+
+Independent nonemptyCAA/two exterior parent contexts and old context controls,
+full literal union/occurrences/genotypes/weights/±0/outside invariance, empty
+anchor versus complete, repeated immutable P1/P4/source-free outputs, poison /
+quota/alias/stops/barriers and actual subset/synthetic sparse map/comb controls
+qualify. Do not promote structural mode or require a timing/biology win.
+
+Language: shared fixed-form expression driver replaces native numeric group /
+child/close routing. Disjoint numeric-only scope larch3.cpp, larch3_grammar.hpp,
+larch3_syntax_grammar.cpp and larch3_semantic_grammar.cpp. Syntax/meaning tables
+remain independent compiled data; value/name/diagnostic leaves stay native.
+Preserve uint64 conversion, blocked names, syntax-only/evaluation passes, exact
+group depth8/9/error priority and all command/wire behavior. No whole operand
+wrapper or product feature. Shared traces plus real expressions/name-wait /
+syntax-before-fold/P1P4 controls prove actual consumer migration.
+
+Disjoint authors/nonauthor source/science review, affected Release/focused
+D/A/U/T and ordinary per-grammar build wall/RSS/fanout apply. ROOT shared CMake,
+max4 global jobs/external68/100 originals. Count ordinal3 only after native
+fragment AND both grammar consumers qualify, scoped commits and actual all-four
+clean/drained closure. Full parity/migration remain unfinished.
 
 ## Campaign99 — resident structural prepared transactions: complete at final clean closure,2/10
 
