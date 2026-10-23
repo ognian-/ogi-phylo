@@ -5,7 +5,31 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [CURRENT-source automatic rounds with raw-DP patience](#one-hundred-and-seventh-campaign-current-source-automatic-rounds-with-raw-dp-patience), qualified as below. Final ordinal10 is counted once at reviewed paired C75/scoped-commit/four-repo clean-drained closure; the SAME C66–75/larch98–107 goal is complete10/10; previous completed goals remain historical.
+Current implementation: [objective-gated drift and round resume](#one-hundred-and-eighth-campaign-objective-gated-drift-and-round-resume), qualified as below. Ordinal1 reaches1/10 only at reviewed paired C76/scoped-commit/four-repo clean-drained closure under the NEW ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and eighth campaign: objective-gated drift and round resume
+
+Reviewed plan `aee0f11` precedes production `845cf41`, guards `5aeda61` and independent science `8c70093`. Opt-in drift calls ONE existing whole-CURRENT walk/checkpoint + strict ranked fanout batch at patience, only with another ordinary iteration available. Default disabled preserves107; every trigger gets fresh SOURCE/WORK/RNG, without cross-generation continuation.
+A real post-drift CURRENT snapshot/minDP probe does no sampling/Fitch. Resume requires postDP STRICTLY below fresh DRIFT ENTRY DP, not a local alternative, old normal objective or historical best; reset idle only and retain best. Ordinary rounds still observe their successful ORIGINAL PRE-iteration objectives.
+
+The explicit baseline-only pc=nc=0 test policy gives normal pre5/4/4, then start18/I4/S1/trigger2 selects drift ID24. Seed2718 raw13115820375857217085/ordinal5 selects index8 b4→DE7, score4→3; SAME endpoint strict index9 b4→e9 reaches2. Global4→2 resumes normal pre2; best4 survives reset until that observation. Literal19N31E20M has eight inputs/source81N75E/duplicates55N44E, refreshed bridge1 and exact genomes/partitions/mutations/alleles/samples/signed weights. P1/P4 and one-step checkpoint routing agree; this deliberate policy is not default biological-gain evidence.
+Six-taxon ID12 instead has paid2→3 and a strict local2 alternative while GLOBAL stays2: no escape/reset/resume, literal15N22E5M/source62N56E. Budget0 blocks the same chosen paid move after its RNG draw; tiny noeligible and exhausted ordinary-budget paths stop/skip honestly. Full16 slots, original RAW payload/live ownership, input drops before publication/merger retirement and both semantic validators prove independent owned survivors.
+
+Reservation is MAX(normal,drift,probe) phase LIMITs. Normal scientific counters/work remain normal-only; lifecycle/status/total time/cumulative MERGE cover the whole call. Whole totals SUM normal plus per-trigger retired private work (probe included ONCE), and cumulative MERGE is copied once. LAST rows separate walk and fanout status; caller sizeof is not a budget charge. Guards pin aliases/windows/disabled compatibility, exact admission, and a failed postprobe retaining eight public adds/nine inputs without claiming an observed post-objective or escape.
+ALL actual FIRST attempts pass: Release10 is deliberately guard1 + existing controls8 + core1, not one matrix or a replay; each D/A/U/T7 is a first exact scope. No CLI runs, failures, repairs/retries or UNKNOWN outcomes; captured/tool statuses are0.
+
+| Actual first scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release guard1 | 4.560107396 | .197082750 | 99152 |
+| Release controls8 | 22.062211088 | .966069667 | 104448 |
+| Release core1 | 5.338638545 | .280943067 | 99448 |
+| Debug7 | 17.940979207 | 2.334849495 | 127576 |
+| ASan7 | 26.978288692 | 3.937646588 | 215344 |
+| UBSan7 | 33.912427732 | 3.244187435 | 216584 |
+| TSan7 | 22.241702982 | 10.677666803 | 149180 |
+
+FIRST production configure.431343761/build19.027856837s/max-child RSS125836KiB,14 C++/one archive. Production/guard/controls used j2; exclusive final core/Dev used j4. Guard/core each one C++/one link; controls nine/nine; each Dev22 C++/one archive/eight links.
+Originals and complete configuration/runtime metrics remain external `campaign76-larch108.pe4Vvn/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data run, timing/scaling win, full sampling/objective/MT/full-radius parity or full optimizer parity is claimed. Ordinal1 counts ONCE at the final paired C76/reviewed commits/actual clean-drained fence,1/10 under the same new goal.
 
 ## One hundred and seventh campaign: CURRENT-source automatic rounds with raw-DP patience
 

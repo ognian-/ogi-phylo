@@ -2,7 +2,8 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **0/10 complete**, counted in
+Exactly ten NEW campaigns under one active goal, **1/10 complete; SAME goal
+ACTIVE**, counted after reviewed scoped commits and actual clean/drained closure in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
@@ -12,7 +13,7 @@ remain candidates, not preselected campaigns. Preserve full payloads, occurrence
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign108 — bounded objective-gated drift and round resume: planned
+## Campaign108 — bounded objective-gated drift and round resume: complete at reviewed clean closure,1/10
 
 Opt-in ONE existing whole-CURRENT walk/checkpoint/strict-fanout batch at a107
 patience stop ONLY if another ordinary iteration remains. Reuse typed scientific
@@ -35,6 +36,25 @@ attempts and accepted public prefixes/poison. Independent science tests include
 actual escape/resume, local-only noescape, zero remaining budget, P1/P4 exact
 payloads and source-free ownership; independent guards and affected controls /
 sanitizers. No biological-improvement or timing-win requirement.
+
+Production `845cf41`, independent guards `5aeda61` and science `8c70093` implement
+the opt-in typed overload on the existing walk/checkpoint/fanout pipeline. Normal
+scientific counters/work stay normal-only; lifecycle/status/total time/cumulative
+MERGE cover the whole call. Whole-call counters retain real drift/probe work and
+accepted public prefixes. Fresh entry versus post-CURRENT rawDP controls resume/idle reset while
+historical best remains intact. Disabled/no-next work stays zero; full advertised
+IDs and phase-MAX LIMITs are checked before snapshots, with private owners retired
+and counted once. Actual escape/resume, local-only noescape, skipped work,
+P1/P4 payloads, aliases/full16/source-free ownership and late-probe prefixes are
+qualified. FIRST Release10 is staged guard1 + affected8 + science1; FIRST
+D/A/U/T7 each pass without failures, repairs, UNKNOWN or replay. All native /
+compiler work is drained; RESULTS/external76.pe4Vvn retain actual attempts/costs.
+Paired C76 FIRST Release6/166 unique CLI children and D/A/U/T2/48 pass with no
+failures/repairs/retries. Final independent documentation review, scoped commits
+and actual paired clean/drained closure count1 once; THIS SAME goal stays ACTIVE
+with nine campaigns remaining. Selected-DAG preparation, extraction fanout and
+broader drift/sampling/objective/CLI/non-ML
+parity remain gaps; genomes_only stays default. No App109 scope is selected.
 
 ## Historical authorization — C66–75 / larch98–107
 
