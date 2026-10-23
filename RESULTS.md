@@ -5,7 +5,82 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [signed weighted best-K over complete scored SPR journals](#one-hundred-and-fourth-campaign-signed-weighted-best-k-over-complete-scored-spr-journals), qualified as below. Ordinal7 is counted once at reviewed paired C72/scoped-commit/four-repo clean-drained closure,7/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+Current implementation: [retained-source weighted radius ladder](#one-hundred-and-fifth-campaign-retained-source-weighted-radius-ladder), qualified as below. Ordinal8 is counted once at reviewed paired C73/scoped-commit/four-repo clean-drained closure,8/10 under the SAME ACTIVE C66–75/larch98–107 goal; previous completed goals remain historical.
+
+## One hundred and fifth campaign: retained-source weighted radius ladder
+
+Reviewed plan `22c9ba7` precedes production `6e8cd25`, guards `2578a56` and
+independent science `27e4fe9`. Typed collect_merger_auto_radii selects/extracts
+and computes real-root depth ONCE, retaining the SAME TREE/working topology,
+executor, journals and QUERY owners. Radii DOUBLE2/4/8/... through checked2*depth;
+only active rows pack, preserving logical IDs. Caller stages1..64 bound history;
+stage-limit completion differs from radius-bound completion, not convergence.
+Each radius recaptures CURRENT partition membership BEFORE its baseline imports,
+then preserves104's allowed-domain evaluation/fresh TOTAL+UA/ALL rollback /
+selected ordered-import barriers. Baselines physically import at every active radius.
+
+Independent explicit CT TREE IDs/weights and fresh Fitch score4 stay fixed while
+literal CURRENT improves3 after radius2 and2 after radius4; radius8 repeats the
+same best endpoint. Pair/scored counts20/12,32/24,32/24 select indices6 (4→7,
+score3),12/12 (4→9,score2). Full19N31E20M has seven physical inputs/source71N66E /
+duplicate46N35E. S1 matches104; S1/S2 stage limits and S3 radius-bound completion
+qualify. No minimum/sampling/CURRENT snapshot or source refresh runs between radii.
+
+Proper preorder ABC has fixed CAA boundary and BOTH CAA/GAA exterior contexts.
+Fresh membership selects A→C then B→C (indices2/4, novel2/cost−2 each), negative
+counts4→2. Full15N28E12M preserves outside/UA/leaf genomes and exact±0/bridge
+weights; complete inputs2/source16N14E stay unchanged, fragment calls4/attachments8 /
+duplicates20N10E. All-A star/binary/binary depths1/2/2 pack ONLY original IDs41/42
+at radius4: no alternatives, five real baselines, six inputs/source35N29E and
+literal7N9E0M/duplicates23N20E. P1-chain/P4-CDRA, repeated handles/full16 slots,
+zero selection draws and all input drops BEFORE explicit publication/merger
+retirement preserve every independent owned payload.
+
+History plans S*(2*CAP+K) and4x edges upfront; held OUTPUT/QUERY LIMITs are NOT
+multiplied by stages. Source/selection/direct baseline control occur once; LAST
+stage scopes differ from whole-owner/cumulative MERGE history. Exact fixed-source
+scan+evaluation+selected grafts25/45/45 give node slots10→35→80→125 and edges
+9→109→289→469, all rolled back/no working commits. Retired CURRENT is zero;
+outer caller bytes are not budget charges. Guards prove aliases/quotas/stops /
+history overflow, later CAP/selected-native prefixes and prior-public survival.
+
+FIRST remaining build failed on TEST helper ADL before runtime; `82dcdca` qualifies
+two calls only. FIRST remaining9 then ran8 PASS/one SCI FAIL. The SAME default
+delta ceiling0 excludes four scored5 candidates (indices5/6/27/31) against fixed4,
+so allowed evaluation is12/20/20, not all valid12/24/24. Saved independent pure
+four-state DP/traversal script+stdout prove this without native calibration.
+Proper/mixed readers also omitted partition identity for same-genotype/same-leaf
+roots. TEST-only `8d381d1` keeps ALL source/policy/graph/weight literals, corrects
+domain histories and strengthens the payload bijection with child partitions plus
+BOTH semantic validators. No expected-ID shuffle, old-helper or production edit.
+Release10 is COMPOSITE guard1 + original old8 + corrected SCI1, without old replay.
+
+| Actual attempt | Configure s | Build s | Test s | Result |
+| --- | ---: | ---: | ---: | --- |
+| Release guard FIRST | .420408432 | 4.835416577 | .135040640 | 1/1 PASS |
+| Release remainder build1 | .422159772 | 9.900020056 | — | ADL compile FAIL |
+| Release remainder completion | — | 5.233831079 | 1.177637918 | 8/9, CTest8 |
+| Release corrected SCI | — | 5.352156675 | .159970766 | 1/1 PASS |
+| Debug FIRST | .574803978 | 20.230380882 | 2.096241980 | 8/8 PASS |
+| ASan FIRST | .568137069 | 30.425347252 | 3.818988759 | 8/8 PASS |
+| UBSan FIRST | .581720290 | 37.951023892 | 3.063492034 | 8/8 PASS |
+| TSan FIRST | .574472162 | 24.776060954 | 9.928788030 | 8/8 PASS |
+
+FIRST production j2 configure.419394266/build18.044222017s/RSS123740KiB passed:
+14 C++/one archive. Other builds j4: guard one C++/one link; failed remainder
+eight attempted C++/one failed/no links; completion one C++/eight links; SCI one /
+one; each Dev23 C++/one archive/nine links. Guard/rest-build1/completion/SCI
+max-child RSS98948/103816/98736/100204KiB; Dev115420/211328/215836/149844KiB.
+All final captured/tool statuses0; genuine compile failure and SCI CTest8 remain
+preserved, no UNKNOWN. Old ALL CLI five methods/28 actual subprocesses is retained
+from the original remainder. Originals/summary and independent proof script /
+stdout remain external `campaign73-larch105.Jq1qv5`; App native jobs are drained.
+Costs are reused configured incremental/nonisolated observations; wait4 RSS is
+max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data
+run, timing/scaling win or full optimizer parity is claimed. Conditional whole
+CURRENT resampling/depth refresh and outer objective-aware patience/drift/resume
+remain gaps. Ordinal8 closes ONCE at8/10 at final reviewed paired C73/scoped
+commits/actual clean-drained fence under the SAME ACTIVE ten-campaign goal.
 
 ## One hundred and fourth campaign: signed weighted best-K over complete scored SPR journals
 

@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **7/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **8/10 at reviewed clean closure; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,9 +32,9 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign104 is closed. Campaign105 follows; ordinal8 is not counted.
+Campaign105 is closed; ordinal8 is counted once.
 
-## Campaign105 — retained-source weighted radius ladder: planned,7/10
+## Campaign105 — retained-source weighted radius ladder: complete at reviewed clean closure,8/10
 
 Selected after actual paired72/104 reviewed clean/drained closure at16:48:41UTC.
 Add one typed fixed-source radius workflow atop104, only larch3.hpp and resident
@@ -65,6 +65,21 @@ Conditional whole CURRENT resampling/depth refresh, outer objective-aware patien
 Reference whole resampling tests nonempty moves even if all rejected; do not
 silently claim accepted-import-only behavior is literal reference parity.
 Paired C73/reviews/scoped docs/actual clean-drained closure count ordinal8 once.
+
+Production `6e8cd25`, guards `2578a56` and science `27e4fe9` implement the
+retained2/4/8 ladder, fresh per-stage prefixes and continuous working histories.
+S1 compatibility, advertisedS64/full16/held limits, later CAP/query/chosen-native
+prefixes and source-free science pass. FIRST remaining-test build failed on ADL lookup;
+header `82dcdca` fixes it. Guard1 and old8 pass; TEST-only `8d381d1` corrects
+SCI admitted-domain counts/partition-aware identity, preserving source/policy /
+literal records and exact final working slots125N/469E. SCI1 supplement yields
+composite Release10, not FIRST10. FIRST D/A/U/T8 all pass; native/compiler work
+is drained.
+No production defect was found; no speed/parity claim is made. RESULTS/external73.Jq1qv5 retain originals.
+Paired C73 FIRST R6/144 and D/A/U/T2/48 qualifies. Reviewed scoped commits and
+actual clean/drained closure count ordinal8 ONCE at ACTIVE8/10.
+Conditional whole-source resampling is a next UNSELECTED candidate; full
+non-ML parity and outer optimizer orchestration remain unfinished.
 
 ## Campaign104 — signed weighted best-K automatic pass: complete at reviewed clean closure,7/10
 
