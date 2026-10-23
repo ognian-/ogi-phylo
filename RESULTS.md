@@ -5,7 +5,66 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [interactive weighted/cooled retained walks](#ninety-second-campaign-interactive-weightedcooled-retained-walks), qualified as below; final paired review/scoped clean-drained closure completes THIS SAME goal10/10, counted ONCE. No campaign93 or new goal is authorized; previous histories are not recounted.
+Current implementation: [ALL-profitable directed collection](#ninety-third-campaign-all-profitable-directed-collection), qualified as below; paired final review/scoped clean-drained closure counts ordinal1 ONCE at ACTIVE1/5 under the NEW C61–65/larch93–97 goal. No94 is selected here; previous completed histories are not recounted.
+
+## Ninety-third campaign: ALL-profitable directed collection
+
+Reviewed plan `b9fcac6` precedes production `7427405`, independent raw/retained
+science `66bb66d` and guards `91fda83`. Appended collect mode defaults to old
+ranked behavior. Explicit all_profitable requires max_moves0 and strict
+acceptance; old ranked/nonworsening/walk/fanout APIs, defaults and wires stay.
+Existing fixed-rank consumers reject ALL before work. The new typed retained
+`collect_merger_all` is usable without a new script command, owner or scheduler.
+
+One complete frozen-baseline scan publishes EVERY strict directed witness in
+native candidate order, not score order or deduplicated topology order.
+Incomplete/cap/stop publishes ranked_moves0, not a consumable partial prefix.
+Both declared caller spans hold CAP; checked planning allows2*CAP stable graft
+history for scan/replays. Snapshot/min-sample/working initialization happen once.
+Baselines are freshly verified and imported first. Every ordinal joins fresh
+assignments, verifies ALL total+UA scores, drains queries and rolls back EVERY
+begun trial BEFORE serial logical-row imports. Earlier public prefixes survive
+later failure; actual failed ingestion may poison even with added0.
+
+Compact reports expose attempted/verified/completed replay-batch counts,
+per-row successful additions and ONE reset-per-attempt LAST ordinal, not a
+CAP-sized copied history. phase.max_moves0 is N/A, not fake topK. One reusable
+ASSIGNED budget per row, source/controller and held MERGE count once; whole
+histories, live CURRENT, full limits and caller sizeof remain distinct from RSS.
+Independent guards cover exact272MiB two-row admission, aliases/overflow/stop,
+ALL-scan barriers, fresh verification/rollback before zero-added/late poison,
+full16 public slots and source-free explicit publication/retirement.
+
+Independent literal five-leaf R3 science has28 pairs/20 scores/8 invalid/
+21queries and six profitable indices8,9,10,18,20,27, with scores3,3,2,3,3,3/UA0.
+The old sorted top4 starts10,8,9,18 and yields23N41E25M; ALL yields25N46E28M
+and eight stored worlds[2,3,3,3,3,4,5,8]. Six records represent FIVE profitable
+topologies: ordinal4 repeats ordinal0 but lowers retained BCDE→c weight7→1,
+and the final record adds genuine beyond-four structure. Fresh baseline4 and
+fresh alternative scores are distinct from minimum stored-record cost5 and
+every replay's inherited compact count5. Exact genomes/partitions/nonuniform
+weights, per-ordinal prefixes and source-free endpoints pass independent tests.
+
+One row imports BASE plus baseline plus six directed occurrences:8 inputs,
+81 source nodes/75 edges and49/29 duplicates. Three rows give22 inputs,
+221/201 source nodes/edges and175/155 duplicates. Node duplicates exclude one
+forced UA PER INPUT: source_nodes−inputs−(25−1), not source_nodes−25.
+P1-chain/P4-CDRA science checks these logical histories and the same final DAG;
+scan30N89E slots plus six rollback-only replays end36N113E, without commits.
+
+FIRST actual Release16/16 PASS2.891s; D/A/U/T9/9 PASS1.841/3.265/2.514/8.639s,
+all captured CTest0. Release's five unchanged CLI suites execute137 children
+(28+28+30+25+26); no new93 CLI or separate finite benchmark. FIRST combined
+R/D/A/U/T builds34.859/30.261/45.441/54.567/36.928s (j2); separate production
+Release21.721s also captures0. No actual App compile/runtime failure, repair or
+retry. Two enclosing Release build tools separately returned1 despite captured
+build0; causes UNKNOWN, no diagnosis/rerun. Both status JSONs and originals stay
+external `campaign61-larch93.3Z9hjx`; the final full pipeline returns0 and drains.
+Configured incremental/nonisolated costs imply no cold compiler/RSS, speedup,
+biological improvement or full non-ML parity. Paired C61 qualifies with original
+32 passes plus the new-native and final old-frontend supplements, and FIRST
+focused sanitizers; no runtime production repair. Final independent review /
+scoped clean-drained closure counts ordinal1 ONCE at SAME ACTIVE1/5.
 
 ## Ninety-second campaign: interactive weighted/cooled retained walks
 

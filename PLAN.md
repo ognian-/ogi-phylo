@@ -3,7 +3,7 @@
 ## Current authorization — C61–65 / larch93–97
 
 The latest request2026-10-23 authorizes exactly FIVE NEW consecutive coordinated
-campaigns after completed C60/larch92. Progress **0/5; SAME goal ACTIVE**, counted
+campaigns after completed C60/larch92. Progress **1/5; SAME goal ACTIVE**, counted
 only in the [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c6165--larch9397).
 First audit bounded ALL-profitable directed-move collection and usable retained
 merge-back beyond the fixed top-four prefix, then write the concrete plan BEFORE
@@ -16,7 +16,7 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
-## Campaign93 — all-profitable directed collection and retained merge-back: planned
+## Campaign93 — all-profitable directed collection and retained merge-back: complete,1/5
 
 Add radius_spr_collect_mode{ranked=0,all_profitable=1} as an appended options
 field, ranked default preserving old aggregate initializers/acceptance/order.
@@ -69,6 +69,28 @@ review; affected Release old collector/fanout/CLI controls and focused NEW/affec
 native D/A/U/T. Root max4 GLOBAL jobs, preserve originals externally61/93. Count
 ordinal1 only after actual paired reviewed/scoped committed clean-drained closure;
 derive94 from findings. No timing/biology/full-parity claim or novel algorithm.
+
+Production `7427405`, independent science `66bb66d`, guards `91fda83` and
+non-author reviews PASS. FIRST actual Release16/16 and D/A/U/T9/9 PASS, with137
+old Release CLI children; no genuine compile/runtime failure, repair or rerun.
+Independent ALL indices8,9,10,18,20,27 produce25N46E28M/eight stored worlds,
+not the old sorted top-four23N41E25M. The duplicate topology's weight update and
+all physical occurrences remain observable. Checked journals/history, compact
+LAST/counters, fresh ALL-row total+UA and rollback-before-import, real poison /
+earlier prefixes, full16 slots/source-free outputs and exact admission qualify.
+Costs and UNKNOWN enclosing-wrapper discrepancies versus captured successful
+build statuses remain in RESULTS/external61.3Z9hjx; no diagnosis or speed claim.
+Paired C61 qualifies with reviewed TEST-only old-oracle corrections, no runtime
+production repair. Final independent review/scoped clean-drained closure counts
+ordinal1 ONCE at SAME ACTIVE1/5; no previous goal is reopened or recounted.
+
+Recommended next, not selected here: ONE merger_collect_all script command
+through independent whole syntax/semantic descriptions and a compact aggregate /
+LAST response writer. Keep existing capacities: the builder semantic group is
+full16, so compose another immutable group rather than widen it. Preserve old
+wires, real public add_attempted/zero-added failure counting and once-before-I/O
+effects. Then consider larger patience based on the CURRENT DAG objective, not
+the final sampled/walk endpoint. Record94's exact plan only after actual closure.
 
 ## Completed authorization — C51–60 / larch83–92
 
