@@ -13,6 +13,34 @@ remain candidates, not preselected campaigns. Preserve full payloads, occurrence
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
+## Campaign109 — native prepared selected-DAG final contexts: planned
+
+Selected after actual76/108 clean/drained closure20:11:15UTC. Extend existing
+merge preparation/job executor with explicit selected_dag kind/source_edge and
+native prepared final-context ingestion. Reuse/factor select_subdag ONCE in a
+small private compiled interface. Artifact borrows exact immutable donor+selector
+and owns selected closure/topological recipe, absolute projected genomes, names,
+dense selected lexical ranks and Patricia partitions; no intermediate graph.
+Validate ALL donor semantics/incoming paths, including nonselected paths, before
+trusting selected attachment parent boundary. Preserve shared descendants and
+physical alternatives once, original edge order, nonfirst selected incoming and
+selected edge weight. Donor-sized indexed metadata is explicit, not O(selected).
+
+Join ALL private preparations before first fragment stage. Serial integration
+checks reference/global known samples/genomes/universe and remaps selected ranks
+through existing monotone subset mapping. Stage EVERY logical occurrence,
+including repeated artifact pointers, then attach against ONE poststage prefix
+for real late-context rescue. Preparation failure has no destination effect;
+late import failure retains/poisons its real prefix. Existing raw APIs/default
+genomes_only remain; no new scheduler/kernel/command. Different selectors may
+repeat donor-wide validation; exact selector reuse is explicit, without a trust
+cache framework. Resident integration follows verified native findings.
+Independent tests cover literal15N23E23M late rescue, genuine alternatives/shared
+descendants/nonfirst incoming/rank holes/repeats/weights, malformed NONselected
+path, quota/alias/stop/drain/poison, immutable ledgers, P1/P4 and source-free merged
+survivors. Record affected build costs and private preparation resources honestly;
+no required timing/biological win, full-data replay or parity claim.
+
 ## Campaign108 — bounded objective-gated drift and round resume: complete at reviewed clean closure,1/10
 
 Opt-in ONE existing whole-CURRENT walk/checkpoint/strict-fanout batch at a107
