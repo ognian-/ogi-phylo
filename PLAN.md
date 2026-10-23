@@ -2,18 +2,18 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **2/10 complete; SAME goal
+Exactly ten NEW campaigns under one active goal, **3/10 complete; SAME goal
 ACTIVE**, counted after reviewed scoped commits and actual clean/drained closure in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
 gaps, deterministic parallel private preparation and ordered global integration;
-retain genomes_only default. Native selected-DAG preparation is selected in109;
-its resident bridge is selected in110; extraction fanout remains a candidate. Preserve full payloads, occurrences,
+retain genomes_only default. Native selected-DAG preparation109 and its resident
+bridge110 qualify; extraction fanout remains a candidate. Preserve full payloads, occurrences,
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign110 — resident prepared selected-DAG transactions: planned
+## Campaign110 — resident prepared selected-DAG transactions: complete at reviewed clean closure,3/10
 
 Selected after actual77/109 clean/drained closure20:40:10UTC. Opt-in typed
 workspace merge_subdags_final_prepared over existing transaction/helper in
@@ -37,6 +37,25 @@ Independent exact109 late rescue/shared alternatives/weights/P1P4/source-free
 science, U2/N3 repeats/same donor different selector/different handles, quotas,
 aliases/full16/prestop/drain/BASE-only failure and poison/no-publication guards.
 Record configured build/runtime costs; no timing/parity win or full-data gate.
+
+Production `82b6011`, independent science `5816a53` and guards `f8802df`/`01e692a`
+implement one opt-in resident transaction over109, without a new command/default or copied
+selected graph. Exact donor+edge U jobs join before every logical occurrence
+stages and ONE final attachment prefix. Tests distinguish whole held LIMITs from
+shared-owner donor CURRENT, BASE-only failed preparation from actual native
+stage/attachment prefixes, and immutable payloads from shared MAIN histories.
+FIRST guard runtime failed at the separate post-merge validator: default
+SCORE128 required208MiB, above merge's intentional144MiB. Reviewed TEST-only
+`01e692a` sets SCORE16 (validation96); merge144/−1 and every scientific/validation
+assertion remain unchanged. Guard-only retry PASS; final Release9 retains
+old7+core1+guardretry1 without a single-matrix or replay claim. FIRST D/A/U/T5
+each PASS, with no production repair/UNKNOWN outcome. Original failure/status8
+and actual costs remain external78.U3zC58. Paired C78 FIRST Release6/144 CLI
+and D/A/U/T NEW2/48 PASS without failures/repairs/retries. Qualification lanes
+are drained; final review/scoped commits and actual clean/drained closure count3
+once under the SAME ACTIVE goal; seven remain. Donor-sized metadata, repeated
+per-selector validation, extraction fanout and full merging parity remain gaps;
+no next scope or timing win is claimed.
 
 ## Campaign109 — native prepared selected-DAG final contexts: complete at reviewed clean closure,2/10
 

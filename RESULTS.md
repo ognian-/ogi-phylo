@@ -5,7 +5,29 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [native prepared selected-DAG final contexts](#one-hundred-and-ninth-campaign-native-prepared-selected-dag-final-contexts), qualified as below. Ordinal2 reaches2/10 only at reviewed paired C77/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [resident prepared selected-DAG transactions](#one-hundred-and-tenth-campaign-resident-prepared-selected-dag-transactions), qualified as below. Ordinal3 reaches3/10 only at reviewed paired C78/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+
+## One hundred and tenth campaign: resident prepared selected-DAG transactions
+
+Reviewed plan `4740b11` precedes production `82b6011`, science `5816a53` and guards `f8802df`. The opt-in typed workspace API reuses109 inside one BASE/private-MERGE/future-OUTPUT transaction. Exact validated handle(owner,slot,generation)+edge determines U preparations; every N logical request still stages/attaches in order against one final prefix. Serial integration workers remain1; preparation workers are min(U,requested), with no intermediate public graph or default/command change.
+Literal15N23E23M late rescue uses U2/N3 mapping0/1/0; equal file contents loaded under another handle require U3/mapping0/1/2. One handle with selectors1/4/1 gives U2 and14N21E22M/minimum−3.5. Native raw-reference checks EVERY occurrence; resident stage counts/duplicates8N3E versus21N24E and full genome/partition/mutation/allele/name/weight-bit oracles agree for P1/P4. Fifteen loaded slots plus one output fit; donors drop before independent owned-output validation.
+
+Whole admission is inventory LIMITs once +MERGE/future OUTPUT/CTRL/U PREP; native batch admission instead deduplicates actual donor-budget CURRENT, plus controller CURRENT and U PREP LIMITs. RAW donors share MAIN, whose CURRENT honestly includes other live owners: exact payload/graph/genome metrics stay fixed while legitimate global allocation/copy history grows. All preparations/runtime retire before OUTPUT allocation; retired private CURRENT is0. Guards retain BASE-only private-failure truth, late poison/no-publication prefixes, aliases/roles/full16/stops and exact144MiB versus one byte short.
+FIRST controls7 and science1 pass. Original guard FAIL114/status8 followed passing full payload checks: its separate workspace validation required MAIN32+OUTPUT32+CTRL16+default SCORE128=208MiB under the merge's144MiB cap. TEST-only `01e692a` sets SCORE16 (validation96MiB), preserving merge144/−1 proofs and every payload assertion; production/science are unchanged. Release9 is COMPOSITE old7+science1+guard-only retry1, with no old/core replay or FIRST9 claim. FIRST D/A/U/T5 each pass; no compile failures, further failures, UNKNOWN outcomes or CLI runs.
+
+| Actual scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release controls7 FIRST | 16.580387572 | 1.061354063 | 107004 |
+| Release science1 FIRST | 4.395210863 | .061410186 | 96148 |
+| Release guard1 FIRST FAIL | 4.155548397 | .037064490 | 95788 |
+| Release guard1 retry PASS | 4.225860413 | .038309971 | 95692 |
+| Debug5 FIRST | 14.005597291 | .737774916 | 127612 |
+| ASan5 FIRST | 21.120504227 | 1.300739958 | 214472 |
+| UBSan5 FIRST | 26.642396457 | .990294606 | 215024 |
+| TSan5 FIRST | 17.809030720 | 3.599395534 | 149392 |
+
+FIRST production configure.425823087/build19.298596651s/max-child RSS126292KiB,14 C++/one archive. Production/controls/science used j2; original/retry guard and exclusive Dev used j4. Controls six C++/six links; science/each guard build one/one; each Dev20 C++/one archive/six links. Original status8 and final captured/tool statuses0 remain preserved.
+Originals/complete configuration and runtime metrics remain external `campaign78-larch110.U3zC58/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No real-data run, timing/scaling win, script integration, extraction fanout or full merging parity is claimed. Ordinal3 counts ONCE at final paired C78/reviewed commits/actual clean-drained fence,3/10 under the same active goal.
 
 ## One hundred and ninth campaign: native prepared selected-DAG final contexts
 
