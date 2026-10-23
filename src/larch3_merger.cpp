@@ -10,6 +10,9 @@ bool valid_merger_name(const char* name) noexcept {
     if (i >= 63 || (!letter(static_cast<unsigned char>(name[i])) && !(name[i] >= '0' && name[i] <= '9'))) return false;
   return true;
 }
+bool valid_fanout_radius_policy(fanout_radius_policy policy) noexcept {
+  return policy == fanout_radius_policy::fixed || policy == fanout_radius_policy::endpoint_depth;
+}
 resident_merge_budget observe(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
@@ -45,6 +48,9 @@ void observe_drift_fanout(const resident_walk_fanout_report& fanout, size_t coun
     rows[i].fanout_ranked = fanout.jobs[i].search.ranked_moves;
     rows[i].fanout_status = fanout.jobs[i].status; rows[i].fanout_problem = fanout.jobs[i].problem;
     rows[i].fanout_problem_offset = fanout.jobs[i].problem_offset;
+    rows[i].fanout_depth_known = fanout.jobs[i].depth_known;
+    rows[i].fanout_endpoint_depth = fanout.jobs[i].endpoint_depth;
+    rows[i].fanout_effective_radius = fanout.jobs[i].effective_radius;
     for (const auto& rank : fanout.rank) {
       const auto& assignment = rank.jobs[i].assignment;
       rows[i].fanout_added += assignment.added;
@@ -665,8 +671,12 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (!policy.max_attempts || policy.max_attempts > 4) {
       fail(err,errc::resource_limit,0,"automatic drift needs max attempts1..4"); return finish(false);
     }
+    if (!valid_fanout_radius_policy(policy.fanout_radius)) {
+      fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy"); return finish(false);
+    }
     if (!walk.radius || !walk.pair_cap || !walk.max_steps || walk.max_steps > 4 ||
-        !fanout.radius || !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4 || !policy.objective_source_bytes) {
+        (policy.fanout_radius == fanout_radius_policy::fixed && !fanout.radius) ||
+        !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4 || !policy.objective_source_bytes) {
       fail(err,errc::resource_limit,0,"automatic drift needs positive radii/caps/probe limit, steps/K1..4"); return finish(false);
     }
     if (fanout.acceptance != radius_spr_collect_acceptance::strict_profitable || fanout.mode != radius_spr_collect_mode::ranked) {
@@ -828,7 +838,7 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
   bool walked{};
   if (policy.every_step) {
     resident_merger_walk_checkpoints_fanout_report work{};
-    walked = walk_merger_checkpoints_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,work,err);
+    walked = walk_merger_checkpoints_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,policy.fanout_radius,work,err);
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations;
@@ -854,7 +864,7 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     for (size_t i = 0; i < count; ++i) { account(common.working[i]); account(common.assigned[i]); }
   } else {
     resident_merger_walk_fanout_report work{};
-    walked = walk_merger_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,work,err);
+    walked = walk_merger_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,policy.fanout_radius,work,err);
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations;
@@ -1049,9 +1059,17 @@ bool workspace::walk_merger_fanout(merger_handle handle, uint64_t sample_seed, u
                             size_t count, const radius_spr_walk_options& operation,
                             const radius_spr_collect_options& collection,
                             resident_merger_walk_fanout_report& report, error& err) noexcept {
+  return walk_merger_fanout(handle,sample_seed,start,count,operation,collection,fanout_radius_policy::fixed,report,err);
+}
+bool workspace::walk_merger_fanout(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            const radius_spr_collect_options& collection, fanout_radius_policy policy,
+                            resident_merger_walk_fanout_report& report, error& err) noexcept {
+  if (!valid_fanout_radius_policy(policy))
+    return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
   const auto copied = operation; const auto collect = collection;
   report = {}; auto& common = report.common;
-  common.operation = copied; report.fanout.operation = collect;
+  common.operation = copied; report.fanout.operation = collect; report.fanout.radius_policy = policy;
   common.sample_seed = sample_seed; common.move_seed = copied.move_seed; common.start = start; common.count = count;
   common.radius = copied.radius; common.pair_cap = copied.pair_cap; common.max_steps = copied.max_steps;
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
@@ -1061,9 +1079,17 @@ bool workspace::walk_merger_checkpoints_fanout(merger_handle handle, uint64_t sa
                             size_t count, const radius_spr_walk_options& operation,
                             const radius_spr_collect_options& collection,
                             resident_merger_walk_checkpoints_fanout_report& report, error& err) noexcept {
+  return walk_merger_checkpoints_fanout(handle,sample_seed,start,count,operation,collection,fanout_radius_policy::fixed,report,err);
+}
+bool workspace::walk_merger_checkpoints_fanout(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            const radius_spr_collect_options& collection, fanout_radius_policy policy,
+                            resident_merger_walk_checkpoints_fanout_report& report, error& err) noexcept {
+  if (!valid_fanout_radius_policy(policy))
+    return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
   const auto copied = operation; const auto collect = collection;
   report = {}; auto& common = report.common;
-  common.operation = copied; report.fanout.operation = collect;
+  common.operation = copied; report.fanout.operation = collect; report.fanout.radius_policy = policy;
   common.sample_seed = sample_seed; common.start = start; common.count = count;
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
     copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, nullptr, err, &common, &report.fanout);

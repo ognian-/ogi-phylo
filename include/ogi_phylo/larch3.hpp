@@ -1052,12 +1052,14 @@ struct resident_merger_auto_rounds_report {
   resident_merger_auto_radii_report last{};
   merge_metrics merge{}; // ONE cumulative retained-owner observation, never SUM.
 };
+enum class fanout_radius_policy : uint8_t { fixed, endpoint_depth };
 struct automatic_drift_options {
   bool enabled{}, every_step{};
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
   radius_spr_walk_options walk{};
   radius_spr_collect_options fanout{}; // Strict ranked only, K1..4.
   uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
+  fanout_radius_policy fanout_radius{fanout_radius_policy::fixed}; // Ignored disabled.
 };
 struct resident_current_objective_report {
   bool attempted{}, completed{}, cancelled{};
@@ -1077,6 +1079,8 @@ struct resident_auto_drift_row {
   uint64_t endpoint_added{}, checkpoint_added{}, fanout_ranked{}, fanout_added{};
   sampling_job_status fanout_status{sampling_job_status::pending};
   errc fanout_problem{errc::none}; uint64_t fanout_problem_offset{};
+  bool fanout_depth_known{};
+  uint64_t fanout_endpoint_depth{}, fanout_effective_radius{};
   radius_spr_walk_step last{}; // Actual LAST attempted segment step, not scan-best.
 };
 struct resident_auto_drift_trace {
@@ -1162,9 +1166,15 @@ struct resident_walk_fanout_job_report {
   sampling_job_status status{sampling_job_status::pending};
   errc problem{errc::none}; uint64_t problem_offset{};
   radius_spr_collect_report search{};
+  // Depth starts at the actual real root, excludes UA/tombstones, and is
+  // observed only for endpoint_depth. effective_radius is the scan's radius.
+  bool depth_known{};
+  uint64_t endpoint_depth{}, effective_radius{};
 };
 struct resident_walk_fanout_report {
-  radius_spr_collect_options operation{}; // Strict-profitable only.
+  // Strict-profitable only; configured radius is ignored for endpoint_depth.
+  radius_spr_collect_options operation{};
+  fanout_radius_policy radius_policy{fanout_radius_policy::fixed};
   bool attempted{}, completed{}, cancelled{};
   // ranked_moves sums published per-row ranks, even if a sibling scan fails;
   // only an all-successful batch may replay them. completed includes ingestion.
@@ -1902,11 +1912,21 @@ class workspace {
                     size_t count, const radius_spr_walk_options&,
                     const radius_spr_collect_options&,
                     resident_merger_walk_fanout_report&, error&) noexcept;
+  // endpoint_depth uses max(1,2*actual final WORK depth), independently per
+  // row. It never expands pair_cap or resamples/reinitializes the endpoint.
+  bool walk_merger_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&, fanout_radius_policy,
+                    resident_merger_walk_fanout_report&, error&) noexcept;
   // Retain every accepted checkpoint, then strict fanout from the SAME final
   // working owners. Both options are copied before resetting the report.
   bool walk_merger_checkpoints_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
                     size_t count, const radius_spr_walk_options&,
                     const radius_spr_collect_options&,
+                    resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
+  bool walk_merger_checkpoints_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&, fanout_radius_policy,
                     resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each

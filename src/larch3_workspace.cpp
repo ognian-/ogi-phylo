@@ -49,6 +49,68 @@ bool selected_depth(const graph& source, memory_budget& controller, uint64_t& ma
   }
   return true;
 }
+// The committed WORK links, not original IDs/topological order, define the
+// endpoint. Walk active children and return through parent/sibling links;
+// historical trial slots require neither a bitmap nor any scratch allocation.
+bool working_depth(const working_tree& tree, uint64_t& maximum, error& err) noexcept {
+  if (!tree.usable() || tree.trial_pending())
+    return fail(err,errc::invalid_graph,0,"endpoint depth requires a usable resolved WORK owner");
+  const auto nodes = tree.node_slots(), edges = tree.edge_slots();
+  const auto live_nodes = tree.live_node_count(), live_edges = tree.live_edge_count();
+  const auto ua = tree.root();
+  if (live_nodes < 2 || live_edges != live_nodes-1 || ua >= nodes)
+    return fail(err,errc::invalid_graph,ua,"endpoint depth has invalid live topology bounds");
+  const auto& boundary = tree.node_at(ua);
+  if (!boundary.active || boundary.kind != node_kind::ua || boundary.parent_edge != spr_no_id ||
+      boundary.child_count != 1 || boundary.first_child >= edges || boundary.first_child != boundary.last_child)
+    return fail(err,errc::invalid_graph,ua,"endpoint depth has an invalid UA edge");
+  const auto& inherited = tree.edge_at(boundary.first_child);
+  const auto root = inherited.child;
+  if (!inherited.active || inherited.parent != ua || root >= nodes || root == ua ||
+      inherited.previous != spr_no_id || inherited.next != spr_no_id ||
+      tree.node_at(root).parent_edge != boundary.first_child)
+    return fail(err,errc::invalid_graph,root,"endpoint depth has an invalid real root");
+  uint64_t current = root, depth{}, result{}, visited{}, checked_edges{};
+  for (;;) {
+    if (++visited > live_nodes-1)
+      return fail(err,errc::invalid_graph,current,"endpoint depth exceeds the active node inventory");
+    const auto& node = tree.node_at(current);
+    if (!node.active || (node.kind != node_kind::leaf && node.kind != node_kind::inner) ||
+        (node.kind == node_kind::leaf && node.child_count) ||
+        (node.kind == node_kind::inner && node.child_count < 2))
+      return fail(err,errc::invalid_graph,current,"endpoint depth encountered an invalid active node");
+    if (depth > result) result = depth;
+    uint64_t count{}, previous = spr_no_id;
+    for (auto edge = node.first_child; edge != spr_no_id;) {
+      if (edge >= edges || ++checked_edges > live_edges-1)
+        return fail(err,errc::invalid_graph,edge,"endpoint depth exceeds the active edge inventory");
+      const auto& link = tree.edge_at(edge);
+      if (!link.active || link.parent != current || link.previous != previous || link.child >= nodes ||
+          !tree.node_at(link.child).active || tree.node_at(link.child).parent_edge != edge)
+        return fail(err,errc::invalid_graph,edge,"endpoint depth encountered invalid child links");
+      ++count; previous = edge; edge = link.next;
+    }
+    if (count != node.child_count || previous != node.last_child)
+      return fail(err,errc::invalid_graph,current,"endpoint depth child count differs from its links");
+    if (node.first_child != spr_no_id) {
+      if (!checked_add(depth,1,depth))
+        return fail(err,errc::overflow,current,"endpoint depth overflows");
+      current = tree.edge_at(node.first_child).child;
+      continue;
+    }
+    for (;;) {
+      if (current == root) {
+        if (visited != live_nodes-1 || checked_edges != live_edges-1)
+          return fail(err,errc::invalid_graph,root,"endpoint depth cannot reach every active node");
+        maximum = result; return true;
+      }
+      const auto& link = tree.edge_at(tree.node_at(current).parent_edge);
+      if (link.next != spr_no_id) { current = tree.edge_at(link.next).child; break; }
+      if (!depth) return fail(err,errc::invalid_graph,current,"endpoint depth ascended above the real root");
+      current = link.parent; --depth;
+    }
+  }
+}
 void retire_work(resident_retired_work_totals& total, const spr_metrics& value) noexcept {
   const auto add_counter = [](uint64_t& a,uint64_t b) { if (!add(a,b)) a = __UINT64_MAX__; };
   add_counter(total.generations,1); add_counter(total.attempted,value.attempted);
@@ -1123,7 +1185,10 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       ? "retained ALL collection needs count1..4 and positive radius/pair cap" : walking
       ? "retained walk needs count1..4, max steps1..4 and positive radius/pair cap"
       : "retained collection needs count1..4, max moves1..4 and positive radius/pair cap");
-  if (fanout && (!fanout->operation.radius || !fanout->operation.pair_cap ||
+  if (fanout && fanout->radius_policy != fanout_radius_policy::fixed &&
+      fanout->radius_policy != fanout_radius_policy::endpoint_depth)
+    return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
+  if (fanout && ((fanout->radius_policy == fanout_radius_policy::fixed && !fanout->operation.radius) || !fanout->operation.pair_cap ||
       !fanout->operation.max_moves || fanout->operation.max_moves > 4))
     return fail(err, errc::resource_limit, 0, "endpoint fanout needs positive radius/pair cap and max moves1..4");
   if (walking && !validate_radius_spr_walk_selection(checkpoints ? checkpoints->operation : walk->operation, err))
@@ -2432,11 +2497,30 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         // collector never resamples or changes their trajectory RNG/spending.
         resident_sample_timer fanout_elapsed{fanout->total_ns};
         fanout->attempted = true;
+        // Establish every row's actual scan radius before submitting ANY
+        // collector. The explicit pair cap still bounds journals/history.
+        for (size_t i = 0; i < count; ++i) {
+          auto& observed = fanout->jobs[i]; observed.id = walk_jobs[i].id;
+          if (fanout->radius_policy == fanout_radius_policy::endpoint_depth) {
+            const bool measured = working_depth(*working[i],observed.endpoint_depth,err);
+            observed.depth_known = measured;
+            const bool scaled = measured && checked_mul(observed.endpoint_depth,2,observed.effective_radius);
+            if (measured && !scaled)
+              fail(err,errc::overflow,i,"endpoint fanout doubled depth overflows");
+            if (!scaled) {
+              observed.status = sampling_job_status::failed;
+              observed.problem = err.code; observed.problem_offset = err.offset;
+              return false;
+            }
+            if (!observed.effective_radius) observed.effective_radius = 1;
+          } else observed.effective_radius = fanout->operation.radius;
+        }
         for (size_t i = 0; i < count; ++i) {
           auto& job = collect_jobs[i]; const auto& previous = walk_jobs[i];
           job = {}; job.id = previous.id; job.working = working[i]; job.memory = output_memory[i];
           job.options = previous.options; job.algorithm = previous.algorithm;
           job.operation = fanout->operation; job.leaf_access = previous.leaf_access;
+          job.operation.radius = fanout->jobs[i].effective_radius;
           job.candidates = candidates.data() + i * size_t(candidate_cap);
           job.candidate_capacity = size_t(candidate_cap);
           job.ranks = ranks.data() + i * size_t(max_moves); job.rank_capacity = size_t(max_moves);
