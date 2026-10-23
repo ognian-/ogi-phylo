@@ -32,7 +32,39 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Campaign104 is closed; ordinal7 is counted once.
+Campaign104 is closed. Campaign105 follows; ordinal8 is not counted.
+
+## Campaign105 — retained-source weighted radius ladder: planned,7/10
+
+Selected after actual paired72/104 reviewed clean/drained closure at16:48:41UTC.
+Add one typed fixed-source radius workflow atop104, only larch3.hpp and resident
+merger/workspace implementation. Select/extract/compute real-root depth ONCE;
+retain SAME source/working topology, executor, journals and private QUERY owners.
+Visit radii2,4,... up to each row's checked2*depth. Pack only active rows while
+preserving logical IDs; no implicit resampling, re-extraction or rebuilding.
+Caller advertises1..64 stages (default1); compact scalar trace plus ONE full LAST
+report, explicit stage-limit versus radius-bound completion. Check depth/radius /
+S*(2CAP+K) graft history and4x edges upfront; no stage-multiplied OUTPUT/QUERY
+LIMITs or retained per-candidate graphs. Retire/count each whole owner once.
+
+Before EACH radius baseline capture a new CURRENT partition prefix, then reuse
+104's complete allowed-domain weighted evaluation, fresh ALL TOTAL/UA, ALL
+rollback and selected-import barriers. Repeat actual baseline imports per active
+radius to preserve occurrences; an earlier radius's candidates remain public if
+a later scan/query fails, with honest later baseline/chosen prefixes. Existing
+single-radius APIs/defaults remain compatible; no new kernel/pool/copied pipeline.
+
+Independent literal radius traces, mature fixed-source score across CURRENT
+improvements, same IDs/selection RNG/nonempty proper boundary, mixed depths,
+no-alt repeated baseline occurrences, P1/P4/full16/source-free publication,
+exact summed histories, max-held versus retired work, S1 matching104 and later
+CAP/query/import failure prefixes qualify. Affected Release/focused D/A/U/T and
+ordinary build/memory/fanout feedback; root max4 global jobs/external73.Jq1qv5.
+Conditional whole CURRENT resampling/depth refresh, outer objective-aware patience
+/drift/resume, full-DAG novelty and full non-ML parity remain later frontiers.
+Reference whole resampling tests nonempty moves even if all rejected; do not
+silently claim accepted-import-only behavior is literal reference parity.
+Paired C73/reviews/scoped docs/actual clean-drained closure count ordinal8 once.
 
 ## Campaign104 — signed weighted best-K automatic pass: complete at reviewed clean closure,7/10
 
