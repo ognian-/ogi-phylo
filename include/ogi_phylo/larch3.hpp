@@ -706,6 +706,41 @@ struct resident_merger_collect_all_report {
   // Post-cleanup temporary histories, each counted once. MERGE is already held.
   resident_spr_budget source_budget{}, controller{}, working[4]{}, assigned[4]{};
 };
+struct resident_merger_collect_round_trace {
+  uint64_t round{}, start{};
+  bool attempted{}, completed{}, cancelled{}, objective_observed{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  // Observed only after THIS round succeeds, from its frozen PRE-round source.
+  uint64_t observed_pre_round_objective{}, best_observed_objective{}, idle_rounds{};
+  uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{};
+  uint64_t pairs{}, scored_pairs{}, query_count{}, ranked_moves{};
+  uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
+};
+// Bounded serial rounds around the internally parallel ALL collector. Patience
+// checks successful PRE-round objectives after collection, not the final DAG.
+// A last import can improve CURRENT after the observation: no convergence claim.
+struct resident_merger_collect_rounds_report {
+  merger_stats before{}, status{};
+  uint64_t sample_seed{}, start{}, count{}, radius{}, pair_cap{}, max_rounds{}, patience{};
+  bool attempted{}, completed{}, cancelled{}, objective_observed{};
+  bool patience_triggered{}, round_limit_reached{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t attempted_rounds{}, completed_rounds{};
+  // LAST successful observation only, never a final/current minimum after work.
+  uint64_t observed_pre_round_objective{}, best_observed_objective{}, idle_rounds{};
+  // Aggregate actual native import attempts, including an added0 poison attempt.
+  // This retains earlier effects even when LAST rejects before any later add.
+  uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{};
+  uint64_t replay_batches_attempted{}, replay_batches_verified{}, replay_batches_completed{};
+  // Reserved LIMITs are the maximum round, NOT the sum. Temporary allocations /
+  // copies sum the retired SOURCE/controller/WORK/ASSIGNED budgets once per call;
+  // they exclude caller reports, MAIN wrappers and the cumulative retained MERGE.
+  uint64_t reserved_bytes{}, rounds_ns{}, total_ns{}, caller_report_bytes{};
+  uint64_t temporary_allocations{}, temporary_tracked_copy_bytes{};
+  resident_merger_collect_round_trace rounds[4]{};
+  resident_merger_collect_all_report last{}; // Real LAST call, including failure.
+  merge_metrics merge{}; // CUMULATIVE retained-owner history; never summed.
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -1314,6 +1349,16 @@ class workspace {
   bool collect_merger_all(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
                            uint64_t radius, uint64_t pair_cap,
                            resident_merger_collect_all_report&, error&) noexcept;
+  // COUNT/MAX_ROUNDS/PATIENCE1..4; fixed seed and checked contiguous round IDs.
+  // All inputs are by value (including values borrowed from a previous report).
+  // No extra snapshot or output publication; accepted PUBLIC prefixes survive
+  // later failure. A round is attempted when its ALL call is entered, even if
+  // that call rejects before its source preparation; only success observes an
+  // objective/updates idle. Patience has priority over the last round limit.
+  bool collect_merger_all_rounds(merger_handle, uint64_t sample_seed, uint64_t start, size_t count,
+                                  uint64_t radius, uint64_t pair_cap,
+                                  uint64_t max_rounds, uint64_t patience,
+                                  resident_merger_collect_rounds_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.

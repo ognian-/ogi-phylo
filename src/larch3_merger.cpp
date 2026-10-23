@@ -427,6 +427,127 @@ bool workspace::collect_merger_all(merger_handle handle, uint64_t seed, uint64_t
   return produce_merger_impl(handle, seed, 0, start, count, radius, pair_cap,
     0, radius_spr_collect_acceptance::strict_profitable, nullptr, nullptr, err, nullptr, nullptr, &report);
 }
+bool workspace::collect_merger_all_rounds(merger_handle handle, uint64_t seed, uint64_t start,
+                                          size_t count, uint64_t radius, uint64_t pair_cap,
+                                          uint64_t max_rounds, uint64_t patience,
+                                          resident_merger_collect_rounds_report& report,
+                                          error& err) noexcept {
+  // Every input has already been copied by value, even if the caller supplied
+  // a handle/scalar from this report's previous contents.
+  report = {}; err = {};
+  report.sample_seed = seed; report.start = start; report.count = count;
+  report.radius = radius; report.pair_cap = pair_cap;
+  report.max_rounds = max_rounds; report.patience = patience;
+  report.caller_report_bytes = sizeof(report);
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle,err)) {
+    report.problem = err.code; report.problem_offset = err.offset;
+    return false;
+  }
+  error observation{};
+  inspect_merger(handle,report.before,observation);
+  const auto finish = [&](bool succeeded) noexcept {
+    report.merge = merger_->native.metrics; // ONE cumulative owner observation.
+    observation = {}; inspect_merger(handle,report.status,observation);
+    if (!succeeded) { report.problem = err.code; report.problem_offset = err.offset; }
+    return succeeded;
+  };
+  if (!merger_->native.usable()) {
+    fail(err,errc::invalid_graph,0,"retained merger is poisoned; retire it before collection");
+    return finish(false);
+  }
+  if (merger_->native.retained_subdag_status().dirty) {
+    fail(err,errc::invalid_graph,0,"retained merger collection requires READY; explicitly publish/reconcile staged or waiting roots first");
+    return finish(false);
+  }
+  if (!count || count > 4 || !max_rounds || max_rounds > 4 ||
+      !patience || patience > 4 || !radius || !pair_cap) {
+    fail(err,errc::resource_limit,0,"ALL rounds need count/rounds/patience1..4 and positive radius/pair cap");
+    return finish(false);
+  }
+  uint64_t logical_count{}, last_id{}, history{}, cells{}, candidates{}, ranks{}, bytes{};
+  if (!checked_mul(count,max_rounds,logical_count) ||
+      !checked_add(start,logical_count-1,last_id) ||
+      !checked_mul(pair_cap,2,history) || history > uint64_t(__INT64_MAX__)/4 ||
+      history > __SIZE_MAX__/(2*sizeof(uint64_t)) ||
+      !checked_mul(count,pair_cap,cells) ||
+      !checked_mul(cells,sizeof(radius_spr_candidate),candidates) ||
+      !checked_mul(cells,sizeof(radius_spr_rank),ranks) ||
+      !checked_add(candidates,ranks,bytes) || bytes > __SIZE_MAX__) {
+    fail(err,errc::overflow,0,"ALL rounds logical ID/history/journal plan overflows");
+    return finish(false);
+  }
+  const auto cancelled = [&]() noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err,errc::unsupported,0,"ALL rounds cancelled; accepted public input prefix is retained");
+    return true;
+  };
+  for (uint64_t round = 0; round < max_rounds; ++round) {
+    if (cancelled()) return finish(false);
+    auto& trace = report.rounds[round];
+    trace.round = round; trace.start = start + round*count;
+    trace.attempted = report.attempted = true; ++report.attempted_rounds;
+    trace.best_observed_objective = report.best_observed_objective;
+    trace.idle_rounds = report.idle_rounds;
+    // This synchronous call joins and retires ALL private owners/queries before
+    // returning. No previous source or assigned owner survives to the next one.
+    const bool succeeded = collect_merger_all(handle,seed,trace.start,count,radius,pair_cap,report.last,err);
+    const auto& last = report.last;
+    trace.completed = succeeded; trace.cancelled = last.cancelled;
+    if (!succeeded) { trace.problem = err.code; trace.problem_offset = err.offset; }
+    trace.baseline_added = last.baseline_added; trace.alternatives_added = last.alternatives_added;
+    trace.public_add_attempts = last.baseline_added + last.alternatives_added;
+    for (size_t i = 0; i < count; ++i) {
+      // Successful imports from every ordinal are already counted above; only
+      // an actual failed import can add one visible attempted-but-not-added row.
+      const auto& baseline = last.baseline[i];
+      const auto& alternative = last.last.jobs[i].assignment;
+      trace.public_add_attempts += baseline.add_attempted && !baseline.added;
+      trace.public_add_attempts += alternative.add_attempted && !alternative.added;
+      const auto& search = last.phase.jobs[i].search;
+      trace.pairs += search.pairs; trace.scored_pairs += search.scored_pairs;
+      trace.query_count += search.query_count; trace.ranked_moves += search.ranked_moves;
+    }
+    const auto account = [&](resident_spr_budget const& budget) noexcept {
+      trace.temporary_allocations += budget.allocations;
+      trace.temporary_tracked_copy_bytes += budget.tracked_copy_bytes;
+    };
+    account(last.source_budget); account(last.controller);
+    for (size_t i = 0; i < count; ++i) { account(last.working[i]); account(last.assigned[i]); }
+    trace.reserved_bytes = last.reserved_bytes; trace.total_ns = last.total_ns;
+    if (last.reserved_bytes > report.reserved_bytes) report.reserved_bytes = last.reserved_bytes;
+    report.public_add_attempts += trace.public_add_attempts;
+    report.baseline_added += last.baseline_added; report.alternatives_added += last.alternatives_added;
+    report.replay_batches_attempted += last.replay_batches_attempted;
+    report.replay_batches_verified += last.replay_batches_verified;
+    report.replay_batches_completed += last.replay_batches_completed;
+    report.rounds_ns += last.total_ns;
+    report.temporary_allocations += trace.temporary_allocations;
+    report.temporary_tracked_copy_bytes += trace.temporary_tracked_copy_bytes;
+    report.cancelled = report.cancelled || last.cancelled;
+    if (!succeeded) return finish(false);
+
+    ++report.completed_rounds;
+    const auto objective = last.phase.preparation.minimum_mutations;
+    trace.objective_observed = true; trace.observed_pre_round_objective = objective;
+    report.observed_pre_round_objective = objective;
+    if (!report.objective_observed || objective < report.best_observed_objective) {
+      report.best_observed_objective = objective; report.idle_rounds = 0;
+    } else ++report.idle_rounds;
+    report.objective_observed = true;
+    trace.best_observed_objective = report.best_observed_objective;
+    trace.idle_rounds = report.idle_rounds;
+    // Match the pre-round-observation policy: check AFTER successful work. The
+    // final native import may already have improved CURRENT beyond this score.
+    if (report.idle_rounds >= patience) {
+      report.completed = report.patience_triggered = true;
+      return finish(true);
+    }
+  }
+  report.completed = report.round_limit_reached = true;
+  return finish(true);
+}
 bool workspace::walk_merger(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                             uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                             uint64_t max_steps, resident_merger_walk_report& report,
