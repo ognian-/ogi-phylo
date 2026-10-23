@@ -309,6 +309,22 @@ struct merge_partition_novelty_report {
   uint64_t lookup_memo_hits{}, lookup_index_probes{}, lookup_missing_branches{}, total_ns{};
   errc problem{errc::none}; uint64_t problem_offset{};
 };
+struct merge_prepared_partition_novelty_report {
+  bool attempted{}, complete{};
+  uint64_t partition_prefix{}, source_nodes{}, prepared_nodes{}, names{}, unknown_names{};
+  uint64_t physical_inner_nodes{}, unique_inner_labels{}, duplicate_inner_labels{};
+  uint64_t existing_labels{}, novel_labels{};
+  // Temporary buffers and label hash slots only; excludes leaf-store backing /
+  // index, pool overhead and the two separately reported memo maps.
+  // rank_map_bytes is INCLUDED in payload_bytes, not an additional charge.
+  uint64_t payload_bytes{}, rank_map_bytes{}, transfer_map_bytes{}, lookup_memo_bytes{};
+  uint64_t source_branches{}, transfer_roots{}, transfer_branches{}, transfer_memo_hits{};
+  uint64_t transfer_union_calls{}, transfer_union_visits{}, query_branches{};
+  uint64_t lookup_roots{}, lookup_branches{}, lookup_memo_hits{}, lookup_index_probes{}, lookup_missing_branches{};
+  // Whole QUERY budget after scratch retires; peak may include earlier work.
+  uint64_t query_current_bytes{}, query_peak_bytes{}, total_ns{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+};
 struct merge_impl;
 class merge_dag {
   memory_budget* memory_{};
@@ -338,6 +354,17 @@ class merge_dag {
   bool count_novel_tree_partitions(const merge_partition_view&, const graph&,
                                     memory_budget& query, merge_partition_novelty_report&,
                                     error&) const noexcept;
+  // Ready STRUCTURAL complete/anchored/selected preparations only. Count
+  // unique INNER (exact projected genome, local child-clade partition) labels,
+  // excluding UA/leaves. Presence in the captured owner prefix ignores genome.
+  // Unknown names make only containing labels novel. All borrowed owner,
+  // preparation and source bytes/ledgers stay immutable through return. QUERY
+  // is distinct from all three budgets; every private scratch owner retires.
+  // As with TREE queries, report/error/view/QUERY must not overlap the borrowed
+  // owners or their payload. Errors never poison or change those owners.
+  bool count_novel_prepared_partitions(const merge_partition_view&, const merge_preparation&,
+                        memory_budget& query, merge_prepared_partition_novelty_report&,
+                        error&) const noexcept;
   // Complete semantically valid reference-UA inputs only. References must
   // match byte for byte, and one sample identity must have one genome.
   // Genomes are projected from edge records; invalid cached handles are

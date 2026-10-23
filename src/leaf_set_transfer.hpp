@@ -22,7 +22,7 @@ class leaf_set_transfer {
   bool attempted_{}, ready_{};
   bool import_root(uint64_t, unsigned, uint64_t&, error&) noexcept;
   bool prepare_impl(const leaf_set_store&, leaf_set_store&, const uint64_t*, size_t,
-                     bool, error&) noexcept;
+                     bool, bool, error&) noexcept;
  public:
   leaf_set_transfer() noexcept = default;
   leaf_set_transfer(const leaf_set_transfer&) = delete;
@@ -37,6 +37,12 @@ class leaf_set_transfer {
   // Union visits/new destination branches can exceed source branch visits.
   bool prepare_remapped(const leaf_set_store&, leaf_set_store&, const uint64_t*,
                          size_t count, error&) noexcept;
+  // Unknown local names use UINT64_MAX. Known entries must still be strictly
+  // increasing/injective and <=INT64_MAX. Import ONLY roots containing known
+  // ranks exclusively; an unknown leaf fails and poisons this session. The caller
+  // proves containment before import, without flattening descendant members.
+  bool prepare_known_ranks(const leaf_set_store&, leaf_set_store&, const uint64_t*,
+                            size_t count, error&) noexcept;
   bool import(leaf_set_handle, leaf_set_handle&, error&) noexcept;
   uint64_t source_branches() const noexcept { return bound_; }
   uint64_t map_bytes() const noexcept { return map_.capacity() * sizeof(uint64_t); }

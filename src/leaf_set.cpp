@@ -151,14 +151,18 @@ bool leaf_set_store::find_existing(const leaf_set_store& query,leaf_set_handle i
 bool merge_detail::leaf_set_transfer::prepare(const leaf_set_store& source,
                                              leaf_set_store& destination,
                                              error& err) noexcept {
-  return prepare_impl(source, destination, nullptr, 0, false, err);
+  return prepare_impl(source, destination, nullptr, 0, false, false, err);
 }
 bool merge_detail::leaf_set_transfer::prepare_remapped(const leaf_set_store& source,
     leaf_set_store& destination, const uint64_t* ranks, size_t count, error& err) noexcept {
-  return prepare_impl(source, destination, ranks, count, true, err);
+  return prepare_impl(source, destination, ranks, count, true, false, err);
+}
+bool merge_detail::leaf_set_transfer::prepare_known_ranks(const leaf_set_store& source,
+    leaf_set_store& destination, const uint64_t* ranks, size_t count, error& err) noexcept {
+  return prepare_impl(source, destination, ranks, count, true, true, err);
 }
 bool merge_detail::leaf_set_transfer::prepare_impl(const leaf_set_store& source,
-    leaf_set_store& destination, const uint64_t* ranks, size_t count, bool remapped,
+    leaf_set_store& destination, const uint64_t* ranks, size_t count, bool remapped, bool allow_unknown,
     error& err) noexcept {
   if (attempted_) { ready_ = false; return fail(err, errc::invalid_graph, 0, "leaf-set transfer is one-shot"); }
   attempted_ = true;
@@ -171,9 +175,19 @@ bool merge_detail::leaf_set_transfer::prepare_impl(const leaf_set_store& source,
         (count && (!ranks || reinterpret_cast<uintptr_t>(ranks) % alignof(uint64_t) ||
                    bytes > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(ranks))))
       return fail(err, errc::invalid_graph, 0, "invalid leaf-set lexical rank map span");
-    for (size_t i = 0; i < count; ++i)
-      if (ranks[i] > uint64_t(__INT64_MAX__) || (i && ranks[i - 1] >= ranks[i]))
-        return fail(err, errc::invalid_graph, i, "leaf-set lexical rank map must be injective and increasing");
+    if (allow_unknown) {
+      uint64_t previous{}; bool known{};
+      for (size_t i = 0; i < count; ++i) {
+        if (ranks[i] == __UINT64_MAX__) continue;
+        if (ranks[i] > uint64_t(__INT64_MAX__) || (known && previous >= ranks[i]))
+          return fail(err,errc::invalid_graph,i,"known leaf-set ranks must be injective and increasing");
+        previous = ranks[i]; known = true;
+      }
+    } else {
+      for (size_t i = 0; i < count; ++i)
+        if (ranks[i] > uint64_t(__INT64_MAX__) || (i && ranks[i - 1] >= ranks[i]))
+          return fail(err, errc::invalid_graph, i, "leaf-set lexical rank map must be injective and increasing");
+    }
     ranks_ = ranks; rank_count_ = count; remapped_ = true;
   }
   source_ = &source; destination_ = &destination; bound_ = source.nodes_.size();
@@ -191,6 +205,8 @@ bool merge_detail::leaf_set_transfer::import_root(uint64_t root, unsigned depth,
     if (!remapped_) { out = root; return true; }
     const auto rank = rank_of(root);
     if (rank >= rank_count_) return fail(err, errc::invalid_graph, rank, "prepared leaf rank is outside its map");
+    if (ranks_[size_t(rank)] == __UINT64_MAX__)
+      return fail(err,errc::invalid_graph,rank,"prepared leaf rank is unknown in this transfer");
     out = leaf_tag | ranks_[size_t(rank)]; return true;
   }
   if (depth >= 64 || root > bound_)

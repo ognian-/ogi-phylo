@@ -1393,6 +1393,164 @@ bool merge_dag::count_novel_tree_partitions(const merge_partition_view& requeste
   }
   report.complete = true; return true;
 }
+bool merge_dag::count_novel_prepared_partitions(const merge_partition_view& requested,
+    const merge_preparation& prepared, memory_budget& query,
+    merge_prepared_partition_novelty_report& report, error& err) const noexcept {
+  const auto view = requested;
+  if (!usable() || view.owner != this || view.partition_prefix > impl_->partitions.size() || impl_->universe == none)
+    return fail(err,errc::invalid_graph,0,"invalid partition novelty owner/view");
+  if (!prepared.ready_ || !prepared.source_ || !prepared.memory_)
+    return fail(err,errc::invalid_graph,0,"partition novelty requires a ready preparation");
+  if (!prepared.structure_)
+    return fail(err,errc::unsupported,0,"partition novelty requires a structural preparation");
+  if (&query == memory_ || &query == prepared.memory_ || &query == prepared.source_->memory)
+    return fail(err,errc::invalid_graph,0,"prepared partition novelty needs a distinct private QUERY budget");
+  report = {}; err = {}; report.partition_prefix = view.partition_prefix;
+  struct account {
+    merge_prepared_partition_novelty_report& report; const memory_budget& query; error& err;
+    uint64_t start{clock_ns()};
+    ~account() {
+      report.total_ns = clock_ns()-start; report.query_current_bytes = query.current();
+      report.query_peak_bytes = query.peak();
+      if (!report.complete) { report.problem = err.code; report.problem_offset = err.offset; }
+    }
+  } observed{report,query,err};
+  report.attempted = true;
+  const auto& m = *impl_; const auto& s = *prepared.structure_;
+  const auto& g = *prepared.source_; const auto* selected = prepared.selected_;
+  report.source_nodes = g.nodes.size(); report.names = s.names.size();
+  report.prepared_nodes = selected ? uint64_t(selected->order.size()) : g.topological.size();
+  report.source_branches = s.sets.stored_nodes();
+  return [&]() noexcept {
+    buffer<uint64_t> ranks{query,true}, unique{query,true}, partition{query,true};
+    buffer<uint8_t> unknown{query,true}; buffer<leaf_set_handle> mapped{query,true};
+    hash_index labels{query}; labels.memory = &query;
+    struct payload_account {
+      merge_prepared_partition_novelty_report& report;
+      const buffer<uint64_t>& ranks; const buffer<uint64_t>& unique; const buffer<uint64_t>& partition;
+      const buffer<uint8_t>& unknown; const buffer<leaf_set_handle>& mapped; const hash_index& labels;
+      ~payload_account() {
+        report.rank_map_bytes = ranks.capacity()*sizeof(uint64_t);
+        // Each term is a live QUERY allocation, bounded by its charged bytes.
+        report.payload_bytes = report.rank_map_bytes + unique.capacity()*sizeof(uint64_t) +
+          partition.capacity()*sizeof(uint64_t) + unknown.capacity() +
+          mapped.capacity()*sizeof(leaf_set_handle) + labels.slots.capacity()*sizeof(hash_index::slot);
+      }
+    } payload{report,ranks,unique,partition,unknown,mapped,labels};
+    if (g.nodes.size() > __SIZE_MAX__)
+      return fail(err,errc::overflow,0,"prepared partition novelty node range overflows");
+    if (!ranks.resize(s.names.size(),err) || !unknown.resize(size_t(g.nodes.size()),err)) return false;
+    for (auto& flag : unknown) flag = 0;
+    // Binary names establish a monotone local->global rank map. Unknown
+    // identities stay explicit sentinels; neither owner text nor ranks change.
+    for (uint64_t rank = 0; rank < s.ordered.size(); ++rank) {
+      const auto& name = s.names[size_t(s.ordered[size_t(rank)])];
+      uint64_t hash = 14695981039346656037ULL;
+      for (uint64_t k = 0; k < name.text.size; ++k) hash = (hash ^ s.byte(name,k))*1099511628211ULL;
+      const auto sample = m.text_index.find(m.hashed(hash),[&](uint64_t candidate) {
+        const auto& known = m.texts[candidate]; if (known.count != name.text.size) return false;
+        for (uint64_t k = 0; k < name.text.size; ++k) if (m.bytes[known.begin+k] != s.byte(name,k)) return false;
+        return true;
+      });
+      if (sample == none) { ranks[size_t(rank)] = none; ++report.unknown_names; }
+      else {
+        if (sample >= m.sample_ranks.size()) return fail(err,errc::invalid_graph,rank,"invalid owner lexical rank");
+        ranks[size_t(rank)] = m.sample_ranks[size_t(sample)];
+      }
+    }
+    const auto node_id = [&](uint64_t order) noexcept {
+      return selected ? selected->order[size_t(order)] : g.topological[order];
+    };
+    uint64_t max_clades{};
+    for (uint64_t order = report.prepared_nodes; order-- > 0;) {
+      const auto id = node_id(order); const auto& n = g.nodes[id]; const auto& label = s.labels[size_t(id)];
+      if (n.kind == node_kind::leaf) {
+        unknown[size_t(id)] = ranks[size_t(s.names[size_t(label.name)].rank)] == none;
+      } else {
+        for (uint64_t k = 0; k < n.outgoing_count; ++k)
+          unknown[size_t(id)] = unknown[size_t(id)] || unknown[size_t(g.edges[g.outgoing[n.outgoing_begin+k]].child)];
+      }
+      if (n.kind != node_kind::inner) continue;
+      ++report.physical_inner_nodes;
+      if (label.count > max_clades) max_clades = label.count;
+    }
+    if (report.physical_inner_nodes > __SIZE_MAX__ || max_clades > __SIZE_MAX__)
+      return fail(err,errc::overflow,0,"prepared partition novelty workspace overflows");
+    if (!unique.reserve(size_t(report.physical_inner_nodes),err) ||
+        !partition.resize(size_t(max_clades),err) || !mapped.resize(s.partitions.size(),err)) return false;
+    for (uint64_t order = 0; order < report.prepared_nodes; ++order) {
+      const auto id = node_id(order); if (g.nodes[id].kind != node_kind::inner) continue;
+      const auto& label = s.labels[size_t(id)];
+      auto hash = mix(prepared.genomes_.fingerprint(prepared.nodes_[size_t(id)]),label.count);
+      for (uint64_t k = 0; k < label.count; ++k) hash = mix(hash,s.partitions[size_t(label.begin+k)].id);
+      const auto duplicate = labels.find(m.hashed(hash),[&](uint64_t previous) {
+        const auto& other = s.labels[size_t(previous)];
+        if (label.count != other.count || !prepared.genomes_.exact_equal(
+              prepared.nodes_[size_t(id)],prepared.nodes_[size_t(previous)])) return false;
+        for (uint64_t k = 0; k < label.count; ++k) {
+          const auto a = s.partitions[size_t(label.begin+k)], b = s.partitions[size_t(other.begin+k)];
+          if (a.id != b.id || a.count != b.count) return false;
+        }
+        return true;
+      });
+      if (duplicate != none) { ++report.duplicate_inner_labels; continue; }
+      if (!unique.push(id,err) || !labels.insert(m.hashed(hash),id,err)) return false;
+      ++report.unique_inner_labels;
+    }
+    storage_pool pool{}; leaf_set_store sets{};
+    if (!pool.initialize(query,m.options.storage,err) || !sets.initialize(query,pool,err,m.options.force_hash_collisions)) return false;
+    merge_detail::leaf_set_transfer transfer;
+    leaf_set_lookup_metrics lookup{};
+    struct work_account {
+      merge_prepared_partition_novelty_report& r; const merge_detail::leaf_set_transfer& transfer;
+      const leaf_set_store& sets; const leaf_set_lookup_metrics& lookup;
+      ~work_account() {
+        r.transfer_map_bytes=transfer.map_bytes(); r.transfer_roots=transfer.roots;
+        r.transfer_branches=transfer.branches; r.transfer_memo_hits=transfer.memo_hits;
+        r.transfer_union_calls=transfer.union_calls; r.transfer_union_visits=transfer.union_visits;
+        r.query_branches=sets.stored_nodes(); r.lookup_roots=lookup.roots; r.lookup_branches=lookup.branches;
+        r.lookup_memo_hits=lookup.memo_hits; r.lookup_index_probes=lookup.index_probes;
+        r.lookup_missing_branches=lookup.missing_branches;
+      }
+    } work{report,transfer,sets,lookup};
+    if (!transfer.prepare_known_ranks(s.sets,sets,ranks.data(),ranks.size(),err)) return false;
+    // Complete all private global-rank remapping BEFORE any const lookup: both
+    // lookup stores and the memo binding then remain frozen until return.
+    for (const auto id : unique) {
+      if (unknown[size_t(id)]) continue;
+      const auto& label = s.labels[size_t(id)];
+      for (uint64_t k = 0; k < label.count; ++k)
+        if (!transfer.import(s.partitions[size_t(label.begin+k)],mapped[size_t(label.begin+k)],err)) return false;
+    }
+    buffer<uint64_t> memo{query,true};
+    if (sets.stored_nodes() > __SIZE_MAX__)
+      return fail(err,errc::overflow,0,"prepared partition novelty memo range overflows");
+    if (!memo.resize(size_t(sets.stored_nodes()),err)) return false;
+    report.lookup_memo_bytes = memo.capacity()*sizeof(uint64_t);
+    for (const auto id : unique) {
+      const auto& label = s.labels[size_t(id)]; bool exists = !unknown[size_t(id)];
+      // A monotone injective binding preserves the prepared sorted partition.
+      for (uint64_t k = 0; k < label.count && exists; ++k) {
+        leaf_set_handle found{}; bool present{};
+        if (!m.leaf_storage.find_existing(sets,mapped[size_t(label.begin+k)],memo.data(),memo.size(),found,present,lookup,err)) return false;
+        if (!present) { exists = false; break; }
+        const auto wrapper = m.leaf_index.find(m.hashed(mix(0x13de8c57ULL,found.id)),
+          [&](uint64_t candidate) { return m.leaf_sets[candidate].id == found.id; });
+        if (wrapper == none) exists = false; else partition[size_t(k)] = wrapper;
+      }
+      if (exists) {
+        auto hash = mix(0xcbf29ce484222325ULL,label.count);
+        for (uint64_t k = 0; k < label.count; ++k) hash = mix(hash,partition[size_t(k)]);
+        const auto found = m.partition_index.find(m.hashed(hash),[&](uint64_t candidate) {
+          return m.sequence_equal(m.partitions,candidate,partition.data(),size_t(label.count));
+        });
+        exists = found != none && found < view.partition_prefix;
+      }
+      if (exists) ++report.existing_labels; else ++report.novel_labels;
+    }
+    report.complete = true; return true;
+  }();
+}
 retained_subdag_state merge_dag::retained_subdag_status() const noexcept {
   if (!impl_) return {};
   const auto& m = *impl_;
