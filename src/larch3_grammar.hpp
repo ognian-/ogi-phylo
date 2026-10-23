@@ -43,6 +43,7 @@ inline constexpr uint64_t merger_walk_checkpoints_kind = 50;
 inline constexpr uint64_t merger_walk_fanout_kind = 51;
 inline constexpr uint64_t merger_walk_checkpoints_fanout_kind = 52;
 inline constexpr uint64_t merger_walk_weighted_kind = 53;
+inline constexpr uint64_t merger_collect_all_kind = 54;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -59,7 +60,9 @@ struct resident_command_syntax {
   uint64_t kind{}, candidates{}, name_count{}, edge_count{};
   ckit::grammar::token_range names[5]{};
   // Bounded integer captures: source edges or explicit minimum-operation IDs.
+  // Kind54 alone retains five original checked-expression ranges here.
   ckit::grammar::token_range source_edges[7]{};
+  ckit::span problem{};
 };
 enum class object_path : uint64_t { none, quoted, named };
 enum class object_action : uint16_t {

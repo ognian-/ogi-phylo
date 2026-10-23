@@ -46,6 +46,7 @@ constexpr atom spr_min_collect_keyword{atom_kind::literal, {"spr_min_collect", 1
 constexpr atom merger_collect_keyword{atom_kind::literal, {"merger_collect", 14}};
 constexpr atom merger_collect_neutral_keyword{atom_kind::literal, {"merger_collect_neutral", 22}};
 constexpr atom merger_walk_neutral_keyword{atom_kind::literal, {"merger_walk_neutral", 19}};
+constexpr atom merger_collect_all_keyword{atom_kind::literal, {"merger_collect_all", 18}};
 constexpr atom opening{atom_kind::literal, {"(", 1}};
 constexpr atom comma{atom_kind::literal, {",", 1}};
 constexpr atom closing{atom_kind::literal, {")", 1}};
@@ -517,6 +518,10 @@ constexpr atom merger_collect_neutral_production[]{merger_collect_neutral_keywor
 constexpr atom merger_walk_neutral_production[]{merger_walk_neutral_keyword, opening, name, comma,
   merger_collect_seed, comma, minimum_seed, comma, feedback_count, comma,
   feedback_radius, comma, feedback_pair_cap, comma, collect_moves, comma, walk_steps, closing};
+// One identifier plus five original argument ranges. The role leaf checks
+// only whole roles; numeric syntax/folding is independently staged later.
+constexpr atom merger_collect_all_production[]{merger_collect_all_keyword, opening, rn0, comma,
+  re1, comma, re2, comma, re3, comma, re4, comma, re5, closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -597,6 +602,9 @@ constexpr production merger_collect_neutral_alternatives[]{
 constexpr production merger_walk_neutral_alternatives[]{
   {uint32_t(merger_walk_neutral_kind), uint64_t{1} << (merger_walk_neutral_kind - 1), merger_walk_neutral_production, 18}
 };
+constexpr production merger_collect_all_alternatives[]{
+  {uint32_t(merger_collect_all_kind), uint64_t{1} << (merger_collect_all_kind - 1), merger_collect_all_production, 14}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -648,7 +656,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merger_collect_neutral_kind), {merger_collect_neutral_alternatives, 1, true},
    "expected merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); numeric arguments must be single decimal uint64 literals", 1, 1, 6},
   {uint32_t(merger_walk_neutral_kind), {merger_walk_neutral_alternatives, 1, true},
-   "expected merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS)", 1, 1, 7}
+   "expected merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS)", 1, 1, 7},
+  {uint32_t(merger_collect_all_kind), {merger_collect_all_alternatives, 1, true},
+   "expected merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)", 1, 1, 5}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -671,12 +681,13 @@ constexpr production fragment_prefix[]{
   {uint32_t(spr_min_best_many_kind), 0, spr_min_best_many_production, 1},
   {uint32_t(spr_min_descent_many_kind), 0, spr_min_descent_many_production, 1},
   {uint32_t(spr_min_feedback_kind), 0, spr_min_feedback_production, 1},
-  {uint32_t(spr_min_collect_kind), 0, spr_min_collect_production, 1}
+  {uint32_t(spr_min_collect_kind), 0, spr_min_collect_production, 1},
+  {uint32_t(merger_collect_all_kind), 0, merger_collect_all_production, 1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 16, false}, {fragment_prefix + 16, 5, false}
+  {fragment_prefix, 16, false}, {fragment_prefix + 16, 6, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
@@ -1510,6 +1521,37 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
   if (!operation) return status::invalid;
   output = {};
   output.kind = operation->kind;
+  if (operation->kind == merger_collect_all_kind) {
+    // The same token-tree boundary composition used by the other expression
+    // commands retains exact nested ranges and their real wrapper parent.
+    output.problem = context.subject().source;
+    original_arguments arguments{};
+    const auto composed = compose_original_arguments(context,begin,end,arguments);
+    if (composed != status::matched) { output.problem = arguments.problem; return composed; }
+    const auto wrapper = context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+    argument_input roles{&context,&arguments,input.raw(0),wrapper.first_token,
+                         wrapper.first_token+wrapper.token_count-1};
+    const token_stream role_stream{&roles,roles.count(),argument_token};
+    syntax_matches matched{};
+    const auto outcome = match(operation->syntax,role_stream,0,role_stream.count,matched,
+                               {argument_role,&roles,2});
+    if (outcome == status::invalid || outcome == status::exhausted) return outcome;
+    if (outcome != status::matched) return status::native_error;
+    if (matched.count != 1 || matched.matches[0].id != operation->kind) return status::invalid;
+    const auto& selected = matched.matches[0];
+    resident_command_syntax prepared{};
+    prepared.kind = selected.id; prepared.candidates = selected.candidates;
+    prepared.name_count = 1; prepared.edge_count = 5;
+    for (size_t i = 0; i < 6; ++i) {
+      const auto& capture = selected.captures[i];
+      if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)
+        return status::invalid;
+      if (!i) prepared.names[0] = arguments.ranges[i];
+      else prepared.source_edges[i-1] = arguments.ranges[i];
+    }
+    output = prepared;
+    return status::matched;
+  }
   syntax_matches matches{};
   const auto outcome = match(operation->syntax, stream, 0, count, matches);
   if (outcome == status::matched && matches.count == 1) {
