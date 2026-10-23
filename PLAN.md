@@ -3,7 +3,7 @@
 ## Current authorization — C66–75 / larch98–107
 
 The latest request2026-10-23 authorizes TEN NEW consecutive coordinated campaigns
-after completed C65/larch97. Progress **1/10 at final reviewed clean closure; SAME goal ACTIVE**, counted only in
+after completed C65/larch97. Progress **1/10; SAME goal ACTIVE**, counted only in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c6675--larch98107).
 Write each concrete plan before code and derive later scopes from verified
 predecessor findings. Aim at closing actual non-ML larch2 merging/optimizer gaps.
@@ -32,7 +32,49 @@ ownership/parallel/sanitizer checks, concise RESULTS and scoped local commits
 precede each genuine clean/drained closure. Root max4 GLOBAL compiler jobs;
 drain before reserved large/timing runs, retain originals/large artifacts outside
 Git. No automatic20B/history replay, release framework or eleventh campaign.
-Concrete App98 scope and qualification follow below; count only at paired closure.
+Campaign98 is closed. Current Campaign99 follows; no second campaign counted.
+
+## Campaign99 — resident structural prepared transactions: planned,1/10
+
+Selected after actual paired66/98 clean/drained closure at1/10. Expose98's real
+structural work through BOTH existing resident merge_graphs_prepared and
+add_merger_prepared using explicit per-call merge_preparation_scope overloads.
+Old signatures delegate genomes_only; existing scripts/defaults/wires stay.
+Scope larch3.hpp, larch3_workspace.cpp and larch3_merger.cpp ONLY. Forward scope
+through the SAME unique-job/ordered-import helper, with no new kernel/owner /
+scheduler/command or capacity change. Invalid enum rejects before report reset /
+native work; stage handles before reset as today, including borrowed inputs.
+Unique exact sources share preparation, EACH ordered argument still imports.
+
+Keep parent report layout; nested98 per-job/per-import fields already expose
+scope/structural/transfer work. Record caller sizeof in receipts, never as an
+owned-budget charge. Whole held admission includes registry LIMITs plus MERGE,
+OUTPUT, CTRL and U private preparation LIMITs. Retained includes existing MERGE
+ONCE, CTRL and U private LIMITs, with NO output/snapshot allocation. Native batch
+source/controller CURRENT accounting is separate from resident held LIMITs.
+All prep jobs join before first import; whole failures publish nothing, retained
+actual prefixes/native poison and earlier WAITING intents remain honest. Output
+survives source drops; retained operation uses no new registry/output slot.
+
+Independent resident D,B,C,B literal science (U3/N4) proves actual structural
+consumption/zero repeated rank/clade unions, every occurrence/weight/genotype,
+P1/P4 and source-free publication. Guards cover invalid scope/report/input
+aliases, private quota/full slots, prep barrier versus destination conflict /
+retained prefix poison, dirty/WAITING intent preservation and old defaults.
+Reuse98's mature fixture without replaying its private transfer/deep-comb matrix.
+Affected prepared transaction native/CLI controls plus focused D/A/U/T apply.
+
+Use an opt-in real-input mode in the new focused native harness for ONE bounded
+compatible10k DAG/tree12/tree13/repeat recipe, N4/U3 at structuralP1/P4, with an
+equivalent baseline if practical. Report real prep/transfer/serial import /
+snapshot wall, bytes/copies/max-child RSS and exact owned result science;
+no product command or benchmark framework. Root reserves exclusive native
+measurement after compiler jobs drain; existing explicit budgets apply and
+failure is recorded rather than hidden. No automatic20B or timing-win gate.
+Shared C67 framing work proceeds in parallel. External67/99 originals, independent
+authors/review, scoped commits and actual clean/drained closure precede ordinal2
+ONCE under the same active ten-campaign goal. Broader fragment parallelism and
+optimizer orchestration remain to be advanced from verified findings.
 
 ## Campaign98 — opt-in parallel structural merge preparation: complete at final clean closure,1/10
 
