@@ -1021,6 +1021,9 @@ struct automatic_round_options {
   // Additional real LIMITs: ONE original snapshot and COUNT initial TREEs,
   // separate from selected extraction and optional inner refresh SOURCE.
   uint64_t source_bytes{uint64_t{128} << 20}, initial_tree_bytes{uint64_t{128} << 20};
+  // Applies to original CURRENT TREEs, conditional whole refresh and fresh
+  // drift retries in this call. Objective-only DP probes remain count-free.
+  minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};
@@ -1029,6 +1032,7 @@ struct resident_auto_round_trace {
   // Successful original PRE-iteration rawDP only, never a post-import minimum.
   uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
   uint64_t initial_score[4]{}, initial_ua_score[4]{};
+  uint64_t initial_minimum_trees{}, initial_count_payload_bytes{}, initial_count_nodes{}, initial_count_edges{};
   uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{}, completed_stages{}, refresh_completed{};
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
 };
@@ -1081,6 +1085,7 @@ struct resident_auto_drift_row {
   errc fanout_problem{errc::none}; uint64_t fanout_problem_offset{};
   bool fanout_depth_known{};
   uint64_t fanout_endpoint_depth{}, fanout_effective_radius{};
+  uint64_t sample_rng_draws{}, sample_selection_signature{}; // TREE sampling, not move RNG.
   radius_spr_walk_step last{}; // Actual LAST attempted segment step, not scan-best.
 };
 struct resident_auto_drift_trace {
@@ -1094,6 +1099,8 @@ struct resident_auto_drift_trace {
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
   // Actual entry/post snapshot geometry, separate from raw-DP observations.
   uint64_t source_nodes{}, source_edges{}, source_mutations{}, post_nodes{}, post_edges{}, post_mutations{};
+  minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges}; // Copied outer setting.
+  uint64_t minimum_trees{}, count_payload_bytes{}, count_nodes{}, count_edges{}; // Actual preparation work.
 };
 struct resident_merger_auto_drift_report {
   automatic_drift_options operation{};
@@ -1360,7 +1367,8 @@ class workspace {
                             resident_merger_auto_all_report* = nullptr,
                             resident_merger_auto_best_report* = nullptr,
                             resident_merger_auto_radii_report* = nullptr,
-                            resident_merger_auto_rounds_report* = nullptr) noexcept;
+                            resident_merger_auto_rounds_report* = nullptr,
+                            minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
                                 resident_merger_auto_best_report* = nullptr,
@@ -1371,7 +1379,8 @@ class workspace {
                           memory_budget* tree_memory, working_tree** working, graph* trees,
                           const size_t* rows, size_t size, uint64_t seed, uint64_t start,
                           size_t count, uint64_t generation,
-                          resident_current_tree_report&, error&) noexcept;
+                          resident_current_tree_report&, error&,
+                          minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
   bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
                                  resident_current_objective_report&, error&) noexcept;
   bool collect_merger_auto_rounds_impl(merger_handle, uint64_t start, size_t count,
@@ -1383,13 +1392,22 @@ class workspace {
   bool run_auto_drift_attempt(merger_handle, uint64_t iteration, uint64_t attempt,
                                uint64_t start, size_t count, resident_merger_auto_drift_report&,
                                resident_auto_drift_trace&, error&) noexcept;
+  bool walk_merger_fanout_impl(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&, const radius_spr_collect_options&,
+                    fanout_radius_policy, minimum_sampling_policy,
+                    resident_merger_walk_fanout_report&, error&) noexcept;
+  bool walk_merger_fanout_impl(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&, const radius_spr_collect_options&,
+                    fanout_radius_policy, minimum_sampling_policy,
+                    resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
                                   resident_merger_collect_report*, resident_merger_walk_report*, error&,
                                   resident_merger_walk_checkpoints_report* = nullptr,
                                   resident_walk_fanout_report* = nullptr,
-                                  resident_merger_collect_all_report* = nullptr) noexcept;
+                                  resident_merger_collect_all_report* = nullptr,
+                                  minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;

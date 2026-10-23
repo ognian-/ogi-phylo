@@ -13,6 +13,9 @@ bool valid_merger_name(const char* name) noexcept {
 bool valid_fanout_radius_policy(fanout_radius_policy policy) noexcept {
   return policy == fanout_radius_policy::fixed || policy == fanout_radius_policy::endpoint_depth;
 }
+bool valid_minimum_sampling_policy(minimum_sampling_policy policy) noexcept {
+  return policy == minimum_sampling_policy::local_edges || policy == minimum_sampling_policy::full_minimum_trees;
+}
 resident_merge_budget observe(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
@@ -643,6 +646,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     return finish(false);
   }
   const auto& selection = copied.selection; const auto& radii = copied.radii; const auto& scoring = radii.scoring;
+  if (!valid_minimum_sampling_policy(copied.sampling_policy)) {
+    fail(err,errc::invalid_graph,0,"invalid minimum sampling policy"); return finish(false);
+  }
   if (!count || count > 4 || !copied.max_iterations || copied.max_iterations > 4 ||
       !copied.patience || copied.patience > 4 || !radii.max_stages || radii.max_stages > 64 ||
       selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
@@ -747,6 +753,10 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       &common,&last.last,&last,&report);
     last.completed = succeeded; last.cancelled = common.cancelled; last.total_ns = clock_ns()-began;
     trace.prepared = report.initial.complete; trace.completed = succeeded; trace.cancelled = common.cancelled || report.initial.cancelled;
+    trace.initial_minimum_trees = report.initial.preparation.minimum_trees;
+    trace.initial_count_payload_bytes = report.initial.preparation.count_payload_bytes;
+    trace.initial_count_nodes = report.initial.preparation.count_nodes;
+    trace.initial_count_edges = report.initial.preparation.count_edges;
     if (!succeeded) { trace.problem = err.code; trace.problem_offset = err.offset; }
     for (size_t i = 0; i < count; ++i) {
       trace.initial_score[i] = report.initial.rows[i].score; trace.initial_ua_score[i] = report.initial.rows[i].ua_score;
@@ -819,6 +829,7 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     uint64_t start, size_t count, resident_merger_auto_drift_report& report,
     resident_auto_drift_trace& trace, error& err) noexcept {
   trace = {}; trace.iteration = iteration; trace.attempt = attempt;
+  trace.sampling_policy = report.rounds.operation.sampling_policy;
   trace.start = start; trace.count = count; trace.attempted = true;
   trace.best_observed_objective = report.rounds.best_observed_objective;
   trace.idle_before = trace.idle_after = report.rounds.idle_iterations;
@@ -838,16 +849,22 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
   bool walked{};
   if (policy.every_step) {
     resident_merger_walk_checkpoints_fanout_report work{};
-    walked = walk_merger_checkpoints_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,policy.fanout_radius,work,err);
+    walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
+      policy.fanout_radius,trace.sampling_policy,work,err);
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations;
     trace.source_nodes = common.initial.nodes; trace.source_edges = common.initial.edges;
     trace.source_mutations = common.initial.mutations;
+    trace.minimum_trees = common.phase.preparation.minimum_trees;
+    trace.count_payload_bytes = common.phase.preparation.count_payload_bytes;
+    trace.count_nodes = common.phase.preparation.count_nodes; trace.count_edges = common.phase.preparation.count_edges;
     trace.baseline_added = common.baseline_added; trace.checkpoint_added = common.checkpoint_added;
     trace.reserved_bytes = common.reserved_bytes; trace.cancelled = common.cancelled;
     for (size_t i = 0; i < count; ++i) {
       auto& row = report.last[i]; bool seen{};
+      row.sample_rng_draws = common.phase.views[i].selection.rng_draws;
+      row.sample_selection_signature = common.phase.views[i].selection.selection_signature;
       trace.public_add_attempts += failed_add(common.baseline[i]);
       for (const auto& level : common.level) if (level.jobs[i].active) {
         observe_drift_segment(level.jobs[i].segment,row,seen);
@@ -864,16 +881,22 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     for (size_t i = 0; i < count; ++i) { account(common.working[i]); account(common.assigned[i]); }
   } else {
     resident_merger_walk_fanout_report work{};
-    walked = walk_merger_fanout(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,policy.fanout_radius,work,err);
+    walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
+      policy.fanout_radius,trace.sampling_policy,work,err);
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations;
     trace.source_nodes = common.initial.nodes; trace.source_edges = common.initial.edges;
     trace.source_mutations = common.initial.mutations;
+    trace.minimum_trees = common.phase.preparation.minimum_trees;
+    trace.count_payload_bytes = common.phase.preparation.count_payload_bytes;
+    trace.count_nodes = common.phase.preparation.count_nodes; trace.count_edges = common.phase.preparation.count_edges;
     trace.baseline_added = common.baseline_added; trace.endpoint_added = common.endpoint_added;
     trace.reserved_bytes = common.reserved_bytes; trace.cancelled = common.cancelled;
     for (size_t i = 0; i < count; ++i) {
       auto& row = report.last[i]; const auto& job = common.phase.jobs[i]; bool seen{};
+      row.sample_rng_draws = common.phase.views[i].selection.rng_draws;
+      row.sample_selection_signature = common.phase.views[i].selection.selection_signature;
       observe_drift_segment(job.search,row,seen); row.status = job.search_status;
       row.problem = job.problem; row.problem_offset = job.problem_offset;
       row.endpoint_added = common.endpoint[i].added;
@@ -1065,15 +1088,26 @@ bool workspace::walk_merger_fanout(merger_handle handle, uint64_t sample_seed, u
                             size_t count, const radius_spr_walk_options& operation,
                             const radius_spr_collect_options& collection, fanout_radius_policy policy,
                             resident_merger_walk_fanout_report& report, error& err) noexcept {
+  return walk_merger_fanout_impl(handle,sample_seed,start,count,operation,collection,policy,
+    minimum_sampling_policy::local_edges,report,err);
+}
+bool workspace::walk_merger_fanout_impl(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            const radius_spr_collect_options& collection, fanout_radius_policy policy,
+                            minimum_sampling_policy sampling_policy,
+                            resident_merger_walk_fanout_report& report, error& err) noexcept {
   if (!valid_fanout_radius_policy(policy))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
+  if (!valid_minimum_sampling_policy(sampling_policy))
+    return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
   const auto copied = operation; const auto collect = collection;
   report = {}; auto& common = report.common;
   common.operation = copied; report.fanout.operation = collect; report.fanout.radius_policy = policy;
   common.sample_seed = sample_seed; common.move_seed = copied.move_seed; common.start = start; common.count = count;
   common.radius = copied.radius; common.pair_cap = copied.pair_cap; common.max_steps = copied.max_steps;
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
-    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &common, err, nullptr, &report.fanout);
+    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, &common, err, nullptr, &report.fanout,
+    nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,sampling_policy);
 }
 bool workspace::walk_merger_checkpoints_fanout(merger_handle handle, uint64_t sample_seed, uint64_t start,
                             size_t count, const radius_spr_walk_options& operation,
@@ -1085,14 +1119,25 @@ bool workspace::walk_merger_checkpoints_fanout(merger_handle handle, uint64_t sa
                             size_t count, const radius_spr_walk_options& operation,
                             const radius_spr_collect_options& collection, fanout_radius_policy policy,
                             resident_merger_walk_checkpoints_fanout_report& report, error& err) noexcept {
+  return walk_merger_fanout_impl(handle,sample_seed,start,count,operation,collection,policy,
+    minimum_sampling_policy::local_edges,report,err);
+}
+bool workspace::walk_merger_fanout_impl(merger_handle handle, uint64_t sample_seed, uint64_t start,
+                            size_t count, const radius_spr_walk_options& operation,
+                            const radius_spr_collect_options& collection, fanout_radius_policy policy,
+                            minimum_sampling_policy sampling_policy,
+                            resident_merger_walk_checkpoints_fanout_report& report, error& err) noexcept {
   if (!valid_fanout_radius_policy(policy))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
+  if (!valid_minimum_sampling_policy(sampling_policy))
+    return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
   const auto copied = operation; const auto collect = collection;
   report = {}; auto& common = report.common;
   common.operation = copied; report.fanout.operation = collect; report.fanout.radius_policy = policy;
   common.sample_seed = sample_seed; common.start = start; common.count = count;
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
-    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, nullptr, err, &common, &report.fanout);
+    copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, nullptr, err, &common, &report.fanout,
+    nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,sampling_policy);
 }
 bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                                      uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
@@ -1106,7 +1151,8 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
                                      resident_merger_auto_all_report* automatic,
                                      resident_merger_auto_best_report* weighted,
                                      resident_merger_auto_radii_report* radii,
-                                     resident_merger_auto_rounds_report* rounds) noexcept {
+                                     resident_merger_auto_rounds_report* rounds,
+                                     minimum_sampling_policy sampling_policy) noexcept {
   auto report = automatic ? producer_observation{*automatic} : fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
@@ -1146,7 +1192,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     if (automatic) return collect_merger_auto_impl(owner.native,*automatic,err,weighted,radii,rounds);
     if (fragments) return collect_merger_fragments_impl(owner.native,*fragments,err);
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
-      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all);
+      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all,sampling_policy);
   }();
   if (!owner.native.usable()) {
     owner.phase = merger_phase::failed;

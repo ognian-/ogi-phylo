@@ -124,7 +124,8 @@ void retire_work(resident_retired_work_totals& total, const spr_metrics& value) 
 bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_plan& plan,
     const workspace_options& options, memory_budget& source, memory_budget& controller,
     resident_feedback_snapshot& snapshot, minimum_mutation_report& preparation,
-    bool& was_cancelled, error& err, const char* cancellation_message) noexcept {
+    bool& was_cancelled, error& err, const char* cancellation_message,
+    minimum_sampling_policy sampling_policy = minimum_sampling_policy::local_edges) noexcept {
   const auto cancelled = [&]() noexcept {
     if (!options.cancellation.stop_requested()) return false;
     was_cancelled = true; fail(err,errc::unsupported,0,cancellation_message); return true;
@@ -142,7 +143,7 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
   if (!snapshot.validated || cancelled()) return false;
   auto preparation_options = source_options; preparation_options.memory = &controller;
   preparation_options.root_boundary = {&current.genome_storage,current.nodes[current.root].genome};
-  const bool prepared = plan.initialize(current,preparation_options,preparation,err,options.cancellation);
+  const bool prepared = plan.initialize(current,preparation_options,sampling_policy,preparation,err,options.cancellation);
   was_cancelled = was_cancelled || preparation.cancelled;
   return prepared;
 }
@@ -403,6 +404,7 @@ struct workspace::feedback_step {
   const graph** selected_sources{};
   memory_budget* selected_memory{};
   memory_budget* refresh_memory{};
+  minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
   bool evaluating{};
   bool ranking{};
   bool collecting() const noexcept { return all || collect || (fanout && ranking); }
@@ -1182,7 +1184,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
                                           resident_merger_walk_report* walk, error& err,
                                           resident_merger_walk_checkpoints_report* checkpoints,
                                           resident_walk_fanout_report* fanout,
-                                          resident_merger_collect_all_report* all) noexcept {
+                                          resident_merger_collect_all_report* all,
+                                          minimum_sampling_policy sampling_policy) noexcept {
   const bool walking = walk || checkpoints;
   auto report = all ? retained_work_observation{*all} : checkpoints ? retained_work_observation{*checkpoints}
               : walk ? retained_work_observation{*walk} : retained_work_observation{*collect};
@@ -1300,6 +1303,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
                            executor, candidates, unused_epochs, ranks, nullptr, nullptr, reservation};
         step.walk_steps = &steps;
         step.fanout = fanout;
+        step.sampling_policy = sampling_policy;
         if (checkpoints) {
           step.checkpoints = checkpoints;
           produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
@@ -1497,7 +1501,7 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     memory_budget& controller, memory_budget& source_memory, memory_budget* working_memory,
     memory_budget* tree_memory, working_tree** working, graph* trees, const size_t* rows,
     size_t size, uint64_t seed, uint64_t start, size_t count, uint64_t generation,
-    resident_current_tree_report& observed, error& err) noexcept {
+    resident_current_tree_report& observed, error& err, minimum_sampling_policy sampling_policy) noexcept {
   observed = {}; observed.attempted = true; observed.count = size;
   for (size_t j = 0; j < size; ++j) {
     const auto i = rows[j]; auto& row = observed.rows[i]; row.active = true;
@@ -1517,7 +1521,7 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     const auto message = generation ? "resident SPR cancelled at a synchronous boundary; no outputs published"
                                     : "CURRENT TREE preparation cancelled; accepted public prefix is retained";
     if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
-          observed.snapshot,observed.preparation,observed.cancelled,err,message)) return false;
+          observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy)) return false;
     tree_sampler sampler{};
     if (!sampler.initialize(plan,err) || cancelled()) return false;
     const load_options preparation_options{.memory=&controller,.storage=options_.storage,.workers=1,
@@ -1700,7 +1704,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         const size_t rows[4]{0,1,2,3};
         const bool prepared = build_current_trees(merger,executor,controller,initial_source,
           working,initial_memory,pointers,initial_trees,rows,count,rounds->operation.sample_seed,
-          start,count,0,rounds->initial,err);
+          start,count,0,rounds->initial,err,rounds->operation.sampling_policy);
         report.cancelled = report.cancelled || rounds->initial.cancelled;
         if (!prepared || cancelled()) return false;
         // Private entry: these are verified owned outputs of the real builder.
@@ -1768,6 +1772,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = weighted;
       step.radii = radii;
+      step.sampling_policy = rounds ? rounds->operation.sampling_policy : minimum_sampling_policy::local_edges;
       if (radii && radii->operation.refresh_whole) {
         step.refresh_trees = fragments; step.selected_sources = sources;
         step.selected_memory = extracted; step.refresh_memory = &refresh_memory;
@@ -2098,7 +2103,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           .max_nodes=options_.max_nodes, .max_edges=options_.max_edges,
           .root_boundary={&source.genome_storage, source.nodes[source.root].genome}};
         const auto source_started = clock_ns();
-        const bool source_ready = plan.initialize(source, prepare_options, observed_minimum.preparation,
+        const auto sampling_policy = feedback ? feedback->sampling_policy : minimum_sampling_policy::local_edges;
+        const bool source_ready = plan.initialize(source, prepare_options, sampling_policy, observed_minimum.preparation,
           err, options_.cancellation) && sampler.initialize(plan, err);
         observed_minimum.source_prepare_ns = clock_ns() - source_started;
         report.cancelled = observed_minimum.preparation.cancelled;
@@ -2617,7 +2623,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           const bool built = build_current_trees(feedback->merger,executor,controller,
             *feedback->refresh_memory,working_memory,feedback->selected_memory,working,
             feedback->refresh_trees,rows,refresh_count,radii->operation.refresh_seed,start,
-            count,observed.generation,prepared,err);
+            count,observed.generation,prepared,err,feedback->sampling_policy);
           observed.snapshot = prepared.snapshot; observed.preparation = prepared.preparation;
           observed.sampling = prepared.sampling; observed.assignment = prepared.assignment;
           observed.sampling_source_current_bytes = prepared.sampling_source_current_bytes;
