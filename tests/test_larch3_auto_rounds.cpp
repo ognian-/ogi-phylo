@@ -23,6 +23,11 @@ bool open(larch3::workspace& w,const char* path,larch3::merger_handle& merger,la
   if(!w.load("source",path,input,e)||!w.begin_merger("builder",input,merger,began,e)||!w.drop_graph(input,e))return false;
   for(unsigned i=0;i<16;++i){char name[24]{};snprintf(name,sizeof name,"held%u",i);if(!w.load(name,path,held[i],e))return false;}return w.object_count()==16;
 }
+// Loaded graphs share MAIN with temporary descriptor allocations. Their
+// payload/metrics/live ownership stay fixed; the global history cannot freeze.
+bool unchanged_raw_payload(const fitch_test::frozen& saved,const graph& g){bool same=saved.count==fitch_test::frozen::size(g);
+  if(same)saved.transfer(g,nullptr,same);return same&&saved.live==g.memory->current()&&
+    !memcmp(&saved.metrics,&g.metrics,sizeof(saved.metrics))&&!memcmp(&saved.genomes,&g.genome_storage.metrics(),sizeof(saved.genomes));}
 struct totals{uint64_t allocations{},copies{};};
 totals retired_work(const larch3::resident_merger_auto_rounds_report& r){totals out{};const auto& c=r.last.last.common;
   const auto add=[&](const larch3::resident_spr_budget& b){out.allocations+=b.allocations;out.copies+=b.tracked_copy_bytes;};
@@ -64,7 +69,8 @@ void science(const char* path,storage_backend backing,uint32_t workers,uint64_t 
       count*(operation.initial_tree_bytes+o.working_bytes+2*o.output_bytes);
     CHECK(r.reserved_bytes==reservation&&c.reserved_bytes==reservation&&r.iterations[iterations-1].temporary_allocations==work.allocations&&
       r.iterations[iterations-1].temporary_tracked_copy_bytes==work.copies);
-    CHECK(w.object_count()==16&&w.reserved_bytes()==reserved&&main.current()==current&&frozen.unchanged(*original)&&initial.attempted&&initial.complete&&
+    CHECK(w.object_count()==16&&w.reserved_bytes()==reserved&&main.current()==current&&original->memory==&main&&unchanged_raw_payload(frozen,*original)&&
+      main.allocation_count()>frozen.allocations&&main.tracked_copy_bytes()>=frozen.copies&&initial.attempted&&initial.complete&&
       initial.snapshot.complete&&initial.snapshot.validated&&initial.preparation.prepared&&initial.preparation.minimum_mutations==(iterations==1?5u:2u)&&
       initial.sampling.succeeded==count&&initial.assignment.succeeded==count&&last.completed&&last.completed_stages==2&&last.stage_limit_reached&&
       last.refresh_completed==uint64_t(iterations==1)&&c.count==count&&c.start==start&&c.merge.graphs_added==r.merge.graphs_added&&
