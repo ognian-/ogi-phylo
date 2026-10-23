@@ -3,7 +3,7 @@
 ## Current authorization — C61–65 / larch93–97
 
 The latest request2026-10-23 authorizes exactly FIVE NEW consecutive coordinated
-campaigns after completed C60/larch92. Progress **1/5; SAME goal ACTIVE**, counted
+campaigns after completed C60/larch92. Progress **2/5; SAME goal ACTIVE**, counted
 only in the [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c6165--larch9397).
 First audit bounded ALL-profitable directed-move collection and usable retained
 merge-back beyond the fixed top-four prefix, then write the concrete plan BEFORE
@@ -16,7 +16,7 @@ clean/drained closure. Root max4 GLOBAL compiler jobs; preserve first failures
 and large artifacts externally. No automatic20B/history replay, release/timing /
 biology gate or sixth campaign. Previous completed boundaries remain historical.
 
-## Campaign94 — checked ALL-collector scripting: planned
+## Campaign94 — checked ALL-collector scripting: complete,2/5
 
 Selected from actual C61/App93 closure at1/5. Expose ONE
 merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP) command reaching ONLY the
@@ -57,6 +57,31 @@ NeedInput/EPIPE. Use existing independent literal science, not production output
 as oracle. Affected Release/focused D/A/U/T, max4 GLOBAL jobs/external62/94;
 count2 only after paired reviewed/scoped committed clean-drained closure, then
 derive95. No timing/biology/full-parity or CURRENT-objective/patience claim.
+
+Frontend `b1536b4`, copied writer/registration `1530bfe`, grammar `489c236`,
+actual command `7e7e19d` and CLI `d8a494c` pass independent source reviews.
+FIRST Release18/19 passes all13 native and155 old CLI children; only the new
+CLI fails because a newline completes its constant declarations before the
+command submission. Reviewed TEST-only `d548463` changes that newline to a
+space while retaining the genuine numeric NeedInput newline and ALL science.
+Affected CLI-only retry passes28 children; qualified19 is18+1, not FIRST19 or
+an old155 replay. FIRST D/A/U/T10/10 PASS with28 new children each. Actual stay
+fread16383/fgetcEOF and new help-signature checks pass;16314 remains a decoded
+source count, not a separate measured child. Earlier Python reservation review
+correctly distinguishes shared MAIN-loaded graph slots from private outputs.
+No production/scientific repair or performance/full-parity claim. Originals,
+schemas, literal25N46E28M/eight-world science and costs remain in RESULTS/external
+62.9caItb. Paired C62 and final independent review/scoped clean-drained closure
+count ordinal2 ONCE at SAME ACTIVE2/5.
+
+Recommended next, not selected here: a bounded typed ALL-round driver on the
+same retained merger, reusing each completed round's authoritative
+phase.preparation.minimum_mutations for reference-like patience. Name it the
+OBSERVED PRE-ROUND CURRENT objective: never the last selected/Fitch score, final
+post-round minimum or convergence proof. Retire private owners between rounds,
+retain honest public failure prefixes, and copy only scalar traces plus LAST.
+This advances non-ML optimizer parity without a new scoring kernel or extra
+snapshot/DP pass. Select95 only after genuine paired closure.
 
 ## Campaign93 — all-profitable directed collection and retained merge-back: complete,1/5
 

@@ -5,7 +5,7 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [checked ALL-collector scripting](#ninety-fourth-campaign-checked-all-collector-scripting), qualification as below; paired final review/scoped clean-drained closure is pending before counting ordinal2 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE1/5; no95 is selected and previous histories are not recounted.
+Current implementation: [checked ALL-collector scripting](#ninety-fourth-campaign-checked-all-collector-scripting), qualified as below; paired final review/scoped committed clean-drained closure counts ordinal2 ONCE. The SAME C61–65/larch93–97 goal remains ACTIVE2/5; no95 is selected in this closure and previous histories are not recounted.
 
 ## Ninety-fourth campaign: checked ALL-collector scripting
 
@@ -62,8 +62,9 @@ the full signature. Decoded16314B is a source count, not a separately measured
 byte count; no extra help child ran. Originals remain external
 `campaign62-larch94.9caItb`; all App compiler/runtime jobs are drained.
 Configured incremental/nonisolated observations imply no cold compiler/RSS,
-speedup, biological improvement or full non-ML parity. Paired closure is pending;
-the SAME five-campaign goal remains1/5 until ordinal2 is counted ONCE.
+speedup, biological improvement or full non-ML parity. Paired C62 qualifies;
+final independent documentation/evidence review and scoped committed clean-
+drained closure count ordinal2 ONCE at SAME ACTIVE2/5.
 
 ## Ninety-third campaign: ALL-profitable directed collection
 
