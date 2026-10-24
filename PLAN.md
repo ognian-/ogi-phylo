@@ -1,5 +1,49 @@
 # ogi-phylo / larch3 development plan
 
+## Current authorization — C86–95 / larch118–127
+
+Exactly ten NEW campaigns; **0/10, SAME goal ACTIVE** from clean App50e8d8c /
+shared6b399ff / Ca84a007 / libogi cd0b04f. The
+[new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
+owns progress. Previous117 and earlier are completed history. Advance actual
+non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
+payload/occurrence correctness and useful performance feedback; novel algorithms
+follow parity. Commit plans before code and count reviewed clean/drained pairs.
+
+## Campaign118 — owned all-minimum mutation-record DAG trim: planned
+
+Two existing production files sampling.hpp/sampling.cpp. Add native trim and
+exact verify_trim on minimum_mutation_plan, reusing generic selected-DAG emit /
+finalize and existing cost access. Keep every ROOT-REACHABLE edge satisfying its
+clade minimum, including ties, sharing reached source nodes once. Exclude all
+nonoptimal and root-unreachable branches, even locally optimal excluded subtrees.
+One bounded closure/remap plus checked graph/payload sizing, no sampled TREE,
+RNG, count table, WORK/Fitch, new pool or intermediary graph. Existing sampling
+and counted-policy behavior stays unchanged; a local cost plan can trim a2^64
+optimal family without requesting counts. Inherit the actual source boundary.
+
+Fresh explicit-budget output owns full text/samples/annotations/reference,
+physical float bits, mutations/no-ops/alleles and exact source embedding. Borrowed
+source/plan/budgets stay immutable and live through each synchronous operation;
+output survives their retirement. Native quota/cancellation failure leaves a
+destroyable partial fresh output, never a changed source; resident ALLNONE and
+script/optimizer integration remain later. Check caps/arithmetic/budget aliases /
+freshness before unsafe use and preserve prestop/cleanup truth.
+
+Verifier proves exact reachable closure/ALL ties and payload/genome/source-ID
+embedding with semantic validation, without TREE N−1 or repeated-child rules.
+Root minimum is per represented tree's stored mutation-record objective, not
+allele count, DAG union record total, float weight or fresh Fitch optimum.
+Independent records fixture8N11E9M12A/worlds[5,4,4] must trim to7N8E6M9A/two
+minimum4 trees, while fresh WORK Fitch can be2. Four-completion all-ties source
+retains all4 physical worlds/shared descendants. Cover worse/unreachable branches,
+nonfirst incoming, UA cost, signed-zero/weights/metadata/binary names/permutations,
+quota/cancel/aliases, source-free ownership and exact64 overflow independence.
+Use P1/P4 configurations where meaningful without claiming the closure is
+parallel. NEW science/guard, nearest minimum/sampling controls and relevant
+sanitizers; record actual build/work/memory domains. No resident/full-parity or
+timing-win claim, broad history/full20B/release gate.
+
 ## Current authorization — C76–85 / larch108–117
 
 Exactly ten NEW campaigns under one goal, **10/10 complete; SAME goal COMPLETE**
