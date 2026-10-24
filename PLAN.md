@@ -12,6 +12,43 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign121 — unrestricted source sampling in automatic optimization: planned
+
+Selected after actual88/120 closure07:14:33UTC, Appd74fd46/shared35f537d/C93216d1.
+Reference non-ML random sampling chooses ALL physical clade alternatives while
+still observing CURRENT minimum parsimony. Current automatic builder always
+restricts its prepared sampler to minimum edges. Close that behavioral gap in
+initial CURRENT samples AND conditional whole-tree refresh; proper chosen clades
+stay fixed. This is source selection, not uniformity over all represented trees.
+
+Five existing files sampling.hpp/sampling.cpp and resident header/merger/workspace.
+Add explicit tree_sampling_domain minimum_records(default)/all_local and additive
+sampler initialization from a ready validated plan. Old initializer retains exact
+minimum behavior; all-local uses existing unrestricted choice/replay domain with
+no repeat semantic validation, new count table, snapshot, pool or kernel. Keep the
+cost plan for raw PRE minimum objective, distinct from selected stored mutations
+and fresh Fitch. Preserve useful initial selected-record observations if LAST is
+overwritten, copying actual metrics only. Automatic preflight rejects invalid
+domains, all-local+full_minimum_trees and all-local+enabled drift before work.
+No gratuitous ban on borrowing an already counted valid plan in the native API.
+
+Independent two-topology oracle:11N14E3M, AB|CD versus AC|BD; AAA leaves/inners
+except AC CAA, costs0/3. Seed1979/id0 all-local selects worse AC|BD (one draw),
+fresh Fitch0 adds AC AAA plus three edges, yielding CURRENT12N17E3M. Default
+minimum chooses AB|CD with no draw and keeps11N14E3M. Pin strict-negative filtering
+with zero coefficients rather than claiming an invented biological win. A separate
+accepted-move fixture must prove real conditional refresh uses all-local too;
+zero-coefficient baseline-only work cannot trigger that refresh.
+
+Native sampler plus typed automatic workflow science/guards cover keyed IDs,
+P1/P4/backends, actual ordered mergeback/payload/occurrences, minimum versus chosen
+record/Fitch domains, incompatibility/prestop/alias/quota checks, honest accepted
+prefixes on later failure and owned outputs after input/MERGE retirement. Keep
+held MAX and retired-work SUM accounting; do not add another command permutation.
+Use nearest existing controls/relevant sanitizers and measured build/RSS/copy
+feedback. Full optimizer/sampling/non-ML parity remains unfinished; reviewed
+scoped commits and actual clean/drained closure count4 under the SAME ACTIVE goal.
+
 ## Campaign120 — authored trimmed-publication and save workflow: complete at reviewed clean closure,3/10
 
 Expose ONE command merger_publish_trimmed(DEST,M,SOURCE_BYTES), then existing
