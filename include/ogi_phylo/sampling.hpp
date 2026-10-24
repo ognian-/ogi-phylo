@@ -45,6 +45,24 @@ struct minimum_mutation_report {
   uint64_t minimum_trees{}, count_payload_bytes{}, count_mark_nodes{}, count_mark_edges{};
   uint64_t count_nodes{}, count_edges{}, count_clades{}, count_ns{};
 };
+struct minimum_trim_report {
+  bool attempted{}, complete{}, cancelled{};
+  uint64_t source_nodes{}, source_edges{}, minimum_mutations{};
+  // Selected mutation/allele totals describe the retained DAG edge UNION,
+  // unlike minimum_mutations, which is the raw record cost of EACH tree.
+  // RNG/signature/choice-group fields stay zero. Text tables are copied whole.
+  sampling_metrics projection{};
+  uint64_t budget_current_bytes{}, budget_peak_bytes{}, total_ns{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+};
+struct minimum_trim_validation_report {
+  bool attempted{}, complete{}, cancelled{};
+  uint64_t source_nodes{}, source_edges{}, minimum_mutations{};
+  sampling_validation_metrics validation{};
+  uint64_t source_edges_examined{}, workspace_bytes{};
+  uint64_t budget_current_bytes{}, budget_peak_bytes{}, total_ns{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+};
 
 // Owns one cost per source node and borrows an exactly validated, immutable
 // source. Both source and preparation budget outlive this owner, every bound
@@ -82,6 +100,21 @@ class minimum_mutation_plan {
     return source_ && policy_ == minimum_sampling_policy::full_minimum_trees
       ? counts_[size_t(source_->root)] : 0;
   }
+  // Keep ALL root-reachable minimum edges/ties in one owned DAG, sharing each
+  // reached source node once. No RNG/count table is required. Output must be
+  // fresh; its private budget differs from both source and preparation budgets.
+  // The actual source UA is inherited. An explicit boundary must equal it.
+  // Failure may leave a destroy-only partial output. Source/plan stay frozen
+  // through trim/verification; a completed output survives their retirement.
+  // Report/error/options/output must not overlap borrowed owner payloads.
+  bool trim(graph& fresh_output, const load_options&, minimum_trim_report&,
+             error&, ogi::stop_token = {}) const noexcept;
+  // Independent exact closure/ALL-tie, provenance, payload and genome proof.
+  // Scratch budget is distinct from source, preparation AND candidate budgets;
+  // all scratch retires before the final budget observation. It does not call
+  // trim/the producer selector or enforce TREE-only N-1/repeated-child rules.
+  bool verify_trim(const graph&, const load_options&, minimum_trim_validation_report&,
+                    error&, ogi::stop_token = {}) const noexcept;
 };
 
 // Borrows an exactly validated, immutable source. Source and sampler must
