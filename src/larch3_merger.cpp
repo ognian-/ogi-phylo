@@ -70,6 +70,23 @@ struct producer_observation {
     : before{r.before}, status{r.status}, total_ns{r.total_ns}, problem{r.problem},
       problem_offset{r.problem_offset}, merge{r.merge} {}
 };
+// These publications share only their real reconciliation/ownership lifecycle.
+// Snapshot versus trim/verification records remain in their concrete reports.
+struct publication_observation {
+  object_handle& result;
+  merger_stats& status;
+  retained_subdag_reconcile_report& reconciliation;
+  bool& published; bool& cancelled;
+  uint64_t& output_nodes; uint64_t& output_edges;
+  uint64_t& output_mutations; uint64_t& output_alleles; uint64_t& total_ns;
+  merge_metrics& merge;
+  resident_merge_budget& output;
+  template<class Report> explicit publication_observation(Report& r) noexcept
+    : result{r.result}, status{r.status}, reconciliation{r.reconciliation},
+      published{r.published}, cancelled{r.cancelled}, output_nodes{r.output_nodes},
+      output_edges{r.output_edges}, output_mutations{r.output_mutations},
+      output_alleles{r.output_alleles}, total_ns{r.total_ns}, merge{r.merge}, output{r.output} {}
+};
 // A failed publication destroys its graph before observing/destroying its
 // budget. The retained native merger is intentionally not part of this owner.
 struct staged_merger_output {
@@ -1216,19 +1233,37 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
 
 bool workspace::publish_merger(const char* name, merger_handle handle, object_handle& result,
                                resident_merger_publish_report& report, error& err) noexcept {
-  return publish_merger_impl(name, handle, result, report, nullptr, err);
+  return publish_merger_impl(name, handle, result, &report, nullptr, nullptr, 0, err);
 }
 bool workspace::publish_merger_prepared(const char* name, merger_handle handle, object_handle& result,
                                         resident_merger_prepared_publish_report& report, error& err) noexcept {
   report.plan = {};
-  return publish_merger_impl(name, handle, result, report.common, &report.plan, err);
+  return publish_merger_impl(name, handle, result, &report.common, &report.plan, nullptr, 0, err);
+}
+bool workspace::publish_merger_trimmed(const char* destination, merger_handle handle, uint64_t source_bytes,
+    object_handle& result, resident_merger_trimmed_publish_report& report, error& err) noexcept {
+  const auto result_address = reinterpret_cast<uintptr_t>(&result);
+  const auto report_address = reinterpret_cast<uintptr_t>(&report);
+  if (result_address <= report_address ? report_address-result_address < sizeof(result)
+                                       : result_address-report_address < sizeof(report))
+    return fail(err,errc::invalid_graph,0,"trimmed merger result overlaps its report");
+  char name[64]{}; const bool name_valid = valid_merger_name(destination);
+  if (name_valid) memcpy(name,destination,strlen(destination)+1);
+  const bool succeeded = publish_merger_impl(name_valid ? name : nullptr,handle,result,
+    nullptr,nullptr,&report,source_bytes,err);
+  if (!succeeded) { report.problem = err.code; report.problem_offset = err.offset; }
+  return succeeded;
 }
 bool workspace::publish_merger_impl(const char* name, merger_handle handle, object_handle& result,
-                                    resident_merger_publish_report& report, snapshot_plan_report* plan, error& err) noexcept {
+    resident_merger_publish_report* snapshot_report, snapshot_plan_report* plan,
+    resident_merger_trimmed_publish_report* trimmed, uint64_t source_bytes, error& err) noexcept {
   // Preserve the caller's output even if it aliases a field in the old report.
   // A report result is a new publication only when published is true.
   const auto previous_result = result;
-  report = {}; result = previous_result;
+  if (trimmed) *trimmed = {}; else *snapshot_report = {};
+  result = previous_result;
+  publication_observation report = trimmed ? publication_observation{*trimmed} :
+                                             publication_observation{*snapshot_report};
   operation_timer elapsed{report.total_ns};
   if (!valid_merger(handle, err)) return false;
   auto& owner = *merger_;
@@ -1237,11 +1272,26 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
     if (!owner.native.usable()) return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before publication");
     uint32_t slot{}; if (!graph_slot(name, slot, err)) return false;
     if (!options_.output_bytes) return fail(err, errc::resource_limit, 0, "retained merger publication needs a positive output limit");
+    if (trimmed) {
+      if (!source_bytes || !options_.controller_bytes || !options_.score_bytes)
+        return fail(err,errc::resource_limit,0,"trimmed merger publication needs positive SOURCE/controller/score limits");
+      trimmed->source.limit_bytes = source_bytes;
+      trimmed->controller.limit_bytes = options_.controller_bytes;
+      trimmed->score.limit_bytes = options_.score_bytes;
+      trimmed->output.limit_bytes = options_.output_bytes;
+    }
     workspace_snapshot snapshot{};
     if (!list_objects(snapshot, err)) return false;
     uint64_t reservation{};
     if (!checked_add(snapshot.reserved_bytes, options_.output_bytes, reservation))
       return fail(err, errc::overflow, 0, "retained-merger output aggregate reservation overflow");
+    if (trimmed) {
+      if (!checked_add(reservation,source_bytes,reservation) ||
+          !checked_add(reservation,options_.controller_bytes,reservation) ||
+          !checked_add(reservation,options_.score_bytes,reservation))
+        return fail(err,errc::overflow,0,"trimmed merger aggregate reservation overflow");
+      trimmed->reserved_bytes = reservation;
+    }
     if (reservation > options_.aggregate_bytes)
       return fail(err, errc::resource_limit, 0, "retained-merger output limit exceeds aggregate capacity");
     report.output.limit_bytes = options_.output_bytes;
@@ -1268,19 +1318,25 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
     const load_options options{.memory=output.memory, .storage=options_.storage, .workers=1,
       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
     if (cancelled()) return false;
-    report.snapshot_attempted = true;
-    auto started = clock_ns();
-    report.snapshot_complete = plan ? owner.native.snapshot_prepared(*output.value, options, *plan, err) :
-                                     owner.native.snapshot(*output.value, options, err);
-    report.snapshot_ns = clock_ns() - started;
-    if (!report.snapshot_complete) return false;
-    report.output_nodes = output.value->nodes.size(); report.output_edges = output.value->edges.size();
-    report.output_mutations = output.value->mutations.size(); report.output_alleles = output.value->alleles.size();
+    if (trimmed) {
+      if (!trim_merger_output(owner.native,source_bytes,*output.value,*output.memory,*trimmed,err)) return false;
+    } else {
+      snapshot_report->snapshot_attempted = true;
+      auto started = clock_ns();
+      snapshot_report->snapshot_complete = plan ? owner.native.snapshot_prepared(*output.value, options, *plan, err) :
+                                               owner.native.snapshot(*output.value, options, err);
+      snapshot_report->snapshot_ns = clock_ns() - started;
+      if (!snapshot_report->snapshot_complete) return false;
+      report.output_nodes = output.value->nodes.size(); report.output_edges = output.value->edges.size();
+      report.output_mutations = output.value->mutations.size(); report.output_alleles = output.value->alleles.size();
+    }
     if (cancelled()) return false;
-    started = clock_ns();
-    report.validated = validate_semantics(*output.value, options, err, &report.validation);
-    report.validation_ns = clock_ns() - started;
-    if (!report.validated || cancelled()) return false;
+    if (!trimmed) {
+      const auto started = clock_ns();
+      snapshot_report->validated = validate_semantics(*output.value, options, err, &snapshot_report->validation);
+      snapshot_report->validation_ns = clock_ns() - started;
+      if (!snapshot_report->validated || cancelled()) return false;
+    }
     auto& object = objects_[slot];
     memcpy(object.name, name, strlen(name) + 1); object.value = output.value; object.private_budget = output.memory;
     object.kind = object_kind::merged_result; object.load_number = 0;

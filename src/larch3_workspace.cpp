@@ -1458,6 +1458,38 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   }
   return succeeded;
 }
+bool workspace::trim_merger_output(merge_dag& merger, uint64_t source_bytes, graph& output,
+    memory_budget& output_memory, resident_merger_trimmed_publish_report& report, error& err) noexcept {
+  memory_budget source{source_bytes}, controller{options_.controller_bytes}, score{options_.score_bytes};
+  bool succeeded{};
+  {
+    graph current{}; minimum_mutation_plan plan{};
+    succeeded = [&]() noexcept {
+      if (!prepare_current_source(merger,current,plan,options_,source,controller,
+          report.snapshot,report.preparation,report.cancelled,err,
+          "trimmed merger publication cancelled; no result published")) return false;
+      const load_options output_options{.memory=&output_memory,.storage=options_.storage,.workers=1,
+        .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+      const bool trimmed = plan.trim(output,output_options,report.trim,err,options_.cancellation);
+      report.cancelled = report.cancelled || report.trim.cancelled;
+      if (!trimmed) return false;
+      report.output_nodes = output.nodes.size(); report.output_edges = output.edges.size();
+      report.output_mutations = output.mutations.size(); report.output_alleles = output.alleles.size();
+      auto verification_options = output_options; verification_options.memory = &score;
+      const bool verified = plan.verify_trim(output,verification_options,report.verification,err,options_.cancellation);
+      report.cancelled = report.cancelled || report.verification.cancelled;
+      return verified;
+    }();
+  }
+  // The published candidate owns all payload. Neither its SOURCE/plan nor the
+  // independent verifier's scratch survives into the registry commit.
+  const auto observe = [](const memory_budget& memory) noexcept -> resident_merge_budget {
+    return {memory.limit(),memory.current(),memory.peak(),memory.scratch_peak(),
+      memory.allocation_count(),memory.tracked_copy_bytes()};
+  };
+  report.source = observe(source); report.controller = observe(controller); report.score = observe(score);
+  return succeeded;
+}
 bool workspace::observe_merger_objective(merge_dag& merger, uint64_t source_bytes,
     resident_current_objective_report& report, error& err) noexcept {
   report = {}; const auto began = clock_ns();

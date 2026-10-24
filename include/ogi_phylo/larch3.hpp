@@ -631,6 +631,27 @@ struct resident_feedback_snapshot {
   snapshot_plan_report plan{};
   validation_metrics validation{};
 };
+struct resident_merger_trimmed_publish_report {
+  object_handle result{};
+  merger_stats status{};
+  retained_subdag_reconcile_report reconciliation{};
+  bool published{}, cancelled{};
+  errc problem{errc::none};
+  uint64_t problem_offset{}, reserved_bytes{}, total_ns{};
+  uint64_t output_nodes{}, output_edges{}, output_mutations{}, output_alleles{};
+  // One immutable canonical CURRENT snapshot and a local/cost-only plan.
+  // The minimum is per represented tree's stored mutation-record cost, not
+  // the retained DAG's union records or a fresh Fitch assignment.
+  resident_feedback_snapshot snapshot{};
+  minimum_mutation_report preparation{};
+  minimum_trim_report trim{};
+  minimum_trim_validation_report verification{};
+  merge_metrics merge{}; // CUMULATIVE retained MERGE history.
+  // Distinct owners, observed after SOURCE/plan/verification scratch retire.
+  // OUTPUT alone remains live after publication. Admission includes held MERGE
+  // once through inventory; caller-owned report storage is not an owner.
+  resident_merge_budget source{}, controller{}, score{}, output{};
+};
 struct resident_feedback_round_report {
   uint64_t round{}, generation{}, baseline_added{}, endpoint_eligible{}, endpoint_added{};
   bool attempted{}, completed{};
@@ -1353,7 +1374,11 @@ class workspace {
                              object_handle (&)[4], resident_extraction_batch_report&, error&,
                              resident_parallel_extraction_report* = nullptr) noexcept;
   bool publish_merger_impl(const char*, merger_handle, object_handle&,
-                           resident_merger_publish_report&, snapshot_plan_report*, error&) noexcept;
+                           resident_merger_publish_report*, snapshot_plan_report*,
+                           resident_merger_trimmed_publish_report*, uint64_t source_bytes,
+                           error&) noexcept;
+  bool trim_merger_output(merge_dag&, uint64_t source_bytes, graph&, memory_budget& output,
+                          resident_merger_trimmed_publish_report&, error&) noexcept;
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
                          size_t count, object_handle (&outputs)[4], resident_sample_report&,
                          resident_minimum_sample_report*, error&,
@@ -1988,6 +2013,14 @@ class workspace {
   // allocation/output failure leaves the usable merger available for retry.
   bool publish_merger_prepared(const char* destination, merger_handle, object_handle&,
                                resident_merger_prepared_publish_report&, error&) noexcept;
+  // Publish every root-optimal mutation-record path of CURRENT as one owned
+  // merged_result. Uses distinct SOURCE_BYTES/controller/score/output limits;
+  // no sampling, tree-count table or Fitch reassignment. WAITING does no graph
+  // work; READY reconciliation can persist after later private failure. The
+  // name and by-value handle may come from the old report. A result reference
+  // overlapping the report is rejected before either is written.
+  bool publish_merger_trimmed(const char* destination, merger_handle, uint64_t source_bytes,
+                              object_handle&, resident_merger_trimmed_publish_report&, error&) noexcept;
   // Destruction-only cleanup is allowed despite stop or native poison.
   bool retire_merger(merger_handle, resident_merger_retire_report&, error&) noexcept;
   // Publish ONE owned merged_result: the complete parent PLUS its variant with
