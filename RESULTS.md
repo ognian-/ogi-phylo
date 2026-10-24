@@ -5,7 +5,27 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [owned all-minimum DAG trim](#one-hundred-and-eighteenth-campaign-owned-all-minimum-dag-trim), qualified below. The first NEW C86–95/larch118–127 pair counts once at reviewed paired C86/scoped-commit/four-repo clean-drained closure; earlier completed goals remain historical.
+Current implementation: [retained CURRENT trimmed publication](#one-hundred-and-nineteenth-campaign-retained-current-trimmed-publication), qualified below. Ordinal2 counts once at reviewed paired C87/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+
+## One hundred and nineteenth campaign: retained CURRENT trimmed publication
+
+Reviewed plan `f1b7e1d` precedes production `ab682d8`, guards `9aa6fb0` and science `93652e0`. Typed publish_merger_trimmed reuses retained publication's reconciliation/slot/commit transaction, then privately snapshots canonical CURRENT once, prepares a local cost-only plan, trims and exactly verifies. The owned result is merged_result, never TREE/Fitch authority; ordinary/prepared publication defaults stay unchanged. No public intermediate, count table, sampling/Fitch or redundant output-validation phase is added.
+The independently canonical8N11E15M AB|C source has CAA/GAA/TCC interior variants with represented-tree record costs3/3/9. Trimming keeps BOTH CAA/GAA genotypes in7N8E6M, although they share one topology; the lower floating-weight TCC branch is excluded by record cost. An independent sampled WORK has fresh Fitch0, while publication reports raw minimum3 and retained UNION6. Native control checks every node/edge occurrence2 after two imports, cumulative source16N22E/duplicates7N11E; resident history agrees. Every normalized partition/genome/mutation/allele/sample/weight bit survives, including signed zero and−3.5.
+P1/P4 configurations, full16 slots, existing save/reload and owned outputs after input/MERGE retirement qualify without a parallel-closure claim. An unchanged sibling and a later ordinary8N11E15M publication prove CURRENT was not replaced by trim; cumulative snapshots advance2→3 with import history unchanged. Ledger witnesses precede the test's own dense materialization work.
+Admission is held inventory (retained MERGE once) +SOURCE_BYTES+CTRL(plan)+SCORE(distinct verifier)+OUTPUT. SOURCE/plan/verifier owners retire BEFORE registry commit; only OUTPUT remains live, with actual phase reports distinct from final retired budgets. Guards cover WAITING/no result or private SOURCE/OUTPUT allocation, persistent READY reconciliation after later failure, exact/−1 limits, aliases/full slots/stops and SOURCE1/CTRL1/SCORE1/OUTPUT1 cleanup with prior snapshots preserved. Native trim failures discard unpublished candidates without poisoning a usable MERGE.
+ALL actual FIRST attempts pass: Release5 is separately old3+guard1+science1, and EACH D/A/U/T4 is FIRST base3+FIRST science1. These are retained distinct stages, not single matrices or replay. Captured/tool statuses0; no failure, repair/retry, UNKNOWN outcome, CLI run or raw118 replay.
+
+| Actual FIRST scope | Build s (base / science for Dev) | Test s (same stages) | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release old3 | 9.355638662 | .376156085 | 103304 |
+| Release guard1 | 4.181527609 | .061328960 | 95560 |
+| Release science1 | 4.023090627 | .024363504 | 95496 |
+| Debug3 / science1 | 10.044180920 / 1.765075626 | .838696482 / .040178225 | 127888 / 101796 |
+| ASan3 / science1 | 15.773593261 / 2.471506263 | 1.456664470 / .074638684 | 214732 / 107140 |
+| UBSan3 / science1 | 19.675494381 / 2.987095655 | 1.168284214 / .050232367 | 216548 / 111208 |
+| TSan3 / science1 | 12.821122261 / 2.090770265 | 4.099755336 / .152783888 | 149680 / 101384 |
+
+FIRST combined resident production configure.453265893/build19.591070585s/max-child RSS126164KiB,14 C++/one archive, j2, includes App118's previously pending sampling.hpp dependency; it is not isolated119-only cost. Release old3 used j2/three C++/three links; guard/science each one/one and Dev used exclusive j4 after C drain. Each Dev base17 C++/one archive/three links; every science supplement one/one. Slash cells are separate measured stages, not sums of RSS or one rerun. Originals/full configuration/runtime metrics remain external `campaign87-larch119.kkNcEa/app-qualification-summary.json`; native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No CLI/optimizer trim policy, real-data run, timing/scaling win or full non-ML parity is claimed.
 
 ## One hundred and eighteenth campaign: owned all-minimum DAG trim
 

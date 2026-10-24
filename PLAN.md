@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **1/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; nine remain.
+Exactly ten NEW campaigns; **2/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; eight remain.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign119 — retained CURRENT trimmed publication: planned
+## Campaign119 — retained CURRENT trimmed publication: complete at reviewed clean closure,2/10
 
 Selected after actual86/118 closure06:02:46UTC. Three resident files larch3.hpp,
 larch3_merger.cpp and larch3_workspace.cpp. Add typed publish_merger_trimmed with
@@ -49,6 +49,27 @@ SCORE1/OUTPUT1 cleanup with ALLNONE. P1/P4 configurations, no parallel-closure c
 NEW science/guard, nearest publication controls and relevant sanitizers, actual
 combined resident dependency costs. Typed result can use existing save_graph;
 script/optimizer trim policy and full non-ML parity remain later, no full20B gate.
+
+Production `ab682d8`, science `93652e0` and guards `9aa6fb0` qualify canonical
+8N11E15M CURRENT→7N8E6M with BOTH minimum3 CAA/GAA alternatives versus fresh
+Fitch0. Partitions/genomes/weights/occurrences, unchanged ordinary publication,
+P1/P4 configurations and owned source-free output remain exact. WAITING has no
+private graph work; READY backfill persists after SOURCE1 failure, without native
+poison or publication. SOURCE/CTRL/SCORE retire before commit; successful OUTPUT
+alone survives. In the exact-budget guard,144MiB counts held MERGE once and all
+four private LIMITs; each1B quota fails with cleanup and unchanged prior outputs.
+Accepted snapshot/cache history, cumulative MERGE work and output-copy/validation
+work are distinct; no shared-MAIN history freeze is imposed on legitimate wrappers.
+FIRST Release5 retains old3+guard1+science1; each FIRST D/A/U/T4 is base3+science1,
+without a single whole matrix, failure/repair/retry/UNKNOWN/raw118/CLI/replay.
+Combined resident production19.591s/max-child126,164KiB/14TUs includes pending118
+sampling.hpp fanout, not isolated119/cold/compiler-only or timing-win cost.
+Paired C87 all-FIRST qualification passes; both lanes are drained, originals/costs
+external87.kkNcEa. Final paired review/scoped commits and actual clean/drained
+closure count2 once under this ACTIVE goal. Trim remains an explicit typed route;
+normal/prepared publication defaults stay exact. Automatic trim policy, script /
+general-DAG optimizer and full non-ML parity remain unfinished; no next scope is
+selected.
 
 ## Campaign118 — owned all-minimum mutation-record DAG trim: complete at reviewed clean closure,1/10
 
