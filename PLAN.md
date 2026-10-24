@@ -12,6 +12,49 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign123 — one scripted whole-CURRENT automatic optimizer: planned
+
+Selected after90/122 closure08:54:45UTC, Appf21a7c1/shared9d577e0/C5428705.
+Existing scripts expose collect rounds, not the qualified automatic CURRENT /
+radius/conditional-refresh controller. Add ONE command over collect_merger_auto_rounds:
+merger_optimize(M,SEED,START,COUNT,sampling(MODE,SOURCE_BYTES,TREE_BYTES),
+rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K)). Four authored MODE words minimum,
+minimum_uniform, all_local and all_uniform map explicitly to native domain/policy
+pairs; do not cast script ordinals blindly. Publish/trim/save remain explicit.
+
+Use fixed ordinary WHOLE route (switch_after MAX), initial radius2 and doubling,
+pc1/nc0/negative ceiling−1, refresh_whole true, refresh seed SEED. SOURCE_BYTES
+configures BOTH original and refresh LIMITs as distinct simultaneously admitted
+owners, never a fake deduplication; TREE_BYTES controls initial TREEs. Existing
+WORK/CTRL/OUTPUT options remain. Bound count/I/patience/K1..4, stages1..64, positive
+pair/budgets and checked full I*S*COUNT IDs/journals. No drift/subtree/signed-cost
+knobs, native API/kernel change, profile/config framework or parallel command variants.
+
+Frontend4 plus private copied automatic-response header/cpp and CMake TU. Kind57 /
+bit56 and a separate one-action semantic description keep old resident bindings24
+unchanged. Original nested wrappers/parents/ranges and all ten NOFOLD numeric
+certificates precede name admission and source-order folds. Explicit fact layout:
+name1..2, numbers3..12, mode13, environment14, name-count15; numeric source order
+uses words6,7,8,9,10,11,12,3,4,5. Word5 holds K, not a generic argument-count marker.
+Existing syntax/read24/constant22 capacities suffice; use small compiled interfaces.
+Writer uses libogi integer headers before C stdio, emits compact actual summary /
+iteration traces/LAST initial-refresh-count-stage observations, not a4×64 dump.
+
+Success counts once before response I/O. Failure counts iff aggregate public_add_attempts
+is nonzero, including earlier iterations and an added0 poison attempt. Cheap
+validation/private failure or already-poisoned rejection has no invented progress.
+Sticky failure advances consumed region, prevents replay/following effects; EPIPE
+after public work remains counted. Retain real NeedInput and per-submission constant
+environment semantics; only workspace state persists across completed submissions.
+
+Independent source-driven script/real REPL optimizer pipeline, all four populations /
+PRE minimum versus selected records/Fitch, actual radius/refresh/patience and explicit
+trim/save/load after retiring sources/MERGE. P1/P4/backends, full16 slots, original
+wrapper/NOFOLD→name→fold priority/22constants/24reads, alias/budget/quota/ID boundaries,
+durable-prefix count versus cheap0, EPIPE/no-following-effects and owned payloads.
+Scoped relevant native/CLI/sanitizer checks and actual build/RSS/fanout precede
+reviewed commits/clean-drained count6; no full optimizer/non-ML parity claim.
+
 ## Campaign122 — exact64 full-tree-uniform CURRENT sampling: complete at reviewed clean closure,5/10
 
 Selected after actual89/121 closure08:01:41UTC, App2faf5c1/shared26a3a15/Ceb728a6.
