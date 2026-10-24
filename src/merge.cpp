@@ -372,6 +372,7 @@ merge_preparation::~merge_preparation() {
 
 bool merge_preparation::prepare_structure(const graph& g, const load_options& options,
     merge_preparation_report& report, error& err, ogi::stop_token stop) noexcept {
+  const auto& projected = projected_genomes();
   void* storage = memory_->allocate(sizeof(structure), err);
   if (!storage) return false;
   structure_ = ::new (storage) structure{g, *memory_}; auto& s = *structure_;
@@ -408,18 +409,18 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
       if (!text.size) {
         ++report.structural_generated_names;
         if (g.format == source_format::native) {
-          const auto hash = options.force_hash_collisions ? 0 : genomes_.fingerprint(nodes_[size_t(i)]);
+          const auto hash = options.force_hash_collisions ? 0 : projected.fingerprint(projected_node(i));
           auto group = genome_index.find(hash, [&](uint64_t id) {
-            return genomes_.exact_equal(groups[size_t(id)].genome, nodes_[size_t(i)]);
+            return projected.exact_equal(groups[size_t(id)].genome, projected_node(i));
           });
           if (group == none) {
             group = groups.size();
-            if (!groups.push({nodes_[size_t(i)], 0}, err) || !genome_index.insert(hash, group, err)) return false;
+            if (!groups.push({projected_node(i), 0}, err) || !genome_index.insert(hash, group, err)) return false;
           }
           suffix = groups[size_t(group)].count++;
         }
       }
-      if (!merge_projection_detail::sample_name(g, i, genomes_, nodes_[size_t(i)], name, err) ||
+      if (!merge_projection_detail::sample_name(g, i, projected, projected_node(i), name, err) ||
           (!text.size && g.format == source_format::native &&
            !merge_projection_detail::sample_name_suffix(suffix, name, err))) return false;
       uint64_t hash = 14695981039346656037ULL;
@@ -428,7 +429,7 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
       auto identity = name_index.find(hash, [&](uint64_t id) { return s.equal(id, name); });
       if (identity == none) {
         identity = s.names.size();
-        structure::identity record{.text = text, .genome = nodes_[size_t(i)], .generated = !text.size};
+        structure::identity record{.text = text, .genome = projected_node(i), .generated = !text.size};
         if (record.generated) {
           record.text = {s.generated.size(), name.size()};
           for (auto byte : name) if (!s.generated.push(byte, err)) return false;
@@ -438,7 +439,7 @@ bool merge_preparation::prepare_structure(const graph& g, const load_options& op
         ++report.structural_unique_names;
       } else if (selected_)
         return fail(err,errc::unsupported,i,"selected DAG repeats a sample identity in distinct leaf records");
-      else if (!genomes_.exact_equal(s.names[size_t(identity)].genome, nodes_[size_t(i)]))
+      else if (!projected.exact_equal(s.names[size_t(identity)].genome, projected_node(i)))
         return fail(err, errc::invalid_graph, i, "sample identity has inconsistent merge genomes");
       s.labels[size_t(i)].name = identity;
     }
@@ -959,9 +960,10 @@ struct merge_impl {
       uint64_t& elapsed, error& err, merge_metrics* observed = nullptr) noexcept {
     snapshot_observation_timer transfer_timer{&elapsed};
     const auto& g = *prepared.source_;
+    const auto& projected = prepared.projected_genomes();
     snapshot_detail::shared_genome_transfer transfer{};
-    const bool shared = prepared.genomes_.mode() == genome_mode::shared && options.genomes == genome_mode::shared;
-    if (shared && !transfer.prepare(prepared.genomes_, genome_storage, err)) return false;
+    const bool shared = projected.mode() == genome_mode::shared && options.genomes == genome_mode::shared;
+    if (shared && !transfer.prepare(projected, genome_storage, err)) return false;
     if (shared) map_bytes = transfer.metrics().map_bytes;
     buffer<genome_entry> copied{memory, true};
     const auto* selected = prepared.selected_;
@@ -970,13 +972,13 @@ struct merge_impl {
       const auto id = selected ? selected->order[size_t(order)] : g.topological[order];
       if (id == g.root) { local[size_t(id)].canonical = 0; continue; }
       genome_handle owned{}; ++roots;
-      const auto input = prepared.nodes_[size_t(id)];
+      const auto input = prepared.projected_node(id);
       if (shared) {
         if (!transfer.import(input, owned, err)) return false;
       } else {
         if (input.count > __SIZE_MAX__ || !copied.resize(size_t(input.count), err)) return false;
-        auto cursor = prepared.genomes_.begin(input); genome_entry entry{}; size_t written{};
-        while (prepared.genomes_.next(cursor, entry)) copied[written++] = entry;
+        auto cursor = projected.begin(input); genome_entry entry{}; size_t written{};
+        while (projected.next(cursor, entry)) copied[written++] = entry;
         memory.note_copy(written * sizeof(genome_entry));
         if (!genome_storage.from_entries(copied.data(), written, owned, err)) return false;
       }
@@ -1004,7 +1006,7 @@ struct merge_impl {
     buffer<uint8_t> name{memory, true};
     if (!local.resize(size_t(g.nodes.size()), err) || !ranks.resize(s.names.size(), err)) return false;
     report.rank_map_bytes = ranks.capacity() * sizeof(uint64_t);
-    report.boundary_entries = prepared.nodes_[selected ? size_t(selected->parent) : 0].count;
+    report.boundary_entries = prepared.projected_node(selected ? selected->parent : 0).count;
     setup.finish();
     add_timer ingestion{work.local_ns};
     const auto transferred = import_prepared_genomes(prepared, local, report.transfer_roots,
@@ -1403,7 +1405,8 @@ bool merge_dag::count_novel_prepared_partitions(const merge_partition_view& requ
     return fail(err,errc::invalid_graph,0,"partition novelty requires a ready preparation");
   if (!prepared.structure_)
     return fail(err,errc::unsupported,0,"partition novelty requires a structural preparation");
-  if (&query == memory_ || &query == prepared.memory_ || &query == prepared.source_->memory)
+  if (&query == memory_ || &query == prepared.memory_ || &query == prepared.source_->memory ||
+      &query == prepared.projected_owner().memory_)
     return fail(err,errc::invalid_graph,0,"prepared partition novelty needs a distinct private QUERY budget");
   report = {}; err = {}; report.partition_prefix = view.partition_prefix;
   struct account {
@@ -1481,12 +1484,13 @@ bool merge_dag::count_novel_prepared_partitions(const merge_partition_view& requ
     for (uint64_t order = 0; order < report.prepared_nodes; ++order) {
       const auto id = node_id(order); if (g.nodes[id].kind != node_kind::inner) continue;
       const auto& label = s.labels[size_t(id)];
-      auto hash = mix(prepared.genomes_.fingerprint(prepared.nodes_[size_t(id)]),label.count);
+      const auto& projected = prepared.projected_genomes();
+      auto hash = mix(projected.fingerprint(prepared.projected_node(id)),label.count);
       for (uint64_t k = 0; k < label.count; ++k) hash = mix(hash,s.partitions[size_t(label.begin+k)].id);
       const auto duplicate = labels.find(m.hashed(hash),[&](uint64_t previous) {
         const auto& other = s.labels[size_t(previous)];
-        if (label.count != other.count || !prepared.genomes_.exact_equal(
-              prepared.nodes_[size_t(id)],prepared.nodes_[size_t(previous)])) return false;
+        if (label.count != other.count || !projected.exact_equal(
+              prepared.projected_node(id),prepared.projected_node(previous))) return false;
         for (uint64_t k = 0; k < label.count; ++k) {
           const auto a = s.partitions[size_t(label.begin+k)], b = s.partitions[size_t(other.begin+k)];
           if (a.id != b.id || a.count != b.count) return false;
@@ -2724,7 +2728,8 @@ bool merge_dag::add_subdags_prepared_final_contexts(const merge_preparation* con
       const auto* source = sources[i];
       if (source && source->usable() && source->source_ && source->structure_ && source->selected_ &&
           source->kind_ == merge_preparation_kind::selected_dag &&
-          source->memory_ != &m.memory && source->source_->memory != &m.memory) continue;
+          source->memory_ != &m.memory && source->source_->memory != &m.memory &&
+          source->projected_owner().memory_ != &m.memory) continue;
       fail(err,errc::invalid_graph,i,"prepared final subdag contexts require independent selected-DAG preparations");
       batch.inputs[i].problem = err.code; batch.inputs[i].problem_offset = err.offset; return false;
     }

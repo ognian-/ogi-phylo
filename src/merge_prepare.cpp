@@ -15,6 +15,24 @@ bool overlap(const void* a, uint64_t size, const void* b, uint64_t other) noexce
 bool finite(float value) noexcept {
   uint32_t bits{}; memcpy(&bits, &value, sizeof(bits)); return (bits & 0x7f800000U) != 0x7f800000U;
 }
+bool selected_node_supported(const graph& g, uint64_t id, error& err) noexcept {
+  const auto& node = g.nodes[id];
+  if (node.outgoing_count == 1)
+    return fail(err,errc::unsupported,id,"fragment contexts do not support unary real inner nodes");
+  if (node.kind != node_kind::leaf) return true;
+  if (node.sample_count > 1 || (node.compat_sample_present && !node.compat_sample.size))
+    return fail(err,errc::unsupported,id,"fragment leaves require one nonempty explicit sample identity");
+  const auto text = node.compat_sample_present ? node.compat_sample : node.sample_count ? g.samples[node.samples_begin] : text_ref{};
+  if (!text.size) return fail(err,errc::invalid_graph,id,"fragment leaves require explicit sample identities");
+  if (node.compat_sample_present && node.sample_count) {
+    const auto other = g.samples[node.samples_begin];
+    if (other.size != text.size) return fail(err,errc::invalid_graph,id,"fragment sample identity aliases disagree");
+    for (uint64_t k = 0; k < text.size; ++k)
+      if (g.strings[other.offset+k] != g.strings[text.offset+k])
+        return fail(err,errc::invalid_graph,id,"fragment sample identity aliases disagree");
+  }
+  return true;
+}
 struct report_account {
   merge_preparation_report& out; error& problem; memory_budget* memory;
   uint64_t start{clock_ns()};
@@ -45,6 +63,53 @@ bool merge_preparation::initialize_fragment(const graph& g, const load_options& 
     merge_preparation_report& report, error& err, ogi::stop_token stop) noexcept {
   return initialize_impl(g, options, merge_preparation_scope::structural,
                          merge_preparation_kind::anchored_tree, report, err, stop);
+}
+bool merge_preparation::initialize_subdag_donor(const graph& g, const load_options& options,
+    merge_preparation_report& report, error& err, ogi::stop_token stop) noexcept {
+  return initialize_impl(g, options, merge_preparation_scope::genomes_only,
+                         merge_preparation_kind::subdag_donor, report, err, stop);
+}
+bool merge_preparation::initialize_subdag(const merge_preparation& donor, uint64_t source_edge,
+    const load_options& options, merge_preparation_report& report, error& err,
+    ogi::stop_token stop) noexcept {
+  report = {}; report_account account{report,err,options.memory};
+  report.scope = merge_preparation_scope::structural;
+  if (attempted_) return fail(err,errc::invalid_graph,0,"merge preparation is one-shot");
+  attempted_ = true; report.attempted = true;
+  kind_ = report.kind = merge_preparation_kind::selected_dag;
+  if (&donor == this || !donor.donor_ready() || !donor.source_ || !donor.memory_)
+    return fail(err,errc::invalid_graph,0,"selected preparation requires a ready donor-only owner");
+  const auto& g = *donor.source_;
+  report.source_nodes = g.nodes.size(); report.source_edges = g.edges.size();
+  if (!options.memory || !options.workers || !options.max_nodes ||
+      options.memory == g.memory || options.memory == donor.memory_)
+    return fail(err,errc::invalid_graph,0,"borrowed selected preparation needs distinct private memory");
+  if (options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count)
+    return fail(err,errc::unsupported,0,"selected preparation uses only the donor edge parent's boundary");
+  if (!merge_selection_detail::check_source(g,source_edge,options,report.selection,err)) return false;
+  const auto cancelled = [&]() noexcept {
+    if (!stop.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err,errc::unsupported,0,"merge preparation cancelled at a synchronous boundary"); return true;
+  };
+  if (cancelled()) return false;
+  memory_ = options.memory; borrowed_donor_ = &donor;
+  report.borrowed_donor = true; report.borrowed_nodes = donor.nodes_.size();
+  report.borrowed_genome_current_bytes = donor.memory_->current();
+  report.selection.source_validated = true;
+  auto* allocation = memory_->allocate(sizeof(merge_selection_detail::subdag_selection),err);
+  if (!allocation) return false;
+  selected_ = ::new (allocation) merge_selection_detail::subdag_selection{*memory_,false};
+  const bool selected = merge_selection_detail::select_subdag(g,source_edge,*selected_,report.selection,err);
+  report.selection_payload_bytes = selected_->scratch_bytes();
+  if (!selected || cancelled()) return false;
+  for (const auto id : selected_->order) {
+    if (cancelled() || !selected_node_supported(g,id,err)) return false;
+  }
+  report.boundary_entries = report.selection.boundary_entries = projected_node(selected_->parent).count;
+  if (!pool_.initialize(*memory_,options.storage,err) ||
+      !prepare_structure(g,options,report,err,stop) || cancelled()) return false;
+  source_ = &g; ready_ = report.prepared = true; return true;
 }
 bool merge_preparation::initialize_subdag(const graph& g, uint64_t source_edge,
     const load_options& options, merge_preparation_report& report, error& err,
@@ -100,22 +165,7 @@ bool merge_preparation::initialize_subdag(const graph& g, uint64_t source_edge,
     report.boundary_entries = report.selection.boundary_entries = entries.size();
     for (const auto id : selected_->order) {
       if (cancelled()) return false;
-      const auto& node = g.nodes[id];
-      if (node.outgoing_count == 1)
-        return fail(err,errc::unsupported,id,"fragment contexts do not support unary real inner nodes");
-      if (node.kind == node_kind::leaf) {
-        if (node.sample_count > 1 || (node.compat_sample_present && !node.compat_sample.size))
-          return fail(err,errc::unsupported,id,"fragment leaves require one nonempty explicit sample identity");
-        const auto text = node.compat_sample_present ? node.compat_sample : node.sample_count ? g.samples[node.samples_begin] : text_ref{};
-        if (!text.size) return fail(err,errc::invalid_graph,id,"fragment leaves require explicit sample identities");
-        if (node.compat_sample_present && node.sample_count) {
-          const auto other = g.samples[node.samples_begin];
-          if (other.size != text.size) return fail(err,errc::invalid_graph,id,"fragment sample identity aliases disagree");
-          for (uint64_t k = 0; k < text.size; ++k)
-            if (g.strings[other.offset+k] != g.strings[text.offset+k])
-              return fail(err,errc::invalid_graph,id,"fragment sample identity aliases disagree");
-        }
-      }
+      if (!selected_node_supported(g,id,err)) return false;
       const auto& edge = g.edges[selected_->incoming[size_t(id)]];
       if (!merge_projection_detail::apply_source_edge(*memory_,genomes_,options.genomes,g,edge,
             nodes_[size_t(edge.parent)],nodes_[size_t(id)],report.projection_work,g.reference_sequence.size,
@@ -145,8 +195,10 @@ bool merge_preparation::initialize_impl(const graph& g, const load_options& opti
     merge_preparation_scope scope, merge_preparation_kind kind,
     merge_preparation_report& report, error& err, ogi::stop_token stop) noexcept {
   if ((scope != merge_preparation_scope::genomes_only && scope != merge_preparation_scope::structural) ||
-      (kind != merge_preparation_kind::complete && kind != merge_preparation_kind::anchored_tree) ||
-      (kind == merge_preparation_kind::anchored_tree && scope != merge_preparation_scope::structural))
+      (kind != merge_preparation_kind::complete && kind != merge_preparation_kind::anchored_tree &&
+       kind != merge_preparation_kind::subdag_donor) ||
+      (kind == merge_preparation_kind::anchored_tree && scope != merge_preparation_scope::structural) ||
+      (kind == merge_preparation_kind::subdag_donor && scope != merge_preparation_scope::genomes_only))
     return fail(err, errc::invalid_graph, 0, "invalid merge preparation scope");
   report = {}; report_account account{report, err, options.memory};
   report.scope = scope;
@@ -157,7 +209,7 @@ bool merge_preparation::initialize_impl(const graph& g, const load_options& opti
   if (!options.memory || !options.workers || !options.max_nodes || options.memory == g.memory)
     return fail(err, errc::invalid_graph, 0, "merge preparation needs private memory and a valid graph plan");
   if (options.root_boundary.storage || options.root_boundary.genome.id || options.root_boundary.genome.count)
-    return fail(err, errc::unsupported, 0, kind == merge_preparation_kind::complete
+    return fail(err, errc::unsupported, 0, kind != merge_preparation_kind::anchored_tree
       ? "merge preparation requires an ordinary reference UA"
       : "fragment preparation uses only its source-owned UA boundary");
   if (!g.finalized || !g.memory || !g.nodes.size() || g.root >= g.nodes.size() ||
@@ -168,7 +220,7 @@ bool merge_preparation::initialize_impl(const graph& g, const load_options& opti
     return fail(err, errc::invalid_graph, 0, "merge requires a finalized complete graph");
   if (g.nodes.size() > options.max_nodes || g.edges.size() > options.max_edges || g.nodes.size() > __SIZE_MAX__)
     return fail(err, errc::resource_limit, 0, "merge preparation input exceeds graph limits");
-  if (kind == merge_preparation_kind::complete && (g.nodes[g.root].genome.id || g.nodes[g.root].genome.count)) {
+  if (kind != merge_preparation_kind::anchored_tree && (g.nodes[g.root].genome.id || g.nodes[g.root].genome.count)) {
     genome_difference_cursor probe{}; error ignored{};
     if (g.genome_storage.begin_difference(g.nodes[g.root].genome, g.nodes[g.root].genome, probe, ignored))
       return fail(err, errc::unsupported, g.root, "ordinary merge input requires a reference UA; use anchored ingestion for fixed boundaries");
@@ -180,6 +232,10 @@ bool merge_preparation::initialize_impl(const graph& g, const load_options& opti
     return true;
   };
   if (cancelled()) return false;
+  if (kind == merge_preparation_kind::subdag_donor) {
+    timer elapsed{report.validation_ns};
+    if (!validate_semantics(g,options,err,&report.validation) || cancelled()) return false;
+  }
   if (kind == merge_preparation_kind::anchored_tree) {
     timer elapsed{report.validation_ns};
     if (g.root != 0 || g.nodes.size() < 2 || g.edges.size() != g.nodes.size() - 1)
@@ -306,8 +362,11 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
     if (job.scope != merge_preparation_scope::genomes_only && job.scope != merge_preparation_scope::structural)
       return fail(err, errc::invalid_graph, i, "invalid merge preparation scope");
     if ((job.kind != merge_preparation_kind::complete && job.kind != merge_preparation_kind::anchored_tree &&
-         job.kind != merge_preparation_kind::selected_dag) ||
-        (job.kind != merge_preparation_kind::complete && job.scope != merge_preparation_scope::structural))
+         job.kind != merge_preparation_kind::selected_dag && job.kind != merge_preparation_kind::subdag_donor) ||
+        ((job.kind == merge_preparation_kind::anchored_tree || job.kind == merge_preparation_kind::selected_dag) &&
+          job.scope != merge_preparation_scope::structural) ||
+        (job.kind == merge_preparation_kind::subdag_donor && job.scope != merge_preparation_scope::genomes_only) ||
+        (job.borrowed_donor && job.kind != merge_preparation_kind::selected_dag))
       return fail(err, errc::invalid_graph, i, "invalid merge preparation kind/scope combination");
     if (!fits(job.source, sizeof(graph)) || reinterpret_cast<uintptr_t>(job.source) % alignof(graph) ||
         !fits(job.output, sizeof(merge_preparation)) || reinterpret_cast<uintptr_t>(job.output) % alignof(merge_preparation) ||
@@ -324,6 +383,24 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
     if (!job.options.workers || !job.options.max_nodes ||
         job.options.root_boundary.storage || job.options.root_boundary.genome.id || job.options.root_boundary.genome.count)
       return fail(err, errc::invalid_graph, i, "invalid ordinary merge preparation options");
+    if (job.borrowed_donor) {
+      const auto* donor = job.borrowed_donor;
+      if (!fits(donor,sizeof(merge_preparation)) ||
+          reinterpret_cast<uintptr_t>(donor) % alignof(merge_preparation) ||
+          overlap(donor,sizeof(merge_preparation),jobs,span) ||
+          (controller && overlap(donor,sizeof(merge_preparation),controller,sizeof(memory_budget))))
+        return fail(err,errc::invalid_graph,i,"invalid borrowed merge donor span");
+      // All raw object overlaps are rejected before reading donor state.
+      for (size_t k = 0; k < count; ++k) {
+        const auto& other = jobs[k];
+        if (overlap(donor,sizeof(merge_preparation),other.output,sizeof(merge_preparation)) ||
+            overlap(donor,sizeof(merge_preparation),other.options.memory,sizeof(memory_budget)) ||
+            overlap(donor,sizeof(merge_preparation),other.source,sizeof(graph)) ||
+            (other.borrowed_donor && donor != other.borrowed_donor &&
+             overlap(donor,sizeof(merge_preparation),other.borrowed_donor,sizeof(merge_preparation))))
+          return fail(err,errc::invalid_graph,i,"borrowed merge donor overlaps batch storage");
+      }
+    }
     const void* writable[]{job.output, job.options.memory};
     const uint64_t sizes[]{sizeof(merge_preparation), sizeof(memory_budget)};
     for (size_t a = 0; a < 2; ++a) {
@@ -362,6 +439,32 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
         return fail(err, errc::invalid_graph, i, "merge preparation source budgets partially overlap");
     }
   }
+  for (size_t i = 0; i < count; ++i) {
+    const auto* donor = jobs[i].borrowed_donor;
+    if (!donor) continue;
+    if (!donor->donor_ready() || donor->source() != jobs[i].source ||
+        !fits(donor->memory(),sizeof(memory_budget)) ||
+        reinterpret_cast<uintptr_t>(donor->memory()) % alignof(memory_budget))
+      return fail(err,errc::invalid_graph,i,"borrowed merge donor is not ready or graph-bound");
+    const auto* memory = donor->memory();
+    if (overlap(memory,sizeof(memory_budget),jobs,span) ||
+        (controller && memory != controller && overlap(memory,sizeof(memory_budget),controller,sizeof(memory_budget))))
+      return fail(err,errc::invalid_graph,i,"borrowed merge donor budget overlaps batch/controller");
+    for (size_t k = 0; k < count; ++k) {
+      const auto& other = jobs[k];
+      if (overlap(donor,sizeof(merge_preparation),other.source->memory,sizeof(memory_budget)) ||
+          overlap(memory,sizeof(memory_budget),other.output,sizeof(merge_preparation)) ||
+          overlap(memory,sizeof(memory_budget),other.options.memory,sizeof(memory_budget)) ||
+          overlap(memory,sizeof(memory_budget),other.source,sizeof(graph)) ||
+          (memory != other.source->memory &&
+           overlap(memory,sizeof(memory_budget),other.source->memory,sizeof(memory_budget))) ||
+          (other.borrowed_donor &&
+           (overlap(memory,sizeof(memory_budget),other.borrowed_donor,sizeof(merge_preparation)) ||
+            (memory != other.borrowed_donor->memory() &&
+             overlap(memory,sizeof(memory_budget),other.borrowed_donor->memory(),sizeof(memory_budget))))))
+        return fail(err,errc::invalid_graph,i,"borrowed merge donor budget overlaps owners/private storage");
+    }
+  }
   for (size_t i = 0; i < count; ++i)
     if (!jobs[i].output->fresh())
       return fail(err, errc::invalid_graph, i, "merge preparation requires fresh owners");
@@ -372,6 +475,16 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
     if ((first && !checked_add(admission, jobs[i].source->memory->current(), admission)) ||
         !checked_add(admission, jobs[i].options.memory->limit(), admission))
       return fail(err, errc::overflow, i, "merge preparation aggregate reservation overflow");
+  }
+  for (size_t i = 0; i < count; ++i) {
+    const auto* donor = jobs[i].borrowed_donor;
+    if (!donor) continue;
+    const auto* memory = donor->memory(); bool first = memory != controller;
+    for (size_t k = 0; k < count; ++k) if (memory == jobs[k].source->memory) first = false;
+    for (size_t k = 0; k < i; ++k)
+      if (jobs[k].borrowed_donor && memory == jobs[k].borrowed_donor->memory()) first = false;
+    if (first && !checked_add(admission,memory->current(),admission))
+      return fail(err,errc::overflow,i,"borrowed merge donor CURRENT reservation overflow");
   }
   return !controller || admission <= aggregate || fail(err, errc::resource_limit, 0, "merge preparation aggregate reservation exceeded");
 }

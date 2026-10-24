@@ -371,10 +371,18 @@ struct resident_subdag_prepared_final_report {
   // Distinct DONOR-budget CURRENT and controller CURRENT before the batch.
   // Native admission adds U PREP LIMITs; common.reserved_bytes instead includes
   // the whole inventory plus private MERGE/future OUTPUT/controller/U PREP
-  // and, only for enabled diagnostics, ONE reusable QUERY LIMIT.
+  // and opt-in D DONOR LIMITs, plus ONE reusable QUERY LIMIT when enabled.
   uint64_t source_current_bytes{}, controller_current_bytes{};
   resident_subdag_novelty_report novelty{};
   uint64_t caller_report_bytes{}; // Caller-owned record, not an allocated private owner.
+  // Enabled only by positive workspace_options::merge_donor_bytes. D groups
+  // exact donor handles; U remains exact (handle,edge), and N stays ordered.
+  uint64_t unique_donors{}, preparation_to_donor[3]{};
+  merge_preparation_batch_metrics donor_batch{};
+  resident_prepared_merge_job_report donors[3]{};
+  // Actual ready D-budget CURRENT immediately before the U batch. Its native
+  // admission adds distinct SOURCE/D CURRENT, controller CURRENT and U LIMITs.
+  uint64_t donor_current_bytes{};
 };
 struct resident_merger_begin_report {
   object_handle source{};
@@ -1325,6 +1333,9 @@ struct workspace_options {
   uint64_t output_bytes{uint64_t{2} << 30};
   // Opt-in prepared inputs: one LIMIT per unique exact source within the call.
   uint64_t merge_preparation_bytes{uint64_t{128} << 20};
+  // Explicit shared-donor preparation for prepared subdags only. Zero keeps
+  // independent selector preparation; positive reserves one DONOR LIMIT per D.
+  uint64_t merge_donor_bytes{};
   uint64_t max_search_nodes{4096}, max_search_leaves{2048}, attempts{1000};
   uint64_t tile_sites{16}, max_active_sites{1000000}, max_node_site_work{1000000000};
   // Token owner outlives workspace operations. Cancellation remains cooperative
@@ -1825,6 +1836,8 @@ class workspace {
   // transaction. Exact handle+edge repeats share a job; ALL logical requests
   // stage before ONE final prefix. BASE is seeded first; all jobs join before
   // any selected stage. Artifacts/runtime retire before snapshot allocation.
+  // Positive merge_donor_bytes first joins D exact-donor preparations on that
+  // same pool; U then borrows those projections until integration completes.
   // Alias requests/name are staged before reset; result/report overlap rejects
   // before any writes. Outer failures preserve result and publish no output.
   bool merge_subdags_final_prepared(const char* destination, object_handle base,

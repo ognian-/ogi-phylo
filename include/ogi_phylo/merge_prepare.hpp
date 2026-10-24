@@ -7,7 +7,7 @@ namespace ogi_phylo {
 namespace merge_selection_detail { struct subdag_selection; }
 
 enum class merge_preparation_scope : uint8_t { genomes_only, structural };
-enum class merge_preparation_kind : uint8_t { complete, anchored_tree, selected_dag };
+enum class merge_preparation_kind : uint8_t { complete, anchored_tree, selected_dag, subdag_donor };
 
 struct merge_preparation_report {
   bool attempted{}, prepared{}, cancelled{};
@@ -37,6 +37,11 @@ struct merge_preparation_report {
   // Indexed handles/labels and selector metadata are donor-sized, not O(selected).
   subdag_selection_report selection{};
   uint64_t selection_payload_bytes{}; // Retained selector buffer capacities only.
+  // A selected-DAG borrower performs no donor validation/genome projection.
+  // borrowed_nodes is the full shared handle table; CURRENT observes the whole
+  // ready donor budget, not a separately charged genome-payload estimate.
+  bool borrowed_donor{};
+  uint64_t borrowed_nodes{}, borrowed_genome_current_bytes{};
 };
 struct merge_prepared_add_report {
   bool attempted{}, added{};
@@ -71,12 +76,18 @@ class merge_preparation {
   structure* structure_{};
   merge_selection_detail::subdag_selection* selected_{};
   const graph* source_{};
+  const merge_preparation* borrowed_donor_{};
   memory_budget* memory_{};
   bool attempted_{}, ready_{};
   merge_preparation_kind kind_{merge_preparation_kind::complete};
   storage_pool pool_{};
   genome_store genomes_{};
   buffer<genome_handle> nodes_{};
+  const merge_preparation& projected_owner() const noexcept {
+    return borrowed_donor_ ? *borrowed_donor_ : *this;
+  }
+  const genome_store& projected_genomes() const noexcept { return projected_owner().genomes_; }
+  genome_handle projected_node(uint64_t id) const noexcept { return projected_owner().nodes_[size_t(id)]; }
   bool prepare_structure(const graph&, const load_options&, merge_preparation_report&,
                          error&, ogi::stop_token) noexcept;
   bool initialize_impl(const graph&, const load_options&, merge_preparation_scope,
@@ -104,6 +115,18 @@ class merge_preparation {
   // alternatives/shared descendants prepare once; no graph is copied/published.
   bool initialize_subdag(const graph&, uint64_t source_edge, const load_options&,
                           merge_preparation_report&, error&, ogi::stop_token = {}) noexcept;
+  // Request-local donor-only role: strict ALL-path validation and absolute
+  // genome reconstruction, without selector/labels. It cannot be imported or
+  // queried directly. The exact graph and this owner remain immutable/alive
+  // through every borrowed selector, query, import and enclosing joined batch.
+  bool initialize_subdag_donor(const graph&, const load_options&,
+                              merge_preparation_report&, error&, ogi::stop_token = {}) noexcept;
+  // Retains only selector-local closure/labels/partitions. No genome handles
+  // are copied into another store; access always uses the ready donor's store.
+  bool initialize_subdag(const merge_preparation& donor, uint64_t source_edge,
+                         const load_options&, merge_preparation_report&,
+                         error&, ogi::stop_token = {}) noexcept;
+  bool donor_ready() const noexcept { return ready_ && kind_ == merge_preparation_kind::subdag_donor; }
   bool usable() const noexcept { return ready_; }
   bool fresh() const noexcept { return !attempted_; }
   const graph* source() const noexcept { return ready_ ? source_ : nullptr; }
@@ -124,6 +147,9 @@ struct merge_preparation_job {
   // turn an unattempted report into a claimed anchored preparation.
   merge_preparation_kind kind{merge_preparation_kind::complete};
   uint64_t source_edge{}; // Only selected_dag; other roles ignore it.
+  // Only selected_dag. source must be the ready donor's exact graph. Both are
+  // borrowed read-only until join, and through later output queries/imports.
+  const merge_preparation* borrowed_donor{};
 };
 struct merge_preparation_batch_metrics {
   uint32_t workers_requested{}, workers_used{};
@@ -134,8 +160,10 @@ struct merge_preparation_batch_metrics {
 namespace merge_preparation_detail {
 // Preflight changes neither jobs/artifacts nor sources. Private preparation
 // budgets differ from every source/controller/other private budget. Sources
-// may repeat; each unique source CURRENT is admitted once with controller
-// CURRENT and each preparation LIMIT. Accepted tasks all join/drain.
+// may repeat; each unique source/borrowed-donor CURRENT budget is admitted once
+// with controller CURRENT and each preparation LIMIT. Borrowed donors must be
+// ready, graph-bound and disjoint from every writable output/private budget.
+// Accepted tasks all join/drain.
 bool check_jobs(merge_preparation_job*, size_t, memory_budget* controller,
                 uint64_t aggregate, uint64_t& admission, error&) noexcept;
 }

@@ -105,8 +105,14 @@ bool workspace::run_prepared_final_inputs(merge_dag& merger, const graph* const*
   memory_budget controller{options_.controller_bytes};
   memory_budget memory[3]{memory_budget{options_.merge_preparation_bytes},
     memory_budget{options_.merge_preparation_bytes}, memory_budget{options_.merge_preparation_bytes}};
+  const size_t donor_count = subdags ? subdags->unique_donors : 0;
+  memory_budget donor_memory[3]{memory_budget{options_.merge_donor_bytes},
+    memory_budget{options_.merge_donor_bytes}, memory_budget{options_.merge_donor_bytes}};
   bool succeeded{};
   {
+    // U owns structural data but borrows D's projected store. Destruction is
+    // therefore U-before-D, and both owners retire before the caller snapshots.
+    merge_preparation donors[3]{}; merge_preparation_job donor_jobs[3]{};
     merge_preparation inputs[3]{}; merge_preparation_job jobs[3]{}; sampling_executor executor{};
     succeeded = [&]() noexcept {
       for (size_t i = 0; i < unique; ++i) {
@@ -114,6 +120,7 @@ bool workspace::run_prepared_final_inputs(merge_dag& merger, const graph* const*
         job.kind = subdags ? merge_preparation_kind::selected_dag : merge_preparation_kind::anchored_tree;
         job.scope = merge_preparation_scope::structural;
         if (subdags) job.source_edge = source_edges[first[i]-1];
+        if (donor_count) job.borrowed_donor = &donors[subdags->preparation_to_donor[i]];
         job.options = {.memory=&memory[i], .storage=options_.storage, .workers=1,
           .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
       }
@@ -129,6 +136,24 @@ bool workspace::run_prepared_final_inputs(merge_dag& merger, const graph* const*
           return fail(err, errc::overflow, i, "prepared fragment source CURRENT overflow");
       }
       report.controller_current = controller.current();
+      if (donor_count) {
+        for (size_t i = 0; i < donor_count; ++i) {
+          auto& job = donor_jobs[i]; const auto input = subdags->donors[i].input_index;
+          job.id = input; job.source = sources[input]; job.output = &donors[i];
+          job.kind = merge_preparation_kind::subdag_donor;
+          job.scope = merge_preparation_scope::genomes_only;
+          job.options = {.memory=&donor_memory[i], .storage=options_.storage, .workers=1,
+            .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
+        }
+        if (!executor.run_merge_preparation(donor_jobs,donor_count,subdags->donor_batch,err)) {
+          if (subdags->donor_batch.cancelled) report.common.cancelled = true;
+          return false;
+        }
+        for (size_t i = 0; i < donor_count; ++i)
+          if (!checked_add(subdags->donor_current_bytes,donor_memory[i].current(),subdags->donor_current_bytes))
+            return fail(err,errc::overflow,i,"prepared subdag DONOR CURRENT overflow");
+        report.controller_current = controller.current();
+      }
       if (!executor.run_merge_preparation(jobs, unique, report.batch, err)) {
         if (report.batch.cancelled) report.common.cancelled = true;
         return false;
@@ -180,8 +205,13 @@ bool workspace::run_prepared_final_inputs(merge_dag& merger, const graph* const*
     for (size_t i = 0; i < unique; ++i) {
       report.capture(i,jobs[i]);
     }
+    for (size_t i = 0; i < donor_count; ++i) {
+      subdags->donors[i].status = donor_jobs[i].status;
+      subdags->donors[i].preparation = donor_jobs[i].report;
+    }
   } // All jobs, executor and artifact borrowers retire before output snapshot.
   for (size_t i = 0; i < unique; ++i) report.memory(i) = observe(memory[i]);
+  for (size_t i = 0; i < donor_count; ++i) subdags->donors[i].memory = observe(donor_memory[i]);
   report.controller = observe(controller); return succeeded;
 }
 
@@ -329,6 +359,25 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
       mapping[i] = index; work.mapping[i] = index;
     }
     work.unique = unique;
+    if (prepared_subdags && options_.merge_donor_bytes) {
+      auto& donor_report = *prepared_subdags;
+      for (size_t i = 0; i < unique; ++i) {
+        const auto source = handles[first[i]];
+        size_t donor = donor_report.unique_donors;
+        for (size_t k = 0; k < donor_report.unique_donors; ++k) {
+          const auto prior = donor_report.donors[k].source;
+          if (prior.owner == source.owner && prior.slot == source.slot && prior.generation == source.generation) {
+            donor = k; break;
+          }
+        }
+        if (donor == donor_report.unique_donors) {
+          donor_report.donors[donor].source = source;
+          donor_report.donors[donor].input_index = first[i];
+          ++donor_report.unique_donors;
+        }
+        donor_report.preparation_to_donor[i] = donor;
+      }
+    }
     if (!options_.controller_bytes || !options_.merge_preparation_bytes)
       return fail(err, errc::resource_limit, 0, "prepared fragment merge requires positive controller/preparation limits");
     if (prepared_subdags && prepared_subdags->novelty.operation.enabled && !prepared_subdags->novelty.operation.query_bytes)
@@ -352,6 +401,14 @@ bool workspace::merge_fragments_impl(const char* destination, object_handle base
       return fail(err, errc::overflow, 0, "prepared fragment aggregate reservation overflow");
     work.controller.limit_bytes = options_.controller_bytes;
     for (size_t i = 0; i < unique; ++i) work.memory(i).limit_bytes = options_.merge_preparation_bytes;
+    if (prepared_subdags && prepared_subdags->unique_donors) {
+      uint64_t donor_limits{};
+      if (!checked_mul(prepared_subdags->unique_donors,options_.merge_donor_bytes,donor_limits) ||
+          !checked_add(reservation,donor_limits,reservation))
+        return fail(err,errc::overflow,0,"prepared subdag DONOR aggregate reservation overflow");
+      for (size_t i = 0; i < prepared_subdags->unique_donors; ++i)
+        prepared_subdags->donors[i].memory.limit_bytes = options_.merge_donor_bytes;
+    }
     if (prepared_subdags && prepared_subdags->novelty.operation.enabled) {
       const auto query_bytes = prepared_subdags->novelty.operation.query_bytes;
       prepared_subdags->novelty.query.limit_bytes = query_bytes;
