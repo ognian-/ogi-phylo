@@ -30,8 +30,10 @@ paths/occurrences, not distinct topologies. Expose all_trees/count scope honestl
 never put ALL populations into minimum_trees. No bigint/saturation/log cache,
 extra source validation, pool, output graph or private owner.
 
-Integer completion-weighted CDF sampling and independent owned/view replay must
-agree; single eligible alternatives consume zero draws. An all_uniform sampler
+Integer completion-weighted CDF sampling, independent keyed view replay and
+literal/same-key owned-view output oracles must agree. Existing seedless owned
+verification proves embedding/payload; do not invent owned seed metadata or a
+second replay framework. Single eligible alternatives consume zero draws. An all_uniform sampler
 borrows its live count plan and source; all_local remains source-only. Validate
 compatible completed count scope before binding. Batch preparation admission must
 include the borrowed ALL table's source/controller owner even when minimum_policy
