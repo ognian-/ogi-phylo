@@ -9,6 +9,8 @@ struct transfer_metrics {
   uint64_t source_branches{}, map_slots{}, map_bytes{}, zeroed_bytes{};
   uint64_t branches{}, memo_hits{}, intern_attempts{}, intern_hits{}, new_branches{};
   uint64_t plan_ns{};
+  bool reachable_memo{};
+  uint64_t memo_entries{}, memo_probes{}, memo_grows{}, dense_promotions{}, memo_copy_bytes{};
 };
 
 // Private, one-snapshot shared->shared transfer. Preparation binds distinct,
@@ -46,16 +48,33 @@ struct transfer_metrics {
 // retain actual allocated capacity peaks, zeroed_bytes actual payload initialized, and
 // source_branches the historical bound even if its allocation fails. plan_ns
 // covers preparation checks, allocation and zeroing; it is a subset of the
-// caller's inclusive transfer time. No per-branch clocks or copy charges occur.
+// caller's inclusive transfer time. No per-branch clocks or copy charges occur
+// on the dense path. prepare_reachable starts allocation-free and uses exact
+// branch-ID keys in 16-byte sparse slots (initially 16, at most half full).
+// Growth to a payload >= the historical dense payload promotes to dense once.
+// Both buffers during rehash/promotion are destination-budget scratch; map_bytes
+// is the largest SINGLE retained allocation, not their combined transient peak.
+// zeroed_bytes accumulates all initialized payload; memo_copy_bytes counts and
+// charges metadata copied during rehash/promotion. memo_entries counts resolved
+// unique branches, memo_probes sparse bucket examinations (including rehash),
+// memo_grows successful sparse allocations and dense_promotions successful
+// fallback allocations (also when a small source starts directly dense).
 class shared_genome_transfer {
+  struct memo_slot { uint64_t source{}, destination{}; };
   const genome_store* source_{};
   genome_store* destination_{};
   buffer<uint64_t> map_{};
+  buffer<memo_slot> sparse_{};
   transfer_metrics metrics_{};
   uint64_t imported_roots_{};
   bool attempted_{}, ready_{}, failed_{};
+  bool reachable_{}, dense_{};
+  uint64_t dense_bytes_{};
 
   void poison() noexcept;
+  uint64_t find_reachable(uint64_t) noexcept;
+  bool grow_reachable(error&) noexcept;
+  bool remember_reachable(uint64_t, uint64_t, error&) noexcept;
   bool import_root(uint64_t root, unsigned depth, unsigned parent_split,
                    uint64_t& out, error&) noexcept;
  public:
@@ -69,6 +88,12 @@ class shared_genome_transfer {
   static bool requirements(uint64_t source_branches, size_t& slots,
                            uint64_t& bytes, error&) noexcept;
   bool prepare(const genome_store& source, genome_store& destination, error&) noexcept;
+  // Same one-shot/store/handle/failure contract, but allocates only when a
+  // branch is imported. Empty/encoded-leaf imports require no memo allocation.
+  // Sparse lookup uses mix(source_branch_id)&(capacity-1), with exact keys;
+  // recursive imports retain no bucket references across growth. Allocation
+  // failure poisons the session; there is no quota-driven alternate strategy.
+  bool prepare_reachable(const genome_store& source, genome_store& destination, error&) noexcept;
   bool import(genome_handle, genome_handle& out, error&) noexcept;
   bool prepared() const noexcept;
   bool bound_to(const genome_store& destination) const noexcept;

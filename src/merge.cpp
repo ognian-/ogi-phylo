@@ -963,8 +963,12 @@ struct merge_impl {
     const auto& projected = prepared.projected_genomes();
     snapshot_detail::shared_genome_transfer transfer{};
     const bool shared = projected.mode() == genome_mode::shared && options.genomes == genome_mode::shared;
-    if (shared && !transfer.prepare(projected, genome_storage, err)) return false;
-    if (shared) map_bytes = transfer.metrics().map_bytes;
+    struct map_observation {
+      const snapshot_detail::shared_genome_transfer& transfer; uint64_t& bytes; bool shared;
+      ~map_observation() { if (shared) bytes = transfer.metrics().map_bytes; }
+    } observe{transfer,map_bytes,shared};
+    if (shared && !(prepared.borrowed_donor_ ? transfer.prepare_reachable(projected,genome_storage,err)
+                                           : transfer.prepare(projected,genome_storage,err))) return false;
     buffer<genome_entry> copied{memory, true};
     const auto* selected = prepared.selected_;
     const auto order_count = selected ? uint64_t(selected->order.size()) : g.topological.size();

@@ -265,6 +265,89 @@ bool shared_genome_transfer::prepare(const genome_store& source, genome_store& d
   ready_ = true;
   return true;
 }
+bool shared_genome_transfer::prepare_reachable(const genome_store& source, genome_store& destination,
+                                               error& err) noexcept {
+  record_work(metrics_.calls);
+  plan_timer timer{metrics_.plan_ns};
+  if (attempted_ || failed_) {
+    poison(); return fail(err,errc::invalid_graph,0,"shared genome transfer preparation is one-shot");
+  }
+  attempted_ = true; reachable_ = metrics_.reachable_memo = true;
+  if (&source == &destination || !source.memory_ || !destination.memory_) {
+    poison(); return fail(err,errc::invalid_graph,0,"shared genome transfer requires distinct initialized stores");
+  }
+  if (source.mode_ != genome_mode::shared || destination.mode_ != genome_mode::shared) {
+    poison(); return fail(err,errc::unsupported,0,"shared genome transfer requires shared stores");
+  }
+  source_ = &source; destination_ = &destination;
+  metrics_.source_branches = source.nodes_.size(); size_t slots{};
+  if (!requirements(metrics_.source_branches,slots,dense_bytes_,err)) { poison(); return false; }
+  map_ = buffer<uint64_t>{*destination.memory_,true};
+  sparse_ = buffer<memo_slot>{*destination.memory_,true};
+  ready_ = true; return true;
+}
+uint64_t shared_genome_transfer::find_reachable(uint64_t root) noexcept {
+  if (!sparse_.size()) return 0;
+  const auto mask = sparse_.size()-1;
+  auto slot = size_t(mix(root)) & mask;
+  for (;;) {
+    record_work(metrics_.memo_probes);
+    const auto value = sparse_[slot];
+    if (!value.source || value.source == root) return value.destination;
+    slot = (slot+1) & mask;
+  }
+}
+bool shared_genome_transfer::grow_reachable(error& err) noexcept {
+  plan_timer timer{metrics_.plan_ns};
+  if (sparse_.size() > __SIZE_MAX__/2)
+    return fail(err,errc::overflow,0,"reachable genome transfer capacity overflow");
+  const size_t capacity = sparse_.size() ? sparse_.size()*2 : 16;
+  uint64_t bytes{};
+  if (!checked_mul(capacity,sizeof(memo_slot),bytes) || bytes > __SIZE_MAX__)
+    return fail(err,errc::overflow,0,"reachable genome transfer map size overflow");
+  if (bytes >= dense_bytes_) {
+    buffer<uint64_t> next{*destination_->memory_,true};
+    if (!next.resize(size_t(metrics_.source_branches),err)) return false;
+    record_work(metrics_.zeroed_bytes,dense_bytes_);
+    for (const auto value : sparse_)
+      if (value.source) next[size_t(value.source-1)] = value.destination;
+    const auto copied = metrics_.memo_entries*sizeof(uint64_t);
+    destination_->memory_->note_copy(copied); record_work(metrics_.memo_copy_bytes,copied);
+    map_ = static_cast<buffer<uint64_t>&&>(next);
+    sparse_ = buffer<memo_slot>{}; dense_ = true;
+    record_work(metrics_.dense_promotions);
+    if (map_.capacity() > metrics_.map_slots) metrics_.map_slots = map_.capacity();
+    if (dense_bytes_ > metrics_.map_bytes) metrics_.map_bytes = dense_bytes_;
+    return true;
+  }
+  buffer<memo_slot> next{*destination_->memory_,true};
+  if (!next.resize(capacity,err)) return false;
+  record_work(metrics_.zeroed_bytes,bytes);
+  for (const auto value : sparse_) if (value.source) {
+    auto slot = size_t(mix(value.source)) & (capacity-1);
+    while (next[slot].source) { record_work(metrics_.memo_probes); slot = (slot+1) & (capacity-1); }
+    record_work(metrics_.memo_probes); next[slot] = value;
+  }
+  const auto copied = metrics_.memo_entries*sizeof(memo_slot);
+  destination_->memory_->note_copy(copied); record_work(metrics_.memo_copy_bytes,copied);
+  sparse_ = static_cast<buffer<memo_slot>&&>(next);
+  record_work(metrics_.memo_grows);
+  if (capacity > metrics_.map_slots) metrics_.map_slots = capacity;
+  if (bytes > metrics_.map_bytes) metrics_.map_bytes = bytes;
+  return true;
+}
+bool shared_genome_transfer::remember_reachable(uint64_t root, uint64_t destination, error& err) noexcept {
+  if (!dense_ && metrics_.memo_entries >= sparse_.size()/2 && !grow_reachable(err)) return false;
+  if (dense_) map_[size_t(root-1)] = destination;
+  else {
+    const auto mask = sparse_.size()-1; auto slot = size_t(mix(root)) & mask;
+    while (sparse_[slot].source && sparse_[slot].source != root) {
+      record_work(metrics_.memo_probes); slot = (slot+1) & mask;
+    }
+    record_work(metrics_.memo_probes); sparse_[slot] = {root,destination};
+  }
+  record_work(metrics_.memo_entries); return true;
+}
 bool shared_genome_transfer::prepared() const noexcept {
   return ready_ && !failed_ && source_ && destination_ && source_->memory_ && destination_->memory_ &&
     source_->mode_ == genome_mode::shared && destination_->mode_ == genome_mode::shared &&
@@ -278,6 +361,7 @@ bool shared_genome_transfer::valid_destination(genome_handle handle) const noexc
 }
 void shared_genome_transfer::release_workspace() noexcept {
   map_ = buffer<uint64_t>{};
+  sparse_ = buffer<memo_slot>{};
   source_ = nullptr; destination_ = nullptr; ready_ = false;
 }
 bool shared_genome_transfer::import_root(uint64_t root, unsigned depth, unsigned parent_split,
@@ -288,9 +372,9 @@ bool shared_genome_transfer::import_root(uint64_t root, unsigned depth, unsigned
       return fail(err, errc::invalid_graph, 0, "invalid shared genome transfer leaf");
     out = root; return true;
   }
-  if (depth >= 31 || root > metrics_.source_branches || root > map_.size())
+  if (depth >= 31 || root > metrics_.source_branches || ((!reachable_ || dense_) && root > map_.size()))
     return fail(err, errc::invalid_graph, root, "shared genome transfer branch or depth exceeds plan");
-  auto& mapped = map_[size_t(root - 1)];
+  const auto mapped = reachable_ && !dense_ ? find_reachable(root) : map_[size_t(root - 1)];
   if (mapped) { record_work(metrics_.memo_hits); out = mapped; return true; }
   const auto node = source_->nodes_[root - 1];
   if (node.split >= parent_split || !node.left || !node.right ||
@@ -308,7 +392,10 @@ bool shared_genome_transfer::import_root(uint64_t root, unsigned depth, unsigned
   record_work(metrics_.new_branches, destination_->nodes_.size() - old_nodes);
   record_work(metrics_.intern_hits, destination_->metrics_.intern_hits - old_hits);
   if (!okay) return false;
-  mapped = imported; out = imported;
+  if (reachable_) {
+    if (!remember_reachable(root,imported,err)) return false;
+  } else map_[size_t(root-1)] = imported;
+  out = imported;
   return true;
 }
 bool shared_genome_transfer::import(genome_handle handle, genome_handle& out, error& err) noexcept {
