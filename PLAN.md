@@ -12,6 +12,44 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign122 — exact64 full-tree-uniform CURRENT sampling: planned
+
+Selected after actual89/121 closure08:01:41UTC, App2faf5c1/shared26a3a15/Ceb728a6.
+Reference random+sample-uniformly weights each clade edge by ALL child completions.
+Equal-edge all_local is intentionally different: one-versus-three completions get
+1/2–1/2 rather than1/4–3/4 population probability. Close that actual optimizer
+source-selection gap; no new command or policy-report permutation.
+
+Ten existing files: sampling.hpp/sampling_view.hpp, minimum_sampling.cpp,
+sampling_plan.hpp, sampling.cpp/sampling_view.cpp/sampling_batch.cpp and resident
+header/merger/workspace. Add all_uniform domain and explicit ALL count scope using
+the current optional count buffer, retaining the minimum-cost DP for PRE objective.
+Old local/minimum/full-minimum modes keep exact draws/allocations. ALL counts use
+checked uint64 SUM within each clade and PRODUCT across clades; count physical
+paths/occurrences, not distinct topologies. Expose all_trees/count scope honestly,
+never put ALL populations into minimum_trees. No bigint/saturation/log cache,
+extra source validation, pool, output graph or private owner.
+
+Integer completion-weighted CDF sampling and independent owned/view replay must
+agree; single eligible alternatives consume zero draws. An all_uniform sampler
+borrows its live count plan and source; all_local remains source-only. Validate
+compatible completed count scope before binding. Batch preparation admission must
+include the borrowed ALL table's source/controller owner even when minimum_policy
+is false; retain disjoint output/scratch/owner guards and current 2N table bound.
+Automatic initial CURRENT and real conditional whole refresh consume the domain;
+proper chosen clades stay fixed, enabled drift stays parsimony-only. Keep raw PRE
+minimum, selected records, fresh Fitch and actual count observations separate.
+
+Independent unequal1-versus3 genuinely worse family, exact keyed CDF choices /
+full payload/ordered canonical mergeback, P1/P4/backends and actual refreshed
+CURRENT populations. Nonoptimal2^64 family is irrelevant to old minimum counts
+but MUST overflow new ALL counts before output/import; include2^63 success,
+duplicate physical paths/singletons and no-output/accepted-prefix failure cases.
+Guard plan/source/table lifetimes, bad domain/count combinations, budgets/aliases /
+stops/full slots and owned outputs after source retirement. Relevant native/typed
+controls and sanitizers, actual build/RSS/copy feedback and reviewed scoped commits
+precede actual clean/drained count5; full range/objective/non-ML parity stays later.
+
 ## Campaign121 — unrestricted source sampling in automatic optimization: complete at reviewed clean closure,4/10
 
 Selected after actual88/120 closure07:14:33UTC, Appd74fd46/shared35f537d/C93216d1.
