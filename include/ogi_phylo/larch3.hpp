@@ -969,6 +969,13 @@ struct resident_parallel_scan_report {
   // WORK borrowers retire. Source/MERGE/CTRL/MAIN/ASSIGNED are excluded here.
   resident_parallel_budget_totals working{}, scoring{};
 };
+struct resident_parallel_verification_report {
+  uint64_t lanes{}, lane_reserved_bytes{}, attempted{}, completed{}, total_ns{};
+  uint64_t last_row{}, last_generation{};
+  sampling_fitch_verification_metrics last{};
+  // One reusable private scratch group across initial preparation and refresh.
+  resident_parallel_budget_totals scoring{};
+};
 struct resident_merger_auto_best_report {
   // Same selection/baseline/strict native scan/lifecycle/cumulative MERGE facts.
   // common.last and replay_batches_* describe SELECTED imports only; native
@@ -990,6 +997,7 @@ struct resident_merger_auto_best_report {
   resident_weighted_term cost_last[4]{};
   resident_spr_budget query[4]{}; // Retired QUERY histories; zero at node coefficient0.
   resident_parallel_scan_report parallel{}; // All zero when scan_lanes1.
+  resident_parallel_verification_report verification{}; // All zero at default1.
 };
 namespace weighted_collect_detail {
 // Actual compiled cost leaf used by the producer. No allocation. Unsigned
@@ -1412,6 +1420,9 @@ struct workspace_options {
   // generation-only and may be zero; retained direct scores use no journal.
   fitch_emission emission{fitch_emission::two_pass};
   uint64_t max_journal_entries{1000000};
+  // Opt-in exact tile verification for CURRENT preparation and whole refresh.
+  // 1 retains the old path; 2..64 reserve one score_bytes LIMIT per lane.
+  uint64_t fitch_verify_lanes{1};
 };
 class workspace {
   struct entry {
@@ -1424,6 +1435,7 @@ class workspace {
   struct run_owner;
   struct merger_owner;
   struct feedback_step;
+  struct fitch_verification_group;
   memory_budget* memory_{};
   workspace_options options_{};
   entry objects_[16]{};
@@ -1509,7 +1521,8 @@ class workspace {
                           size_t count, uint64_t generation,
                           resident_current_tree_report&, error&,
                           minimum_sampling_policy = minimum_sampling_policy::local_edges,
-                          tree_sampling_domain = tree_sampling_domain::minimum_records) noexcept;
+                          tree_sampling_domain = tree_sampling_domain::minimum_records,
+                          fitch_verification_group* = nullptr) noexcept;
   bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
                                  resident_current_objective_report&, error&) noexcept;
   struct automatic_chunk_context;

@@ -1,4 +1,5 @@
 #include <ogi_phylo/working_fitch_batch.hpp>
+#include "fitch_verify_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -43,9 +44,13 @@ bool preflight(const working_fitch_job& j,error& err) noexcept {
 }
 }
 
-bool run_working_fitch(working_fitch_job& job) noexcept {
+namespace {
+bool run_working_fitch_impl(working_fitch_job& job, tree_fitch* retained) noexcept {
   const auto started=clock_ns();error problem{};
-  if(!preflight(job,problem)) {
+  const bool valid=preflight(job,problem);
+  if (valid && retained && (retained->usable() || job.mode==working_fitch_mode::direct))
+    fail(problem,errc::invalid_graph,0,"prepared Fitch output needs a fresh verifier and snapshot mode");
+  if (!valid || problem.code!=errc::none) {
     job.problem=problem;job.status=sampling_job_status::failed;job.total_ns=clock_ns()-started;return false;
   }
   const auto id=job.id;const auto* input=job.input;auto* memory=job.memory;
@@ -70,17 +75,26 @@ bool run_working_fitch(working_fitch_job& job) noexcept {
     stage=clock_ns();const bool verified=input->verify_snapshot(*projection,job.problem)&&
       validate_semantics(*projection,projection_options,job.problem);
     job.verification_ns=clock_ns()-stage;if(!verified)return false;
-    tree_fitch fitch{};stage=clock_ns();const bool initialized=fitch.initialize(*projection,projection_options,job.problem);
+    tree_fitch local{}; auto& fitch=retained?*retained:local;
+    stage=clock_ns();const bool initialized=fitch.initialize(*projection,projection_options,job.problem);
     job.initialize_ns=clock_ns()-stage;if(!initialized)return false;
     stage=clock_ns();const bool scored=fitch.reassign(*output,options,algorithm,job.reassignment,job.problem);
     job.score_ns=clock_ns()-stage;job.score=job.reassignment.score;job.ua_score=job.reassignment.ua_score;
     if(!scored)return false;
+    if (retained) return true; // Exact verification follows only after JOIN.
     stage=clock_ns();const bool output_ok=fitch.verify(*output,options,algorithm,job.problem,&job.validation);
     job.verification_ns+=clock_ns()-stage;return output_ok;
   }();
   job.allocation_delta=memory->allocation_count()+working_memory.allocation_count()-allocations;
   job.copy_delta=memory->tracked_copy_bytes()+working_memory.tracked_copy_bytes()-copies;
-  job.total_ns=clock_ns()-started;job.status=ok?sampling_job_status::succeeded:sampling_job_status::failed;
+  job.total_ns=clock_ns()-started;job.status=ok?(retained?sampling_job_status::running:sampling_job_status::succeeded):sampling_job_status::failed;
   return ok;
+}
+} // namespace
+bool run_working_fitch(working_fitch_job& job) noexcept { return run_working_fitch_impl(job,nullptr); }
+namespace working_fitch_detail {
+bool prepare_output(working_fitch_job& job, tree_fitch& verifier) noexcept {
+  return run_working_fitch_impl(job,&verifier);
+}
 }
 }  // namespace ogi_phylo

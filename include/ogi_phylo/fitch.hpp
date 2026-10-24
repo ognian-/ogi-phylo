@@ -5,6 +5,8 @@
 
 namespace ogi_phylo {
 
+namespace fitch_verify_detail { struct prepared; }
+
 enum class fitch_genome_access { point, stream, stream_events, stream_bulk };
 enum class fitch_emission { two_pass, transition_journal };
 
@@ -92,6 +94,7 @@ struct fitch_validation_metrics {
 // outputs/observations are caller-owned. No source
 // query writes, persistent full ancestry matrix or shared query counters.
 class tree_fitch {
+  friend struct fitch_verify_detail::prepared;
   const graph* source_{};
   bool fixed_boundary_{};
  public:
@@ -120,6 +123,18 @@ class tree_fitch {
 };
 
 enum class fitch_job_status { pending, running, succeeded, failed, cancelled };
+// Executor-assigned tile ranges; private budgets outlive join/count checks.
+// Validation geometry repeats per lane; active_sites is this range and other
+// work is actual. Opt-in errors select tile/local failure before per-node and
+// per-edge count equality; the serial verify API retains its existing order.
+struct fitch_verify_lane {
+  memory_budget* memory{};
+  uint64_t first_tile{}, tile_count{};
+  fitch_job_status status{fitch_job_status::pending};
+  error problem{};
+  fitch_validation_metrics validation{};
+  uint64_t total_ns{};
+};
 struct fitch_job {
   uint64_t id{};
   const tree_fitch* owner{};

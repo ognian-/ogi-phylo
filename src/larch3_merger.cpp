@@ -903,7 +903,15 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   }
   if (chunk || (drift && drift->operation.enabled)) {
     workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
-    uint64_t per_row{}, limits{}, normal{}, walking{}, probe{}, lane_limits{};
+    uint64_t per_row{}, limits{}, normal{}, walking{}, probe{}, lane_limits{}, verify_limits{};
+    if (!options_.fitch_verify_lanes || options_.fitch_verify_lanes>64 ||
+        (options_.fitch_verify_lanes>1 && !options_.score_bytes)) {
+      fail(err,errc::resource_limit,0,"automatic verification needs lanes1..64 and a positive SCORE limit");
+      return finish(false);
+    }
+    if (options_.fitch_verify_lanes>1 && !checked_mul(options_.fitch_verify_lanes,options_.score_bytes,verify_limits)) {
+      fail(err,errc::overflow,0,"automatic verification lane LIMITs overflow"); return finish(false);
+    }
     if (scoring.scan_lanes > 1 &&
         (!checked_add(options_.working_bytes,options_.score_bytes,lane_limits) ||
          !checked_mul(lane_limits,scoring.scan_lanes,lane_limits))) {
@@ -915,6 +923,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
         !checked_mul(count,per_row,limits) || !checked_add(inventory.reserved_bytes,options_.controller_bytes,normal) ||
         !checked_add(normal,limits,normal) || !checked_add(normal,copied.source_bytes,normal) ||
         !checked_add(normal,lane_limits,normal) ||
+        !checked_add(normal,verify_limits,normal) ||
         (radii.refresh_whole && !checked_add(normal,radii.refresh_source_bytes,normal))) {
       fail(err,errc::overflow,0,chunk ? "automatic phase LIMIT plan overflows" : "automatic drift phase LIMIT plan overflows"); return finish(false);
     }
@@ -1032,8 +1041,10 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     };
     account(report.initial_source); account(common.controller); account(last.refresh_source);
     trace.temporary_allocations += last.last.parallel.working.allocations + last.last.parallel.scoring.allocations;
+    trace.temporary_allocations += last.last.verification.scoring.allocations;
     trace.temporary_tracked_copy_bytes += last.last.parallel.working.tracked_copy_bytes +
       last.last.parallel.scoring.tracked_copy_bytes;
+    trace.temporary_tracked_copy_bytes += last.last.verification.scoring.tracked_copy_bytes;
     for (size_t i = 0; i < count; ++i) {
       account(report.initial_trees[i]); account(common.extracted[i]); account(common.working[i]);
       account(common.assigned[i]); account(last.last.query[i]);

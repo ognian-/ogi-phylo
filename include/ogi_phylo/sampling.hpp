@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/graph.hpp>
+#include <ogi_phylo/fitch.hpp>
 #include <ogi/coro/stop_token.hpp>
 
 namespace ogi_phylo {
@@ -253,6 +254,25 @@ struct sampling_executor_plan {
   sampling_batch_metrics runtime{};
   uint64_t owner_bytes{}, owned_bytes{};
 };
+// One coordinator query over a frozen Fitch source/candidate. Logical
+// validation work combines global checks once and actual lane work; wall
+// phases are separate from summed worker times. All private scratch retires
+// before return. Admission deduplicates source/candidate/controller CURRENT
+// and adds EVERY advertised lane LIMIT, including lanes with zero tiles.
+// CURRENT/admission is refreshed after global preparation so task-phase
+// CTRL includes the retained shared sites; failed global checks retain entry
+// observations. A second admission denial starts no lane tasks.
+// validation geometry is global once; work is SUM. Its workspace/projection
+// capacities sum independent private high-water observations, an envelope
+// rather than a measured simultaneous peak.
+struct sampling_fitch_verification_metrics {
+  bool started{}, prepared{}, completed{}, cancelled{};
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t lanes{}, active_lanes{}, submitted{}, succeeded{}, failed{}, cancelled_lanes{};
+  uint64_t aggregate_reserved_bytes{}, source_current_bytes{}, candidate_current_bytes{}, controller_current_bytes{};
+  uint64_t prepare_ns{}, lane_ns{}, finish_ns{}, total_ns{};
+  fitch_validation_metrics validation{};
+};
 struct sampling_executor_impl;
 struct sampling_export_job;
 struct sampling_export_batch_metrics;
@@ -281,6 +301,8 @@ struct anchored_extraction_batch_metrics;
 class sampling_executor {
   memory_budget* memory_{};
   sampling_executor_impl* impl_{};
+  bool run_working_fitch_stage(working_fitch_job*, size_t count, tree_fitch* retained,
+                               sampling_spr_batch_metrics&, error&) noexcept;
  public:
   sampling_executor() noexcept = default;
   ~sampling_executor();
@@ -316,6 +338,26 @@ class sampling_executor {
   // explicit. Invalid preflight does not change any caller job record.
   bool run_working_fitch(working_fitch_job*, size_t count,
                          sampling_spr_batch_metrics&, error&) noexcept;
+  // Opt-in exact verification of ONE TREE using this SAME executor. Called
+  // from the coordinator, never by a worker awaiting the same pool. The
+  // initialized owner/source/candidate and distinct empty scratch budgets
+  // survive join. options.memory is this executor's controller. Pending lanes
+  // receive contiguous whole-tile ranges; zero-tile lanes acquire no scratch.
+  // Preflight rejection preserves records/owners. Before raw/derived role
+  // safety is proved (including an unprepared executor), error is untouched.
+  // Invalid outputs select a
+  // deterministic tile/local error before per-owner cardinality errors; that
+  // offset may differ from the serial verifier. No output graph is produced.
+  bool run_fitch_verification(const tree_fitch&, const graph& candidate,
+      const load_options&, const fitch_options&, fitch_verify_lane*, size_t lane_count,
+      sampling_fitch_verification_metrics&, error&) noexcept;
+  // Snapshot/compact jobs: prepare+reassign JOIN, then sequential rows use one
+  // reusable lane group and this pool for exact verification. A successful
+  // preparation stays RUNNING until its verification succeeds. No public
+  // bypass flag or borrowed source may escape this coordinator call.
+  bool run_working_fitch(working_fitch_job*, size_t count,
+      fitch_verify_lane*, size_t lane_count, sampling_spr_batch_metrics&, error&) noexcept;
+
   // Bounded accept/reject trajectories on distinct retained private working
   // owners. Same prepared runtime, join/drain before subsequent publication.
   // Preflight rejection leaves caller records and topologies unchanged.
