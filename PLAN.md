@@ -31,7 +31,8 @@ limits/environment fences. Port only actually affected private full-binding prob
 
 Dispatch lookup then ONLY119. Success/WAITING counts once before response I/O;
 new failed-command path counts once for durable reconciliation evidence
-(processed_intents>0, context_attachments>0 or failed owner phase), zero for cheap
+(processed_intents>0, context_attachments>0 or an actually attempted reconciliation
+ending in failed owner phase), zero for cheap
 validation/prestop or already-READY SOURCE1 failure. Existing sticky failed/advanced
 region prevents replay. Do not expand old-command counter policy. EPIPE after
 publication remains counted once, sticky, with no following command effects.
