@@ -34,8 +34,11 @@ Original graph and donor live immutable through all U queries/imports.
 Same executor runs D joined donor jobs then U joined selectors, followed by
 existing optional ONE BASE-prefix QUERY, N ordered stages and ONE final attach.
 D groups exact typed donor handles; U groups exact(handle,edge); N repetitions /
-occurrences remain unchanged. No selector stage before both joins. Add explicit
-positive DONOR_BYTES for opt-in: held inventory+MERGE+OUTPUT+CTRL+D*DONOR+
+occurrences remain unchanged. No selector stage before both joins. Add workspace
+merge_donor_bytes: zero retains the independent path; a positive explicit LIMIT
+enables fresh shared donor owners for each selected-final request. This is a
+workspace allocation plan, not a dynamic per-call toggle. Admission is held
+inventory+MERGE+OUTPUT+CTRL+D*DONOR+
 U*SELECTOR(+one QUERY when enabled). Native selector admission counts distinct
 original-source and ready-donor CURRENT budgets once, not once per U. Report D/U
 mappings, actual shared validation/projection/budgets and selector borrow work
