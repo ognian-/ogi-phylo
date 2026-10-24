@@ -12,6 +12,38 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign127 — scripted prepared selected-DAG final merge: planned, FINAL authorized campaign
+
+Selected after94/126 closure12:27:55UTC, App0e4ace6/shared4d8402c/C77ec6b4.
+Add merge_subdags_final_prepared(DEST,BASE,D0,E0[,D1,E1[,D2,E2]]) over the qualified
+transaction. CLI --donor-bytes0/default independent or positive existing
+merge_donor_bytes LIMIT; U always prepares. Raw merge_subdags_final stays exact,
+novelty off; no new native API/algorithm/owner/pool or policy framework.
+
+Native60 frontend4; root writer header/cpp, tools flag/CMake TU+registration4.
+Kind58/bit57 at recognizer AND core mask; separate productions10+14+18=42 atoms,
+captures4/6/8 and three-clause one-action meaning preserve old bindings/caps.
+Fact1..10 name anchors,11..13 EDGE,14 environment,15 namecount3..5; word5 is D0
+anchor, not count. Preserve wrapper parents/constants22/read24: ALL original EDGE
+NOFOLD before names, then source-order checked uint64[0,MAX] folds. Native role /
+full-slot/quota/anchor/D→U joins/Nstage/final-attach/CURRENT/held ownership remain.
+
+Copied success-only response max15 rows reports actual input/D/U/stage/session /
+budget scopes, no graph queries/invented handle or summed shared capacities.
+ANY transaction failure counts0: private BASE/prefix/poison discards without outer
+publication. Success1 after publication before writer; EPIPE/NeedInput/reacquire
+stay sticky and cannot repeat native work. Shared donor LIMIT remains explicit.
+
+Ctest29 independent grammar/domain/aliases/quota/full16/failure-prefix/IO/NeedInput
+guards, sole peer grammar30 after C tests. Evidence60 NEW
+ test_larch3_subdags_prepared_command.cpp/_cli.py SCI/CLI4-child P1P4,
+repeats/late-context payload/owned save-load. Review30 full App8+SCI/Ctests,
+apptest60 affected qualification; root max4 native jobs. No new large benchmark.
+Preserve failures/repairs/costs, measure compile/RSS/fanout. Final paired review /
+docs/scoped commits/actual four-repo clean-drained fence count10 once and complete
+this SAME goal. No eleventh campaign/full non-ML parity claim; later measured
+merging/optimizer/sampling/analysis/I/O frontiers stay unselected.
+
 ## Campaign126 — reuse reachable transfer across ordered donor imports: complete at reviewed clean closure,9/10
 
 Selected after93/125 closure11:45:42UTC, Appd96870a/shared0203134/Cd1d4ef2.
