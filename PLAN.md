@@ -9,6 +9,35 @@ owns counting. App127/earlier stay completed history. Commit concrete plans befo
 code, preserve failures/local commits, no pushes; root max4 native jobs. One
 campaign remains. Advance real non-ML parity and measured scaling.
 
+## Campaign132 — exact tile-parallel verification in the optimizer: implementing FINAL campaign
+
+Selected after actual Run4 closure19:07:36UTC, based on bulk verification policy
+.692s versus Fitch.498s/scan19.5ms. Opt-in workspace fitch_verify_lanes1..64 /
+--fitch-verify-lanes, default1 preserves old code/results/allocations. Reuse existing
+executor: private prepare+reassign row tasks JOIN before coordinator tile-parallel
+verification; keep prepared tree_fitch/source borrows alive, mark succeeded only
+after exact verification, all-success barrier before any baseline/import. Initial
+CURRENT and actual whole refresh are concrete consumers; no extra pool/kernel /
+graph/full site×node matrix or public bypass-success flag.
+Global full semantics/metadata/payload/leaf equality/discovery/sorted-unique checks
+once; range workers match exact expected nonref entries per node inclUA/leaves
+and exact endpoint mutations per edge via seek/index. Checked per-owner expected
+count SUMs must equal actual logical sparse/mutation cardinalities; totals alone
+cannot prove equality. Reuse same DP leaf. Opt-in diagnostic order is deterministic
+tile/local error, then per-owner count/EOF; it can differ from serial first offset.
+No cursor-prefix witness protocol. Keep private lane scratch/budget and one borrowed
+immutable site list explicit, source/candidate/CTRL CURRENT dedup +ALL lane LIMITs.
+Resident coadmission ONE N*score_bytes group, not COUNT/stages/TOTAL multiplication;
+report actual compact SUM/LAST/work/owner costs, including repeated cursor setup.
+Shared46 verifier3, native60 execution/workingbatch4, root resident/admission/CLI4;
+evidence60 independent native+resident science/profiles, ctest29 guards+C qualifier,
+grammar30 C100 tests, apptest60 test peer/App qualifier, review30 combined peers.
+Frozen same bulk real10k W1/W4/source-free output/timing/work/memory comparison;
+zero/uneven tiles/all access modes/UA/no-op+missing+extra records/quotas/cancel /
+sibling drain/reuse/refresh and session controls. No timing/biological/whole20B /
+release gate. Root max4 native jobs/drained windows. Reviewed final commits and
+actual clean-drained5/5 complete THIS goal, then STOP; no sixth campaign.
+
 ## Campaign131 — persistent scripted optimizer begin/step/status: complete
 
 Selected after actual Run3 closure17:46:55UTC. Store ONE scalar run cursor inline
