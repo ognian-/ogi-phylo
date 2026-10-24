@@ -33,11 +33,13 @@ void retained(const prepared_subdag_context_batch_report& r,const unsigned* patt
   for(unsigned candidate=0;candidate<2;++candidate){unsigned n{};for(size_t i=0;i<count;++i)n+=pattern[i]==candidate;if(n>1){repeated=candidate;uses=n;}}
   for(size_t i=0;i<count;++i)if(pattern[i]==repeated){if(!first&&i&&pattern[0]!=repeated)first=i;last=i;}
   CHECK(t.attempted&&t.prepared&&!t.poisoned&&t.released&&t.first_input==first&&t.last_input==last&&t.uses==uses&&t.calls==1&&t.roots==8*uses);
-  CHECK(t.source_branches==2&&t.branches==1&&t.memo_hits==uses-1&&t.map_slots==2&&t.map_bytes==16&&t.zeroed_bytes==16&&!t.memo_grows&&t.dense_promotions==1&&!t.memo_copy_bytes);
+  // Historical CCA/TCA plus transient GCA on the TCA->GAA edge; only TCA is
+  // reachable from these selected roots. The append-only donor retains all3.
+  CHECK(t.source_branches==3&&t.branches==1&&t.memo_hits==uses-1&&t.map_slots==3&&t.map_bytes==24&&t.zeroed_bytes==24&&!t.memo_grows&&t.dense_promotions==1&&!t.memo_copy_bytes);
   uint64_t branches{},hits{},zeroed{},copies{};bool seen{};
-  for(size_t i=0;i<count;++i){const auto& s=r.stages[i];CHECK(s.transfer_roots==8&&s.transfer_map_bytes==16);
+  for(size_t i=0;i<count;++i){const auto& s=r.stages[i];CHECK(s.transfer_roots==8&&s.transfer_map_bytes==24);
     const bool cached=pattern[i]==repeated;CHECK(s.reused_transfer==cached);
-    if(cached){CHECK(s.transfer_branches==uint64_t(!seen)&&s.transfer_memo_hits==uint64_t(seen)&&s.transfer_zeroed_bytes==uint64_t(!seen)*16&&!s.transfer_memo_copy_bytes);seen=true;}
+    if(cached){CHECK(s.transfer_branches==uint64_t(!seen)&&s.transfer_memo_hits==uint64_t(seen)&&s.transfer_zeroed_bytes==uint64_t(!seen)*24&&!s.transfer_memo_copy_bytes);seen=true;}
     else CHECK(!s.transfer_branches&&!s.transfer_memo_hits&&!s.transfer_zeroed_bytes&&!s.transfer_memo_copy_bytes);
     branches+=s.transfer_branches;hits+=s.transfer_memo_hits;zeroed+=s.transfer_zeroed_bytes;copies+=s.transfer_memo_copy_bytes;
   }
@@ -104,22 +106,22 @@ void failure_intervals(storage_backend backing) {
   puts("transaction_memo_failure_before_first_inside_ABA_after_AA_interval_and_lateattach_truthful_prefix_cache_retired_session_poison_distinct_from_owner_poison=checked");
 }
 void exact_map_quota(storage_backend backing) {
-  for(uint64_t room=479;room<=480;++room) {
+  for(uint64_t room=487;room<=488;++room) {
     memory_budget state{32*mib};prepared_inputs in{};in.initialize(backing,genome_mode::shared);merge_dag owner{};error e{};
     CHECK(owner.initialize(options(state,backing,genome_mode::shared),e)&&owner.add(in.base,e));
     const auto filler=state.limit()-state.current()-room;CHECK(state.charge(filler,e));
     const merge_preparation* requests[]{&in.selected[0].value,&in.selected[1].value,&in.selected[0].value};prepared_subdag_context_batch_report r{};
     // Source-local twelve32B rows+allocation header=400; four8B ranks+header=48.
-    // The first reachable map's two8B dense entries+header require another32.
+    // The first reachable map's three8B dense entries+header require another40.
     // BASE already owns genome/index capacity, so the first intern needs none.
     CHECK(!owner.add_subdags_prepared_final_contexts(requests,3,r,e)&&e.code==errc::resource_limit&&!owner.usable());
     CHECK(r.common.stage_attempted==1&&!r.common.staged&&!r.common.attach_attempted&&!r.common.attached&&r.transfer.attempted&&r.transfer.prepared&&r.transfer.released&&r.transfer.uses==1&&r.transfer.calls==1);
-    if(room==479)CHECK(r.transfer.poisoned&&r.transfer.roots==1&&r.transfer.branches==1&&!r.transfer.map_bytes&&!r.transfer.zeroed_bytes);
-    else CHECK(!r.transfer.poisoned&&r.transfer.roots==8&&r.transfer.branches==1&&r.transfer.map_bytes==16&&r.transfer.zeroed_bytes==16);
+    if(room==487)CHECK(r.transfer.poisoned&&r.transfer.roots==1&&r.transfer.branches==1&&!r.transfer.map_bytes&&!r.transfer.zeroed_bytes);
+    else CHECK(!r.transfer.poisoned&&r.transfer.roots==8&&r.transfer.branches==1&&r.transfer.map_bytes==24&&r.transfer.zeroed_bytes==24);
     CHECK(!state.scratch_current()&&owner.metrics.graphs_added==1&&owner.node_count()==11&&owner.edge_count()==12);
     state.uncharge(filler);
   }
-  puts("transaction_memo_exact448_initial_scratch_plus32_map_479_transfer_poison_480_full_import_then_name_failure_no_quota_fallback_or_attached_prefix=checked");
+  puts("transaction_memo_exact448_initial_scratch_plus40_map_487_transfer_poison_488_full_import_then_name_failure_no_quota_fallback_or_attached_prefix=checked");
 }
 void different_selectors_same_exact_donor(storage_backend backing) {
   memory_budget state{32*mib};prepared_inputs in{};in.initialize(backing,genome_mode::shared);merge_dag owner{};error e{};
