@@ -5,7 +5,36 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [one-TREE parallel radius scoring](#one-hundred-and-twenty-eighth-campaign-one-tree-parallel-radius-scoring), qualified below. Ordinal1 counts once at reviewed paired C96/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C96–100/larch128–132 five-campaign goal. Earlier completed goals remain historical.
+Current implementation: [parallel scoring in adaptive weighted rounds](#one-hundred-and-twenty-ninth-campaign-parallel-scoring-in-adaptive-weighted-rounds), qualified below. Counting remains subject to reviewed paired C97/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C96–100/larch128–132 five-campaign goal. Earlier completed goals remain historical.
+
+## One hundred and twenty-ninth campaign: parallel scoring in adaptive weighted rounds
+
+Plan `e114936` preceded production5 `73050b6` and independent SCI/guards `8eb2d42`. Weighted best/radii/automatic rounds now accept scan_lanes1..64, default1 retaining the old serial path. Opt-in lanes initialize from each exact immutable whole/proper TREE on the same executor, with ONE persistent L-WORK/L-SCORE budget group reused across sequential rows/stages. Fresh auxiliary WORKs retire before source refresh. Complete ALL publication preserves strict-profit native ranks AND the FULL scored candidate journal, so signed costs can select neutral/worse candidates; no top-K prefilter or new pool/kernel changes selection. MAIN retains independent cost evaluation, verified replay and ordered imports, while auxiliary scans report their own histories. All advertised lane limits are reserved once; request SUM and LAST reports, outer work SUM and reservation MAX stay distinct.
+Independent Sankoff/partition/payload science pins44 pairs/42 valid with zero native-profitable moves yet four worse-score winners at indices11/12/13/17 (baseline2→3, cost−7), plus neutral and negative-parsimony/no-QUERY cases. P1/P4, chain/CDRA, repeated rows, proper CAA boundaries/two exterior contexts, full16 slots and source-free publication retain every genotype/partition/record/allele/name/weight bit and physical occurrence. Actual refreshed sources4→3→2 at radii2/4/8 preserve bridge weight1 and original PRE objectives5→2→2/patience. MAIN scan trials move to lanes: refreshed MAIN generations23N61E/21N53E/14N25E replace serial35/109/45/149/38/121; evaluation/replay still roll back. Loaded RAW bytes/live payload stay fixed while shared MAIN descriptor histories legitimately grow.
+FIRST Release was9/10: SCI and all eight old controls passed, but guard191 incorrectly expected poison during R2. Source-derived duplicate directed winners only lower existing weights; the first R4 chosen import exceeds17 nodes. TEST-only `09187cc` corrects four prefix counts to four completed scans/four baselines/four alternatives/nine public attempts; production and SCI stay unchanged. Guard-only retry completes composite Release10, with no passing-check replay. FIRST Debug5 and ASan/UBSan/TSan4 each pass; no compile failure, production repair, diagnostic run, CLI or UNKNOWN qualification outcome occurred.
+
+| Actual qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| FIRST production |27.691329108|—|130892 /—|
+| FIRST Release9/10, status8 |27.506875478|1.816371815|107340 /21120|
+| Corrected guard1 |4.771594283|.491681185|102528 /18900|
+| FIRST Debug5 |21.502144390|2.864722828|131404 /18180|
+| FIRST ASan4 |31.327752745|4.010543431|219980 /365456|
+| FIRST UBSan4 |38.442457071|3.424898339|223868 /23848|
+| FIRST TSan4 |24.424195668|11.966485343|156012 /91784|
+
+All builds used j2. Production configure .473856921s rebuilt21 C++/two archives in the dependent native/resident cone, not five isolated TUs. Release compiled10/linked10; guard retry1/1; Debug26 C++/two archives/five executables, EACH sanitizer25/two/four. Reused incremental walls and maximum-child RSS are not cold or aggregate memory. Original statuses/configurations/manifests/LastTests are external `campaign97-larch129.ZwFYum/app-qualification-summary.json`; zero-argument tests exclude benchmark mode.
+ROOT exclusively measured a frozen real10k consumer recipe, one W1/W4 process each. Both FIRST processes failed before candidate scoring: initial whole13299N/9984-tip preparation exceeded harness256/64 bounds (zero scan pairs/queries/public adds). Benchmark-only `195b176` raises those bounds to20000/10000 while retaining input SHA `6a6dcf…`, seeds, selected32..64 tips, R2/CAP8192/K1 and pc1/nc0/strict−1. A host launcher127 started no compiler; the actual one-TU/one-link rebuild took6.094677795s/107864KiB. Separate pre-attempt2 recipe `eef262ec…` preserves original `53af5fd2…`; exactly one corrected pair follows, with no zero-argument replay or input redraw.
+
+| Corrected ROOT observation | W1 | W4 |
+| --- | ---: | ---: |
+| API wall, s |7.316572949|7.231334872|
+| Reported scan / total scan, ms |66.595342 /66.809057|18.653700 /19.267464|
+| Query elapsed work SUM, ms |57.860710|64.130236|
+| Whole process, s / max-child RSS KiB |7.428732676 /44788|7.342127316 /44568|
+
+Both corrected exits0 select node2242/38tips/fixed-UA35 entries,504 pairs/490 scored/491 queries,174 ties/316 worse/zero profitable moves. One baseline fragment import succeeds; CURRENT remains13299N13298E/17054M. Original minimum/sample17054 differs from fresh whole Fitch17051. After RAW and MERGE retirement, owned native outputs are byte-identical (`98f24fa3…`); input/binary/source/recipe hashes agree within each pair. This searches one selected proper neighborhood, not the whole10k neighborhood; real refresh/positive imports are independently covered by tiny SCI, not this performance pair.
+Non-scan consumer work dominates ~7.3s; this pair does not establish end-to-end scaling. Serial scan includes traversal; parallel reported scan is joined-range wall, with .011942ms enumeration/.285371ms lane initialization separate; total scan includes broader control/cleanup. Added lane LIMITs are512MiB (overall admission1216→1728MiB), retired lane WORK/SCORE peak envelopes581344/64848B and CURRENT0; controller peak1537797→2341725B. Distinct reported-owner allocation/copy sums5571/7546560B→5633/7550400B exclude final validation/save scratch; peaks are not aggregate RSS. Host-only `root-benchmark-summary.json` (`a049a37e…`) binds all four original processes, both harness/binary epochs, raw metrics and exact saved-byte equality. No general speedup, biological gain, whole10k/20B optimizer throughput, full parity or completed paired-goal count is claimed here.
 
 ## One hundred and twenty-eighth campaign: one-TREE parallel radius scoring
 

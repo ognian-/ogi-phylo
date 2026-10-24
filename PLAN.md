@@ -2,14 +2,14 @@
 
 ## Current authorization — C96–100 / larch128–132
 
-Exactly FIVE NEW campaigns; **1/5 complete, SAME goal ACTIVE**. Clean baseline
+Exactly FIVE NEW campaigns; **2/5 complete, SAME goal ACTIVE**. Clean baseline
 Appf9f9f2b / sharedbcef257 / Cfc0d5a1 / libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c96100--larch128132)
 owns counting. App127/earlier stay completed history. Commit concrete plans before
-code, preserve failures/local commits, no pushes; root max4 native jobs. Four
-successors stay unselected; advance real non-ML parity and measured scaling.
+code, preserve failures/local commits, no pushes; root max4 native jobs. Three
+campaigns remain. Advance real non-ML parity and measured scaling.
 
-## Campaign129 — parallel scoring inside adaptive weighted rounds: implementing
+## Campaign129 — parallel scoring inside adaptive weighted rounds: complete
 
 Selected after actual Run1 clean/drained closure16:10:42UTC. Add scan_lanes1..64,
 default1, to weighted best/radii/automatic rounds. Existing immutable selected TREE
@@ -24,7 +24,24 @@ ctest29 guards, review30 full source/SCI/evidence, apptest60 qualifier. Root max
 native jobs and drained measurement windows; exact tests/scoped sanitizers and
 actual initialization/copy/owner/compile/RSS costs. No required speedup/biological
 win/full20B gate. Original artifacts external97.ZwFYum; reviewed local commits and
-actual clean/drained closure count2/5 once, then derive Run3. Current1/5 remains.
+actual clean/drained closure count Run2 once,2/5, then derive Run3.
+
+Production73050b6/test8eb2d42 pass composite R10 (original9/10 +failed-guard-only
+supplement). TEST09187cc corrects four source-proven R2 duplicate-weight import
+prefix counts; no source fix/diagnostic/passing replay. FIRST D5/A4/U4/T4 pass.
+Initial root W1/W4 workloads failed before scoring: whole minimum preparation
+needs larger search caps than the selected subtree. Bench-only195b176 changes
+20000N/10000tips, preserving input/seeds/min32..64/CAP8192/policy; actual one-TU
+rebuild6.095s follows preserved host exec127/no compiler, no zeroarg replay.
+Corrected pair succeeds: selected node2242/38tips/UA35,504pairs/490scores/491queries,
+174ties316worse/zero profitable/alternatives. Owned outputs byte-identical98f24fa3.
+Scan total66.809→19.267ms, API7.317→7.231s, process7.429→7.342s/RSS44788→44568KiB;
+one observation each, not end-to-end scaling or whole10k-neighborhood evidence.
+Additional advertised lane limits512MiB and actual lane initialization/copy/work
+remain costs. Non-scan work dominates; source/Fitch breakdown should inform the
+next frontier alongside resumable optimization. Both lanes/window drained;
+original failures/repairs external97.ZwFYum. Final paired docs/review/commits and
+actual clean/drained closure count2 once; SAME goal ACTIVE,2/5, three remain.
 
 ## Campaign128 — parallel scoring of one complete TREE candidate journal: complete
 
