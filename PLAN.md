@@ -12,6 +12,44 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign119 — retained CURRENT trimmed publication: planned
+
+Selected after actual86/118 closure06:02:46UTC. Three resident files larch3.hpp,
+larch3_merger.cpp and larch3_workspace.cpp. Add typed publish_merger_trimmed with
+one explicit SOURCE_BYTES scalar; reuse retained publication's name/slot/admission /
+reconciliation/WAITING/READY/poison/output-descriptor/commit-cleanup transaction.
+Normal/prepared publication defaults stay exact. Result remains merged_result,
+never TREE/Fitch authority; no new kind, parser, pool or optimizer mutation.
+
+One private CURRENT SOURCE snapshot and local/cost-only plan live through native
+trim and exact verify, then all SOURCE/CTRL/SCORE owners retire before slot commit.
+No intermediate public graph, duplicate snapshot/DP, count table/sample/Fitch or
+redundant output validation after verify_trim. Report actual source snapshot,
+source validations/minimum preparation, trim, verification and private resources;
+do not synthesize old publication records for phases not performed.
+
+Admission is inventory (retained MERGE budget once) +SOURCE_BYTES+CTRL(plan) /
+SCORE(distinct verify scratch)+OUTPUT. Reuse controller_bytes/score_bytes/output_bytes
+options; native verify scratch must differ from source, plan AND candidate.
+Positive/overflow/aggregate−1/name/slot/prestop checks precede reconciliation /
+allocation. WAITING returns success/no result/no SOURCE or OUTPUT allocation;
+READY reconciliation may persist after later quota/cancel failure. Native trim
+errors never poison usable MERGE, never publish output or damage prior snapshots.
+Keep MAX-live/retired-work/resource domains and request/report/result aliases exact.
+
+Science uses CANONICAL CURRENT: ordinary MERGE normalizes redundant records, so
+raw118 trap payload is not the oracle. A canonical AB|C fixture with CAA/GAA inner
+variants (both cost3) and TCC(cost9), AAA leaves, must discard only worse paths,
+retain both genotype optima, and distinguish record cost from fresh Fitch0.
+Independently pin full normalized partitions/genomes/weights/occurrences; a mature
+unique-minimum CURRENT can additionally prove real pruning. Source-free outputs
+after merger/input retirement, unchanged untrimmed sibling publication, WAITING /
+late-context reconciliation, full16/aliases/overlap/prestop and SOURCE1/CTRL1 /
+SCORE1/OUTPUT1 cleanup with ALLNONE. P1/P4 configurations, no parallel-closure claim.
+NEW science/guard, nearest publication controls and relevant sanitizers, actual
+combined resident dependency costs. Typed result can use existing save_graph;
+script/optimizer trim policy and full non-ML parity remain later, no full20B gate.
+
 ## Campaign118 — owned all-minimum mutation-record DAG trim: complete at reviewed clean closure,1/10
 
 Two existing production files sampling.hpp/sampling.cpp. Add native trim and
