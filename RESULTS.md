@@ -5,7 +5,36 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [scripted prepared selected-DAG merging](#one-hundred-and-twenty-seventh-campaign-scripted-prepared-selected-dag-merging), qualified below. Ordinal10 counts once at reviewed paired C95/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+Current implementation: [one-TREE parallel radius scoring](#one-hundred-and-twenty-eighth-campaign-one-tree-parallel-radius-scoring), qualified below. Ordinal1 counts once at reviewed paired C96/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C96–100/larch128–132 five-campaign goal. Earlier completed goals remain historical.
+
+## One hundred and twenty-eighth campaign: one-TREE parallel radius scoring
+
+Plan `1c7838a` preceded native6 `fa6217f`, independent SCI/harness `fc9212a` and guards `8b66086`. The existing executor now scores ONE immutable finalized TREE through1..64 fresh private WORK/SCORE lanes. Lane0 queries the fixed-UA baseline ONCE and enumerates the complete ordered lateral journal with CAP+lookahead; only completion permits other lane initialization and contiguous ordinal-range scoring. Every valid trial uses the existing begin/query/rollback leaf. All tasks join/drain before strict global topK1..4 ordered by(score,src,dst,index); no trial commits, graph outputs, imports or RNG work occur in this API. Old serial APIs remain unchanged. SOURCE/CTRL CURRENT deduplicate once; ALL advertised lane LIMITs are admitted, including unused lanes.
+Independent literal parent/Sankoff science checks every pair/LCA/validity/score/UA and global rank against both pure oracles and the serial collector at W1/2/4, including rich payloads, fixed nonempty UA, zero score, singleton/empty journal, polytomy and runtime-ID permutations. Tie order is recomputed in actual IDs; scientific score populations map back independently. Each lane restores original nodes/edges/genomes/weight bits, reports its own inactive history, and total queries equal1+scored rather than one baseline per lane. Separately planned recipe replays/Fitch assignments preserve full metadata/mutations/alleles and survive every source/lane owner. Guards retain whole-span/alias/admission/CAP/−1/quota/cancel/failure/join/lifetime behavior. Pre-execution task-return/diagnostic-alias source corrections are not observed failures. ALL FIRST Release7 and EACH D/A/U/T4 pass, with no actual compile/runtime failure, repair/retry, UNKNOWN, CLI or passing-check replay.
+
+| Actual FIRST qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production | 22.123546822 | — | 130976 / — |
+| Release7 | 19.454769379 | .589341302 | 107536 /14996 |
+| Debug4 | 15.539683202 | .776218353 | 130212 /14764 |
+| ASan4 | 22.927083665 | 1.295039373 | 138788 /233284 |
+| UBSan4 | 27.936762281 | 1.004111307 | 167284 /14940 |
+| TSan4 | 18.304838407 | 3.622378905 | 133312 /48404 |
+
+All builds used j2. Production configure .470172513s compiled18 C++/one archive; Release compiled7/linked7; EACH Dev compiled22 C++/one archive/four executables in the actual dependent cone, not isolated six-file cost. Reused incremental wall times and maximum-child RSS are not cold costs or aggregate parallel memory. Original configurations/manifests/status0 logs/exact LastTests are external `campaign96-larch128.y3HdTK/app-qualification-summary.json`; zero-argument correctness tests never invoke optional benchmark mode. No executed sizeof/layout observation is inferred.
+ROOT then exclusively acquired ONE fresh W1/W4 process pair on source TREE SHA `6a6dcf…` (13,299N/13,298E/9,984tips). BEFORE any native scoring, recipe `5f755b10…` froze anchor18, extracted63N/47tips, local preorder graft2→14(source205→1081), resulting64N/63E and complete radius2 CAP1172. Fixed UA is preserved in memory; preparation loads/extracts/verifies/perturbs/compacts/validates separately, then full source/atlas/seed WORK retire before scanning. The derived TREE retains29,903 reference bytes,31 UA genome entries and93 leaf+UA sparse positions. It is a local real10k-derived workload, not full-real10k search.
+
+| ROOT observation | W1 | W4 |
+| --- | ---: | ---: |
+| API wall, ms |178.035285|52.131980|
+| Joined scoring/drain wall, ms |177.773939|51.679688|
+| Query elapsed work SUM, ms |156.515098|182.341041|
+| Lane initialization work, ms |.056502|.238367|
+| Preparation, ms |38.008885|37.452530|
+| Whole process, ms / max-child RSS KiB |227.797759 /11308|93.203125 /11376|
+
+Both statuses0 and all1172 candidate/rank records match exactly. The independent BEFORE-scoring host journal `98d4c819…` also matches ALL ordered(src,dst,lca,valid) records in BOTH runs, not merely W1/W4 equality; it independently derives each lane's node/edge history. Measured baseline80/UA1,20 invalid/1152 scored/1153 total queries,373 ties/779 worse/zero profitable and zero ranks remain unchanged without redraw. W4 ranges each contain293 pairs with285/289/287/291 candidate queries, every valid trial rolled back and zero commits. Large scores use the same kernel across W1/W4; independent exhaustive scoring/topK/owned-output proof belongs the tiny SCI.
+This pair observes3.415× API and2.444× whole-process ratios, with higher query-work SUM and initialization costs retained. WORK CURRENT is319960B singly versus117416B EACH of four lanes (469664B SUM); CTRL CURRENT470645→1269629B includes extra worker stacks/runtime metadata. SOURCE CURRENT123495B is counted once, SCORE CURRENT is0 after queries; native admission25759964→102056420B uses advertised WORK16/SCORE8MiB per lane plus actual SOURCE/CTRL. Lane/runtime cleanup is.798356/.152603ms; process wall also includes journal printing and final destruction. Peaks are separate owner observations, not additive concurrent RSS. Root pre/post input+binary hashes agree; host-only `root-benchmark-summary.json` (`8d724656…`) binds both raw logs/metrics, all1172 independent tuple checks and lane-history arithmetic. No timing guarantee, biological gain, full10k/20B throughput or current automatic-optimizer end-to-end performance is claimed. This native prerequisite counts1/5 only at the reviewed paired clean-drained fence; four successors remain unselected.
 
 ## One hundred and twenty-seventh campaign: scripted prepared selected-DAG merging
 

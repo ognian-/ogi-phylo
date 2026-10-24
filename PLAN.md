@@ -2,14 +2,14 @@
 
 ## Current authorization — C96–100 / larch128–132
 
-Exactly FIVE NEW campaigns; **0/5 complete, SAME goal ACTIVE**. Clean baseline
+Exactly FIVE NEW campaigns; **1/5 complete, SAME goal ACTIVE**. Clean baseline
 Appf9f9f2b / sharedbcef257 / Cfc0d5a1 / libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c96100--larch128132)
 owns counting. App127/earlier stay completed history. Commit concrete plans before
 code, preserve failures/local commits, no pushes; root max4 native jobs. Four
 successors stay unselected; advance real non-ML parity and measured scaling.
 
-## Campaign128 — parallel scoring of one complete TREE candidate journal: planned
+## Campaign128 — parallel scoring of one complete TREE candidate journal: complete
 
 Explicit native API accepts one immutable finalized TREE and1..64 private WORK /
 SCORE lanes on the existing sampling_executor. No arbitrary evolved WORK source,
@@ -39,6 +39,27 @@ work comparison, not whole10k throughput. Measure total source/journal/lane init
 scoring/cleanup/copies/peak/wall/RSS, including losses; no mandatory timing win.
 Reviewed tests/docs/scoped commits/actual four-repo clean-drained closure count1/5
 once; four remain unselected. Full non-ML parity and later algorithms remain future.
+
+Production `fa6217f`, SCI `fc9212a` and guard `8b66086` pass FIRST Release7 /
+each D/A/U/T4, all j2/no failures/repairs/replay/CLI. FIRST production22.124s /
+max-child130,976KiB/18CXX+archive is public-header fanout, not isolated6TUs.
+Complete global journal/one baseline then parallel scoring/join preserves original
+candidate IDs/score/UA and strict TopK order; no commit/import/evolved-WORK claim.
+Root separately measured fixed64N47tip real10k-derived clade, ref29,903B /
+UA31entries. Unchanged source/binary hashes and all1172 candidate rows equal:
+1152 scored/1153 queries/20 invalid, baseline80/UA1,373ties779worse/no profitable
+moves/zero ranks. P1→P4 API178.035→52.132ms (3.415x), whole process227.798→93.203ms /
+RSS11,308→11,376KiB. One observation each includes source/preparation/report work;
+not whole10k/optimizer throughput or biological improvement. Additional lane
+initialization/controller CURRENT/all advertised limits and copying remain costs.
+All source/working state remains borrowed/owned as specified, no new pool.
+C96 retains original13/17 failure; TEST-only `b1f6349` fixes five EOF/falloff
+expectations, failed4 supplement completes composite17/360CLI with unchanged C /
+shared production. FIRST C D/A/U/T2/48 and separately shared MIR2 all5profiles PASS.
+Both lanes/root window drained; originals external96.y3HdTK. Final eight-document
+peer review PASS; scoped commits and actual four-repo clean/drained fence close
+Run1 and count1 once. SAME goal ACTIVE; four remain. Full non-ML parity and future
+optimizer integration remain unfinished; no successor execution selected here.
 
 ## Completed authorization — C86–95 / larch118–127
 
