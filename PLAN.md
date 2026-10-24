@@ -9,6 +9,29 @@ owns counting. App127/earlier stay completed history. Commit concrete plans befo
 code, preserve failures/local commits, no pushes; root max4 native jobs. Two
 campaigns remain. Advance real non-ML parity and measured scaling.
 
+## Campaign131 — persistent scripted optimizer begin/step/status: implementing
+
+Selected after actual Run3 closure17:46:55UTC. Store ONE scalar run cursor inline
+in existing merger_owner; no registry/TREE/WORK lifetime extension. New authored
+merger_optimize_begin/step/status commands use kinds59..61 and existing fact16.
+Begin executes chunk1 and explicitly restarts only when admitted; cheap rejection
+preserves prior cursor. Step1..4, status copied/read-only. Reuse begin's word8
+COUNT as MIN_LEAVES and word5 K as MAX_LEAVES, native K=COUNT=1:0/0 whole;
+2<=MIN<=MAX enables clade selection from iteration0. Preserve actual root/noeligible
+whole fallback. Signature: begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),
+rounds(TOTAL,PATIENCE,STAGES,CAP,MAX)). scan_lanes=workspace workers. Old optimize
+and typed full COUNT/K APIs remain exact. Admitted failed mutators count1 even
+before public adds; cheap rejection/status0; success counts before I/O/EPIPE.
+Compact copied progress+<=4 traces, no duplicate giant LAST rows. Shared46 resident
+header/merger, native60 frontend/grammar4, root response2/CMake/help/docs. Evidence60
+session science, ctest29 guards, grammar30 grammar/CLI+stay, apptest60 qualifier /
+test peer, review30 combined source/SCI/evidence. Test cross-submission TOTAL6 /
+whole+clade/modes/full slots/source-free output, restart/stale duplicate weights,
+READY neutrality, retirement, quota/cancel/admitted-failure/EPIPE and old commands.
+Exact native/CLI/scoped sanitizers, compile/RSS/fanout/owner costs; root max4 jobs /
+drained windows. No required timing/biology/full20B win or new kernel. Reviewed
+commits/actual clean-drained closure count4 once; current3/5 until then, Run5 later.
+
 ## Campaign130 — resumable CURRENT rounds and measured policy breakdown: complete
 
 Selected after Run2 actual clean/drained closure17:00:21UTC. Add compact caller-owned
