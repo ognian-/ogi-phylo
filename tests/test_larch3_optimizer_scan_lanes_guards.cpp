@@ -188,9 +188,11 @@ void ladder_lifetimes(const char* base,const char* tree,unsigned variant){
       p.completed_scans==2&&!p.failed&&!p.cancelled&&!p.last_generation&&
       r.last.common.status.phase==larch3::merger_phase::ready);
     if(variant==3){
-      CHECK(!r.completed&&p.completed_scans==2&&!p.failed&&!p.cancelled&&
+      // R2 imports both directed winners per row; the second only lowers an
+      // existing weight. R4's first selected import then exceeds17 nodes.
+      CHECK(!r.completed&&p.completed_scans==4&&!p.failed&&!p.cancelled&&
         r.last.common.status.phase==larch3::merger_phase::failed&&r.last.common.merge.add_failures==1&&
-        r.baseline_added==2&&r.alternatives_added==2&&r.public_add_attempts==5);
+        r.baseline_added==4&&r.alternatives_added==4&&r.public_add_attempts==9);
       larch3::object_handle absent{};larch3::resident_merger_prepared_publish_report denied{};
       CHECK(!w.publish_merger_prepared("denied",h.merger,absent,denied,e)&&!absent.owner);
     }else owned_after_sources(w,h,e);
