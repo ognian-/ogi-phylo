@@ -35,6 +35,18 @@ The initial CURRENT sampling/Fitch stage still processes the whole tree, so its
 search and memory limits must fit that tree even when the selected clade is small.
 Access/emission policies remain explicit, for example
 `--fitch-genome-access stream-bulk --fitch-emission journal`.
+`--workers 4 --fitch-verify-lanes 4` additionally splits exact verification of each initial
+CURRENT tree and actual whole-tree refresh into site tiles on the existing
+executor. The default1 retains the previous serial path. Each advertised lane
+reserves its own `--score-bytes` limit; one scratch group is reused across rows
+and refreshes. More lanes trade memory and cursor setup for parallel work.
+Verification still checks all payloads, leaves, ancestral states and endpoint
+mutations. Invalid candidates use deterministic tile/local errors followed by
+per-node/per-edge cardinality errors; their first offset can differ from serial.
+In one frozen real10k bulk/journal observation, verification1→4 reduced the
+optimizer call from1.432s to.934s and verification from.734s to.244s, with identical
+output bytes. Process RSS rose from51,408 to73,884KiB. See [RESULTS.md](RESULTS.md)
+for the exact workload, memory reservations and limitations.
 
 Read-only status/publication preserve the cursor. Other DAG mutations can make it
 stale; begin a new run to continue from the changed DAG. Only scalar progress
@@ -3038,7 +3050,7 @@ The flat scientific caps are independent stable budgets, not one resizable pool:
 | `--controller-bytes` | 128 MiB | Retained controller/executor/atlas, or transient sampling/Fitch/SPR runtime and bounded journals |
 | `--seed-bytes` | 128 MiB | Each of four seed owners |
 | `--working-bytes` | 128 MiB | Each retained or one-shot SPR working/projection owner |
-| `--score-bytes` | 128 MiB | Each retained-run scoring/assignment owner; not an extra one-shot SPR quota |
+| `--score-bytes` | 128 MiB | Each retained-run scoring owner and each opt-in CURRENT/refresh verification lane |
 | `--merge-bytes` | 2 GiB | Retained search merger, or transient named-graph merger |
 | `--output-bytes` | 2 GiB | Each batch-sample/finished/Fitch/SPR/named-merge result, including operation scratch |
 

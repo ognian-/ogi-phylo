@@ -2,14 +2,14 @@
 
 ## Current authorization — C96–100 / larch128–132
 
-Exactly FIVE NEW campaigns; **4/5 complete, SAME goal ACTIVE**. Clean baseline
+Exactly FIVE NEW campaigns; **5/5 complete at final clean/drained closure**. Clean baseline
 Appf9f9f2b / sharedbcef257 / Cfc0d5a1 / libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c96100--larch128132)
 owns counting. App127/earlier stay completed history. Commit concrete plans before
-code, preserve failures/local commits, no pushes; root max4 native jobs. One
-campaign remains. Advance real non-ML parity and measured scaling.
+code, preserve failures/local commits, no pushes; root max4 native jobs. This
+closes the authorized sequence. No sixth campaign is started under this goal.
 
-## Campaign132 — exact tile-parallel verification in the optimizer: implementing FINAL campaign
+## Campaign132 — exact tile-parallel verification in the optimizer: complete FINAL campaign
 
 Selected after actual Run4 closure19:07:36UTC, based on bulk verification policy
 .692s versus Fitch.498s/scan19.5ms. Opt-in workspace fitch_verify_lanes1..64 /
@@ -37,6 +37,30 @@ zero/uneven tiles/all access modes/UA/no-op+missing+extra records/quotas/cancel 
 sibling drain/reuse/refresh and session controls. No timing/biological/whole20B /
 release gate. Root max4 native jobs/drained windows. Reviewed final commits and
 actual clean-drained5/5 complete THIS goal, then STOP; no sixth campaign.
+
+Production `bf1cbd9` and four reviewed tests `8b7362b` implement this scope.
+Pre-execution review corrected the WORK/job raw alias tier and task admission
+after retaining shared sites. Initial Release11/12 retained11 successes; narrow
+TEST repair `4b691e6` passes the actual access policy and makes one WORK sample
+identity unique. Failed-guard-only retry completes composite12; FIRST Debug6 /
+A-U-T5 and five flag checks pass. Scientific controls cover exact all-policy UA /
+payloads, owner cardinalities, empty/uneven tiles, initial+two actual refreshes,
+COUNT1/2, source-free continuation and deterministic failure/cleanup. Production
+build47TUs/69.027s/maxchild134780KiB and all original failures remain in RESULTS.
+
+Root-exclusive frozen real10k, workers4/scan4 and bulk+journal, verifier1→4:
+API1.432034→.933503s; verification.733800→.243775s; process1.545213→1.045301s;
+RSS51408→73884KiB. Both retain identical7150sites/95,087,850node-site cells,
+504pairs/490scores/491queries and exact owned output98f24fa3 (zero profitable
+moves). One observation per setting, no cold-cache/biological/whole20B claim.
+Four64MiB private LIMITs are co-reserved once; scratch-peak SUM is30,442,656B and
+lane CURRENT retires to0; no payload copies are charged to those lanes. Detailed work, phase-wall
+and conservative owner-history observations are separate from RSS.
+Reviewed docs/local commits and the actual four-repo clean/native-drained fence
+close this goal5/5. Next measured optimizer work is initial single-tree Fitch
+generation (~.530s of the.934s call): plan bounded tile generation/canonical
+emission with the same exact controls. Full non-ML larch2 parity and whole20B
+optimization remain future work; no further campaign is executed in this goal.
 
 ## Campaign131 — persistent scripted optimizer begin/step/status: complete
 

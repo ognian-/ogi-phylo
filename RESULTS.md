@@ -5,7 +5,34 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [persistent scripted optimizer sessions](#one-hundred-and-thirty-first-campaign-persistent-scripted-optimizer-sessions), qualified below. Counting remains subject to reviewed paired C99/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C96–100/larch128–132 five-campaign goal. Earlier completed goals remain historical.
+Current implementation: [parallel exact Fitch verification](#one-hundred-and-thirty-second-campaign-parallel-exact-fitch-verification), qualified below. C96–100/larch128–132 closes at5/5 with the reviewed scoped commits and final four-repo clean/native-drained fence recorded by the shared PLAN. Earlier completed goals remain historical; no sixth campaign is executed under this goal.
+
+## One hundred and thirty-second campaign: parallel exact Fitch verification
+
+Plans `332e4cd`/`06bb918`/`7bd1db7` preceded production `bf1cbd9` and independent SCI/guards `8b7362b`. Opt-in `fitch_verify_lanes`/`--fitch-verify-lanes`1..64 defaults1 to the existing serial path. The SAME executor performs global semantic/metadata/leaf/canonical-layout/site checks once, joins contiguous site-tile ranges using the existing policy leaf, then checks exact expected sparse cardinality for EACH node (including UA/zero) and edge. No new DP, shared counter writes or bypass verifier is added. Diagnostics select tile/local errors before per-owner EOF/count failures; old serial ordering stays unchanged.
+Independent dense Sankoff and full payload checks cover all four access modes, score/UA9/0 and12/3, true zero, runtime-ID permutation, fixed UA, binary metadata/17001-byte labels, signed weights, uneven tiles and every expected coordinate/value plus per-owner EOF. Native source/candidate bytes and ledgers stay immutable. Resident COUNT1/2/P1/P4/chain/CDRA initial and REAL refreshed CURRENT generations retain original PRE5 versus fresh Fitch4, refresh3/2, exact19N31E20M/bridge1 and physical occurrence histories. TOTAL6 begin1+step4+step1 retains global IDs3..8/CDF signatures and61N64E history; full16 slots and source-free owned outputs pass. Working preparation/reassignment joins before verification; success/import requires the complete proof. ONE reusable lane SCORE group spans initial/refresh, with actual retired budgets and no COUNT/stage/TOTAL multiplication.
+FIRST Release was11/12: only the native guard failed17 predicates (16 omitted-access observations and one duplicate WORK sample setup). TEST-only `4b691e6` forwards the loop's actual access policy and supplies a distinct sample/compat identity; production, SCI and assertions remain unchanged. Failed-guard-only retry completes composite Release12, retaining the original11 passes. FIRST Debug6 and ASan/UBSan/TSan5 pass. Five real flag smokes for1/4/64/0/65 return0/0/0/2/2. No compile failure, production repair, diagnostic run, external CLI test, UNKNOWN or passing-test replay occurred. Fixture active-site, timing-label and TASK-CURRENT corrections preceded every native test; they are not observed failures.
+
+| Actual qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| FIRST production larch3 |69.026777196|—|134780 /—|
+| FIRST Release11/12, status8 |31.434832078|2.031471661|110356 /20972|
+| Corrected guard1 |4.934155533|.023161466|91112 /14776|
+| FIRST Debug6 |35.541037955|1.407559202|134600 /17808|
+| FIRST ASan5 |51.140357653|2.808252447|226832 /244536|
+| FIRST UBSan5 |63.181847648|1.809489166|234000 /23672|
+| FIRST TSan5 |41.552650367|6.315035014|159828 /89492|
+
+All builds used j2. Production configure .517633508s compiled47 C++/two archives/one tool across the actual public-header/dependent cone, not eleven isolated files. Release compiled12/linked12, retry1/1; Debug52 C++/two archives/six executables, EACH sanitizer51/two/five. Reused incremental walls and maximum-child RSS are not cold builds or aggregate/compiler-only memory. Original manifests/statuses/LastTests/flag receipts are external `campaign100-larch132.z3qznJ/app-qualification-summary.json`.
+ROOT separately reserved ONE fresh process each for verifier1 then4, using the frozen real10k input SHA `6a6dcf…` and recipe `c417f153…`: existing bulk/journal, workers4/scan_lanes4, seeds1979/start12, whole CURRENT preparation then selected32..64-tip R2/CAP8192/S1/strict−1. Both FIRST exits0 retain PRE/sample17054 versus fresh Fitch17051/UA32,7150 active sites/447 tiles,95087850 node cells/95080700 edge cells and479901 candidate events. Generation remains ONE DP pass. The same node2242/38-tip/fixed-UA35 neighborhood has504 pairs/490 scores/491 queries,174 ties/316 worse/zero profitable moves; one baseline and no alternatives leave retained13299N13298E17054M.
+
+| ROOT verifier observation | API s | Initial assignment s | Exact verification s | Process s / max-child RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Default serial1 |1.432033893|1.325833374|.733799550|1.545213163 /51408|
+| Parallel4 |.933502815|.827947559|.243774652|1.045301393 /73884|
+
+These NESTED times are not additive. Parallel verification prepare/join/finish walls are26.292031/217.071116/.258134ms; policy_ns is the reported call-wall residual238.148308ms after semantic wall, not SUM lane work. Observed verification3.010× and API1.534× ratios describe this single pair. Fresh generation .537564/.529849s and scan20.479/19.422ms remain separate costs. The four-lane verifier raises RSS by22476KiB; no general timing win or biological improvement is inferred.
+ONE four×64MiB SCORE group adds268435456B admission (1811939328→2080374784B). Actual lane scratch-peak SUM30442656B/allocation36/current0/copies0 is a conservative owner envelope, not RSS; initial TREE peak16469467→9365851B partly moves scratch into those owners. Successful native TASK admission uses SOURCE11072311+candidate9042995+CTRL1294333 CURRENT plus ALL lane LIMITs (=289845095B); CTRL includes the retained ONE site list and all scratch retires after join. Final MERGE retires before independent validation/save; live OUTPUT current7963675B and saved1034636B SHA `98f24fa3…` match both widths and the prior qualified result byte-for-byte. All pre/post input/binary/harness/recipe/script identities agree. Host-only `root-benchmark-summary.json` (`d42e2c0a…`) binds raw metrics/statuses/outputs and independent cell arithmetic. This demonstrates a working real-data optimizer consumer with faster exact verification on this observation, not whole10k/20B neighborhood search, long-run scaling/convergence, full non-ML parity or completed paired-goal count.
 
 ## One hundred and thirty-first campaign: persistent scripted optimizer sessions
 
