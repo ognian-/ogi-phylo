@@ -5,7 +5,27 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [unrestricted optimizer source selection](#one-hundred-and-twenty-first-campaign-unrestricted-optimizer-source-selection), qualified below. Ordinal4 counts once at reviewed paired C89/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+Current implementation: [exact full-tree-uniform optimizer sources](#one-hundred-and-twenty-second-campaign-exact-full-tree-uniform-optimizer-sources), qualified below. Ordinal5 counts once at reviewed paired C90/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+
+## One hundred and twenty-second campaign: exact full-tree-uniform optimizer sources
+
+Reviewed plan `8b4c8c9` precedes JOINT ten-file production `f2a7861`, science `60ce5b8` and guards `ac7efb1`. all_uniform adds checked uint64 ALL-completion SUM/PRODUCT counts and integer child-completion CDFs to the existing sampler/owned/view replay and typed automatic initial/conditional-refresh factory. Explicit count_scope/all_trees never relabel ALL populations as minimum_trees; the existing raw minimum-cost DP still reports PRE objective. Old local/minimum/full-minimum streams stay exact. One optional N-entry count table shares the existing controller owner; all-uniform sampler/views borrow the live plan plus SOURCE, and batch admission includes that controller CURRENT once even with minimum_policy=false. No new pool/owner, command or drift policy is added.
+The independently canonical13N22E5M source has one AAA star world of cost0 and three CAA ABC|D binary worlds of cost3. ALL counts4 versus MIN counts1: each physical world has probability1/4, compared with equal-edge all_local's1/2 star and1/6 per binary world; minimum always selects star. Exact keys0/1/3/14 cover all four completions without statistical tolerances. A native duplicate-path variant14N25E6M has five physical trees but four topologies, proving the population is physical rather than topology-deduplicated. Owned verification is seedless embedding/payload proof; the independent keyed literal oracle and view replay prove CDF choices. Owned/view/WORK checks preserve every genome/mutation/allele/sample and weight bit while fresh Fitch is0; singleton choices consume0 draws.
+For typed COUNT4/IDs3–6, uniform/local/minimum ordered imports have physical source45N50E/41N46E/37N42E and canonical outputs14N26E5M/14N25E5M/13N22E5M, respectively. Zero coefficients explicitly suppress strict-negative alternatives; the different source completions cause real baseline mergeback. A separate accepted CT R2 prefix17N26E18M has ALL4 worlds[3,4,5,8] versus one minimum world. Refresh ID2 draws ticket0/4 then DE0/2, selecting stored5 despite CURRENT minimum3, followed by fresh Fitch4; R4 yields19N31E20M with inherited bridge6. ALL marking/counting examine26 physical edges each here, separately from the old MIN scan rules. Exact35N109E→55N189E WORK histories, physical51N48E/duplicates28N17E, fixed proper AC and unchanged outside paths are retained.
+P1/chain and P4/CDRA cover native same-key owned/view replay, source-free outputs after plan/input/MERGE retirement, full16 registry slots, exact partitions/float bits (including−0/−3.5), unchanged source payload/graph/genome metrics and legitimate shared MAIN ledger growth. MAX live reservation and distinct retired-budget work SUM stay separate. Guards cover exact2^63, nonoptimal2^64 overflow that old MIN may ignore, native/table lifetime and coadmission, aliases/scalars/prestop/quota, no-output initial failure and a genuine accepted-prefix SOURCE1 refresh failure. A host setup lookup mistook the DP file SHA for a commit; it was corrected BEFORE ANY native launch and is not a compile/runtime failure. ALL actual native FIRST attempts pass: Release10 is retained old8+science1+guard1, EACH D/A/U/T6 is one exact matrix. No retry, repair, UNKNOWN outcome, CLI/private-grammar/history replay or real-data run occurred.
+
+| Actual FIRST scope | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production | 42.261074763 | — | 130780 / — |
+| Release old8 | 22.389376235 | .961979481 | 108428 / 17224 |
+| Release science1 | 5.110223877 | .196417930 | 100500 / 20888 |
+| Release guard1 | 5.272143215 | .105145357 | 99816 / 17396 |
+| Debug6 | 29.707411311 | 2.218859323 | 130876 / 20744 |
+| ASan6 | 43.671542993 | 4.987317043 | 216324 / 350960 |
+| UBSan6 | 54.006168539 | 3.256166123 | 215964 / 26520 |
+| TSan6 | 34.623529842 | 11.353013667 | 150604 / 93792 |
+
+All builds used j2 within the shared global budget. Production configure.462223178s compiled33 C++/two archives; EACH Dev compiled39 C++/two archives/six executables, including actual combined public sampling/view/resident-header fanout rather than isolated ten-file cost. Release controls compiled8/linked8; each supplement1/1. Originals/configurations/manifests/statuses0 remain external `campaign90-larch122.wnjO47/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. Exact populations must fit uint64; no bigint/saturation, timing/scaling win or full optimizer/non-ML parity is claimed.
 
 ## One hundred and twenty-first campaign: unrestricted optimizer source selection
 

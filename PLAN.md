@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **4/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; six remain.
+Exactly ten NEW campaigns; **5/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; five remain.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign122 — exact64 full-tree-uniform CURRENT sampling: planned
+## Campaign122 — exact64 full-tree-uniform CURRENT sampling: complete at reviewed clean closure,5/10
 
 Selected after actual89/121 closure08:01:41UTC, App2faf5c1/shared26a3a15/Ceb728a6.
 Reference random+sample-uniformly weights each clade edge by ALL child completions.
@@ -51,6 +51,27 @@ Guard plan/source/table lifetimes, bad domain/count combinations, budgets/aliase
 stops/full slots and owned outputs after source retirement. Relevant native/typed
 controls and sanitizers, actual build/RSS/copy feedback and reviewed scoped commits
 precede actual clean/drained count5; full range/objective/non-ML parity stays later.
+
+Production `f2a7861` implements explicit ALL scope and completion-weighted integer
+CDFs in the existing plan/sampler/view and automatic initial/whole-refresh paths.
+ALL counts physical completions, including worse/duplicate paths; minimum counts,
+PRE raw minimum, selected records and fresh Fitch stay distinct. The live ALL
+plan/table is borrowed and admitted even though minimum_policy is false; old
+domains/defaults and fixed proper clades remain unchanged, with no new LIMIT/pool.
+Science `60ce5b8` proves unequal1-versus3 populations, same-key owned/view/WORK,
+real ALL refresh and source-free payloads; guards `ac7efb1` prove2^63 success,
+nonoptimal2^64 overflow, retained-SPR owner admission, quota/prefix/alias/full16.
+Exact184/240MiB held reservations are guard configurations, not API constants.
+FIRST production42.261s/max-child130,780KiB/33TUs/two archives and staged
+Release10(old8+SCI1+guard1) PASS; each FIRST D/A/U/T6 PASS, all j2. The host
+source-epoch lookup was corrected before any native attempt, not a compile failure.
+No actual failures/repairs/retries/UNKNOWN/CLI/old-pass replay; incremental fanout
+and max-child RSS are not cold/compiler-only/aggregate or timing-win measurements.
+C90 FIRST Release12/all240 CLI and D/A/U/T NEW2/48 PASS. Both lanes are drained;
+originals remain external90.wnjO47. Reviewed docs commits and actual clean/drained
+closure precede count5 once. Prospective5/10 leaves five campaigns under the SAME
+ACTIVE goal; actual4/10 persists until that fence. Broader optimizer/sampling /
+non-ML parity gaps remain, with no successor selected.
 
 ## Campaign121 — unrestricted source sampling in automatic optimization: complete at reviewed clean closure,4/10
 
