@@ -525,6 +525,8 @@ constexpr atom merger_collect_all_production[]{merger_collect_all_keyword, openi
   re1, comma, re2, comma, re3, comma, re4, comma, re5, closing};
 constexpr atom merger_collect_all_rounds_production[]{merger_collect_all_rounds_keyword, opening, rn0, comma,
   re1, comma, re2, comma, re3, comma, re4, comma, re5, comma, re6, comma, re7, closing};
+constexpr atom merger_trimmed_keyword{atom_kind::literal,{"merger_publish_trimmed",22}};
+constexpr atom merger_trimmed_production[]{merger_trimmed_keyword,opening,rn0,comma,rn1,comma,re2,closing};
 constexpr production fragment_alternatives[]{
   {uint32_t(merge_fragment_kind), uint64_t{1} << (merge_fragment_kind - 1),
    fragment_production, 8}
@@ -611,6 +613,9 @@ constexpr production merger_collect_all_alternatives[]{
 constexpr production merger_collect_all_rounds_alternatives[]{
   {uint32_t(merger_collect_all_rounds_kind), uint64_t{1} << (merger_collect_all_rounds_kind - 1), merger_collect_all_rounds_production, 18}
 };
+constexpr production merger_trimmed_alternatives[]{
+  {uint32_t(merger_publish_trimmed_kind),uint64_t{1} << (merger_publish_trimmed_kind-1),merger_trimmed_production,8}
+};
 struct resident_operation {
   uint32_t kind;
   syntax_description syntax;
@@ -666,7 +671,9 @@ constexpr resident_operation resident_operations[]{
   {uint32_t(merger_collect_all_kind), {merger_collect_all_alternatives, 1, true},
    "expected merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP)", 1, 1, 5},
   {uint32_t(merger_collect_all_rounds_kind), {merger_collect_all_rounds_alternatives, 1, true},
-   "expected merger_collect_all_rounds(M,S,I,N,R,C,ROUNDS,PATIENCE)", 1, 1, 7}
+   "expected merger_collect_all_rounds(M,S,I,N,R,C,ROUNDS,PATIENCE)", 1, 1, 7},
+  {uint32_t(merger_publish_trimmed_kind),{merger_trimmed_alternatives,1,true},
+   "expected merger_publish_trimmed(DEST,M,SOURCE_BYTES)",2,2,1}
 };
 constexpr production fragment_prefix[]{
   {uint32_t(merge_fragment_kind), 0, fragment_production, 1},
@@ -691,12 +698,13 @@ constexpr production fragment_prefix[]{
   {uint32_t(spr_min_feedback_kind), 0, spr_min_feedback_production, 1},
   {uint32_t(spr_min_collect_kind), 0, spr_min_collect_production, 1},
   {uint32_t(merger_collect_all_kind), 0, merger_collect_all_production, 1},
-  {uint32_t(merger_collect_all_rounds_kind), 0, merger_collect_all_rounds_production, 1}
+  {uint32_t(merger_collect_all_rounds_kind), 0, merger_collect_all_rounds_production, 1},
+  {uint32_t(merger_publish_trimmed_kind),0,merger_trimmed_production,1}
 };
 // Consumer composition stays below the shared sixteen-alternative cap: merge
 // families precede minimum/search/feedback families, each independently described.
 constexpr syntax_description resident_prefix_groups[]{
-  {fragment_prefix, 16, false}, {fragment_prefix + 16, 7, false}
+  {fragment_prefix, 16, false}, {fragment_prefix + 16, 8, false}
 };
 
 // Composition/precedence is syntax data, not a choice in the arithmetic leaf.
@@ -1541,7 +1549,8 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
   if (!operation) return status::invalid;
   output = {};
   output.kind = operation->kind;
-  if (operation->kind == merger_collect_all_kind || operation->kind == merger_collect_all_rounds_kind) {
+  if (operation->kind == merger_collect_all_kind || operation->kind == merger_collect_all_rounds_kind ||
+      operation->kind == merger_publish_trimmed_kind) {
     // The same token-tree boundary composition used by the other expression
     // commands retains exact nested ranges and their real wrapper parent.
     output.problem = context.subject().source;
@@ -1561,13 +1570,13 @@ ckit::grammar::status recognize_resident_command(ckit::context& context,
     const auto& selected = matched.matches[0];
     resident_command_syntax prepared{};
     prepared.kind = selected.id; prepared.candidates = selected.candidates;
-    prepared.name_count = 1; prepared.edge_count = operation->edge_captures;
-    for (size_t i = 0; i <= prepared.edge_count; ++i) {
+    prepared.name_count = operation->name_captures; prepared.edge_count = operation->edge_captures;
+    for (size_t i = 0; i < prepared.name_count+prepared.edge_count; ++i) {
       const auto& capture = selected.captures[i];
       if (!capture.present || capture.begin != 2+2*i || capture.end != capture.begin+1)
         return status::invalid;
-      if (!i) prepared.names[0] = arguments.ranges[i];
-      else prepared.source_edges[i-1] = arguments.ranges[i];
+      if (i < prepared.name_count) prepared.names[i] = arguments.ranges[i];
+      else prepared.source_edges[i-prepared.name_count] = arguments.ranges[i];
     }
     output = prepared;
     return status::matched;

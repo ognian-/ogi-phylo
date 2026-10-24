@@ -13,6 +13,7 @@
 #include "larch3_weighted_response.hpp"
 #include "larch3_collect_all_response.hpp"
 #include "larch3_collect_rounds_response.hpp"
+#include "larch3_trim_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -29,7 +30,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
@@ -85,6 +86,7 @@ static_assert(uint64_t(command_kind::merger_walk_checkpoints_fanout) == grammar_
 static_assert(uint64_t(command_kind::merger_walk_weighted) == grammar_detail::merger_walk_weighted_kind);
 static_assert(uint64_t(command_kind::merger_collect_all) == grammar_detail::merger_collect_all_kind);
 static_assert(uint64_t(command_kind::merger_collect_all_rounds) == grammar_detail::merger_collect_all_rounds_kind);
+static_assert(uint64_t(command_kind::merger_publish_trimmed) == grammar_detail::merger_publish_trimmed_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -116,7 +118,7 @@ bool merger_command(command_kind kind) noexcept {
     kind == command_kind::merger_walk_budgeted || kind == command_kind::merger_walk_checkpoints ||
     kind == command_kind::merger_walk_fanout || kind == command_kind::merger_walk_checkpoints_fanout ||
     kind == command_kind::merger_walk_weighted || kind == command_kind::merger_collect_all ||
-    kind == command_kind::merger_collect_all_rounds;
+    kind == command_kind::merger_collect_all_rounds || kind == command_kind::merger_publish_trimmed;
 }
 bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
@@ -173,6 +175,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merger_publish: return {"expected merger_publish(DEST, BUILDER)", 2, 2, 0, false};
     case command_kind::merger_retire: return {"expected merger_retire(BUILDER)", 1, 1, 0, false};
     case command_kind::merger_publish_prepared: return {"expected merger_publish_prepared(DEST, BUILDER)", 2, 2, 0, false};
+    case command_kind::merger_publish_trimmed: return {grammar_detail::resident_command_signature(grammar_detail::merger_publish_trimmed_kind),3,2,1,false};
     case command_kind::merger_add: return {"expected merger_add(BUILDER, SOURCE)", 2, 2, 0, false};
     case command_kind::merger_stage_fragment: return {"expected merger_stage_fragment(BUILDER, SOURCE)", 2, 2, 0, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
@@ -691,7 +694,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       delta.fail(recognized == ckit::grammar::status::native_error
         ? grammar_detail::resident_command_signature(described.kind)
         : "resident command syntax grammar configuration failure",
-        described.kind == grammar_detail::merger_collect_all_kind || described.kind == grammar_detail::merger_collect_all_rounds_kind
+        described.kind == grammar_detail::merger_collect_all_kind || described.kind == grammar_detail::merger_collect_all_rounds_kind ||
+          described.kind == grammar_detail::merger_publish_trimmed_kind
           ? described.problem : context.subject().source);
       return;
     }
@@ -716,11 +720,13 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
         command_kind(described.kind) == command_kind::merger_collect_neutral ||
         command_kind(described.kind) == command_kind::merger_collect_all ||
         command_kind(described.kind) == command_kind::merger_collect_all_rounds ||
+        command_kind(described.kind) == command_kind::merger_publish_trimmed ||
         command_kind(described.kind) == command_kind::merger_walk_neutral)
       syntax.words[numeric_count_word] = described.edge_count;
     for (size_t i = 0; i < described.edge_count; ++i) {
       const auto edge = described.source_edges[i];
-      if (described.kind == grammar_detail::merger_collect_all_kind || described.kind == grammar_detail::merger_collect_all_rounds_kind) {
+      if (described.kind == grammar_detail::merger_collect_all_kind || described.kind == grammar_detail::merger_collect_all_rounds_kind ||
+          described.kind == grammar_detail::merger_publish_trimmed_kind) {
         const raw_token_range range{edge.begin,edge.end}; uint64_t unused{};
         // Certify ALL numeric syntaxes before name/fold semantics. This
         // stage cannot resolve constants or perform overflowing arithmetic.
@@ -1224,9 +1230,10 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
     return native_result::error;
   };
   const auto names = value.words[list_name_count_word];
-  if (!opaque || !inputs || count != 2 || action > 22 || names < 1 || names > 5 ||
+  if (!opaque || !inputs || count != 2 || action > 23 || names < 1 || names > 5 ||
       ((action == 21) != (value.words[0] == grammar_detail::merger_collect_all_kind)) ||
-      ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)))
+      ((action == 22) != (value.words[0] == grammar_detail::merger_collect_all_rounds_kind)) ||
+      ((action == 23) != (value.words[0] == grammar_detail::merger_publish_trimmed_kind)))
     return fail_names("invalid resident command native grammar binding", context.subject().source);
   const auto predecessor = static_cast<predecessor_semantic_input*>(opaque)->predecessor;
   value.words[environment_word] = !predecessor ? 0
@@ -1534,6 +1541,19 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       if (i == 6 && (number < 1 || number > 4)) return fail_names("PATIENCE must be 1..4",anchors[i]);
     }
   }
+  if (action == 23) {
+    if (names != 2 || value.words[numeric_count_word] != 1)
+      return fail_names("invalid trimmed publication numeric layout",context.subject().source);
+    const auto packed = value.words[numeric_word];
+    const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))};
+    semantic_diagnostics diagnostics{}; uint64_t bytes{};
+    if (!numeric_expression{context,diagnostics,range,true,value.words[environment_word]}.read(bytes)) {
+      problem = diagnostics.problem;
+      return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+    }
+    if (!bytes) return fail_names("SOURCE_BYTES must be positive",range_source(context,range));
+    value.words[numeric_word] = bytes;
+  }
   return native_result::ready;
 }
 void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexcept {
@@ -1549,7 +1569,7 @@ void resolve_resident_command(ckit::context& context, ckit::delta& delta) noexce
     {context.subject().handle, true}, {native.predecessor, bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs, 2, {}, prepare_resident_command, &native, 23
+    inputs, 2, {}, prepare_resident_command, &native, 24
   };
   const auto status = grammar_detail::apply_resident_command_semantics(bindings, context, delta);
   if (status != ckit::grammar::status::matched && status != ckit::grammar::status::blocked &&
@@ -1604,6 +1624,7 @@ ckit::options core_options(frontend_options options) noexcept {
   // extract_many/merge_clade/merge_clades/merge_clades_into/merge_fragment(s)
   // and described scientific commands kinds22..55 use bits21..54.
   result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46) | (uint64_t{1} << 47) | (uint64_t{1} << 48) | (uint64_t{1} << 49) | (uint64_t{1} << 50) | (uint64_t{1} << 51) | (uint64_t{1} << 52) | (uint64_t{1} << 53) | (uint64_t{1} << 54);
+  result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_publish_trimmed_kind-1);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -3591,6 +3612,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       // implicit retry when another submission stages new matching contexts.
       ++impl_->committed;
       if (output && !merger_response_publish(output, "merger_publish", names[0], names[1], handle, report)) written=-1;
+    } else if (kind == command_kind::merger_publish_trimmed) {
+      merger_handle merger{}; resident_merger_trimmed_publish_report report{};
+      if (!workspace.lookup_merger(names[1],merger,err)) return failed();
+      if (!workspace.publish_merger_trimmed(names[0],merger,numbers[0],handle,report,err)) {
+        if (report.reconciliation.processed_intents || report.reconciliation.work.context_attachments ||
+            (report.reconciliation.attempted && report.status.phase == merger_phase::failed)) ++impl_->committed;
+        return failed();
+      }
+      ++impl_->committed; // WAITING and publication are consumed before response I/O.
+      if (output && !write_merger_publish_trimmed_response(output,names[0],names[1],report)) written=-1;
     } else if (kind == command_kind::merger_publish_prepared) {
       merger_handle merger{};
       resident_merger_prepared_publish_report report{};
@@ -4085,6 +4116,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]); reconciles 1..3 selected DAGs together.\n"
         "merger_begin(BUILDER, BASE); merger_stage(BUILDER, DONOR, EDGE); merger_publish(DEST, BUILDER); merger_retire(BUILDER);\n"
         "merger_publish_prepared(DEST, BUILDER); opts into an owner-local retained snapshot layout plan.\n"
+        "merger_publish_trimmed(DEST,M,SOURCE_BYTES); publishes all minimum-record-cost paths, then save(DEST,path).\n"
         "merger_add(BUILDER, SOURCE); ingests one complete compatible ordinary DAG without publishing an output.\n"
         "merger_add_prepared(M, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]); opt-in private preparation, ordered retained ingestion.\n"
         "merger_stage_fragment(BUILDER, SOURCE); stages one compact anchored tree without publishing an output.\n"
