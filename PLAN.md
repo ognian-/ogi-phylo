@@ -2,9 +2,9 @@
 
 ## Current authorization — C76–85 / larch108–117
 
-Exactly ten NEW campaigns under one active goal, **9/10 complete; SAME goal
-ACTIVE** after reviewed scoped commits and actual clean/drained closure;
-one campaign remains, as recorded in
+Exactly ten NEW campaigns under one goal, **10/10 complete; SAME goal COMPLETE**
+after final review/audit, scoped commits and actual clean/drained closure,
+as recorded in
 the [shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c7685--larch108117).
 Previous107 and earlier are completed history. Plan scopes before code, derive
 each successor from verified findings. Close actual non-ML/NN merging/optimizer
@@ -14,7 +14,7 @@ bridge110 and TREE extraction-only fanout111 qualify. Preserve full payloads, oc
 weights, boundaries, explicit resource planning and honest prefixes. Root max4
 GLOBAL native jobs; large/original evidence external. No release/full20B/timing gate.
 
-## Campaign117 — resident prepared selected-DAG novelty diagnostics: planned, final campaign
+## Campaign117 — resident prepared selected-DAG novelty diagnostics: complete at reviewed clean closure,10/10 FINAL
 
 Selected after actual84/116 closure23:45:26UTC. Two resident files larch3.hpp /
 larch3_merge_fragment.cpp. One default-off typed option/overload on the existing
@@ -49,6 +49,29 @@ prepared-fragment2 controls and relevant sanitizers. Capture pending116 public
 header rebuild in combined resident production costs; no raw116/CLI/history replay.
 Final117 closes this goal after reviewed commits/actual clean-drained count10 and
 final audit. General-DAG optimizer policy/full non-ML parity remain unfinished.
+
+Production `f8729ff`, science `f857109` and guards `b818431` retain every logical
+stage/context provider and ordered occurrence. One BASE-prefix view classifies
+each unique preparation; N3/U2 counts1/3 give unique4/logical5 without changing
+15N23E23M. Distinct byte-identical handles/distinct selectors and known-zero partitions retain
+their real query multiplicity. Disabled mode ignores QUERY0/MAX with no work or
+extra reservation; enabled adds ONE QUERY LIMIT. In the exact-budget guard this is
+160MiB versus144MiB disabled, separate from native batch CURRENT. QUERY1 fails after BASE1/all preparations,
+before any stage/output; later native stage/attach failures retain honest prefixes.
+Sources/private owners retire without changing earlier owned outputs.
+FIRST staged Release6 retains old4+new2; FIRST D/A/U/T4 each PASS without
+failures/repairs/retries/UNKNOWN/raw116/CLI/replay. Combined resident production
+19.535s/max-child126,560KiB/14TUs includes pending116 merge.hpp fanout, not117
+alone; reused incremental/max-child costs are neither cold/compiler-only nor a
+timing-win comparison. Paired C85 FIRST Release7/132 CLI and D/A/U/T NEW2/48
+all PASS without failures; both lanes are drained, with originals external85.4oyiyw.
+All ten are complete after final whole-goal/five-document review, scoped commits
+and actual clean/drained closure. THIS goal is complete.
+This is counts-only integration, not a new optimizer
+cost/filter, general-DAG optimization or full non-ML parity. Follow remaining
+merging→optimizer→sampling→analysis→formats with explicit ownership/copy costs,
+default genomes_only/serial integration and bounded exact64/CAP/K/history limits;
+novel algorithms follow parity and all ML/NN remains excluded. No eleventh run.
 
 ## Campaign116 — prepared-DAG canonical-label novelty: complete at reviewed clean closure,9/10
 

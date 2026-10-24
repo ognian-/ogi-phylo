@@ -5,7 +5,25 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [prepared-DAG canonical-label novelty](#one-hundred-and-sixteenth-campaign-prepared-dag-canonical-label-novelty), qualified as below. Ordinal9 counts once at reviewed paired C84/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C76–85/larch108–117 goal; previous completed goals remain historical.
+Current implementation: [resident prepared selected-DAG novelty diagnostics](#one-hundred-and-seventeenth-campaign-resident-prepared-selected-dag-novelty-diagnostics), qualified below. Final campaign closure reaches10/10 only after reviewed paired C85/scoped commits and the actual four-repo clean-drained fence under the SAME C76–85/larch108–117 goal.
+
+## One hundred and seventeenth campaign: resident prepared selected-DAG novelty diagnostics
+
+Reviewed plan `2d4a1aa` precedes production `f8729ff`, science `f857109` and guards `b818431`. The default-off typed overload adds COUNTS-ONLY diagnostics to the existing prepared selected-DAG final transaction. After ALL preparations join, one captured BASE prefix classifies each unique U(handle,edge) artifact once BEFORE any of N ordered stages. Checked unique/logical totals reuse the existing mapping; no coefficient, filtering, reordering, repeated projection or TREE/output copy is introduced.
+Independent late-context requests [A,B,A] retain U2 mapping[0,1,0] and per-U novel counts[1,3], unique4/logical5: A contributes AAT A|C, while B contributes ACA AC|B plus separate CAA/GAA A|C labels. B still supplies A's missing context, preserving the exact15N23E23M union/duplicates8N3E. Byte-identical distinct handles require U3 queries[1,3,1]; two selectors on one donor remain distinct jobs, each four existing labels/zero novelty, preserving14N21E22M/duplicates21N24E. P1/P4, full16 slots, every genome/partition/mutation/allele/name/weight bit and owned outputs after source retirement agree with the independent literals and default-off control.
+ONE reusable serial QUERY LIMIT is added once when enabled; disabled byte values are ignored with zero query work/charge. Native preparation admission still deduplicates DONOR-budget CURRENT plus CTRL CURRENT and U PREP LIMITs; it does not acquire a per-logical QUERY charge. QUERY scratch retires between queries/before staging; all artifacts/runtime retire before snapshot. Per-query peaks may include earlier U work, and the final QUERY budget history is reported ONCE; caller_report_bytes describes caller storage, not a private owner. RAW payload/store metrics remain fixed while legitimate shared MAIN wrapper allocation/copy histories grow.
+Guards preserve BASE1/no stages/no publication after actual QUERY1 failure, exact/−1 held admission, aliases/stops/full registry, ignored disabled limits and honest later native failure prefixes. Diagnostic.complete describes the completed counts phase even if later integration fails; resident publication remains ALL-or-NONE. ALL actual FIRST attempts pass: Release6 is deliberately old4 then new2; each D/A/U/T4 is a first exact scope. Captured/tool statuses0; no failure, repair/retry, UNKNOWN outcome, CLI run or raw116/history replay.
+
+| Actual scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release old4 FIRST | 9.368317929 | .104391211 | 96280 |
+| Release new2 FIRST | 4.403787164 | .073829921 | 96464 |
+| Debug4 FIRST | 15.010594186 | .293069749 | 127520 |
+| ASan4 FIRST | 17.052220910 | .531828120 | 215240 |
+| UBSan4 FIRST | 21.588773495 | .388974266 | 216532 |
+| TSan4 FIRST | 14.074675631 | 1.442758931 | 149948 |
+
+FIRST combined resident production configure.444989003/build19.534928807s/max-child RSS126560KiB,14 C++/one archive, j2, includes App116's previously pending public-header dependency rebuild; it is not isolated117-only cost. Release/Debug used j2; A/U/T used exclusive j4 after C drain. Release old4/new2 rebuilt four/two C++ and links respectively; each Dev18 C++/one archive/four links. Complete originals/configuration/runtime metrics remain external `campaign85-larch117.4oyiyw/app-qualification-summary.json`; native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. These diagnostics do not implement general-DAG optimizer selection/filtering; no real-data run, timing/scaling win or full non-ML parity is claimed.
 
 ## One hundred and sixteenth campaign: prepared-DAG canonical-label novelty
 
