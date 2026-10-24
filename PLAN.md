@@ -9,6 +9,23 @@ owns counting. App127/earlier stay completed history. Commit concrete plans befo
 code, preserve failures/local commits, no pushes; root max4 native jobs. Four
 successors stay unselected; advance real non-ML parity and measured scaling.
 
+## Campaign129 — parallel scoring inside adaptive weighted rounds: implementing
+
+Selected after actual Run1 clean/drained closure16:10:42UTC. Add scan_lanes1..64,
+default1, to weighted best/radii/automatic rounds. Existing immutable selected TREE
+sources remain exact while MAIN trials roll back. Reuse the same executor and ONE
+advertised lane WORK/SCORE budget group across sequential rows/stages; fresh lane
+WORKs retire before source refresh. Native ALL publication retains every scored
+neutral/worse candidate for signed weighted costs; no top-K prefilter. Preserve
+fresh-assignment/query/replay/import barriers, IDs/order, cancellation and honest
+partial prefixes. No evolved-WORK clone/fork/newpool/newkernel. Native60 five
+production files, evidence60 independent SCI/optional bounded samebinary workload,
+ctest29 guards, review30 full source/SCI/evidence, apptest60 qualifier. Root max4
+native jobs and drained measurement windows; exact tests/scoped sanitizers and
+actual initialization/copy/owner/compile/RSS costs. No required speedup/biological
+win/full20B gate. Original artifacts external97.ZwFYum; reviewed local commits and
+actual clean/drained closure count2/5 once, then derive Run3. Current1/5 remains.
+
 ## Campaign128 — parallel scoring of one complete TREE candidate journal: complete
 
 Explicit native API accepts one immutable finalized TREE and1..64 private WORK /
