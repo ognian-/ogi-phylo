@@ -22,9 +22,9 @@ bool surviving_family(const graph& out,memory_budget& scratch,error& e){
   for(unsigned i=0;i<64;++i){const auto text=out.samples[i];if(text.offset!=3+3*i||text.size!=3||out.strings[text.offset]!='L'||
       out.strings[text.offset+1]!='0'+i/10||out.strings[text.offset+2]!='0'+i%10)return false;}
   bool nodes[194]{},edges[257]{};uint64_t leaves{};
-  for(const auto& n:out.nodes){if(n.source_id<0||n.source_id>=194||nodes[n.source_id]||n.genome.count)return false;nodes[n.source_id]=true;
+  for(uint64_t i=0;i<out.nodes.size();++i){const auto& n=out.nodes[i];if(n.source_id<0||n.source_id>=194||nodes[n.source_id]||n.genome.count)return false;nodes[n.source_id]=true;
     if(n.kind==node_kind::leaf){if(n.incoming_count!=2)return false;++leaves;}}
-  for(const auto& edge:out.edges){if(edge.source_id<0||edge.source_id>=257||edges[edge.source_id])return false;edges[edge.source_id]=true;
+  for(uint64_t i=0;i<out.edges.size();++i){const auto& edge=out.edges[i];if(edge.source_id<0||edge.source_id>=257||edges[edge.source_id])return false;edges[edge.source_id]=true;
     const float weight=edge.source_id?float(edge.source_id):-0.0f;uint32_t a{},b{};memcpy(&a,&weight,4);memcpy(&b,&edge.weight,4);if(a!=b)return false;}
   return leaves==64&&validate_semantics(out,{.memory=&scratch},e)&&validate_semantics_dense(out,{.memory=&scratch},e);
 }
