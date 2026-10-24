@@ -5,7 +5,35 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [parallel scoring in adaptive weighted rounds](#one-hundred-and-twenty-ninth-campaign-parallel-scoring-in-adaptive-weighted-rounds), qualified below. Counting remains subject to reviewed paired C97/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C96–100/larch128–132 five-campaign goal. Earlier completed goals remain historical.
+Current implementation: [resumable CURRENT rounds and policy profiling](#one-hundred-and-thirtieth-campaign-resumable-current-rounds-and-policy-profiling), qualified below. Counting remains subject to reviewed paired C98/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C96–100/larch128–132 five-campaign goal. Earlier completed goals remain historical.
+
+## One hundred and thirtieth campaign: resumable CURRENT rounds and policy profiling
+
+Plan `ee2554a` preceded production4 `5d6a3e9` and tests `7028354`/`fb12ee1`. Caller-owned `automatic_run_state` now continues fixed-config/COUNT/TOTAL CURRENT optimization through chunks1..4; only the chunk cap may change. Global iteration/sample/selection/drift IDs, best/idle and terminal/pending status persist as scalars, with at most four local trace slots per call and no TOTAL-sized storage. No TREE/WORK/source/runtime pointer survives a call. Exact MERGE identity/native mutation revision rejects outside writes, including duplicate occurrences, weight changes and actual retained reconciliation; read-only READY publication leaves continuation valid. Cheap rejection preserves state, accepted runtime failure terminalizes it with its actual prefix. Legacy monolithic APIs retain their bounds and behavior.
+Independent literal/CDF/Sankoff science compares monolithic4 with chunks, then TOTAL6 cap1 versus4+2: IDs3..8 each draw twice with exact signatures, root count4 and physical61N64E/duplicates42 while the canonical13N22E all-A DAG stays fixed. P1/P4/chain/CDRA preserve every genotype/partition/record/allele/name/weight and occurrence. CT original PRE5→2→2 preserves patience across calls and19N31E20M; drift ID24 executes at the final slot of a cap3 chunk, escapes global4→2 and leaves pending_resume. The next cap1 starts ordinary global iteration3 via resumed_previous; prior trace.resumed remains false and work is not counted twice. Full16 slots, immutable RAW payload/live ownership, legitimate MAIN history growth and source-free outputs after state/input/MERGE retirement remain checked. Guards independently retain revision, binding/configuration, quota, aliases, stop/failure prefixes and lifetime rules.
+ALL FIRST Release10, Debug5 and ASan/UBSan/TSan4 pass; no App compile/runtime failure, repair/retry, diagnostic, CLI, UNKNOWN or passing-test replay occurred. The harness-only return-after-clear lifetime correction was reviewed BEFORE qualification; zero-argument teardown assertions remain outside the workspace scope. It is not an observed failure or production repair.
+
+| Actual FIRST qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production |39.041074552|—|131112 /—|
+| Release10 |26.738276250|1.841262062|110216 /18032|
+| Debug5 |24.212695582|2.402822456|132364 /17768|
+| ASan4 |35.529387870|3.595509076|220252 /345208|
+| UBSan4 |43.960471504|3.016049966|223376 /21592|
+| TSan4 |27.632067799|9.632011525|155968 /81004|
+
+All builds used j2. Production configure .477239194s rebuilt23 C++/two archives across the native merge-header/resident dependent cone, not four isolated TUs. Release compiled10/linked10; Debug28 C++/two archives/five executables; EACH sanitizer27/two/four. Reused incremental walls and maximum-child RSS are not cold or aggregate memory. Original manifests/configurations/statuses/LastTests are external `campaign98-larch130.tOl7Wc/app-qualification-summary.json`; zero-argument tests exclude optional profiling.
+ROOT separately acquired three fresh processes in frozen point/two-pass, bulk/journal, events/journal order (`eff7987f…` recipe), using existing qualified policies and timers, not new kernels. Same input SHA `6a6dcf…`, lanes4, seeds, TOTAL1 and selected32..64-tip R2/CAP8192/strict−1 config retain node2242/38tips/fixed-UA35,504 pairs/490 scored/491 queries,174 ties/316 worse/zero profitable alternatives. Whole original minimum/sample17054 versus fresh Fitch17051 remain separate; one baseline fragment import leaves retained13299N13298E/17054M. All exits0 and saved native outputs equal `98f24fa3…`, including the prior qualified consumer, after RAW/MERGE retirement; all pre/post hashes agree. No redraw or additional native repetition occurred.
+
+| ROOT policy observation | API s | Initial assignment batch s | Fresh Fitch generation s | Verification s | Process s / max-child RSS KiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| point / two-pass |7.668647968|7.561250579|3.001424294|4.504942070|7.781859925 /44236|
+| bulk / journal |1.359184683|1.250947731|.498290196|.697502127|1.471184055 /51252|
+| events / journal |1.592212716|1.484400331|.620424446|.810174349|1.705768781 /51196|
+
+These are NESTED scopes: initial factory contains assignment batch; assignment contains temporary initialization/projection, generation and verification; generation contains count/emit/finalize, and verification contains semantic/policy proof. Do not add columns. Point verification policy consumes4.500001847s, showing where most non-scan time goes; bulk generation count .469753046s and exact verification policy .692385833s remain material costs. Scan totals19.312/19.502/20.793ms are small beside whole-source preparation. Process wall also includes load/begin, final publication/validation/save and cleanup.
+Actual logical DP work drops from190175700 cells/two generation passes to95087850/one; point source/candidate projections make142771200/95087850 point lookups, versus zero point lookups and479901 exact candidate nonreference-event comparisons in both journal modes. Bulk fills71385600 reference cells and patches361853 sparse overrides. Journal capacity17054 retains/scatters17051 transitions. Initial TREE peak9391371B rises to16469467/16469435B (scratch348376→7426472/7426440B), and process RSS rises by~7MiB; this is a work/time-versus-memory tradeoff. Reported private-owner allocations5500/5512/5508 and tracked copies7012384B each exclude global MAIN/final validation/save owners; owner peaks are not aggregate RSS. The observed point→bulk API ratio5.642× is one controlled observation, not a general timing guarantee.
+Host-only `root-profiling-summary.json` (`48aa30de…`) binds all three raw profiles/metrics, fixed identities/output bytes and independent work-counter arithmetic. This is a real10k CURRENT preparation plus ONE selected proper neighborhood, not a whole10k/20B search or biological improvement. Actual source/factory/verification costs now guide further optimizer work; long-running real-data continuation throughput, full non-ML parity and paired-goal completion remain unclaimed here.
 
 ## One hundred and twenty-ninth campaign: parallel scoring in adaptive weighted rounds
 

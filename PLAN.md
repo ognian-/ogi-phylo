@@ -2,14 +2,14 @@
 
 ## Current authorization — C96–100 / larch128–132
 
-Exactly FIVE NEW campaigns; **2/5 complete, SAME goal ACTIVE**. Clean baseline
+Exactly FIVE NEW campaigns; **3/5 complete, SAME goal ACTIVE**. Clean baseline
 Appf9f9f2b / sharedbcef257 / Cfc0d5a1 / libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c96100--larch128132)
 owns counting. App127/earlier stay completed history. Commit concrete plans before
-code, preserve failures/local commits, no pushes; root max4 native jobs. Three
+code, preserve failures/local commits, no pushes; root max4 native jobs. Two
 campaigns remain. Advance real non-ML parity and measured scaling.
 
-## Campaign130 — resumable CURRENT rounds and measured policy breakdown: implementing
+## Campaign130 — resumable CURRENT rounds and measured policy breakdown: complete
 
 Selected after Run2 actual clean/drained closure17:00:21UTC. Add compact caller-owned
 round continuation: fixed config/seeds/COUNT/TOTAL global ID window, next iteration,
@@ -30,7 +30,26 @@ previous~7.3s point/two-pass API result does not identify its slowest phase. Kee
 input/seeds/selection/pair cap and no-profit outcome honest. Root max4 native jobs,
 drained timing windows, exact controls/scoped sanitizers and build/RSS/copy/owner
 costs; no required timing/biology/full20B/release gate. Reviewed scoped commits and
-actual clean/drained closure count3 once; current2/5 until then, Run4 derived later.
+actual clean/drained closure count3 once,3/5; Run4 derived afterward.
+
+Production5d6a3e9/test7028354/fb12ee1 pass FIRST R10/D5/A4/U4/T4, all j2/no native
+failure/retry/diagnostic/replay. Fixed TOTAL6 and varying chunks, global RNG/IDs /
+payloads, patience and final-slot drift/pending resume, native revision/staleness,
+cheap unchanged rejection/accepted terminal prefixes and source-free publication
+verified. No private TREE/WORK/pool in state or TOTAL-sized storage. Optional
+benchmark's premature descriptor-live budget check was fixed BEFORE execution;
+zeroarg science unchanged. Native production23TUs+2archives39.041s/maxchild131112KiB
+reflects combined public-header fanout, not isolated four-file compile cost.
+Root separately measures fixed real10k node2242/38tips/UA35 under point/two-pass,
+bulk/journal and events/journal. All exit0, same504/490/491 counts/174ties316worse /
+zero profitable/alternatives; owned native bytes98f24fa3 identical across policies.
+API7.669/1.359/1.592s respectively. Bulk assignment1.251s includes Fitch.498s and
+verification.698s (policy.692s), scan19.5ms; nested timers cannot be summed.
+Existing fast policies materially reduce default cost, while single-TREE policy
+verification is now the measured larger target. No new kernel, scientific gain,
+universal policy win or whole20B timing claim. Original evidence98.tOl7Wc; both
+lanes/window drained. Final paired docs/review/commits and actual clean-drained
+closure count3 once; SAME goal ACTIVE,3/5, with two remaining.
 
 ## Campaign129 — parallel scoring inside adaptive weighted rounds: complete
 
