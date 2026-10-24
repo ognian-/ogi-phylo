@@ -1065,6 +1065,10 @@ struct automatic_round_options {
   // Applies to original CURRENT TREEs, conditional whole refresh and fresh
   // drift retries in this call. Objective-only DP probes remain count-free.
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
+  // Source selection in original CURRENT and conditional whole refresh.
+  // all_local permits worse stored-record trees, while the PRE objective
+  // remains the CURRENT minimum. It requires local_edges and disabled drift.
+  tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};
@@ -1073,6 +1077,7 @@ struct resident_auto_round_trace {
   // Successful original PRE-iteration rawDP only, never a post-import minimum.
   uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
   uint64_t initial_score[4]{}, initial_ua_score[4]{};
+  uint64_t initial_sampled_mutations[4]{}; // Actual selected records, before fresh Fitch.
   uint64_t initial_minimum_trees{}, initial_count_payload_bytes{}, initial_count_nodes{}, initial_count_edges{};
   uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{}, completed_stages{}, refresh_completed{};
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
@@ -1425,7 +1430,8 @@ class workspace {
                           const size_t* rows, size_t size, uint64_t seed, uint64_t start,
                           size_t count, uint64_t generation,
                           resident_current_tree_report&, error&,
-                          minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
+                          minimum_sampling_policy = minimum_sampling_policy::local_edges,
+                          tree_sampling_domain = tree_sampling_domain::minimum_records) noexcept;
   bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
                                  resident_current_objective_report&, error&) noexcept;
   bool collect_merger_auto_rounds_impl(merger_handle, uint64_t start, size_t count,
@@ -1940,8 +1946,9 @@ class workspace {
                                   uint64_t start, const automatic_clade_options& selection,
                                   const weighted_radius_options&,
                                   resident_merger_auto_radii_report&, error&) noexcept;
-  // Each iteration builds real private CURRENT minimum/Fitch TREEs, then runs
-  // the existing automatic ladder. Original rawDP is observed only after whole
+  // Each iteration samples private CURRENT TREEs in the configured domain,
+  // assigns fresh Fitch genomes, then runs the existing automatic ladder.
+  // Original rawDP minimum is observed only after whole
   // iteration success. Fixed sample IDs occupy I*S*COUNT; selection.iteration
   // advances from its copied base. No registry slots, drift or continuation
   // across sources. Options may alias the previous report.operation.

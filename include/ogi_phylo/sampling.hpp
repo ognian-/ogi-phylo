@@ -26,6 +26,7 @@ struct sampling_consumer_metrics {
 };
 class sampled_tree_view;
 enum class minimum_sampling_policy : uint8_t { local_edges, full_minimum_trees };
+enum class tree_sampling_domain : uint8_t { minimum_records, all_local };
 
 // One preparation attempt. payload_bytes is the uint64 cost table only;
 // budget observations include all current/peak charges in its owning budget.
@@ -134,6 +135,12 @@ class tree_sampler {
   // policy and selected source IDs, not this plan; verification still requires
   // a matching live sampler/plan.
   bool initialize(const minimum_mutation_plan&, error&) noexcept;
+  // Reuse the ready plan's exact source validation. all_local chooses among
+  // EVERY physical clade alternative with the existing unrestricted sampler;
+  // it neither reads nor borrows the plan's cost/count tables after binding.
+  // Only that immutable source must then outlive the sampler and its views.
+  // minimum_records retains the existing source+plan lifetime and tie policy.
+  bool initialize(const minimum_mutation_plan&, tree_sampling_domain, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
   bool minimum_policy() const noexcept { return minimum_ != nullptr; }

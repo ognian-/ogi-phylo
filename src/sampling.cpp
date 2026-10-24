@@ -339,6 +339,11 @@ bool tree_sampler::initialize(const graph& source, const load_options& options, 
 }
 
 bool tree_sampler::initialize(const minimum_mutation_plan& plan, error& err) noexcept {
+  return initialize(plan,tree_sampling_domain::minimum_records,err);
+}
+bool tree_sampler::initialize(const minimum_mutation_plan& plan, tree_sampling_domain domain, error& err) noexcept {
+  if (domain != tree_sampling_domain::minimum_records && domain != tree_sampling_domain::all_local)
+    return fail(err,errc::invalid_graph,0,"invalid tree sampling domain");
   err = {};
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
   minimum_ = nullptr;
@@ -347,7 +352,7 @@ bool tree_sampler::initialize(const minimum_mutation_plan& plan, error& err) noe
       (plan.policy_ == minimum_sampling_policy::full_minimum_trees &&
         (plan.counts_.size() != plan.source_->nodes.size() || !plan.counts_[size_t(plan.source_->root)])))
     return fail(err, errc::invalid_graph, 0, "tree sampler needs a prepared minimum-mutation plan");
-  source_ = plan.source_; minimum_ = &plan;
+  source_ = plan.source_; minimum_ = domain == tree_sampling_domain::minimum_records ? &plan : nullptr;
   return true;
 }
 

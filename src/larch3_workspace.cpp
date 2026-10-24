@@ -405,6 +405,7 @@ struct workspace::feedback_step {
   memory_budget* selected_memory{};
   memory_budget* refresh_memory{};
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
+  tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
   bool evaluating{};
   bool ranking{};
   bool collecting() const noexcept { return all || collect || (fanout && ranking); }
@@ -1533,7 +1534,8 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     memory_budget& controller, memory_budget& source_memory, memory_budget* working_memory,
     memory_budget* tree_memory, working_tree** working, graph* trees, const size_t* rows,
     size_t size, uint64_t seed, uint64_t start, size_t count, uint64_t generation,
-    resident_current_tree_report& observed, error& err, minimum_sampling_policy sampling_policy) noexcept {
+    resident_current_tree_report& observed, error& err, minimum_sampling_policy sampling_policy,
+    tree_sampling_domain sampling_domain) noexcept {
   observed = {}; observed.attempted = true; observed.count = size;
   for (size_t j = 0; j < size; ++j) {
     const auto i = rows[j]; auto& row = observed.rows[i]; row.active = true;
@@ -1555,7 +1557,7 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
           observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy)) return false;
     tree_sampler sampler{};
-    if (!sampler.initialize(plan,err) || cancelled()) return false;
+    if (!sampler.initialize(plan,sampling_domain,err) || cancelled()) return false;
     const load_options preparation_options{.memory=&controller,.storage=options_.storage,.workers=1,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
       .root_boundary={&current.genome_storage,current.nodes[current.root].genome}};
@@ -1736,7 +1738,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         const size_t rows[4]{0,1,2,3};
         const bool prepared = build_current_trees(merger,executor,controller,initial_source,
           working,initial_memory,pointers,initial_trees,rows,count,rounds->operation.sample_seed,
-          start,count,0,rounds->initial,err,rounds->operation.sampling_policy);
+          start,count,0,rounds->initial,err,rounds->operation.sampling_policy,rounds->operation.sampling_domain);
         report.cancelled = report.cancelled || rounds->initial.cancelled;
         if (!prepared || cancelled()) return false;
         // Private entry: these are verified owned outputs of the real builder.
@@ -1805,6 +1807,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       step.weighted = weighted;
       step.radii = radii;
       step.sampling_policy = rounds ? rounds->operation.sampling_policy : minimum_sampling_policy::local_edges;
+      step.sampling_domain = rounds ? rounds->operation.sampling_domain : tree_sampling_domain::minimum_records;
       if (radii && radii->operation.refresh_whole) {
         step.refresh_trees = fragments; step.selected_sources = sources;
         step.selected_memory = extracted; step.refresh_memory = &refresh_memory;
@@ -2655,7 +2658,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           const bool built = build_current_trees(feedback->merger,executor,controller,
             *feedback->refresh_memory,working_memory,feedback->selected_memory,working,
             feedback->refresh_trees,rows,refresh_count,radii->operation.refresh_seed,start,
-            count,observed.generation,prepared,err,feedback->sampling_policy);
+            count,observed.generation,prepared,err,feedback->sampling_policy,feedback->sampling_domain);
           observed.snapshot = prepared.snapshot; observed.preparation = prepared.preparation;
           observed.sampling = prepared.sampling; observed.assignment = prepared.assignment;
           observed.sampling_source_current_bytes = prepared.sampling_source_current_bytes;

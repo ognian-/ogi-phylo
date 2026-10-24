@@ -666,6 +666,15 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   if (!valid_minimum_sampling_policy(copied.sampling_policy)) {
     fail(err,errc::invalid_graph,0,"invalid minimum sampling policy"); return finish(false);
   }
+  if (copied.sampling_domain != tree_sampling_domain::minimum_records &&
+      copied.sampling_domain != tree_sampling_domain::all_local) {
+    fail(err,errc::invalid_graph,0,"invalid tree sampling domain"); return finish(false);
+  }
+  if (copied.sampling_domain == tree_sampling_domain::all_local &&
+      (copied.sampling_policy == minimum_sampling_policy::full_minimum_trees ||
+       (drift && drift->operation.enabled))) {
+    fail(err,errc::invalid_graph,0,"all-local automatic sampling requires local edges and disabled drift"); return finish(false);
+  }
   if (!count || count > 4 || !copied.max_iterations || copied.max_iterations > 4 ||
       !copied.patience || copied.patience > 4 || !radii.max_stages || radii.max_stages > 64 ||
       selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
@@ -777,6 +786,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (!succeeded) { trace.problem = err.code; trace.problem_offset = err.offset; }
     for (size_t i = 0; i < count; ++i) {
       trace.initial_score[i] = report.initial.rows[i].score; trace.initial_ua_score[i] = report.initial.rows[i].ua_score;
+      trace.initial_sampled_mutations[i] = report.initial.rows[i].sampling.selected_mutations;
     }
     trace.public_add_attempts = last.public_add_attempts;
     trace.baseline_added = last.baseline_added; trace.alternatives_added = last.alternatives_added;
