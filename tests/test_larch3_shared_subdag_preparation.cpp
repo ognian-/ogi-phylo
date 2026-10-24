@@ -29,6 +29,12 @@ void selector_report(const merge_preparation_report& p,const graph& g,uint64_t e
   else CHECK(!p.borrowed_nodes&&!p.borrowed_genome_current_bytes&&p.validation.nodes_checked==g.nodes.size()&&p.validation.edges_checked==g.edges.size()&&
     p.projection_work.edges==p.selection.selected_nodes&&p.alternative_checks==p.selection.selected_edges-p.selection.selected_nodes);
 }
+void check_stage_maps(const prepared_subdag_context_batch_report& r,genome_mode genomes,bool late){
+  for(unsigned i=0;i<3;++i){const auto bytes=r.stages[i].transfer_map_bytes;
+    if(genomes==genome_mode::copied)CHECK(!bytes);
+    else {CHECK(bytes%sizeof(uint64_t)==0);if(!late)CHECK(bytes>0);}}
+  CHECK(r.stages[0].transfer_map_bytes==r.stages[2].transfer_map_bytes);
+}
 void native(storage_backend storage,unsigned workers,bool shared,bool late,bool zeros=false){
   memory_budget state{64*mib},sources{32*mib},control{8*mib},out_memory{32*mib},scratch{32*mib};graph out{};error e{};ps::identity identity{};
   {merge_dag owner{};REQUIRE(owner.initialize(options(state,storage),e));
@@ -60,6 +66,7 @@ void native(storage_backend storage,unsigned workers,bool shared,bool late,bool 
       const ps::charge ucharge[]{ps::observe(selected[0].memory),ps::observe(selected[1].memory)};
       const merge_preparation* requests[]{&selected[0].value,&selected[1].value,&selected[0].value};prepared_subdag_context_batch_report r{};
       REQUIRE(owner.add_subdags_prepared_final_contexts(requests,3,r,e));const auto& c=r.common;
+      check_stage_maps(r,options(state,storage).genomes,late);
       CHECK(c.complete&&c.staged==3&&c.attached==3&&c.work.local_nodes==(late?12u:24u)&&c.work.internal_edges==(late?11u:27u)&&
         c.work.context_attachments==(late?3u:6u)&&identity.counts(owner,late,late?2:3,late?1:0,zeros?-0.0f:-3.5f)&&owner.metrics.graphs_added==1&&
         owner.metrics.source_nodes==11&&owner.metrics.source_edges==12&&owner.metrics.duplicate_nodes-before.duplicate_nodes==(late?8u:21u)&&
@@ -85,6 +92,7 @@ void resident(const char* const* paths,storage_backend storage,unsigned workers,
     const auto current=main.current(),allocated=main.allocation_count(),copied=main.tracked_copy_bytes(),held_limit=w.reserved_bytes();
     const larch3::subdag_novelty_options diagnostic{.enabled=true,.query_bytes=16*mib};larch3::object_handle result{};larch3::resident_subdag_prepared_final_report r{};
     REQUIRE(w.merge_subdags_final_prepared("owned",held[0],requests,3,diagnostic,result,r,e));const auto& c=r.common;const auto& f=r.subdags.common;
+    check_stage_maps(r.subdags,genome_mode::shared,late);
     CHECK(c.published==1&&w.object_count()==16&&c.added==4&&r.unique_preparations==2&&r.unique_donors==dcount&&r.input_to_preparation[0]==0&&
       r.input_to_preparation[1]==1&&r.input_to_preparation[2]==0&&c.output_nodes==(late?15u:14u)&&c.output_edges==(late?23u:21u)&&c.output_mutations==(late?23u:22u)&&
       c.reserved_bytes==held_limit+o.merge_bytes+o.output_bytes+o.controller_bytes+2*o.merge_preparation_bytes+dcount*o.merge_donor_bytes+diagnostic.query_bytes&&
