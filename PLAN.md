@@ -12,6 +12,47 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign125 — reachable genome import memo for shared donors: planned
+
+Selected after92/124 closure11:16:07UTC, Appd0b5d00/sharedb2c8d9a/C3901547.
+App124's narrow selectors imported86/85 roots yet each shared donor transfer map
+paid605,480B versus independent4,168/4,424B. Target this actual import-map cost;
+the full D genome store4,306,640B and donor-sized selector metadata are not removed.
+Three private sources only: genome_transfer.hpp, genome.cpp and merge.cpp.
+
+Add private shared_genome_transfer::prepare_reachable for borrowed-D selected
+shared-genome imports. Existing prepare/requirements and independent/default /
+snapshot/sampling/copied paths retain dense behavior. Sparse slots map real source
+branch IDs1..B to destination-owned IDs; key0 is empty. Allocate on actual branch
+visits only; empty/encoded-leaf genomes bypass allocation. Before sparse growth,
+compare checked proposed capacity*sizeof(slot) with B*sizeof(uint64_t). At equality
+or above, allocate dense B slots, copy successful mappings and release sparse;
+small B can start dense. No tunable heuristic, new public option/cap/TU or framework.
+Charge rehash/promotion overlap to existing MERGE scratch; peak can approach2dense,
+so quota failure remains real. Report actual initialized bytes/capacity after imports,
+including early failure, rather than copying map_bytes only immediately after prepare.
+
+Keep source/D immutable and alive through imports, exact store binding/historical
+growth checks, depth31/child-ID/count validation, one-shot poisoned destroy-only
+failure and unchanged current-root output. Never retain sparse slot references
+across recursive child growth; destination IDs remain owned after source/session
+retirement. Partial destination branches/memo work and native MERGE prefix/poison
+remain truthful. No persistent certificate/cache or concurrent public integration.
+
+Native60 authors App3; shared source peer review30. Ctest29 authors independent NEW
+private utility tests: small valid roots plus large unreachable source history,
+real bucket collisions, shared subtries/repeats/permutations/disjoint roots, exact
+byte promotion/charged overlap, quota/invalid handle/reprepare/growth/output guards,
+prior destination handles and source-free owned results. Evidence60 owns integration
+SCI/nearest124 affected controls; apptest60 qualifies native+resident cone, not CLI
+history. Root global max4 jobs, no native before frozen-source review/admission.
+After qualification root reserves drained six-process measurements using the frozen
+124 real10k selector/input recipe and actual binary hashes; report maps/peaks/copies /
+wall/RSS and byte-equal output, without promised timing win or full20B gate. Keep
+independent default and deterministic serial integration. Reviewed results/scoped
+commits/actual clean-drained closure count8 once under SAME ACTIVE goal, two remain;
+full merging/non-ML parity and the D-store cost remain unfinished.
+
 ## Campaign124 — opt-in request-local shared donor preparation: complete at reviewed clean closure,7/10
 
 Selected after91/123 closure10:06:17UTC, Appca777d7/shared80e0fd1/C8c27463.
