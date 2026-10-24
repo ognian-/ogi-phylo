@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **5/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; five remain.
+Exactly ten NEW campaigns; **6/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; four remain.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign123 — one scripted whole-CURRENT automatic optimizer: planned
+## Campaign123 — one scripted whole-CURRENT automatic optimizer: complete at reviewed clean closure,6/10
 
 Selected after90/122 closure08:54:45UTC, Appf21a7c1/shared9d577e0/C5428705.
 Existing scripts expose collect rounds, not the qualified automatic CURRENT /
@@ -54,6 +54,31 @@ wrapper/NOFOLD→name→fold priority/22constants/24reads, alias/budget/quota/ID
 durable-prefix count versus cheap0, EPIPE/no-following-effects and owned payloads.
 Scoped relevant native/CLI/sanitizer checks and actual build/RSS/fanout precede
 reviewed commits/clean-drained count6; no full optimizer/non-ML parity claim.
+
+Production `188918b` connects authored nested original-range syntax and a separate
+one-action meaning to the existing whole-CURRENT automatic controller. Old24
+resident bindings remain unchanged; ten NOFOLD certificates precede NAME/folds,
+mode mapping is explicit and word5 is K. The copied writer reports actual LAST
+iteration/count/refresh/stage data. Normal/refresh SOURCE LIMITs remain separate;
+configured guard totals200/256MiB are not API defaults. Public import attempts
+control failed-command counting, including added0 poison; cheap/already-poisoned
+failures count0, and success counts before I/O. Sticky/NeedInput/EPIPE paths retain
+once-only work and prevent following effects. Science `d20d85f` covers four modes,
+actual refresh/patience and explicit trim/save/load with owned source-free payloads.
+FIRST production9.848s/max-child128,416KiB PASS. First test build failed4.757s /
+max-child98,840KiB because the guard used a budget record as native merge counters.
+TEST-only `2762b66` reads the existing cumulative report through a source-proven
+zero-input/no-work rejection, preserving every counter expectation and budget
+comparator. No App runtime/Dev ran before that repair; FIRST Release10 runtime
+and each FIRST D/A/U/T6 now PASS, all j2 with10 actual NEW CLI children per profile.
+The three-clade CLI oracle correction occurred before execution and is separate
+from the actual compile failure. C91 composite12/all234 CLI and FIRST D/A/U/T
+NEW2/48 qualify unchanged production after one TEST-only changed-field mask repair.
+Incremental/max-child measurements are not cold/compiler-only/aggregate RSS or
+timing-win claims. Both lanes are drained; originals remain external91.rZbBi1.
+Reviewed paired docs/commits and actual clean/drained closure precede count6 once;
+prospective6/10 leaves four under the SAME ACTIVE goal, actual5 until that fence.
+Broader optimizer/non-ML parity is unfinished and no successor is selected.
 
 ## Campaign122 — exact64 full-tree-uniform CURRENT sampling: complete at reviewed clean closure,5/10
 
