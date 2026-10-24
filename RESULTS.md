@@ -5,7 +5,35 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [reachable shared-donor import maps](#one-hundred-and-twenty-fifth-campaign-reachable-shared-donor-import-maps), qualified below. Ordinal8 counts once at reviewed paired C93/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+Current implementation: [ordered exact-donor transfer reuse](#one-hundred-and-twenty-sixth-campaign-ordered-exact-donor-transfer-reuse), qualified below. Ordinal9 counts once at reviewed paired C94/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+
+## One hundred and twenty-sixth campaign: ordered exact-donor transfer reuse
+
+Plan `e35f1b4` preceded production `18a578e`, integration/harness `6a8878c` and guard `1edfbcb`→TEST-only `77a92fb`. One request-local reachable-transfer session now serves an EXACT borrowed D store repeated among at most three ordered stages. It starts at first use and releases after last use, before suffix stages/final attachment, including failure. A/B/A can hold A across B and pays actual concurrent scratch; equal bytes in distinct owners never coalesce. Default independent, copied and single-use paths retain their behavior. Per-stage work is a delta; ONE retained-session summary is cumulative, while repeated map-capacity snapshots are nonadditive.
+Independent native/resident SCI retains ALL124 payload/occurrence/weight/genome/partition/mutation/allele/name/novelty/context-rescue/poison/source-free P1P4 checks. Literal TCA is the sole branched selected genome: D1/U2/N3 has24 roots but branch deltas1/0/0 and memo hits0/1/1. Distinct identical D2 owners retain A only,16 roots/one branch/one hit; late A/B/A retains six roots with no branched imports. Summed cached-row deltas equal the single summary; copied/default observations stay zero. Guard tests retain fresh-request lifetime, exact-owner intervals, overlap quotas, unchanged sources/prior output, native partial prefixes and final attachment failure.
+The FIRST guard runtime genuinely failed at line36 (.013457857s/status8): the TEST assumed two historical donor branches/map16. Source-derived intermediate GCA adds a third historical branch although only one is visited. ONE authorized diagnostic (.013638327s/status8) retained the original predicate and confirmed the fields; it is not qualification. TEST-only `77a92fb` corrects historical3/map24/zero24 and exact quota487/488, removes instrumentation and preserves fixture/science. Retry build5.559128462s/91648KiB and runtime .068477984s pass. Original guard build5.613442003s/91504KiB and diagnostic build5.578864072s/91836KiB remain archived; production and SCI never changed. Final Release10 is retained FIRST old9+guard retry1; EACH FIRST D/A/U/T4 passes. No compile failure, production repair, passing-check replay, CLI or UNKNOWN outcome occurred; C failures are separate.
+
+| Qualification scope | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| FIRST production | 38.017327437 | — | 129772 / — |
+| FIRST Release old9 | 19.329987725 | .239446448 | 98008 /14564 |
+| Corrected guard1 | 5.559128462 | .068477984 | 91648 /14776 |
+| FIRST Debug4 | 19.432969818 | .435878766 | 130788 /14736 |
+| FIRST ASan4 | 34.110841447 | .761212535 | 217176 /153252 |
+| FIRST UBSan4 | 39.894253463 | .597566999 | 220772 /17676 |
+| FIRST TSan4 | 24.751642555 | 2.188501340 | 153160 /71912 |
+
+All builds used j2. Production configure .462083984s compiled22 C++/two archives; EACH Dev25 C++/two archives/four executables reflects actual public-header/native/resident fanout, not isolated two-file cost. Old9 compiled7/linked9; each guard epoch1/1. Reused incremental timings and maximum-child RSS are not cold costs or aggregate parallel memory. Frozen original failure/diagnostic/retry/status/configuration/LastTest receipts are external `campaign94-larch126.edgaTE/app-qualification-summary.json`.
+After all qualification drained, ROOT exclusively ran the frozen six-process real10k recipe, workers4 requested, one independent→shared pair per geometry. All six statuses0, three pair comparisons and every output-versus-input byte comparison pass; source SHA `9f318522…` and binary `9c67c756…` reverify. Source/output remain13,408N15,523E20,326M. Retained125 observations were not rerun.
+
+| ROOT geometry: independent → shared | Process wall s | Max-child RSS KiB | Retained shared-stage branch visits |
+| --- | ---: | ---: | ---: |
+| overlap2 (4062,4064) | .209285140 → .205245869 | 42696 →39144 | 60505 /0 |
+| overlap3 (+11543) | .231424408 → .225122908 | 48540 →42132 | 60505 /0 /0 |
+| narrow2 (14951,703) | .123921698 → .135040431 | 29436 →31228 | 458 /447 |
+
+Overlap imports initialize1653800B and copy393088B of memo metadata once; later stages add zero branch/zeroing/copy work while retaining every root/edge occurrence. Shared→shared against125, MERGE copies fall1539799→1146711B (two selectors),1934957→1148781B (three), but the retained605480B map extends its lifetime: overlap3 MERGE peak rises15352096→15957592B, a605496B charged allocation; scratch peak remains1638752B. Narrow capacity grows16384→32768B across stages, versus two separate16384B maps in125; MERGE copies rise765824→765952B and scratch stays630233B. Full D CURRENT4306640B and selector metadata remain, and narrow sharing still loses observed wall/RSS to independent preparation.
+Limits remain SOURCE512/MERGE256/DONOR256/each U128/CTRL32/OUTPUT128/validation128/writer1 MiB under aggregate2GiB. All ending currents are0 except owned OUTPUT8309715B. Retained transfer releases before attachment; SOURCE/D/U/executor retire before snapshot/compact validation and MERGE retires before save. Host-only `root-bench-summary.json` binds six raw logs/metrics, ONE-session versus stage-delta sums, source/binary hashes, three cmp/SHA receipts and matching-mode retained125 comparisons. Capacity snapshots/owner peaks are not summed as simultaneous RSS; legacy fragment_* zeros are outside final-context work. Single fixed-order observations imply no general timing/scaling win, full-donor-cost removal, full20B gate or completed parity.
 
 ## One hundred and twenty-fifth campaign: reachable shared-donor import maps
 

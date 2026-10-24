@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **8/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; two remain.
+Exactly ten NEW campaigns; **9/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; ONE final campaign remains.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign126 — reuse reachable transfer across ordered donor imports: planned
+## Campaign126 — reuse reachable transfer across ordered donor imports: complete at reviewed clean closure,9/10
 
 Selected after93/125 closure11:45:42UTC, Appd96870a/shared0203134/Cd1d4ef2.
 App125 still rebuilds reachable memos and dense promotions for each ordered stage
@@ -43,6 +43,29 @@ report session/map/promotion work, bytes/copies/peak/wall/RSS and byte-equal out
 including regressions. Full D store/selector metadata remain; no required timing
 win/full20B/parity gate. Reviewed scoped commits/actual clean-drained closure
 count9 once under SAME ACTIVE goal, one then remains; no tenth scope selected.
+
+Production `18a578e` retains one existing reachable session for an exact repeated
+D store over first..last N imports; A,B,A charges A+B overlap and A,A,B releases
+A before B. Per-stage deltas/cumulative session work and cleanup preserve native
+prefix/poison and source-free ownership. FIRST production38.017s/max-child129,772KiB
+PASS. Old9 passed; first NEW guard runtime failed B2 versus actual B3 historical
+projection branches. ONE separate diagnostic/source proof established GCA's retained
+branch; TEST-only `77a92fb` corrects B3/map24/quota487/488 without production change.
+Guard-only retry completes composite Release10 (old9+guard1), FIRST D/A/U/T4 each
+PASS, all j2; original failure/diagnostic retained, no old-pass replay/CLI.
+Root's drained six-process frozen real10k recipe all exit0/byte-equal. Overlap3
+stage branch deltas60,505→0→0 show one session/promotion/copy; captured125 shared
+MERGE copies1,934,957→1,148,781B, but peak15,352,096→15,957,592B increases by the
+605,496B retained map allocation. Narrow combined memo16,384→32,768B increases
+copies to765,952B versus125's765,824B; scratch630,233B/full D CURRENT4,306,640B stay.
+Current independent→shared wall pairs0.209285→0.205246 /0.231424→0.225123 /
+0.123922→0.135040s still show a narrow loss. Single-pair times are not a general
+win; per-stage capacities are nonadditive, full-D/selector metadata remain.
+C94 composite18/384CLI and FIRST D/A/U/T NEW2/48 also qualify after TEST-only
+expectation repairs, with unchanged production. Both lanes/benchmark drained;
+originals external94.edgaTE. Reviewed paired docs/scoped commits/actual clean /
+drained fence precede count9 once; actual9 remains SAME ACTIVE goal,
+9/10 leaves ONE final campaign. No tenth scope selected/full-parity claim.
 
 ## Campaign125 — reachable genome import memo for shared donors: complete at reviewed clean closure,8/10
 
