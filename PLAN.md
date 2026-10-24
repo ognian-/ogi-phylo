@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **7/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; three remain.
+Exactly ten NEW campaigns; **8/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; two remain.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign125 — reachable genome import memo for shared donors: planned
+## Campaign125 — reachable genome import memo for shared donors: complete at reviewed clean closure,8/10
 
 Selected after92/124 closure11:16:07UTC, Appd0b5d00/sharedb2c8d9a/C3901547.
 App124's narrow selectors imported86/85 roots yet each shared donor transfer map
@@ -52,6 +52,30 @@ wall/RSS and byte-equal output, without promised timing win or full20B gate. Kee
 independent default and deterministic serial integration. Reviewed results/scoped
 commits/actual clean-drained closure count8 once under SAME ACTIVE goal, two remain;
 full merging/non-ML parity and the D-store cost remain unfinished.
+
+Production `59fc009`, independent utility `67b4bcb` and integration `59c57ca`
+qualify on FIRST staged Release10 (utility1+old9) and each FIRST D/A/U/T4, all j2;
+no failures/repairs/retries/CLI or passing-check replay. Private reachable memo is
+used only by borrowed-D shared imports; sparse collision/growth, exact-byte dense
+promotion, real quota failure and source/D retirement passed. Actual map reporting
+runs after imports on all returns; transient simultaneous storage is charged to
+MERGE, with no hidden fallback. Existing dense snapshot/independent paths remain.
+FIRST production18.918s/max-child123,716KiB/6CXX+1archive is dependent incremental
+fanout, not an isolated three-file/cold build or aggregate compiler RSS.
+Root's drained six-process frozen124 selector/input recipe yielded byte-equal
+outputs for every pair. Narrow borrowed maps605,480→16,384B each; full D CURRENT
+4,306,640B and donor-sized selector metadata remain. Overlap returns to605,480B
+maps and adds charged rehash/copy work: shared MERGE scratch1,638,752B versus
+current dense-independent1,114,016B. Current independent→shared wall/RSS pairs:
+overlap2 0.211308→0.209352s /42,652→38,672KiB; overlap3 0.228800→0.230900s /
+48,736→41,504KiB; narrow0.123219→0.133992s /29,296→31,072KiB. Single-pair results
+show the intended map reduction, not a general timing win or full-D cost fix.
+Independent default/deterministic serial integration stay. C93 FIRST Release13/288CLI
+and each FIRST D/A/U/T NEW2/48 also PASS without failures/repairs. Both lanes and
+benchmark are drained; originals remain external93.eeMwhp. Final paired review,
+scoped commits and actual clean/drained fence precede count8 once; actual8 under
+SAME ACTIVE goal remains, 8/10 leaves two. Broader non-ML parity remains
+unfinished and no successor is selected.
 
 ## Campaign124 — opt-in request-local shared donor preparation: complete at reviewed clean closure,7/10
 

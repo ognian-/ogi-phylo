@@ -5,7 +5,33 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [shared donor preparation](#one-hundred-and-twenty-fourth-campaign-shared-donor-preparation), qualified below. Ordinal7 counts once at reviewed paired C92/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+Current implementation: [reachable shared-donor import maps](#one-hundred-and-twenty-fifth-campaign-reachable-shared-donor-import-maps), qualified below. Ordinal8 counts once at reviewed paired C93/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+
+## One hundred and twenty-fifth campaign: reachable shared-donor import maps
+
+Plan `622b7bc` preceded private3 production `59fc009`, independent utility `67b4bcb` and existing integration assertions `59c57ca`. Only borrowed-D selected shared-genome imports use a lazy exact source-branch memo; empty/encoded-leaf roots allocate none. Before sparse growth reaches dense payload size, mappings promote to the existing dense bound. Rehash/promotion overlap is charged to MERGE scratch; quotas can fail. Default independent, snapshot, sampling and copied paths retain their implementations. Final map capacity is observed after imports, including failure; source/store binding, depth/child/count checks, one-shot poisoning, unchanged failed output and destination ownership remain enforced.
+Independent utility cases pin B1024/three reachable branches to256B versus8192B dense, real bucket collisions/repeats/shared subtries, and B64 ninth mapping promotion256→512B: charged overlap800B succeeds while799B fails without changing output. Integration retains ALL124 payload/occurrence/weight/novelty/context-rescue/poison/P1P4/source-free checks, plus copied0, positive branched final maps and equal repeated-selector maps. The pre-execution assertion correction distinguishes native CDRA/copied from resident CDRA/shared; it was not an executed failure. All actual FIRST qualification passes: staged Release10=utility1+old9; EACH Debug/ASan/UBSan/TSan4 is one exact matrix. No actual failure, repair/retry, UNKNOWN, CLI or passing-test replay occurred.
+
+| Actual FIRST scope | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production | 18.918024431 | — | 123716 / — |
+| Release utility1 / old9 | 1.372381403 / 10.003243101 | .022947472 / .399807697 | 74128/97844 / 15088/14976 |
+| Debug4 | 9.951790956 | .548417311 | 117208 / 15020 |
+| ASan4 | 14.636851466 | .948555288 | 128392 / 162700 |
+| UBSan4 | 18.423357183 | .764856504 | 166884 / 17996 |
+| TSan4 | 11.996788779 | 2.719952388 | 119992 / 71492 |
+
+All builds used j2. Production configure .470808976s compiled six C++/one archive in the actual dependent cone; EACH Dev compiled ten C++/one archive/four executables. Utility compiled1/linked1; old9 compiled4/linked9. These are reused incremental builds, not isolated/cold costs; maximum-child RSS is not aggregate parallel memory. Original status0/configuration/fanout/LastTest receipts are external `campaign93-larch125.eeMwhp/app-qualification-summary.json`.
+After qualification drained, ROOT exclusively ran one fresh independent→shared process pair per frozen124 geometry, requested workers4, on the SAME 1,109,961B real10k input (SHA `9f318522…`,13,408N15,523E20,326M). All six statuses0 and all three byte comparisons pass; every output also byte-matches input. Post-run input/binary hashes match the recorded manifest (new binary `db93430e…`). Retained124 results were not rerun.
+
+| ROOT geometry, independent → shared | Process wall s | Max-child RSS KiB | Shared map B per selector, retained124 →125 |
+| --- | ---: | ---: | ---: |
+| overlap2 (4062,4064) | .211307953 → .209352396 | 42652 → 38672 | 605480 each →605480 each |
+| overlap3 (+11543) | .228800261 → .230900250 | 48736 →41504 | 605480 each →605480 each |
+| narrow2 (14951,703) | .123219443 → .133992253 | 29296 →31072 | 605480 each →16384 each |
+
+Default independent maps remain605048/604200/(347728), narrow4168/4424B. Narrow shared MERGE tracked copies rise749696→765824B versus124, while shared scratch peak falls1035112→630233B. Overlap promotion retains dense capacity but adds real copying: MERGE copies753623→1539799B (two selectors),755693→1934957B (three); shared scratch peak1114448→1638752B. Shared distinct-budget allocation/copy totals are1085/5517146B,1210/6633456B,897/1870595B; these count each owner once and do not sum peaks. Full donor CURRENT4306640B and donor-sized selector metadata remain; narrow sharing still costs more observed time/RSS than independent preparation.
+Limits remain SOURCE512/MERGE256/DONOR256/each U128/CTRL32/OUTPUT128/validation128/writer1 MiB, native aggregate2GiB. End CURRENT is only owned OUTPUT8309715B. SOURCE/D/U/executor retire before snapshot/compact validation; MERGE retires before save. Legacy fragment_* zeros do not represent final-context work. Host-only `root-bench-summary.json` (`f38e772f…`) binds all six raw logs/metrics, input/binary hashes, three cmp/SHA receipts and retained124 map/copy/scratch comparisons. Single fixed-order observations establish no general timing/scaling win, full-donor-cost removal, full20B gate or completed parity.
 
 ## One hundred and twenty-fourth campaign: shared donor preparation
 
