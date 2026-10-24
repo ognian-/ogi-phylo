@@ -5,7 +5,26 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [retained CURRENT trimmed publication](#one-hundred-and-nineteenth-campaign-retained-current-trimmed-publication), qualified below. Ordinal2 counts once at reviewed paired C87/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+Current implementation: [authored trimmed-publication and save workflow](#one-hundred-and-twentieth-campaign-authored-trimmed-publication-and-save-workflow), qualified below. Ordinal3 counts once at reviewed paired C88/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+
+## One hundred and twentieth campaign: authored trimmed-publication and save workflow
+
+Reviewed plans `85f4038`/`495a953` precede production `d959799`, guards/private binding ports `66d92f9` and science `d3f2c48`. The authored command `merger_publish_trimmed(DEST,M,SOURCE_BYTES)` calls ONLY119's typed transaction, followed by existing `save`. Its two names and one ORIGINAL checked uint64 expression follow NOFOLD→name admission→source-order folding; constants and a split nested expression work within one pending submission across NeedInput chunks, while owned results persist into later submissions. The new command's six bounded response rows expose actual source/plan/trim/verification/four-budget reports (26/12/14/14/11/24 key-value fields), including skipped WAITING phases.
+The independent canonical8N11E15M AB|C source has CAA/GAA/TCC record costs3/3/9. Saved/reloaded trim7N8E6M retains BOTH best genotypes on the same topology, with every partition/genome/mutation/allele/sample and weight bit, including−0/−3.5. Raw minimum3 differs from retained UNION6 and fresh Fitch0. Chain/P1 and CDRA/P4 runs prove full16 slots, one native publication across repeated refine/dispatch, unchanged untrimmed sibling/CURRENT, and save/load after input/MERGE retirement. Configured science CLI reservation is exactly232MiB; SOURCE/CTRL/SCORE retire before commit while OUTPUT survives. No parallel trim-closure claim is made.
+Guards preserve WAITING consume-once/later READY retry, original-expression diagnostics, aliases/quota/stops, EPIPE/sticky no replay and full binding/environment limits. Failed-command progress counts only actual durable reconciliation/new poison; cheap failures, an already-READY SOURCE1 failure and a preexisting failed owner do not invent progress. The pre-execution candidate-bit omission was corrected before acquisition and was not a native failure.
+The FIRST production build genuinely FAILED before any tests: the new private response header included system `<stdint.h>` before libogi integer declarations, causing macro collisions. Production-only `3e54d0a` changes that include to `<ogi/magic/cstdint.hpp>`; completion retry passes, with scientific kernel/grammar/writer ABI and all SCI expectations unchanged. Original failure/status1 and both source epochs remain preserved. The old7 never ran separately: after production completion the FIRST single Release10 passes; EACH FIRST D/A/U/T6 is one exact matrix (four native/two CLI suites). New CLI reports two actual subprocesses in EACH of all five profiles. No runtime failure, SCI repair, UNKNOWN outcome or historical/raw119 replay occurred.
+
+| Actual scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production FIRST compile FAIL | 9.461767944 | — | 125396 |
+| Production completion retry | 9.262923378 | — | 125176 |
+| Release10 FIRST runtime | 15.736935526 | 1.816713828 | 110036 |
+| Debug6 FIRST | 8.639782805 | 1.234879207 | 127844 |
+| ASan6 FIRST | 14.176514632 | 3.461823496 | 216112 |
+| UBSan6 FIRST | 15.547309032 | 1.654999404 | 216960 |
+| TSan6 FIRST | 10.804950312 | 6.863794338 | 150172 |
+
+All builds used j2 within the shared global budget. Failed production attempted four C++ actions/one failed/no links; completion compiled three C++/one archive/one tool. Release compiled eight C++/eight links; EACH Dev compiled nine C++/one archive/five executables, including actual grammar/private-header/tool fanout. Original configurations, raw logs, manifests, runtime RSS and statuses remain external `campaign88-larch120.mIjYRs/app-qualification-summary.json`; App native work is drained. Reused configured incremental/nonisolated wait4 RSS is max child/descendant, not aggregate simultaneous compiler memory. No timing/scaling win, real-data run, optimizer trim policy or full non-ML parity is claimed.
 
 ## One hundred and nineteenth campaign: retained CURRENT trimmed publication
 

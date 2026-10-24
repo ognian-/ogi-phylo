@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **2/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; eight remain.
+Exactly ten NEW campaigns; **3/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; seven remain.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign120 — authored trimmed-publication and save workflow: planned
+## Campaign120 — authored trimmed-publication and save workflow: complete at reviewed clean closure,3/10
 
 Expose ONE command merger_publish_trimmed(DEST,M,SOURCE_BYTES), then existing
 save(DEST,path), matching final-output trim rather than optimizer CURRENT mutation.
@@ -46,6 +46,28 @@ four owner budgets, aliases/full16 and P1/P4/chain/CDRA. Existing help FILE stre
 has no16KiB production cap. NEW end-to-end science/grammar/guard tests plus nearest
 command/private-grammar controls, relevant sanitizers and actual build/fanout costs.
 No raw119/history replay by default or full optimizer/non-ML parity claim.
+
+Production `d959799`, guards/probe ports `66d92f9` and science/CLI `d3f2c48`
+connect the original SOURCE expression to119 and a six-row compiled response.
+NOFOLD→name→checked fold,22 constants/24 reads, source-order dependencies and
+three default-only23→24 binding ports qualify without relaxing deliberate shorts.
+WAITING consumes once; failed new reconciliation counts durable work once, while
+already-READY SOURCE1 or already-poisoned cheap rejection counts0. Sticky EPIPE
+after publication preserves output/count1 and suppresses following commands.
+Canonical8N11E15M→7N8E6M keeps both minimum3 genotype paths versus fresh Fitch0;
+REPL submissions and source-free save/reload preserve owned payloads/defaults.
+FIRST production compile failed9.462s/max-child125,396KiB on libc integer macros
+in the new private writer header. Production repair `3e54d0a` fixes include order;
+completion retry9.263s/max-child125,176KiB/3TUs PASS, with API/wire unchanged.
+FIRST exact Release10 and D/A/U/T6 each PASS, including2 new CLI subprocesses per
+profile, without runtime failure/replay/UNKNOWN. All builds used j2; reused
+incremental/max-child costs are not cold/compiler-only or timing-win measurements.
+Paired C88 retains original10/all192 CLI plus native attempt3 as composite11 after
+two TEST-only reuse/SSA repairs, with unchanged production and FIRST D/A/U/T
+NEW2/48 PASS. Both lanes are drained; originals remain external88.mIjYRs.
+Final paired review/scoped commits and actual clean-drained closure count3 once
+under this ACTIVE goal. Automatic optimizer trim policy and full non-ML parity
+remain gaps; no next scope is selected.
 
 ## Campaign119 — retained CURRENT trimmed publication: complete at reviewed clean closure,2/10
 
