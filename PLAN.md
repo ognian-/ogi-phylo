@@ -12,6 +12,49 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign124 — opt-in request-local shared donor preparation: planned
+
+Selected after91/123 closure10:06:17UTC, Appca777d7/shared80e0fd1/C8c27463.
+Current selected-DAG U(handle,edge) jobs repeat strict ALL-source validation and
+overlapping absolute-genome reconstruction for different selectors on one donor.
+Add explicit opt-in shared-donor preparation to the qualified native/resident final
+transaction. Keep default independent calls exact; no persistent cache/atlas,
+authority ledger, scheduler/pool, frontend command or heuristic replacement.
+
+Six existing production files: merge_prepare.hpp/.cpp, merge.cpp,
+sampling_batch.cpp, larch3.hpp and larch3_merge_fragment.cpp. Extend current
+preparation with donor-only ready role/initialize_subdag_donor and selector
+initialization from a ready donor. D owns strict ALL-path/finite-edge validation,
+absolute genomes/handle table once. U retains current closure/order/local leaf
+ranks/partitions and borrows exact selected-parent boundary/genomes. Use private
+projected-store/node accessors at structure/import/novelty sites; genome handles
+are not portable between stores. Donor-only role must reject direct import/query.
+Original graph and donor live immutable through all U queries/imports.
+
+Same executor runs D joined donor jobs then U joined selectors, followed by
+existing optional ONE BASE-prefix QUERY, N ordered stages and ONE final attach.
+D groups exact typed donor handles; U groups exact(handle,edge); N repetitions /
+occurrences remain unchanged. No selector stage before both joins. Add explicit
+positive DONOR_BYTES for opt-in: held inventory+MERGE+OUTPUT+CTRL+D*DONOR+
+U*SELECTOR(+one QUERY when enabled). Native selector admission counts distinct
+original-source and ready-donor CURRENT budgets once, not once per U. Report D/U
+mappings, actual shared validation/projection/budgets and selector borrow work
+separately. Retire U borrowers, D projections and executor before snapshot; retain
+honest BASE/prefix/poison/ALLNONE behavior on all failures.
+
+Independent same-donor edges1/4 with shared descendants/nonfirst selected incoming,
+D1/U2/N3 and repeats, versus distinct identical donors D2; compare default/full
+payload/weights/novelty/occurrences P1/P4 and owned source-free outputs. Corrupt
+nonselected/nonfirst path must fail donor before any selector/stage. Preserve real
+late-context rescue and late native stage/attach poison prefixes, aliases/exact−1 /
+stops/source-current dedup/lifetimes. Extend only a bounded test/benchmark harness
+where needed. Root reserves drained native windows for old/new same large donor
+with2/3 overlapping selectors and narrow disjoint selections, reporting actual
+validation/projection work, full-store/import-map bytes, allocations/copies, wall /
+max-child RSS. Full donor materialization can lose on small selections; opt-in
+stays explicit, no timing/full20B gate. Reviewed results/scoped commits and actual
+clean/drained count7; full merging/optimizer/non-ML parity remains unfinished.
+
 ## Campaign123 — one scripted whole-CURRENT automatic optimizer: complete at reviewed clean closure,6/10
 
 Selected after90/122 closure08:54:45UTC, Appf21a7c1/shared9d577e0/C5428705.
