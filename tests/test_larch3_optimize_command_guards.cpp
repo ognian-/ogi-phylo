@@ -22,6 +22,13 @@ ledger observe(const memory_budget& m){return {m.current(),m.peak(),m.allocation
 bool same(ledger a,ledger b){return a.current==b.current&&a.peak==b.peak&&a.allocations==b.allocations&&a.copies==b.copies&&a.scratch==b.scratch&&a.scratch_peak==b.scratch_peak;}
 bool same(const larch3::merger_stats& a,const larch3::merger_stats& b){return a.phase==b.phase&&a.nodes==b.nodes&&a.edges==b.edges&&
   a.problem==b.problem&&a.problem_offset==b.problem_offset&&!memcmp(&a.merger,&b.merger,sizeof a.merger);}
+merge_metrics counters(larch3::workspace& w,larch3::merger_handle h){larch3::resident_merger_prepared_add_report r{};error ignored{};
+  // This rejected zero-input request copies the existing cumulative counters.
+  // It does not interpret sources, start private work or change a poisoned owner.
+  CHECK(!w.add_merger_prepared(h,nullptr,0,r,ignored)&&!r.count&&!r.added&&!r.unique_sources&&
+    !r.batch.started&&!r.batch.submitted&&!r.batch.succeeded&&!r.batch.failed&&!r.batch.cancelled&&same(r.before,r.after));
+  for(unsigned i=0;i<4;++i)CHECK(!r.inputs[i].attempted&&!r.inputs[i].added&&!r.imports[i].attempted&&!r.imports[i].added);
+  return r.cumulative;}
 larch3::workspace_options options(){larch3::workspace_options o{};o.storage=storage_backend::cdra;o.workers=4;o.aggregate_bytes=512*mib;
   o.merge_bytes=32*mib;o.controller_bytes=o.output_bytes=16*mib;o.working_bytes=o.seed_bytes=o.score_bytes=8*mib;
   o.max_nodes=256;o.max_edges=1024;o.max_search_nodes=256;o.max_search_leaves=256;return o;}
@@ -78,8 +85,8 @@ void malformed(uint32_t workers){memory_budget main{64*mib},parse{16*mib};error 
 void held_boundary(const char* path,bool enough){memory_budget main{64*mib},parse{16*mib};auto o=options();o.aggregate_bytes=200*mib-!enough;error e{};
   {larch3::workspace w{main,o};larch3::object_handle base{};larch3::merger_handle h{};REQUIRE(setup(w,path,base,h,e));larch3::command_frontend f{parse};
     REQUIRE(ready(f,simple,e));const auto before=observe(main);larch3::dispatch_result r{};CHECK(f.dispatch(w,nullptr,r,e)==enough&&r.committed_commands==uint64_t(enough));
-    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));CHECK(status.phase==larch3::merger_phase::ready&&status.merger.graphs_added==1+uint64_t(enough)&&
-      status.merger.add_calls==1+uint64_t(enough)&&w.object_count()==1);
+    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));const auto metrics=counters(w,h);CHECK(status.phase==larch3::merger_phase::ready&&metrics.graphs_added==1+uint64_t(enough)&&
+      metrics.add_calls==1+uint64_t(enough)&&w.object_count()==1);
     if(!enough){CHECK(e.code==errc::resource_limit&&same(before,observe(main)));sticky(f,w,main,h,0);}
   }CHECK(!main.current()&&!parse.current());}
 void full_slots_and_once(const char* path){memory_budget main{64*mib},parse{16*mib};auto o=options();o.aggregate_bytes=256*mib;error e{};
@@ -87,7 +94,7 @@ void full_slots_and_once(const char* path){memory_budget main{64*mib},parse{16*m
     for(unsigned i=1;i<16;++i){char name[24]{};snprintf(name,sizeof name,"held%u",i);larch3::object_handle held{};REQUIRE(w.load(name,path,held,e));}
     larch3::command_frontend f{parse};larch3::dispatch_result r{};REQUIRE(ready(f,"merger_optimize(builder,1979,12,2,sampling(minimum,16777216,16777216),rounds(2,1,1,64,4));",e));
     REQUIRE(f.dispatch(w,nullptr,r,e));CHECK(r.committed_commands==1&&w.object_count()==16&&w.graph_view(base,e));larch3::merger_stats before{},after{};REQUIRE(w.inspect_merger(h,before,e));
-    CHECK(before.phase==larch3::merger_phase::ready&&before.merger.graphs_added==5&&before.merger.add_calls==5);
+    const auto metrics=counters(w,h);CHECK(before.phase==larch3::merger_phase::ready&&metrics.graphs_added==5&&metrics.add_calls==5);
     const auto history=observe(main);const auto runs=f.metrics().rule_runs;REQUIRE(f.refine(4,e)==larch3::parse_status::ready&&f.dispatch(w,nullptr,r,e)&&w.inspect_merger(h,after,e));
     CHECK(r.committed_commands==1&&runs==f.metrics().rule_runs&&same(history,observe(main))&&same(before,after));
   }CHECK(!main.current()&&!parse.current());}
@@ -103,7 +110,7 @@ void private_quota(const char* path,bool tree){memory_budget main{64*mib},parse{
     const char* source=tree?"merger_optimize(builder,1979,12,1,sampling(minimum,16777216,1),rounds(1,1,1,64,1));drop(base);":
       "merger_optimize(builder,1979,12,1,sampling(minimum,1,16777216),rounds(1,1,1,64,1));drop(base);";
     larch3::command_frontend f{parse};larch3::dispatch_result r{};REQUIRE(ready(f,source,e));CHECK(!f.dispatch(w,nullptr,r,e)&&e.code==errc::resource_limit&&!r.committed_commands&&w.graph_view(base,e));
-    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));CHECK(status.phase==larch3::merger_phase::ready&&status.merger.graphs_added==1&&status.merger.add_calls==1);sticky(f,w,main,h,0);
+    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));const auto metrics=counters(w,h);CHECK(status.phase==larch3::merger_phase::ready&&metrics.graphs_added==1&&metrics.add_calls==1);sticky(f,w,main,h,0);
   }CHECK(!main.current()&&!parse.current());}
 void durable_failure(const char* path,bool poison){memory_budget main{64*mib},parse{16*mib},scratch{16*mib};auto o=options();if(poison)o.max_nodes=11;error e{};
   {larch3::workspace w{main,o};larch3::object_handle base{};larch3::merger_handle h{};REQUIRE(setup(w,path,base,h,e));larch3::object_handle prior{};
@@ -114,8 +121,8 @@ void durable_failure(const char* path,bool poison){memory_budget main{64*mib},pa
     // Independent CT raw5/Fitch4 baseline requires14 nodes. CAP1 fails after
     // that import; a full11-node owner instead fails the actual added0 import.
     CHECK(!f.dispatch(w,nullptr,r,e)&&e.code==errc::resource_limit&&r.committed_commands==1&&w.graph_view(base,e)&&frozen.unchanged(*old));
-    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));CHECK(status.merger.add_calls==2&&status.merger.graphs_added==(poison?1u:2u)&&
-      status.merger.add_failures==uint64_t(poison)&&status.phase==(poison?larch3::merger_phase::failed:larch3::merger_phase::ready));sticky(f,w,main,h,1);
+    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));const auto metrics=counters(w,h);CHECK(metrics.add_calls==2&&metrics.graphs_added==(poison?1u:2u)&&
+      metrics.add_failures==uint64_t(poison)&&status.phase==(poison?larch3::merger_phase::failed:larch3::merger_phase::ready));sticky(f,w,main,h,1);
     if(poison){REQUIRE(ready(f,simple,e));const auto before=observe(main);CHECK(!f.dispatch(w,nullptr,r,e)&&!r.committed_commands&&same(before,observe(main)));sticky(f,w,main,h,0);}
     REQUIRE(w.drop_graph(base,e));larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));
     CHECK(frozen.unchanged(*old)&&validate_semantics(*old,{.memory=&scratch},e));
@@ -125,7 +132,7 @@ void epipe(const char* path){memory_budget main{64*mib},parse{16*mib};error e{};
     larch3::command_frontend f{parse};larch3::dispatch_result r{};char source[512]{};REQUIRE(snprintf(source,sizeof source,"%sdrop(base);",simple)>0&&ready(f,source,e));
     int descriptors[2]{};REQUIRE(!pipe(descriptors));auto previous=signal(SIGPIPE,SIG_IGN);REQUIRE(previous!=SIG_ERR);REQUIRE(!close(descriptors[0]));FILE* sink=fdopen(descriptors[1],"w");REQUIRE(sink);
     REQUIRE(!setvbuf(sink,nullptr,_IONBF,0));CHECK(!f.dispatch(w,sink,r,e)&&e.code==errc::io&&r.committed_commands==1);fclose(sink);signal(SIGPIPE,previous);
-    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));CHECK(status.merger.graphs_added==2&&status.merger.add_calls==2&&w.graph_view(base,e));sticky(f,w,main,h,1);
+    larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));const auto metrics=counters(w,h);CHECK(metrics.graphs_added==2&&metrics.add_calls==2&&w.graph_view(base,e));sticky(f,w,main,h,1);
   }CHECK(!main.current()&&!parse.current());}
 void need_input(const char* path){memory_budget main{64*mib},parse{16*mib};error e{};
   {larch3::workspace w{main,options()};larch3::object_handle base{};larch3::merger_handle h{};REQUIRE(setup(w,path,base,h,e));larch3::command_frontend f{parse};
@@ -134,7 +141,7 @@ void need_input(const char* path){memory_budget main{64*mib},parse{16*mib};error
     CHECK(f.refine(4,e)==larch3::parse_status::need_input&&same(before,observe(main)));larch3::dispatch_result r{};
     CHECK(!f.dispatch(w,nullptr,r,e)&&!r.committed_commands&&same(before,observe(main)));REQUIRE(w.inspect_merger(h,after,e));CHECK(same(initial,after));
     REQUIRE(f.append(text("1,64,1));"),e)&&f.refine(4,e)==larch3::parse_status::ready&&f.dispatch(w,nullptr,r,e));CHECK(r.committed_commands==1);
-    REQUIRE(w.inspect_merger(h,initial,e));CHECK(initial.merger.graphs_added==2);const auto history=observe(main);
+    REQUIRE(w.inspect_merger(h,initial,e));CHECK(counters(w,h).graphs_added==2);const auto history=observe(main);
     REQUIRE(f.dispatch(w,nullptr,r,e)&&w.inspect_merger(h,after,e));CHECK(r.committed_commands==1&&same(initial,after)&&same(history,observe(main)));
   }CHECK(!main.current()&&!parse.current());}
 struct probe{bool meaning{};size_t bindings{1},extra_reads{};uint64_t calls{};g::status status{},sampling{},rounds{},wrong_parent{},swapped{};
