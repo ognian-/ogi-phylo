@@ -38,6 +38,24 @@ constexpr clause expression_clauses[]{
 constexpr semantic_description expression_meaning{
   inputs,2,expression_clauses,7,command_key,ckit::fact_domain::semantic
 };
+constexpr predicate optimize_matches[][3]{
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}}
+};
+constexpr clause optimize_clauses[]{
+  {optimize_matches[0],3,0,0,{},false,true,0},{optimize_matches[1],3,0,0,{},false,true,0},
+  {optimize_matches[2],3,0,0,{},false,true,0},{optimize_matches[3],3,0,0,{},false,true,0}
+};
+constexpr semantic_description optimize_meaning{inputs,2,optimize_clauses,4,command_key,ckit::fact_domain::semantic};
+constexpr optimize_number_rule optimize_numbers[]{
+  {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},
+  {8,1,4,"COUNT must be 1..4"},{9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},
+  {10,1,__UINT64_MAX__,"TREE_BYTES must be positive"},{11,1,4,"ITERATIONS must be 1..4"},
+  {12,1,4,"PATIENCE must be 1..4"},{3,1,64,"STAGES must be 1..64"},
+  {4,1,__UINT64_MAX__,"PAIR_CAP must be positive"},{5,1,4,"K must be 1..4"}
+};
 constexpr predicate budgeted_matches[]{
   {0,0,__UINT64_MAX__,merger_walk_budgeted_kind},
   {0,5,__UINT64_MAX__,9}, {0,15,__UINT64_MAX__,1}
@@ -469,6 +487,10 @@ remaining_constraint remaining_numeric_constraint(uint16_t action, size_t number
   return {};
 }
 
+const ckit::grammar::semantic_description& optimize_command_semantics() noexcept { return optimize_meaning; }
+optimize_number_rule optimize_numeric_rule(size_t number) noexcept {
+  return number<10 ? optimize_numbers[number] : optimize_number_rule{};
+}
 ckit::grammar::semantic_description const& remaining_command_semantics() noexcept { return remaining_meaning; }
 
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept {

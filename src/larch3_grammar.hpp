@@ -46,6 +46,7 @@ inline constexpr uint64_t merger_walk_weighted_kind = 53;
 inline constexpr uint64_t merger_collect_all_kind = 54;
 inline constexpr uint64_t merger_collect_all_rounds_kind = 55;
 inline constexpr uint64_t merger_publish_trimmed_kind = 56;
+inline constexpr uint64_t merger_optimize_kind = 57;
 inline constexpr size_t source_edge_word = 7;
 // The plural command alone reuses11..13 for three literal ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -92,6 +93,40 @@ struct original_arguments {
   size_t separators[8]{}, count{};
   ckit::span problem{};
 };
+enum class optimize_sampling_mode : uint64_t { minimum, minimum_uniform, all_local, all_uniform };
+struct optimize_command_syntax {
+  uint64_t candidates{};
+  original_arguments outer{};
+  ckit::grammar::token_range name{}, expressions[3]{}, sampling_range{}, rounds_range{};
+  ckit::span problem{};
+};
+struct optimize_sampling_syntax {
+  original_arguments inner{};
+  optimize_sampling_mode mode{};
+  ckit::grammar::token_range expressions[2]{};
+  ckit::span problem{};
+};
+struct optimize_rounds_syntax {
+  original_arguments inner{};
+  ckit::grammar::token_range expressions[5]{};
+  ckit::span problem{};
+};
+struct optimize_number_rule {
+  uint8_t word{ckit::grammar::no_input};
+  uint64_t minimum{}, maximum{};
+  const char* message{};
+};
+ckit::grammar::status recognize_optimize_command(ckit::context&, size_t begin, size_t end,
+                                                optimize_command_syntax&) noexcept;
+ckit::grammar::status recognize_optimize_sampling(ckit::context&, ckit::grammar::token_range,
+    ckit::grammarlet_handle expected_parent, optimize_sampling_syntax&) noexcept;
+ckit::grammar::status recognize_optimize_rounds(ckit::context&, ckit::grammar::token_range,
+    ckit::grammarlet_handle expected_parent, optimize_rounds_syntax&) noexcept;
+const char* optimize_command_signature() noexcept;
+const char* optimize_sampling_signature() noexcept;
+const char* optimize_rounds_signature() noexcept;
+const ckit::grammar::semantic_description& optimize_command_semantics() noexcept;
+optimize_number_rule optimize_numeric_rule(size_t source_order) noexcept;
 // Outer roles are a completed coarse stage, not proof of budget/search/anneal
 // literal or numeric syntax. The caller checks six NO-FOLD ranges first.
 struct budgeted_command_syntax {

@@ -258,6 +258,33 @@ constexpr atom weighted_keyword{atom_kind::literal,{"merger_walk_weighted",20}};
 constexpr atom budget_keyword{atom_kind::literal,{"budget",6}};
 constexpr atom search_keyword{atom_kind::literal,{"search",6}};
 constexpr atom anneal_keyword{atom_kind::literal,{"anneal",6}};
+constexpr atom optimize_keyword{atom_kind::literal,{"merger_optimize",15}};
+constexpr atom sampling_keyword{atom_kind::literal,{"sampling",8}};
+constexpr atom rounds_keyword{atom_kind::literal,{"rounds",6}};
+constexpr atom minimum_mode{atom_kind::literal,{"minimum",7}};
+constexpr atom minimum_uniform_mode{atom_kind::literal,{"minimum_uniform",15}};
+constexpr atom all_local_mode{atom_kind::literal,{"all_local",9}};
+constexpr atom all_uniform_mode{atom_kind::literal,{"all_uniform",11}};
+constexpr atom optimize_outer[]{optimize_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,closing};
+constexpr production optimize_prefix[]{{uint32_t(merger_optimize_kind),0,optimize_outer,1}};
+constexpr syntax_description optimize_keywords{optimize_prefix,1,false};
+constexpr production optimize_alternatives[]{
+  {uint32_t(merger_optimize_kind),uint64_t{1}<<(merger_optimize_kind-1),optimize_outer,14}
+};
+constexpr syntax_description optimize_outer_syntax{optimize_alternatives,1,true};
+constexpr atom sampling_minimum[]{sampling_keyword,opening,minimum_mode,comma,re0,comma,re1,closing};
+constexpr atom sampling_minimum_uniform[]{sampling_keyword,opening,minimum_uniform_mode,comma,re0,comma,re1,closing};
+constexpr atom sampling_all_local[]{sampling_keyword,opening,all_local_mode,comma,re0,comma,re1,closing};
+constexpr atom sampling_all_uniform[]{sampling_keyword,opening,all_uniform_mode,comma,re0,comma,re1,closing};
+constexpr production optimize_sampling_alternatives[]{
+  {1,0,sampling_minimum,8},{2,0,sampling_minimum_uniform,8},
+  {3,0,sampling_all_local,8},{4,0,sampling_all_uniform,8}
+};
+constexpr syntax_description optimize_sampling_inner{optimize_sampling_alternatives,4,true};
+constexpr atom optimize_rounds[]{rounds_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
+constexpr production optimize_rounds_alternatives[]{{1,0,optimize_rounds,12}};
+constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,1,true};
 // The last outer capture is an original RANGE, not acceptance of a nested
 // literal. Its independent whole stage runs after six outer NO-FOLD checks.
 constexpr atom budgeted_outer[]{budgeted_keyword,opening,rn0,comma,re1,comma,re2,
@@ -969,6 +996,95 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
   output = prepared;
   return status::matched;
 }
+
+ckit::grammar::status recognize_optimize_command(ckit::context& context,
+    size_t begin, size_t end, optimize_command_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end}; size_t count{};
+  for (size_t i=begin;i<end;++i) if (context.token_at(i).kind!=ckit::token_kind::newline) ++count;
+  const token_stream words{&lexical,count,token_at}; syntax_matches prefix{};
+  const auto targeted=match(optimize_keywords,words,0,count,prefix);
+  if (targeted!=status::matched) return targeted;
+  output={}; output.problem=context.subject().source;
+  if (prefix.count!=1) return status::invalid;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  // Admit only the WHOLE role structure here. NAME bytes are checked after
+  // every original numeric range has its independent NO-FOLD certificate.
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+    wrapper.first_token+wrapper.token_count-1,true};
+  const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
+  const auto matched=match(optimize_outer_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::invalid || matched==status::exhausted) return matched;
+  if (matched!=status::matched) return status::native_error;
+  if (matches.count!=1) return status::invalid;
+  optimize_command_syntax prepared{}; prepared.outer=arguments; prepared.candidates=matches.matches[0].candidates;
+  for (size_t i=0;i<6;++i) {
+    const auto& capture=matches.matches[0].captures[i];
+    if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
+    if (!i) prepared.name=arguments.ranges[i];
+    else if (i<4) prepared.expressions[i-1]=arguments.ranges[i];
+    else if (i==4) prepared.sampling_range=arguments.ranges[i];
+    else prepared.rounds_range=arguments.ranges[i];
+  }
+  output=prepared; return status::matched;
+}
+ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
+    token_range range, ckit::grammarlet_handle expected_parent, optimize_sampling_syntax& output) noexcept {
+  output={}; output.problem=context.subject().source;
+  if (!range.present || range.begin>=range.end || range.end>context.token_count()) return status::native_error;
+  output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  if (!expected_parent) return status::native_error;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
+  const auto matched=match(optimize_sampling_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::invalid || matched==status::exhausted) return matched;
+  if (matched!=status::matched) return status::native_error;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>4) return status::invalid;
+  // A literal matched against a coarse role token must consume that entire
+  // MODE argument, not just the first token of e.g. minimum+1.
+  if (arguments.ranges[0].end!=arguments.ranges[0].begin+1) return status::native_error;
+  optimize_sampling_syntax prepared{}; prepared.inner=arguments;
+  prepared.mode=optimize_sampling_mode(matches.matches[0].id-1);
+  for (size_t i=0;i<2;++i) {
+    const auto& capture=matches.matches[0].captures[i];
+    if (!capture.present || capture.begin!=4+2*i || capture.end!=capture.begin+1) return status::invalid;
+    prepared.expressions[i]=arguments.ranges[i+1];
+  }
+  output=prepared; return status::matched;
+}
+ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
+    token_range range, ckit::grammarlet_handle expected_parent, optimize_rounds_syntax& output) noexcept {
+  output={}; output.problem=context.subject().source;
+  if (!range.present || range.begin>=range.end || range.end>context.token_count()) return status::native_error;
+  output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  if (!expected_parent) return status::native_error;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
+  const auto matched=match(optimize_rounds_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::invalid || matched==status::exhausted) return matched;
+  if (matched!=status::matched) return status::native_error;
+  if (matches.count!=1) return status::invalid;
+  optimize_rounds_syntax prepared{}; prepared.inner=arguments;
+  for (size_t i=0;i<5;++i) {
+    const auto& capture=matches.matches[0].captures[i];
+    if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
+    prepared.expressions[i]=arguments.ranges[i];
+  }
+  output=prepared; return status::matched;
+}
+const char* optimize_command_signature() noexcept { return "expected merger_optimize(M,S,I,N,sampling(...),rounds(...))"; }
+const char* optimize_sampling_signature() noexcept { return "expected sampling(MODE,SOURCE_BYTES,TREE_BYTES)"; }
+const char* optimize_rounds_signature() noexcept { return "expected rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K)"; }
 
 ckit::grammar::status recognize_budgeted_command(ckit::context& context,
     size_t begin, size_t end, budgeted_command_syntax& output) noexcept {

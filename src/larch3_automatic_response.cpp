@@ -1,0 +1,134 @@
+#include "larch3_automatic_response.hpp"
+#include <ogi_phylo/larch3.hpp>
+
+namespace ogi_phylo::larch3 {
+namespace {
+struct number { const char* name; uint64_t value; };
+bool valid_label(const char* name) noexcept {
+  if (!name || !*name) return false;
+  const auto letter=[](unsigned char c) { return (c>='a'&&c<='z') || (c>='A'&&c<='Z') || c=='_'; };
+  if (!letter(static_cast<unsigned char>(*name))) return false;
+  for (size_t i=0;name[i];++i)
+    if (i>=63 || (!letter(static_cast<unsigned char>(name[i])) && !(name[i]>='0'&&name[i]<='9'))) return false;
+  return true;
+}
+bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count) noexcept {
+  if (fprintf(output,"%s %s",tag,builder)<0) return false;
+  for (size_t i=0;i<count;++i)
+    if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
+  return fputc('\n',output)!=EOF;
+}
+}
+bool write_merger_optimize_response(FILE* output,const char* builder,
+                                    const resident_merger_auto_rounds_report& r) noexcept {
+  const auto& o=r.operation; const auto& ladder=r.last; const auto& refresh=ladder.last_refresh;
+  if (!output || !valid_label(builder) || !r.count || r.count>4 || !o.max_iterations || o.max_iterations>4 ||
+      !o.radii.max_stages || o.radii.max_stages>64 || r.attempted_iterations>o.max_iterations ||
+      r.completed_iterations>r.attempted_iterations || ladder.attempted_stages>o.radii.max_stages ||
+      ladder.completed_stages>ladder.attempted_stages || r.initial.count>r.count || refresh.count>r.count) return false;
+  const number summary[]{
+    {"builder_generation",r.status.handle.generation},{"phase",uint64_t(r.status.phase)},
+    {"sample_seed",o.sample_seed},{"start",r.start},{"count",r.count},
+    {"max_iterations",o.max_iterations},{"patience",o.patience},{"max_stages",o.radii.max_stages},
+    {"pair_cap",o.selection.pair_cap},{"max_moves",o.radii.scoring.max_moves},
+    {"sampling_domain",uint64_t(o.sampling_domain)},{"sampling_policy",uint64_t(o.sampling_policy)},
+    {"initial_source_limit_bytes",o.source_bytes},{"initial_tree_limit_bytes",o.initial_tree_bytes},
+    {"refresh_enabled",o.radii.refresh_whole},{"refresh_source_limit_bytes",o.radii.refresh_source_bytes},
+    {"attempted",r.attempted},{"completed",r.completed},{"cancelled",r.cancelled},
+    {"problem",uint64_t(r.problem)},{"problem_offset",r.problem_offset},
+    {"attempted_iterations",r.attempted_iterations},{"completed_iterations",r.completed_iterations},
+    {"objective_observed",r.objective_observed},{"observed_pre_iteration_objective",r.observed_pre_iteration_objective},
+    {"best_observed_objective",r.best_observed_objective},{"idle_iterations",r.idle_iterations},
+    {"patience_triggered",r.patience_triggered},{"iteration_limit_reached",r.iteration_limit_reached},
+    {"public_add_attempts",r.public_add_attempts},{"baseline_added",r.baseline_added},
+    {"alternatives_added",r.alternatives_added},{"completed_stages",r.completed_stages},{"refresh_completed",r.refresh_completed},
+    {"reserved_bytes",r.reserved_bytes},{"temporary_allocations",r.temporary_allocations},
+    {"temporary_tracked_copy_bytes",r.temporary_tracked_copy_bytes},{"caller_report_bytes",r.caller_report_bytes},
+    {"initial_source_current_bytes",r.initial_source.current_bytes},{"refresh_source_current_bytes",ladder.refresh_source.current_bytes},
+    {"merger_current_bytes",r.status.merger.current_bytes},{"merger_peak_bytes",r.status.merger.peak_bytes},
+    {"cumulative_graphs_added",r.merge.graphs_added},{"cumulative_source_nodes",r.merge.source_nodes},
+    {"cumulative_source_edges",r.merge.source_edges},{"cumulative_duplicate_nodes",r.merge.duplicate_nodes},
+    {"cumulative_duplicate_edges",r.merge.duplicate_edges},
+    {"last_initial_prepared",r.initial.preparation.prepared},
+    {"last_initial_minimum_mutations",r.initial.preparation.minimum_mutations},
+    {"last_initial_count_scope",uint64_t(r.initial.preparation.count_scope)},
+    {"last_initial_minimum_trees",r.initial.preparation.minimum_trees},{"last_initial_all_trees",r.initial.preparation.all_trees},
+    {"last_initial_source_nodes",r.initial.snapshot.nodes},{"last_initial_source_edges",r.initial.snapshot.edges},
+    {"last_initial_source_mutations",r.initial.snapshot.mutations},{"total_ns",r.total_ns}
+  };
+  if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary))) return false;
+  for (size_t i=0;i<r.attempted_iterations;++i) {
+    const auto& t=r.iterations[i];
+    const number fields[]{
+      {"index",i},{"iteration",t.iteration},{"start",t.start},{"attempted",t.attempted},{"prepared",t.prepared},
+      {"collector_entered",t.collector_entered},{"completed",t.completed},{"cancelled",t.cancelled},
+      {"problem",uint64_t(t.problem)},{"problem_offset",t.problem_offset},{"objective_observed",t.objective_observed},
+      {"observed_pre_iteration_objective",t.observed_pre_iteration_objective},{"best_observed_objective",t.best_observed_objective},
+      {"idle_iterations",t.idle_iterations},{"count_scope",uint64_t(t.initial_count_scope)},
+      {"minimum_trees",t.initial_minimum_trees},{"all_trees",t.initial_all_trees},
+      {"count_payload_bytes",t.initial_count_payload_bytes},{"count_nodes",t.initial_count_nodes},{"count_edges",t.initial_count_edges},
+      {"sampled_mutations_0",t.initial_sampled_mutations[0]},{"sampled_mutations_1",t.initial_sampled_mutations[1]},
+      {"sampled_mutations_2",t.initial_sampled_mutations[2]},{"sampled_mutations_3",t.initial_sampled_mutations[3]},
+      {"fitch_score_0",t.initial_score[0]},{"fitch_score_1",t.initial_score[1]},
+      {"fitch_score_2",t.initial_score[2]},{"fitch_score_3",t.initial_score[3]},
+      {"fitch_ua_score_0",t.initial_ua_score[0]},{"fitch_ua_score_1",t.initial_ua_score[1]},
+      {"fitch_ua_score_2",t.initial_ua_score[2]},{"fitch_ua_score_3",t.initial_ua_score[3]},
+      {"public_add_attempts",t.public_add_attempts},{"baseline_added",t.baseline_added},{"alternatives_added",t.alternatives_added},
+      {"completed_stages",t.completed_stages},{"refresh_completed",t.refresh_completed},
+      {"reserved_bytes",t.reserved_bytes},{"total_ns",t.total_ns}
+    };
+    if (!row(output,"merger_optimize_iteration",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  for (size_t i=0;i<r.count;++i) if (r.initial.rows[i].active) {
+    const auto& a=r.initial.rows[i]; const auto& memory=r.initial_trees[i];
+    const number fields[]{
+      {"index",i},{"active",a.active},{"id",a.id},{"generation",a.generation},{"sample_status",uint64_t(a.sample_status)},
+      {"temporary_initialized",a.temporary_initialized},{"assigned",a.assigned},
+      {"sampled_mutations",a.sampling.selected_mutations},{"sampled_nodes",a.sampling.selected_nodes},
+      {"sampled_edges",a.sampling.selected_edges},{"sample_rng_draws",a.sampling.rng_draws},
+      {"sample_selection_signature",a.sampling.selection_signature},{"fitch_score",a.score},{"fitch_ua_score",a.ua_score},
+      {"problem",uint64_t(a.problem)},{"problem_offset",a.problem_offset},
+      {"tree_current_bytes",memory.current_bytes},{"tree_peak_bytes",memory.peak_bytes}
+    };
+    if (!row(output,"merger_optimize_initial",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  const number refreshed[]{
+    {"attempted",refresh.attempted},{"complete",refresh.complete},{"cancelled",refresh.cancelled},
+    {"problem",uint64_t(refresh.problem)},{"problem_offset",refresh.problem_offset},
+    {"trigger_stage",refresh.trigger_stage},{"next_radius",refresh.next_radius},{"generation",refresh.generation},{"count",refresh.count},
+    {"source_nodes",refresh.snapshot.nodes},{"source_edges",refresh.snapshot.edges},{"source_mutations",refresh.snapshot.mutations},
+    {"preparation_attempted",refresh.preparation.attempted},{"prepared",refresh.preparation.prepared},
+    {"minimum_mutations",refresh.preparation.minimum_mutations},{"count_scope",uint64_t(refresh.preparation.count_scope)},
+    {"minimum_trees",refresh.preparation.minimum_trees},{"all_trees",refresh.preparation.all_trees},
+    {"count_payload_bytes",refresh.preparation.count_payload_bytes},{"count_nodes",refresh.preparation.count_nodes},
+    {"count_edges",refresh.preparation.count_edges},{"total_ns",refresh.total_ns}
+  };
+  if (!row(output,"merger_optimize_refresh",builder,refreshed,sizeof(refreshed)/sizeof(*refreshed))) return false;
+  for (size_t i=0;i<r.count;++i) if (refresh.rows[i].active) {
+    const auto& a=refresh.rows[i];
+    const number fields[]{
+      {"index",i},{"active",a.active},{"id",a.id},{"generation",a.generation},
+      {"sample_status",uint64_t(a.sample_status)},{"temporary_initialized",a.temporary_initialized},
+      {"assigned",a.assigned},{"initialized",a.initialized},{"controlled",a.controlled},
+      {"sampled_mutations",a.sampling.selected_mutations},{"sample_rng_draws",a.sampling.rng_draws},
+      {"sample_selection_signature",a.sampling.selection_signature},{"fitch_score",a.score},{"fitch_ua_score",a.ua_score},
+      {"old_depth",a.old_depth},{"new_depth",a.new_depth},{"old_bound",a.old_bound},{"new_bound",a.new_bound},
+      {"problem",uint64_t(a.problem)},{"problem_offset",a.problem_offset}
+    };
+    if (!row(output,"merger_optimize_refresh_input",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  if (ladder.attempted_stages) {
+    const auto& t=ladder.stages[ladder.attempted_stages-1];
+    const number fields[]{
+      {"index",t.index},{"radius",t.radius},{"active_count",t.active_count},{"attempted",t.attempted},
+      {"completed",t.completed},{"cancelled",t.cancelled},{"problem",uint64_t(t.problem)},{"problem_offset",t.problem_offset},
+      {"partition_prefix",t.partition_prefix},{"baseline_added",t.baseline_added},{"alternatives_added",t.alternatives_added},
+      {"public_add_attempts",t.public_add_attempts},{"pairs",t.pairs},{"scored_pairs",t.scored_pairs},{"scan_queries",t.scan_queries},
+      {"evaluated",t.evaluated},{"negative",t.negative},{"selected",t.selected},
+      {"evaluation_batches",t.evaluation_batches},{"import_batches",t.import_batches},{"total_ns",t.total_ns}
+    };
+    if (!row(output,"merger_optimize_stage",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  return true;
+}
+}
