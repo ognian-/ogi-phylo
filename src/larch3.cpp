@@ -16,6 +16,7 @@
 #include "larch3_trim_response.hpp"
 #include "larch3_automatic_response.hpp"
 #include "larch3_subdags_prepared_response.hpp"
+#include "larch3_resume_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -32,7 +33,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize, merge_subdags_final_prepared };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize, merge_subdags_final_prepared, merger_optimize_begin, merger_optimize_step, merger_optimize_status };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
@@ -91,6 +92,9 @@ static_assert(uint64_t(command_kind::merger_collect_all_rounds) == grammar_detai
 static_assert(uint64_t(command_kind::merger_publish_trimmed) == grammar_detail::merger_publish_trimmed_kind);
 static_assert(uint64_t(command_kind::merger_optimize) == grammar_detail::merger_optimize_kind);
 static_assert(uint64_t(command_kind::merge_subdags_final_prepared) == grammar_detail::merge_subdags_final_prepared_kind);
+static_assert(uint64_t(command_kind::merger_optimize_begin) == grammar_detail::merger_optimize_begin_kind);
+static_assert(uint64_t(command_kind::merger_optimize_step) == grammar_detail::merger_optimize_step_kind);
+static_assert(uint64_t(command_kind::merger_optimize_status) == grammar_detail::merger_optimize_status_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -182,6 +186,9 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merger_publish_prepared: return {"expected merger_publish_prepared(DEST, BUILDER)", 2, 2, 0, false};
     case command_kind::merger_publish_trimmed: return {grammar_detail::resident_command_signature(grammar_detail::merger_publish_trimmed_kind),3,2,1,false};
     case command_kind::merger_optimize: return {grammar_detail::optimize_command_signature(),6,1,10,false};
+    case command_kind::merger_optimize_begin: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),6,1,10,false};
+    case command_kind::merger_optimize_step: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),2,1,1,false};
+    case command_kind::merger_optimize_status: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),1,1,0,false};
     case command_kind::merger_add: return {"expected merger_add(BUILDER, SOURCE)", 2, 2, 0, false};
     case command_kind::merger_stage_fragment: return {"expected merger_stage_fragment(BUILDER, SOURCE)", 2, 2, 0, false};
     case command_kind::constant: return {"expected const NAME = EXPR", 0, 1, 1, false};
@@ -530,6 +537,53 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     syntax.words[list_name_count_word]=prepared_subdags.name_count;
     delta.narrow(prepared_subdags.candidates);
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
+  grammar_detail::optimize_session_command_syntax session{};
+  const auto session_status=grammar_detail::recognize_optimize_session_command(context,begin,end,session);
+  if (session_status!=ckit::grammar::status::no_match) {
+    if (session_status!=ckit::grammar::status::matched) {
+      delta.fail(session_status==ckit::grammar::status::native_error
+        ? grammar_detail::optimize_session_command_signature(session.kind)
+        : "optimizer session syntax grammar configuration failure",session.problem); return;
+    }
+    ckit::fact_value syntax{}; syntax.words[0]=session.kind;
+    const auto capture_number=[&](ckit::grammar::token_range capture,size_t number) noexcept {
+      const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return false;
+      if (range.begin>__UINT32_MAX__ || range.end>__UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range)); return false;
+      }
+      const auto word=session.kind==grammar_detail::merger_optimize_step_kind ? numeric_word
+        : grammar_detail::optimize_session_numeric_rule(number).word;
+      syntax.words[word]=uint64_t(range.begin)|(uint64_t(range.end)<<32); return true;
+    };
+    const size_t outer=session.kind==grammar_detail::merger_optimize_begin_kind ? 3
+      : session.kind==grammar_detail::merger_optimize_step_kind ? 1 : 0;
+    for (size_t i=0;i<outer;++i) if (!capture_number(session.expressions[i],i)) return;
+    if (session.kind==grammar_detail::merger_optimize_begin_kind) {
+      grammar_detail::optimize_sampling_syntax sampling{};
+      auto status=grammar_detail::recognize_optimize_sampling(context,session.sampling_range,session.outer.wrapper,sampling);
+      if (status!=ckit::grammar::status::matched) {
+        delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_sampling_signature()
+          : "optimizer sampling grammar configuration failure",sampling.problem); return;
+      }
+      for (size_t i=0;i<2;++i) if (!capture_number(sampling.expressions[i],3+i)) return;
+      grammar_detail::optimize_rounds_syntax rounds{};
+      status=grammar_detail::recognize_optimize_rounds(context,session.rounds_range,session.outer.wrapper,rounds);
+      if (status!=ckit::grammar::status::matched) {
+        delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_session_rounds_signature()
+          : "optimizer rounds grammar configuration failure",rounds.problem); return;
+      }
+      for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
+      syntax.words[13]=uint64_t(sampling.mode);
+    }
+    const auto origin=context.subject().source.begin;
+    syntax.words[1]=context.token_at(session.name.begin).source.begin-origin;
+    syntax.words[2]=context.token_at(session.name.end-1).source.end-origin;
+    syntax.words[list_name_count_word]=1;
+    delta.narrow(session.candidates);
     if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
@@ -1062,6 +1116,86 @@ void resolve_prepared_subdags_command(ckit::context& context,ckit::delta& delta)
   if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
       status!=ckit::grammar::status::native_error)
     delta.fail("prepared subdag semantic grammar configuration failure",context.subject().source);
+}
+ckit::grammar::native_result prepare_optimize_session_command(ckit::context& context,
+    void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
+    ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
+  using native_result=ckit::grammar::native_result;
+  semantic_diagnostics diagnostics{};
+  const auto failed=[&]() noexcept {
+    problem=diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  const auto kind=value.words[0];
+  const bool begin=kind==grammar_detail::merger_optimize_begin_kind;
+  if (!opaque || !inputs || count!=2 || action>2 || value.words[list_name_count_word]!=1 ||
+      (action==0 ? !begin || value.words[13]>3 : action==1 ? kind!=grammar_detail::merger_optimize_step_kind
+                                                        : kind!=grammar_detail::merger_optimize_status_kind)) {
+    diagnostics.fail("invalid optimizer session native grammar binding",context.subject().source); return failed();
+  }
+  const auto predecessor=static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  const auto environment=!predecessor ? 0 : command_kind(inputs[1].words[0])==command_kind::constant
+    ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  value.words[environment_word]=environment;
+  const auto source=context.bytes(); const auto first=value.words[1],last=value.words[2];
+  if (first>last || last>source.size || last-first>63) {
+    diagnostics.fail("object name exceeds 63 bytes",context.subject().source); return failed();
+  }
+  char name[64]{}; memcpy(name,source.data+size_t(first),size_t(last-first));
+  if (!valid_name(name)) {
+    diagnostics.fail("invalid object identifier",{context.subject().source.begin+size_t(first),context.subject().source.begin+size_t(last)});
+    return failed();
+  }
+  const size_t numbers=begin ? 10 : action==1 ? 1 : 0;
+  for (size_t i=0;i<numbers;++i) {
+    const auto rule=begin ? grammar_detail::optimize_session_numeric_rule(i)
+      : grammar_detail::optimize_number_rule{uint8_t(numeric_word),1,4,"CHUNK must be 1..4"};
+    const auto packed=value.words[rule.word];
+    const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))}; uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
+    value.words[rule.word]=number; const auto use=range_source(context,range);
+    if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+    if (!begin) continue;
+    if (i==2 && number==1) {
+      diagnostics.fail("MIN_LEAVES must be 0 or at least 2",use); return failed();
+    }
+    if (i==7) {
+      uint64_t identities{},last_id{};
+      if (!checked_mul(number,value.words[11],identities) || !checked_add(value.words[7],identities-1,last_id)) {
+        diagnostics.fail("START + TOTAL * STAGES - 1 exceeds uint64",use); return failed();
+      }
+    }
+    if (i==8) {
+      uint64_t history{},edges{},candidates{},ranks{},bytes{};
+      if (!checked_mul(number,2,history) || !checked_add(history,1,history) ||
+          !checked_mul(history,value.words[3],history) || !checked_mul(history,4,edges) ||
+          edges>uint64_t(__INT64_MAX__) || history>__SIZE_MAX__/(2*sizeof(uint64_t)) ||
+          !checked_mul(number,sizeof(radius_spr_candidate),candidates) ||
+          !checked_mul(number,sizeof(radius_spr_rank),ranks) ||
+          !checked_add(candidates,ranks,bytes) || bytes>__SIZE_MAX__) {
+        diagnostics.fail("optimizer candidate/history plan exceeds supported range",use); return failed();
+      }
+    }
+    if (i==9 && (value.words[8] ? number<value.words[8] : number!=0)) {
+      diagnostics.fail("MIN/MAX must be 0/0 or 2 <= MIN <= MAX",use); return failed();
+    }
+  }
+  return native_result::ready;
+}
+void resolve_optimize_session_command(ckit::context& context,ckit::delta& delta) noexcept {
+  predecessor_semantic_input native{}; bool located{};
+  for (size_t i=0;i<context.owner().region_count();++i) {
+    const auto owner=context.owner().region(i).handle;
+    if (owner==context.subject().handle) { located=true; break; }
+    native.predecessor=owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order",context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_optimize_session_command,&native,3};
+  const auto status=ckit::grammar::apply(grammar_detail::optimize_session_command_semantics(),bindings,context,delta);
+  if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
+      status!=ckit::grammar::status::native_error)
+    delta.fail("optimizer session semantic grammar configuration failure",context.subject().source);
 }
 ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
@@ -1791,6 +1925,8 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
   if (kind == command_kind::merge_subdags_final_prepared) { resolve_prepared_subdags_command(context,delta); return; }
   if (kind == command_kind::merger_optimize) { resolve_optimize_command(context,delta); return; }
+  if (kind == command_kind::merger_optimize_begin || kind == command_kind::merger_optimize_step ||
+      kind == command_kind::merger_optimize_status) { resolve_optimize_session_command(context,delta); return; }
   if (kind == command_kind::merger_walk_budgeted || kind == command_kind::merger_walk_checkpoints ||
       kind == command_kind::merger_walk_fanout || kind == command_kind::merger_walk_checkpoints_fanout ||
       kind == command_kind::merger_walk_weighted) {
@@ -1836,6 +1972,9 @@ ckit::options core_options(frontend_options options) noexcept {
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_publish_trimmed_kind-1);
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_optimize_kind-1);
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merge_subdags_final_prepared_kind-1);
+  result.initial_candidates |= (uint64_t{1} << (grammar_detail::merger_optimize_begin_kind-1)) |
+    (uint64_t{1} << (grammar_detail::merger_optimize_step_kind-1)) |
+    (uint64_t{1} << (grammar_detail::merger_optimize_status_kind-1));
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -3677,6 +3816,45 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }
       ++impl_->committed; // Complete public effects precede output; never replay after I/O failure.
       if (output && !write_merger_collect_all_response(output,names[0],report)) written=-1;
+    } else if (kind == command_kind::merger_optimize_begin || kind == command_kind::merger_optimize_step) {
+      merger_handle merger{}; resident_merger_auto_chunk_report report{};
+      if (!workspace.lookup_merger(names[0],merger,err)) return failed();
+      const bool beginning=kind==command_kind::merger_optimize_begin;
+      bool succeeded{};
+      if (beginning) {
+        automatic_run_options run{}; auto& operation=run.rounds;
+        run.total_iterations=value.words[11]; operation.max_iterations=1; operation.patience=value.words[12];
+        operation.sample_seed=value.words[6]; operation.source_bytes=value.words[9]; operation.initial_tree_bytes=value.words[10];
+        operation.selection.selection_seed=value.words[6]; operation.selection.radius=2; operation.selection.pair_cap=value.words[4];
+        if (!value.words[8]) operation.selection.switch_after=__UINT64_MAX__;
+        else { operation.selection.min_leaves=value.words[8]; operation.selection.max_leaves=value.words[5]; }
+        operation.radii.max_stages=value.words[3]; operation.radii.refresh_whole=true;
+        operation.radii.refresh_seed=value.words[6]; operation.radii.refresh_source_bytes=value.words[9];
+        operation.radii.scoring.parsimony_coefficient=1; operation.radii.scoring.novelty_coefficient=0;
+        operation.radii.scoring.delta_ceiling=-1; operation.radii.scoring.max_moves=1;
+        switch (grammar_detail::optimize_sampling_mode(value.words[13])) {
+          case grammar_detail::optimize_sampling_mode::minimum: break;
+          case grammar_detail::optimize_sampling_mode::minimum_uniform:
+            operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+          case grammar_detail::optimize_sampling_mode::all_local:
+            operation.sampling_domain=tree_sampling_domain::all_local; break;
+          case grammar_detail::optimize_sampling_mode::all_uniform:
+            operation.sampling_domain=tree_sampling_domain::all_uniform; break;
+        }
+        succeeded=workspace.begin_merger_automatic(merger,value.words[7],run,report,err);
+      } else succeeded=workspace.step_merger_automatic(merger,value.words[6],report,err);
+      if (!succeeded) {
+        // An admitted error stores a terminal cursor even when no add ran.
+        if (report.admitted) ++impl_->committed;
+        return failed();
+      }
+      ++impl_->committed; // Saved progress precedes output; EPIPE cannot replay it.
+      if (output && !write_merger_optimize_chunk_response(output,names[0],beginning,report)) written=-1;
+    } else if (kind == command_kind::merger_optimize_status) {
+      merger_handle merger{}; resident_merger_optimize_status_report report{};
+      if (!workspace.lookup_merger(names[0],merger,err) || !workspace.inspect_merger_automatic(merger,report,err)) return failed();
+      // Read-only status does not advance the committed-effects counter.
+      if (output && !write_merger_optimize_status_response(output,names[0],report)) written=-1;
     } else if (kind == command_kind::merger_optimize) {
       merger_handle merger{}; resident_merger_auto_rounds_report report{};
       if (!workspace.lookup_merger(names[0],merger,err)) return failed();
@@ -4375,6 +4553,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_optimize(M,SEED,START,COUNT,sampling(MODE,SOURCE_BYTES,TREE_BYTES),rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K));\n"
         "MODE=minimum|minimum_uniform|all_local|all_uniform; whole CURRENT, strict parsimony best-K, doubling radii and conditional refresh.\n"
         "SOURCE_BYTES admits distinct initial/refresh owners; TREE_BYTES limits initial TREEs. Publish/trim/save remain explicit.\n"
+        "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX));\n"
+        "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
+        "  COUNT/K1; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
+        "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
+        "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"
         "merger_add(BUILDER, SOURCE); ingests one complete compatible ordinary DAG without publishing an output.\n"
         "merger_add_prepared(M, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]); opt-in private preparation, ordered retained ingestion.\n"
         "merger_stage_fragment(BUILDER, SOURCE); stages one compact anchored tree without publishing an output.\n"

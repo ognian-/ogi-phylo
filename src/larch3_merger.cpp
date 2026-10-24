@@ -153,6 +153,7 @@ struct workspace::merger_owner {
   merger_phase phase{merger_phase::ready};
   errc problem{errc::none};
   uint64_t problem_offset{};
+  automatic_run_state automatic{};
   explicit merger_owner(memory_budget& budget) noexcept : memory{&budget} {}
 };
 
@@ -731,6 +732,60 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
   state = next; report.after = progress; report.run_completed = succeeded && progress.terminal;
   report.chunk_limit_reached = succeeded && !progress.terminal;
   return succeeded;
+}
+bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start,
+    const automatic_run_options& operation, resident_merger_auto_chunk_report& report,
+    error& err) noexcept {
+  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"automatic report overlaps its retained merger");
+  auto copied = operation;
+  copied.rounds.max_iterations = 1;
+  copied.rounds.radii.scoring.scan_lanes = options_.workers;
+  automatic_run_state candidate{};
+  const bool succeeded = collect_merger_auto_chunk(handle,start,1,copied,candidate,report,err);
+  // Cheap failure preserves the old cursor; admitted failure installs its real
+  // terminal prefix. The driver retires all private work before returning.
+  if (report.admitted) merger_->automatic = candidate;
+  return succeeded;
+}
+bool workspace::step_merger_automatic(merger_handle handle, uint64_t chunk,
+    resident_merger_auto_chunk_report& report, error& err) noexcept {
+  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"automatic report overlaps its retained merger");
+  if (!valid_merger(handle,err)) {
+    report = {}; report.caller_report_bytes = sizeof(report);
+    report.problem = err.code; report.problem_offset = err.offset; return false;
+  }
+  const auto previous = merger_->automatic;
+  auto operation = previous.operation; operation.rounds.max_iterations = chunk;
+  if (!previous.progress.initialized) {
+    report = {}; report.operation = operation; report.start = previous.start; report.count = previous.count;
+    report.caller_report_bytes = sizeof(report); report.before = report.after = previous.progress;
+    fail(err,errc::invalid_graph,0,"automatic merger session has not begun");
+    report.problem = err.code; report.problem_offset = err.offset; return false;
+  }
+  return collect_merger_auto_chunk(handle,previous.start,previous.count,operation,
+    merger_->automatic,report,err);
+}
+bool workspace::inspect_merger_automatic(merger_handle handle,
+    resident_merger_optimize_status_report& report, error& err) const noexcept {
+  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"automatic status overlaps its retained merger");
+  report = {}; err = {}; report.handle = handle; report.caller_report_bytes = sizeof(report);
+  if (!inspect_merger(handle,report.status,err)) return false;
+  report.state = merger_->automatic; report.initialized = report.state.progress.initialized;
+  report.current_revision = merger_->native.mutation_revision(); report.usable = merger_->native.usable();
+  report.ready = report.status.phase == merger_phase::ready;
+  report.stale = report.initialized &&
+    (report.state.merger.owner != handle.owner || report.state.merger.generation != handle.generation ||
+     report.state.progress.mutation_revision != report.current_revision);
+  return true;
 }
 bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t start, size_t count,
     const automatic_round_options& operation, resident_merger_auto_rounds_report& report,

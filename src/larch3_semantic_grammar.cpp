@@ -49,6 +49,27 @@ constexpr clause optimize_clauses[]{
   {optimize_matches[2],3,0,0,{},false,true,0},{optimize_matches[3],3,0,0,{},false,true,0}
 };
 constexpr semantic_description optimize_meaning{inputs,2,optimize_clauses,4,command_key,ckit::fact_domain::semantic};
+constexpr predicate optimize_session_matches[][3]{
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_step_kind},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_status_kind},{0,15,__UINT64_MAX__,1}}
+};
+constexpr clause optimize_session_clauses[]{
+  {optimize_session_matches[0],3,0,0,{},false,true,0},{optimize_session_matches[1],3,0,0,{},false,true,0},
+  {optimize_session_matches[2],3,0,0,{},false,true,0},{optimize_session_matches[3],3,0,0,{},false,true,0},
+  {optimize_session_matches[4],2,1,0,{},false,true,0},{optimize_session_matches[5],2,2,0,{},false,true,0}
+};
+constexpr semantic_description optimize_session_meaning{inputs,2,optimize_session_clauses,6,command_key,ckit::fact_domain::semantic};
+constexpr optimize_number_rule optimize_session_numbers[]{
+  {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},
+  {8,0,__UINT64_MAX__,nullptr},{9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},
+  {10,1,__UINT64_MAX__,"TREE_BYTES must be positive"},{11,1,__UINT64_MAX__,"TOTAL must be positive"},
+  {12,1,__UINT64_MAX__,"PATIENCE must be positive"},{3,1,64,"STAGES must be 1..64"},
+  {4,1,__UINT64_MAX__,"PAIR_CAP must be positive"},{5,0,__UINT64_MAX__,nullptr}
+};
 constexpr predicate prepared_subdags_matches[][2]{
   {{0,0,__UINT64_MAX__,merge_subdags_final_prepared_kind},{0,15,__UINT64_MAX__,3}},
   {{0,0,__UINT64_MAX__,merge_subdags_final_prepared_kind},{0,15,__UINT64_MAX__,4}},
@@ -501,6 +522,10 @@ remaining_constraint remaining_numeric_constraint(uint16_t action, size_t number
 }
 
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept { return optimize_meaning; }
+const ckit::grammar::semantic_description& optimize_session_command_semantics() noexcept { return optimize_session_meaning; }
+optimize_number_rule optimize_session_numeric_rule(size_t number) noexcept {
+  return number<10 ? optimize_session_numbers[number] : optimize_number_rule{};
+}
 const ckit::grammar::semantic_description& prepared_subdags_command_semantics() noexcept {
   return prepared_subdags_meaning;
 }

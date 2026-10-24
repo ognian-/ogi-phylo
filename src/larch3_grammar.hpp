@@ -48,6 +48,8 @@ inline constexpr uint64_t merger_collect_all_rounds_kind = 55;
 inline constexpr uint64_t merger_publish_trimmed_kind = 56;
 inline constexpr uint64_t merger_optimize_kind = 57;
 inline constexpr uint64_t merge_subdags_final_prepared_kind = 58;
+inline constexpr uint64_t merger_optimize_begin_kind = 59, merger_optimize_step_kind = 60,
+                                 merger_optimize_status_kind = 61;
 inline constexpr size_t source_edge_word = 7;
 // Plural selected-DAG commands use11..13 for three EDGE ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -138,6 +140,21 @@ const char* optimize_sampling_signature() noexcept;
 const char* optimize_rounds_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept;
 optimize_number_rule optimize_numeric_rule(size_t source_order) noexcept;
+// Saved optimizer commands have independent whole outer productions and
+// meaning. Begin reuses sampling/rounds original-range composition; its MIN
+// word8 and MAX word5 are never COUNT/K or numeric-count metadata.
+struct optimize_session_command_syntax {
+  uint64_t kind{}, candidates{};
+  original_arguments outer{};
+  ckit::grammar::token_range name{}, expressions[3]{}, sampling_range{}, rounds_range{};
+  ckit::span problem{};
+};
+ckit::grammar::status recognize_optimize_session_command(ckit::context&, size_t begin, size_t end,
+                                                         optimize_session_command_syntax&) noexcept;
+const char* optimize_session_command_signature(uint64_t kind) noexcept;
+const char* optimize_session_rounds_signature() noexcept;
+const ckit::grammar::semantic_description& optimize_session_command_semantics() noexcept;
+optimize_number_rule optimize_session_numeric_rule(size_t source_order) noexcept;
 // Outer roles are a completed coarse stage, not proof of budget/search/anneal
 // literal or numeric syntax. The caller checks six NO-FOLD ranges first.
 struct budgeted_command_syntax {

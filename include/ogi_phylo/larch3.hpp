@@ -1234,6 +1234,13 @@ struct resident_merger_auto_chunk_report {
   // sources/WORK/runtimes retire before this call returns.
   resident_merger_auto_drift_report work{};
 };
+struct resident_merger_optimize_status_report {
+  merger_handle handle{};
+  merger_stats status{};
+  automatic_run_state state{}; // Scalar copy; retains no source/runtime owner.
+  bool initialized{}, stale{}, ready{}, usable{}; // ready/usable describe MERGE.
+  uint64_t current_revision{}, caller_report_bytes{};
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -2056,6 +2063,20 @@ class workspace {
   bool collect_merger_auto_chunk(merger_handle, uint64_t start, size_t count,
                                   const automatic_run_options&, automatic_run_state&,
                                   resident_merger_auto_chunk_report&, error&) noexcept;
+  // ONE scalar cursor belongs to the retained merger. Begin executes chunk1 /
+  // COUNT1 with scan_lanes=workspace workers; only admitted work replaces an
+  // earlier cursor, including an admitted terminal failure. Options may alias
+  // a previous copied report. No TREE/WORK/pool survives a call.
+  bool begin_merger_automatic(merger_handle, uint64_t start,
+                               const automatic_run_options&,
+                               resident_merger_auto_chunk_report&, error&) noexcept;
+  // Chunk1..4 resumes the stored configuration/window. Cheap rejection leaves
+  // its cursor unchanged. Status is read-only, including uninitialized, stale
+  // or terminal states; current revision is a separate native observation.
+  bool step_merger_automatic(merger_handle, uint64_t chunk,
+                              resident_merger_auto_chunk_report&, error&) noexcept;
+  bool inspect_merger_automatic(merger_handle, resident_merger_optimize_status_report&,
+                                 error&) const noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.
