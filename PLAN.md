@@ -9,6 +9,29 @@ owns counting. App127/earlier stay completed history. Commit concrete plans befo
 code, preserve failures/local commits, no pushes; root max4 native jobs. Three
 campaigns remain. Advance real non-ML parity and measured scaling.
 
+## Campaign130 — resumable CURRENT rounds and measured policy breakdown: implementing
+
+Selected after Run2 actual clean/drained closure17:00:21UTC. Add compact caller-owned
+round continuation: fixed config/seeds/COUNT/TOTAL global ID window, next iteration,
+historical best/idle and terminal/pending-drift status, with <=4 trace slots per
+call. Each chunk reuses the same driver and fresh CURRENT factory; no TREE/WORK /
+pool/source pointer survives between calls. Preserve global patience, sampling
+streams, normal/drift IDs and escape/resume at chunk boundaries. Bind MERGE handle
+and ONE actual native mutation revision; duplicate occurrences/weight changes and
+real retained reconciliation writes stale external cursors, read-only READY
+publication does not. Cheap preflight rejection leaves cursor unchanged; accepted
+runtime failure terminalizes it with truthful public prefix. No new registry or
+authority/proof framework. Native60 resident controller, shared46 native merge
+header/cpp revision, evidence60 independent SCI/profiling, ctest29 guards, grammar30
+native revision tests, review30 production/SCI peer, apptest60 qualifier.
+Measure existing initial-source/sampling/Fitch/validation/scan timers and existing
+bulk/events+journal policies on fixed real10k before proposing new kernels. The
+previous~7.3s point/two-pass API result does not identify its slowest phase. Keep
+input/seeds/selection/pair cap and no-profit outcome honest. Root max4 native jobs,
+drained timing windows, exact controls/scoped sanitizers and build/RSS/copy/owner
+costs; no required timing/biology/full20B/release gate. Reviewed scoped commits and
+actual clean/drained closure count3 once; current2/5 until then, Run4 derived later.
+
 ## Campaign129 — parallel scoring inside adaptive weighted rounds: complete
 
 Selected after actual Run1 clean/drained closure16:10:42UTC. Add scan_lanes1..64,
