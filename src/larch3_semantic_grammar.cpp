@@ -49,6 +49,19 @@ constexpr clause optimize_clauses[]{
   {optimize_matches[2],3,0,0,{},false,true,0},{optimize_matches[3],3,0,0,{},false,true,0}
 };
 constexpr semantic_description optimize_meaning{inputs,2,optimize_clauses,4,command_key,ckit::fact_domain::semantic};
+constexpr predicate prepared_subdags_matches[][2]{
+  {{0,0,__UINT64_MAX__,merge_subdags_final_prepared_kind},{0,15,__UINT64_MAX__,3}},
+  {{0,0,__UINT64_MAX__,merge_subdags_final_prepared_kind},{0,15,__UINT64_MAX__,4}},
+  {{0,0,__UINT64_MAX__,merge_subdags_final_prepared_kind},{0,15,__UINT64_MAX__,5}}
+};
+constexpr clause prepared_subdags_clauses[]{
+  {prepared_subdags_matches[0],2,0,0,{},false,true,0},
+  {prepared_subdags_matches[1],2,0,0,{},false,true,0},
+  {prepared_subdags_matches[2],2,0,0,{},false,true,0}
+};
+constexpr semantic_description prepared_subdags_meaning{
+  inputs,2,prepared_subdags_clauses,3,command_key,ckit::fact_domain::semantic
+};
 constexpr optimize_number_rule optimize_numbers[]{
   {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},
   {8,1,4,"COUNT must be 1..4"},{9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},
@@ -488,6 +501,9 @@ remaining_constraint remaining_numeric_constraint(uint16_t action, size_t number
 }
 
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept { return optimize_meaning; }
+const ckit::grammar::semantic_description& prepared_subdags_command_semantics() noexcept {
+  return prepared_subdags_meaning;
+}
 optimize_number_rule optimize_numeric_rule(size_t number) noexcept {
   return number<10 ? optimize_numbers[number] : optimize_number_rule{};
 }

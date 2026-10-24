@@ -259,6 +259,20 @@ constexpr atom budget_keyword{atom_kind::literal,{"budget",6}};
 constexpr atom search_keyword{atom_kind::literal,{"search",6}};
 constexpr atom anneal_keyword{atom_kind::literal,{"anneal",6}};
 constexpr atom optimize_keyword{atom_kind::literal,{"merger_optimize",15}};
+constexpr atom prepared_subdags_keyword{atom_kind::literal,{"merge_subdags_final_prepared",28}};
+constexpr atom prepared_subdags_one[]{prepared_subdags_keyword,opening,rn0,comma,rn1,comma,rn2,comma,re3,closing};
+constexpr atom prepared_subdags_two[]{prepared_subdags_keyword,opening,rn0,comma,rn1,comma,rn2,comma,re3,
+  comma,rn4,comma,re5,closing};
+constexpr atom prepared_subdags_three[]{prepared_subdags_keyword,opening,rn0,comma,rn1,comma,rn2,comma,re3,
+  comma,rn4,comma,re5,comma,rn6,comma,re7,closing};
+constexpr production prepared_subdags_prefix[]{{uint32_t(merge_subdags_final_prepared_kind),0,prepared_subdags_one,1}};
+constexpr syntax_description prepared_subdags_keywords{prepared_subdags_prefix,1,false};
+constexpr production prepared_subdags_alternatives[]{
+  {1,uint64_t{1}<<(merge_subdags_final_prepared_kind-1),prepared_subdags_one,10},
+  {2,uint64_t{1}<<(merge_subdags_final_prepared_kind-1),prepared_subdags_two,14},
+  {3,uint64_t{1}<<(merge_subdags_final_prepared_kind-1),prepared_subdags_three,18}
+};
+constexpr syntax_description prepared_subdags_syntax{prepared_subdags_alternatives,3,true};
 constexpr atom sampling_keyword{atom_kind::literal,{"sampling",8}};
 constexpr atom rounds_keyword{atom_kind::literal,{"rounds",6}};
 constexpr atom minimum_mode{atom_kind::literal,{"minimum",7}};
@@ -997,6 +1011,44 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
   return status::matched;
 }
 
+ckit::grammar::status recognize_prepared_subdags_command(ckit::context& context,
+    size_t begin, size_t end, prepared_subdags_command_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end}; size_t count{};
+  for (size_t i=begin;i<end;++i) if (context.token_at(i).kind!=ckit::token_kind::newline) ++count;
+  const token_stream words{&lexical,count,token_at}; syntax_matches prefix{};
+  const auto targeted=match(prepared_subdags_keywords,words,0,count,prefix);
+  if (targeted!=status::matched) return targeted;
+  output={}; output.problem=context.subject().source;
+  if (prefix.count!=1) return status::invalid;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  // Whole original roles only; all EDGE syntax certificates precede NAME checks.
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+    wrapper.first_token+wrapper.token_count-1,true};
+  const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
+  const auto matched=match(prepared_subdags_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::invalid || matched==status::exhausted) return matched;
+  if (matched!=status::matched) return status::native_error;
+  if (matches.count!=1 || !matches.matches[0].id || matches.matches[0].id>3) return status::invalid;
+  prepared_subdags_command_syntax prepared{};
+  prepared.outer=arguments; prepared.candidates=matches.matches[0].candidates;
+  prepared.edge_count=matches.matches[0].id; prepared.name_count=prepared.edge_count+2;
+  const auto roles=size_t(2+2*prepared.edge_count);
+  if (arguments.count!=roles) return status::invalid;
+  for (size_t i=0;i<roles;++i) {
+    const auto& capture=matches.matches[0].captures[i];
+    if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
+    if (i<3) prepared.names[i]=arguments.ranges[i];
+    else if (i%2) prepared.source_edges[(i-3)/2]=arguments.ranges[i];
+    else prepared.names[i/2+1]=arguments.ranges[i];
+  }
+  output=prepared; return status::matched;
+}
+const char* prepared_subdags_command_signature() noexcept {
+  return "expected merge_subdags_final_prepared(DEST,BASE,D0,E0[,D1,E1[,D2,E2]])";
+}
 ckit::grammar::status recognize_optimize_command(ckit::context& context,
     size_t begin, size_t end, optimize_command_syntax& output) noexcept {
   lexical_input lexical{&context,begin,end}; size_t count{};

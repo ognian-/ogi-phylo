@@ -47,8 +47,9 @@ inline constexpr uint64_t merger_collect_all_kind = 54;
 inline constexpr uint64_t merger_collect_all_rounds_kind = 55;
 inline constexpr uint64_t merger_publish_trimmed_kind = 56;
 inline constexpr uint64_t merger_optimize_kind = 57;
+inline constexpr uint64_t merge_subdags_final_prepared_kind = 58;
 inline constexpr size_t source_edge_word = 7;
-// The plural command alone reuses11..13 for three literal ranges/values;
+// Plural selected-DAG commands use11..13 for three EDGE ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
 inline constexpr size_t source_edges_word = 11;
 inline constexpr size_t initializer_word = 13;
@@ -93,6 +94,16 @@ struct original_arguments {
   size_t separators[8]{}, count{};
   ckit::span problem{};
 };
+struct prepared_subdags_command_syntax {
+  uint64_t candidates{}, name_count{}, edge_count{};
+  original_arguments outer{};
+  ckit::grammar::token_range names[5]{}, source_edges[3]{};
+  ckit::span problem{};
+};
+ckit::grammar::status recognize_prepared_subdags_command(ckit::context&, size_t begin, size_t end,
+                                                       prepared_subdags_command_syntax&) noexcept;
+const char* prepared_subdags_command_signature() noexcept;
+const ckit::grammar::semantic_description& prepared_subdags_command_semantics() noexcept;
 enum class optimize_sampling_mode : uint64_t { minimum, minimum_uniform, all_local, all_uniform };
 struct optimize_command_syntax {
   uint64_t candidates{};

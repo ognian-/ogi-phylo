@@ -15,6 +15,7 @@
 #include "larch3_collect_rounds_response.hpp"
 #include "larch3_trim_response.hpp"
 #include "larch3_automatic_response.hpp"
+#include "larch3_subdags_prepared_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -31,7 +32,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize, merge_subdags_final_prepared };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
@@ -89,6 +90,7 @@ static_assert(uint64_t(command_kind::merger_collect_all) == grammar_detail::merg
 static_assert(uint64_t(command_kind::merger_collect_all_rounds) == grammar_detail::merger_collect_all_rounds_kind);
 static_assert(uint64_t(command_kind::merger_publish_trimmed) == grammar_detail::merger_publish_trimmed_kind);
 static_assert(uint64_t(command_kind::merger_optimize) == grammar_detail::merger_optimize_kind);
+static_assert(uint64_t(command_kind::merge_subdags_final_prepared) == grammar_detail::merge_subdags_final_prepared_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -122,9 +124,9 @@ bool merger_command(command_kind kind) noexcept {
     kind == command_kind::merger_walk_weighted || kind == command_kind::merger_collect_all ||
     kind == command_kind::merger_collect_all_rounds || kind == command_kind::merger_publish_trimmed;
 }
-bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || merger_command(kind); }
+bool wide_names(command_kind kind) noexcept { return name_list(kind) || kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_fragment || kind == command_kind::merge_fragments || kind == command_kind::merge_fragments_final || kind == command_kind::merge_subdag || kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared || merger_command(kind); }
 size_t first_number_word(command_kind kind) noexcept {
-  return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_subdags_final ? 11
+  return kind == command_kind::spr || kind == command_kind::merge_clades || kind == command_kind::merge_clades_into || kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared ? 11
     : kind == command_kind::merge_clade || kind == command_kind::merge_subdag || kind == command_kind::merger_stage ? 7 : numeric_word;
 }
 struct command_shape { const char* signature; uint8_t arguments, names, numbers; bool path; };
@@ -172,6 +174,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merge_clades_into: return {"expected merge_clades_into(DEST, BASE, PARENT, NODE0, FRAGMENT0[, NODE1, FRAGMENT1])", 5, 4, 1, false};
     case command_kind::merge_subdag: return {"expected merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE)", 4, 3, 1, false};
     case command_kind::merge_subdags_final: return {"expected merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]])", 4, 3, 1, false};
+    case command_kind::merge_subdags_final_prepared: return {grammar_detail::prepared_subdags_command_signature(),4,3,1,false};
     case command_kind::merger_begin: return {"expected merger_begin(BUILDER, BASE)", 2, 2, 0, false};
     case command_kind::merger_stage: return {"expected merger_stage(BUILDER, DONOR, EDGE)", 3, 2, 1, false};
     case command_kind::merger_publish: return {"expected merger_publish(DEST, BUILDER)", 2, 2, 0, false};
@@ -498,6 +501,36 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   if (end > begin && punctuation(context, end - 1, ";")) end = meaningful_end(context, begin, end - 1);
   if (begin == end) {
     if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
+  grammar_detail::prepared_subdags_command_syntax prepared_subdags{};
+  const auto prepared_status=grammar_detail::recognize_prepared_subdags_command(context,begin,end,prepared_subdags);
+  if (prepared_status!=ckit::grammar::status::no_match) {
+    if (prepared_status!=ckit::grammar::status::matched) {
+      delta.fail(prepared_status==ckit::grammar::status::native_error
+        ? grammar_detail::prepared_subdags_command_signature() : "prepared subdag syntax grammar configuration failure",prepared_subdags.problem);
+      return;
+    }
+    ckit::fact_value syntax{}; syntax.words[0]=grammar_detail::merge_subdags_final_prepared_kind;
+    // Certify EVERY original EDGE before any identifier admission or fold.
+    for (size_t i=0;i<prepared_subdags.edge_count;++i) {
+      const auto capture=prepared_subdags.source_edges[i];
+      const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+      if (range.begin>__UINT32_MAX__ || range.end>__UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range)); return;
+      }
+      syntax.words[grammar_detail::source_edges_word+i]=uint64_t(range.begin)|(uint64_t(range.end)<<32);
+    }
+    const auto origin=context.subject().source.begin;
+    for (size_t i=0;i<prepared_subdags.name_count;++i) {
+      const auto range=prepared_subdags.names[i];
+      syntax.words[1+2*i]=context.token_at(range.begin).source.begin-origin;
+      syntax.words[2+2*i]=context.token_at(range.end-1).source.end-origin;
+    }
+    syntax.words[list_name_count_word]=prepared_subdags.name_count;
+    delta.narrow(prepared_subdags.candidates);
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
   grammar_detail::optimize_command_syntax optimizer{};
@@ -977,6 +1010,58 @@ void resolve_expression_command(ckit::context& context, ckit::delta& delta) noex
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
       result != ckit::grammar::status::native_error)
     delta.fail("expression command semantic grammar configuration failure",context.subject().source);
+}
+ckit::grammar::native_result prepare_prepared_subdags_command(ckit::context& context,
+    void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
+    ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
+  using native_result=ckit::grammar::native_result;
+  semantic_diagnostics diagnostics{};
+  const auto failed=[&]() noexcept {
+    problem=diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  const auto names=value.words[list_name_count_word];
+  if (!opaque || !inputs || count!=2 || action ||
+      value.words[0]!=grammar_detail::merge_subdags_final_prepared_kind || names<3 || names>5) {
+    diagnostics.fail("invalid prepared subdag native grammar binding",context.subject().source); return failed();
+  }
+  const auto predecessor=static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  const auto environment=!predecessor ? 0 : command_kind(inputs[1].words[0])==command_kind::constant
+    ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  value.words[environment_word]=environment;
+  const auto source=context.bytes();
+  // Word5 is D0's NAME anchor; no numeric-count metadata exists in this layout.
+  for (size_t i=0;i<names;++i) {
+    const auto begin=value.words[1+2*i],end=value.words[2+2*i];
+    if (begin>end || end>source.size || end-begin>63) {
+      diagnostics.fail("object name exceeds 63 bytes",context.subject().source); return failed();
+    }
+    const ckit::span use{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)};
+    char name[64]{}; memcpy(name,source.data+size_t(begin),size_t(end-begin));
+    if (!valid_name(name)) { diagnostics.fail("invalid object identifier",use); return failed(); }
+  }
+  for (size_t i=0;i<names-2;++i) {
+    const auto packed=value.words[grammar_detail::source_edges_word+i];
+    const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))}; uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
+    value.words[grammar_detail::source_edges_word+i]=number;
+  }
+  return native_result::ready;
+}
+void resolve_prepared_subdags_command(ckit::context& context,ckit::delta& delta) noexcept {
+  predecessor_semantic_input native{}; bool located{};
+  for (size_t i=0;i<context.owner().region_count();++i) {
+    const auto owner=context.owner().region(i).handle;
+    if (owner==context.subject().handle) { located=true; break; }
+    native.predecessor=owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order",context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_prepared_subdags_command,&native,1};
+  const auto status=ckit::grammar::apply(grammar_detail::prepared_subdags_command_semantics(),bindings,context,delta);
+  if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
+      status!=ckit::grammar::status::native_error)
+    delta.fail("prepared subdag semantic grammar configuration failure",context.subject().source);
 }
 ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
@@ -1704,6 +1789,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value;
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
+  if (kind == command_kind::merge_subdags_final_prepared) { resolve_prepared_subdags_command(context,delta); return; }
   if (kind == command_kind::merger_optimize) { resolve_optimize_command(context,delta); return; }
   if (kind == command_kind::merger_walk_budgeted || kind == command_kind::merger_walk_checkpoints ||
       kind == command_kind::merger_walk_fanout || kind == command_kind::merger_walk_checkpoints_fanout ||
@@ -1749,6 +1835,7 @@ ckit::options core_options(frontend_options options) noexcept {
   result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46) | (uint64_t{1} << 47) | (uint64_t{1} << 48) | (uint64_t{1} << 49) | (uint64_t{1} << 50) | (uint64_t{1} << 51) | (uint64_t{1} << 52) | (uint64_t{1} << 53) | (uint64_t{1} << 54);
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_publish_trimmed_kind-1);
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_optimize_kind-1);
+  result.initial_candidates |= uint64_t{1} << (grammar_detail::merge_subdags_final_prepared_kind-1);
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
   result.budget.facts = size_t(options.max_commands) * 2;
@@ -3117,7 +3204,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     if (kind == command_kind::extract_many) expected.numbers = uint8_t(value.words[numeric_count_word]);
     if (kind == command_kind::merge_clades) expected.numbers = uint8_t(expected.names - 2);
     if (kind == command_kind::merge_clades_into) expected.numbers = uint8_t(expected.names - 3);
-    if (kind == command_kind::merge_subdags_final) expected.numbers = uint8_t(expected.names - 2);
+    if (kind == command_kind::merge_subdags_final || kind == command_kind::merge_subdags_final_prepared)
+      expected.numbers = uint8_t(expected.names - 2);
     for (size_t i = 0; i < expected.names; ++i)
       memcpy(names[i], source.data + value.words[1 + i * 2], size_t(value.words[2 + i * 2] - value.words[1 + i * 2]));
     const auto* numbers = value.words + first_number_word(kind);
@@ -3793,6 +3881,20 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const response_number fields[]{ {"total_ns",report.total_ns} };
         if (written >= 0 && !response_numbers(output, fields, 1)) written=-1;
       }
+    } else if (kind == command_kind::merge_subdags_final_prepared) {
+      const auto count=size_t(expected.numbers);
+      object_handle base{}; resident_subdag_request requests[3]{};
+      resident_subdag_prepared_final_report report{};
+      if (!workspace.lookup(names[1],base,err)) return failed();
+      for (size_t i=0;i<count;++i) {
+        if (!workspace.lookup(names[i+2],requests[i].donor,err)) return failed();
+        requests[i].source_edge=numbers[i];
+      }
+      // The entire owner/prefix is private until publication; every failure
+      // publishes nothing and does not count as a committed command.
+      if (!workspace.merge_subdags_final_prepared(names[0],base,requests,count,handle,report,err)) return failed();
+      ++impl_->committed;
+      if (output && !write_subdags_final_prepared_response(output,names[0],report)) written=-1;
     } else if (kind == command_kind::merge_subdags_final) {
       const auto count = size_t(expected.numbers);
       object_handle base{};
@@ -4265,6 +4367,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merge_fragments_final(DEST, BASE, FRAGMENT0[, FRAGMENT1[, FRAGMENT2]]); reconciles 1..3 fragments against request-final contexts.\n"
         "merge_subdag(DEST, BASE, DONOR, SOURCE_EDGE); merges the closed descendant DAG selected by a donor runtime edge.\n"
         "merge_subdags_final(DEST, BASE, DONOR0, EDGE0[, DONOR1, EDGE1[, DONOR2, EDGE2]]); reconciles 1..3 selected DAGs together.\n"
+        "merge_subdags_final_prepared(DEST,BASE,D0,E0[,D1,E1[,D2,E2]]); checked EDGE expressions, joined private preparation then ordered integration.\n"
+        "Prepared selected DAGs use --prepare-bytes per unique(handle,edge); --donor-bytes 0 keeps independent preparation, positive enables shared donor work.\n"
         "merger_begin(BUILDER, BASE); merger_stage(BUILDER, DONOR, EDGE); merger_publish(DEST, BUILDER); merger_retire(BUILDER);\n"
         "merger_publish_prepared(DEST, BUILDER); opts into an owner-local retained snapshot layout plan.\n"
         "merger_publish_trimmed(DEST,M,SOURCE_BYTES); publishes all minimum-record-cost paths, then save(DEST,path).\n"

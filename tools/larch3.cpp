@@ -32,6 +32,7 @@ void usage(FILE* out) {
     "  --score-bytes N      per-anchor score/assignment or EACH validation scratch limit\n"
     "  --merge-bytes N      retained search or explicit merge scratch/state limit\n"
     "  --prepare-bytes N    EACH unique prepared input's private limit (default 128 MiB)\n"
+    "  --donor-bytes N      EACH shared selected-DAG donor's limit; 0 uses independent preparation (default)\n"
     "  --output-bytes N     each private result/batch/fragment limit (with scratch)\n"
     "  --max-search-nodes N anchor/SPR-input/extracted-fragment node bound (default 4096)\n"
     "  --max-search-leaves N anchor/SPR-input/extraction leaf bound (default 2048)\n"
@@ -60,6 +61,7 @@ void usage(FILE* out) {
     "  fitch(PREFIX,TREE0[,TREE1[,TREE2[,TREE3]]]);\n"
     "  merge(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]]);\n"
     "  merge_prepared(OUT,INPUT0[,INPUT1[,INPUT2[,INPUT3]]]);\n"
+    "  merge_subdags_final_prepared(OUT,BASE,DONOR0,EDGE0[,DONOR1,EDGE1[,DONOR2,EDGE2]]);\n"
     "  merge_fragment(DEST,BASE,FRAGMENT);\n"
     "  merge_fragments(DEST,BASE,FRAGMENT0[,FRAGMENT1[,FRAGMENT2]]);\n"
     "  merge_fragments_final(DEST,BASE,FRAGMENT0[,FRAGMENT1[,FRAGMENT2]]);\n"
@@ -333,6 +335,9 @@ int main(int argc, char** argv) {
       if (!strcmp(value, "two-pass")) options.emission = fitch_emission::two_pass;
       else if (!strcmp(value, "journal")) options.emission = fitch_emission::transition_journal;
       else { usage(stderr); return 2; }
+    } else if (!strcmp(key, "--donor-bytes")) {
+      if (!number(value, numeric)) { usage(stderr); return 2; }
+      options.merge_donor_bytes = numeric;
     } else if (!strcmp(key, "--max-fitch-journal-entries")) {
       // Unlike resource LIMIT flags below, this generation-only cap admits 0.
       if (!number(value, numeric)) { usage(stderr); return 2; }
