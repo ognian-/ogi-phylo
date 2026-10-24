@@ -682,6 +682,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       !copied.patience || copied.patience > 4 || !radii.max_stages || radii.max_stages > 64 ||
       selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
       !scoring.max_moves || scoring.max_moves > 4 || !copied.source_bytes || !copied.initial_tree_bytes ||
+      !scoring.scan_lanes || scoring.scan_lanes > 64 || (scoring.scan_lanes > 1 && !options_.score_bytes) ||
       (radii.refresh_whole && !radii.refresh_source_bytes) || (scoring.novelty_coefficient && !scoring.query_bytes)) {
     fail(err,errc::resource_limit,0,"automatic rounds need count/iterations/patience1..4, stages1..64, radius2 and valid private limits");
     return finish(false);
@@ -734,12 +735,18 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       fail(err,errc::overflow,0,"automatic drift full ID/history/journal plan overflows"); return finish(false);
     }
     workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
-    uint64_t per_row{}, limits{}, normal{}, walking{}, probe{};
+    uint64_t per_row{}, limits{}, normal{}, walking{}, probe{}, lane_limits{};
+    if (scoring.scan_lanes > 1 &&
+        (!checked_add(options_.working_bytes,options_.score_bytes,lane_limits) ||
+         !checked_mul(lane_limits,scoring.scan_lanes,lane_limits))) {
+      fail(err,errc::overflow,0,"automatic parallel lane LIMITs overflow"); return finish(false);
+    }
     if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
         !checked_add(per_row,options_.output_bytes,per_row) || !checked_add(per_row,copied.initial_tree_bytes,per_row) ||
         (scoring.novelty_coefficient && !checked_add(per_row,scoring.query_bytes,per_row)) ||
         !checked_mul(count,per_row,limits) || !checked_add(inventory.reserved_bytes,options_.controller_bytes,normal) ||
         !checked_add(normal,limits,normal) || !checked_add(normal,copied.source_bytes,normal) ||
+        !checked_add(normal,lane_limits,normal) ||
         (radii.refresh_whole && !checked_add(normal,radii.refresh_source_bytes,normal)) ||
         !checked_add(options_.working_bytes,options_.output_bytes,per_row) || !checked_mul(count,per_row,limits) ||
         !checked_add(inventory.reserved_bytes,options_.controller_bytes,walking) ||
@@ -802,6 +809,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       trace.temporary_tracked_copy_bytes += budget.tracked_copy_bytes;
     };
     account(report.initial_source); account(common.controller); account(last.refresh_source);
+    trace.temporary_allocations += last.last.parallel.working.allocations + last.last.parallel.scoring.allocations;
+    trace.temporary_tracked_copy_bytes += last.last.parallel.working.tracked_copy_bytes +
+      last.last.parallel.scoring.tracked_copy_bytes;
     for (size_t i = 0; i < count; ++i) {
       account(report.initial_trees[i]); account(common.extracted[i]); account(common.working[i]);
       account(common.assigned[i]); account(last.last.query[i]);

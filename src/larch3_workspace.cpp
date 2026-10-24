@@ -342,6 +342,108 @@ struct staged_fitch_output {
   }
   ~staged_fitch_output() { discard(); }
 };
+// Request-local budgets persist; auxiliary WORK borrowers retire after EVERY
+// joined row, before another row or selected-source generation can replace it.
+class parallel_scan_group {
+  struct budgets {
+    memory_budget working, scoring;
+    budgets(uint64_t w,uint64_t s) noexcept : working{w},scoring{s} {}
+  };
+  memory_budget& controller_;
+  const workspace_options& options_;
+  resident_parallel_scan_report* report_{};
+  size_t count_{}, budget_count_{}, work_count_{}, lane_count_{};
+  budgets* budgets_{};
+  working_tree* working_{};
+  radius_spr_parallel_lane* lanes_{};
+  static void sum(uint64_t& a,uint64_t b) noexcept { if (!add(a,b)) a=__UINT64_MAX__; }
+  void destroy_work() noexcept {
+    for (size_t i=0;i<work_count_;++i) working_[i].~working_tree();
+    work_count_=0;
+  }
+  bool initialize(error& err) noexcept {
+    if (lanes_) return true;
+    budgets_=static_cast<budgets*>(controller_.allocate(count_*sizeof(budgets),err));
+    if (!budgets_) return false;
+    for (;budget_count_<count_;++budget_count_)
+      ::new(static_cast<void*>(budgets_+budget_count_)) budgets{options_.working_bytes,options_.score_bytes};
+    working_=static_cast<working_tree*>(controller_.allocate(count_*sizeof(working_tree),err));
+    if (!working_) return false;
+    lanes_=static_cast<radius_spr_parallel_lane*>(controller_.allocate(count_*sizeof(radius_spr_parallel_lane),err));
+    if (!lanes_) return false;
+    for (;lane_count_<count_;++lane_count_) ::new(static_cast<void*>(lanes_+lane_count_)) radius_spr_parallel_lane{};
+    return true;
+  }
+ public:
+  parallel_scan_group(memory_budget& controller,const workspace_options& options,
+      resident_merger_auto_best_report* weighted) noexcept : controller_{controller},options_{options} {
+    if (weighted && weighted->operation.scan_lanes>1) {
+      report_=&weighted->parallel; count_=size_t(weighted->operation.scan_lanes);
+      report_->lanes=count_; report_->lane_reserved_bytes=uint64_t(count_)*(options.working_bytes+options.score_bytes);
+    }
+  }
+  ~parallel_scan_group();
+  bool run(sampling_executor&,const graph&,radius_spr_collect_job&,size_t row,
+           uint64_t stage,uint64_t generation,sampling_spr_batch_metrics&,error&) noexcept;
+};
+parallel_scan_group::~parallel_scan_group() {
+  if (!report_) return;
+  if (!budgets_ && !working_ && !lanes_) return;
+  const auto began=clock_ns(); destroy_work();
+  for (size_t i=0;i<budget_count_;++i) {
+    const auto account=[&](resident_parallel_budget_totals& out,const memory_budget& owner) noexcept {
+      ++out.owners; sum(out.limit_bytes,owner.limit()); sum(out.current_bytes,owner.current());
+      sum(out.peak_upper_bound_bytes,owner.peak()); sum(out.scratch_peak_upper_bound_bytes,owner.scratch_peak());
+      sum(out.allocations,owner.allocation_count()); sum(out.tracked_copy_bytes,owner.tracked_copy_bytes());
+    };
+    account(report_->working,budgets_[i].working); account(report_->scoring,budgets_[i].scoring);
+    budgets_[i].~budgets();
+  }
+  for (size_t i=0;i<lane_count_;++i) lanes_[i].~radius_spr_parallel_lane();
+  controller_.deallocate(lanes_); controller_.deallocate(working_); controller_.deallocate(budgets_);
+  sum(report_->total_ns,clock_ns()-began);
+}
+bool parallel_scan_group::run(sampling_executor& executor,const graph& source,
+    radius_spr_collect_job& target,size_t row,uint64_t stage,uint64_t generation,
+    sampling_spr_batch_metrics& batch,error& err) noexcept {
+  const auto began=clock_ns();
+  batch={};
+  if (!initialize(err)) {
+    target.status=sampling_job_status::failed; target.problem=err;
+    sum(report_->total_ns,clock_ns()-began); return false;
+  }
+  for (;work_count_<count_;++work_count_) {
+    ::new(static_cast<void*>(working_+work_count_)) working_tree{};
+    auto& lane=lanes_[work_count_]; lane={}; lane.working=working_+work_count_;
+    lane.working_memory=&budgets_[work_count_].working; lane.memory=&budgets_[work_count_].scoring;
+  }
+  radius_spr_parallel_job job{};
+  job.id=target.id; job.source=&source; job.options=target.options; job.options.memory=nullptr;
+  job.options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
+  job.algorithm=target.algorithm; job.operation={target.operation.radius,target.operation.pair_cap};
+  job.max_moves=0; job.mode=radius_spr_collect_mode::all_profitable; job.leaf_access=target.leaf_access;
+  job.lanes=lanes_; job.lane_count=count_; job.candidates=target.candidates;
+  job.candidate_capacity=target.candidate_capacity; job.ranks=target.ranks; job.rank_capacity=target.rank_capacity;
+  ++report_->attempted_scans; report_->last_row=row; report_->last_stage=stage; report_->last_generation=generation;
+  const bool complete=executor.run_radius_spr_parallel(job,batch,err);
+  report_->last=job.report; report_->last_batch=batch;
+  if (complete) ++report_->completed_scans;
+  sum(report_->initialized_lanes,job.report.initialized_lanes);
+  sum(report_->submitted,batch.submitted); sum(report_->succeeded,batch.succeeded);
+  sum(report_->failed,batch.failed); sum(report_->cancelled,batch.cancelled);
+  sum(report_->pairs,job.report.scan.pairs); sum(report_->scored_pairs,job.report.scan.scored_pairs);
+  sum(report_->query_count,job.report.scan.query_count); sum(report_->initialize_ns,job.report.initialize_ns);
+  sum(report_->enumeration_ns,job.report.enumeration_ns); sum(report_->score_ns,job.report.scan.scan_ns);
+  if (!complete && err.code==errc::none)
+    fail(err,errc::invalid_graph,row,"internal parallel scan binding rejected before diagnostics");
+  target.report=job.report.scan;
+  target.status=complete?sampling_job_status::succeeded:job.report.scan.cancelled
+    ?sampling_job_status::cancelled:sampling_job_status::failed;
+  target.problem=complete?error{}:err;
+  destroy_work(); // Includes failed siblings before any source refresh.
+  sum(report_->total_ns,clock_ns()-began);
+  return complete;
+}
 }
 
 bool weighted_collect_detail::cost(uint64_t baseline, uint64_t candidate, uint64_t novel,
@@ -400,6 +502,7 @@ struct workspace::feedback_step {
   memory_budget* novelty_memory{};
   merge_partition_view novelty_view{};
   resident_merger_auto_best_report* weighted{};
+  parallel_scan_group* parallel{};
   resident_merger_auto_radii_report* radii{};
   const bool* active_rows{};
   size_t radius_stage{};
@@ -1641,6 +1744,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   const auto& novelty = report.novelty.operation;
   const bool query_enabled = weighted ? weighted->operation.novelty_coefficient != 0 : novelty.novelty_penalty != 0;
   const auto query_limit = weighted ? weighted->operation.query_bytes : novelty.query_bytes;
+  const auto scan_lanes = weighted ? weighted->operation.scan_lanes : uint64_t{1};
+  if (!scan_lanes || scan_lanes > 64 || (scan_lanes > 1 && !options_.score_bytes))
+    return fail(err,errc::resource_limit,0,"weighted scans need lanes1..64 and a positive parallel SCORE limit");
   if (radii && (!radii->operation.max_stages || radii->operation.max_stages > 64 || operation.radius != 2))
     return fail(err,errc::resource_limit,0,"weighted radius ladder needs max stages1..64 and initial radius2");
   if (radii && radii->operation.refresh_whole && !radii->operation.refresh_source_bytes)
@@ -1685,17 +1791,24 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       return fail(err,errc::overflow,i,"automatic ALL source plus stable history overflows");
   }
   workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return false;
-  uint64_t per_row{}, limits{}, reservation{};
+  uint64_t per_row{}, limits{}, reservation{}, lane_limits{};
+  if (scan_lanes > 1 && (!checked_add(options_.working_bytes,options_.score_bytes,lane_limits) ||
+      !checked_mul(lane_limits,scan_lanes,lane_limits)))
+    return fail(err,errc::overflow,0,"parallel scan lane LIMITs overflow");
   if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
       !checked_add(per_row,options_.output_bytes,per_row) ||
       (query_enabled && !checked_add(per_row,query_limit,per_row)) ||
       !checked_mul(count,per_row,limits) ||
       !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) || !checked_add(reservation,limits,reservation) ||
+      !checked_add(reservation,lane_limits,reservation) ||
       (radii && radii->operation.refresh_whole && !checked_add(reservation,radii->operation.refresh_source_bytes,reservation)) ||
       (rounds && (!checked_mul(count,rounds->operation.initial_tree_bytes,limits) ||
         !checked_add(reservation,limits,reservation) || !checked_add(reservation,rounds->operation.source_bytes,reservation))))
     return fail(err,errc::overflow,0,"automatic ALL aggregate reservation overflows");
   report.reserved_bytes = reservation;
+  if (weighted && scan_lanes > 1) {
+    weighted->parallel.lanes = scan_lanes; weighted->parallel.lane_reserved_bytes = lane_limits;
+  }
   if (reservation > options_.aggregate_bytes)
     return fail(err,errc::resource_limit,0,"automatic ALL held/private LIMITs exceed aggregate capacity");
   const auto cancelled = [&]() noexcept {
@@ -1726,12 +1839,14 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     memory_budget{initial_limit},memory_budget{initial_limit}};
   bool succeeded{};
   {
+    parallel_scan_group parallel{controller,options_,weighted};
     graph initial_trees[4]{}, fragments[4]{}; const graph* sources[4]{}; bool proper[4]{};
     sampling_executor executor{};
     const auto initialize_executor = [&]() noexcept {
       const sampling_batch_options options{.memory=&controller,.workers=options_.workers,
         .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation};
-      const bool ready = executor.initialize(count,options,err); report.phase.runtime = executor.metrics();
+      const auto capacity = scan_lanes > count ? size_t(scan_lanes) : count;
+      const bool ready = executor.initialize(capacity,options,err); report.phase.runtime = executor.metrics();
       return ready && !cancelled();
     };
     succeeded = [&]() noexcept {
@@ -1808,6 +1923,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = weighted;
+      if (scan_lanes > 1) step.parallel = &parallel;
       step.radii = radii;
       step.sampling_policy = rounds ? rounds->operation.sampling_policy : minimum_sampling_policy::local_edges;
       step.sampling_domain = rounds ? rounds->operation.sampling_domain : tree_sampling_domain::minimum_records;
@@ -2618,14 +2734,35 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         if (!active_count) return true;
         collect->search_source_current_bytes = feedback->source_current(count);
         collect->search_controller_current_bytes = controller.current();
-        const bool scanned = executor.run_radius_spr_collect(packed,active_count,report.search,err);
+        bool scanned{};
+        if (feedback->parallel) {
+          // Same immutable baseline source as MAIN, not working.source() on
+          // an evolved endpoint. ALL row journals complete before replay.
+          report.search = {}; report.search.workers_requested = options_.workers;
+          const auto began = clock_ns(); scanned = true;
+          for (size_t j = 0; j < active_count; ++j) {
+            const auto i = rows[j];
+            sampling_spr_batch_metrics batch{};
+            const bool complete = feedback->parallel->run(executor,*sources[i],packed[j],i,
+              radii ? feedback->radius_stage : 0,radii ? radii->source_generation[i] : 0,batch,err);
+            report.search.started = report.search.started || batch.started;
+            if (batch.workers_used > report.search.workers_used) report.search.workers_used = batch.workers_used;
+            report.search.submitted += batch.submitted; report.search.succeeded += batch.succeeded;
+            report.search.failed += batch.failed; report.search.cancelled += batch.cancelled;
+            if (batch.aggregate_reserved_bytes > report.search.aggregate_reserved_bytes)
+              report.search.aggregate_reserved_bytes = batch.aggregate_reserved_bytes;
+            if (!complete) { scanned = false; break; }
+          }
+          report.search.total_ns = clock_ns()-began; // Serial row calls, including lane cleanup.
+        } else scanned = executor.run_radius_spr_collect(packed,active_count,report.search,err);
         for (size_t j = 0; j < active_count; ++j) {
           const auto i = rows[j]; collect_jobs[i] = packed[j]; const auto& job = collect_jobs[i];
           auto& observed = collect->jobs[i]; observed.status = observed.search_status = job.status;
           observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
           observed.search = job.report; observed.search_ns = job.report.total_ns;
         }
-        report.cancelled = report.search.cancelled != 0;
+        report.cancelled = report.search.cancelled != 0 ||
+          (feedback->parallel && weighted->parallel.last.scan.cancelled);
         if (!scanned || cancelled()) return false;
         for (size_t j = 0; j < active_count; ++j) {
           const auto i = rows[j]; const auto& native = collect_jobs[i].report;

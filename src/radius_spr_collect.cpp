@@ -190,6 +190,28 @@ bool less(const radius_spr_rank& a, const radius_spr_rank& b) noexcept {
   return a.score < b.score || (a.score == b.score &&
     (a.src < b.src || (a.src == b.src && a.dst < b.dst)));
 }
+
+bool publish_all(radius_spr_collect_job& job, ogi::stop_token stop) noexcept {
+  const auto ranking = clock_ns(); uint64_t selected{};
+  for (uint64_t i = 0; i < job.report.pairs; ++i) {
+    if (stop.stop_requested()) {
+      job.report.rank_ns = clock_ns() - ranking;
+      job.report.cancelled = true; job.status = sampling_job_status::cancelled;
+      return fail(job.problem, errc::unsupported, job.id, "radius collect cancelled before rank publication");
+    }
+    const auto& candidate = job.candidates[i];
+    if (!candidate.scored || candidate.score >= job.report.baseline_score) continue;
+    job.ranks[selected++] = {i, candidate.src, candidate.dst, candidate.lca,
+                            candidate.score, candidate.ua_score};
+  }
+  job.report.rank_ns = clock_ns() - ranking;
+  if (stop.stop_requested()) {
+    job.report.cancelled = true; job.status = sampling_job_status::cancelled;
+    return fail(job.problem, errc::unsupported, job.id, "radius collect cancelled before rank publication");
+  }
+  job.report.ranked_moves = selected; job.status = sampling_job_status::succeeded;
+  return true;
+}
 } // namespace
 
 bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) noexcept {
@@ -215,27 +237,8 @@ bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) n
   copy_scan(job.report, scan.report);
   if (!complete) { job.problem = scan.problem; job.status = scan.status; return false; }
 
-  if (job.operation.mode == radius_spr_collect_mode::all_profitable) {
-    const auto ranking = clock_ns(); uint64_t selected{};
-    for (uint64_t i = 0; i < job.report.pairs; ++i) {
-      if (stop.stop_requested()) {
-        job.report.rank_ns = clock_ns() - ranking;
-        job.report.cancelled = true; job.status = sampling_job_status::cancelled;
-        return fail(job.problem, errc::unsupported, job.id, "radius collect cancelled before rank publication");
-      }
-      const auto& candidate = job.candidates[i];
-      if (!candidate.scored || candidate.score >= job.report.baseline_score) continue;
-      job.ranks[selected++] = {i, candidate.src, candidate.dst, candidate.lca,
-                              candidate.score, candidate.ua_score};
-    }
-    job.report.rank_ns = clock_ns() - ranking;
-    if (stop.stop_requested()) {
-      job.report.cancelled = true; job.status = sampling_job_status::cancelled;
-      return fail(job.problem, errc::unsupported, job.id, "radius collect cancelled before rank publication");
-    }
-    job.report.ranked_moves = selected; job.status = sampling_job_status::succeeded;
-    return true;
-  }
+  if (job.operation.mode == radius_spr_collect_mode::all_profitable)
+    return publish_all(job,stop);
 
   // A bounded local selection prevents a stop/error from publishing a ranked
   // prefix. No caller rank is meaningful until ranked_moves is published below.
@@ -370,8 +373,12 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   // Only now is a diagnostic write proven disjoint from all known roles.
   // Earlier malformed geometry/aliases return without touching public error.
   output_safe = true;
-  if (!job.operation.radius || !job.operation.pair_cap || !job.max_moves || job.max_moves > 4 ||
-      job.candidate_capacity < job.operation.pair_cap || job.rank_capacity < job.max_moves ||
+  const bool all = job.mode == radius_spr_collect_mode::all_profitable;
+  if ((job.mode != radius_spr_collect_mode::ranked && !all) ||
+      !job.operation.radius || !job.operation.pair_cap ||
+      (all ? job.max_moves != 0 : !job.max_moves || job.max_moves > 4) ||
+      job.candidate_capacity < job.operation.pair_cap ||
+      job.rank_capacity < (all ? job.operation.pair_cap : job.max_moves) ||
       job.options.memory || !job.options.workers || job.options.workers > 256 || !job.algorithm.tile_sites ||
       (job.options.storage != storage_backend::chain && job.options.storage != storage_backend::cdra) ||
       (job.options.genomes != genome_mode::shared && job.options.genomes != genome_mode::copied) ||
@@ -461,6 +468,19 @@ bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bo
     out.profitable_pairs += scan.improving; out.ties += scan.ties; out.worse += scan.worse;
     out.query_count += scan.query_count; out.query_ns += scan.query_ns;
     out.cancelled = out.cancelled || scan.cancelled;
+  }
+  if (job.mode == radius_spr_collect_mode::all_profitable) {
+    // The existing executor clears max_moves entries up front. ALL has K0,
+    // so reset its complete span here on EVERY accepted runtime return.
+    for (uint64_t i = 0; i < job.operation.pair_cap; ++i) job.ranks[i] = {};
+    if (!succeeded) return false;
+    radius_spr_collect_job publication{};
+    publication.id = job.id; publication.candidates = job.candidates;
+    publication.ranks = job.ranks; publication.report = out;
+    const bool published = publish_all(publication,stop);
+    out = publication.report; out.complete = published;
+    if (!published) err = publication.problem;
+    return published;
   }
   if (!succeeded) return false;
   const auto began = clock_ns();

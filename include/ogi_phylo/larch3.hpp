@@ -935,6 +935,10 @@ struct weighted_collect_options {
   int64_t delta_ceiling{}; // Inclusive; ignored only when all_scored is true.
   bool all_scored{};
   uint64_t max_moves{1}, query_bytes{uint64_t{128} << 20};
+  // 1 preserves the serial scan. 2..64 use ONE auxiliary lane group, with
+  // workspace working_bytes/score_bytes LIMITs per lane, reused across rows
+  // and radii. MAIN still owns assignment, cost evaluation and merge replay.
+  uint64_t scan_lanes{1};
 };
 struct resident_weighted_recipe {
   radius_spr_rank move{};
@@ -946,12 +950,32 @@ struct resident_weighted_term {
   int64_t parsimony_delta{}, cost{};
   merge_partition_novelty_report query{};
 };
+struct resident_parallel_budget_totals {
+  uint64_t owners{}, limit_bytes{}, current_bytes{};
+  // SUM distinct owner peaks is a conservative envelope, not observed RSS.
+  uint64_t peak_upper_bound_bytes{}, scratch_peak_upper_bound_bytes{};
+  uint64_t allocations{}, tracked_copy_bytes{};
+};
+struct resident_parallel_scan_report {
+  uint64_t lanes{}, lane_reserved_bytes{}, attempted_scans{}, completed_scans{};
+  uint64_t initialized_lanes{}, submitted{}, succeeded{}, failed{}, cancelled{};
+  uint64_t pairs{}, scored_pairs{}, query_count{};
+  uint64_t initialize_ns{}, enumeration_ns{}, score_ns{}, total_ns{};
+  uint64_t last_row{}, last_stage{}, last_generation{};
+  // ONE actual LAST native call, not another SUM. No source/WORK pointers.
+  radius_spr_parallel_report last{};
+  sampling_spr_batch_metrics last_batch{};
+  // Persistent request-local budget group, counted once after all auxiliary
+  // WORK borrowers retire. Source/MERGE/CTRL/MAIN/ASSIGNED are excluded here.
+  resident_parallel_budget_totals working{}, scoring{};
+};
 struct resident_merger_auto_best_report {
   // Same selection/baseline/strict native scan/lifecycle/cumulative MERGE facts.
   // common.last and replay_batches_* describe SELECTED imports only; native
   // strict ranked_moves are not weighted eligibility counts. phase.publication
   // is LAST actual assignment (possibly evaluation when nothing is selected).
-  // Working histories include scan + evaluation + selected replay, counted once.
+  // MAIN histories include evaluation/replay and serial scans only. Auxiliary
+  // parallel scans have separate retired histories below.
   resident_merger_auto_all_report common{};
   weighted_collect_options operation{};
   bool evaluation_complete{}, captured{};
@@ -965,6 +989,7 @@ struct resident_merger_auto_best_report {
   resident_collect_rank_report evaluation_last{};
   resident_weighted_term cost_last[4]{};
   resident_spr_budget query[4]{}; // Retired QUERY histories; zero at node coefficient0.
+  resident_parallel_scan_report parallel{}; // All zero when scan_lanes1.
 };
 namespace weighted_collect_detail {
 // Actual compiled cost leaf used by the producer. No allocation. Unsigned

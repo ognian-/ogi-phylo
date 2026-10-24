@@ -98,7 +98,10 @@ struct radius_spr_parallel_report {
 // explicit matching options.root_boundary in source->genome_storage; external
 // boundary stores are not accepted. A boundary never reseeds source.
 // One baseline query and complete CAP+lookahead enumeration precede scoring;
-// strict topK1..4 publishes only after every disjoint range joins successfully.
+// Ranked mode publishes strict topK1..4 after every range joins successfully.
+// Explicit all_profitable requires max_moves0 and a pair_cap rank span. It
+// publishes every strict directed record in global traversal order; the full
+// scored journal still contains neutral/worse records in BOTH modes.
 // No trial commits, graph outputs, source mutation or RNG work. Candidate
 // records on failure are diagnostic only; ranked_moves remains zero. All
 // objects/source/caller spans survive the enclosing call and worker drain.
@@ -109,13 +112,14 @@ struct radius_spr_parallel_job {
   fitch_options algorithm{};
   radius_spr_options operation{};
   uint64_t max_moves{1};
+  radius_spr_collect_mode mode{radius_spr_collect_mode::ranked};
   working_fitch_leaf_access leaf_access{working_fitch_leaf_access::stream};
   radius_spr_parallel_lane* lanes{};
   size_t lane_count{}; // 1..64, no greater than prepared executor capacity.
   radius_spr_candidate* candidates{};
   size_t candidate_capacity{}; // At least pair_cap, including invalid pairs.
   radius_spr_rank* ranks{};
-  size_t rank_capacity{}; // At least max_moves.
+  size_t rank_capacity{}; // max_moves in ranked mode, pair_cap in ALL.
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
   radius_spr_parallel_report report{};
