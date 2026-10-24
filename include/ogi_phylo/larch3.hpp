@@ -1202,6 +1202,38 @@ struct resident_merger_auto_drift_report {
   resident_auto_drift_row last[4]{}; // LAST actual drift batch, original logical rows.
   resident_current_objective_report objective{}; // LAST real post-drift probe.
 };
+struct automatic_run_options {
+  automatic_round_options rounds{}; // max_iterations is this call's chunk cap1..4.
+  automatic_drift_options drift{};
+  // Fixed global window. No TOTAL-sized storage/reservation; checked uint64
+  // IDs reserve TOTAL*COUNT*(STAGES+enabled ATTEMPTS) before first work.
+  uint64_t total_iterations{4};
+};
+struct automatic_run_progress {
+  bool initialized{}, terminal{}, failed{}, objective_observed{}, pending_resume{};
+  bool patience_triggered{}, iteration_limit_reached{};
+  uint64_t next_iteration{}, best_observed_objective{}, idle_iterations{}, mutation_revision{};
+  uint64_t attempted_iterations{}, completed_iterations{}, public_add_attempts{};
+};
+struct automatic_run_state {
+  merger_handle merger{}; // Identity only, never extends any owner lifetime.
+  automatic_run_options operation{};
+  uint64_t start{}, count{};
+  automatic_run_progress progress{};
+};
+struct resident_merger_auto_chunk_report {
+  automatic_run_options operation{};
+  uint64_t start{}, count{}, first_iteration{}, caller_report_bytes{};
+  automatic_run_progress before{}, after{};
+  bool admitted{}, completed{}, cancelled{}, chunk_limit_reached{}, run_completed{}, resumed_previous{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  // ONE actual chunk: up to4 locally indexed traces whose iteration fields
+  // are GLOBAL. work.rounds.iteration_limit_reached is this call's local cap;
+  // after.iteration_limit_reached is the global TOTAL fence. Resumes from a
+  // prior call set resumed_previous, not work.resumed_iterations. LAST
+  // sources/WORK/runtimes retire before this call returns.
+  resident_merger_auto_drift_report work{};
+};
 struct resident_walk_job_report {
   object_handle source{}; // Private frozen generation, never a public handle.
   uint64_t id{}; bool initialized{};
@@ -1473,12 +1505,15 @@ class workspace {
                           tree_sampling_domain = tree_sampling_domain::minimum_records) noexcept;
   bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
                                  resident_current_objective_report&, error&) noexcept;
+  struct automatic_chunk_context;
   bool collect_merger_auto_rounds_impl(merger_handle, uint64_t start, size_t count,
                                        const automatic_round_options&,
                                        resident_merger_auto_rounds_report&, error&,
-                                       resident_merger_auto_drift_report* = nullptr) noexcept;
+                                       resident_merger_auto_drift_report* = nullptr,
+                                       automatic_chunk_context* = nullptr) noexcept;
   bool run_auto_drift(merger_handle, uint64_t iteration, uint64_t start, size_t count,
-                       resident_merger_auto_drift_report&, error&) noexcept;
+                       resident_merger_auto_drift_report&, error&,
+                       uint64_t logical_iteration = __UINT64_MAX__) noexcept;
   bool run_auto_drift_attempt(merger_handle, uint64_t iteration, uint64_t attempt,
                                uint64_t start, size_t count, resident_merger_auto_drift_report&,
                                resident_auto_drift_trace&, error&) noexcept;
@@ -2009,6 +2044,18 @@ class workspace {
   bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
                                    const automatic_round_options&, const automatic_drift_options&,
                                    resident_merger_auto_drift_report&, error&) noexcept;
+  // Bind once to MERGE generation/revision, fixed TOTAL/start/count and all
+  // scientific configuration/seeds. Only rounds.max_iterations (chunk1..4)
+  // may change. Each chunk samples fresh CURRENT; no TREE/WORK/pool survives.
+  // Patience/drift use global remaining budget, even at a chunk boundary.
+  // Cheap rejection preserves state; an admitted failure terminalizes it and
+  // retains actual public prefixes. Reset state explicitly to start a new run.
+  // Positive scalar patience may exceed4. State/report may not overlap;
+  // operation may alias either previous record. Error must be separate from
+  // state/report; forbidden output overlap returns without writing them.
+  bool collect_merger_auto_chunk(merger_handle, uint64_t start, size_t count,
+                                  const automatic_run_options&, automatic_run_state&,
+                                  resident_merger_auto_chunk_report&, error&) noexcept;
   // Uniform ALL-record nonworsening choices on CURRENT private working topology.
   // A bounded final endpoint (including neutral steps/revisits) is assigned once;
   // baseline/endpoint accepted PUBLIC prefixes remain on failure as above.

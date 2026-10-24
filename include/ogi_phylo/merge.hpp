@@ -359,6 +359,13 @@ class merge_dag {
   // This owner always uses an ordinary reference UA; root_boundary options
   // are unsupported here and for snapshots. Anchored input has its own API.
   bool initialize(const load_options&, error&) noexcept;
+  // Native owner revision, independent of metrics. Accepted mutating calls
+  // advance once even for duplicate occurrences/weights or a poisoned partial
+  // prefix. Real retained reconciliation advances before attachment/cursor
+  // writes; READY no-op/WAITING, snapshots and const queries do not advance.
+  // Overflow rejects before owner mutation. Zero means no mutation yet (also
+  // uninitialized); a poisoned owner's last revision remains observable.
+  uint64_t mutation_revision() const noexcept;
   // No owner allocation, interning, ledger/counter or layout mutation. TREE
   // queries count real inner-node child-clade partitions (UA/leaves excluded),
   // independent of genotypes. Unique nonempty explicit leaf names are required;

@@ -508,6 +508,7 @@ struct merge_impl {
   memory_budget& memory;
   load_options options;
   bool okay{true};
+  uint64_t mutation_revision{};
   // Every dependent owner is destroyed before the pool.
   storage_pool pool{};
   genome_store genome_storage{};
@@ -545,6 +546,16 @@ struct merge_impl {
       sample_index.memory = node_index.memory = edge_index.memory = &memory;
   }
   uint64_t hashed(uint64_t hash) const noexcept { return options.force_hash_collisions ? 0 : hash; }
+  bool check_mutation_revision(error& err) const noexcept {
+    return mutation_revision != __UINT64_MAX__ ||
+      fail(err, errc::overflow, 0, "merge mutation revision overflow");
+  }
+  bool begin_mutation(error& err) noexcept {
+    if (!check_mutation_revision(err)) return false;
+    ++mutation_revision;
+    okay = false;
+    return true;
+  }
   bool initialize(error& err) noexcept {
     if (!pool.initialize(memory, options.storage, err) ||
         !genome_storage.initialize(memory, pool, options.genomes, err, options.force_hash_collisions) ||
@@ -1257,6 +1268,7 @@ bool merge_dag::initialize(const load_options& options, error& err) noexcept {
   return true;
 }
 bool merge_dag::usable() const noexcept { return impl_ && impl_->okay; }
+uint64_t merge_dag::mutation_revision() const noexcept { return impl_ ? impl_->mutation_revision : 0; }
 bool merge_dag::capture_partition_view(merge_partition_view& out, error& err) const noexcept {
   if (!usable() || impl_->universe == none)
     return fail(err,errc::invalid_graph,0,"partition view requires a seeded usable merge owner");
@@ -1585,7 +1597,7 @@ bool merge_dag::add(const graph& g, error& err) noexcept {
   auto& m = *impl_;
   // Publish successful additions only; a failure retains destructible private
   // allocations but disables use rather than pretending to roll them back.
-  m.okay = false;
+  if (!m.begin_mutation(err)) return false;
   auto start = clock_ns();
   add_timer setup{metrics.add_setup_ns};
   if (!g.finalized || !g.nodes.size() || g.root >= g.nodes.size() || !g.reference_sequence.size)
@@ -1679,7 +1691,7 @@ bool merge_dag::add_prepared(const merge_preparation& prepared,
   } observed{report, err};
   add_account account{metrics};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false; report.attempted = true;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false; report.attempted = true;
   if (!prepared.usable() || !prepared.source_ || prepared.kind_ != merge_preparation_kind::complete ||
       prepared.memory_ == &m.memory || prepared.source_->memory == &m.memory)
     return fail(err, errc::invalid_graph, 0, "merge import requires a usable independent preparation and frozen source");
@@ -1726,7 +1738,7 @@ bool merge_dag::add_prepared(const merge_preparation& prepared,
 bool merge_dag::add(const working_tree& tree, error& err) noexcept {
   add_account account{metrics}; working_account working{metrics};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false;
   const auto start = clock_ns(); add_timer setup{metrics.add_setup_ns};
   const auto* source = tree.source();
   if (!source || !source->finalized || !source->nodes.size() ||
@@ -1874,24 +1886,27 @@ bool merge_dag::bind_source(const anchored_source& source, error& err) noexcept 
   add_timer binding{metrics.anchored_bind_ns};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "anchored binding requires a usable merge owner");
   auto& m = *impl_;
+  // Mapping may allocate before the initial add. Reserve revision capacity
+  // first; add itself advances once, and pre-add failures advance when poisoned.
+  if (!m.check_mutation_revision(err)) return false;
   const auto* g = source.source();
   if (m.bound_source || metrics.graphs_added || !g || !g->finalized) {
-    m.okay = false;
+    if (!m.begin_mutation(err)) return false;
     return fail(err, errc::invalid_graph, 0, "anchored binding requires one initialized source and an empty merge owner");
   }
   if (g->root >= g->nodes.size() || g->nodes[g->root].genome.count) {
-    m.okay = false;
+    if (!m.begin_mutation(err)) return false;
     return fail(err, errc::unsupported, 0, "anchored complete source requires an ordinary reference UA");
   }
   {
     add_timer mapping{metrics.anchored_mapping_ns};
     if (g->nodes.size() > __SIZE_MAX__ || g->edges.size() > __SIZE_MAX__) {
-      m.okay = false;
+      if (!m.begin_mutation(err)) return false;
       return fail(err, errc::overflow, 0, "anchored source map size overflow");
     }
     if (!m.source_nodes.resize(size_t(g->nodes.size()), err) ||
         !m.source_edges.resize(size_t(g->edges.size()), err)) {
-      m.okay = false;
+      if (!m.begin_mutation(err)) return false;
       return false;
     }
     metrics.anchored_map_bytes = (m.source_nodes.capacity() + m.source_edges.capacity()) * sizeof(uint64_t);
@@ -1917,7 +1932,7 @@ bool merge_dag::add_anchored(const anchor_handle& anchor, const graph& g, error&
   anchored_account account{metrics};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
   auto& m = *impl_;
-  m.okay = false;
+  if (!m.begin_mutation(err)) return false;
   add_timer setup{metrics.anchored_setup_ns};
   if (!m.bound_source || m.capturing_source || anchor.merge_owner_ != impl_ ||
       anchor.source_ != m.bound_source || anchor.generation_ != m.bound_source->generation())
@@ -2556,7 +2571,7 @@ bool merge_dag::add_fragment_contexts(const graph& g, error& err) noexcept {
   fragment_account account{metrics};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
   auto& m = *impl_;
-  m.okay = false;
+  if (!m.begin_mutation(err)) return false;
   const auto frozen_nodes = m.nodes.size(), leaf_sets_before = m.leaf_sets.size();
   fragment_work_view work{metrics};
   staged_fragment staged{};
@@ -2574,7 +2589,7 @@ bool merge_dag::add_fragment_prepared_contexts(const merge_preparation& prepared
   retained_stage_account observed{report.total_ns, report.problem, report.problem_offset, err};
   fragment_account account{metrics};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false; report.attempted = true;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false; report.attempted = true;
   report.context_prefix_nodes = m.nodes.size();
   struct work_account {
     merge_metrics& metrics; const fragment_context_work& work;
@@ -2619,7 +2634,7 @@ bool merge_dag::add_fragments_final_contexts(const graph* const* requested, size
   if (valid_span) report.count = count;
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
   auto& m = *impl_;
-  m.okay = false;
+  if (!m.begin_mutation(err)) return false;
   const graph* sources[3]{};
   {
     add_timer setup{report.work.setup_ns};
@@ -2679,7 +2694,7 @@ bool merge_dag::add_fragments_prepared_final_contexts(const merge_preparation* c
   if (valid_span) batch.count = count;
   final_fragment_account account{batch, err};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false;
   {
     add_timer setup{batch.work.setup_ns};
     if (!valid_span) return fail(err, errc::resource_limit, 0, "prepared final fragment contexts require 1..3 inputs");
@@ -2730,7 +2745,7 @@ bool merge_dag::add_subdags_prepared_final_contexts(const merge_preparation* con
   if (valid_span) batch.count = count;
   final_fragment_account account{batch,err};
   if (!usable()) return fail(err,errc::invalid_graph,0,"merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false;
   const genome_store* transfer_sources[3]{};
   const genome_store* retained_source{};
   size_t retained_first=count, retained_last=count;
@@ -2838,7 +2853,7 @@ bool merge_dag::add_subdag_contexts(const graph& donor, uint64_t source_edge,
   batch.attempted = true; batch.count = 1;
   final_fragment_account account{batch, err};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false;
   {
     add_timer setup{batch.work.setup_ns};
     if (!metrics.graphs_added || m.universe == none)
@@ -2889,7 +2904,7 @@ bool merge_dag::add_subdags_final_contexts(const subdag_context_request* request
   if (valid_span) batch.count = count;
   final_fragment_account account{batch, err};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false;
   {
     add_timer setup{batch.work.setup_ns};
     if (!valid_span)
@@ -2974,7 +2989,7 @@ bool merge_dag::stage_fragment_contexts(const graph& fragment,
   report.source_nodes = fragment.nodes.size(); report.source_edges = fragment.edges.size();
   retained_stage_account account{report.total_ns, report.problem, report.problem_offset, err};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false;
   report.intent_count = m.retained_roots.size();
   {
     add_timer setup{report.work.setup_ns};
@@ -3002,7 +3017,7 @@ bool merge_dag::stage_subdag_contexts(const graph& donor, uint64_t source_edge,
   report.selection.source_nodes = donor.nodes.size(); report.selection.source_edges = donor.edges.size();
   retained_stage_account account{report.total_ns, report.problem, report.problem_offset, err};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_; if (!m.begin_mutation(err)) return false;
   report.intent_count = m.retained_roots.size();
   {
     add_timer setup{report.work.setup_ns};
@@ -3031,15 +3046,17 @@ bool merge_dag::try_reconcile_subdag_contexts(retained_subdag_reconcile_report& 
   report = {};
   retained_reconcile_account account{report, err};
   if (!usable()) return fail(err, errc::invalid_graph, 0, "merge owner is uninitialized or poisoned");
-  auto& m = *impl_; m.okay = false;
+  auto& m = *impl_;
   report.attempted = true;
   report.intent_count = m.retained_roots.size(); report.prefix_nodes = m.nodes.size();
-  if (!metrics.graphs_added || m.universe == none)
+  if (!metrics.graphs_added || m.universe == none) {
+    if (!m.begin_mutation(err)) return false;
     return fail(err, errc::invalid_graph, 0, "retained reconciliation requires a seeded complete merge owner");
+  }
   if (!retained_subdag_status().dirty) {
     // No new intent or canonical context can add an attachment. This also
     // handles a freshly seeded owner with no retained roots at all.
-    report.ready = true; m.okay = true; err = {}; account.succeeded = true;
+    report.ready = true; err = {}; account.succeeded = true;
     return true;
   }
   {
@@ -3057,8 +3074,10 @@ bool merge_dag::try_reconcile_subdag_contexts(retained_subdag_reconcile_report& 
         if (m.nodes[parent].kind != node_kind::inner) continue;
         const merge_edge edge{parent, root.canonical_root, root.weight, 1};
         if (m.edge_clade(edge, report.preflight_partition_probes) == none) continue;
-        if (m.leaf_sets[m.nodes[parent].leaves].count <= m.leaf_sets[m.nodes[root.canonical_root].leaves].count)
+        if (m.leaf_sets[m.nodes[parent].leaves].count <= m.leaf_sets[m.nodes[root.canonical_root].leaves].count) {
+          if (!m.begin_mutation(err)) return false;
           return fail(err, errc::unsupported, parent, "retained matching context must strictly decrease the sample set");
+        }
         accumulate(report.preflight_matches); ++matches;
       }
       if (!root.matched && !matches) {
@@ -3068,9 +3087,10 @@ bool merge_dag::try_reconcile_subdag_contexts(retained_subdag_reconcile_report& 
     }
   }
   if (report.waiting_intents) {
-    report.waiting = true; m.okay = true; err = {}; account.succeeded = true;
+    report.waiting = true; err = {}; account.succeeded = true;
     return true;
   }
+  if (!m.begin_mutation(err)) return false;
   fragment_work_view work{report.work};
   for (uint64_t i = 0; i < report.intent_count; ++i) {
     auto& root = m.retained_roots[i];
