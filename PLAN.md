@@ -12,6 +12,40 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign120 — authored trimmed-publication and save workflow: planned
+
+Expose ONE command merger_publish_trimmed(DEST,M,SOURCE_BYTES), then existing
+save(DEST,path), matching final-output trim rather than optimizer CURRENT mutation.
+Use existing Ckit live syntax/semantic grammar engine and qualified119 only.
+Frontend files larch3.cpp/grammar.hpp/syntax_grammar.cpp/semantic_grammar.cpp plus
+one private trim-response.hpp/.cpp and CMake TU registration; no kernel/pool/new
+public format/options framework. Keep response bounded, small compiled interfaces.
+
+Kind56/bit55/action23 and bindings24 fit current capacities; semantic group3 gains
+one clause and original-argument seam supports two concrete names plus ONE original
+SOURCE expression. Reuse exact wrappers/ranges. Certify NOFOLD expression BEFORE
+name admission, then checked source-order fold and SOURCE_BYTES>0; runtime checked
+aggregate handles large values, no invented upper cap. Preserve22 constant/24 read
+limits/environment fences. Port only actually affected private full-binding probes
+(23→24), retaining deliberate short-binding failures and all old meanings.
+
+Dispatch lookup then ONLY119. Success/WAITING counts once before response I/O;
+new failed-command path counts once for durable reconciliation evidence
+(processed_intents>0, context_attachments>0 or failed owner phase), zero for cheap
+validation/prestop or already-READY SOURCE1 failure. Existing sticky failed/advanced
+region prevents replay. Do not expand old-command counter policy. EPIPE after
+publication remains counted once, sticky, with no following command effects.
+
+Independent grammar/NOFOLD→name→fold/tuple/cap probes, native-once/NeedInput/REPL
+submissions/environment reset, canonical8N11E15M→7N8E6M/two min3 genotype worlds
+(freshFitch0 distinct), unchanged untrimmed sibling, retire MERGE+inputs then save /
+load owned output. WAITING command consumed once then explicit later retry after
+context staging; actual private failure with no output/persisted READY prefix;
+four owner budgets, aliases/full16 and P1/P4/chain/CDRA. Existing help FILE streaming
+has no16KiB production cap. NEW end-to-end science/grammar/guard tests plus nearest
+command/private-grammar controls, relevant sanitizers and actual build/fanout costs.
+No raw119/history replay by default or full optimizer/non-ML parity claim.
+
 ## Campaign119 — retained CURRENT trimmed publication: complete at reviewed clean closure,2/10
 
 Selected after actual86/118 closure06:02:46UTC. Three resident files larch3.hpp,
