@@ -7,7 +7,9 @@ namespace {
 int failures{};void check(bool v,int line){if(!v){fprintf(stderr,"minimum DAG trim science assertion at %d\n",line);++failures;}}
 #define CHECK(v) check(bool(v),__LINE__)
 #define REQUIRE(v) do{if(!(v)){check(false,__LINE__);return;}}while(false)
-load_options options(memory_budget& m,storage_backend b,genome_mode g,unsigned workers=1){return {.memory=&m,.storage=b,.genomes=g,.workers=workers,.max_nodes=64,.max_edges=128};}
+load_options options(memory_budget& m,storage_backend b,genome_mode g,unsigned workers=1,const graph* context=nullptr){
+  load_options out{.memory=&m,.storage=b,.genomes=g,.workers=workers,.max_nodes=64,.max_edges=128};
+  if(context)out.root_boundary={&context->genome_storage,context->nodes[context->root].genome};return out;}
 struct ledger{uint64_t current,peak,allocations,copies,scratch,scratch_peak;};
 ledger observe(const memory_budget& m){return {m.current(),m.peak(),m.allocation_count(),m.tracked_copy_bytes(),m.scratch_current(),m.scratch_peak()};}
 bool same(ledger a,ledger b){return a.current==b.current&&a.peak==b.peak&&a.allocations==b.allocations&&a.copies==b.copies&&a.scratch==b.scratch&&a.scratch_peak==b.scratch_peak;}
@@ -45,7 +47,7 @@ void science(ut::variant kind,storage_backend backing,genome_mode genomes,unsign
     CHECK(worlds.count==(records?3u:4u)&&worlds.minimum()==minimum&&minima==(records?2u:4u));
     if(records)CHECK(source.mutations.size()==9+uint64_t(boundary)&&source.alleles.size()==12+uint64_t(boundary));
     {
-      minimum_mutation_plan plan{};minimum_mutation_report prepared{};REQUIRE(plan.initialize(source,options(controller,backing,genomes),prepared,e));
+      minimum_mutation_plan plan{};minimum_mutation_report prepared{};REQUIRE(plan.initialize(source,options(controller,backing,genomes,1,&source),prepared,e));
       CHECK(plan.sampling_policy()==minimum_sampling_policy::local_edges&&!plan.minimum_trees()&&!prepared.count_payload_bytes&&prepared.minimum_mutations==minimum);
       const auto control=observe(controller);unsigned char plan_bytes[sizeof plan]{};memcpy(plan_bytes,&plan,sizeof plan);
       minimum_trim_report r{};REQUIRE(plan.trim(output,options(output_memory,backing,genomes,workers),r,e));const auto& p=r.projection;
@@ -61,17 +63,17 @@ void science(ut::variant kind,storage_backend backing,genome_mode genomes,unsign
         frozen.unchanged(source)&&same(control,observe(controller))&&!memcmp(plan_bytes,&plan,sizeof plan));
       // Count the retained physical completions; this is not a TREE-only trim.
       memory_budget count_memory{16*mt::mib};minimum_mutation_plan counted{};minimum_mutation_report count{};
-      REQUIRE(counted.initialize(output,options(count_memory,backing,genomes),minimum_sampling_policy::full_minimum_trees,count,e));
+      REQUIRE(counted.initialize(output,options(count_memory,backing,genomes,1,&output),minimum_sampling_policy::full_minimum_trees,count,e));
       CHECK(count.minimum_mutations==minimum&&count.minimum_trees==(records?2u:4u)&&counted.minimum_trees()==count.minimum_trees);
       if(records){memory_budget sample_memory{16*mt::mib},work_memory{16*mt::mib};graph tree{};tree_sampler sampler{};sampling_metrics sample{};working_tree work{};working_fitch_metrics score{};
-        REQUIRE(sampler.initialize(counted,e)&&sampler.sample(1979,12,tree,options(sample_memory,backing,genomes),sample,e)&&work.initialize(tree,options(work_memory,backing,genomes),e)&&
+        REQUIRE(sampler.initialize(counted,e)&&sampler.sample(1979,12,tree,options(sample_memory,backing,genomes,1,&output),sample,e)&&work.initialize(tree,options(work_memory,backing,genomes,1,&tree),e)&&
           score_working_tree(work,verify_memory,{2,8,1000000},score,e));CHECK(sample.selected_mutations==minimum&&score.score==2+uint64_t(boundary));}
       CHECK(exact(source,output,literal,records,reordered)&&frozen.unchanged(source));saved.capture(output);
     }
     CHECK(!controller.current()&&frozen.unchanged(source));
   }
-  CHECK(saved.value&&saved.value->unchanged(output)&&validate_semantics(output,options(verify_memory,backing,genomes),e)&&
-    validate_semantics_dense(output,options(verify_memory,backing,genomes),e)&&!verify_memory.current()&&!verify_memory.scratch_current());
+  CHECK(saved.value&&saved.value->unchanged(output)&&validate_semantics(output,options(verify_memory,backing,genomes,1,&output),e)&&
+    validate_semantics_dense(output,options(verify_memory,backing,genomes,1,&output),e)&&!verify_memory.current()&&!verify_memory.scratch_current());
 }
 } // namespace
 int main(){science(ut::variant::records,storage_backend::chain,genome_mode::shared,1,false,false);
