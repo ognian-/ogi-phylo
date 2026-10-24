@@ -1,12 +1,52 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C86–95 / larch118–127
+## Current authorization — C96–100 / larch128–132
+
+Exactly FIVE NEW campaigns; **0/5 complete, SAME goal ACTIVE**. Clean baseline
+Appf9f9f2b / sharedbcef257 / Cfc0d5a1 / libogi cd0b04f. The
+[current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c96100--larch128132)
+owns counting. App127/earlier stay completed history. Commit concrete plans before
+code, preserve failures/local commits, no pushes; root max4 native jobs. Four
+successors stay unselected; advance real non-ML parity and measured scaling.
+
+## Campaign128 — parallel scoring of one complete TREE candidate journal: planned
+
+Explicit native API accepts one immutable finalized TREE and1..64 private WORK /
+SCORE lanes on the existing sampling_executor. No arbitrary evolved WORK source,
+clone/snapshot/pool/TU/new SPR kernel. Six existing files: radius_spr_collect.hpp /
+.cpp, radius_spr.cpp, radius_spr_internal.hpp, sampling.hpp, sampling_batch.cpp.
+Default/old serial API remains exact; no candidate commit/import in this slice.
+
+Whole advertised owner/span/budget/history preflight precedes mutation. Initialize
+lane0, query baseline ONCE and enumerate existing lateral cursor into one GLOBAL
+pair journal with CAP+lookahead. Incomplete journal returns no ranks/no scorework,
+with truthful initialization/query prefix. Only after complete enumeration,
+initialize remaining active lanes from SAME TREE; contiguous ordinal ranges score
+via the same factored begin/query/rollback kernel. Join every worker before stable
+strict TopK1..4 ordered by(score,src,dst,index); original candidate IDs/order exact.
+Each lane owns WORK/SCORE; source/CTRL CURRENT dedup once plus ALL advertised lane
+LIMITs, not only active lanes. Keep source borrowed alive until lane destruction;
+report actual initialization/baseline/score/rollback/join/rank/failure work and
+partial lane outcomes. No faux successful prefix/ranks after incomplete work.
+
+Native60 App6, review30 full source peer; evidence60 independent SCI, ctest29
+guards, apptest60 affected qualification. Test serial P1/P4 equivalence of complete
+candidate scores/topK/IDs/payloads, tie ordering/empty/small/proper-boundary sources,
+CAP/lookahead no-rank barrier, advertised admission/exact−1/aliases/cancel/quota /
+sibling failures/join/rollback/source ownership. No MERGE poison/import claims.
+Root max4 native jobs and separately drained bounded real10k-derived clade complete-
+work comparison, not whole10k throughput. Measure total source/journal/lane init /
+scoring/cleanup/copies/peak/wall/RSS, including losses; no mandatory timing win.
+Reviewed tests/docs/scoped commits/actual four-repo clean-drained closure count1/5
+once; four remain unselected. Full non-ML parity and later algorithms remain future.
+
+## Completed authorization — C86–95 / larch118–127
 
 Exactly ten NEW campaigns; **10/10 complete, SAME goal COMPLETE** after reviewed
 scoped commits and actual clean/drained closure. All ten are closed; no eleventh is selected or started.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
-[new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
+[new shared ledger](../ckit/PLAN.md#completed-ten-campaign-continuation--c8695--larch118127)
 owns progress. Previous117 and earlier are completed history. Advance actual
 non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
