@@ -65,6 +65,62 @@ struct radius_spr_collect_job {
 // ranked_moves; raw partial rank writes on failure/stop are not consumable.
 bool run_radius_spr_collect(radius_spr_collect_job&, ogi::stop_token = {}) noexcept;
 
+// One fresh private topology and scratch owner. The caller supplies stable
+// objects/budgets and destroys WORK before the frozen source. begin/end are
+// GLOBAL candidate ordinals, not source IDs. Unused advertised lanes stay
+// pending/uninitialized, except lane0 initializes for the baseline even when
+// there are no pairs. report contains range-only work (no baseline query);
+// slot histories and timings are lane-local, not serial-scan equivalents.
+struct radius_spr_parallel_lane {
+  working_tree* working{};
+  memory_budget* working_memory{};
+  memory_budget* memory{}; // Distinct scoring scratch.
+  uint64_t begin{}, end{}, initialize_ns{}, allocation_delta{}, copy_delta{};
+  bool initialized{};
+  sampling_job_status status{sampling_job_status::pending};
+  error problem{};
+  radius_spr_report report{};
+};
+struct radius_spr_parallel_report {
+  // Global pairs/ranks, no aggregate slot IDs. scan_ns is joined scoring wall;
+  // query_ns is SUM query work, including the ONE coordinator baseline.
+  radius_spr_collect_report scan{};
+  bool journal_complete{};
+  uint64_t initialized_lanes{}, active_lanes{}, initialize_ns{}, enumeration_ns{};
+  uint64_t source_current_bytes{}, controller_current_bytes{}, reserved_bytes{};
+};
+// Explicit fresh immutable TREE domain: every WORK initializes from source,
+// preserving its runtime node/edge IDs and fixed UA. Evolved WORK is not an
+// input. options is an initialization template: memory must be null; each lane
+// supplies its real WORK/SCORE owners. All advertised lanes/limits/spans are
+// checked before writes. Source CURRENT and controller CURRENT count once.
+// As in direct graph WORK initialization, a nonreference UA requires an
+// explicit matching options.root_boundary in source->genome_storage; external
+// boundary stores are not accepted. A boundary never reseeds source.
+// One baseline query and complete CAP+lookahead enumeration precede scoring;
+// strict topK1..4 publishes only after every disjoint range joins successfully.
+// No trial commits, graph outputs, source mutation or RNG work. Candidate
+// records on failure are diagnostic only; ranked_moves remains zero. All
+// objects/source/caller spans survive the enclosing call and worker drain.
+struct radius_spr_parallel_job {
+  uint64_t id{};
+  const graph* source{};
+  load_options options{};
+  fitch_options algorithm{};
+  radius_spr_options operation{};
+  uint64_t max_moves{1};
+  working_fitch_leaf_access leaf_access{working_fitch_leaf_access::stream};
+  radius_spr_parallel_lane* lanes{};
+  size_t lane_count{}; // 1..64, no greater than prepared executor capacity.
+  radius_spr_candidate* candidates{};
+  size_t candidate_capacity{}; // At least pair_cap, including invalid pairs.
+  radius_spr_rank* ranks{};
+  size_t rank_capacity{}; // At least max_moves.
+  sampling_job_status status{sampling_job_status::pending};
+  error problem{};
+  radius_spr_parallel_report report{};
+};
+
 namespace radius_spr_collect_detail {
 bool check_jobs(radius_spr_collect_job*, size_t count, memory_budget* controller,
                 uint64_t aggregate, uint64_t& admission, error&) noexcept;

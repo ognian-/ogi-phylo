@@ -181,6 +181,67 @@ bool radius_spr_detail::replay(working_tree& working, uint64_t src, uint64_t dst
   return true;
 }
 
+namespace {
+bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t index,
+                ogi::stop_token stop) noexcept {
+  auto& report = job.report; auto& working = *job.working;
+  const auto stopped = [&]() noexcept {
+    if (!stop.stop_requested()) return false;
+    report.cancelled = true; job.status = sampling_job_status::cancelled;
+    fail(job.problem, errc::unsupported, job.id, "radius SPR cancelled at a synchronous boundary");
+    return true;
+  };
+  const auto rollback = [&](const spr_trial_token& token, radius_spr_candidate* record) noexcept {
+    const auto start = clock_ns(); error failed{};
+    const bool okay = working.rollback_trial(token, failed);
+    if (record) {
+      record->rollback_ns += clock_ns() - start;
+      record->node_slots = working.node_slots(); record->edge_slots = working.edge_slots();
+    }
+    if (!okay) { job.problem = failed; job.status = sampling_job_status::failed; }
+    return okay;
+  };
+  record.attempted = true;
+  spr_trial_token token{}; spr_result move{};
+  const auto start = clock_ns();
+  const bool applied = working.begin_trial(record.src, record.dst, move, token, job.problem);
+  record.proposal_ns = clock_ns() - start;
+  if (!applied) {
+    record.problem = job.problem.code; record.problem_offset = job.problem.offset;
+    record.node_slots = working.node_slots(); record.edge_slots = working.edge_slots();
+    if (job.problem.code != errc::invalid_graph) return false;
+    ++report.invalid_pairs; job.problem = {}; return true;
+  }
+  record.valid = true;
+  if (stopped()) {
+    const bool resolved = rollback(token, &record);
+    record.problem = job.problem.code; record.problem_offset = job.problem.offset;
+    (void)resolved; return false;
+  }
+  bool scored{};
+  {
+    phase_timer timed{record.score_ns};
+    scored = query(job, record.score, record.ua_score);
+  }
+  record.scored = scored;
+  const bool resolved = rollback(token, &record);
+  if (!scored || !resolved) {
+    record.problem = job.problem.code; record.problem_offset = job.problem.offset; return false;
+  }
+  ++report.scored_pairs;
+  if (record.score < report.baseline_score) ++report.improving;
+  else if (record.score == report.baseline_score) ++report.ties;
+  else ++report.worse;
+  if (record.score < report.best_score ||
+      (record.score == report.best_score && report.best_index != spr_no_id &&
+       (record.src < report.src || (record.src == report.src && record.dst < report.dst)))) {
+    report.best_score = record.score; report.best_ua_score = record.ua_score;
+    report.best_index = index; report.src = record.src; report.dst = record.dst; report.lca = record.lca;
+  }
+  return true;
+}
+} // namespace
+
 static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
                                bool commit_best) noexcept {
   const auto started = clock_ns();
@@ -202,16 +263,6 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
     report.cancelled = true; job.status = sampling_job_status::cancelled;
     fail(job.problem, errc::unsupported, job.id, "radius SPR cancelled at a synchronous boundary");
     return true;
-  };
-  const auto rollback = [&](const spr_trial_token& token, radius_spr_candidate* record) noexcept {
-    const auto start = clock_ns(); error failed{};
-    const bool okay = working.rollback_trial(token, failed);
-    if (record) {
-      record->rollback_ns += clock_ns() - start;
-      record->node_slots = working.node_slots(); record->edge_slots = working.edge_slots();
-    }
-    if (!okay) { job.problem = failed; job.status = sampling_job_status::failed; }
-    return okay;
   };
   const bool okay = [&]() noexcept {
     if (stopped()) return false;
@@ -237,42 +288,7 @@ static bool run_radius_spr_impl(radius_spr_job& job, ogi::stop_token stop,
         const auto index = report.pairs++;
         auto& record = job.candidates[index];
         record.src = pair.src; record.dst = pair.dst; record.lca = pair.lca; record.attempted = true;
-        spr_trial_token token{}; spr_result move{};
-        const auto start = clock_ns();
-        const bool applied = working.begin_trial(pair.src, pair.dst, move, token, job.problem);
-        record.proposal_ns = clock_ns() - start;
-        if (!applied) {
-          record.problem = job.problem.code; record.problem_offset = job.problem.offset;
-          record.node_slots = working.node_slots(); record.edge_slots = working.edge_slots();
-          if (job.problem.code != errc::invalid_graph) return false;
-          ++report.invalid_pairs; job.problem = {}; continue;
-        }
-        record.valid = true;
-        if (stopped()) {
-          const bool resolved = rollback(token, &record);
-          record.problem = job.problem.code; record.problem_offset = job.problem.offset;
-          (void)resolved; return false;
-        }
-        bool scored{};
-        {
-          phase_timer timed{record.score_ns};
-          scored = query(job, record.score, record.ua_score);
-        }
-        record.scored = scored;
-        const bool resolved = rollback(token, &record);
-        if (!scored || !resolved) {
-          record.problem = job.problem.code; record.problem_offset = job.problem.offset; return false;
-        }
-        ++report.scored_pairs;
-        if (record.score < report.baseline_score) ++report.improving;
-        else if (record.score == report.baseline_score) ++report.ties;
-        else ++report.worse;
-        if (record.score < report.best_score ||
-            (record.score == report.best_score && report.best_index != spr_no_id &&
-             (pair.src < report.src || (pair.src == report.src && pair.dst < report.dst)))) {
-          report.best_score = record.score; report.best_ua_score = record.ua_score;
-          report.best_index = index; report.src = pair.src; report.dst = pair.dst; report.lca = pair.lca;
-        }
+        if (!score_pair(job, record, index, stop)) return false;
       }
     }
     report.complete = true;
@@ -301,6 +317,63 @@ bool run_radius_spr(radius_spr_job& job, ogi::stop_token stop) noexcept {
 }
 bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop) noexcept {
   return run_radius_spr_impl(job, stop, false);
+}
+
+bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop) noexcept {
+  job.report.attempted = true;
+  if (stop.stop_requested()) {
+    job.report.cancelled = true; job.status = sampling_job_status::cancelled;
+    return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled before baseline query");
+  }
+  phase_timer timed{job.report.baseline_ns};
+  if (!query(job,job.report.baseline_score,job.report.baseline_ua_score)) return false;
+  job.report.baseline_scored = true;
+  return true;
+}
+bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token stop) noexcept {
+  phase_timer timed{job.report.scan_ns};
+  lateral_cursor cursor{*job.working,job.operation.radius}; lateral_pair pair{};
+  for (;;) {
+    if (stop.stop_requested()) {
+      job.report.cancelled = true; job.status = sampling_job_status::cancelled;
+      return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled during enumeration");
+    }
+    if (!cursor.next(pair)) return true;
+    if (job.report.pairs == job.operation.pair_cap) {
+      job.report.incomplete = true;
+      return fail(job.problem,errc::resource_limit,job.report.pairs,
+                  "parallel radius SPR pair cap leaves an incomplete neighborhood");
+    }
+    auto& record = job.candidates[job.report.pairs++];
+    record.src = pair.src; record.dst = pair.dst; record.lca = pair.lca;
+  }
+}
+bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_t end,
+                                   ogi::stop_token stop) noexcept {
+  const auto started = clock_ns();
+  observation observed{job,job.memory->allocation_count()+job.working->memory()->allocation_count(),
+    job.memory->tracked_copy_bytes()+job.working->memory()->tracked_copy_bytes(),started};
+  auto& report = job.report; report.attempted = true;
+  report.initial_nodes = job.working->live_node_count(); report.initial_edges = job.working->live_edge_count();
+  report.initial_node_slots = job.working->node_slots(); report.initial_edge_slots = job.working->edge_slots();
+  report.best_score = report.score = report.baseline_score;
+  report.best_ua_score = report.ua_score = report.baseline_ua_score;
+  job.status = sampling_job_status::running;
+  const bool succeeded = [&]() noexcept {
+    phase_timer timed{report.scan_ns};
+    for (auto i = begin; i < end; ++i) {
+      if (stop.stop_requested()) {
+        report.cancelled = true; job.status = sampling_job_status::cancelled;
+        return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled before candidate");
+      }
+      ++report.pairs;
+      if (!score_pair(job,job.candidates[i],i,stop)) return false;
+    }
+    report.complete = true; return true;
+  }();
+  if (succeeded) job.status = sampling_job_status::succeeded;
+  else if (job.status != sampling_job_status::cancelled) job.status = sampling_job_status::failed;
+  return succeeded;
 }
 
 bool radius_spr_detail::check_jobs(radius_spr_job* jobs, size_t count,

@@ -11,6 +11,7 @@
 #include <ogi_phylo/radius_spr_walk.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
 #include <ogi_phylo/anchored_retained.hpp>
+#include "radius_spr_internal.hpp"
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -221,6 +222,14 @@ ogi::task<void, job_traits> run_radius_spr_collect_job(radius_spr_collect_job* j
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
   (void)ogi_phylo::run_radius_spr_collect(*job, token);
+}
+ogi::task<void, job_traits> run_radius_spr_parallel_job(radius_spr_parallel_job* job,
+    size_t lane, ogi::stop_token token) {
+  if (co_await ogi::cancel_point{}) {
+    job->lanes[lane].status = sampling_job_status::cancelled;
+    job->lanes[lane].report.cancelled = true; co_return;
+  }
+  (void)radius_spr_collect_detail::score_parallel_lane(*job,lane,token);
 }
 ogi::task<void, job_traits> run_radius_spr_walk_job(radius_spr_walk_job* job, ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
@@ -1277,6 +1286,110 @@ bool sampling_executor::run_radius_spr_collect(radius_spr_collect_job* jobs, siz
   if (admission_problem.code != errc::none) { err = admission_problem; return false; }
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "radius collect batch cancelled");
   return true;
+}
+
+bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
+    sampling_spr_batch_metrics& metrics, error& err) noexcept {
+  error problem{};
+  if (!impl_ || !impl_->ready)
+    return false; // No safe output-role proof exists for an unprepared call.
+  auto& state = *impl_; uint64_t admission{}; bool error_safe{};
+  if (!radius_spr_collect_detail::check_parallel(job,metrics,err,error_safe,state.options.memory,
+        state.options.aggregate_owned_bytes,admission,problem)) {
+    if (error_safe) err = problem;
+    return false;
+  }
+  if (job.lane_count > state.capacity)
+    return fail(err,errc::invalid_graph,job.id,"parallel radius SPR executor capacity exceeded");
+  err = {};
+  const auto started = clock_ns();
+  uint64_t allocations[64]{}, copies[64]{};
+  for (size_t i = 0; i < job.lane_count; ++i) {
+    auto& lane = job.lanes[i];
+    allocations[i] = lane.working_memory->allocation_count()+lane.memory->allocation_count();
+    copies[i] = lane.working_memory->tracked_copy_bytes()+lane.memory->tracked_copy_bytes();
+    lane.begin = lane.end = lane.initialize_ns = lane.allocation_delta = lane.copy_delta = 0;
+    lane.initialized = false; lane.status = sampling_job_status::pending; lane.problem = {}; lane.report = {};
+  }
+  metrics = {}; metrics.workers_requested = state.options.workers;
+  metrics.aggregate_reserved_bytes = admission;
+  job.report = {}; job.problem = {}; job.status = sampling_job_status::running;
+  auto& report = job.report; auto& scan = report.scan;
+  report.reserved_bytes = admission; report.source_current_bytes = job.source->memory->current();
+  report.controller_current_bytes = state.options.memory->current();
+  scan.attempted = true;
+  for (size_t i = 0; i < job.operation.pair_cap; ++i) job.candidates[i] = {};
+  for (size_t i = 0; i < job.max_moves; ++i) job.ranks[i] = {};
+  const auto stopped = [&]() noexcept {
+    if (!state.options.cancellation.stop_requested()) return false;
+    scan.cancelled = true;
+    fail(err,errc::unsupported,job.id,"parallel radius SPR cancelled at a coordinator boundary");
+    return true;
+  };
+  const bool succeeded = [&]() noexcept {
+    if (stopped() || !radius_spr_collect_detail::initialize_parallel_lane(job,0,err) || stopped() ||
+        !radius_spr_collect_detail::prepare_parallel(job,state.options.cancellation,err)) return false;
+    // All baseline/enumeration work is complete before other lane owners or
+    // asynchronous tasks are touched. Empty neighborhoods need no task scope.
+    const auto count = size_t(report.active_lanes);
+    for (size_t i = 1; i < count; ++i)
+      if (stopped() || !radius_spr_collect_detail::initialize_parallel_lane(job,i,err)) return false;
+    if (stopped()) return false;
+    if (!count) return true;
+    metrics.workers_used = count < state.options.workers ? uint32_t(count) : state.options.workers;
+    auto reservation = state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
+    const auto region = ogi::borrowed_region<scope_type::storage_tag>::try_make(
+        state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+    if (!reservation || !region)
+      return fail(err,errc::resource_limit,job.id,"parallel radius SPR scope reservation failed");
+    auto scope = scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
+    if (!scope) return fail(err,errc::resource_limit,job.id,"parallel radius SPR scope preparation failed");
+    metrics.started = true; const auto began = clock_ns(); error admission_problem{};
+    {
+      ogi::stop_callback cancel{state.options.cancellation,[owner=&*scope]() noexcept { (void)owner->request_cancel(); }};
+      for (size_t i = 0; i < count; ++i) {
+        const auto submitted = scope->try_spawn([owner=&job,i,token=state.options.cancellation]() {
+          return run_radius_spr_parallel_job(owner,i,token);
+        });
+        if (!submitted) {
+          admission_problem = {errc::resource_limit,i,"parallel radius SPR admission failed or cancelled"};
+          (void)scope->request_cancel(); break;
+        }
+        ++metrics.submitted;
+      }
+      scope->join();
+    }
+    while (state.pool->drain_destroy(state.capacity)) {}
+    metrics.total_ns = clock_ns()-began; scan.scan_ns = metrics.total_ns;
+    size_t earliest = count;
+    for (size_t i = 0; i < count; ++i) {
+      auto& lane = job.lanes[i];
+      if (lane.status == sampling_job_status::pending) lane.status = sampling_job_status::cancelled;
+      if (lane.status == sampling_job_status::succeeded) ++metrics.succeeded;
+      else if (lane.status == sampling_job_status::failed) {
+        ++metrics.failed; if (earliest == count) earliest = i;
+      } else { ++metrics.cancelled; scan.cancelled = true; }
+    }
+    if (earliest != count) { err = job.lanes[earliest].problem; return false; }
+    if (admission_problem.code != errc::none) { err = admission_problem; return false; }
+    if (metrics.cancelled)
+      return fail(err,errc::unsupported,job.id,"parallel radius SPR batch cancelled");
+    return true;
+  }();
+  const bool completed = radius_spr_collect_detail::finish_parallel(job,succeeded,state.options.cancellation,err);
+  for (size_t i = 0; i < job.lane_count; ++i) {
+    auto& lane = job.lanes[i];
+    lane.allocation_delta = lane.working_memory->allocation_count()+lane.memory->allocation_count()-allocations[i];
+    lane.copy_delta = lane.working_memory->tracked_copy_bytes()+lane.memory->tracked_copy_bytes()-copies[i];
+    scan.allocation_delta += lane.allocation_delta; scan.copy_delta += lane.copy_delta;
+  }
+  scan.total_ns = clock_ns()-started;
+  if (completed) job.status = sampling_job_status::succeeded;
+  else {
+    job.problem = err;
+    job.status = scan.cancelled && !metrics.failed ? sampling_job_status::cancelled : sampling_job_status::failed;
+  }
+  return completed;
 }
 
 bool sampling_executor::run_radius_spr_walk(radius_spr_walk_job* jobs, size_t count,

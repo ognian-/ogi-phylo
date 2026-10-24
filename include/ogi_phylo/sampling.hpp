@@ -266,6 +266,7 @@ struct retained_spr_job;
 struct radius_spr_job;
 struct radius_spr_descent_job;
 struct radius_spr_collect_job;
+struct radius_spr_parallel_job;
 struct radius_spr_walk_job;
 struct merge_preparation_job;
 struct merge_preparation_batch_metrics;
@@ -331,6 +332,14 @@ class sampling_executor {
                                sampling_spr_batch_metrics&, error&) noexcept;
   bool run_radius_spr_collect(radius_spr_collect_job*, size_t count,
                              sampling_spr_batch_metrics&, error&) noexcept;
+  // Coordinator-only call, never nested inside a task on this executor. One
+  // fresh TREE, global complete journal, isolated scoring lanes, joined topK.
+  // Cheap admission failure preserves the job, lanes and caller spans.
+  // Error storage must be disjoint from known owners/records. A rejection
+  // before this can be proven (including malformed spans/roles or unprepared
+  // executor) returns false with error untouched; later errors are diagnosed.
+  bool run_radius_spr_parallel(radius_spr_parallel_job&,
+                              sampling_spr_batch_metrics&, error&) noexcept;
   // Evolving complete-neighborhood nonworsening walks on distinct owners;
   // every accepted trajectory joins/drains before caller endpoint publication.
   bool run_radius_spr_walk(radius_spr_walk_job*, size_t count,
