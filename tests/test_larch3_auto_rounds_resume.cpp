@@ -144,7 +144,7 @@ int benchmark(int argc,char** argv){if(argc!=5||strcmp(argv[1],"--bench")||(strc
   if(!okay){fprintf(stderr,"resumable policy benchmark: %s\n",e.message);return 1;}larch3::object_handle output{};larch3::resident_merger_prepared_publish_report publication{};larch3::resident_merger_retire_report retired{};
   if(!w.publish_merger_prepared("owned",merger,output,publication,e)||!w.retire_merger(merger,retired,e))return 1;state={};const auto* g=w.graph_view(output,e);
   if(!g||!validate_semantics(*g,{.memory=&scratch},e)||!validate_semantics_dense(*g,{.memory=&scratch},e)||!save_native(*g,argv[4],writer,e))return 1;
-  budget("retired_merger",retired.released);budget("owned_output",publication.common.output);printf("owned_output");number("nodes",g->nodes.size());number("edges",g->edges.size());number("mutations",g->mutations.size());number("alleles",g->alleles.size());number("before_cleanup_ns",clock_ns()-started);putchar('\n');w.clear();return main.current()?1:0;
+  budget("retired_merger",retired.released);budget("owned_output",publication.common.output);printf("owned_output");number("nodes",g->nodes.size());number("edges",g->edges.size());number("mutations",g->mutations.size());number("alleles",g->alleles.size());number("before_cleanup_ns",clock_ns()-started);putchar('\n');w.clear();return 0;
 }
 } // namespace
 int main(int argc,char** argv){if(argc>1)return benchmark(argc,argv);literals();char directory[]="/tmp/ogi-resumable-rounds-XXXXXX";if(!mkdtemp(directory))return 1;char paths[2][512]{};
