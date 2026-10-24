@@ -5,7 +5,26 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [ordered exact-donor transfer reuse](#one-hundred-and-twenty-sixth-campaign-ordered-exact-donor-transfer-reuse), qualified below. Ordinal9 counts once at reviewed paired C94/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+Current implementation: [scripted prepared selected-DAG merging](#one-hundred-and-twenty-seventh-campaign-scripted-prepared-selected-dag-merging), qualified below. Ordinal10 counts once at reviewed paired C95/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+
+## One hundred and twenty-seventh campaign: scripted prepared selected-DAG merging
+
+Plan `591bef5` preceded frontend/writer/tool/CMake production `88bea2e`, independent SCI/CLI `8c77b8f` and guards `c2df85a`. Authored `merge_subdags_final_prepared(DEST,BASE,D0,E0[,D1,E1[,D2,E2]])` invokes the qualified typed transaction with novelty off. CLI `--donor-bytes 0` preserves independent preparation; a positive existing per-D LIMIT enables sharing. The three grammar productions/one compiled action preserve ALL original EDGE NOFOLD checks before name admission, then source-ordered checked uint64 folds. Whole transaction failure counts zero commands because private prefixes are discarded; successful publication counts once before checked response I/O. The old raw command remains available and unchanged.
+The copied success response has64 summary,10 per BASE/logical input,36 per D,50 per U,32 per stage and20 ONE-session transfer fields, at most15 rows. It reports actual slots/generations, U/N/D mappings, per-stage deltas versus nonadditive retained capacity, preparation CURRENT versus LIMIT and retired private-owner budgets. No result handle is invented. Independent C++ and real-CLI cases pin every literal genotype/partition/mutation/allele/name/weight bit: same-donor edges1/4 and repeats retain14N21E22M with first−0 or minimum−3.5; late A/B/A genuinely supplies missing context and retains15N23E23M. Distinct identical handles require D2, while D1/U2/N3 retains24 root occurrences with branch deltas1/0/0. Typed raw literal controls and the old raw82-field schema remain checked.
+P1/chain and P4/CDRA cover original nested expressions/constants within ONE pending NeedInput submission, no work before completion, successful dispatch exactly once, full16 slots, source-free save/load after every input drops, and immutable raw sibling bytes. RAW graph bytes/graph+genome metrics remain fixed while shared MAIN descriptor allocation/copy history legitimately grows. D/U/controller/MERGE private currents retire and owned OUTPUT survives; shared SOURCE CURRENT is admitted by actual owner once. Configured conservative C++ reservations are256/272/288MiB; CLI cases320–544MiB, not measured RSS. Guards cover role/name/fold/range ordering, aliases/full slots/quota, ALLNONE failures/private prefixes, sticky replay/NeedInput and EPIPE.
+ALL actual FIRST production/runtime scopes pass: Release10 is staged9(old7+SCI1+CLI1), then new guard1; EACH D/A/U/T5 is one exact matrix. The NEW CLI prints two methods/eight actual subprocesses in EACH of all five profiles: four scientific backend/donor-mode processes and four invalid-donor-limit checks that exit2 before script open. These expected negative CLI exits are passing assertions, not failed qualification; the old submission CLI has no inferred child count. No actual compile/runtime failure, repair/retry, UNKNOWN or passing-test replay occurred.
+
+| Actual FIRST qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production | 9.900049040 | — | 128420 / — |
+| Release9: old7+SCI1+CLI1 | 14.558391277 | 2.091154113 | 111660 /40728 |
+| Release guard1 | 4.215903909 | .085328381 | 99840 /16828 |
+| Debug5 | 8.728587816 | .707483983 | 131764 /21428 |
+| ASan5 | 14.388208528 | 1.475644259 | 219312 /133504 |
+| UBSan5 | 15.764903119 | .875647272 | 222688 /24472 |
+| TSan5 | 10.962739097 | 3.083377734 | 156484 /86924 |
+
+All builds used j2. Production configure .465599236s compiled five C++/one archive/one tool in the actual dependent cone, not eight isolated translation units. Release9 compiled six C++/seven executable links; guard1 compiled/linked1; EACH Dev compiled nine C++/one archive/five executable links. Reused incremental wall times and maximum-child RSS are not cold costs or aggregate parallel memory. Frozen manifests, every original status0/config/build/test metric, exact LastTest scopes and actual CLI8 markers are external `campaign95-larch127.X2Ypfn/app-qualification-summary.json`; stale copied failure indexes are labelled separately. No large benchmark was required or run for this consumer workflow. General scaling/performance wins, full non-ML parity and a successor campaign are not claimed; the exact-ten goal closes only at the reviewed paired commit/clean-drained fence.
 
 ## One hundred and twenty-sixth campaign: ordered exact-donor transfer reuse
 

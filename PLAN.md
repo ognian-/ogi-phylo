@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **9/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; ONE final campaign remains.
+Exactly ten NEW campaigns; **10/10 complete, SAME goal COMPLETE** after reviewed
+scoped commits and actual clean/drained closure. All ten are closed; no eleventh is selected or started.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign127 — scripted prepared selected-DAG final merge: planned, FINAL authorized campaign
+## Campaign127 — scripted prepared selected-DAG final merge: complete at FINAL reviewed clean closure,10/10
 
 Selected after94/126 closure12:27:55UTC, App0e4ace6/shared4d8402c/C77ec6b4.
 Add merge_subdags_final_prepared(DEST,BASE,D0,E0[,D1,E1[,D2,E2]]) over the qualified
@@ -43,6 +43,32 @@ Preserve failures/repairs/costs, measure compile/RSS/fanout. Final paired review
 docs/scoped commits/actual four-repo clean-drained fence count10 once and complete
 this SAME goal. No eleventh campaign/full non-ML parity claim; later measured
 merging/optimizer/sampling/analysis/I/O frontiers stay unselected.
+
+Production `88bea2e`, SCI `8c77b8f` and guard `c2df85a` expose the qualified
+prepared selected-DAG transaction through authored1..3 original EDGE expressions /
+NOFOLD→names→fold, kind58/bit57 and explicit --donor-bytes0/positive. Old bindings /
+raw/native algorithms remain; failure0/private ALLNONE, owned success1 before
+writer/IO and sticky NeedInput/EPIPE avoid repeated work. Copied response scopes
+separate stage deltas/session totals/capacities, pre-phase CURRENT and retired
+owner budgets; zero retired owners never imply zero preparation work.
+FIRST production9.900s/max-child128,420KiB/5CXX+archive+tool PASS; not isolated
+8-file/cold cost. FIRST staged Release10 (old7+SCI1+CLI1 then guard1) and each
+FIRST D/A/U/T5 PASS, all j2. Actual NEW CLI8 each profile=4 science+4 bad-flag
+subprocesses; no count inferred for old CLI. No failures/repairs/retries/replay or
+large benchmark. Dev9TUs+archive+5links show actual dependent fanout; wait4 child
+RSS is not aggregate/compiler-only. C28 supplied the actual sole FULL guard peer
+verdict; grammar30 had no verdict. C95 FIRST Release13/288CLI and each FIRST
+D/A/U/T NEW2/48 also PASS. Both lanes drained; originals external95.X2Ypfn.
+Across this ten: all-minimum DAG trim/publication, exact ALL sampling/optimizer
+commands and prepared-donor/reachable/session reuse plus genuine script workflows.
+Donor-store/selector/copy/retained-map costs and measured narrow losses remain;
+independent default/deterministic serial integration stay. This is bounded progress,
+not full non-ML parity, release qualification or a general timing/memory win.
+Actual10/10 completes the SAME authorized goal after final five-doc review, scoped
+commits and the actual four-repo clean-drained fence; counted once for this goal
+once. No eleventh campaign/successor execution. Merging/optimizer/sampling /
+analysis/I/O and measured scaling/copy/ownership frontiers remain unselected later
+work requiring user authorization; ML/NN remains intentionally excluded.
 
 ## Campaign126 — reuse reachable transfer across ordered donor imports: complete at reviewed clean closure,9/10
 
