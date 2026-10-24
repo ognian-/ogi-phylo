@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **3/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; seven remain.
+Exactly ten NEW campaigns; **4/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; six remain.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign121 — unrestricted source sampling in automatic optimization: planned
+## Campaign121 — unrestricted source sampling in automatic optimization: complete at reviewed clean closure,4/10
 
 Selected after actual88/120 closure07:14:33UTC, Appd74fd46/shared35f537d/C93216d1.
 Reference non-ML random sampling chooses ALL physical clade alternatives while
@@ -48,6 +48,27 @@ held MAX and retired-work SUM accounting; do not add another command permutation
 Use nearest existing controls/relevant sanitizers and measured build/RSS/copy
 feedback. Full optimizer/sampling/non-ML parity remains unfinished; reviewed
 scoped commits and actual clean/drained closure count4 under the SAME ACTIVE goal.
+
+Production `72dc12f` adds the ready-plan all-local binding and propagates its domain
+through original CURRENT and conditional whole refresh, with no repeated source
+validation/new count table/pool/owner. The native binding may borrow a counted
+ready source while retaining no cost/count-plan lifetime; automatic all-local /
+counted-minimum or enabled-drift combinations reject before SOURCE work.
+PRE minimum objective, selected stored mutations and fresh Fitch remain distinct;
+proper clades stay fixed and default minimum sampling remains exact. Independent
+science `9f5d809` and guards `617e71e` qualify their real domains/lifetimes. A SCI
+field-name correction was caught before execution, without an actual native failure.
+FIRST combined production42.224s/max-child130,780KiB/33TUs/two archives and FIRST
+old Release8/2.714s PASS. FIRST staged Release10 is old8+science1+guard1; each
+FIRST D/A/U/T5 PASS, all j2/no App failures/repairs/retries/UNKNOWN/CLI/replay.
+These reused incremental/public-header costs are not cold/compiler-only or
+timing-win measurements. Paired C89 retains original5/all96 CLI plus native
+attempt3 as composite6 after two TEST-only classification/diagnostic-string
+repairs; FIRST C D/A/U/T NEW2/48 and shared MIR all five FIRST profiles PASS.
+Both lanes are drained; originals/costs remain external89.TEj3i9. Final paired
+review/scoped commits and actual clean-drained closure count4 once under this
+ACTIVE goal; full optimizer/sampling/non-ML parity remains unfinished and no
+next scope is selected.
 
 ## Campaign120 — authored trimmed-publication and save workflow: complete at reviewed clean closure,3/10
 

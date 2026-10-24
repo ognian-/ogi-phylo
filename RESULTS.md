@@ -5,7 +5,27 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [authored trimmed-publication and save workflow](#one-hundred-and-twentieth-campaign-authored-trimmed-publication-and-save-workflow), qualified below. Ordinal3 counts once at reviewed paired C88/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+Current implementation: [unrestricted optimizer source selection](#one-hundred-and-twenty-first-campaign-unrestricted-optimizer-source-selection), qualified below. Ordinal4 counts once at reviewed paired C89/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+
+## One hundred and twenty-first campaign: unrestricted optimizer source selection
+
+Reviewed plan `cfccd55` precedes production `72dc12f`, science `9f5d809` and guards `617e71e`. Native tree_sampler can bind a ready validated plan with explicit minimum_records(default) or all_local; the latter reuses unrestricted physical-clade choices/replay without another validation, DP, count table or sampler kernel. Its sampler/views borrow SOURCE only after binding, so a borrowed counted plan may retire. Typed automatic rounds propagate this domain through initial CURRENT samples AND actual conditional whole refresh, retaining the cost plan's raw PRE minimum separately from selected records/fresh Fitch. Proper chosen clades remain fixed; automatic all-local+counted policy or enabled drift rejects before work. No command/default stream changes.
+The independent canonical11N14E3M source has AB|CD record cost0 and AC|BD cost3 (AC is CAA; leaves AAA). Seed1979/IDs0,1 select worse AC|BD then AB|CD with one draw each; fresh Fitch0 imports create exactly one AC_AAA role/three edges, yielding12N17E3M. Default minimum consumes0 draws and leaves11N14E3M unchanged. Both COUNT2 paths import physical27N28E across3 inputs; all-local duplicates13N11E versus minimum14N14E. Native owned/view materializations prove exact source embedding/payload, while partition-aware resident proofs retain every genome/mutation/allele/sample and weight bit, including−0/−3.5.
+A separate real accepted-move CT witness starts raw PRE5/selected5/fresh Fitch4. R2 candidate6 (4→7) produces17N26E18M; refresh seed1979/ID2 ticket2 chooses stored cost4 despite CURRENT minimum3, then fresh Fitch4. R4 candidate12 (4→9) yields19N31E20M with inherited bridge6, distinct from minimum-refresh bridge1. Histories are retired35N109E then fresh55N189E, not a sum of simultaneously live trees; physical51N48E/duplicates28N17E are checked. Proper AC selection stays fixed with no refresh; the original CAA AC alternative remains in CURRENT. P1/chain and P4/CDRA qualify full16 slots, unchanged RAW bytes/live/genome metrics, legitimate shared MAIN allocation history, retired private owners and fully owned output after input/MERGE retirement. MAX reservation and actual distinct-budget work SUM are separately pinned.
+Guards cover native counted-plan borrowing/replay after plan retirement, invalid/reinitialized domains, automatic incompatibilities/aliases/prestop, exact184/240MiB admission, private SOURCE/TREE failure and fixed nonempty-boundary proper work. A later SOURCE1 refresh failure preserves the legitimate17N26E18M accepted prefix and prior owned output without inventing a completed iteration/objective. Pre-execution output-budget declaration order and `.allocations` member corrections were source-review fixes; no compile/runtime failure, repair retry or UNKNOWN outcome occurred. ALL FIRST runtime scopes pass: Release10 is retained old8+science1+guard1, while EACH D/A/U/T5 is one exact native matrix; no single Release10 matrix, CLI/private-grammar/history replay or real-data run is claimed.
+
+| Actual FIRST scope | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production | 42.223798303 | — | 130780 / — |
+| Release old8 | 22.525836819 | 2.713574761 | 107272 / 18240 |
+| Release science1 | 5.301239863 | .127181610 | 100740 / 16736 |
+| Release guard1 | 4.806606627 | .094123075 | 101796 / 16744 |
+| Debug5 | 26.245601922 | 2.544578057 | 131092 / 16728 |
+| ASan5 | 40.112901526 | 5.013158808 | 216380 / 368084 |
+| UBSan5 | 49.892857078 | 3.712534436 | 217048 / 22976 |
+| TSan5 | 32.308955622 | 12.929479689 | 150316 / 79304 |
+
+All builds used j2 under the shared global budget. Production configure.455611723s compiled33 C++/two archives; EACH Dev compiled38 C++/two archives/five executables, including actual combined raw/resident public-header fanout rather than isolated five-file cost. Release controls compiled8/linked8; each supplement1/1. Original configurations, manifests, raw logs and captured statuses0 remain external `campaign89-larch121.TEj3i9/app-qualification-summary.json`; App native work is drained. Reused incremental/nonisolated wait4 RSS measures max child/descendant, not simultaneous aggregate/compiler-only memory. All-local means local uniform choices, not uniform full trees; no timing/scaling win or full optimizer/non-ML parity is claimed.
 
 ## One hundred and twentieth campaign: authored trimmed-publication and save workflow
 
