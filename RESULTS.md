@@ -5,7 +5,26 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [resident prepared selected-DAG novelty diagnostics](#one-hundred-and-seventeenth-campaign-resident-prepared-selected-dag-novelty-diagnostics), qualified below. Final campaign closure reaches10/10 only after reviewed paired C85/scoped commits and the actual four-repo clean-drained fence under the SAME C76–85/larch108–117 goal.
+Current implementation: [owned all-minimum DAG trim](#one-hundred-and-eighteenth-campaign-owned-all-minimum-dag-trim), qualified below. The first NEW C86–95/larch118–127 pair counts once at reviewed paired C86/scoped-commit/four-repo clean-drained closure; earlier completed goals remain historical.
+
+## One hundred and eighteenth campaign: owned all-minimum DAG trim
+
+Reviewed plan `3845aff` precedes native production `d6def3a`, initial science `adfdc95` and guards `eca6d97`. minimum_mutation_plan::trim retains ALL root-reachable exact minimum edges per clade, including ties and shared children, in one independently owned DAG. A separate verifier proves exact closure, physical runtime-source embedding, payload/genomes and union record layout without TREE-only N−1/repeated-child rules. This reuses the existing cost plan/materializer; no RNG, count table, WORK/Fitch, new pool or resident transaction is introduced by trimming.
+The independent record fixture8N11E9M12A has tree costs[5,4,4]. Explicit membership removes node2/edges1,5,6, producing7N8E6M9A with BOTH minimum4 trees; fresh WORK Fitch is2. Nonempty CAA UA adds1 to record/Fitch costs and is inherited by the new APIs. Four tied completions retain9N15E0M, including physical payload-identical paths/shared descendants. Permuted IDs, binary names, no-op/multiallele records, reference/annotation/sample text, exact genomes and float bits survive. Whole text tables are copied, stale Newick is cleared and source_id records runtime provenance, not archival IDs. P1/P4 configurations do not claim parallel closure; owned outputs survive plan/source retirement.
+Projection selected M/A count the retained edge UNION, not each represented tree's objective. Logical reached-group work is7 clades/9 source edge entries in the pruned case (8 retained edges), versus12/15 for all ties; RNG/signature/choice fields stay0. Producer CURRENT includes the surviving output; verifier scratch retires to0. Source/plan bytes, metrics and budget ledgers stay immutable. Guards cover exact caps/aliases/freshness/stops/quota, destroyable partial outputs, negative closure/payload proofs and local-cost trimming when exact64 optimal-tree counting overflows.
+The FIRST five-test runtime failed only science48: the nonempty-UA case lacked the explicit CAA boundary required by legacy cost-plan setup, so that case never entered trim. TEST-only `42e4cc1` binds actual live graph UA in legacy setup/count/sample/WORK/standalone validation calls; NEW trim/verify remain NULL-boundary inheritance tests, with all literals/assertions intact. A separate FIRST guard COMPILE FAIL .465361496s/status1 used range-for on paged graph tables; TEST-only `bd417e7` uses indexed iteration. Production is unchanged. Retained old4 plus corrected new2 (science's second runtime attempt and guard's first) form composite Release6, without a single six-test matrix or old replay. FIRST D/A/U/T3 each pass; final captured/tool statuses0, no further failure or UNKNOWN outcome.
+
+| Actual scope | Build s | Test s | Build max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Release initial5: runtime4/5 FAIL | 14.628375319 | 4.419838787 | 102840 |
+| Release guard compile FIRST FAIL | .465361496 | — | 70128 |
+| Release new2: SCI retry + guard FIRST runtime | 4.626843329 | .063908897 | 89612 |
+| Debug3 FIRST | 9.685678058 | 1.200373981 | 130996 |
+| ASan3 FIRST | 14.364751145 | 2.721320719 | 136088 |
+| UBSan3 FIRST | 17.618638137 | 1.775422613 | 159312 |
+| TSan3 FIRST | 11.776215891 | 6.484495395 | 130728 |
+
+FIRST raw production configure.452311443/build21.671184046s/max-child RSS130612KiB,18 C++/one archive, j2, passed. Initial5 used five C++/five links; failed guard one attempted C++/no link, j2. Corrected new2 used two/two and each Dev21 C++/one archive/three links, exclusive j4 after C drain. Original runtime status8 and guard compile status1 remain distinct from later passes. Complete originals/configuration/runtime metrics remain external `campaign86-larch118.EBLP4e/app-qualification-summary.json`; native work is drained. Reused incremental/nonisolated wait4 RSS is max child/descendant, not simultaneous aggregate/compiler-only memory. No resident/CLI run, real-data acquisition, timing/scaling win or full sampling/non-ML parity is claimed.
 
 ## One hundred and seventeenth campaign: resident prepared selected-DAG novelty diagnostics
 

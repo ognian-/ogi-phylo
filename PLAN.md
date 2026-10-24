@@ -2,7 +2,9 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **0/10, SAME goal ACTIVE** from clean App50e8d8c /
+Exactly ten NEW campaigns; **1/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; nine remain.
+Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
 owns progress. Previous117 and earlier are completed history. Advance actual
@@ -10,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign118 — owned all-minimum mutation-record DAG trim: planned
+## Campaign118 — owned all-minimum mutation-record DAG trim: complete at reviewed clean closure,1/10
 
 Two existing production files sampling.hpp/sampling.cpp. Add native trim and
 exact verify_trim on minimum_mutation_plan, reusing generic selected-DAG emit /
@@ -43,6 +45,30 @@ Use P1/P4 configurations where meaningful without claiming the closure is
 parallel. NEW science/guard, nearest minimum/sampling controls and relevant
 sanitizers; record actual build/work/memory domains. No resident/full-parity or
 timing-win claim, broad history/full20B/release gate.
+
+Production `d6def3a`, science `adfdc95` and guards `eca6d97` add native owned trim /
+independent exact verification with no sampling-default or RNG change. Literal
+7N8E6M9A retains two minimum4 trees versus fresh Fitch2; all tied physical paths
+and shared children remain, and a cost-only2^64 family trims despite full-count
+overflow. Fresh/private source-PREP-candidate budget cuts, boundary inheritance,
+exact output caps, full payload/source-free ownership and false closures qualify.
+FIRST science runtime failed at existing nonempty-UA setup, before that case's trim;
+TEST-only `42e4cc1` supplies actual boundaries to setup/validation APIs. FIRST
+guard compile failed .465s on unsupported paged-table range-for; TEST-only
+`bd417e7` changes two loop headers/indexed references, retaining all predicates.
+Production remains unchanged; Release6 retains old4+repaired new2 without old
+replay: SCI runtime attempt2 and FIRST guard runtime PASS. FIRST D/A/U/T3 each
+PASS without further failures/repairs/retries/UNKNOWN/resident/CLI/replay.
+Raw production21.671s/max-child130,612KiB/18TUs includes public sampling.hpp
+fanout; reused incremental/max-child costs are not aggregate/compiler-only,
+cold-build or timing-win measurements. Native quota/cancellation can
+leave destroyable partial fresh output; this is not resident ALLNONE. Root DP,
+retained union records, copy/work/budget observations stay distinct. Paired C86
+all-FIRST qualification passes; both lanes are drained with originals/costs
+external86.EBLP4e. Final paired review/scoped commits and actual clean/drained
+closure count1 once under the SAME ACTIVE goal, leaving nine. Resident/script /
+optimizer trim use and full non-ML parity remain unfinished; no next scope is
+selected.
 
 ## Current authorization — C76–85 / larch108–117
 
