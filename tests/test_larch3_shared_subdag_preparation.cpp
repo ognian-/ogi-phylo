@@ -29,11 +29,32 @@ void selector_report(const merge_preparation_report& p,const graph& g,uint64_t e
   else CHECK(!p.borrowed_nodes&&!p.borrowed_genome_current_bytes&&p.validation.nodes_checked==g.nodes.size()&&p.validation.edges_checked==g.edges.size()&&
     p.projection_work.edges==p.selection.selected_nodes&&p.alternative_checks==p.selection.selected_edges-p.selection.selected_nodes);
 }
-void check_stage_maps(const prepared_subdag_context_batch_report& r,genome_mode genomes,bool late){
+void check_stage_maps(const prepared_subdag_context_batch_report& r,genome_mode genomes,bool late,bool retained){
   for(unsigned i=0;i<3;++i){const auto bytes=r.stages[i].transfer_map_bytes;
     if(genomes==genome_mode::copied)CHECK(!bytes);
     else {CHECK(bytes%sizeof(uint64_t)==0);if(!late)CHECK(bytes>0);}}
-  CHECK(r.stages[0].transfer_map_bytes==r.stages[2].transfer_map_bytes);
+  if(retained)CHECK(r.stages[0].transfer_map_bytes<=r.stages[2].transfer_map_bytes);
+  else CHECK(r.stages[0].transfer_map_bytes==r.stages[2].transfer_map_bytes);
+}
+void check_transfer_work(const prepared_subdag_context_batch_report& r,genome_mode genomes,bool shared,bool late,bool distinct){
+  const bool retained=shared&&genomes==genome_mode::shared;const auto& t=r.transfer;
+  if(!retained)CHECK(!r.unique_transfer_sources&&!t.attempted&&!t.prepared&&!t.poisoned&&!t.released&&!t.uses&&!t.calls&&!t.roots&&
+    !t.branches&&!t.memo_hits&&!t.zeroed_bytes&&!t.memo_copy_bytes&&!t.map_bytes);
+  else {const uint64_t uses=distinct?2:3;
+    CHECK(r.unique_transfer_sources==(distinct?2u:1u)&&t.attempted&&t.prepared&&!t.poisoned&&t.released&&t.first_input==0&&t.last_input==2&&
+      t.uses==uses&&t.calls==1&&t.source_branches&&t.roots==uses*(late?3u:8u)&&t.branches==(late?0u:1u)&&t.memo_hits==(late?0u:uses-1)&&
+      t.map_bytes==r.stages[2].transfer_map_bytes);
+    if(late)CHECK(!t.map_bytes&&!t.zeroed_bytes&&!t.memo_copy_bytes);
+    else CHECK(t.map_bytes&&t.zeroed_bytes);
+  }
+  uint64_t roots{},branches{},hits{},zeroed{},copied{};
+  for(unsigned i=0;i<3;++i){const auto& s=r.stages[i];const bool use=retained&&(!distinct||i!=1);CHECK(s.reused_transfer==use);
+    if(use){CHECK(s.transfer_branches==(!late&&!i?1u:0u)&&s.transfer_memo_hits==(!late&&i?1u:0u));
+      if(i)CHECK(!s.transfer_zeroed_bytes&&!s.transfer_memo_copy_bytes);
+      roots+=s.transfer_roots;branches+=s.transfer_branches;hits+=s.transfer_memo_hits;zeroed+=s.transfer_zeroed_bytes;copied+=s.transfer_memo_copy_bytes;}
+    else CHECK(!s.transfer_branches&&!s.transfer_memo_hits&&!s.transfer_zeroed_bytes&&!s.transfer_memo_copy_bytes);
+  }
+  CHECK(roots==t.roots&&branches==t.branches&&hits==t.memo_hits&&zeroed==t.zeroed_bytes&&copied==t.memo_copy_bytes);
 }
 void native(storage_backend storage,unsigned workers,bool shared,bool late,bool zeros=false){
   memory_budget state{64*mib},sources{32*mib},control{8*mib},out_memory{32*mib},scratch{32*mib};graph out{};error e{};ps::identity identity{};
@@ -66,7 +87,8 @@ void native(storage_backend storage,unsigned workers,bool shared,bool late,bool 
       const ps::charge ucharge[]{ps::observe(selected[0].memory),ps::observe(selected[1].memory)};
       const merge_preparation* requests[]{&selected[0].value,&selected[1].value,&selected[0].value};prepared_subdag_context_batch_report r{};
       REQUIRE(owner.add_subdags_prepared_final_contexts(requests,3,r,e));const auto& c=r.common;
-      check_stage_maps(r,options(state,storage).genomes,late);
+      check_stage_maps(r,options(state,storage).genomes,late,shared&&options(state,storage).genomes==genome_mode::shared);
+      check_transfer_work(r,options(state,storage).genomes,shared,late,late);
       CHECK(c.complete&&c.staged==3&&c.attached==3&&c.work.local_nodes==(late?12u:24u)&&c.work.internal_edges==(late?11u:27u)&&
         c.work.context_attachments==(late?3u:6u)&&identity.counts(owner,late,late?2:3,late?1:0,zeros?-0.0f:-3.5f)&&owner.metrics.graphs_added==1&&
         owner.metrics.source_nodes==11&&owner.metrics.source_edges==12&&owner.metrics.duplicate_nodes-before.duplicate_nodes==(late?8u:21u)&&
@@ -92,7 +114,8 @@ void resident(const char* const* paths,storage_backend storage,unsigned workers,
     const auto current=main.current(),allocated=main.allocation_count(),copied=main.tracked_copy_bytes(),held_limit=w.reserved_bytes();
     const larch3::subdag_novelty_options diagnostic{.enabled=true,.query_bytes=16*mib};larch3::object_handle result{};larch3::resident_subdag_prepared_final_report r{};
     REQUIRE(w.merge_subdags_final_prepared("owned",held[0],requests,3,diagnostic,result,r,e));const auto& c=r.common;const auto& f=r.subdags.common;
-    check_stage_maps(r.subdags,genome_mode::shared,late);
+    check_stage_maps(r.subdags,genome_mode::shared,late,shared);
+    check_transfer_work(r.subdags,genome_mode::shared,shared,late,scenario!=0);
     CHECK(c.published==1&&w.object_count()==16&&c.added==4&&r.unique_preparations==2&&r.unique_donors==dcount&&r.input_to_preparation[0]==0&&
       r.input_to_preparation[1]==1&&r.input_to_preparation[2]==0&&c.output_nodes==(late?15u:14u)&&c.output_edges==(late?23u:21u)&&c.output_mutations==(late?23u:22u)&&
       c.reserved_bytes==held_limit+o.merge_bytes+o.output_bytes+o.controller_bytes+2*o.merge_preparation_bytes+dcount*o.merge_donor_bytes+diagnostic.query_bytes&&
@@ -167,12 +190,20 @@ int bench(int argc,char** argv){
   printf("donor");integer("validation_nodes",d.validation.nodes_checked);integer("validation_edges",d.validation.edges_checked);integer("projection_edges",d.projection_work.edges);
   integer("projection_records",d.projection_work.mutation_records);integer("alternative_checks",d.alternative_checks);integer("handle_payload_bytes",d.payload_bytes);
   integer("validation_ns",d.validation_ns);integer("projection_ns",d.projection_ns);integer("alternative_ns",d.alternative_ns);putchar('\n');
+  const auto& t=imported.transfer;printf("transfer");integer("unique_sources",imported.unique_transfer_sources);integer("attempted",t.attempted);
+  integer("prepared",t.prepared);integer("poisoned",t.poisoned);integer("released",t.released);integer("first_input",t.first_input);integer("last_input",t.last_input);
+  integer("uses",t.uses);integer("calls",t.calls);integer("roots",t.roots);integer("source_branches",t.source_branches);integer("branches",t.branches);
+  integer("memo_hits",t.memo_hits);integer("zeroed_bytes",t.zeroed_bytes);integer("memo_copy_bytes",t.memo_copy_bytes);integer("memo_grows",t.memo_grows);
+  integer("dense_promotions",t.dense_promotions);integer("map_slots",t.map_slots);integer("map_bytes",t.map_bytes);integer("plan_ns",t.plan_ns);integer("cleanup_ns",t.cleanup_ns);putchar('\n');
   for(unsigned i=0;i<count;++i){printf("selector");integer("index",i);integer("source_edge",edges[i]);integer("nodes",u[i].selection.selected_nodes);integer("edges",u[i].selection.selected_edges);
     integer("validation_nodes",u[i].validation.nodes_checked);integer("validation_edges",u[i].validation.edges_checked);integer("projection_edges",u[i].projection_work.edges);
     integer("projection_records",u[i].projection_work.mutation_records);integer("alternative_checks",u[i].alternative_checks);integer("handle_payload_bytes",u[i].payload_bytes);
     integer("selection_payload_bytes",u[i].selection_payload_bytes);integer("structural_payload_bytes",u[i].structural_payload_bytes);integer("validation_ns",u[i].validation_ns);
     integer("projection_ns",u[i].projection_ns);integer("structure_ns",u[i].structure_ns);integer("import_map_bytes",imported.stages[i].transfer_map_bytes);
-    integer("import_roots",imported.stages[i].transfer_roots);integer("import_transfer_ns",imported.stages[i].transfer_ns);putchar('\n');}
+    integer("import_roots",imported.stages[i].transfer_roots);integer("import_transfer_ns",imported.stages[i].transfer_ns);
+    integer("reused_transfer",imported.stages[i].reused_transfer);integer("transfer_branches",imported.stages[i].transfer_branches);
+    integer("transfer_memo_hits",imported.stages[i].transfer_memo_hits);integer("transfer_zeroed_bytes",imported.stages[i].transfer_zeroed_bytes);
+    integer("transfer_memo_copy_bytes",imported.stages[i].transfer_memo_copy_bytes);putchar('\n');}
   printf("merge");integer("graphs_added",merged.graphs_added);integer("duplicate_nodes",merged.duplicate_nodes);integer("duplicate_edges",merged.duplicate_edges);
   integer("fragment_local_nodes",merged.fragment_local_nodes);integer("fragment_internal_edges",merged.fragment_internal_edges);integer("attachments",merged.fragment_context_attachments);putchar('\n');
   budget("source",source_memory);budget("merge",state);budget("donor",donor_memory);budget("controller",control);budget("output",output_memory);budget("validation",scratch);budget("writer",writer);
