@@ -2,8 +2,8 @@
 
 ## Current authorization — C86–95 / larch118–127
 
-Exactly ten NEW campaigns; **6/10 complete, SAME goal ACTIVE** after reviewed
-scoped commits and actual clean/drained closure; four remain.
+Exactly ten NEW campaigns; **7/10 complete, SAME goal ACTIVE** after reviewed
+scoped commits and actual clean/drained closure; three remain.
 Starting clean baseline App50e8d8c /
 shared6b399ff / Ca84a007 / libogi cd0b04f. The
 [new shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c8695--larch118127)
@@ -12,7 +12,7 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
-## Campaign124 — opt-in request-local shared donor preparation: planned
+## Campaign124 — opt-in request-local shared donor preparation: complete at reviewed clean closure,7/10
 
 Selected after91/123 closure10:06:17UTC, Appca777d7/shared80e0fd1/C8c27463.
 Current selected-DAG U(handle,edge) jobs repeat strict ALL-source validation and
@@ -57,6 +57,31 @@ validation/projection work, full-store/import-map bytes, allocations/copies, wal
 max-child RSS. Full donor materialization can lose on small selections; opt-in
 stays explicit, no timing/full20B gate. Reviewed results/scoped commits and actual
 clean/drained count7; full merging/optimizer/non-ML parity remains unfinished.
+
+Production `fe9d6ca`, SCI/benchmark `13918c9` and guard `a3d0db2` qualify on
+FIRST staged Release10 (old8+SCI1+guard1) and each FIRST D/A/U/T5, all j2; no App
+failures/repairs/retries/CLI or passing-check replay. D performs whole-source
+validation/projection once; U owns closure/partition structure and borrows D's
+store through query/import, with U→D→source retirement. Exact owner CURRENT,
+all-path corruption, wrong-source/aliases, D/U/query BASE-only barriers and real
+late stage/attachment poison prefixes passed. In the exact-budget guard, held
+144→160→176MiB distinguishes independent/shared/shared+oneQUERY, not API defaults.
+FIRST production32.907s/max-child129,444KiB/19CXX+2archives reports real header
+fanout. Incremental child RSS is neither aggregate nor isolated compiler RSS.
+Root then reserved a drained six-process real10k benchmark, workers4; every
+independent/shared output compared byte-equal. Overlap2 wall0.210674→0.209833s /
+RSS42,844→38,464KiB; overlap3 wall0.232273→0.229208s /48,428→41,568KiB.
+Narrow wall0.125911→0.141650s /29,456→31,800KiB regressed. Shared D retains
+4,306,640B CURRENT, and each U import map605,480B versus narrow independent
+4,168/4,424B; U validation/projection work is zero but full-store/map costs remain.
+These single pairs support opt-in reuse for overlap, not a universal timing win,
+full20B gate or changed independent default. Deterministic serial integration
+remains. C92 preserves its actual0/10 closer-budget failure/source repair and
+full affected retry; C FIRST D/A/U/T NEW2/48 also PASS. All native work is drained;
+originals remain external92.E4K6Jf. Reviewed scoped docs/commits and actual clean /
+drained fence precede count7 once: 7/10 leaves three under the SAME
+ACTIVE goal, actual6 until then. Broader merging/non-ML parity remains unfinished;
+no successor is selected.
 
 ## Campaign123 — one scripted whole-CURRENT automatic optimizer: complete at reviewed clean closure,6/10
 

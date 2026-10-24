@@ -5,7 +5,55 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [scripted whole-CURRENT optimizer pipeline](#one-hundred-and-twenty-third-campaign-scripted-whole-current-optimizer-pipeline), qualified below. Ordinal6 counts once at reviewed paired C91/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal; earlier completed goals remain historical.
+Current implementation: [shared donor preparation](#one-hundred-and-twenty-fourth-campaign-shared-donor-preparation), qualified below. Ordinal7 counts once at reviewed paired C92/scoped-commit/four-repo clean-drained closure under the SAME ACTIVE C86–95/larch118–127 goal. Earlier completed goals remain historical.
+
+## One hundred and twenty-fourth campaign: shared donor preparation
+
+Plans preceded joint production `fe9d6ca`, science `13918c9` and guards `a3d0db2`.
+Positive workspace merge_donor_bytes explicitly enables fresh request-local D owners;
+zero preserves independent preparation. D performs strict ALL-path validation and
+absolute-genome projection once; U selectors borrow its store through the joined
+D→U→optional BASE-query→ordered-stage→final-attach transaction. Donor-only objects
+reject import/query. Actual owner CURRENT is deduplicated; LIMIT admission retains
+separate D/U/OUTPUT/CTRL/QUERY owners. Borrowers and donors retire before snapshot.
+Science covers D1/U2/N3, distinct-identical D2, nonfirst paths/shared descendants,
+payloads/occurrences/weight bits/novelty, source-free outputs and real late poison
+prefixes. Guards cover corruption outside selected paths, roles, aliases and budgets.
+
+FIRST production passed32.906700s/max-child129,444KiB,19CXX+2archives at j2.
+FIRST staged Release10 (old8+science1+guard1) and FIRST Debug/ASan/UBSan/TSan5
+all passed, with no App failures, repairs or replay. Development runtimes were
+0.519393/0.920914/0.689579/2.563188s. Incremental timings and maximum child RSS
+are observations, not cold builds or aggregate compiler memory.
+
+Root then reserved a drained exclusive window for SIX fresh P4 processes on the
+frozen13,408N/15,523E/20,326M real10k DAG (1,109,961B, SHA256
+`9f318522acc9e87540af1d334ac0f76a876815cc41c0c8250af39e9b1fb390d9`).
+All six exited0; all three old/shared output pairs were byte-equal to each other
+and the input after source/D/U/MERGE retirement and compact validation/save.
+
+| Selectors | Independent → shared process wall | Maximum child RSS KiB |
+| --- | --- | --- |
+| Two overlapping:4062,4064 | 0.210674→0.209833s | 42,844→38,464 |
+| Three overlapping:+11543 | 0.232273→0.229208s | 48,428→41,568 |
+| Narrow/disjoint:14951,703 | 0.125911→0.141650s | 29,456→31,800 |
+
+Each shared U did zero validation/projection; D checked13,408N/15,523E and
+projected13,407edges/17,359records once. D retained4,306,640B during selection;
+214,528B handle payload is only part of that store. Each shared import map used
+605,480B, versus4,168/4,424B for the narrow independent selections. This identifies
+historical-donor-sized import maps as a concrete next frontier. Total tracked
+allocations/copies changed1207/4,745,050→1061/4,730,970 (overlap2),
+1433/5,476,720→1174/5,454,192 (overlap3),865/1,848,835→885/1,854,467 (narrow2).
+Only OUTPUT retained8,309,715B at completion. Printed legacy fragment counters
+do not include this final-context transaction; zero there does not mean zero work.
+These single pairs establish work/memory tradeoffs, not a general timing win.
+
+Original receipts, source epochs, failures on the paired C lane, raw benchmark
+logs/metrics, selector geometry and output identities remain outside Git in
+`../ogi-phylo-results/campaign92-larch124.E4K6Jf`, including
+`app-qualification-summary.json`, `root-bench-summary.json` and `root-bench.sh`.
+Full merging/optimizer/non-ML parity and broader scaling remain unfinished.
 
 ## One hundred and twenty-third campaign: scripted whole-CURRENT optimizer pipeline
 
