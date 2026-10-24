@@ -170,7 +170,7 @@ void lane_budget(const char* name,const larch3::resident_parallel_budget_totals&
   number("peak_upper_bound",b.peak_upper_bound_bytes);number("scratch_peak_upper_bound",b.scratch_peak_upper_bound_bytes);number("allocations",b.allocations);number("copies",b.tracked_copy_bytes);putchar('\n');}
 int benchmark(int argc,char** argv){if(argc!=5||strcmp(argv[1],"--bench")||(strcmp(argv[3],"1")&&strcmp(argv[3],"4")))return 2;
   const unsigned lanes=!strcmp(argv[3],"4")?4:1;const auto started=clock_ns();memory_budget main{256*mib},scratch{128*mib},writer{64*mib};error e{};
-  auto o=larch3_test::options(storage_backend::chain,lanes);o.max_nodes=20000;o.max_edges=40000;o.max_search_nodes=256;o.max_search_leaves=64;o.tile_sites=16;
+  auto o=larch3_test::options(storage_backend::chain,lanes);o.max_nodes=20000;o.max_edges=40000;o.max_search_nodes=20000;o.max_search_leaves=10000;o.tile_sites=16;
   o.max_active_sites=1000000;o.max_node_site_work=1000000000;o.controller_bytes=128*mib;o.working_bytes=64*mib;o.score_bytes=64*mib;o.output_bytes=128*mib;o.merge_bytes=256*mib;o.aggregate_bytes=4096*mib;
   larch3::workspace w{main,o};larch3::object_handle raw{};larch3::merger_handle merger{};larch3::resident_merger_begin_report began{};
   if(!w.load("source",argv[2],raw,e))return 1;const auto* input=w.graph_view(raw,e);
