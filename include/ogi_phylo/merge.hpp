@@ -199,10 +199,30 @@ struct prepared_fragment_context_batch_report {
 };
 struct prepared_subdag_stage_work : prepared_fragment_stage_work {
   uint64_t source_edge{}, source_parent{}, source_root{}, selected_nodes{}, selected_edges{}, selected_leaves{};
+  // Retained-session rows only: actual stage DELTAS. transfer_roots remains
+  // this row's logical attempts; transfer_map_bytes is the SHARED capacity
+  // high-water after this row, not additive per-row owned memory.
+  bool reused_transfer{};
+  uint64_t transfer_branches{}, transfer_memo_hits{}, transfer_zeroed_bytes{}, transfer_memo_copy_bytes{};
+};
+struct prepared_subdag_transfer_work {
+  bool attempted{}, prepared{}, poisoned{}, released{};
+  // Planned zero-based interval; uses counts actual cache-using stage entries.
+  uint64_t first_input{}, last_input{}, uses{};
+  // ONE retained session's cumulative work/capacity, including failed prefixes.
+  uint64_t source_branches{}, calls{}, roots{}, branches{}, memo_hits{};
+  uint64_t zeroed_bytes{}, memo_copy_bytes{}, memo_grows{}, dense_promotions{}, map_slots{}, map_bytes{};
+  // plan_ns overlaps allocation work in stage transfer_ns. Cleanup is outside
+  // row work, in common.total_ns, before suffix stages/final attachment.
+  uint64_t plan_ns{}, cleanup_ns{};
 };
 struct prepared_subdag_context_batch_report {
   fragment_context_batch_report common{};
   prepared_subdag_stage_work stages[3]{}; // Actual stage-only work, no prep/validation replay.
+  // ALL exact borrowed D stores eligible for shared->shared transfer (ABC=3),
+  // not graph/byte equality. N<=3 permits at most ONE source used repeatedly.
+  uint64_t unique_transfer_sources{};
+  prepared_subdag_transfer_work transfer{}; // Repeated source only; otherwise zero.
 };
 
 // One directly selected proper-subset DAG; no intermediate graph or borrowed
@@ -454,6 +474,9 @@ class merge_dag {
   // then ALL roots attach against ONE final prefix, including late contexts.
   // No selector/projection/label computation repeats here. Native failure poisons
   // its real partial prefix, even invalid requests/added0; only owned IDs survive.
+  // Repeated borrowed D stores share one transfer over their first..last row
+  // interval, releasing before suffix stages/final attachment. A,B,A can hold
+  // A's map alongside B's local map, charged to the same MERGE limit.
   bool add_subdags_prepared_final_contexts(const merge_preparation* const*, size_t,
                                            prepared_subdag_context_batch_report&, error&) noexcept;
   // Fully validate ordinary DONOR before trusting the selected edge parent's

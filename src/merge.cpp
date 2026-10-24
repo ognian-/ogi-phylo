@@ -957,18 +957,25 @@ struct merge_impl {
   }
   bool import_prepared_genomes(const merge_preparation& prepared,
       buffer<local_node>& local, uint64_t& roots, uint64_t& map_bytes,
-      uint64_t& elapsed, error& err, merge_metrics* observed = nullptr) noexcept {
+      uint64_t& elapsed, error& err, merge_metrics* observed = nullptr,
+      snapshot_detail::shared_genome_transfer* reused_transfer = nullptr) noexcept {
     snapshot_observation_timer transfer_timer{&elapsed};
     const auto& g = *prepared.source_;
     const auto& projected = prepared.projected_genomes();
-    snapshot_detail::shared_genome_transfer transfer{};
+    snapshot_detail::shared_genome_transfer local_transfer{};
+    auto& transfer = reused_transfer ? *reused_transfer : local_transfer;
     const bool shared = projected.mode() == genome_mode::shared && options.genomes == genome_mode::shared;
     struct map_observation {
       const snapshot_detail::shared_genome_transfer& transfer; uint64_t& bytes; bool shared;
       ~map_observation() { if (shared) bytes = transfer.metrics().map_bytes; }
     } observe{transfer,map_bytes,shared};
-    if (shared && !(prepared.borrowed_donor_ ? transfer.prepare_reachable(projected,genome_storage,err)
-                                           : transfer.prepare(projected,genome_storage,err))) return false;
+    if (reused_transfer) {
+      // The private request-local caller routes only the exact source store
+      // used to prepare the session; numeric handles are not a store proof.
+      if (!shared || !transfer.bound_to(genome_storage))
+        return fail(err,errc::invalid_graph,0,"retained prepared transfer is not bound to this merge owner");
+    } else if (shared && !(prepared.borrowed_donor_ ? transfer.prepare_reachable(projected,genome_storage,err)
+                                                  : transfer.prepare(projected,genome_storage,err))) return false;
     buffer<genome_entry> copied{memory, true};
     const auto* selected = prepared.selected_;
     const auto order_count = selected ? uint64_t(selected->order.size()) : g.topological.size();
@@ -993,7 +1000,8 @@ struct merge_impl {
   }
   bool stage_prepared_fragment(const merge_preparation& prepared,
       merge_prepared_fragment_report& report, uint64_t& canonical_root,
-      uint64_t& source_root, float& weight, merge_metrics& metrics, error& err) noexcept {
+      uint64_t& source_root, float& weight, merge_metrics& metrics, error& err,
+      snapshot_detail::shared_genome_transfer* reused_transfer = nullptr) noexcept {
     const auto& g = *prepared.source_; const auto& s = *prepared.structure_;
     const auto* selected = prepared.selected_;
     auto& work = report.work;
@@ -1014,7 +1022,7 @@ struct merge_impl {
     setup.finish();
     add_timer ingestion{work.local_ns};
     const auto transferred = import_prepared_genomes(prepared, local, report.transfer_roots,
-        report.transfer_map_bytes, report.transfer_ns, err);
+        report.transfer_map_bytes, report.transfer_ns, err, nullptr, reused_transfer);
     work.local_nodes = report.transfer_roots;
     if (!transferred) return false;
     for (uint64_t id = selected ? 0 : 1; id < g.nodes.size(); ++id) {
@@ -2723,6 +2731,9 @@ bool merge_dag::add_subdags_prepared_final_contexts(const merge_preparation* con
   final_fragment_account account{batch,err};
   if (!usable()) return fail(err,errc::invalid_graph,0,"merge owner is uninitialized or poisoned");
   auto& m = *impl_; m.okay = false;
+  const genome_store* transfer_sources[3]{};
+  const genome_store* retained_source{};
+  size_t retained_first=count, retained_last=count;
   {
     add_timer setup{batch.work.setup_ns};
     if (!valid_span) return fail(err,errc::resource_limit,0,"prepared final subdag contexts require 1..3 inputs");
@@ -2737,9 +2748,23 @@ bool merge_dag::add_subdags_prepared_final_contexts(const merge_preparation* con
       fail(err,errc::invalid_graph,i,"prepared final subdag contexts require independent selected-DAG preparations");
       batch.inputs[i].problem = err.code; batch.inputs[i].problem_offset = err.offset; return false;
     }
+    for (size_t i=0;i<count;++i) {
+      const auto& prepared=*sources[i]; const auto& projected=prepared.projected_genomes();
+      if (!prepared.borrowed_donor_ || projected.mode()!=genome_mode::shared || m.options.genomes!=genome_mode::shared) continue;
+      transfer_sources[i]=&projected; bool first=true;
+      for (size_t k=0;k<i;++k) if (transfer_sources[k]==&projected) {
+        first=false;
+        if (!retained_source) { retained_source=&projected; retained_first=k; }
+        if (retained_source==&projected) retained_last=i;
+      }
+      if (first) ++report.unique_transfer_sources;
+    }
+    if (retained_source) {
+      report.transfer.first_input=retained_first; report.transfer.last_input=retained_last;
+    }
   }
   const auto leaf_sets_before = m.leaf_sets.size(); staged_fragment staged[3]{};
-  for (size_t i = 0; i < count; ++i) {
+  const auto stage_one = [&](size_t i, snapshot_detail::shared_genome_transfer* reused) noexcept {
     const auto& prepared = *sources[i]; const auto& selected = *prepared.selected_;
     auto& row = batch.inputs[i]; auto& observed = report.stages[i];
     observed.source_edge = selected.edge; observed.source_parent = selected.parent; observed.source_root = selected.root;
@@ -2748,14 +2773,50 @@ bool merge_dag::add_subdags_prepared_final_contexts(const merge_preparation* con
     row.stage_attempted = true; ++batch.stage_attempted;
     merge_prepared_fragment_report local{};
     local.source_nodes = prepared.source_->nodes.size(); local.source_edges = prepared.source_->edges.size();
+    snapshot_detail::transfer_metrics before{};
+    if (reused) { observed.reused_transfer=true; ++report.transfer.uses; before=reused->metrics(); }
     const auto started = clock_ns();
     row.staged = m.stage_prepared_fragment(prepared,local,staged[i].canonical_root,
-                                          staged[i].source_root,staged[i].weight,metrics,err);
+                                          staged[i].source_root,staged[i].weight,metrics,err,reused);
     row.stage_ns = clock_ns()-started;
     copy_prepared_stage(local,observed); add_fragment_work(batch.work,local.work);
+    if (reused) {
+      const auto& after=reused->metrics();
+      observed.transfer_branches=after.branches-before.branches;
+      observed.transfer_memo_hits=after.memo_hits-before.memo_hits;
+      observed.transfer_zeroed_bytes=after.zeroed_bytes-before.zeroed_bytes;
+      observed.transfer_memo_copy_bytes=after.memo_copy_bytes-before.memo_copy_bytes;
+    }
     if (!row.staged) { row.problem = err.code; row.problem_offset = err.offset; return false; }
-    ++batch.staged;
-  }
+    ++batch.staged; return true;
+  };
+  for (size_t i=0;i<retained_first;++i) if (!stage_one(i,nullptr)) return false;
+  if (retained_source) {
+    // At most one exact source repeats among N<=3. The lexical interval keeps
+    // its memo across an unrelated middle row, without retaining that row's
+    // local memo afterward. Both are charged when they coexist.
+    snapshot_detail::shared_genome_transfer transfer{};
+    struct transfer_cleanup {
+      snapshot_detail::shared_genome_transfer& session; prepared_subdag_transfer_work& out;
+      ~transfer_cleanup() {
+        const auto& work=session.metrics();
+        out.poisoned=work.failures!=0; out.source_branches=work.source_branches;
+        out.calls=work.calls; out.roots=work.roots; out.branches=work.branches; out.memo_hits=work.memo_hits;
+        out.zeroed_bytes=work.zeroed_bytes; out.memo_copy_bytes=work.memo_copy_bytes;
+        out.memo_grows=work.memo_grows; out.dense_promotions=work.dense_promotions;
+        out.map_slots=work.map_slots; out.map_bytes=work.map_bytes; out.plan_ns=work.plan_ns;
+        const auto started=clock_ns(); session.release_workspace();
+        out.cleanup_ns=clock_ns()-started; out.released=true;
+      }
+    } cleanup{transfer,report.transfer};
+    report.transfer.attempted=true;
+    report.transfer.prepared=transfer.prepare_reachable(*retained_source,m.genome_storage,err);
+    if (!report.transfer.prepared) return false;
+    for (size_t i=retained_first;i<=retained_last;++i)
+      if (!stage_one(i,transfer_sources[i]==retained_source?&transfer:nullptr)) return false;
+  } // Retained scratch/bindings retire before suffix stages or attachment.
+  if (retained_source) for (size_t i=retained_last+1;i<count;++i)
+    if (!stage_one(i,nullptr)) return false;
   batch.final_prefix_nodes = m.nodes.size(); fragment_work_view work{batch.work};
   for (size_t i = 0; i < count; ++i) {
     auto& row = batch.inputs[i]; row.attach_attempted = true; ++batch.attach_attempted;
