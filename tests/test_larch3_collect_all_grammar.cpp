@@ -18,7 +18,7 @@ struct fixture {
   l::original_arguments arguments{};
   g::status outcome{}, composed{};
   g::native_result result{g::native_result::ready};
-  size_t bindings{23}, extra_reads{};
+  size_t bindings{24}, extra_reads{};
   uint16_t expected_action{21};
   uint64_t calls{};
 };

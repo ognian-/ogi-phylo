@@ -14,7 +14,7 @@ static_assert(sizeof(ckit::fact_value{}.words)/sizeof(uint64_t)==16 && ckit::del
 struct fixture {
   bool meaning{}; l::resident_command_syntax syntax{}; l::original_arguments arguments{};
   g::status outcome{},composed{}; g::native_result result{g::native_result::ready};
-  size_t bindings{23},extra_reads{}; uint16_t action{22}; uint64_t calls{};
+  size_t bindings{24},extra_reads{}; uint16_t action{22}; uint64_t calls{};
 };
 ckit::options options(){ckit::options o{};o.budget.source_bytes=4096;o.budget.regions=16;
   o.budget.tokens=256;o.budget.facts=128;o.budget.rules=1;return o;}
