@@ -12,6 +12,38 @@ non-ML merging/optimizer workflows with explicit lifetimes, ordered integration,
 payload/occurrence correctness and useful performance feedback; novel algorithms
 follow parity. Commit plans before code and count reviewed clean/drained pairs.
 
+## Campaign126 — reuse reachable transfer across ordered donor imports: planned
+
+Selected after93/125 closure11:45:42UTC, Appd96870a/shared0203134/Cd1d4ef2.
+App125 still rebuilds reachable memos and dense promotions for each ordered stage
+that imports the same projected D store. Change only merge.hpp and merge.cpp:
+within add_subdags_prepared_final_contexts reuse ONE existing reachable-transfer
+session for an EXACT borrowed D store referenced more than once among N<=3.
+At most one store can repeat. Do not coalesce equal bytes from distinct owners.
+Other prepared/default/snapshot/copied paths and deterministic N order stay exact.
+
+Bind at first relevant stage; release after last use before any later unrelated
+stage or final attachment. A,B,A retains A across B, so both A and B maps can be
+live; report/charge that actual overlap under existing MERGE LIMIT. No stage
+reordering, quota fallback, persistent cache, new option/pool/TU or general API.
+Preserve one-shot/store/source-growth/output and D/source immutable lifetimes;
+partial failure still poisons native MERGE with truthful stage/attachment prefix.
+Existing destination handles remain owned after session/source retirement.
+Separate per-stage actual transfer deltas from once-per-session unique/cumulative
+work and simultaneous scratch, including failure; never sum repeated cumulative
+snapshots as fresh work. Release all borrowed state before final context attach.
+
+Native60 authors App2; review30 full source peer. Ctest29 authors independent
+native tests for N repeats/permutations, exact versus identical distinct D stores,
+A,A,B/A,B,A lifetimes/overlap, quota failure and honest prefixes. Evidence60 owns
+integration SCI/affected125 controls; apptest60 qualifies native/resident cone,
+not CLI history. Source/test peers before root native admission, global max4 jobs.
+Root separately reserves drained six-process frozen real10k selector/input recipe;
+report session/map/promotion work, bytes/copies/peak/wall/RSS and byte-equal output,
+including regressions. Full D store/selector metadata remain; no required timing
+win/full20B/parity gate. Reviewed scoped commits/actual clean-drained closure
+count9 once under SAME ACTIVE goal, one then remains; no tenth scope selected.
+
 ## Campaign125 — reachable genome import memo for shared donors: complete at reviewed clean closure,8/10
 
 Selected after92/124 closure11:16:07UTC, Appd0b5d00/sharedb2c8d9a/C3901547.
