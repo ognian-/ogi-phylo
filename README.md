@@ -15,6 +15,32 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
+The retained optimizer can continue across fresh script submissions and `--stay`
+commands after `merger_begin`:
+
+```text
+merger_optimize_begin(builder,1979,12,32,sampling(minimum,134217728,134217728),rounds(100,10,1,8192,64));
+merger_optimize_status(builder);
+merger_optimize_step(builder,4);
+```
+
+Begin executes one iteration; step executes up to four. Read `terminal` before
+stepping again. A new admitted begin restarts the saved run on the current DAG.
+The tuple specifies seed/start/minimum leaves, sampling mode/source/tree byte
+limits, then total iterations/patience/stages/pair cap/maximum leaves. Bounds0/0
+select the whole tree; positive bounds enable clade selection, with actual whole
+or no-eligible fallback reported. Each iteration starts from one CURRENT tree;
+each stage keeps at most one eligible SPR alternative. `--workers` supplies its scoring lanes.
+The initial CURRENT sampling/Fitch stage still processes the whole tree, so its
+search and memory limits must fit that tree even when the selected clade is small.
+Access/emission policies remain explicit, for example
+`--fitch-genome-access stream-bulk --fitch-emission journal`.
+
+Read-only status/publication preserve the cursor. Other DAG mutations can make it
+stale; begin a new run to continue from the changed DAG. Only scalar progress
+survives between calls; private trees, workspaces and workers retire after a call.
+Older campaign notes below retain their original scopes.
+
 App85 adds native-only `workspace::walk_merger_checkpoints`: sample/init once,
 verify/ingest baselines FIRST, then join one continued step per active row and
 freshly verify ALL eligible total+UA endpoints before ordered level ingestion.

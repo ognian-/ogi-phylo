@@ -2,14 +2,14 @@
 
 ## Current authorization — C96–100 / larch128–132
 
-Exactly FIVE NEW campaigns; **3/5 complete, SAME goal ACTIVE**. Clean baseline
+Exactly FIVE NEW campaigns; **4/5 complete, SAME goal ACTIVE**. Clean baseline
 Appf9f9f2b / sharedbcef257 / Cfc0d5a1 / libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c96100--larch128132)
 owns counting. App127/earlier stay completed history. Commit concrete plans before
-code, preserve failures/local commits, no pushes; root max4 native jobs. Two
-campaigns remain. Advance real non-ML parity and measured scaling.
+code, preserve failures/local commits, no pushes; root max4 native jobs. One
+campaign remains. Advance real non-ML parity and measured scaling.
 
-## Campaign131 — persistent scripted optimizer begin/step/status: implementing
+## Campaign131 — persistent scripted optimizer begin/step/status: complete
 
 Selected after actual Run3 closure17:46:55UTC. Store ONE scalar run cursor inline
 in existing merger_owner; no registry/TREE/WORK lifetime extension. New authored
@@ -30,7 +30,22 @@ whole+clade/modes/full slots/source-free output, restart/stale duplicate weights
 READY neutrality, retirement, quota/cancel/admitted-failure/EPIPE and old commands.
 Exact native/CLI/scoped sanitizers, compile/RSS/fanout/owner costs; root max4 jobs /
 drained windows. No required timing/biology/full20B win or new kernel. Reviewed
-commits/actual clean-drained closure count4 once; current3/5 until then, Run5 later.
+commits/actual clean-drained closure count Run4 once,4/5; Run5 derived afterward.
+
+Production4afa4a0/tests ed862b8/c4f396a pass FIRST R11/D5/A4/U4/T4,12newCLI children
+eachprofile/60total, all23 captured phases0. One test-only whole-description handler
+binding expectation corrected BEFORE execution. No native failure/repair/replay /
+diagnostic. New3command/source-free status/cursor behavior, cross-submission TOTAL6,
+clade/root/noeligible/modes/fullslots/restart/stale/quota/cancel/EPIPE verified.
+Root separately runs one frozen real10k bulk/journal/workers4 --stay session:
+begin then fresh step/status, global0/1 starts12/13 select proper38/49tips. It
+ends next2/terminaliterationlimit/best17054/idle1/lanes4; baselines2/alternatives0.
+Publish→retire(releasedCURRENT0)→validate→save succeeds; byte-identical98f24fa3
+owned output. Process2.792150748s/maxchildRSS57740KiB, not a kernel/biological /
+whole10k exhaustive or20B scaling claim. Both lanes/window drained; C99 retains
+original helper-capacity failure and narrow TEST repair separately. Original
+receipts99.1NIKvB; final paired docs/review/commits/actual clean-drained closure
+count4 once. SAME goal ACTIVE,4/5, with one remaining.
 
 ## Campaign130 — resumable CURRENT rounds and measured policy breakdown: complete
 
