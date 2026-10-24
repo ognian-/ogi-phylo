@@ -667,13 +667,16 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     fail(err,errc::invalid_graph,0,"invalid minimum sampling policy"); return finish(false);
   }
   if (copied.sampling_domain != tree_sampling_domain::minimum_records &&
-      copied.sampling_domain != tree_sampling_domain::all_local) {
+      copied.sampling_domain != tree_sampling_domain::all_local &&
+      copied.sampling_domain != tree_sampling_domain::all_uniform) {
     fail(err,errc::invalid_graph,0,"invalid tree sampling domain"); return finish(false);
   }
-  if (copied.sampling_domain == tree_sampling_domain::all_local &&
+  if (copied.sampling_domain != tree_sampling_domain::minimum_records &&
       (copied.sampling_policy == minimum_sampling_policy::full_minimum_trees ||
        (drift && drift->operation.enabled))) {
-    fail(err,errc::invalid_graph,0,"all-local automatic sampling requires local edges and disabled drift"); return finish(false);
+    fail(err,errc::invalid_graph,0,copied.sampling_domain == tree_sampling_domain::all_local
+      ? "all-local automatic sampling requires local edges and disabled drift"
+      : "ALL-uniform automatic sampling requires local edges and disabled drift"); return finish(false);
   }
   if (!count || count > 4 || !copied.max_iterations || copied.max_iterations > 4 ||
       !copied.patience || copied.patience > 4 || !radii.max_stages || radii.max_stages > 64 ||
@@ -780,6 +783,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     last.completed = succeeded; last.cancelled = common.cancelled; last.total_ns = clock_ns()-began;
     trace.prepared = report.initial.complete; trace.completed = succeeded; trace.cancelled = common.cancelled || report.initial.cancelled;
     trace.initial_minimum_trees = report.initial.preparation.minimum_trees;
+    trace.initial_count_scope = report.initial.preparation.count_scope;
+    trace.initial_all_trees = report.initial.preparation.all_trees;
     trace.initial_count_payload_bytes = report.initial.preparation.count_payload_bytes;
     trace.initial_count_nodes = report.initial.preparation.count_nodes;
     trace.initial_count_edges = report.initial.preparation.count_edges;

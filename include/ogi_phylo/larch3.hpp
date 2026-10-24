@@ -1066,8 +1066,9 @@ struct automatic_round_options {
   // drift retries in this call. Objective-only DP probes remain count-free.
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
   // Source selection in original CURRENT and conditional whole refresh.
-  // all_local permits worse stored-record trees, while the PRE objective
-  // remains the CURRENT minimum. It requires local_edges and disabled drift.
+  // all_local/all_uniform permit worse stored-record trees, while the PRE
+  // objective remains the CURRENT minimum. Both require local_edges and no
+  // drift; all_uniform prepares one optional exact64 ALL-completion table.
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
 };
 struct resident_auto_round_trace {
@@ -1079,6 +1080,8 @@ struct resident_auto_round_trace {
   uint64_t initial_score[4]{}, initial_ua_score[4]{};
   uint64_t initial_sampled_mutations[4]{}; // Actual selected records, before fresh Fitch.
   uint64_t initial_minimum_trees{}, initial_count_payload_bytes{}, initial_count_nodes{}, initial_count_edges{};
+  tree_count_scope initial_count_scope{tree_count_scope::none};
+  uint64_t initial_all_trees{};
   uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{}, completed_stages{}, refresh_completed{};
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
 };

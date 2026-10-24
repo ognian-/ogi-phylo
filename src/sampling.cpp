@@ -325,7 +325,7 @@ bool minimum_mutation_plan::verify_trim(const graph& candidate, const load_optio
 
 bool tree_sampler::initialize(const graph& source, const load_options& options, error& err) noexcept {
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
-  minimum_ = nullptr;
+  minimum_ = nullptr; all_counts_ = nullptr;
   if (!options.memory || !options.workers || options.workers > 256)
     return fail(err, errc::resource_limit, 0, "invalid sampling memory or worker budget");
   if (source.nodes.size() > uint64_t(__INT64_MAX__) || source.edges.size() > uint64_t(__INT64_MAX__) ||
@@ -342,17 +342,21 @@ bool tree_sampler::initialize(const minimum_mutation_plan& plan, error& err) noe
   return initialize(plan,tree_sampling_domain::minimum_records,err);
 }
 bool tree_sampler::initialize(const minimum_mutation_plan& plan, tree_sampling_domain domain, error& err) noexcept {
-  if (domain != tree_sampling_domain::minimum_records && domain != tree_sampling_domain::all_local)
+  if (domain != tree_sampling_domain::minimum_records && domain != tree_sampling_domain::all_local &&
+      domain != tree_sampling_domain::all_uniform)
     return fail(err,errc::invalid_graph,0,"invalid tree sampling domain");
   err = {};
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
-  minimum_ = nullptr;
+  minimum_ = nullptr; all_counts_ = nullptr;
   if (!plan.source_ || !plan.source_->finalized || !plan.memory_ ||
       plan.costs_.size() != plan.source_->nodes.size() ||
-      (plan.policy_ == minimum_sampling_policy::full_minimum_trees &&
+      (plan.count_scope_ != tree_count_scope::none &&
         (plan.counts_.size() != plan.source_->nodes.size() || !plan.counts_[size_t(plan.source_->root)])))
     return fail(err, errc::invalid_graph, 0, "tree sampler needs a prepared minimum-mutation plan");
+  if (domain == tree_sampling_domain::all_uniform && plan.count_scope_ != tree_count_scope::all)
+    return fail(err,errc::invalid_graph,0,"ALL-uniform sampling requires a prepared ALL count table");
   source_ = plan.source_; minimum_ = domain == tree_sampling_domain::minimum_records ? &plan : nullptr;
+  all_counts_ = domain == tree_sampling_domain::all_uniform ? &plan : nullptr;
   return true;
 }
 
@@ -386,7 +390,9 @@ bool tree_sampler::sample(uint64_t seed, uint64_t logical_sample_id, graph& resu
     if (!sampling_detail::select(source, seed, logical_sample_id, remap,
                                  selected_nodes, selected_edges, offsets, metrics, err,
                                  minimum_ ? minimum_->costs_.data() : nullptr,
-                                 minimum_ ? minimum_->counts_.data() : nullptr)) return false;
+                                 all_counts_ ? all_counts_->counts_.data() :
+                                   minimum_ && sampling_policy() == minimum_sampling_policy::full_minimum_trees
+                                     ? minimum_->counts_.data() : nullptr)) return false;
     plan = sampling_detail::graph_shape(source, metrics);
     uint64_t payload_bytes{};
     if (!sampling_detail::payload_size(plan, payload_bytes, err)) return false;

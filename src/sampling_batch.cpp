@@ -273,9 +273,9 @@ void account_view(const sampled_tree_view& value, sampling_batch_metrics& metric
 }
 bool check_preparation_budget(const tree_sampler& sampler,
                                const sampling_batch_options& options, error& err) noexcept {
-  if (!sampler.minimum_policy()) return true;
-  const auto* source = sampler.source();
   const auto* prepared = sampler.preparation_memory();
+  if (!prepared) return true;
+  const auto* source = sampler.source();
   // Admission/accounting already counts these unique budgets. A third plan
   // owner or a worker-private output budget is deliberately not supported.
   return (source && prepared &&
@@ -477,6 +477,7 @@ bool check_spr_merge_jobs(const tree_sampler& sampler, const spr_merge_options& 
     return fail(err, errc::invalid_graph, 0, "invalid retained SPR source, mode or records");
   if (sampler.minimum_policy())
     return fail(err, errc::unsupported, 0, "minimum-mutation sampling does not support retained source views");
+  if (!check_preparation_budget(sampler, options, err)) return false;
   if (!checked_mul(count, sizeof(spr_merge_job), span) || span > __SIZE_MAX__ ||
       span > __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(jobs))
     return fail(err, errc::overflow, 0, "retained SPR record span overflow");

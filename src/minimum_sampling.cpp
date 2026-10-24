@@ -32,10 +32,23 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
 bool minimum_mutation_plan::initialize(const graph& source, const load_options& options,
                                        minimum_sampling_policy policy, minimum_mutation_report& report,
                                        error& err, ogi::stop_token stop) noexcept {
+  return initialize(source,options,policy,
+      policy==minimum_sampling_policy::full_minimum_trees
+        ?tree_count_scope::minimum:tree_count_scope::none,report,err,stop);
+}
+bool minimum_mutation_plan::initialize(const graph& source, const load_options& options,
+                                       minimum_sampling_policy policy, tree_count_scope scope,
+                                       minimum_mutation_report& report, error& err,
+                                       ogi::stop_token stop) noexcept {
   if (policy != minimum_sampling_policy::local_edges && policy != minimum_sampling_policy::full_minimum_trees)
     return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
+  if (!((scope==tree_count_scope::none&&policy==minimum_sampling_policy::local_edges)||
+        (scope==tree_count_scope::minimum&&policy==minimum_sampling_policy::full_minimum_trees)||
+        (scope==tree_count_scope::all&&policy==minimum_sampling_policy::local_edges)))
+    return fail(err,errc::invalid_graph,0,"tree count scope does not match minimum sampling policy");
   report = {}; err = {};
   report.policy = policy;
+  report.count_scope = scope;
   preparation_observer observed{report, options.memory, err};
   if (source_)
     return fail(err, errc::invalid_graph, 0, "minimum-mutation plan initialized twice");
@@ -101,7 +114,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
   }
   if (cancelled()) return false;
   buffer<uint64_t> counted{*options.memory};
-  if (policy == minimum_sampling_policy::full_minimum_trees) {
+  if (scope == tree_count_scope::minimum) {
     phase_timer counting{report.count_ns};
     if (!counted.resize(size_t(source.nodes.size()),err) ||
         !checked_mul(counted.capacity(),sizeof(uint64_t),report.count_payload_bytes)) {
@@ -182,10 +195,64 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
     }
     if (cancelled()) return false;
     report.minimum_trees = counted[size_t(source.root)];
+  } else if (scope == tree_count_scope::all) {
+    phase_timer counting{report.count_ns};
+    if (!counted.resize(size_t(source.nodes.size()),err) ||
+        !checked_mul(counted.capacity(),sizeof(uint64_t),report.count_payload_bytes)) {
+      if (err.code == errc::none) fail(err,errc::overflow,0,"all-tree count table byte count overflow");
+      return false;
+    }
+    for (auto& count : counted) count = 0;
+    counted[size_t(source.root)] = 1;
+    // Reuse the count table as marks, including every root-reachable physical
+    // family regardless of cost. Unreachable multiplicities are not sampled.
+    for (uint64_t at = 0; at < source.topological.size(); ++at) {
+      if (cancelled()) return false;
+      const auto id = source.topological[at];
+      if (!counted[size_t(id)]) continue;
+      ++report.count_mark_nodes;
+      const auto& node = source.nodes[id];
+      for (uint64_t edge_at = 0; edge_at < node.outgoing_count; ++edge_at) {
+        const auto edge_id = source.outgoing[node.outgoing_begin+edge_at];
+        ++report.count_mark_edges;
+        counted[size_t(source.edges[edge_id].child)] = 1;
+      }
+    }
+    for (uint64_t remaining = source.topological.size(); remaining; --remaining) {
+      if (cancelled()) return false;
+      const auto id = source.topological[remaining-1];
+      if (!counted[size_t(id)]) continue;
+      ++report.count_nodes;
+      const auto& node = source.nodes[id];
+      uint64_t product{1};
+      for (uint64_t begin = 0; begin < node.outgoing_count;) {
+        const auto clade = source.edges[source.outgoing[node.outgoing_begin+begin]].clade;
+        auto end = begin+1;
+        while (end < node.outgoing_count &&
+               source.edges[source.outgoing[node.outgoing_begin+end]].clade == clade) ++end;
+        ++report.count_clades;
+        uint64_t sum{};
+        for (auto edge_at = begin; edge_at < end; ++edge_at) {
+          const auto edge_id = source.outgoing[node.outgoing_begin+edge_at];
+          const auto weight = counted[size_t(source.edges[edge_id].child)];
+          ++report.count_edges;
+          if (!weight)
+            return fail(err,errc::invalid_graph,edge_id,"all-tree count missed a reachable child");
+          if (!checked_add(sum,weight,sum))
+            return fail(err,errc::overflow,edge_id,"all-tree clade count overflow");
+        }
+        if (!checked_mul(product,sum,product))
+          return fail(err,errc::overflow,id,"all-tree product count overflow");
+        begin = end;
+      }
+      counted[size_t(id)] = product;
+    }
+    if (cancelled()) return false;
+    report.all_trees = counted[size_t(source.root)];
   }
   report.minimum_mutations = candidate[size_t(source.root)];
   costs_ = static_cast<buffer<uint64_t>&&>(candidate);
-  counts_ = static_cast<buffer<uint64_t>&&>(counted); policy_ = policy;
+  counts_ = static_cast<buffer<uint64_t>&&>(counted); policy_ = policy; count_scope_ = scope;
   source_ = &source; memory_ = options.memory;
   report.payload_bytes = payload_bytes;
   report.prepared = true;

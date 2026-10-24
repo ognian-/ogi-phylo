@@ -26,7 +26,8 @@ struct sampling_consumer_metrics {
 };
 class sampled_tree_view;
 enum class minimum_sampling_policy : uint8_t { local_edges, full_minimum_trees };
-enum class tree_sampling_domain : uint8_t { minimum_records, all_local };
+enum class tree_sampling_domain : uint8_t { minimum_records, all_local, all_uniform };
+enum class tree_count_scope : uint8_t { none, minimum, all };
 
 // One preparation attempt. payload_bytes is the uint64 cost table only;
 // budget observations include all current/peak charges in its owning budget.
@@ -45,6 +46,8 @@ struct minimum_mutation_report {
   // that candidate retires before the final owning-budget CURRENT observation.
   uint64_t minimum_trees{}, count_payload_bytes{}, count_mark_nodes{}, count_mark_edges{};
   uint64_t count_nodes{}, count_edges{}, count_clades{}, count_ns{};
+  tree_count_scope count_scope{tree_count_scope::none};
+  uint64_t all_trees{}; // ALL physical completions, never minimum_trees.
 };
 struct minimum_trim_report {
   bool attempted{}, complete{}, cancelled{};
@@ -76,6 +79,7 @@ class minimum_mutation_plan {
   buffer<uint64_t> costs_{};
   buffer<uint64_t> counts_{};
   minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
+  tree_count_scope count_scope_{tree_count_scope::none};
   friend class tree_sampler;
  public:
   minimum_mutation_plan() noexcept = default;
@@ -90,6 +94,11 @@ class minimum_mutation_plan {
   // fails before publishing this plan. Invalid policy leaves report unchanged.
   bool initialize(const graph&, const load_options&, minimum_sampling_policy,
                   minimum_mutation_report&, error&, ogi::stop_token = {}) noexcept;
+  // ALL reuses the optional count table without filtering by record cost.
+  // Valid pairs are none/local_edges, minimum/full_minimum_trees, all/local_edges.
+  // Invalid pairs leave this plan and the caller report untouched.
+  bool initialize(const graph&, const load_options&, minimum_sampling_policy, tree_count_scope,
+                  minimum_mutation_report&, error&, ogi::stop_token = {}) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
   const memory_budget* memory() const noexcept { return memory_; }
@@ -97,9 +106,13 @@ class minimum_mutation_plan {
     return source_ ? costs_[size_t(source_->root)] : 0;
   }
   minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
+  tree_count_scope count_scope() const noexcept { return count_scope_; }
   uint64_t minimum_trees() const noexcept {
-    return source_ && policy_ == minimum_sampling_policy::full_minimum_trees
+    return source_ && count_scope_ == tree_count_scope::minimum
       ? counts_[size_t(source_->root)] : 0;
+  }
+  uint64_t all_trees() const noexcept {
+    return source_ && count_scope_ == tree_count_scope::all ? counts_[size_t(source_->root)] : 0;
   }
   // Keep ALL root-reachable minimum edges/ties in one owned DAG, sharing each
   // reached source node once. No RNG/count table is required. Output must be
@@ -128,6 +141,7 @@ class minimum_mutation_plan {
 class tree_sampler {
   const graph* source_{};
   const minimum_mutation_plan* minimum_{};
+  const minimum_mutation_plan* all_counts_{};
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
   // Use the prepared local-edge or exact full-minimum-tree choice policy. The plan
@@ -140,15 +154,20 @@ class tree_sampler {
   // it neither reads nor borrows the plan's cost/count tables after binding.
   // Only that immutable source must then outlive the sampler and its views.
   // minimum_records retains the existing source+plan lifetime and tie policy.
+  // all_uniform requires ALL counts and borrows that plan AND its source.
   bool initialize(const minimum_mutation_plan&, tree_sampling_domain, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
   bool minimum_policy() const noexcept { return minimum_ != nullptr; }
+  tree_sampling_domain sampling_domain() const noexcept {
+    return minimum_ ? tree_sampling_domain::minimum_records : all_counts_
+      ? tree_sampling_domain::all_uniform : tree_sampling_domain::all_local;
+  }
   minimum_sampling_policy sampling_policy() const noexcept {
     return minimum_ ? minimum_->sampling_policy() : minimum_sampling_policy::local_edges;
   }
   const memory_budget* preparation_memory() const noexcept {
-    return minimum_ ? minimum_->memory() : nullptr;
+    return minimum_ ? minimum_->memory() : all_counts_ ? all_counts_->memory() : nullptr;
   }
   // Fresh destination only. Output owns data independently of source/sampler;
   // its memory budget must outlive it. Destroy partial output after failure.

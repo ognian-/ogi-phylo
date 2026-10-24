@@ -21,6 +21,7 @@ class sampled_tree_view {
   sampling_metrics selection_{};
   bool ready_{}, minimum_policy_{};
   minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
+  tree_sampling_domain domain_{tree_sampling_domain::all_local};
   friend class tree_sampler;
  public:
   sampled_tree_view() noexcept = default;
@@ -36,6 +37,7 @@ class sampled_tree_view {
   uint64_t logical_id() const noexcept { return logical_id_; }
   bool minimum_policy() const noexcept { return minimum_policy_; }
   minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
+  tree_sampling_domain sampling_domain() const noexcept { return domain_; }
   // IDs and addresses are stable until destruction. As with graph tables,
   // callers must supply an in-range view node/edge ID.
   const uint64_t& source_node_id(uint64_t i) const noexcept { return nodes_[i]; }
@@ -73,7 +75,8 @@ bool consume_graph(const graph&, sampling_consumer_metrics&, error&) noexcept;
 // replay also proves exact eligible ties, optional integer count prefixes and
 // root mutation-record minimum.
 // Both verification and materialization require the sampler's matching policy;
-// the view and plan need not survive its successfully initialized working tree.
+// ALL-uniform replay also requires its bound ALL count plan; all_local remains
+// source-only. The view and plan need not survive an initialized working tree.
 // The immutable source still outlives that working owner and all its queries.
 // View root state is inherited from that source; load_options.root_boundary
 // does not replace borrowed genomes. It applies to owned materialization only.

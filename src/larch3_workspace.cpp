@@ -125,7 +125,8 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
     const workspace_options& options, memory_budget& source, memory_budget& controller,
     resident_feedback_snapshot& snapshot, minimum_mutation_report& preparation,
     bool& was_cancelled, error& err, const char* cancellation_message,
-    minimum_sampling_policy sampling_policy = minimum_sampling_policy::local_edges) noexcept {
+    minimum_sampling_policy sampling_policy = minimum_sampling_policy::local_edges,
+    tree_sampling_domain sampling_domain = tree_sampling_domain::minimum_records) noexcept {
   const auto cancelled = [&]() noexcept {
     if (!options.cancellation.stop_requested()) return false;
     was_cancelled = true; fail(err,errc::unsupported,0,cancellation_message); return true;
@@ -143,7 +144,9 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
   if (!snapshot.validated || cancelled()) return false;
   auto preparation_options = source_options; preparation_options.memory = &controller;
   preparation_options.root_boundary = {&current.genome_storage,current.nodes[current.root].genome};
-  const bool prepared = plan.initialize(current,preparation_options,sampling_policy,preparation,err,options.cancellation);
+  const bool prepared = sampling_domain == tree_sampling_domain::all_uniform
+    ? plan.initialize(current,preparation_options,sampling_policy,tree_count_scope::all,preparation,err,options.cancellation)
+    : plan.initialize(current,preparation_options,sampling_policy,preparation,err,options.cancellation);
   was_cancelled = was_cancelled || preparation.cancelled;
   return prepared;
 }
@@ -1555,7 +1558,7 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     const auto message = generation ? "resident SPR cancelled at a synchronous boundary; no outputs published"
                                     : "CURRENT TREE preparation cancelled; accepted public prefix is retained";
     if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
-          observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy)) return false;
+          observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy,sampling_domain)) return false;
     tree_sampler sampler{};
     if (!sampler.initialize(plan,sampling_domain,err) || cancelled()) return false;
     const load_options preparation_options{.memory=&controller,.storage=options_.storage,.workers=1,

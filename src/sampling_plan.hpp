@@ -94,9 +94,11 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
         for (auto at = begin; at < end; ++at) {
           const auto candidate_id = source.outgoing[n.outgoing_begin+at];
           const auto& candidate = source.edges[candidate_id]; uint64_t cost{};
-          if (!checked_add(candidate.mutation_count,minimum_costs[candidate.child],cost))
-            return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice cost overflow");
-          if (cost != minimum) continue;
+          if (minimum_costs) {
+            if (!checked_add(candidate.mutation_count,minimum_costs[candidate.child],cost))
+              return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice cost overflow");
+            if (cost != minimum) continue;
+          }
           const auto weight = minimum_counts[candidate.child];
           if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
           if (!checked_add(choices,weight,choices))
@@ -107,15 +109,15 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
       // that edge. Every descendant makes its own conditional choice later.
       auto picked = choice(state, choices, metrics);
       uint64_t edge_id{};
-      if (!minimum_costs) edge_id = source.outgoing[n.outgoing_begin + begin + picked];
+      if (!minimum_costs && !minimum_counts) edge_id = source.outgoing[n.outgoing_begin + begin + picked];
       else {
         for (auto at = begin; at < end; ++at) {
           const auto candidate_id = source.outgoing[n.outgoing_begin + at];
           const auto& candidate = source.edges[candidate_id];
           uint64_t cost{};
-          if (!checked_add(candidate.mutation_count, minimum_costs[candidate.child], cost))
+          if (minimum_costs && !checked_add(candidate.mutation_count, minimum_costs[candidate.child], cost))
             return fail(err, errc::overflow, candidate_id, "minimum-mutation choice cost overflow");
-          if (cost == minimum) {
+          if (!minimum_costs || cost == minimum) {
             const auto weight = minimum_counts ? minimum_counts[candidate.child] : uint64_t{1};
             if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
             if (picked < weight) { edge_id = candidate_id; break; }
