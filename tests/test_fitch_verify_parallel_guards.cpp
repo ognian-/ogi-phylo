@@ -66,7 +66,7 @@ void wrong_owners(){constexpr fitch_genome_access policies[]{fitch_genome_access
         CHECK(actual==9&&expected==9&&!candidate.nodes[2].genome.count&&candidate.nodes[1].genome.count==3);}
       tree_fitch owner{};REQUIRE(owner.initialize(source,so,e));sampling_executor executor{};REQUIRE(executor.initialize(4,executor_options(control),e));
       fitch_test::frozen a{source},b{candidate};lanes l{};sampling_fitch_verification_metrics m{};
-      for(auto access:policies){error first{};for(auto count:counts){l.reset();CHECK(!verify(executor,control,owner,candidate,l,count,m,e)&&e.code==errc::invalid_graph&&!m.completed);
+      for(auto access:policies){error first{};for(auto count:counts){l.reset();CHECK(!verify(executor,control,owner,candidate,l,count,m,e,access)&&e.code==errc::invalid_graph&&!m.completed);
           if(count==1)first=e;else CHECK(e.code==first.code&&e.offset==first.offset&&!strcmp(e.message,first.message));
           if(variant==0||variant==2||variant==4||variant==6||variant==7)CHECK(m.prepared);else CHECK(!m.prepared&&!m.submitted);
           if(variant==0||variant==2||variant==4)CHECK(e.offset==1);
@@ -127,6 +127,8 @@ void candidate_controller(){memory_budget source_memory{room},control{room};erro
 } // namespace
 void working_roles(){memory_budget source_memory{room},control{room},work[2]{memory_budget{room},memory_budget{room}},score[2]{memory_budget{room},memory_budget{room}};error e{};
   {graph source{};load_options so{.memory=&source_memory};REQUIRE(fitch_test::fixture(source,so,e));working_tree trees[2]{};graph projected[2]{},output[2]{};
+    // Fitch permits duplicate names; make only the duplicated WORK identity distinct.
+    source.samples[1]={17,3};source.nodes[3].compat_sample=source.samples[1];
     for(unsigned i=0;i<2;++i)REQUIRE(trees[i].initialize(source,{.memory=&work[i]},e));sampling_executor executor{};REQUIRE(executor.initialize(4,executor_options(control),e));
     fitch_test::frozen source_before{source};for(unsigned variant=0;variant<5;++variant){working_fitch_job jobs[2]{};for(unsigned i=0;i<2;++i)
         jobs[i]={.id=91+i,.input=&trees[i],.memory=&score[i],.options={.memory=&score[i]},.mode=working_fitch_mode::compact_snapshot,.projection=&projected[i],.output=&output[i]};
