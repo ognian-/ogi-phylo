@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stdint.h>
+#include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
 
 namespace ogi_phylo::larch3 {
