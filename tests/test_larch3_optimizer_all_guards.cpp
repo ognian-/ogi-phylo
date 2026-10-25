@@ -123,7 +123,7 @@ void validation_and_binding(const char* path) {
       if (variant==6) bad.rounds.radii.scoring.all_scored=true;
       if (variant==7) bad.rounds.radii.scoring.max_moves=1;
       if (variant==8) bad.rounds.selection.novelty.novelty_penalty=1;
-      if (variant==9) bad.drift.enabled=true;
+      if (variant==9) { bad.drift.enabled=true; bad.drift.max_attempts=0; }
       if (variant==10) bad.rounds.radii.scoring.scan_lanes=0;
       if (variant==11) bad.rounds.radii.scoring.scan_lanes=65;
       if (variant==12) bad.rounds.radii.max_stages=0;

@@ -47,7 +47,8 @@ bool ready(larch3::command_frontend& f,const char* source,error& e,unsigned work
 }
 constexpr char begin_all[]="merger_optimize_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(all_profitable,6,10,1,64,0));";
 constexpr char ordinary_all[]="merger_optimize(builder,1979,12,1,sampling(minimum,16777216,16777216),rounds(all_profitable,1,1,1,64,0));";
-constexpr char drift_all[]="merger_optimize_drift_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(all_profitable,6,10,1,64,0),drift(uniform,final,1,0,0,1,1000000,1));drop(held);";
+// A valid combined policy with an overflowing SOURCE limit still rejects before cursor replacement.
+constexpr char drift_all[]="merger_optimize_drift_begin(builder,1979,12,0,sampling(minimum,18446744073709551615,16777216),rounds(all_profitable,6,10,1,64,0),drift(uniform,final,1,0,0,1,1000000,1));drop(held);";
 bool command(char* out,size_t capacity,bool session,const char* name,const char* mode,const char* selector,const char* const values[10]) {
   const int n=snprintf(out,capacity,"%s(%s,%s,%s,%s,sampling(%s,%s,%s),rounds(%s%s%s,%s,%s,%s,%s));",
     session?"merger_optimize_begin":"merger_optimize",name,values[0],values[1],values[2],mode,values[3],values[4],
@@ -204,7 +205,7 @@ void copied_legacy_bytes() {
     if(variant==3)n.radii.scoring.novelty_coefficient=1;
     if(variant==4)n.radii.scoring.delta_ceiling=0;
     if(variant==5)n.radii.scoring.all_scored=true;
-    if(variant==6)bad.state.operation.drift.enabled=true;
+    if(variant==6) { bad.state.operation.drift.enabled=true;n.selection.novelty.novelty_penalty=1; }
     file=tmpfile();REQUIRE(file);CHECK(!larch3::write_merger_optimize_status_response(file,"copied",bad)&&ftell(file)==0);fclose(file);
   }
 }
@@ -217,7 +218,7 @@ void copied_all_last() {
   auto& c=r.work.rounds.last.last.common;c.phase.jobs[0].search.profitable_pairs=3;c.phase.jobs[1].search.profitable_pairs=4;
   c.phase.jobs[0].search.ranked_moves=2;c.phase.jobs[1].search.ranked_moves=1;
   c.replay_batches_attempted=c.replay_batches_verified=2;c.replay_batches_completed=1;c.last.rank=1;
-  FILE* file=tmpfile();REQUIRE(file);char bytes[4096]{};
+  FILE* file=tmpfile();REQUIRE(file);char bytes[8192]{};
   CHECK(larch3::write_merger_optimize_chunk_response(file,"copied",true,r)&&read(file,bytes,sizeof bytes)&&
     strstr(bytes,"last_all_profitable_pairs=7 last_all_selected_records=3 last_all_replay_batches_attempted=2 last_all_replay_batches_verified=2 last_all_replay_batches_completed=1 last_all_replay_ordinal=1"));fclose(file);
   auto empty=r;auto& z=empty.work.rounds.last.last.common;
@@ -231,6 +232,30 @@ void copied_all_last() {
     if(variant==1) { b.phase.jobs[0].search.ranked_moves=__UINT64_MAX__;b.phase.jobs[1].search.ranked_moves=1; }
     if(variant==2)b.replay_batches_completed=3;
     if(variant==3)b.replay_batches_verified=3;
+    file=tmpfile();REQUIRE(file);CHECK(!larch3::write_merger_optimize_chunk_response(file,"copied",true,bad)&&ftell(file)==0);fclose(file);
+  }
+  // A copied ALL normal prefix and pure drift remain separate in LAST and whole-call totals.
+  auto combined=r;combined.count=1;combined.first_iteration=combined.before.next_iteration=1;
+  combined.after.next_iteration=2;combined.after.public_add_attempts=9;
+  combined.operation.drift.enabled=true;combined.operation.drift.mode=larch3::automatic_drift_mode::walk_only;
+  auto& normal=combined.work.rounds;normal.count=1;normal.attempted_iterations=normal.completed_iterations=1;
+  normal.iterations[0].attempted=normal.iterations[0].completed=true;normal.iterations[0].iteration=1;
+  normal.public_add_attempts=7;normal.baseline_added=1;normal.alternatives_added=6;
+  auto& last=normal.last.last.common;last.phase.jobs[0].search.profitable_pairs=last.phase.jobs[0].search.ranked_moves=6;
+  last.replay_batches_attempted=last.replay_batches_verified=last.replay_batches_completed=6;last.last.rank=5;
+  combined.work.attempted_drifts=combined.work.completed_drifts=1;
+  combined.work.attempted_per_trigger[0]=combined.work.completed_per_trigger[0]=1;combined.work.public_add_attempts=8;
+  auto& drift=combined.work.attempts[0][0];drift.attempted=drift.completed=true;drift.iteration=1;drift.count=1;
+  drift.public_add_attempts=drift.endpoint_added=1;
+  file=tmpfile();REQUIRE(file);
+  CHECK(larch3::write_merger_optimize_chunk_response(file,"copied",true,combined)&&read(file,bytes,sizeof bytes)&&
+    strstr(bytes,"baseline_added=1 alternatives_added=6 public_add_attempts=8")&&
+    strstr(bytes,"last_all_selected_records=6 last_all_replay_batches_attempted=6 last_all_replay_batches_verified=6 last_all_replay_batches_completed=6 last_all_replay_ordinal=5")&&
+    strstr(bytes,"normal_public_add_attempts=7 drift_public_add_attempts=1 public_add_attempts=8")&&
+    strstr(bytes,"drift_mode=1 baseline_emitted=0 fanout_enabled=0"));fclose(file);
+  for(unsigned variant=0;variant<2;++variant) { auto bad=combined;
+    if(!variant)bad.operation.rounds.radii.scoring.max_moves=1;
+    else { auto& t=bad.work.attempts[0][0];t.baseline_added=1;t.public_add_attempts=2;bad.work.public_add_attempts=9; }
     file=tmpfile();REQUIRE(file);CHECK(!larch3::write_merger_optimize_chunk_response(file,"copied",true,bad)&&ftell(file)==0);fclose(file);
   }
 }
@@ -279,8 +304,8 @@ void cheap_drift_and_stop(const char* path,bool stopped) {
     REQUIRE(ready(f,begin_all,e)&&f.dispatch(w,nullptr,d,e));status before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));
     REQUIRE(ready(f,stopped?begin_all:drift_all,e));if(stopped)REQUIRE(stop.request_stop());const auto memory=observe(main);
     CHECK(!f.dispatch(w,nullptr,d,e)&&!d.committed_commands&&
-      e.code==(stopped?errc::unsupported:errc::invalid_graph)&&
-      (stopped||strstr(e.message,"disabled novelty/drift"))&&same(memory,observe(main))&&w.graph_view(held,e));
+      e.code==(stopped?errc::unsupported:errc::overflow)&&
+      (stopped||strstr(e.message,"automatic phase LIMIT plan overflows"))&&same(memory,observe(main))&&w.graph_view(held,e));
     REQUIRE(w.inspect_merger_automatic(h,after,e));unchanged(before,after);sticky(f,w,main,h,0,e);
   }
   CHECK(!main.current()&&!parse.current());

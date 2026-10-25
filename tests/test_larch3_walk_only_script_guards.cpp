@@ -220,9 +220,11 @@ void mode_bridge_and_cursor(const char* path) {
     constexpr char old[]="merger_optimize_drift_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(6,1,1,64,0),drift(uniform,final,1,0,0,1250,500000,1));";
     REQUIRE(ready(f,old,e)&&f.dispatch(w,nullptr,d,e)&&w.inspect_merger_automatic(h,before,e));
     CHECK(before.state.operation.drift.mode==larch3::automatic_drift_mode::walk_fanout);
-    constexpr char denied[]="merger_optimize_drift_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(all_profitable,6,1,1,64,0),drift(walk_only,uniform,final,1,0,0,1250,500000,1));drop(held);";
+    // The combined policy is admitted in general; this SOURCE limit overflows before replacing the cursor.
+    constexpr char denied[]="merger_optimize_drift_begin(builder,1979,12,0,sampling(minimum,18446744073709551615,16777216),rounds(all_profitable,6,1,1,64,0),drift(walk_only,uniform,final,1,0,0,1250,500000,1));drop(held);";
     REQUIRE(ready(f,denied,e));const auto saved_memory=observe(main);
-    CHECK(!f.dispatch(w,nullptr,d,e)&&!d.committed_commands&&e.code==errc::invalid_graph&&same(saved_memory,observe(main))&&w.graph_view(held,e));
+    CHECK(!f.dispatch(w,nullptr,d,e)&&!d.committed_commands&&e.code==errc::overflow&&
+      strstr(e.message,"automatic phase LIMIT plan overflows")&&same(saved_memory,observe(main))&&w.graph_view(held,e));
     REQUIRE(w.inspect_merger_automatic(h,after,e));unchanged(before,after);sticky(f,w,main,h,0,e);
   }
   CHECK(!main.current()&&!parse.current());

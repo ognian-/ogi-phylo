@@ -80,10 +80,10 @@ void binding_and_counter(const char* path,bool every) {
     auto o=options();o.aggregate_bytes=184*mib;larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));
     CHECK(larch3::automatic_drift_options{}.mode==mode::walk_fanout);auto p=operation(every);state cursor{};chunk r{};
     auto invalid=p;invalid.drift.mode=mode(255);cheap(w,main,h,12,invalid,cursor,r,e);CHECK(r.problem==errc::invalid_graph);
-    // The new drift mode does not relax the existing ALL-move drift exclusion.
+    // Drift does not relax the canonical ALL K0 profile.
     invalid=p;invalid.rounds.move_policy=larch3::automatic_move_policy::all_profitable;
     invalid.rounds.radii.scoring.parsimony_coefficient=1;invalid.rounds.radii.scoring.delta_ceiling=-1;
-    invalid.rounds.radii.scoring.max_moves=0;cheap(w,main,h,12,invalid,cursor,r,e);CHECK(r.problem==errc::invalid_graph);
+    invalid.rounds.radii.scoring.max_moves=1;cheap(w,main,h,12,invalid,cursor,r,e);CHECK(r.problem==errc::invalid_graph);
     REQUIRE(w.collect_merger_auto_chunk(h,12,1,p,cursor,r,e));CHECK(cursor.progress.next_iteration==1);no_fanout(r.work);
     // Isolate mode equality; changing active walk fields too could mask its omission.
     auto corrupted=cursor;corrupted.operation.drift.mode=mode::walk_fanout;cheap(w,main,h,12,p,corrupted,r,e);
@@ -101,6 +101,26 @@ void binding_and_counter(const char* path,bool every) {
       r.after.public_add_attempts==__UINT64_MAX__-1&&t.completed&&t.public_add_attempts==emitted&&
       !t.baseline_added&&!t.alternatives_added&&t.endpoint_added==uint64_t(!every)&&t.checkpoint_added==(every?2u:0u));
     no_fanout(r.work);
+  }
+  CHECK(!main.current());
+}
+
+void all_counter_boundary(const char* path) {
+  memory_budget main{64*mib};error e{};
+  {
+    larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));auto p=operation();
+    auto& n=p.rounds;n.move_policy=larch3::automatic_move_policy::all_profitable;n.selection.pair_cap=16;
+    n.radii.scoring.parsimony_coefficient=1;n.radii.scoring.delta_ceiling=-1;n.radii.scoring.max_moves=0;
+    state cursor{};chunk r{};REQUIRE(w.collect_merger_auto_chunk(h,12,1,p,cursor,r,e));
+    // Synthetic counter boundary: normal (CAP16+1) plus one pure endpoint, without a baseline or K.
+    auto near=cursor;near.progress.public_add_attempts=__UINT64_MAX__-17;
+    cheap(w,main,h,12,p,near,r,e);CHECK(r.problem==errc::overflow);
+    near=cursor;near.progress.public_add_attempts=__UINT64_MAX__-18;
+    REQUIRE(w.collect_merger_auto_chunk(h,12,1,p,near,r,e));const auto& t=r.work.attempts[0][0];
+    CHECK(r.admitted&&r.completed&&r.after.patience_triggered&&r.after.next_iteration==2&&
+      r.after.public_add_attempts==__UINT64_MAX__-16&&r.work.public_add_attempts==2&&
+      !r.work.rounds.last.last.common.phase.max_moves&&t.completed&&t.endpoint_added==1&&
+      t.public_add_attempts==1&&!t.baseline_added&&!t.alternatives_added);no_fanout(r.work);
   }
   CHECK(!main.current());
 }
@@ -222,7 +242,7 @@ int main() {
     snprintf(paths[i],sizeof paths[i],"%s/source%u.pb",directory,i);memory_budget source{32*mib},writer{8*mib};graph g{};error e{};
     if(!fc::emit(i?dt::six():constant(),g,{.memory=&source},e)||!save_native(g,paths[i],writer,e))return 1;
   }
-  binding_and_counter(paths[0],false);binding_and_counter(paths[0],true);
+  binding_and_counter(paths[0],false);binding_and_counter(paths[0],true);all_counter_boundary(paths[0]);
   for(unsigned variant=0;variant<3;++variant)admission(paths[0],variant);
   active_walk_score(paths[0]);full_window(paths[0]);blocked_no_add(paths[1]);
   late_probe_prefix(paths[0],false);late_probe_prefix(paths[0],true);
