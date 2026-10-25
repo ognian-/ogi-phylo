@@ -109,7 +109,9 @@ ckit::grammar::status recognize_prepared_subdags_command(ckit::context&, size_t 
                                                        prepared_subdags_command_syntax&) noexcept;
 const char* prepared_subdags_command_signature() noexcept;
 const ckit::grammar::semantic_description& prepared_subdags_command_semantics() noexcept;
-enum class optimize_sampling_mode : uint64_t { minimum, minimum_uniform, all_local, all_uniform };
+enum class optimize_sampling_mode : uint64_t {
+  minimum, minimum_uniform, all_local, all_uniform, edge_weight, edge_weight_uniform
+};
 struct optimize_command_syntax {
   uint64_t candidates{};
   original_arguments outer{};

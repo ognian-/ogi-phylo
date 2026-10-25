@@ -1149,7 +1149,8 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
   const auto kind=value.words[0];
   const bool begin=kind==grammar_detail::merger_optimize_begin_kind;
   if (!opaque || !inputs || count!=2 || action>2 || value.words[list_name_count_word]!=1 ||
-      (action==0 ? !begin || value.words[13]>3 : action==1 ? kind!=grammar_detail::merger_optimize_step_kind
+      (action==0 ? !begin || value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::edge_weight_uniform)
+                        : action==1 ? kind!=grammar_detail::merger_optimize_step_kind
                                                         : kind!=grammar_detail::merger_optimize_status_kind)) {
     diagnostics.fail("invalid optimizer session native grammar binding",context.subject().source); return failed();
   }
@@ -1308,7 +1309,8 @@ ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
   if (!opaque || !inputs || count!=2 || action || value.words[0]!=grammar_detail::merger_optimize_kind ||
-      value.words[13]>3 || value.words[list_name_count_word]!=1) {
+      value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::edge_weight_uniform) ||
+      value.words[list_name_count_word]!=1) {
     diagnostics.fail("invalid optimizer native grammar binding",context.subject().source); return failed();
   }
   const auto predecessor=static_cast<predecessor_semantic_input*>(opaque)->predecessor;
@@ -3947,6 +3949,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             operation.sampling_domain=tree_sampling_domain::all_local; break;
           case grammar_detail::optimize_sampling_mode::all_uniform:
             operation.sampling_domain=tree_sampling_domain::all_uniform; break;
+          case grammar_detail::optimize_sampling_mode::edge_weight:
+            operation.sampling_domain=tree_sampling_domain::minimum_edge_weight; break;
+          case grammar_detail::optimize_sampling_mode::edge_weight_uniform:
+            operation.sampling_domain=tree_sampling_domain::minimum_edge_weight;
+            operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
         }
         if (drift_begin) {
           const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
@@ -3999,6 +4006,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           operation.sampling_domain=tree_sampling_domain::all_local; break;
         case grammar_detail::optimize_sampling_mode::all_uniform:
           operation.sampling_domain=tree_sampling_domain::all_uniform; break;
+        case grammar_detail::optimize_sampling_mode::edge_weight:
+          operation.sampling_domain=tree_sampling_domain::minimum_edge_weight; break;
+        case grammar_detail::optimize_sampling_mode::edge_weight_uniform:
+          operation.sampling_domain=tree_sampling_domain::minimum_edge_weight;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
       }
       if (!workspace.collect_merger_auto_rounds(merger,value.words[7],size_t(value.words[8]),operation,report,err)) {
         if (report.public_add_attempts) ++impl_->committed;
@@ -4675,7 +4687,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_publish_prepared(DEST, BUILDER); opts into an owner-local retained snapshot layout plan.\n"
         "merger_publish_trimmed(DEST,M,SOURCE_BYTES); publishes all minimum-record-cost paths, then save(DEST,path).\n"
         "merger_optimize(M,SEED,START,COUNT,sampling(MODE,SOURCE_BYTES,TREE_BYTES),rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K));\n"
-        "MODE=minimum|minimum_uniform|all_local|all_uniform; whole CURRENT, strict parsimony best-K, doubling radii and conditional refresh.\n"
+        "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform; whole CURRENT, strict parsimony best-K, doubling radii and conditional refresh.\n"
+        "Edge-weight modes require COUNT1 and disabled drift; patience follows the original whole sample's stored edge-weight sum.\n"
         "SOURCE_BYTES admits distinct initial/refresh owners; TREE_BYTES limits initial TREEs. Publish/trim/save remain explicit.\n"
         "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX));\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"

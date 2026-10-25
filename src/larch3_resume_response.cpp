@@ -1,10 +1,37 @@
 #include "larch3_resume_response.hpp"
 #include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/sampling.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
+struct weight_fields {
+  bool observed{};
+  double actual{}, best{};
+  const minimum_edge_weight_report* initial{};
+  const minimum_edge_weight_report* refresh{};
+};
+bool weight_preparation_fields(FILE* output,const char* prefix,
+                               const minimum_edge_weight_report& p) noexcept {
+  if (fprintf(output," %sweight_preparation_attempted=%u %sweight_prepared=%u",
+              prefix,unsigned(p.attempted),prefix,unsigned(p.prepared))<0) return false;
+  if (!p.attempted) return true;
+  const number fields[]{
+    {"weight_sampling_policy",uint64_t(p.policy)},{"weight_minimum_trees",p.minimum_trees},
+    {"weight_count_payload_bytes",p.count_payload_bytes},{"weight_count_nodes",p.count_nodes},
+    {"weight_count_edges",p.count_edges}
+  };
+  for (const auto& field:fields)
+    if (fprintf(output," %s%s=%llu",prefix,field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  return !p.prepared || fprintf(output," %sstrict_minimum_edge_weight=%.17g",prefix,p.minimum_weight)>=0;
+}
+bool write_weight_fields(FILE* output,const weight_fields& fields) noexcept {
+  if (fields.observed && fprintf(output," observed_sampled_edge_weight=%.17g best_sampled_edge_weight=%.17g",
+                                fields.actual,fields.best)<0) return false;
+  return (!fields.initial || weight_preparation_fields(output,"last_initial_",*fields.initial)) &&
+    (!fields.refresh || weight_preparation_fields(output,"last_refresh_",*fields.refresh));
+}
 bool valid_label(const char* label) noexcept {
   if (!label) return false;
   for (size_t i=0;i<64;++i) {
@@ -17,7 +44,8 @@ bool valid_label(const char* label) noexcept {
 }
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
-         const resident_merger_auto_chunk_report* drift=nullptr) noexcept {
+         const resident_merger_auto_chunk_report* drift=nullptr,
+         const weight_fields* weight=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
@@ -30,7 +58,7 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
     for(size_t i=0;i<drift->count;++i)
       if(!write_walk_scoring_fields(output,prefixes[i],&drift->work.last[i].last.scan.index,nullptr))return false;
   }
-  return fputc('\n',output)!=EOF;
+  return (!weight||write_weight_fields(output,*weight)) && fputc('\n',output)!=EOF;
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
@@ -44,7 +72,9 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
     {"completed_iterations",p.completed_iterations},{"public_add_attempts",p.public_add_attempts},
     {"scan_lanes",operation.rounds.radii.scoring.scan_lanes}
   };
-  return row(output,"optimizer_progress",builder,fields,sizeof(fields)/sizeof(*fields));
+  const weight_fields weight{p.objective_observed,p.observed_sampled_edge_weight,p.best_sampled_edge_weight};
+  return row(output,"optimizer_progress",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
+    operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr);
 }
 struct drift_totals {
   uint64_t attempted{},completed{},escapes{},resumed{};
@@ -146,6 +176,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   for (uint64_t i=0;i<work.attempted_iterations;++i)
     if (!work.iterations[i].attempted || work.iterations[i].iteration!=r.first_iteration+i) return false;
   const bool drift_enabled=r.operation.drift.enabled;
+  const bool weight_mode=r.operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight;
   drift_totals totals{};
   uint64_t baseline=work.baseline_added,alternatives=work.alternatives_added;
   if (drift_enabled && (!inspect_drift(r,totals) || !add(baseline,totals.baseline_added) ||
@@ -167,8 +198,11 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     {"total_ns",drift_enabled?r.work.total_ns:work.total_ns}
   };
   const auto tag=begin?(drift_enabled?"merger_optimize_drift_begin":"merger_optimize_begin"):"merger_optimize_step";
+  const weight_fields summary_weight{work.objective_observed,work.observed_sampled_edge_weight,work.best_sampled_edge_weight,
+    &work.initial.weight_preparation,&work.last.last_refresh.weight_preparation};
   if (!row(output,tag,builder,
-           summary,sizeof(summary)/sizeof(*summary),&work.last.last) || !progress(output,builder,r.operation,r.after)) return false;
+           summary,sizeof(summary)/sizeof(*summary),&work.last.last,nullptr,weight_mode?&summary_weight:nullptr) ||
+      !progress(output,builder,r.operation,r.after)) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i) {
     const auto& t=work.iterations[i];
     const number fields[]{
@@ -179,7 +213,9 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
       {"alternatives_added",t.alternatives_added},{"public_add_attempts",t.public_add_attempts},
       {"problem",uint64_t(t.problem)},{"total_ns",t.total_ns}
     };
-    if (!row(output,"optimizer_iteration",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+    const weight_fields iteration_weight{t.objective_observed,t.observed_sampled_edge_weight,t.best_sampled_edge_weight};
+    if (!row(output,"optimizer_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
+             weight_mode?&iteration_weight:nullptr)) return false;
   }
   if (drift_enabled && (!policy(output,builder,r.operation.drift) ||
       !drift_summary(output,builder,r,totals) || !drift_attempts(output,builder,r))) return false;

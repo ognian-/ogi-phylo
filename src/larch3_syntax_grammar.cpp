@@ -279,6 +279,8 @@ constexpr atom minimum_mode{atom_kind::literal,{"minimum",7}};
 constexpr atom minimum_uniform_mode{atom_kind::literal,{"minimum_uniform",15}};
 constexpr atom all_local_mode{atom_kind::literal,{"all_local",9}};
 constexpr atom all_uniform_mode{atom_kind::literal,{"all_uniform",11}};
+constexpr atom edge_weight_mode{atom_kind::literal,{"edge_weight",11}};
+constexpr atom edge_weight_uniform_mode{atom_kind::literal,{"edge_weight_uniform",19}};
 constexpr atom optimize_outer[]{optimize_keyword,opening,rn0,comma,re1,comma,re2,
   comma,re3,comma,re4,comma,re5,closing};
 constexpr production optimize_prefix[]{{uint32_t(merger_optimize_kind),0,optimize_outer,1}};
@@ -315,11 +317,14 @@ constexpr atom sampling_minimum[]{sampling_keyword,opening,minimum_mode,comma,re
 constexpr atom sampling_minimum_uniform[]{sampling_keyword,opening,minimum_uniform_mode,comma,re0,comma,re1,closing};
 constexpr atom sampling_all_local[]{sampling_keyword,opening,all_local_mode,comma,re0,comma,re1,closing};
 constexpr atom sampling_all_uniform[]{sampling_keyword,opening,all_uniform_mode,comma,re0,comma,re1,closing};
+constexpr atom sampling_edge_weight[]{sampling_keyword,opening,edge_weight_mode,comma,re0,comma,re1,closing};
+constexpr atom sampling_edge_weight_uniform[]{sampling_keyword,opening,edge_weight_uniform_mode,comma,re0,comma,re1,closing};
 constexpr production optimize_sampling_alternatives[]{
   {1,0,sampling_minimum,8},{2,0,sampling_minimum_uniform,8},
-  {3,0,sampling_all_local,8},{4,0,sampling_all_uniform,8}
+  {3,0,sampling_all_local,8},{4,0,sampling_all_uniform,8},
+  {5,0,sampling_edge_weight,8},{6,0,sampling_edge_weight_uniform,8}
 };
-constexpr syntax_description optimize_sampling_inner{optimize_sampling_alternatives,4,true};
+constexpr syntax_description optimize_sampling_inner{optimize_sampling_alternatives,6,true};
 constexpr atom optimize_rounds[]{rounds_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
 constexpr production optimize_rounds_alternatives[]{{1,0,optimize_rounds,12}};
 constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,1,true};
@@ -1186,7 +1191,7 @@ ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
   const auto matched=match(optimize_sampling_inner,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>4) return status::invalid;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>6) return status::invalid;
   // A literal matched against a coarse role token must consume that entire
   // MODE argument, not just the first token of e.g. minimum+1.
   if (arguments.ranges[0].end!=arguments.ranges[0].begin+1) return status::native_error;
