@@ -1126,9 +1126,11 @@ struct automatic_round_options {
   // objective remains the CURRENT minimum. Both require local_edges and no
   // drift; all_uniform prepares one optional exact64 ALL-completion table.
   // minimum_edge_weight selects local/counted weight tolerance ties with one
-  // dedicated plan. Initially COUNT1 and drift disabled. Patience observes the
-  // ORIGINAL whole sample's actual edge sum, not its strict preparation minimum
-  // or a proper extraction/inner refresh/fresh Fitch score.
+  // dedicated plan and disabled drift. For COUNT1..4, observe the minimum
+  // actual ORIGINAL whole-sample edge sum across rows; exact ties use the first
+  // logical sample ID. This larch3 batch extension applies reference relative
+  // patience to that minimum, not the strict preparation minimum or a proper
+  // extraction/inner refresh/fresh Fitch score.
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
 };
 struct resident_auto_round_trace {
@@ -1145,9 +1147,10 @@ struct resident_auto_round_trace {
   uint64_t initial_all_trees{};
   uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{}, completed_stages{}, refresh_completed{};
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
-  // Weight mode only; objective_observed also guards these original whole-
-  // sample observations. The strict DP value lives in weight_preparation.
+  // Weight mode only; objective_observed guards the original whole-sample
+  // batch minimum and its winning ID. Strict DP lives in weight_preparation.
   double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
+  uint64_t observed_weight_sample_id{}; // Winning ORIGINAL row; guarded by objective_observed.
 };
 struct resident_merger_auto_rounds_report {
   automatic_round_options operation{};

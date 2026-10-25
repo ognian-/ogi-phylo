@@ -11,6 +11,7 @@ struct weight_fields {
   const sampling_metrics* sample{};
   const minimum_edge_weight_report* initial{};
   const minimum_edge_weight_report* refresh{};
+  const uint64_t* observed_sample_id{};
 };
 bool weight_preparation_fields(FILE* output,const char* prefix,
                                const minimum_edge_weight_report& p) noexcept {
@@ -29,6 +30,8 @@ bool weight_preparation_fields(FILE* output,const char* prefix,
 bool write_weight_fields(FILE* output,const weight_fields& fields) noexcept {
   if (fields.observed && fprintf(output," observed_sampled_edge_weight=%.17g best_sampled_edge_weight=%.17g",
                                 fields.actual,fields.best)<0) return false;
+  if (fields.observed && fields.observed_sample_id && fprintf(output," observed_weight_sample_id=%llu",
+      static_cast<unsigned long long>(*fields.observed_sample_id))<0) return false;
   if (fields.sample && fprintf(output," sampled_edge_weight=%.17g",fields.sample->selected_edge_weight)<0) return false;
   return (!fields.initial || weight_preparation_fields(output,"last_initial_",*fields.initial)) &&
     (!fields.refresh || weight_preparation_fields(output,"last_refresh_",*fields.refresh));
@@ -196,7 +199,8 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
       {"completed_stages",t.completed_stages},{"refresh_completed",t.refresh_completed},
       {"reserved_bytes",t.reserved_bytes},{"total_ns",t.total_ns}
     };
-    const weight_fields iteration_weight{t.objective_observed,t.observed_sampled_edge_weight,t.best_sampled_edge_weight};
+    const weight_fields iteration_weight{t.objective_observed,t.observed_sampled_edge_weight,t.best_sampled_edge_weight,
+      nullptr,nullptr,nullptr,&t.observed_weight_sample_id};
     if (!row(output,"merger_optimize_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
              weight_mode?&iteration_weight:nullptr)) return false;
   }

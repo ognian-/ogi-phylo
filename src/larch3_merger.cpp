@@ -849,8 +849,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     fail(err,errc::invalid_graph,0,"invalid tree sampling domain"); return finish(false);
   }
   const bool weight_domain = copied.sampling_domain == tree_sampling_domain::minimum_edge_weight;
-  if (weight_domain && (count > 1 || (drift && drift->operation.enabled))) {
-    fail(err,errc::invalid_graph,0,"edge-weight automatic sampling requires COUNT1 and disabled drift"); return finish(false);
+  if (weight_domain && drift && drift->operation.enabled) {
+    fail(err,errc::invalid_graph,0,"edge-weight automatic sampling requires disabled drift"); return finish(false);
   }
   if (!weight_domain && copied.sampling_domain != tree_sampling_domain::minimum_records &&
       (copied.sampling_policy == minimum_sampling_policy::full_minimum_trees ||
@@ -1113,14 +1113,22 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     report.iterations_ns += trace.total_ns; report.cancelled = report.cancelled || trace.cancelled;
     if (!succeeded) return finish(false);
     if (weight_domain) {
-      // Reference patience observes this iteration's ORIGINAL whole sample,
-      // not the strict DP minimum, a proper extraction or later refresh sample.
-      const double objective = report.initial.rows[0].sampling.selected_edge_weight;
-      if (!__builtin_isfinite(objective)) {
-        fail(err,errc::invalid_graph,0,"automatic sampled edge-weight objective must be finite");
-        trace.problem = err.code; trace.problem_offset = err.offset; trace.completed = false;
-        return finish(false);
+      // Batched observation uses ORIGINAL whole samples. It never substitutes
+      // a strict DP minimum, a proper extraction or a later refresh sample.
+      double objective{}; uint64_t sample_id{};
+      for (size_t i = 0; i < count; ++i) {
+        const auto& row = report.initial.rows[i];
+        const double candidate = row.sampling.selected_edge_weight;
+        if (!__builtin_isfinite(candidate)) {
+          fail(err,errc::invalid_graph,i,"automatic sampled edge-weight objective must be finite");
+          trace.problem = err.code; trace.problem_offset = err.offset; trace.completed = false;
+          return finish(false);
+        }
+        if (!i || candidate < objective || (candidate == objective && row.id < sample_id)) {
+          objective = candidate; sample_id = row.id;
+        }
       }
+      trace.observed_weight_sample_id = sample_id;
       trace.observed_sampled_edge_weight = report.observed_sampled_edge_weight = objective;
       const double magnitude = objective < 0 ? -objective : objective;
       const double tolerance = 1e-10*(magnitude > 1 ? magnitude : 1);
