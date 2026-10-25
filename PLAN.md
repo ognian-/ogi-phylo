@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign152 — canonical ALL normal rounds with independent drift: planned
+## Campaign152 — canonical ALL normal rounds with independent drift: qualified
 
 Selected after actual Run4 closure2026-10-25 20:31:40 UTC at Appeb0addd/shared59db33c/
 Cc108f14/libogi cd0b04f. Four small native/copied-response source files remove
@@ -25,6 +25,19 @@ no standalone new guard or broad matrix. Affected Release/NEW A/T, independent
 review/concise costs/original failures, App max2 within root2+2. External120-
 larch152.ua5L7b. No implementation/check result claimed; five later successors
 unselected. Root commits plan before code.
+
+Source `6deaae7`/tests `ff7b845`+`791fce6` pass independent source/science/guard
+review. Actual ALL PRE5/3/2/2/fresh4/3/2/2 and alternatives2/2/0/0 enrich the
+prefix before neutral drift; independent replay/five literal arcs bind21N36E21M
+including UA bridge weight1. Pure9/default10 imports retain ENTRY/POST2 at the
+lower bound, with no escape claim. Saved typed/script P1/P4/count/UA-free paths,
+normal LAST versus drift fields/source-free payloads and four narrow guard ports
+pass. FIRST production19TUs23.405s/131496KiB, Release9 and FIRST ASan/TSan
+affected5 2.183/5.126s pass; all10 commands exit0 without failure/repair/retry/
+passing replay. [Receipts](../ogi-phylo-results/campaign120-larch152.ua5L7b/app-qualification-summary.txt)
+retain incremental costs. ONE NEW SCI/no new guard; source restrictions and
+geometry/kernels/owners stay. No benchmark/CLI/history matrix/full parity claim.
+Count stays4/10 pending root's actual four-clean/native-idle checkpoint.
 
 ## Campaign151 — scripted accepted-only walk drift: complete
 

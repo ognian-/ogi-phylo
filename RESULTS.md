@@ -2,7 +2,13 @@
 
 Current authorization C116–125 / larch148–157 is **4/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 20:31:40 UTC completed Run4. Earlier campaigns remain completed history.
 
-Campaign152 canonical ALL normal rounds with independent drift is planned; geometry/kernels and source-objective restrictions remain. No Run5 implementation/check result is claimed; five later successors remain unselected.
+Campaign152 is qualified; count stays4/10 pending the actual root checkpoint. Five later successors remain unselected.
+
+## One hundred and fifty-second campaign: ALL normal rounds with independent drift
+
+Source `6deaae7`/tests `ff7b845`+`791fce6` remove the combined canonical-ALL/drift ban while retaining separate strict normal and drift validation/source restrictions. Independent minimum-tree/Sankoff/RNG models derive normal PRE5/3/2/2, fresh4/3/2/2 and alternatives2/2/0/0, then neutral driftID12. A separate five-arc literal binds21N36E21M including the new UA bridge weight1. Pure normal8+endpoint1 and default+baseline totals9/10 retain full ENTRY/POST2 at the two-variable-site lower bound; no escape/improvement is claimed. Saved typed/script P1/P4/count/UA-free, normal LAST versus drift fields/full16/source-free payloads pass. ONE NEW SCI plus four narrow old guard ports retain active canonical negatives, cheap SOURCE overflow/cursor preservation, combined bound18 and pure/normal count separation.
+
+FIRST production19TUs23.405s/max-descendant131496KiB, Release9/9 and FIRST ASan/TSan affected5 2.183/5.126s pass; all ten commands exit0 without failure, repair, retry or passing replay. Incremental sanitizer builds30.330/23.491s peak232032/164344KiB are separate from runtime RSS265760/99196KiB. [Receipts](../ogi-phylo-results/campaign120-larch152.ua5L7b/app-qualification-summary.txt) retain costs/scope. No new guard target, geometry/kernel/API/protocol/pool/owner change, benchmark, CLI or native-history matrix occurs. Source-objective restrictions and full non-ML gap remain.
 
 ## One hundred and fifty-first campaign: scripted accepted-only walk drift
 
