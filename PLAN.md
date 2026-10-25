@@ -2,12 +2,34 @@
 
 ## Current authorization — C111–115 / larch143–147
 
-Exactly FIVE NEW campaigns, **3/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
+Exactly FIVE NEW campaigns, **4/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
 C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c111115--larch143147)
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign146 — native opt-in UA-free mutation-record sampling: qualified; closure pending
+## Campaign147 — UA-free resident/script optimization with correct drift gates: planned; final
+
+Selected after actual paired closure17:37:16 UTC; same goal4/5, final campaign.
+Add automatic root_policy(defaultinclude), validate exclude onlyminimum_records,
+bind it in same_run_operation and forward initial/refresh/drift SAMPLING. Native
+minimum plan/report supplies one minimum_mutations_including_ua scalar, derived
+from existing nonroot DP+raw actual-UA edge costs, no new table/snapshot/pass.
+Drift ENTRY uses that full scalar; POST observe probes remain full parsimony.
+Ordinary patience observes selected-policy PRE DP; raw samples/UA/Fitch distinct.
+Script minimum_ua_free/_uniform IDs10/11 fit20 atoms/captures2/fact16; extend
+ordinary/session/drift rows and explicit four-minimum-mode drift allowed set.
+Exclude-only response fields identify root policy and selected versus full drift
+entry/post costs; old modes unchanged. Appsource owns native2+typed3+response2,
+rf143_views shared2 first then Appgrammar/dispatch4; root help/README/CMake.
+Independent native/script/CLI initial/refresh/chunks, same-run binding, counts/
+workers, fullentry versusselected/raw/Fitch drift, failure/reuse/pipe/payload
+oracles and meaningful affected controls. External115-larch147.7Pa2Rq, root max4
+compilers, practical build costs/NEW A/T; no forced biological/timing win.
+After actual5/5 reviewed clean/native-idle audit mark goal complete and stop.
+
+## Campaign146 — native opt-in UA-free mutation-record sampling: complete
+
+Actual reviewed four-clean/native-drained checkpoint17:37:16 UTC counts Run4/5.
 
 Selected after actual paired closure17:01:13 UTC. Reference ua-free cost is zero
 only for edges parented by actual UA. Add concrete include(default)/exclude policy
