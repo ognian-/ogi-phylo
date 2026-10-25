@@ -112,7 +112,10 @@ void ordinary(const char* path,storage_backend storage,uint32_t workers,bool cou
       CHECK(prepared.minimum_trees==(counted ? (done>1 ? 2u : 1u) : 0u));
       CHECK(initial.snapshot.nodes==(done>1 ? 12u : 11u) && initial.snapshot.edges==(done>1 ? 17u : 14u));
       CHECK(initial.rows[0].id==done-1 && initial.rows[0].sampling.selected_edge_weight==-.5);
-      CHECK(initial.rows[0].sampling.rng_draws==uint64_t(done>1) && initial.sampling.workers_used==1);
+      CHECK(initial.rows[0].sampling.rng_draws==uint64_t(done>1));
+      // Sampling preserves the executor's configured-width observation; the
+      // submitted/succeeded counters describe this COUNT1 batch's actual work.
+      CHECK(initial.sampling.workers_used==workers && initial.sampling.submitted==1 && initial.sampling.succeeded==1);
       CHECK(r.merge.graphs_added==1+done && r.merge.source_nodes==11+8*done && r.merge.source_edges==14+7*done);
       CHECK(r.status.nodes==12 && r.status.edges==17 && r.merge.duplicate_nodes==11+8*done-(1+done)-11 && r.merge.duplicate_edges==14+7*done-17);
       CHECK(!r.initial_source.current_bytes && !r.initial_trees[0].current_bytes && !r.last.last.common.controller.current_bytes &&
