@@ -23,7 +23,8 @@ This is a larch3 batch extension; reference larch2 samples one tree, so no claim
 of identical batch stopping behavior. Strict DP/raw records/Fitch remain separate.
 Native60 owns larch3.hpp and merger.cpp; weight_responses owns automatic/resume
 responses and embedded/tool help. Independent science/guards use literal near
-IDs18..21 actual[2d,0,0,2d]→0/id19, COUNT2/4 local/full, P1/P4, real chunks/refresh/
+IDs18..21 local[2d,0,d,2d]→0/id19 and independently derived counted ties,
+COUNT2/4 local/full, P1/P4, real chunks/refresh/
 proper extraction, full source-free payload and one preparation owner. Check
 exact/-1 reservation, invalid bounds/drift and changed-count resume rejection.
 Genuine old COUNT2 negatives move to supported-positive/new-boundary controls;
