@@ -15,7 +15,7 @@ class RadiusIndexCliGuards(unittest.TestCase):
     def test_default_and_both_explicit_modes(self):
         for mode in ((), ('--spr-scoring', 'full'), ('--spr-scoring', 'index')):
             with self.subTest(mode=mode):
-                result = self.invoke([*mode, '--script', '-', '--script-mode', 'submission'])
+                result = self.invoke([*mode, '--script', '-', '--script-mode', 'lines'])
                 self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
     def test_invalid_modes_reject_before_opening_input(self):
         for value in ('bad', '', '0', None):
