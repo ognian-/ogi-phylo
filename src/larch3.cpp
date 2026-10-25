@@ -1149,7 +1149,7 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
   const auto kind=value.words[0];
   const bool begin=kind==grammar_detail::merger_optimize_begin_kind;
   if (!opaque || !inputs || count!=2 || action>2 || value.words[list_name_count_word]!=1 ||
-      (action==0 ? !begin || value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::edge_weight_uniform)
+      (action==0 ? !begin || value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::rf_maxsum_uniform)
                         : action==1 ? kind!=grammar_detail::merger_optimize_step_kind
                                                         : kind!=grammar_detail::merger_optimize_status_kind)) {
     diagnostics.fail("invalid optimizer session native grammar binding",context.subject().source); return failed();
@@ -1309,7 +1309,7 @@ ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
   if (!opaque || !inputs || count!=2 || action || value.words[0]!=grammar_detail::merger_optimize_kind ||
-      value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::edge_weight_uniform) ||
+      value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::rf_maxsum_uniform) ||
       value.words[list_name_count_word]!=1) {
     diagnostics.fail("invalid optimizer native grammar binding",context.subject().source); return failed();
   }
@@ -3954,6 +3954,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           case grammar_detail::optimize_sampling_mode::edge_weight_uniform:
             operation.sampling_domain=tree_sampling_domain::minimum_edge_weight;
             operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+          case grammar_detail::optimize_sampling_mode::rf_minsum:
+            operation.sampling_domain=tree_sampling_domain::minimum_rf_sum; break;
+          case grammar_detail::optimize_sampling_mode::rf_minsum_uniform:
+            operation.sampling_domain=tree_sampling_domain::minimum_rf_sum;
+            operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+          case grammar_detail::optimize_sampling_mode::rf_maxsum:
+            operation.sampling_domain=tree_sampling_domain::maximum_rf_sum; break;
+          case grammar_detail::optimize_sampling_mode::rf_maxsum_uniform:
+            operation.sampling_domain=tree_sampling_domain::maximum_rf_sum;
+            operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
         }
         if (drift_begin) {
           const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
@@ -4010,6 +4020,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           operation.sampling_domain=tree_sampling_domain::minimum_edge_weight; break;
         case grammar_detail::optimize_sampling_mode::edge_weight_uniform:
           operation.sampling_domain=tree_sampling_domain::minimum_edge_weight;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+        case grammar_detail::optimize_sampling_mode::rf_minsum:
+          operation.sampling_domain=tree_sampling_domain::minimum_rf_sum; break;
+        case grammar_detail::optimize_sampling_mode::rf_minsum_uniform:
+          operation.sampling_domain=tree_sampling_domain::minimum_rf_sum;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+        case grammar_detail::optimize_sampling_mode::rf_maxsum:
+          operation.sampling_domain=tree_sampling_domain::maximum_rf_sum; break;
+        case grammar_detail::optimize_sampling_mode::rf_maxsum_uniform:
+          operation.sampling_domain=tree_sampling_domain::maximum_rf_sum;
           operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
       }
       if (!workspace.collect_merger_auto_rounds(merger,value.words[7],size_t(value.words[8]),operation,report,err)) {

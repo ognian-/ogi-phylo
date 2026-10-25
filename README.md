@@ -72,6 +72,18 @@ step preserves pending resume, global IDs and the configured total window.
 
 Begin executes one iteration; step executes up to four. Read `terminal` before
 stepping again. A new admitted begin restarts the saved run on the current DAG.
+
+Sampling modes `rf_minsum` and `rf_maxsum` minimize or maximize summed RF against
+the physical trees represented by CURRENT. Their `_uniform` variants sample
+optimal physical completions uniformly; ordinary variants choose locally among
+optimal edges. RF eligibility and natural signed scores are exact, with explicit
+count/range overflow errors. These modes require unique nonempty scalar leaf
+identities and retain the SPR working-tree restrictions. One-shot optimization
+supports COUNT1..4; begin uses one sample and RF drift is disabled. Signed output
+keeps original whole-sample observations, strict initial/refresh preparation and
+fresh Fitch scores separate. Patience follows the original RF observation through
+proper-clade extraction and refresh.
+
 The tuple specifies seed/start/minimum leaves, sampling mode/source/tree byte
 limits, then total iterations/patience/stages/pair cap/maximum leaves. Bounds0/0
 select the whole tree; positive bounds enable clade selection, with actual whole

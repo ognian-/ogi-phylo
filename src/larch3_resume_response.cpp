@@ -13,6 +13,48 @@ struct weight_fields {
   const minimum_edge_weight_report* refresh{};
   const uint64_t* observed_sample_id{};
 };
+struct rf_fields {
+  bool observed{};
+  int64_t actual{}, best{};
+  const rf_sampling_report* initial{};
+  const rf_sampling_report* refresh{};
+  const uint64_t* observed_sample_id{};
+  const resident_radius_refresh_row* initial_rows{};
+  const resident_radius_refresh_row* refresh_rows{};
+};
+bool rf_mode(tree_sampling_domain domain) noexcept {
+  return domain==tree_sampling_domain::minimum_rf_sum || domain==tree_sampling_domain::maximum_rf_sum;
+}
+bool rf_preparation_fields(FILE* output,const char* prefix,const rf_sampling_report& p) noexcept {
+  if (fprintf(output," %srf_preparation_attempted=%u %srf_prepared=%u",
+              prefix,unsigned(p.attempted),prefix,unsigned(p.prepared))<0) return false;
+  if (!p.attempted) return true;
+  const number fields[]{
+    {"rf_objective",uint64_t(p.objective)},{"rf_sampling_policy",uint64_t(p.policy)},
+    {"rf_represented_trees",p.represented_trees},{"rf_optimal_trees",p.optimal_trees},
+    {"rf_count_payload_bytes",p.count_payload_bytes},{"rf_count_nodes",p.count_nodes},{"rf_count_edges",p.count_edges}
+  };
+  for (const auto& field:fields)
+    if (fprintf(output," %s%s=%llu",prefix,field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  return !p.prepared || fprintf(output," %sstrict_optimal_rf_sum=%lld %srf_shift_sum=%lld %srf_optimal_unshifted_sum=%lld",
+    prefix,static_cast<long long>(p.optimal_sum),prefix,static_cast<long long>(p.shift_sum),
+    prefix,static_cast<long long>(p.optimal_unshifted_sum))>=0;
+}
+bool rf_sample_fields(FILE* output,const char* prefix,const resident_radius_refresh_row* rows) noexcept {
+  if (!rows) return true;
+  for (unsigned i=0;i<4;++i) if (rows[i].active && rows[i].sample_status==sampling_job_status::succeeded)
+    if (fprintf(output," %srow%u_sampled_rf_sum=%lld",prefix,i,static_cast<long long>(rows[i].sampling.selected_rf_sum))<0) return false;
+  return true;
+}
+bool write_rf_fields(FILE* output,const rf_fields& fields) noexcept {
+  if (fields.observed && fprintf(output," observed_sampled_rf_sum=%lld best_sampled_rf_sum=%lld",
+      static_cast<long long>(fields.actual),static_cast<long long>(fields.best))<0) return false;
+  if (fields.observed && fields.observed_sample_id && fprintf(output," observed_rf_sample_id=%llu",
+      static_cast<unsigned long long>(*fields.observed_sample_id))<0) return false;
+  return (!fields.initial || rf_preparation_fields(output,"last_initial_",*fields.initial)) &&
+    (!fields.refresh || rf_preparation_fields(output,"last_refresh_",*fields.refresh)) &&
+    rf_sample_fields(output,"last_initial_",fields.initial_rows) && rf_sample_fields(output,"last_refresh_",fields.refresh_rows);
+}
 bool weight_preparation_fields(FILE* output,const char* prefix,
                                const minimum_edge_weight_report& p) noexcept {
   if (fprintf(output," %sweight_preparation_attempted=%u %sweight_prepared=%u",
@@ -48,7 +90,7 @@ bool valid_label(const char* label) noexcept {
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
          const resident_merger_auto_chunk_report* drift=nullptr,
-         const weight_fields* weight=nullptr) noexcept {
+         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
@@ -61,7 +103,7 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
     for(size_t i=0;i<drift->count;++i)
       if(!write_walk_scoring_fields(output,prefixes[i],&drift->work.last[i].last.scan.index,nullptr))return false;
   }
-  return (!weight||write_weight_fields(output,*weight)) && fputc('\n',output)!=EOF;
+  return (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) && fputc('\n',output)!=EOF;
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
@@ -76,8 +118,10 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
     {"scan_lanes",operation.rounds.radii.scoring.scan_lanes}
   };
   const weight_fields weight{p.objective_observed,p.observed_sampled_edge_weight,p.best_sampled_edge_weight};
+  const rf_fields rf{p.objective_observed,p.observed_sampled_rf_sum,p.best_sampled_rf_sum};
   return row(output,"optimizer_progress",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
-    operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr);
+    operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr,
+    rf_mode(operation.rounds.sampling_domain)?&rf:nullptr);
 }
 struct drift_totals {
   uint64_t attempted{},completed{},escapes{},resumed{};
@@ -180,6 +224,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     if (!work.iterations[i].attempted || work.iterations[i].iteration!=r.first_iteration+i) return false;
   const bool drift_enabled=r.operation.drift.enabled;
   const bool weight_mode=r.operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight;
+  const bool rf_enabled=rf_mode(r.operation.rounds.sampling_domain);
   drift_totals totals{};
   uint64_t baseline=work.baseline_added,alternatives=work.alternatives_added;
   if (drift_enabled && (!inspect_drift(r,totals) || !add(baseline,totals.baseline_added) ||
@@ -203,8 +248,11 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   const auto tag=begin?(drift_enabled?"merger_optimize_drift_begin":"merger_optimize_begin"):"merger_optimize_step";
   const weight_fields summary_weight{work.objective_observed,work.observed_sampled_edge_weight,work.best_sampled_edge_weight,
     &work.initial.weight_preparation,&work.last.last_refresh.weight_preparation};
+  const rf_fields summary_rf{work.objective_observed,work.observed_sampled_rf_sum,work.best_sampled_rf_sum,
+    &work.initial.rf_preparation,&work.last.last_refresh.rf_preparation,nullptr,work.initial.rows,work.last.last_refresh.rows};
   if (!row(output,tag,builder,
-           summary,sizeof(summary)/sizeof(*summary),&work.last.last,nullptr,weight_mode?&summary_weight:nullptr) ||
+           summary,sizeof(summary)/sizeof(*summary),&work.last.last,nullptr,weight_mode?&summary_weight:nullptr,
+           rf_enabled?&summary_rf:nullptr) ||
       !progress(output,builder,r.operation,r.after)) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i) {
     const auto& t=work.iterations[i];
@@ -218,8 +266,10 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     };
     const weight_fields iteration_weight{t.objective_observed,t.observed_sampled_edge_weight,t.best_sampled_edge_weight,
       nullptr,nullptr,&t.observed_weight_sample_id};
+    const rf_fields iteration_rf{t.objective_observed,t.observed_sampled_rf_sum,t.best_sampled_rf_sum,
+      nullptr,nullptr,&t.observed_rf_sample_id};
     if (!row(output,"optimizer_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
-             weight_mode?&iteration_weight:nullptr)) return false;
+             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr)) return false;
   }
   if (drift_enabled && (!policy(output,builder,r.operation.drift) ||
       !drift_summary(output,builder,r,totals) || !drift_attempts(output,builder,r))) return false;

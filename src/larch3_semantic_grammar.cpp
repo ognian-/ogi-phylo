@@ -44,14 +44,20 @@ constexpr predicate optimize_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}}
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}}
 };
 constexpr clause optimize_clauses[]{
   {optimize_matches[0],3,0,0,{},false,true,0},{optimize_matches[1],3,0,0,{},false,true,0},
   {optimize_matches[2],3,0,0,{},false,true,0},{optimize_matches[3],3,0,0,{},false,true,0},
-  {optimize_matches[4],3,0,0,{},false,true,0},{optimize_matches[5],3,0,0,{},false,true,0}
+  {optimize_matches[4],3,0,0,{},false,true,0},{optimize_matches[5],3,0,0,{},false,true,0},
+  {optimize_matches[6],3,0,0,{},false,true,0},{optimize_matches[7],3,0,0,{},false,true,0},
+  {optimize_matches[8],3,0,0,{},false,true,0},{optimize_matches[9],3,0,0,{},false,true,0}
 };
-constexpr semantic_description optimize_meaning{inputs,2,optimize_clauses,6,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description optimize_meaning{inputs,2,optimize_clauses,10,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_session_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
@@ -60,29 +66,41 @@ constexpr predicate optimize_session_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_step_kind},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_status_kind},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}}
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}}
 };
 constexpr clause optimize_session_clauses[]{
   {optimize_session_matches[0],3,0,0,{},false,true,0},{optimize_session_matches[1],3,0,0,{},false,true,0},
   {optimize_session_matches[2],3,0,0,{},false,true,0},{optimize_session_matches[3],3,0,0,{},false,true,0},
   {optimize_session_matches[4],2,1,0,{},false,true,0},{optimize_session_matches[5],2,2,0,{},false,true,0},
-  {optimize_session_matches[6],3,0,0,{},false,true,0},{optimize_session_matches[7],3,0,0,{},false,true,0}
+  {optimize_session_matches[6],3,0,0,{},false,true,0},{optimize_session_matches[7],3,0,0,{},false,true,0},
+  {optimize_session_matches[8],3,0,0,{},false,true,0},{optimize_session_matches[9],3,0,0,{},false,true,0},
+  {optimize_session_matches[10],3,0,0,{},false,true,0},{optimize_session_matches[11],3,0,0,{},false,true,0}
 };
-constexpr semantic_description optimize_session_meaning{inputs,2,optimize_session_clauses,8,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description optimize_session_meaning{inputs,2,optimize_session_clauses,12,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_drift_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}}
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}}
 };
 constexpr clause optimize_drift_clauses[]{
   {optimize_drift_matches[0],3,0,0,{},false,true,0},{optimize_drift_matches[1],3,0,0,{},false,true,0},
   {optimize_drift_matches[2],3,0,0,{},false,true,0},{optimize_drift_matches[3],3,0,0,{},false,true,0},
-  {optimize_drift_matches[4],3,0,0,{},false,true,0},{optimize_drift_matches[5],3,0,0,{},false,true,0}
+  {optimize_drift_matches[4],3,0,0,{},false,true,0},{optimize_drift_matches[5],3,0,0,{},false,true,0},
+  {optimize_drift_matches[6],3,0,0,{},false,true,0},{optimize_drift_matches[7],3,0,0,{},false,true,0},
+  {optimize_drift_matches[8],3,0,0,{},false,true,0},{optimize_drift_matches[9],3,0,0,{},false,true,0}
 };
-constexpr semantic_description optimize_drift_meaning{inputs,2,optimize_drift_clauses,6,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description optimize_drift_meaning{inputs,2,optimize_drift_clauses,10,command_key,ckit::fact_domain::semantic};
 constexpr optimize_number_rule optimize_drift_numbers[]{
   {3,1,4,"STEPS must be 1..4"},{4,0,__UINT64_MAX__,nullptr},{5,0,__UINT64_MAX__,nullptr},
   {6,0,__UINT64_MAX__,nullptr},{7,0,1000000,"COOL_PPM must be 0..1000000"},{8,1,4,"ATTEMPTS must be 1..4"}

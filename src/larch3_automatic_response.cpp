@@ -13,6 +13,41 @@ struct weight_fields {
   const minimum_edge_weight_report* refresh{};
   const uint64_t* observed_sample_id{};
 };
+struct rf_fields {
+  bool observed{};
+  int64_t actual{}, best{};
+  const sampling_metrics* sample{};
+  const rf_sampling_report* initial{};
+  const rf_sampling_report* refresh{};
+  const uint64_t* observed_sample_id{};
+};
+bool rf_mode(tree_sampling_domain domain) noexcept {
+  return domain==tree_sampling_domain::minimum_rf_sum || domain==tree_sampling_domain::maximum_rf_sum;
+}
+bool rf_preparation_fields(FILE* output,const char* prefix,const rf_sampling_report& p) noexcept {
+  if (fprintf(output," %srf_preparation_attempted=%u %srf_prepared=%u",
+              prefix,unsigned(p.attempted),prefix,unsigned(p.prepared))<0) return false;
+  if (!p.attempted) return true;
+  const number fields[]{
+    {"rf_objective",uint64_t(p.objective)},{"rf_sampling_policy",uint64_t(p.policy)},
+    {"rf_represented_trees",p.represented_trees},{"rf_optimal_trees",p.optimal_trees},
+    {"rf_count_payload_bytes",p.count_payload_bytes},{"rf_count_nodes",p.count_nodes},{"rf_count_edges",p.count_edges}
+  };
+  for (const auto& field:fields)
+    if (fprintf(output," %s%s=%llu",prefix,field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  return !p.prepared || fprintf(output," %sstrict_optimal_rf_sum=%lld %srf_shift_sum=%lld %srf_optimal_unshifted_sum=%lld",
+    prefix,static_cast<long long>(p.optimal_sum),prefix,static_cast<long long>(p.shift_sum),
+    prefix,static_cast<long long>(p.optimal_unshifted_sum))>=0;
+}
+bool write_rf_fields(FILE* output,const rf_fields& fields) noexcept {
+  if (fields.observed && fprintf(output," observed_sampled_rf_sum=%lld best_sampled_rf_sum=%lld",
+      static_cast<long long>(fields.actual),static_cast<long long>(fields.best))<0) return false;
+  if (fields.observed && fields.observed_sample_id && fprintf(output," observed_rf_sample_id=%llu",
+      static_cast<unsigned long long>(*fields.observed_sample_id))<0) return false;
+  if (fields.sample && fprintf(output," sampled_rf_sum=%lld",static_cast<long long>(fields.sample->selected_rf_sum))<0) return false;
+  return (!fields.initial || rf_preparation_fields(output,"last_initial_",*fields.initial)) &&
+    (!fields.refresh || rf_preparation_fields(output,"last_refresh_",*fields.refresh));
+}
 bool weight_preparation_fields(FILE* output,const char* prefix,
                                const minimum_edge_weight_report& p) noexcept {
   if (fprintf(output," %sweight_preparation_attempted=%u %sweight_prepared=%u",
@@ -46,12 +81,12 @@ bool valid_label(const char* name) noexcept {
 }
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
-         const weight_fields* weight=nullptr) noexcept {
+         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
   return (!last||write_radius_scoring_last_fields(output,*last)) &&
-    (!weight||write_weight_fields(output,*weight)) && fputc('\n',output)!=EOF;
+    (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) && fputc('\n',output)!=EOF;
 }
 }
 namespace {
@@ -141,6 +176,7 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
                                     const resident_merger_auto_rounds_report& r) noexcept {
   const auto& o=r.operation; const auto& ladder=r.last; const auto& refresh=ladder.last_refresh;
   const bool weight_mode=o.sampling_domain==tree_sampling_domain::minimum_edge_weight;
+  const bool rf_enabled=rf_mode(o.sampling_domain);
   if (!output || !valid_label(builder) || !r.count || r.count>4 || !o.max_iterations || o.max_iterations>4 ||
       !o.radii.max_stages || o.radii.max_stages>64 || r.attempted_iterations>o.max_iterations ||
       r.completed_iterations>r.attempted_iterations || ladder.attempted_stages>o.radii.max_stages ||
@@ -177,8 +213,10 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
   };
   const weight_fields summary_weight{r.objective_observed,r.observed_sampled_edge_weight,r.best_sampled_edge_weight,
     nullptr,&r.initial.weight_preparation,&refresh.weight_preparation};
+  const rf_fields summary_rf{r.objective_observed,r.observed_sampled_rf_sum,r.best_sampled_rf_sum,
+    nullptr,&r.initial.rf_preparation,&refresh.rf_preparation};
   if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary),&ladder.last,
-           weight_mode?&summary_weight:nullptr)) return false;
+           weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr)) return false;
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
     const number fields[]{
@@ -201,8 +239,10 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     };
     const weight_fields iteration_weight{t.objective_observed,t.observed_sampled_edge_weight,t.best_sampled_edge_weight,
       nullptr,nullptr,nullptr,&t.observed_weight_sample_id};
+    const rf_fields iteration_rf{t.objective_observed,t.observed_sampled_rf_sum,t.best_sampled_rf_sum,
+      nullptr,nullptr,nullptr,&t.observed_rf_sample_id};
     if (!row(output,"merger_optimize_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
-             weight_mode?&iteration_weight:nullptr)) return false;
+             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr)) return false;
   }
   for (size_t i=0;i<r.count;++i) if (r.initial.rows[i].active) {
     const auto& a=r.initial.rows[i]; const auto& memory=r.initial_trees[i];
@@ -216,8 +256,10 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
       {"tree_current_bytes",memory.current_bytes},{"tree_peak_bytes",memory.peak_bytes}
     };
     const weight_fields sample_weight{false,0,0,&a.sampling};
+    const rf_fields sample_rf{false,0,0,&a.sampling};
     if (!row(output,"merger_optimize_initial",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
-             weight_mode && a.sample_status==sampling_job_status::succeeded?&sample_weight:nullptr)) return false;
+             weight_mode && a.sample_status==sampling_job_status::succeeded?&sample_weight:nullptr,
+             rf_enabled && a.sample_status==sampling_job_status::succeeded?&sample_rf:nullptr)) return false;
   }
   const number refreshed[]{
     {"attempted",refresh.attempted},{"complete",refresh.complete},{"cancelled",refresh.cancelled},
@@ -243,8 +285,10 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
       {"problem",uint64_t(a.problem)},{"problem_offset",a.problem_offset}
     };
     const weight_fields sample_weight{false,0,0,&a.sampling};
+    const rf_fields sample_rf{false,0,0,&a.sampling};
     if (!row(output,"merger_optimize_refresh_input",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
-             weight_mode && a.sample_status==sampling_job_status::succeeded?&sample_weight:nullptr)) return false;
+             weight_mode && a.sample_status==sampling_job_status::succeeded?&sample_weight:nullptr,
+             rf_enabled && a.sample_status==sampling_job_status::succeeded?&sample_rf:nullptr)) return false;
   }
   if (ladder.attempted_stages) {
     const auto& t=ladder.stages[ladder.attempted_stages-1];

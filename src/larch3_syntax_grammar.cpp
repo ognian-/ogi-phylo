@@ -281,6 +281,10 @@ constexpr atom all_local_mode{atom_kind::literal,{"all_local",9}};
 constexpr atom all_uniform_mode{atom_kind::literal,{"all_uniform",11}};
 constexpr atom edge_weight_mode{atom_kind::literal,{"edge_weight",11}};
 constexpr atom edge_weight_uniform_mode{atom_kind::literal,{"edge_weight_uniform",19}};
+constexpr atom rf_minsum_mode{atom_kind::literal,{"rf_minsum",9}};
+constexpr atom rf_minsum_uniform_mode{atom_kind::literal,{"rf_minsum_uniform",17}};
+constexpr atom rf_maxsum_mode{atom_kind::literal,{"rf_maxsum",9}};
+constexpr atom rf_maxsum_uniform_mode{atom_kind::literal,{"rf_maxsum_uniform",17}};
 constexpr atom optimize_outer[]{optimize_keyword,opening,rn0,comma,re1,comma,re2,
   comma,re3,comma,re4,comma,re5,closing};
 constexpr production optimize_prefix[]{{uint32_t(merger_optimize_kind),0,optimize_outer,1}};
@@ -313,18 +317,21 @@ constexpr production optimize_session_alternatives[]{
   {uint32_t(merger_optimize_drift_begin_kind),uint64_t{1}<<(merger_optimize_drift_begin_kind-1),optimize_drift_begin_outer,16}
 };
 constexpr syntax_description optimize_session_outer{optimize_session_alternatives,4,true};
-constexpr atom sampling_minimum[]{sampling_keyword,opening,minimum_mode,comma,re0,comma,re1,closing};
-constexpr atom sampling_minimum_uniform[]{sampling_keyword,opening,minimum_uniform_mode,comma,re0,comma,re1,closing};
-constexpr atom sampling_all_local[]{sampling_keyword,opening,all_local_mode,comma,re0,comma,re1,closing};
-constexpr atom sampling_all_uniform[]{sampling_keyword,opening,all_uniform_mode,comma,re0,comma,re1,closing};
-constexpr atom sampling_edge_weight[]{sampling_keyword,opening,edge_weight_mode,comma,re0,comma,re1,closing};
-constexpr atom sampling_edge_weight_uniform[]{sampling_keyword,opening,edge_weight_uniform_mode,comma,re0,comma,re1,closing};
-constexpr production optimize_sampling_alternatives[]{
-  {1,0,sampling_minimum,8},{2,0,sampling_minimum_uniform,8},
-  {3,0,sampling_all_local,8},{4,0,sampling_all_uniform,8},
-  {5,0,sampling_edge_weight,8},{6,0,sampling_edge_weight_uniform,8}
+// One common wrapper and ten literal mode atoms fit the existing64-atom
+// budget. Mode recognition is its own authored description; captures/ranges
+// of the two numeric expressions keep their original positions.
+constexpr atom sampling_mode{atom_kind::token_kind,{},ckit::token_kind::identifier};
+constexpr atom sampling_shape[]{sampling_keyword,opening,sampling_mode,comma,re0,comma,re1,closing};
+constexpr production optimize_sampling_alternatives[]{{1,0,sampling_shape,8}};
+constexpr syntax_description optimize_sampling_inner{optimize_sampling_alternatives,1,true};
+constexpr production optimize_sampling_modes[]{
+  {1,0,&minimum_mode,1},{2,0,&minimum_uniform_mode,1},
+  {3,0,&all_local_mode,1},{4,0,&all_uniform_mode,1},
+  {5,0,&edge_weight_mode,1},{6,0,&edge_weight_uniform_mode,1},
+  {7,0,&rf_minsum_mode,1},{8,0,&rf_minsum_uniform_mode,1},
+  {9,0,&rf_maxsum_mode,1},{10,0,&rf_maxsum_uniform_mode,1}
 };
-constexpr syntax_description optimize_sampling_inner{optimize_sampling_alternatives,6,true};
+constexpr syntax_description optimize_sampling_mode_syntax{optimize_sampling_modes,10,true};
 constexpr atom optimize_rounds[]{rounds_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
 constexpr production optimize_rounds_alternatives[]{{1,0,optimize_rounds,12}};
 constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,1,true};
@@ -1191,17 +1198,21 @@ ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
   const auto matched=match(optimize_sampling_inner,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>6) return status::invalid;
+  if (matches.count!=1 || matches.matches[0].id!=1) return status::invalid;
   // A literal matched against a coarse role token must consume that entire
   // MODE argument, not just the first token of e.g. minimum+1.
   if (arguments.ranges[0].end!=arguments.ranges[0].begin+1) return status::native_error;
   optimize_sampling_syntax prepared{}; prepared.inner=arguments;
-  prepared.mode=optimize_sampling_mode(matches.matches[0].id-1);
   for (size_t i=0;i<2;++i) {
     const auto& capture=matches.matches[0].captures[i];
     if (!capture.present || capture.begin!=4+2*i || capture.end!=capture.begin+1) return status::invalid;
     prepared.expressions[i]=arguments.ranges[i+1];
   }
+  const auto mode=match(optimize_sampling_mode_syntax,stream,2,3,matches);
+  if (mode==status::invalid || mode==status::exhausted) return mode;
+  if (mode!=status::matched) return status::native_error;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>10) return status::invalid;
+  prepared.mode=optimize_sampling_mode(matches.matches[0].id-1);
   output=prepared; return status::matched;
 }
 ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
