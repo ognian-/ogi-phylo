@@ -8,7 +8,7 @@ owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign140 — typed weight-domain automatic optimization and resume: planned
+## Campaign140 — typed weight-domain automatic optimization and resume: qualified; paired checkpoint pending
 
 Selected after actual four-clean/native-drained Run2 closure at 11:52:46 UTC.
 Enable existing minimum_edge_weight domain in typed automatic/resume operations,
@@ -31,6 +31,17 @@ monolithic versus chunks, failure/reuse and source-free payload. Root max4
 compiler jobs, concise build time/RSS/logs; external108-larch140.G8CBiF.
 Same goal 2/5; count Run3 only after reviewed commits and actual clean/drained
 closure, then select the next useful frontier.
+
+Source5cf1399 passes production23.911s/131332KiB. The original SCI build misses
+sampling_view.hpp; include-only TEST37fea3c precedes any runtime. First Release6/8
+retains old6; TEST28bcfd7 checks configured pool width plus actual one-task counts,
+and TESTaa0ef4b uses legal legacy patience and a proven strict-winner prefix
+fixture. NEW2-only retry completes8; FIRST ASan/TSan NEW2 pass, no production
+repair, diagnostic or passing replay. Original whole weight−0.5 versus proper7.5
+and refresh44→30, plus monolithic/chunk and near-tie patience controls, pass.
+No CLI or benchmark; scripted weight modes are an unselected next step. Original
+logs stay external108.G8CBiF; count remains2/5 pending root's reviewed commits and
+actual paired clean/drained checkpoint.
 
 ## Campaign139 — native minimum stored-edge-weight sampling: complete
 
@@ -64,7 +75,7 @@ over indexed storage; TESTdc7b978 changes only that loop. Production23.800s/
 are incremental costs, with original logs external107.k7xaut. Independent
 local/count CDF, negative/fractional/nested-tie and source-free owned/view/batch
 controls pass. No production repair, replay, CLI or benchmark. Typed COUNT1
-resident weight sampling is a useful unselected next step; existing borrowed
+resident weight sampling became the selected App140 scope; existing borrowed
 export/SPR restrictions remain. Reviewed commits and actual clean/drained
 checkpoint at 11:52:46 UTC close Run2 at 2/5 ACTIVE.
 
