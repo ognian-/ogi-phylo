@@ -5,7 +5,7 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current authorization is C111–115 / larch143–147, **4/5 ACTIVE** after Run4's actual reviewed four-clean/native-drained checkpoint at17:37:16 UTC. Earlier completed goals remain historical and are never recounted. The final Run5 is qualified; root counts5/5 only after its actual reviewed clean/native-idle audit, then completes this goal and stops.
+Current authorization C111–115 / larch143–147 is **5/5 COMPLETE**. The actual audited four-clean/native-idle checkpoint at 2026-10-25 18:29:53 UTC completed all five new campaigns under this goal. Prior goals remain historical; work stops at five.
 
 ## One hundred and forty-seventh campaign: UA-free resident/script optimization and full drift probes
 
@@ -15,7 +15,7 @@ Independent models and actual runs distinguish selected5/full7/raw8/Fitch6, firs
 
 FIRST native19TUs26.590s/max-descendant139380KiB and frontend25TUs25.399s/131476KiB pass. FIRST Release12/14 retains old11+NEW guards; SCI/CLI incorrectly stop the expected model after the first score4 enrichment. TEST `7b7566f` adds an independent canonical second R2 witness, explicit nested roles/weights and exact later raw3/4 CDF, preserving every iteration and payload assertion. Failed-NEW2-only retry.457s completes14/3CLI. FIRST ASan/TSan NEW3/3CLI each passes2.507/7.115s. No production repair or passing-target replay occurs.
 
-Release13-TU test build33.861s/109508KiB and failed-target1-TU rebuild5.290s/108616KiB are incremental dependency costs. Sanitizer46-TU builds36.634/29.216s peak231792/163412KiB, distinct from runtime RSS342068/94740KiB and sampling timings. [Concise receipts and original failed epoch](../ogi-phylo-results/campaign115-larch147.7Pa2Rq/app-qualification-summary.txt) retain all thirteen commands. All required checks pass; this final campaign awaits root's actual reviewed clean/native-idle audit at4/5 ACTIVE, followed by5/5 completion and STOP. No sixth scope is selected.
+Release13-TU test build33.861s/109508KiB and failed-target1-TU rebuild5.290s/108616KiB are incremental dependency costs. Sanitizer46-TU builds36.634/29.216s peak231792/163412KiB, distinct from runtime RSS342068/94740KiB and sampling timings. [Concise receipts and original failed epoch](../ogi-phylo-results/campaign115-larch147.7Pa2Rq/app-qualification-summary.txt) retain all thirteen commands. All required checks pass. The actual audited four-clean/native-idle checkpoint at 2026-10-25 18:29:53 UTC completed5/5; this goal is complete and work stops.
 
 ## One hundred and forty-sixth campaign: native UA-free mutation-record sampling
 

@@ -2,12 +2,17 @@
 
 ## Current authorization — C111–115 / larch143–147
 
-Exactly FIVE NEW campaigns, **4/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
+Exactly FIVE NEW campaigns, **5/5; goal COMPLETE**, baseline Appc1bfc04/shared93d0a3d/
 C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c111115--larch143147)
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign147 — UA-free resident/script optimization with correct drift gates: qualified; final closure pending
+## Campaign147 — UA-free resident/script optimization with correct drift gates: complete; final
+
+The actual audited four-clean/native-idle checkpoint at2026-10-25 18:29:53 UTC
+completes all five campaigns under this goal. Histories and final receipts pass
+review; required checks pass, with original failures/repairs retained. Work stops
+at5/5. Full non-ML larch2 parity remains in progress; no sixth campaign is started.
 
 Selected after actual paired closure17:37:16 UTC; same goal4/5, final campaign.
 Add automatic root_policy(defaultinclude), validate exclude onlyminimum_records,
