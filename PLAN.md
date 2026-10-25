@@ -23,7 +23,10 @@ slice does not silently claim those kernels migrated.
 Cached SERIAL rows receive distinct existing score_bytes owners (<=4 bounded
 rows), with COUNT*SCORE held only on that path through normal/drift MAX plans.
 Ordinary jobs take workspace policy; fanout takes explicit policy. Full default
-retains old OUTPUT scoring scratch, allocation and response bytes. Parallel
+retains old OUTPUT scoring scratch and allocation path, response tags/order
+and scientific output. New copied scoring-budget fields enlarge report types;
+sizeof-derived caller_report_bytes and metadata diagnostics remain truthful.
+Parallel
 group keeps its existing private SCORE limits/shared cache; G/V maxgroup stays
 separately held and unchanged, no invented reuse. Every publication/control
 copy from job.options restores memory=ASSIGNED; index and serial SCORE scratch
