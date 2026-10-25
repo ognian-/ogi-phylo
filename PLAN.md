@@ -1,6 +1,35 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C106–110 / larch138–142
+## Current authorization — C111–115 / larch143–147
+
+Exactly FIVE NEW campaigns, **0/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
+C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c111115--larch143147)
+owns progress; prior five stay completed history. Root max4 compilers/drained
+timing, affected checks/review/local commits; exactly five then stop, no pushes.
+
+## Campaign143 — native exact self-reference RF min/max sampling: planned
+
+Reference larch2 rf_minsum/rf_maxsum counts physical completions below/above,
+aggregates identical sample-descendant clades across genome variants, and uses
+signed contribution T−2C(child), shiftΣC including real root and singleton
+clades. Unary repeats may make C>T. Check uint64 count and exact signed-score
+overflow before publication; no double ranking or stored float-weight changes.
+Concrete plan retains two signed per-node tables plus optional optimum counts;
+charged temporary Patricia labels, order/below/above/sibling scratch retire before
+publication. Distinguish retained payload from whole/peak preparation costs.
+Initial explicit unique scalar sample names/frozen-source lifetime are checked;
+unsupported ambiguities reject, not invented identities. Reuse owned/view/batch
+integer selectors, exact replay/natural RF observation, SOURCE/CTRL preparation
+owner admission and existing legacy export/SPR restrictions. No generic WeightOps,
+pool, resident/script integration yet. app143_source core; rf143_views view seam
+(batch changes only if needed), app143_science independent exhaustive clade
+oracle, c111_build guards, app143_build Release/new ASan/TSan,
+frontier111_review independent source/results. Witness T2 RF4/4, genome-multiplicity
+T3 RF8/4/4, polytomyT3 RF6/6/4 and local/full CDF. Weight drift is forbidden by
+larch2 and owned multi-sample begin is an extension, not the selected parity gap.
+External111-larch143.cVA9ZP; verify native foundation then derive integration.
+
+## Completed authorization — C106–110 / larch138–142
 
 Exactly FIVE NEW campaigns, **5/5; goal COMPLETE**, starting Appc88514d/sharedbe2f251 /
 C6421e4e/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c106110--larch138142)
