@@ -1058,6 +1058,7 @@ struct resident_radius_refresh_report {
   resident_radius_refresh_row rows[4]{};
   // Weight mode only; the integer preparation above remains unattempted.
   minimum_edge_weight_report weight_preparation{};
+  rf_sampling_report rf_preparation{}; // Exact objective, RF modes only.
 };
 struct resident_weighted_radius_trace {
   uint64_t index{}, radius{}, active_count{};
@@ -1110,6 +1111,7 @@ struct resident_current_tree_report {
   uint64_t assignment_source_current_bytes{}, assignment_controller_current_bytes{};
   resident_radius_refresh_row rows[4]{};
   minimum_edge_weight_report weight_preparation{}; // Strict DP, weight mode only.
+  rf_sampling_report rf_preparation{}; // Exact self-reference RF, RF modes only.
 };
 struct automatic_round_options {
   automatic_clade_options selection{};
@@ -1131,6 +1133,10 @@ struct automatic_round_options {
   // logical sample ID. This larch3 batch extension applies reference relative
   // patience to that minimum, not the strict preparation minimum or a proper
   // extraction/inner refresh/fresh Fitch score.
+  // minimum_rf_sum/maximum_rf_sum use one exact signed RF plan and disabled
+  // drift. COUNT1..4 observe the matching min/max ORIGINAL natural RF sum,
+  // with first logical ID on exact ties. Only patience converts to double;
+  // exact preparation, raw records and fresh Fitch stay distinct.
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
 };
 struct resident_auto_round_trace {
@@ -1138,7 +1144,7 @@ struct resident_auto_round_trace {
   bool attempted{}, prepared{}, collector_entered{}, completed{}, cancelled{}, objective_observed{};
   errc problem{errc::none}; uint64_t problem_offset{};
   // Record domains: successful original PRE-iteration rawDP only, never a
-  // post-import minimum. These integer objectives remain0 in the weight mode.
+  // post-import minimum. These fields remain0 in weight and RF modes.
   uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
   uint64_t initial_score[4]{}, initial_ua_score[4]{};
   uint64_t initial_sampled_mutations[4]{}; // Actual selected records, before fresh Fitch.
@@ -1151,6 +1157,8 @@ struct resident_auto_round_trace {
   // batch minimum and its winning ID. Strict DP lives in weight_preparation.
   double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
   uint64_t observed_weight_sample_id{}; // Winning ORIGINAL row; guarded by objective_observed.
+  int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
+  uint64_t observed_rf_sample_id{}; // Winning ORIGINAL row, guarded by objective_observed.
 };
 struct resident_merger_auto_rounds_report {
   automatic_round_options operation{};
@@ -1174,6 +1182,8 @@ struct resident_merger_auto_rounds_report {
   // LAST successful original whole-sample observation and best so far in the
   // weight domain. Record-domain integer objectives above remain separate.
   double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
+  // Natural signed RF values. Only patience uses the reference double conversion.
+  int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
 };
 enum class fanout_radius_policy : uint8_t { fixed, endpoint_depth };
 struct automatic_drift_options {
@@ -1255,6 +1265,7 @@ struct automatic_run_progress {
   // guarded by objective_observed. Finite state persists across joined chunks;
   // record-only best_observed_objective remains0 for this domain.
   double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
+  int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
 };
 struct automatic_run_state {
   merger_handle merger{}; // Identity only, never extends any owner lifetime.

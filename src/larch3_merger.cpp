@@ -16,6 +16,19 @@ bool valid_fanout_radius_policy(fanout_radius_policy policy) noexcept {
 bool valid_minimum_sampling_policy(minimum_sampling_policy policy) noexcept {
   return policy == minimum_sampling_policy::local_edges || policy == minimum_sampling_policy::full_minimum_trees;
 }
+bool rf_sampling_domain(tree_sampling_domain domain) noexcept {
+  return domain == tree_sampling_domain::minimum_rf_sum || domain == tree_sampling_domain::maximum_rf_sum;
+}
+double rf_convergence(tree_sampling_domain domain, int64_t value) noexcept {
+  const double natural = double(value);
+  return domain == tree_sampling_domain::maximum_rf_sum ? -natural : natural;
+}
+bool rf_patience_improvement(tree_sampling_domain domain, int64_t current, int64_t best) noexcept {
+  const double observed = rf_convergence(domain,current);
+  const double magnitude = observed < 0 ? -observed : observed;
+  const double tolerance = 1e-10*(magnitude > 1 ? magnitude : 1);
+  return observed < rf_convergence(domain,best)-tolerance;
+}
 bool valid_radius_scoring(working_fitch_scoring scoring) noexcept {
   return scoring == working_fitch_scoring::full_tree || scoring == working_fitch_scoring::affected_ancestors;
 }
@@ -703,6 +716,10 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
     if (copied.rounds.sampling_domain == tree_sampling_domain::minimum_edge_weight &&
         (!__builtin_isfinite(p.observed_sampled_edge_weight) || !__builtin_isfinite(p.best_sampled_edge_weight)))
       return reject(errc::invalid_graph,"automatic run edge-weight observations must be finite");
+    if (rf_sampling_domain(copied.rounds.sampling_domain) &&
+        (p.best_observed_objective || p.observed_sampled_edge_weight != 0 || p.best_sampled_edge_weight != 0 ||
+         rf_patience_improvement(copied.rounds.sampling_domain,p.observed_sampled_rf_sum,p.best_sampled_rf_sum)))
+      return reject(errc::invalid_graph,"automatic run RF observations are inconsistent with their saved objective");
     if (p.mutation_revision != merger_->native.mutation_revision())
       return reject(errc::invalid_graph,"retained merger mutated outside this automatic run");
     first = p.next_iteration;
@@ -730,6 +747,8 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
   progress.best_observed_objective = normal.best_observed_objective; progress.idle_iterations = normal.idle_iterations;
   progress.observed_sampled_edge_weight = normal.observed_sampled_edge_weight;
   progress.best_sampled_edge_weight = normal.best_sampled_edge_weight;
+  progress.observed_sampled_rf_sum = normal.observed_sampled_rf_sum;
+  progress.best_sampled_rf_sum = normal.best_sampled_rf_sum;
   progress.attempted_iterations = context.prior.attempted_iterations+normal.attempted_iterations;
   progress.completed_iterations = context.prior.completed_iterations+normal.completed_iterations;
   progress.public_add_attempts = context.prior.public_add_attempts+report.work.public_add_attempts;
@@ -845,14 +864,16 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   if (copied.sampling_domain != tree_sampling_domain::minimum_records &&
       copied.sampling_domain != tree_sampling_domain::all_local &&
       copied.sampling_domain != tree_sampling_domain::all_uniform &&
-      copied.sampling_domain != tree_sampling_domain::minimum_edge_weight) {
+      copied.sampling_domain != tree_sampling_domain::minimum_edge_weight && !rf_sampling_domain(copied.sampling_domain)) {
     fail(err,errc::invalid_graph,0,"invalid tree sampling domain"); return finish(false);
   }
   const bool weight_domain = copied.sampling_domain == tree_sampling_domain::minimum_edge_weight;
-  if (weight_domain && drift && drift->operation.enabled) {
-    fail(err,errc::invalid_graph,0,"edge-weight automatic sampling requires disabled drift"); return finish(false);
+  const bool rf_domain = rf_sampling_domain(copied.sampling_domain);
+  if ((weight_domain || rf_domain) && drift && drift->operation.enabled) {
+    fail(err,errc::invalid_graph,0,rf_domain ? "RF automatic sampling requires disabled drift"
+      : "edge-weight automatic sampling requires disabled drift"); return finish(false);
   }
-  if (!weight_domain && copied.sampling_domain != tree_sampling_domain::minimum_records &&
+  if (!weight_domain && !rf_domain && copied.sampling_domain != tree_sampling_domain::minimum_records &&
       (copied.sampling_policy == minimum_sampling_policy::full_minimum_trees ||
        (drift && drift->operation.enabled))) {
     fail(err,errc::invalid_graph,0,copied.sampling_domain == tree_sampling_domain::all_local
@@ -1033,6 +1054,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     report.best_observed_objective = chunk->prior.best_observed_objective;
     report.observed_sampled_edge_weight = chunk->prior.observed_sampled_edge_weight;
     report.best_sampled_edge_weight = chunk->prior.best_sampled_edge_weight;
+    report.observed_sampled_rf_sum = chunk->prior.observed_sampled_rf_sum;
+    report.best_sampled_rf_sum = chunk->prior.best_sampled_rf_sum;
     report.idle_iterations = chunk->prior.idle_iterations;
   }
   for (uint64_t iteration = 0; iteration < iterations; ++iteration) {
@@ -1053,6 +1076,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     trace.attempted = report.attempted = true; ++report.attempted_iterations;
     trace.best_observed_objective = report.best_observed_objective; trace.idle_iterations = report.idle_iterations;
     trace.best_sampled_edge_weight = report.best_sampled_edge_weight;
+    trace.best_sampled_rf_sum = report.best_sampled_rf_sum;
     report.initial = {}; report.initial_source = {};
     for (auto& budget : report.initial_trees) budget = {};
     report.last = {}; auto& last = report.last; last.operation = radii; last.last.operation = scoring;
@@ -1071,7 +1095,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
         ? tree_count_scope::minimum : tree_count_scope::none;
       trace.initial_count_payload_bytes = preparation.count_payload_bytes;
       trace.initial_count_nodes = preparation.count_nodes; trace.initial_count_edges = preparation.count_edges;
-    } else {
+    } else if (!rf_domain) {
       trace.initial_minimum_trees = report.initial.preparation.minimum_trees;
       trace.initial_count_scope = report.initial.preparation.count_scope;
       trace.initial_all_trees = report.initial.preparation.all_trees;
@@ -1136,6 +1160,24 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
         report.best_sampled_edge_weight = objective; report.idle_iterations = 0;
       } else ++report.idle_iterations;
       trace.best_sampled_edge_weight = report.best_sampled_edge_weight;
+    } else if (rf_domain) {
+      // The native objective is exact and signed. Observe ORIGINAL whole rows;
+      // proper extraction, refreshed CURRENT and fresh Fitch are other facts.
+      int64_t objective{}; uint64_t sample_id{};
+      const bool maximum = copied.sampling_domain == tree_sampling_domain::maximum_rf_sum;
+      for (size_t i = 0; i < count; ++i) {
+        const auto& row = report.initial.rows[i]; const auto candidate = row.sampling.selected_rf_sum;
+        if (!i || (maximum ? candidate > objective : candidate < objective) ||
+            (candidate == objective && row.id < sample_id)) {
+          objective = candidate; sample_id = row.id;
+        }
+      }
+      trace.observed_rf_sample_id = sample_id;
+      trace.observed_sampled_rf_sum = report.observed_sampled_rf_sum = objective;
+      if (!report.objective_observed || rf_patience_improvement(copied.sampling_domain,objective,report.best_sampled_rf_sum)) {
+        report.best_sampled_rf_sum = objective; report.idle_iterations = 0;
+      } else ++report.idle_iterations;
+      trace.best_sampled_rf_sum = report.best_sampled_rf_sum;
     } else {
       const auto objective = report.initial.preparation.minimum_mutations;
       trace.observed_pre_iteration_objective = objective;

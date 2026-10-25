@@ -131,7 +131,8 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
     minimum_sampling_policy sampling_policy = minimum_sampling_policy::local_edges,
     tree_sampling_domain sampling_domain = tree_sampling_domain::minimum_records,
     minimum_edge_weight_plan* weight_plan = nullptr,
-    minimum_edge_weight_report* weight_preparation = nullptr) noexcept {
+    minimum_edge_weight_report* weight_preparation = nullptr,
+    rf_sampling_plan* rf_plan = nullptr, rf_sampling_report* rf_preparation = nullptr) noexcept {
   const auto cancelled = [&]() noexcept {
     if (!options.cancellation.stop_requested()) return false;
     was_cancelled = true; fail(err,errc::unsupported,0,cancellation_message); return true;
@@ -155,6 +156,16 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
     const bool prepared = weight_plan->initialize(current,preparation_options,sampling_policy,
       *weight_preparation,err,options.cancellation);
     was_cancelled = was_cancelled || weight_preparation->cancelled;
+    return prepared;
+  }
+  if (sampling_domain == tree_sampling_domain::minimum_rf_sum || sampling_domain == tree_sampling_domain::maximum_rf_sum) {
+    if (!rf_plan || !rf_preparation)
+      return fail(err,errc::invalid_graph,0,"CURRENT RF preparation needs its dedicated plan and report");
+    const auto objective = sampling_domain == tree_sampling_domain::maximum_rf_sum
+      ? rf_sampling_objective::maximum_sum : rf_sampling_objective::minimum_sum;
+    const bool prepared = rf_plan->initialize(current,preparation_options,objective,sampling_policy,
+      *rf_preparation,err,options.cancellation);
+    was_cancelled = was_cancelled || rf_preparation->cancelled;
     return prepared;
   }
   const bool prepared = sampling_domain == tree_sampling_domain::all_uniform
@@ -1783,15 +1794,17 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     return true;
   };
   const bool completed = [&]() noexcept {
-    graph current{}; minimum_mutation_plan plan{}; minimum_edge_weight_plan weight_plan{};
+    graph current{}; minimum_mutation_plan plan{}; minimum_edge_weight_plan weight_plan{}; rf_sampling_plan rf_plan{};
     const auto message = generation ? "resident SPR cancelled at a synchronous boundary; no outputs published"
                                     : "CURRENT TREE preparation cancelled; accepted public prefix is retained";
     if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
           observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy,sampling_domain,
-          &weight_plan,&observed.weight_preparation)) return false;
+          &weight_plan,&observed.weight_preparation,&rf_plan,&observed.rf_preparation)) return false;
     tree_sampler sampler{};
     const bool bound = sampling_domain == tree_sampling_domain::minimum_edge_weight
-      ? sampler.initialize(weight_plan,err) : sampler.initialize(plan,sampling_domain,err);
+      ? sampler.initialize(weight_plan,err) :
+      (sampling_domain == tree_sampling_domain::minimum_rf_sum || sampling_domain == tree_sampling_domain::maximum_rf_sum)
+        ? sampler.initialize(rf_plan,err) : sampler.initialize(plan,sampling_domain,err);
     if (!bound || cancelled()) return false;
     const load_options preparation_options{.memory=&controller,.storage=options_.storage,.workers=1,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
@@ -2986,6 +2999,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             feedback->verification);
           observed.snapshot = prepared.snapshot; observed.preparation = prepared.preparation;
           observed.weight_preparation = prepared.weight_preparation;
+          observed.rf_preparation = prepared.rf_preparation;
           observed.sampling = prepared.sampling; observed.assignment = prepared.assignment;
           observed.sampling_source_current_bytes = prepared.sampling_source_current_bytes;
           observed.sampling_controller_current_bytes = prepared.sampling_controller_current_bytes;
