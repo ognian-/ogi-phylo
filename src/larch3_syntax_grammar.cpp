@@ -338,7 +338,10 @@ constexpr production optimize_drift_alternatives[]{
   {1,0,drift_uniform_final,18},{2,0,drift_uniform_checkpoints,18},
   {3,0,drift_weighted_final,18},{4,0,drift_weighted_checkpoints,18}
 };
-constexpr syntax_description optimize_drift_inner{optimize_drift_alternatives,4,true};
+// The atom bound applies to the SUM across a description, not one row.
+// Keep all four authored policies in two independently bounded groups.
+constexpr syntax_description optimize_drift_uniform_inner{optimize_drift_alternatives,2,true};
+constexpr syntax_description optimize_drift_weighted_inner{optimize_drift_alternatives+2,2,true};
 
 // The last outer capture is an original RANGE, not acceptance of a nested
 // literal. Its independent whole stage runs after six outer NO-FOLD checks.
@@ -1232,7 +1235,11 @@ ckit::grammar::status recognize_optimize_drift(ckit::context& context,
   const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
   argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
   const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
-  const auto matched=match(optimize_drift_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  auto matched=match(optimize_drift_uniform_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::no_match) {
+    matches={};
+    matched=match(optimize_drift_weighted_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  }
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
   if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>4) return status::invalid;
