@@ -53,6 +53,7 @@ inline constexpr uint64_t merge_subdags_final_prepared_kind = 58;
 inline constexpr uint64_t merger_optimize_begin_kind = 59, merger_optimize_step_kind = 60,
                                  merger_optimize_status_kind = 61;
 inline constexpr uint64_t merger_optimize_drift_begin_kind = 62;
+inline constexpr uint64_t merger_optimize_random_kind = 63;
 inline constexpr size_t source_edge_word = 7;
 // Plural selected-DAG commands use11..13 for three EDGE ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -161,6 +162,27 @@ const char* optimize_rounds_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept;
 optimize_number_rule optimize_numeric_rule(size_t source_order,
     optimize_move_policy = optimize_move_policy::weighted_best) noexcept;
+// Dedicated reference-random outer strategy. Its nine original expressions
+// occupy words6/7/8/9/10/11/12/3/4; word13 is an EXACT source mode, with no move bit.
+struct optimize_random_command_syntax {
+  uint64_t candidates{};
+  original_arguments outer{};
+  ckit::grammar::token_range name{}, expressions[3]{}, sampling_range{}, random_range{};
+  ckit::span problem{};
+};
+struct optimize_random_syntax {
+  original_arguments inner{};
+  ckit::grammar::token_range expressions[4]{};
+  ckit::span problem{};
+};
+ckit::grammar::status recognize_optimize_random_command(ckit::context&, size_t begin, size_t end,
+    optimize_random_command_syntax&) noexcept;
+ckit::grammar::status recognize_optimize_random(ckit::context&, ckit::grammar::token_range,
+    ckit::grammarlet_handle expected_parent, optimize_random_syntax&) noexcept;
+const char* optimize_random_command_signature() noexcept;
+const char* optimize_random_signature() noexcept;
+const ckit::grammar::semantic_description& optimize_random_command_semantics() noexcept;
+optimize_number_rule optimize_random_numeric_rule(size_t source_order) noexcept;
 // Saved optimizer commands have independent whole outer productions and
 // meaning. Begin reuses sampling/rounds original-range composition; its MIN
 // word8 and MAX word5 are never COUNT/K or numeric-count metadata.

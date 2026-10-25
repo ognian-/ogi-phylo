@@ -45,6 +45,17 @@ Optional copied fields report LAST index work and retired serial SCORE history;
 parallel owner history is reported once. New budget fields enlarge report-byte
 diagnostics truthfully, while scientific outputs remain identical.
 
+The random outer optimizer samples one CURRENT tree per iteration and draws up
+to one total pair-attempt budget. It imports up to A native-valid non-noop
+alternatives, including ties, worse moves and duplicate topologies, then imports
+the baseline last. Each call runs a bounded pipeline: I/P are1..4, A1..10 and
+T1..100. Native validity and the keyed RNG stream are explicit boundaries of
+this initial larch2 random-strategy port.
+
+```text
+merger_optimize_random(builder,1979,1979,12,sampling(minimum,134217728,134217728),random(2,1,10,100));
+```
+
 The retained optimizer can continue across fresh script submissions and `--stay`
 commands after `merger_begin`:
 

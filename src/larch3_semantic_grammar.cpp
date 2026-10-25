@@ -61,6 +61,36 @@ constexpr clause optimize_clauses[]{
   {optimize_matches[10],3,0,0,{},false,true,0},{optimize_matches[11],3,0,0,{},false,true,0}
 };
 constexpr semantic_description optimize_meaning{inputs,2,optimize_clauses,12,command_key,ckit::fact_domain::semantic};
+// Random outer strategy has an exact source policy, with no normal-move flag.
+constexpr predicate optimize_random_matches[][3]{
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,10},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_kind},{0,13,__UINT64_MAX__,11},{0,15,__UINT64_MAX__,1}}
+};
+constexpr clause optimize_random_clauses[]{
+  {optimize_random_matches[0],3,0,0,{},false,true,0},{optimize_random_matches[1],3,0,0,{},false,true,0},
+  {optimize_random_matches[2],3,0,0,{},false,true,0},{optimize_random_matches[3],3,0,0,{},false,true,0},
+  {optimize_random_matches[4],3,0,0,{},false,true,0},{optimize_random_matches[5],3,0,0,{},false,true,0},
+  {optimize_random_matches[6],3,0,0,{},false,true,0},{optimize_random_matches[7],3,0,0,{},false,true,0},
+  {optimize_random_matches[8],3,0,0,{},false,true,0},{optimize_random_matches[9],3,0,0,{},false,true,0},
+  {optimize_random_matches[10],3,0,0,{},false,true,0},{optimize_random_matches[11],3,0,0,{},false,true,0}
+};
+constexpr semantic_description optimize_random_meaning{inputs,2,optimize_random_clauses,12,command_key,ckit::fact_domain::semantic};
+constexpr optimize_number_rule optimize_random_numbers[]{
+  {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},{8,0,__UINT64_MAX__,nullptr},
+  {9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},{10,1,__UINT64_MAX__,"TREE_BYTES must be positive"},
+  {11,1,4,"ITERATIONS must be 1..4"},{12,1,4,"PATIENCE must be 1..4"},
+  {3,1,10,"ALTERNATIVES must be 1..10"},{4,1,100,"TOTAL_ATTEMPTS must be 1..100"}
+};
 constexpr predicate optimize_session_matches[][3]{
   {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
@@ -574,6 +604,10 @@ remaining_constraint remaining_numeric_constraint(uint16_t action, size_t number
 }
 
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept { return optimize_meaning; }
+const ckit::grammar::semantic_description& optimize_random_command_semantics() noexcept { return optimize_random_meaning; }
+optimize_number_rule optimize_random_numeric_rule(size_t number) noexcept {
+  return number<9 ? optimize_random_numbers[number] : optimize_number_rule{};
+}
 const ckit::grammar::semantic_description& optimize_session_command_semantics() noexcept { return optimize_session_meaning; }
 const ckit::grammar::semantic_description& optimize_drift_command_semantics() noexcept { return optimize_drift_meaning; }
 optimize_number_rule optimize_drift_numeric_rule(size_t number) noexcept {

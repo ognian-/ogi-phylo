@@ -33,7 +33,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize, merge_subdags_final_prepared, merger_optimize_begin, merger_optimize_step, merger_optimize_status, merger_optimize_drift_begin };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize, merge_subdags_final_prepared, merger_optimize_begin, merger_optimize_step, merger_optimize_status, merger_optimize_drift_begin, merger_optimize_random };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
@@ -96,6 +96,7 @@ static_assert(uint64_t(command_kind::merger_optimize_begin) == grammar_detail::m
 static_assert(uint64_t(command_kind::merger_optimize_drift_begin) == grammar_detail::merger_optimize_drift_begin_kind);
 static_assert(uint64_t(command_kind::merger_optimize_step) == grammar_detail::merger_optimize_step_kind);
 static_assert(uint64_t(command_kind::merger_optimize_status) == grammar_detail::merger_optimize_status_kind);
+static_assert(uint64_t(command_kind::merger_optimize_random) == grammar_detail::merger_optimize_random_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
 // packed numeric token ranges; the separate semantic rule turns them into values.
 constexpr size_t numeric_count_word = 5, numeric_word = 6, path_begin_word = 3, path_end_word = 4;
@@ -187,6 +188,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merger_publish_prepared: return {"expected merger_publish_prepared(DEST, BUILDER)", 2, 2, 0, false};
     case command_kind::merger_publish_trimmed: return {grammar_detail::resident_command_signature(grammar_detail::merger_publish_trimmed_kind),3,2,1,false};
     case command_kind::merger_optimize: return {grammar_detail::optimize_command_signature(),6,1,10,false};
+    case command_kind::merger_optimize_random: return {grammar_detail::optimize_random_command_signature(),6,1,9,false};
     case command_kind::merger_optimize_begin: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),6,1,10,false};
     case command_kind::merger_optimize_drift_begin: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),7,1,16,false};
     case command_kind::merger_optimize_step: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),2,1,1,false};
@@ -539,6 +541,47 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     syntax.words[list_name_count_word]=prepared_subdags.name_count;
     delta.narrow(prepared_subdags.candidates);
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
+  grammar_detail::optimize_random_command_syntax random_optimizer{};
+  const auto random_status=grammar_detail::recognize_optimize_random_command(context,begin,end,random_optimizer);
+  if (random_status!=ckit::grammar::status::no_match) {
+    if (random_status!=ckit::grammar::status::matched) {
+      delta.fail(random_status==ckit::grammar::status::native_error
+        ? grammar_detail::optimize_random_command_signature() : "random optimizer syntax grammar configuration failure",
+        random_optimizer.problem); return;
+    }
+    ckit::fact_value syntax{}; syntax.words[0]=grammar_detail::merger_optimize_random_kind;
+    const auto capture_number=[&](ckit::grammar::token_range capture,size_t number) noexcept {
+      const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return false;
+      if (range.begin>__UINT32_MAX__ || range.end>__UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range)); return false;
+      }
+      syntax.words[grammar_detail::optimize_random_numeric_rule(number).word]=
+        uint64_t(range.begin)|(uint64_t(range.end)<<32); return true;
+    };
+    for (size_t i=0;i<3;++i) if (!capture_number(random_optimizer.expressions[i],i)) return;
+    grammar_detail::optimize_sampling_syntax sampling{};
+    auto status=grammar_detail::recognize_optimize_sampling(context,random_optimizer.sampling_range,random_optimizer.outer.wrapper,sampling);
+    if (status!=ckit::grammar::status::matched) {
+      delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_sampling_signature()
+        : "random optimizer sampling grammar configuration failure",sampling.problem); return;
+    }
+    for (size_t i=0;i<2;++i) if (!capture_number(sampling.expressions[i],3+i)) return;
+    grammar_detail::optimize_random_syntax policy{};
+    status=grammar_detail::recognize_optimize_random(context,random_optimizer.random_range,random_optimizer.outer.wrapper,policy);
+    if (status!=ckit::grammar::status::matched) {
+      delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_random_signature()
+        : "random optimizer policy grammar configuration failure",policy.problem); return;
+    }
+    for (size_t i=0;i<4;++i) if (!capture_number(policy.expressions[i],5+i)) return;
+    const auto origin=context.subject().source.begin;
+    syntax.words[1]=context.token_at(random_optimizer.name.begin).source.begin-origin;
+    syntax.words[2]=context.token_at(random_optimizer.name.end-1).source.end-origin;
+    syntax.words[13]=uint64_t(sampling.mode); syntax.words[list_name_count_word]=1;
+    delta.narrow(random_optimizer.candidates);
     if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
   }
@@ -1310,6 +1353,64 @@ void resolve_optimize_drift_command(ckit::context& context,ckit::delta& delta) n
   } else if (status!=ckit::grammar::status::blocked && status!=ckit::grammar::status::native_error)
     delta.fail("optimizer drift semantic grammar configuration failure",context.subject().source);
 }
+ckit::grammar::native_result prepare_optimize_random_command(ckit::context& context,
+    void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
+    ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
+  using native_result=ckit::grammar::native_result;
+  semantic_diagnostics diagnostics{};
+  const auto failed=[&]() noexcept {
+    problem=diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  if (!opaque || !inputs || count!=2 || action || value.words[0]!=grammar_detail::merger_optimize_random_kind ||
+      value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform) ||
+      value.words[5] || value.words[list_name_count_word]!=1) {
+    diagnostics.fail("invalid random optimizer native grammar binding",context.subject().source); return failed();
+  }
+  const auto predecessor=static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  const auto environment=!predecessor ? 0 : command_kind(inputs[1].words[0])==command_kind::constant
+    ? pack_owner(predecessor) : inputs[1].words[environment_word];
+  value.words[environment_word]=environment;
+  const auto source=context.bytes(); const auto begin=value.words[1],end=value.words[2];
+  if (begin>end || end>source.size || end-begin>63) {
+    diagnostics.fail("object name exceeds 63 bytes",context.subject().source); return failed();
+  }
+  char name[64]{}; memcpy(name,source.data+size_t(begin),size_t(end-begin));
+  if (!valid_name(name)) {
+    diagnostics.fail("invalid object identifier",{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)});
+    return failed();
+  }
+  for (size_t i=0;i<9;++i) {
+    const auto rule=grammar_detail::optimize_random_numeric_rule(i); const auto packed=value.words[rule.word];
+    const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))}; uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
+    value.words[rule.word]=number; const auto use=range_source(context,range);
+    if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+    if (i==7) {
+      uint64_t stride{},identities{},last{};
+      if (!checked_add(number,1,stride) || !checked_mul(stride,value.words[11],identities) ||
+          !checked_add(value.words[8],identities-1,last)) {
+        diagnostics.fail("START + ITERATIONS * (ALTERNATIVES + 1) - 1 exceeds uint64",use); return failed();
+      }
+    }
+  }
+  return native_result::ready;
+}
+void resolve_optimize_random_command(ckit::context& context,ckit::delta& delta) noexcept {
+  predecessor_semantic_input native{}; bool located{};
+  for (size_t i=0;i<context.owner().region_count();++i) {
+    const auto owner=context.owner().region(i).handle;
+    if (owner==context.subject().handle) { located=true; break; }
+    native.predecessor=owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order",context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_optimize_random_command,&native,1};
+  const auto status=ckit::grammar::apply(grammar_detail::optimize_random_command_semantics(),bindings,context,delta);
+  if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
+      status!=ckit::grammar::status::native_error)
+    delta.fail("random optimizer semantic grammar configuration failure",context.subject().source);
+}
 ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
     ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
@@ -2040,6 +2141,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
   if (kind == command_kind::merge_subdags_final_prepared) { resolve_prepared_subdags_command(context,delta); return; }
   if (kind == command_kind::merger_optimize) { resolve_optimize_command(context,delta); return; }
+  if (kind == command_kind::merger_optimize_random) { resolve_optimize_random_command(context,delta); return; }
   if (kind == command_kind::merger_optimize_drift_begin) { resolve_optimize_drift_command(context,delta); return; }
   if (kind == command_kind::merger_optimize_begin || kind == command_kind::merger_optimize_step ||
       kind == command_kind::merger_optimize_status) { resolve_optimize_session_command(context,delta); return; }
@@ -2087,6 +2189,7 @@ ckit::options core_options(frontend_options options) noexcept {
   result.initial_candidates = 1048575 | (uint64_t{1} << 21) | (uint64_t{1} << 22) | (uint64_t{1} << 23) | (uint64_t{1} << 24) | (uint64_t{1} << 25) | (uint64_t{1} << 26) | (uint64_t{1} << 27) | (uint64_t{1} << 28) | (uint64_t{1} << 29) | (uint64_t{1} << 30) | (uint64_t{1} << 31) | (uint64_t{1} << 32) | (uint64_t{1} << 33) | (uint64_t{1} << 34) | (uint64_t{1} << 35) | (uint64_t{1} << 36) | (uint64_t{1} << 37) | (uint64_t{1} << 38) | (uint64_t{1} << 39) | (uint64_t{1} << 40) | (uint64_t{1} << 41) | (uint64_t{1} << 42) | (uint64_t{1} << 43) | (uint64_t{1} << 44) | (uint64_t{1} << 45) | (uint64_t{1} << 46) | (uint64_t{1} << 47) | (uint64_t{1} << 48) | (uint64_t{1} << 49) | (uint64_t{1} << 50) | (uint64_t{1} << 51) | (uint64_t{1} << 52) | (uint64_t{1} << 53) | (uint64_t{1} << 54);
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_publish_trimmed_kind-1);
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_optimize_kind-1);
+  result.initial_candidates |= uint64_t{1} << (grammar_detail::merger_optimize_random_kind-1);
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merge_subdags_final_prepared_kind-1);
   result.initial_candidates |= (uint64_t{1} << (grammar_detail::merger_optimize_begin_kind-1)) |
     (uint64_t{1} << (grammar_detail::merger_optimize_step_kind-1)) |
@@ -4021,6 +4124,49 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if (!workspace.lookup_merger(names[0],merger,err) || !workspace.inspect_merger_automatic(merger,report,err)) return failed();
       // Read-only status does not advance the committed-effects counter.
       if (output && !write_merger_optimize_status_response(output,names[0],report)) written=-1;
+    } else if (kind == command_kind::merger_optimize_random) {
+      merger_handle merger{}; resident_merger_random_rounds_report report{};
+      if (!workspace.lookup_merger(names[0],merger,err)) return failed();
+      random_round_options operation{};
+      operation.sample_seed=value.words[6]; operation.move_seed=value.words[7];
+      operation.source_bytes=value.words[9]; operation.tree_bytes=value.words[10];
+      operation.max_iterations=value.words[11]; operation.patience=value.words[12];
+      operation.max_alternatives=value.words[3]; operation.total_attempts=value.words[4];
+      switch (grammar_detail::optimize_sampling_mode(value.words[13])) {
+        case grammar_detail::optimize_sampling_mode::minimum: break;
+        case grammar_detail::optimize_sampling_mode::minimum_uniform:
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+        case grammar_detail::optimize_sampling_mode::all_local:
+          operation.sampling_domain=tree_sampling_domain::all_local; break;
+        case grammar_detail::optimize_sampling_mode::all_uniform:
+          operation.sampling_domain=tree_sampling_domain::all_uniform; break;
+        case grammar_detail::optimize_sampling_mode::edge_weight:
+          operation.sampling_domain=tree_sampling_domain::minimum_edge_weight; break;
+        case grammar_detail::optimize_sampling_mode::edge_weight_uniform:
+          operation.sampling_domain=tree_sampling_domain::minimum_edge_weight;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+        case grammar_detail::optimize_sampling_mode::rf_minsum:
+          operation.sampling_domain=tree_sampling_domain::minimum_rf_sum; break;
+        case grammar_detail::optimize_sampling_mode::rf_minsum_uniform:
+          operation.sampling_domain=tree_sampling_domain::minimum_rf_sum;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+        case grammar_detail::optimize_sampling_mode::rf_maxsum:
+          operation.sampling_domain=tree_sampling_domain::maximum_rf_sum; break;
+        case grammar_detail::optimize_sampling_mode::rf_maxsum_uniform:
+          operation.sampling_domain=tree_sampling_domain::maximum_rf_sum;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+        case grammar_detail::optimize_sampling_mode::minimum_ua_free:
+          operation.root_policy=mutation_record_root_policy::exclude_ua; break;
+        case grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform:
+          operation.root_policy=mutation_record_root_policy::exclude_ua;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+      }
+      if (!workspace.collect_merger_random_rounds(merger,value.words[8],operation,report,err)) {
+        if (report.public_add_attempts) ++impl_->committed;
+        return failed();
+      }
+      ++impl_->committed; // Public effects precede copied response I/O and cannot replay.
+      if (output && !write_merger_optimize_random_response(output,names[0],report)) written=-1;
     } else if (kind == command_kind::merger_optimize) {
       merger_handle merger{}; resident_merger_auto_rounds_report report{};
       if (!workspace.lookup_merger(names[0],merger,err)) return failed();
@@ -4741,6 +4887,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_publish_prepared(DEST, BUILDER); opts into an owner-local retained snapshot layout plan.\n"
         "merger_publish_trimmed(DEST,M,SOURCE_BYTES); publishes all minimum-record-cost paths, then save(DEST,path).\n"
         "merger_optimize(M,SEED,START,COUNT,sampling(MODE,SOURCE_BYTES,TREE_BYTES),rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K));\n"
+        "merger_optimize_random(M,SAMPLE_SEED,MOVE_SEED,START,sampling(MODE,SOURCE,TREE),random(I,P,A,T));\n"
+        "  One source tree per iteration; I/P1..4, A1..10, T1..100 total pair attempts. Native-valid alternatives include ties/worse/duplicates, then baseline LAST.\n"
         "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
         "rounds(all_profitable,ITERATIONS,PATIENCE,STAGES,PAIR_CAP,0) selects every strict profitable directed move; sampling MODE independently selects source trees.\n"
         "Begin also accepts rounds(all_profitable,TOTAL,PATIENCE,STAGES,CAP,MAX); saved max_moves=0; minimum-record source modes also support drift.\n"

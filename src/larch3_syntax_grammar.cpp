@@ -296,6 +296,15 @@ constexpr production optimize_alternatives[]{
   {uint32_t(merger_optimize_kind),uint64_t{1}<<(merger_optimize_kind-1),optimize_outer,14}
 };
 constexpr syntax_description optimize_outer_syntax{optimize_alternatives,1,true};
+constexpr atom optimize_random_keyword{atom_kind::literal,{"merger_optimize_random",22}};
+constexpr atom optimize_random_outer[]{optimize_random_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,closing};
+constexpr production optimize_random_prefix[]{{uint32_t(merger_optimize_random_kind),0,optimize_random_outer,1}};
+constexpr syntax_description optimize_random_keywords{optimize_random_prefix,1,false};
+constexpr production optimize_random_alternatives[]{
+  {uint32_t(merger_optimize_random_kind),uint64_t{1}<<(merger_optimize_random_kind-1),optimize_random_outer,14}
+};
+constexpr syntax_description optimize_random_outer_syntax{optimize_random_alternatives,1,true};
 constexpr atom optimize_begin_keyword{atom_kind::literal,{"merger_optimize_begin",21}};
 constexpr atom optimize_step_keyword{atom_kind::literal,{"merger_optimize_step",20}};
 constexpr atom optimize_status_keyword{atom_kind::literal,{"merger_optimize_status",22}};
@@ -343,6 +352,10 @@ constexpr production optimize_rounds_alternatives[]{
   {1,0,optimize_rounds,12},{2,0,optimize_all_rounds,14}
 };
 constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,2,true};
+constexpr atom random_keyword{atom_kind::literal,{"random",6}};
+constexpr atom random_shape[]{random_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
+constexpr production random_alternatives[]{{1,0,random_shape,10}};
+constexpr syntax_description optimize_random_inner{random_alternatives,1,true};
 constexpr atom drift_keyword{atom_kind::literal,{"drift",5}};
 constexpr atom drift_uniform{atom_kind::literal,{"uniform",7}}, drift_weighted{atom_kind::literal,{"weighted",8}};
 constexpr atom drift_final{atom_kind::literal,{"final",5}}, drift_checkpoints{atom_kind::literal,{"checkpoints",11}};
@@ -1143,6 +1156,68 @@ ckit::grammar::status recognize_optimize_command(ckit::context& context,
     else if (i<4) prepared.expressions[i-1]=arguments.ranges[i];
     else if (i==4) prepared.sampling_range=arguments.ranges[i];
     else prepared.rounds_range=arguments.ranges[i];
+  }
+  output=prepared; return status::matched;
+}
+ckit::grammar::status recognize_optimize_random_command(ckit::context& context,
+    size_t begin, size_t end, optimize_random_command_syntax& output) noexcept {
+  lexical_input lexical{&context,begin,end}; size_t count{};
+  for (size_t i=begin;i<end;++i) if (context.token_at(i).kind!=ckit::token_kind::newline) ++count;
+  const token_stream words{&lexical,count,token_at}; syntax_matches prefix{};
+  const auto targeted=match(optimize_random_keywords,words,0,count,prefix);
+  if (targeted!=status::matched) return targeted;
+  output={}; output.problem=context.subject().source;
+  if (prefix.count!=1) return status::invalid;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,begin,end,arguments);
+  if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  // Whole original roles; each expression receives its NO-FOLD check before NAME.
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
+    wrapper.first_token+wrapper.token_count-1,true};
+  const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
+  const auto matched=match(optimize_random_outer_syntax,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::invalid || matched==status::exhausted) return matched;
+  if (matched!=status::matched) return status::native_error;
+  if (matches.count!=1) return status::invalid;
+  optimize_random_command_syntax prepared{}; prepared.outer=arguments; prepared.candidates=matches.matches[0].candidates;
+  for (size_t i=0;i<6;++i) {
+    const auto& capture=matches.matches[0].captures[i];
+    if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
+    if (!i) prepared.name=arguments.ranges[i];
+    else if (i<4) prepared.expressions[i-1]=arguments.ranges[i];
+    else if (i==4) prepared.sampling_range=arguments.ranges[i];
+    else prepared.random_range=arguments.ranges[i];
+  }
+  output=prepared; return status::matched;
+}
+const char* optimize_random_command_signature() noexcept {
+  return "expected merger_optimize_random(M,SAMPLE_SEED,MOVE_SEED,START,sampling,random)";
+}
+const char* optimize_random_signature() noexcept {
+  return "expected random(ITERATIONS,PATIENCE,ALTERNATIVES,TOTAL_ATTEMPTS)";
+}
+ckit::grammar::status recognize_optimize_random(ckit::context& context,
+    token_range range, ckit::grammarlet_handle expected_parent, optimize_random_syntax& output) noexcept {
+  output={}; output.problem=context.subject().source;
+  if (!range.present || range.begin>=range.end || range.end>context.token_count() || !expected_parent)
+    return status::native_error;
+  output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
+  const auto matched=match(optimize_random_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::invalid || matched==status::exhausted) return matched;
+  if (matched!=status::matched) return status::native_error;
+  if (matches.count!=1 || matches.matches[0].id!=1) return status::invalid;
+  optimize_random_syntax prepared{}; prepared.inner=arguments;
+  for (size_t i=0;i<4;++i) {
+    const auto& capture=matches.matches[0].captures[i];
+    if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
+    prepared.expressions[i]=arguments.ranges[i];
   }
   output=prepared; return status::matched;
 }

@@ -7,6 +7,7 @@ namespace ogi_phylo { struct working_fitch_index_metrics; }
 namespace ogi_phylo::larch3 {
 struct resident_merger_auto_rounds_report;
 struct resident_merger_auto_best_report;
+struct resident_merger_random_rounds_report;
 struct resident_spr_budget;
 // Appends fields ONLY when copied index/SERIAL-budget observations exist.
 // Index work is ONE scan (query SUM, including worker SUM for parallel scans).
@@ -28,4 +29,9 @@ bool write_radius_scoring_last_fields(FILE*,const resident_merger_auto_best_repo
 // at most15. Partial I/O failure never rolls back accepted public work.
 bool write_merger_optimize_response(FILE*, const char* builder,
                                     const resident_merger_auto_rounds_report&) noexcept;
+// One summary, attempted iteration traces and LAST initial/proposal/alternative/
+// baseline/memory rows, at most19. All copied bounds are checked before output.
+// Public effects precede this writer; partial I/O never rolls them back.
+bool write_merger_optimize_random_response(FILE*, const char* builder,
+    const resident_merger_random_rounds_report&) noexcept;
 }
