@@ -2,14 +2,14 @@
 
 ## Current authorization — C101–105 / larch133–137
 
-Exactly FIVE NEW campaigns; **1/5 at Run1 closure, goal ACTIVE**. Clean baseline App3622fad /
+Exactly FIVE NEW campaigns; **2/5 at Run2 closure, goal ACTIVE**. Clean baseline App3622fad /
 shared0727ce9/C25d34ed/libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c101105--larch133137)
 owns counting; App128–132 stays completed history. Commit concrete plans before
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
-## Campaign134 — authored automatic drift sessions: planned
+## Campaign134 — authored automatic drift sessions: complete
 
 Selected after Run1 actual clean/drained closure06:26:15UTC, goal1/5 ACTIVE.
 Expose existing native patience-triggered drift through one new kind62 command:
@@ -39,6 +39,20 @@ order, invalid mode/overflow/quota/cancel/stale/EPIPE/failure prefixes. Do usefu
 observed workflow measurement if warranted, not mandatory biological/timing win.
 External campaign102-larch134.gjuqOs. Reviewed commits/actual clean-drained closure
 count Run2 once at2/5; select the next operational/performance frontier afterward.
+
+Implemented7c28427/tests b59f59b. First test-build found one unqualified enum;
+TESTf8b5327 preserves all assertions. Runtime originalR8/12 then found the new
+four18-atom alternatives exceeded the shared64-atom description limit. Consumer
+PROD66c7ce5 factors two36-atom descriptions with unchanged policy IDs/captures /
+tests/shared budgets. Retainedold8+NEW4 retry =>compositeR12; FIRSTD5/A-U-T4 pass,
+successfulNEWCLI12 per profile60 total, originalfailed10/oldsession12 preserved.
+No diagnostic or passing-target replay. Independent typed/script control proves
+rawGLOBAL5→freshbaseline4→neutralwalk4→strictfanout2, pending resume, exhaustion,
+all four policies, source-free weights/payloads and occurrence aggregates34/21.
+Source production5TUs10.527s/maxchild130452KiB and three-fact capacity versus
+fixed arena/observed memory are separated in RESULTS. No optional measurement.
+Reviewed docs/commits and actual paired clean/native-drained closure count2/5;
+goal stays ACTIVE with three successors to derive from these results.
 
 ## Campaign133 — tile-parallel journal generation: complete
 

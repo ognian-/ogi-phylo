@@ -5,7 +5,28 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [tile-parallel journal generation](#one-hundred-and-thirty-third-campaign-tile-parallel-journal-generation), qualified below. Counting remains subject to paired C101/scoped-commit/four-repo clean-drained closure under the ACTIVE C101–105/larch133–137 five-campaign goal. The completed C96–100/larch128–132 goal and earlier goals remain historical.
+Current implementation: [authored automatic drift sessions](#one-hundred-and-thirty-fourth-campaign-authored-automatic-drift-sessions), qualified below. Counting remains subject to paired C102/scoped-commit/four-repo clean-drained closure under the ACTIVE C101–105/larch133–137 five-campaign goal. Earlier completed goals remain historical.
+
+## One hundred and thirty-fourth campaign: authored automatic drift sessions
+
+Plans `95d865b`/`d86e5d5` preceded production `7c28427` and tests `b59f59b`. One authored kind62 `merger_optimize_drift_begin` adds typed uniform/weighted and final/checkpoints policy plus six original numeric expressions to the existing begin arguments. All16 ranges undergo NOFOLD→name admission→source-ordered checked folds. MODE is minimum/minimum_uniform; outer SEED drives sampling/moves, SOURCE funds the objective probe, CAP bounds radius2 walks and strict endpoint-depth fanout K1. Fixed-point temperature/cooling map to the existing native policy. The same scalar cursor, old step/status, admitted-failure1/cheap0/status0 and success-before-I/O behavior persist; no new driver, kernel, registry or scientific owner lifetime is added.
+Typed-native versus authored-script science covers all four select/emit combinations, both sampling modes, P1/P4/chain/CDRA, full16 slots, fresh submissions, split original expressions/constants/NeedInput, once-only dispatch and source-free save/reload. Independent literal roles/Sankoff/RNG pin ordinary properCDE GLOBAL5 plateau13N17E14M; drift ID17 first imports whole fresh-Fitch4 (14N20E16M), then a neutral radius2 move stays4 (16N26E19M), and strict fanout reaches2 (19N33E21M). Thus the initial5→4 gain belongs to the baseline, not the random topology. A chunk boundary retains pending_resume; the next normal ID15 observes2 and clears it without retroactively marking the prior trace resumed. Full genotypes/partitions/records/alleles/names/weight bits and aggregate duplicate occurrences34/21 pass. A separate all-reference case exhausts fresh attempts18/19 without escape; typed/scripted owned native bytes match. These are bounded fixtures, not a biological improvement claim.
+The main fact16 layout stays fixed; one auxiliary policy fact uses the SAME command owner. Planning admits three facts/command versus two; fixed parser arena budgets are unchanged, and this capacity allowance is not a measured per-command allocation/RSS increase. Copied enabled responses expose policy, summary and unique scalar attempt cells within24 rows; disabled responses retain old bytes. Native/report versus normal-only counters, LAST observations, context/exterior ownership and generation retirement remain distinct. Guards/grammar/real CLI cover original field layout, literal productions, quota/stale/restart/cancel/prefix/EPIPE/sticky and cross-submission behavior.
+Actual FIRST test build failed before CTest: one grammar test used an unqualified `fanout_radius_policy`. TEST-only `f8b5327` fixes that namespace with every assertion retained. The first runtime then passed the eight old controls and failed all four NEW targets: four18-atom alternatives formed one72-atom description exceeding the unchanged shared64 limit. Production `66c7ce5` groups the SAME four rows into two36-atom descriptions; no test or shared limit changes. NEW4-only retry completes composite Release12, retaining the original8 passes. FIRST Debug5 and ASan/UBSan/TSan4 pass; no diagnostic run, passing-check replay or UNKNOWN outcome occurred. Earlier SCI graph-table/occurrence API corrections preceded compilation and are separate from these two actual failures.
+
+| Actual qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| FIRST production larch3 |10.526820103|—|130452 /—|
+| FIRST test build, status1 |15.784519162|—|110612 /—|
+| Completed build / FIRST runtime8/12, status8 |13.088683668|2.267386095|108740 /27576|
+| Repaired production / NEW4 retry |1.649459175|.617519537|59052 /22544|
+| FIRST Debug5 |10.646698828|1.504180849|125428 /22064|
+| FIRST ASan4 |14.468615473|2.199600728|229072 /231768|
+| FIRST UBSan4 |16.062649302|1.553805667|235724 /29144|
+| FIRST TSan4 |10.963559103|5.337428824|163556 /100968|
+
+All builds used j2. Production configure .486157227s compiled5 C++/one archive/one tool across the actual frontend/response/tool cone. Completion compiled5/linked10; the matcher repair compiled1/archived1/linked4, not a fresh whole-production build. Debug compiled9 C++/one archive/five executables; EACH sanitizer8/one/four. Reused incremental walls and maximum-child RSS are not cold or aggregate/compiler-only memory. Original statuses/source epochs/failures/configurations/fanout/LastTests are external `campaign102-larch134.gjuqOs/app-qualification-summary.json`.
+Successful NEW grammar CLI observes12 actual subprocesses in EACH profile (60 total); its failed first runtime counter10 is preserved. The old session CLI's12 Release processes were retained without replay. No optional real workflow or benchmark was executed, so no new optimizer timing/scaling or whole10k/20B claim is made. This adds an executable authored drift/resume workflow over qualified native algorithms; long-run convergence, full non-ML parity and paired-goal completion remain unclaimed here.
 
 ## One hundred and thirty-third campaign: tile-parallel journal generation
 

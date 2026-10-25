@@ -24,6 +24,22 @@ merger_optimize_status(builder);
 merger_optimize_step(builder,4);
 ```
 
+Patience-triggered drift uses the same cursor and step/status commands:
+
+```text
+merger_optimize_drift_begin(builder,1979,12,3,sampling(minimum,134217728,134217728),rounds(4,1,1,64,3),drift(uniform,final,1,0,0,1000,1000000,1));
+```
+
+The drift tuple selects uniform/weighted moves, final/checkpoints publication,
+steps, per-move worsening threshold, total worsening budget, temperature in
+thousandths, cooling in millionths, and attempts per patience trigger. Steps and
+attempts are1..4; temperature/cooling apply to weighted selection. Sampling mode
+is minimum or minimum_uniform. SEED, SOURCE and CAP also configure drift; native
+callers can still supply independent full policies. Drift scans the whole sampled
+CURRENT tree, so CAP must fit that neighborhood and endpoint fanout even when
+ordinary iterations select a small clade. Status reports the stored policy;
+step preserves pending resume, global IDs and the configured total window.
+
 Begin executes one iteration; step executes up to four. Read `terminal` before
 stepping again. A new admitted begin restarts the saved run on the current DAG.
 The tuple specifies seed/start/minimum leaves, sampling mode/source/tree byte
