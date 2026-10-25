@@ -13,6 +13,7 @@ struct radius_spr_collect_options {
   uint64_t radius{2}, pair_cap{8}, max_moves{1};
   radius_spr_collect_acceptance acceptance{radius_spr_collect_acceptance::strict_profitable};
   radius_spr_collect_mode mode{radius_spr_collect_mode::ranked};
+  working_fitch_scoring scoring{working_fitch_scoring::full_tree};
 };
 struct radius_spr_rank {
   uint64_t candidate_index{spr_no_id}, src{spr_no_id}, dst{spr_no_id}, lca{spr_no_id};
@@ -27,6 +28,7 @@ struct radius_spr_collect_report {
   uint64_t live_nodes{}, live_edges{}, node_slots{}, edge_slots{};
   uint64_t baseline_ns{}, scan_ns{}, rank_ns{}, query_ns{}, total_ns{};
   uint64_t allocation_delta{}, copy_delta{};
+  working_fitch_index_metrics index{};
 };
 // Exclusive working topology and its frozen source survive this call/join.
 // Score memory differs from both owners. Caller owns ALL pair_cap candidate
@@ -105,6 +107,8 @@ struct radius_spr_parallel_report {
 // No trial commits, graph outputs, source mutation or RNG work. Candidate
 // records on failure are diagnostic only; ranked_moves remains zero. All
 // objects/source/caller spans survive the enclosing call and worker drain.
+// This fresh-lane interface currently requires full_tree scoring; the serial
+// scan-local affected_ancestors policy is rejected before lane initialization.
 struct radius_spr_parallel_job {
   uint64_t id{};
   const graph* source{};

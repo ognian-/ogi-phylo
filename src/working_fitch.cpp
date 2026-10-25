@@ -1,4 +1,5 @@
 #include <ogi_phylo/working_fitch.hpp>
+#include "working_fitch_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -15,6 +16,19 @@ bool increase(uint64_t& value, uint64_t amount, error& err) noexcept {
   if (!checked_add(value, amount, value))
     return fail(err, errc::overflow, 0, "working Fitch work or score overflow");
   return true;
+}
+// Only a diagnostic upper bound saturates; scientific sizes/work fail on overflow.
+uint64_t payload_bound(uint64_t total,uint64_t count,uint64_t bytes) noexcept {
+  uint64_t amount{};
+  return checked_mul(count,bytes,amount) && checked_add(total,amount,total)?total:__UINT64_MAX__;
+}
+struct combined_cell { uint8_t mask; uint64_t cost; };
+combined_cell combine_children(const uint64_t* counts,uint64_t children,int32_t fixed=-1) noexcept {
+  if (fixed>=0) return {uint8_t(1U<<uint32_t(fixed)),children-counts[fixed]};
+  uint64_t maximum{}; uint8_t mask{};
+  for (unsigned base=0;base<4;++base) if (counts[base]>maximum) maximum=counts[base];
+  for (unsigned base=0;base<4;++base) if (counts[base]==maximum) mask|=uint8_t(1U<<base);
+  return {mask,children-maximum};
 }
 int32_t reference_base(const graph& source, int32_t position) noexcept {
   switch (source.strings[source.reference_sequence.offset + uint64_t(position - 1)]) {
@@ -255,7 +269,9 @@ struct workspace {
     return true;
   }
 
-  bool score(const working_tree& tree, const graph& source, error& err) noexcept {
+  template<bool indexed=false>
+  bool score(const working_tree& tree, const graph& source, error& err,
+             buffer<uint8_t>* mask_cache=nullptr,buffer<uint64_t>* costs=nullptr) noexcept {
     ++metrics.dp_passes;
     for (uint64_t begin = 0; begin < metrics.active_sites;) {
       const auto remaining = metrics.active_sites - begin, tile = width < remaining ? width : remaining;
@@ -267,7 +283,13 @@ struct workspace {
         const auto id = order[dense_id]; const auto& node = tree.node_at(id);
         auto* masks = cells.data() + dense_id * size_t(width);
         if (!increase(metrics.node_site_cells, tile, err)) return false;
-        if (node.kind == node_kind::leaf) continue;
+        const auto remember=[&]() noexcept {
+          if constexpr (indexed) {
+            memcpy(mask_cache->data()+dense_id*size_t(metrics.active_sites)+size_t(begin),masks,size_t(tile));
+            memory.note_copy(tile);
+          }
+        };
+        if (node.kind == node_kind::leaf) { remember(); continue; }
         for (uint64_t i = 0; i < tile * 4; ++i) support[size_t(i)] = 0;
         for (auto edge = node.first_child; edge != spr_no_id; edge = tree.edge_at(edge).next) {
           const auto child = tree.edge_at(edge).child;
@@ -286,18 +308,19 @@ struct workspace {
             if (!source.genome_storage.lookup(node.genome, sites[size_t(begin + site)], present, base, err, &metrics.genome)) return false;
             if (!present) base = references[size_t(site)];
             if (base < 0 || base > 3) return fail(err, errc::invalid_graph, id, "working Fitch UA base is not concrete");
-            const auto cost = node.child_count - counts[base];
-            masks[size_t(site)] = uint8_t(1U << uint32_t(base));
-            if (!increase(metrics.score, cost, err) || !increase(metrics.ua_score, cost, err)) return false;
+            const auto cell=combine_children(counts,node.child_count,base);
+            masks[size_t(site)]=cell.mask;
+            if (!increase(metrics.score,cell.cost,err) || !increase(metrics.ua_score,cell.cost,err)) return false;
+            if constexpr (indexed) if (!increase((*costs)[dense_id],cell.cost,err)) return false;
           } else {
-            uint64_t maximum{}; uint8_t mask{};
-            for (unsigned base = 0; base < 4; ++base) if (counts[base] > maximum) maximum = counts[base];
-            for (unsigned base = 0; base < 4; ++base) if (counts[base] == maximum) mask |= uint8_t(1U << base);
-            if (!mask) return fail(err, errc::invalid_graph, id, "working Fitch subtree optimum mask is empty");
-            masks[size_t(site)] = mask;
-            if (!increase(metrics.score, node.child_count - maximum, err)) return false;
+            const auto cell=combine_children(counts,node.child_count);
+            if (!cell.mask) return fail(err, errc::invalid_graph, id, "working Fitch subtree optimum mask is empty");
+            masks[size_t(site)]=cell.mask;
+            if (!increase(metrics.score,cell.cost,err)) return false;
+            if constexpr (indexed) if (!increase((*costs)[dense_id],cell.cost,err)) return false;
           }
         }
+        remember();
       }
       }
       begin += tile;
@@ -351,5 +374,188 @@ bool score_working_tree(const working_tree& tree, memory_budget& memory,
   { timer score{metrics.score_ns}; if (!scratch.score(tree, *source, err)) return false; }
   err = {}; return true;
 }
+
+namespace working_fitch_detail {
+void scan_index::release() noexcept {
+  ready_=false; tree_=nullptr; source_=nullptr; score_=ua_score_=0;
+  dense_=buffer<uint64_t>{memory_,true}; order_=buffer<uint64_t>{memory_,true};
+  parents_=buffer<uint64_t>{memory_,true}; costs_=buffer<uint64_t>{memory_,true};
+  sites_=buffer<int32_t>{memory_,true}; masks_=buffer<uint8_t>{memory_,true};
+}
+bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm,
+    working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err) noexcept {
+  release(); observed={}; timer elapsed{observed.prepare_ns}; working_fitch_metrics build{};
+  struct account {
+    working_fitch_index_metrics& out; working_fitch_metrics& build;
+    buffer<uint8_t>& masks; buffer<uint64_t>& costs; buffer<uint64_t>& parents;
+    ~account() {
+      out.active_nodes=build.nodes; out.active_sites=build.active_sites;
+      out.baseline_node_site_cells=build.node_site_cells; out.baseline_edge_site_cells=build.edge_site_cells;
+      out.mask_bytes=masks.capacity();
+      auto bytes=payload_bound(build.workspace_bytes,out.mask_bytes,1);
+      bytes=payload_bound(bytes,costs.capacity(),sizeof(uint64_t));
+      out.workspace_bytes=payload_bound(bytes,parents.capacity(),sizeof(uint64_t));
+    }
+  } accounting{observed,build,masks_,costs_,parents_};
+  const auto* source=tree.source();
+  if (!tree.usable() || tree.trial_pending() || !source || !source->finalized || !source->memory || !tree.memory() ||
+      &memory_==tree.memory() || &memory_==source->memory || !algorithm.tile_sites ||
+      (access!=working_fitch_leaf_access::point && access!=working_fitch_leaf_access::stream))
+    return fail(err,errc::invalid_graph,0,"scan Fitch index needs a restored usable baseline and distinct SCORE");
+  uint64_t reference_end{};
+  if (!checked_add(source->reference_sequence.offset,source->reference_sequence.size,reference_end) ||
+      reference_end>source->strings.size() || source->root>=source->nodes.size())
+    return fail(err,errc::invalid_graph,0,"scan Fitch frozen reference or UA bounds changed");
+  workspace scratch{memory_,build,access};
+  if (!scratch.topology(tree,*source,err) || !scratch.discover(tree,*source,algorithm,err)) return false;
+  if (!checked_mul(build.nodes,build.active_sites,observed.mask_cells) || observed.mask_cells>__SIZE_MAX__)
+    return fail(err,errc::overflow,0,"scan Fitch mask cell range overflows");
+  if (!masks_.resize(size_t(observed.mask_cells),err) || !costs_.resize(size_t(build.nodes),err) ||
+      !parents_.resize(size_t(build.nodes),err)) return false;
+  for (size_t i=0;i<scratch.order.size();++i) {
+    const auto id=scratch.order[i]; const auto edge=tree.node_at(id).parent_edge;
+    parents_[i]=edge==spr_no_id?spr_no_id:tree.edge_at(edge).parent;
+  }
+  if (!scratch.score<true>(tree,*source,err,&masks_,&costs_)) return false;
+  score_=build.score; ua_score_=build.ua_score;
+  dense_=ogi::move(scratch.dense); order_=ogi::move(scratch.order); sites_=ogi::move(scratch.sites);
+  tree_=&tree; source_=source; ready_=observed.prepared=true; err={}; return true;
+}
+bool scan_index::score_trial(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
+    working_fitch_index_metrics& observed,uint64_t& out_score,uint64_t& out_ua,error& err) const noexcept {
+  timer elapsed{observed.query_ns};
+  if (!increase(observed.query_attempts,1,err)) return false;
+  const auto nodes=order_.size(),sites=sites_.size(); uint64_t work{};
+  if (!ready_ || tree_!=&tree || tree.source()!=source_ || !tree.usable() || !tree.trial_pending() ||
+      !algorithm.tile_sites || sites>algorithm.max_active_sites)
+    return fail(err,errc::invalid_graph,0,"scan Fitch query needs its own pending trial");
+  if (!checked_mul(tree.live_node_count(),sites,work) || work>algorithm.max_node_site_work)
+    return fail(err,errc::resource_limit,0,"scan Fitch trial exceeds one-pass node-site work limit");
+  if (move.new_parent>=tree.node_slots() || !tree.node_at(move.new_parent).active || move.new_parent<dense_.size())
+    return fail(err,errc::invalid_graph,move.new_parent,"scan Fitch graft is not a fresh trial node");
+  buffer<uint8_t> marked{memory_,true},cells{memory_,true};
+  buffer<uint64_t> pending{memory_,true},queue{memory_,true},support{memory_,true};
+  struct account {
+    const scan_index& owner; working_fitch_index_metrics& out;
+    const buffer<uint8_t>& marked; const buffer<uint8_t>& cells;
+    const buffer<uint64_t>& pending; const buffer<uint64_t>& queue; const buffer<uint64_t>& support;
+    ~account() {
+      auto bytes=payload_bound(owner.masks_.capacity(),owner.sites_.capacity(),sizeof(int32_t));
+      const uint64_t words[]{owner.dense_.capacity(),owner.order_.capacity(),owner.parents_.capacity(),
+        owner.costs_.capacity(),pending.capacity(),queue.capacity(),support.capacity()};
+      for (const auto count:words) bytes=payload_bound(bytes,count,sizeof(uint64_t));
+      bytes=payload_bound(bytes,marked.capacity(),1); bytes=payload_bound(bytes,cells.capacity(),1);
+      if (bytes>out.workspace_bytes) out.workspace_bytes=bytes;
+    }
+  } accounting{*this,observed,marked,cells,pending,queue,support};
+  if (nodes==__SIZE_MAX__) return fail(err,errc::overflow,0,"scan Fitch dirty node range overflows");
+  if (!marked.resize(nodes+1,err) || !pending.resize(nodes+1,err) || !queue.reserve(nodes+1,err)) return false;
+  const auto key=[&](uint64_t id,uint64_t& out) noexcept {
+    if (id==move.new_parent) { out=nodes; return true; }
+    if (id>=dense_.size() || !dense_[size_t(id)])
+      return fail(err,errc::invalid_graph,id,"scan Fitch trial contains an unknown active node");
+    out=dense_[size_t(id)]-1; return true;
+  };
+  const auto old_path=[&](uint64_t id) noexcept {
+    for (size_t steps=0;id!=spr_no_id;++steps) {
+      if (steps>nodes || id>=dense_.size() || !dense_[size_t(id)])
+        return fail(err,errc::invalid_graph,id,"scan Fitch original ancestor path is invalid");
+      const auto at=dense_[size_t(id)]-1;
+      if (marked[size_t(at)]) return true;
+      marked[size_t(at)]=1; id=parents_[size_t(at)];
+    }
+    return true;
+  };
+  if (!old_path(move.old_parent) || !old_path(move.old_destination_parent)) return false;
+  for (uint64_t id=move.new_parent,steps=0;id!=spr_no_id;++steps) {
+    uint64_t at{};
+    if (steps>tree.live_node_count() || !key(id,at) || !tree.node_at(id).active)
+      return fail(err,errc::invalid_graph,id,"scan Fitch current ancestor path is invalid");
+    marked[size_t(at)]=1;
+    const auto edge=tree.node_at(id).parent_edge;
+    if (edge==spr_no_id) { if (id!=tree.root()) return fail(err,errc::invalid_graph,id,"scan Fitch ancestor misses UA"); break; }
+    if (edge>=tree.edge_slots() || !tree.edge_at(edge).active) return fail(err,errc::invalid_graph,edge,"scan Fitch ancestor edge is invalid");
+    id=tree.edge_at(edge).parent;
+  }
+  uint64_t old_cost{},dirty{};
+  for (size_t at=0;at<=nodes;++at) if (marked[at]) {
+    if (at<nodes && !checked_add(old_cost,costs_[at],old_cost)) return fail(err,errc::overflow,at,"scan Fitch old cost sum overflows");
+    const auto id=at==nodes?move.new_parent:order_[at];
+    if (!tree.node_at(id).active) {
+      if (!move.suppressed || id!=move.old_parent) return fail(err,errc::invalid_graph,id,"scan Fitch unexpected removed baseline node");
+      continue;
+    }
+    if (tree.node_at(id).kind==node_kind::leaf) return fail(err,errc::invalid_graph,id,"scan Fitch dirty path contains a leaf");
+    ++dirty; uint64_t children{};
+    for (auto edge=tree.node_at(id).first_child;edge!=spr_no_id;edge=tree.edge_at(edge).next) {
+      if (edge>=tree.edge_slots() || ++children>tree.live_edge_count() || !tree.edge_at(edge).active || tree.edge_at(edge).parent!=id)
+        return fail(err,errc::invalid_graph,edge,"scan Fitch dirty adjacency is invalid");
+      uint64_t child{}; if (!key(tree.edge_at(edge).child,child)) return false;
+      if (marked[size_t(child)]) ++pending[at];
+    }
+    if (children!=tree.node_at(id).child_count) return fail(err,errc::invalid_graph,id,"scan Fitch dirty degree differs");
+    if (!pending[at] && !queue.push(at,err)) return false;
+  }
+  for (size_t head=0;head<queue.size();++head) {
+    const auto at=queue[head],id=at==nodes?move.new_parent:order_[size_t(at)];
+    pending[size_t(at)]=head+1; // Reuse the completed dependency count as tile row.
+    const auto edge=tree.node_at(id).parent_edge;
+    if (edge==spr_no_id) continue;
+    uint64_t parent{};
+    if (edge>=tree.edge_slots() || !key(tree.edge_at(edge).parent,parent) || !marked[size_t(parent)] || !pending[size_t(parent)])
+      return fail(err,errc::invalid_graph,id,"scan Fitch dirty ancestors are not closed");
+    if (!--pending[size_t(parent)] && !queue.push(parent,err)) return false;
+  }
+  if (queue.size()!=dirty || tree.root()!=order_[0] || !marked[0] || old_cost>score_)
+    return fail(err,errc::invalid_graph,0,"scan Fitch dirty topology or baseline costs disagree");
+  if (!increase(observed.affected_nodes,dirty,err)) return false;
+  const uint64_t width=algorithm.tile_sites<sites?algorithm.tile_sites:sites; uint64_t cell_count{},support_count{};
+  if (!checked_mul(dirty,width,cell_count) || cell_count>__SIZE_MAX__ ||
+      !checked_mul(width,4,support_count) || support_count>__SIZE_MAX__)
+    return fail(err,errc::overflow,0,"scan Fitch dirty tile workspace overflows");
+  if (!cells.resize(size_t(cell_count),err) || !support.resize(size_t(support_count),err)) return false;
+  uint64_t new_cost{},new_ua{};
+  for (uint64_t begin=0;begin<sites;) {
+    const uint64_t tile=width<sites-begin?width:sites-begin;
+    for (size_t row=0;row<queue.size();++row) {
+      const auto at=queue[row],id=at==nodes?move.new_parent:order_[size_t(at)];
+      const auto& node=tree.node_at(id); auto* output=cells.data()+row*size_t(width);
+      if (!increase(observed.node_site_cells,tile,err)) return false;
+      for (uint64_t i=0;i<tile*4;++i) support[size_t(i)]=0;
+      for (auto edge=node.first_child;edge!=spr_no_id;edge=tree.edge_at(edge).next) {
+        uint64_t child{}; const auto child_id=tree.edge_at(edge).child;
+        if (!key(child_id,child)) return false;
+        if (!tree.node_at(child_id).active) return fail(err,errc::invalid_graph,child_id,"scan Fitch dirty child is inactive");
+        if (!increase(observed.edge_site_cells,tile,err)) return false;
+        const bool changed=marked[size_t(child)]!=0;
+        if (changed && (!pending[size_t(child)] || pending[size_t(child)]>row))
+          return fail(err,errc::invalid_graph,child_id,"scan Fitch dirty child is not before its parent");
+        for (uint64_t site=0;site<tile;++site) {
+          const auto mask=changed?cells[(size_t(pending[size_t(child)])-1)*size_t(width)+size_t(site)]
+            :masks_[size_t(child)*sites+size_t(begin+site)];
+          auto* counts=support.data()+size_t(site*4);
+          for (unsigned base=0;base<4;++base) counts[base]+=uint64_t((mask&(1U<<base))!=0);
+        }
+      }
+      for (uint64_t site=0;site<tile;++site) {
+        int32_t fixed=-1;
+        if (id==tree.root()) {
+          const auto mask=masks_[size_t(begin+site)];
+          if (!mask || (mask&(mask-1))) return fail(err,errc::invalid_graph,id,"scan Fitch cached UA mask is not fixed");
+          fixed=int32_t(__builtin_ctz(unsigned(mask)));
+        }
+        const auto cell=combine_children(support.data()+size_t(site*4),node.child_count,fixed);
+        output[size_t(site)]=cell.mask;
+        if (!increase(new_cost,cell.cost,err) || (fixed>=0 && !increase(new_ua,cell.cost,err))) return false;
+      }
+    }
+    begin+=tile;
+  }
+  uint64_t total{};
+  if (!checked_add(score_-old_cost,new_cost,total) || !increase(observed.queries,1,err))
+    return fail(err,errc::overflow,0,"scan Fitch candidate score overflows");
+  out_score=total; out_ua=new_ua; err={}; return true;
+}
+} // namespace working_fitch_detail
 
 }  // namespace ogi_phylo

@@ -7,6 +7,7 @@ namespace ogi_phylo {
 
 struct radius_spr_options {
   uint64_t radius{2}, pair_cap{8};
+  working_fitch_scoring scoring{working_fitch_scoring::full_tree};
 };
 // One emitted lateral pair, including native-invalid binary no-ops. attempted
 // marks EVERY begin_trial call; valid marks its success. Scores exist only when
@@ -30,6 +31,10 @@ struct radius_spr_report {
   uint64_t baseline_ns{}, scan_ns{}, replay_ns{}, validation_ns{}, query_ns{}, total_ns{};
   uint64_t allocation_delta{}, copy_delta{};
   spr_result move{};
+  // Explicit affected-ancestor scans retain one baseline index in SCORE until
+  // the scan ends. It is released before any winner replay; capacities and
+  // prepare work are separate from cumulative trial-query work.
+  working_fitch_index_metrics index{};
 };
 // Every owner/span survives the call and any enclosing batch join. Working is
 // exclusive/nonpending and borrows its frozen source. Scoring memory differs
@@ -60,6 +65,8 @@ struct radius_spr_job {
 // report.score/ua_score describe the active endpoint; best_* may describe an
 // uncommitted prefix observation. selected requires completeness; committed
 // requires successful replay. Fresh assigned output remains the caller's job.
+// affected_ancestors prepares one private scan-local baseline index under the
+// same scoring limit. It never survives this call or an accepted replay.
 bool run_radius_spr(radius_spr_job&, ogi::stop_token = {}) noexcept;
 
 namespace radius_spr_detail {

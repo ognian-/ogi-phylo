@@ -1,0 +1,31 @@
+#pragma once
+#include <ogi_phylo/working_fitch.hpp>
+
+namespace ogi_phylo::working_fitch_detail {
+// Private to ONE synchronous restored scan. Only actual begin_trial results
+// may be queried; rollback resolves each query before another begins. No
+// accepted commit, source lifetime or reusable capability escapes this scope.
+class scan_index {
+  memory_budget& memory_;
+  const working_tree* tree_{};
+  const graph* source_{};
+  buffer<uint64_t> dense_, order_, parents_, costs_;
+  buffer<int32_t> sites_;
+  buffer<uint8_t> masks_;
+  uint64_t score_{}, ua_score_{};
+  bool ready_{};
+ public:
+  explicit scan_index(memory_budget& memory) noexcept : memory_{memory},
+    dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
+    sites_{memory,true},masks_{memory,true} {}
+  scan_index(const scan_index&)=delete;
+  scan_index& operator=(const scan_index&)=delete;
+  bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
+               working_fitch_index_metrics&,error&) noexcept;
+  bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
+                   working_fitch_index_metrics&,uint64_t& score,uint64_t& ua,error&) const noexcept;
+  uint64_t baseline_score() const noexcept { return score_; }
+  uint64_t baseline_ua_score() const noexcept { return ua_score_; }
+  void release() noexcept;
+};
+}

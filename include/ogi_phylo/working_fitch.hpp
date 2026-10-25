@@ -6,6 +6,20 @@
 namespace ogi_phylo {
 
 enum class working_fitch_leaf_access { point, stream };
+enum class working_fitch_scoring : uint8_t { full_tree, affected_ancestors };
+// ONE scan: dense baseline construction is separate from affected trial work.
+// workspace_bytes is a conservative cache plus scratch-peak payload bound,
+// not an observed simultaneous peak; it can include retired discovery buffers.
+// Diagnostic bounds saturate on overflow. SCORE records the actual envelope
+// including allocation headers. Scientific work and mask sizes stay checked.
+struct working_fitch_index_metrics {
+  bool prepared{};
+  uint64_t query_attempts{}, queries{}, active_nodes{}, active_sites{}, mask_cells{}, mask_bytes{};
+  uint64_t baseline_node_site_cells{}, baseline_edge_site_cells{};
+  uint64_t affected_nodes{}, node_site_cells{}, edge_site_cells{}, workspace_bytes{};
+  uint64_t prepare_ns{}, query_ns{};
+};
+
 
 struct working_fitch_metrics {
   uint64_t nodes{}, edges{}, leaves{}, node_slots{}, edge_slots{}, active_sites{};

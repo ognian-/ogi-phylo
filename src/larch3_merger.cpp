@@ -46,7 +46,8 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
       (w.initial_temperature == z.initial_temperature && w.cooling_rate == z.cooling_rate)) &&
     (e.fanout_radius != fanout_radius_policy::fixed || e.fanout.radius == f.fanout.radius) &&
     e.fanout.pair_cap == f.fanout.pair_cap && e.fanout.max_moves == f.fanout.max_moves &&
-    e.fanout.acceptance == f.fanout.acceptance && e.fanout.mode == f.fanout.mode;
+    e.fanout.acceptance == f.fanout.acceptance && e.fanout.mode == f.fanout.mode &&
+    e.fanout.scoring == f.fanout.scoring;
 }
 bool overlaps(const void* a, size_t an, const void* b, size_t bn) noexcept {
   const auto x = reinterpret_cast<uintptr_t>(a), y = reinterpret_cast<uintptr_t>(b);
@@ -876,6 +877,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (!valid_fanout_radius_policy(policy.fanout_radius)) {
       fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy"); return finish(false);
     }
+    if (fanout.scoring != working_fitch_scoring::full_tree) {
+      fail(err,errc::invalid_graph,0,"automatic drift fanout requires full-tree scoring"); return finish(false);
+    }
     if (!walk.radius || !walk.pair_cap || !walk.max_steps || walk.max_steps > 4 ||
         (policy.fanout_radius == fanout_radius_policy::fixed && !fanout.radius) ||
         !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4 || !policy.objective_source_bytes) {
@@ -1387,6 +1391,8 @@ bool workspace::walk_merger_fanout_impl(merger_handle handle, uint64_t sample_se
                             resident_merger_walk_fanout_report& report, error& err) noexcept {
   if (!valid_fanout_radius_policy(policy))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
+  if (collection.scoring != working_fitch_scoring::full_tree)
+    return fail(err,errc::invalid_graph,0,"retained endpoint fanout requires full-tree scoring");
   if (!valid_minimum_sampling_policy(sampling_policy))
     return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
   const auto copied = operation; const auto collect = collection;
@@ -1418,6 +1424,8 @@ bool workspace::walk_merger_fanout_impl(merger_handle handle, uint64_t sample_se
                             resident_merger_walk_checkpoints_fanout_report& report, error& err) noexcept {
   if (!valid_fanout_radius_policy(policy))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
+  if (collection.scoring != working_fitch_scoring::full_tree)
+    return fail(err,errc::invalid_graph,0,"retained endpoint fanout requires full-tree scoring");
   if (!valid_minimum_sampling_policy(sampling_policy))
     return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
   const auto copied = operation; const auto collect = collection;

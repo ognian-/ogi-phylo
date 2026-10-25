@@ -420,7 +420,8 @@ bool parallel_scan_group::run(sampling_executor& executor,const graph& source,
   radius_spr_parallel_job job{};
   job.id=target.id; job.source=&source; job.options=target.options; job.options.memory=nullptr;
   job.options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
-  job.algorithm=target.algorithm; job.operation={target.operation.radius,target.operation.pair_cap};
+  job.algorithm=target.algorithm;
+  job.operation={target.operation.radius,target.operation.pair_cap,target.operation.scoring};
   job.max_moves=0; job.mode=radius_spr_collect_mode::all_profitable; job.leaf_access=target.leaf_access;
   job.lanes=lanes_; job.lane_count=count_; job.candidates=target.candidates;
   job.candidate_capacity=target.candidate_capacity; job.ranks=target.ranks; job.rank_capacity=target.rank_capacity;
@@ -1383,6 +1384,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   if (fanout && fanout->radius_policy != fanout_radius_policy::fixed &&
       fanout->radius_policy != fanout_radius_policy::endpoint_depth)
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
+  if (fanout && fanout->operation.scoring != working_fitch_scoring::full_tree)
+    return fail(err,errc::invalid_graph,0,"retained endpoint fanout requires full-tree scoring");
   if (fanout && ((fanout->radius_policy == fanout_radius_policy::fixed && !fanout->operation.radius) || !fanout->operation.pair_cap ||
       !fanout->operation.max_moves || fanout->operation.max_moves > 4))
     return fail(err, errc::resource_limit, 0, "endpoint fanout needs positive radius/pair cap and max moves1..4");

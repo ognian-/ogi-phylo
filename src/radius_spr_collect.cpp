@@ -22,6 +22,9 @@ bool spans(const radius_spr_collect_job& job, uint64_t& candidates,
     fail(err, errc::overflow, job.id, "radius collect candidate/rank spans overflow");
 }
 bool records(const radius_spr_collect_job& job, bool batch, error& err) noexcept {
+  if (job.operation.scoring != working_fitch_scoring::full_tree &&
+      job.operation.scoring != working_fitch_scoring::affected_ancestors)
+    return fail(err, errc::invalid_graph, job.id, "invalid radius collect scoring policy");
   if (job.operation.mode != radius_spr_collect_mode::ranked &&
       job.operation.mode != radius_spr_collect_mode::all_profitable)
     return fail(err, errc::invalid_graph, job.id, "invalid radius collect mode");
@@ -185,6 +188,7 @@ void copy_scan(radius_spr_collect_report& out, const radius_spr_report& scan) no
   out.node_slots = scan.node_slots; out.edge_slots = scan.edge_slots;
   out.baseline_ns = scan.baseline_ns; out.scan_ns = scan.scan_ns; out.query_ns = scan.query_ns;
   out.allocation_delta = scan.allocation_delta; out.copy_delta = scan.copy_delta;
+  out.index = scan.index;
 }
 bool less(const radius_spr_rank& a, const radius_spr_rank& b) noexcept {
   return a.score < b.score || (a.score == b.score &&
@@ -231,7 +235,8 @@ bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) n
   radius_spr_job scan{};
   scan.id = job.id; scan.working = job.working; scan.memory = job.memory;
   scan.options = job.options; scan.algorithm = job.algorithm;
-  scan.operation = {job.operation.radius, job.operation.pair_cap}; scan.leaf_access = job.leaf_access;
+  scan.operation = {job.operation.radius, job.operation.pair_cap, job.operation.scoring};
+  scan.leaf_access = job.leaf_access;
   scan.candidates = job.candidates; scan.candidate_capacity = job.candidate_capacity;
   const bool complete = radius_spr_detail::run_scan(scan, stop);
   copy_scan(job.report, scan.report);
@@ -373,6 +378,8 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   // Only now is a diagnostic write proven disjoint from all known roles.
   // Earlier malformed geometry/aliases return without touching public error.
   output_safe = true;
+  if (job.operation.scoring != working_fitch_scoring::full_tree)
+    return fail(err,errc::invalid_graph,job.id,"parallel radius SPR requires full-tree scoring");
   const bool all = job.mode == radius_spr_collect_mode::all_profitable;
   if ((job.mode != radius_spr_collect_mode::ranked && !all) ||
       !job.operation.radius || !job.operation.pair_cap ||
