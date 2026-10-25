@@ -13,10 +13,13 @@ Finish five then stop; no pushes/release/full20B or timing-win gate.
 Selected after actual four-clean/native-drained Run3 closure at 14:11:59 UTC.
 Append edge_weight/edge_weight_uniform modes to existing optimizer sampling
 syntax and session begin; step/status use saved typed state. Existing fact word13
-copies mode, so no semantic-grammar or native-kernel change is needed. Six modes
+copies mode, but semantic descriptors enumerate values: append modes4/5 in the
+ordinary/session/drift tables (counts6/8/6), preserving actions and the native
+minimum-only drift diagnostic. This pre-execution finding extends the source
+cone to seven files; no native-kernel change is needed. Six modes
 fit48 atoms/6 alternatives under current64/16, captures2/fact16 unchanged.
 COUNT1 and disabled drift remain explicit typed constraints. Native60 owns
-grammar.hpp, syntax_grammar.cpp and larch3.cpp dispatch; a response/help worker
+grammar.hpp, syntax_grammar.cpp, semantic_grammar.cpp and larch3.cpp dispatch; a response/help worker
 owns automatic_response.cpp, resume_response.cpp and tools/larch3.cpp.
 On existing rows append optional %.17g actual/best ORIGINAL whole-sample weights
 and separate strict initial/refresh preparation facts. Preserve old modes' format
