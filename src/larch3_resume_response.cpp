@@ -1,4 +1,5 @@
 #include "larch3_resume_response.hpp"
+#include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 
 namespace ogi_phylo::larch3 {
@@ -14,11 +15,12 @@ bool valid_label(const char* label) noexcept {
   }
   return false;
 }
-bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count) noexcept {
+bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
+         const resident_merger_auto_best_report* last=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
-  return fputc('\n',output)!=EOF;
+  return (!last||write_radius_scoring_last_fields(output,*last)) && fputc('\n',output)!=EOF;
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
@@ -156,7 +158,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   };
   const auto tag=begin?(drift_enabled?"merger_optimize_drift_begin":"merger_optimize_begin"):"merger_optimize_step";
   if (!row(output,tag,builder,
-           summary,sizeof(summary)/sizeof(*summary)) || !progress(output,builder,r.operation,r.after)) return false;
+           summary,sizeof(summary)/sizeof(*summary),&work.last.last) || !progress(output,builder,r.operation,r.after)) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i) {
     const auto& t=work.iterations[i];
     const number fields[]{

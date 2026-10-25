@@ -45,6 +45,8 @@ void usage(FILE* out) {
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
     "  --fitch-verify-lanes N  CURRENT/refresh exact verification lanes, 1..64 (default 1)\n"
     "  --fitch-generate-lanes N  CURRENT/refresh journal generation lanes, 1..64 (default 1)\n"
+    "  --spr-scoring MODE   ordinary complete radius scans: full|index (default full)\n"
+    "                       index uses SCORE; native fanout is independent; inner walk/descent stay full\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"
     "  sample_min_many(PREFIX,SOURCE,SEED,START,COUNT);\n"
@@ -331,6 +333,10 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key, "--storage")) {
       if (!strcmp(value, "chain")) options.storage = storage_backend::chain;
       else if (!strcmp(value, "cdra")) options.storage = storage_backend::cdra;
+      else { usage(stderr); return 2; }
+    } else if (!strcmp(key, "--spr-scoring")) {
+      if (!strcmp(value, "full")) options.radius_scoring = working_fitch_scoring::full_tree;
+      else if (!strcmp(value, "index")) options.radius_scoring = working_fitch_scoring::affected_ancestors;
       else { usage(stderr); return 2; }
     } else if (!strcmp(key, "--fitch-genome-access")) {
       if (!strcmp(value, "point")) options.genome_access = fitch_genome_access::point;

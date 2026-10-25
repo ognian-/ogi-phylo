@@ -3,8 +3,20 @@
 #include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
 
+namespace ogi_phylo { struct working_fitch_index_metrics; }
 namespace ogi_phylo::larch3 {
 struct resident_merger_auto_rounds_report;
+struct resident_merger_auto_best_report;
+struct resident_spr_budget;
+// Appends fields ONLY when copied index/SERIAL-budget observations exist.
+// Index work is ONE scan (query SUM, including worker SUM for parallel scans).
+// SERIAL budget histories cover the whole factory; they are not LAST-scan work.
+// This helper writes no row/newline and never prints another owner alias.
+bool write_radius_scoring_fields(FILE*,const char* prefix,
+    const working_fitch_index_metrics&,const resident_spr_budget&) noexcept;
+// LAST normal factory only: logical rows plus ONE distinct parallel budget
+// group. No duplicated parallel.last cache metrics or SUM of copied LAST rows.
+bool write_radius_scoring_last_fields(FILE*,const resident_merger_auto_best_report&) noexcept;
 // Copied whole-call summary and attempted iteration traces. Initial/refresh/
 // stage rows belong ONLY to the LAST iteration; they are not whole-call SUMs.
 // Rows=2+attempted_iterations+active_initial+active_refresh+(LAST stage?1:0),

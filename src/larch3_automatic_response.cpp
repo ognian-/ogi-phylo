@@ -12,12 +12,74 @@ bool valid_label(const char* name) noexcept {
     if (i>=63 || (!letter(static_cast<unsigned char>(name[i])) && !(name[i]>='0'&&name[i]<='9'))) return false;
   return true;
 }
-bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count) noexcept {
+bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
+         const resident_merger_auto_best_report* last=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
-  return fputc('\n',output)!=EOF;
+  return (!last||write_radius_scoring_last_fields(output,*last)) && fputc('\n',output)!=EOF;
 }
+}
+bool write_radius_scoring_fields(FILE* output,const char* prefix,
+    const working_fitch_index_metrics& index,const resident_spr_budget& budget) noexcept {
+  if(!output||ferror(output)||!prefix)return false;
+  for(size_t i=0;;++i){
+    if(i>31)return false;
+    const unsigned char c=prefix[i];if(!c)break;
+    if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'))return false;
+  }
+  const number fields[]{
+    {"index_prepared",index.prepared},{"index_active_nodes",index.active_nodes},{"index_active_sites",index.active_sites},
+    {"index_mask_cells",index.mask_cells},{"index_mask_bytes",index.mask_bytes},
+    {"index_baseline_node_site_cells",index.baseline_node_site_cells},{"index_baseline_edge_site_cells",index.baseline_edge_site_cells},
+    {"index_query_attempts",index.query_attempts},{"index_queries",index.queries},{"index_affected_nodes",index.affected_nodes},
+    {"index_node_site_cells",index.node_site_cells},{"index_edge_site_cells",index.edge_site_cells},
+    {"index_workspace_upper_bound_bytes",index.workspace_bytes},
+    {"index_query_workspace_upper_bound_bytes",index.query_workspace_bytes},
+    {"index_prepare_ns",index.prepare_ns},{"index_query_ns",index.query_ns},
+    {"serial_scoring_limit_bytes",budget.limit_bytes},{"serial_scoring_current_bytes",budget.current_bytes},
+    {"serial_scoring_peak_bytes",budget.peak_bytes},{"serial_scoring_scratch_peak_bytes",budget.scratch_peak_bytes},
+    {"serial_scoring_allocations",budget.allocations},{"serial_scoring_tracked_copy_bytes",budget.tracked_copy_bytes}
+  };
+  bool observed{};for(const auto& field:fields)observed=observed||field.value;
+  if(!observed)return true;
+  for(const auto& field:fields)
+    if(fprintf(output," %s%s=%llu",prefix,field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  return true;
+}
+bool write_radius_scoring_last_fields(FILE* output,const resident_merger_auto_best_report& report) noexcept {
+  const auto& phase=report.common.phase;
+  if(!output||ferror(output)||phase.count>4)return false;
+  static const char* prefixes[]{"last_row0_","last_row1_","last_row2_","last_row3_"};
+  bool observed{};
+  for(size_t i=0;i<phase.count;++i){
+    const auto& row=phase.jobs[i];const auto& index=row.search.index;
+    const uint64_t work[]{index.prepared,index.active_nodes,index.active_sites,index.mask_cells,index.mask_bytes,
+      index.baseline_node_site_cells,index.baseline_edge_site_cells,index.query_attempts,index.queries,index.affected_nodes,
+      index.node_site_cells,index.edge_site_cells,index.workspace_bytes,index.query_workspace_bytes,index.prepare_ns,index.query_ns,
+      row.scoring_budget.limit_bytes};
+    bool present{};for(const auto value:work)present=present||value;
+    if(!present)continue;
+    observed=true;
+    if(fprintf(output," %sid=%llu",prefixes[i],static_cast<unsigned long long>(row.id))<0 ||
+       !write_radius_scoring_fields(output,prefixes[i],index,row.scoring_budget))return false;
+  }
+  const auto& parallel=report.parallel;const auto& budget=parallel.scoring;
+  if(!observed||!parallel.lanes)return true;
+  const number fields[]{
+    {"last_factory_parallel_lanes",parallel.lanes},{"last_factory_parallel_attempted_scans",parallel.attempted_scans},
+    {"last_factory_parallel_completed_scans",parallel.completed_scans},
+    {"last_parallel_row",parallel.last_row},{"last_parallel_stage",parallel.last_stage},{"last_parallel_generation",parallel.last_generation},
+    {"last_factory_parallel_scoring_owners",budget.owners},{"last_factory_parallel_scoring_limit_bytes",budget.limit_bytes},
+    {"last_factory_parallel_scoring_current_bytes",budget.current_bytes},
+    {"last_factory_parallel_scoring_peak_upper_bound_bytes",budget.peak_upper_bound_bytes},
+    {"last_factory_parallel_scoring_scratch_peak_upper_bound_bytes",budget.scratch_peak_upper_bound_bytes},
+    {"last_factory_parallel_scoring_allocations",budget.allocations},
+    {"last_factory_parallel_scoring_tracked_copy_bytes",budget.tracked_copy_bytes}
+  };
+  for(const auto& field:fields)
+    if(fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  return true;
 }
 bool write_merger_optimize_response(FILE* output,const char* builder,
                                     const resident_merger_auto_rounds_report& r) noexcept {
@@ -56,7 +118,7 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     {"last_initial_source_nodes",r.initial.snapshot.nodes},{"last_initial_source_edges",r.initial.snapshot.edges},
     {"last_initial_source_mutations",r.initial.snapshot.mutations},{"total_ns",r.total_ns}
   };
-  if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary))) return false;
+  if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary),&ladder.last)) return false;
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
     const number fields[]{

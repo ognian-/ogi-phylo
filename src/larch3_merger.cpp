@@ -16,6 +16,9 @@ bool valid_fanout_radius_policy(fanout_radius_policy policy) noexcept {
 bool valid_minimum_sampling_policy(minimum_sampling_policy policy) noexcept {
   return policy == minimum_sampling_policy::local_edges || policy == minimum_sampling_policy::full_minimum_trees;
 }
+bool valid_radius_scoring(working_fitch_scoring scoring) noexcept {
+  return scoring == working_fitch_scoring::full_tree || scoring == working_fitch_scoring::affected_ancestors;
+}
 bool same_run_operation(const automatic_run_options& a, const automatic_run_options& b) noexcept {
   const auto& x = a.rounds; const auto& y = b.rounds;
   const auto& c = x.selection; const auto& d = y.selection;
@@ -824,6 +827,13 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     return finish(false);
   }
   const auto& selection = copied.selection; const auto& radii = copied.radii; const auto& scoring = radii.scoring;
+  if (!valid_radius_scoring(options_.radius_scoring)) {
+    fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy"); return finish(false);
+  }
+  const bool indexed_serial = scoring.scan_lanes == 1 && options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  if (indexed_serial && !options_.score_bytes) {
+    fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit"); return finish(false);
+  }
   if (!valid_minimum_sampling_policy(copied.sampling_policy)) {
     fail(err,errc::invalid_graph,0,"invalid minimum sampling policy"); return finish(false);
   }
@@ -877,8 +887,11 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (!valid_fanout_radius_policy(policy.fanout_radius)) {
       fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy"); return finish(false);
     }
-    if (fanout.scoring != working_fitch_scoring::full_tree) {
-      fail(err,errc::invalid_graph,0,"automatic drift fanout requires full-tree scoring"); return finish(false);
+    if (!valid_radius_scoring(fanout.scoring)) {
+      fail(err,errc::invalid_graph,0,"invalid automatic drift fanout scoring policy"); return finish(false);
+    }
+    if (fanout.scoring == working_fitch_scoring::affected_ancestors && !options_.score_bytes) {
+      fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit"); return finish(false);
     }
     if (!walk.radius || !walk.pair_cap || !walk.max_steps || walk.max_steps > 4 ||
         (policy.fanout_radius == fanout_radius_policy::fixed && !fanout.radius) ||
@@ -933,6 +946,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     }
     if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
         !checked_add(per_row,options_.output_bytes,per_row) || !checked_add(per_row,copied.initial_tree_bytes,per_row) ||
+        (indexed_serial && !checked_add(per_row,options_.score_bytes,per_row)) ||
         (scoring.novelty_coefficient && !checked_add(per_row,scoring.query_bytes,per_row)) ||
         !checked_mul(count,per_row,limits) || !checked_add(inventory.reserved_bytes,options_.controller_bytes,normal) ||
         !checked_add(normal,limits,normal) || !checked_add(normal,copied.source_bytes,normal) ||
@@ -943,7 +957,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     }
     uint64_t maximum = normal;
     if (drift && drift->operation.enabled) {
-      if (!checked_add(options_.working_bytes,options_.output_bytes,per_row) || !checked_mul(count,per_row,limits) ||
+      if (!checked_add(options_.working_bytes,options_.output_bytes,per_row) ||
+          (drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors &&
+            !checked_add(per_row,options_.score_bytes,per_row)) || !checked_mul(count,per_row,limits) ||
           !checked_add(inventory.reserved_bytes,options_.controller_bytes,walking) ||
           !checked_add(walking,options_.output_bytes,walking) || !checked_add(walking,limits,walking) ||
           !checked_add(inventory.reserved_bytes,options_.controller_bytes,probe) ||
@@ -1063,7 +1079,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     trace.temporary_tracked_copy_bytes += last.last.generation.scoring.tracked_copy_bytes;
     for (size_t i = 0; i < count; ++i) {
       account(report.initial_trees[i]); account(common.extracted[i]); account(common.working[i]);
-      account(common.assigned[i]); account(last.last.query[i]);
+      account(common.assigned[i]); account(common.phase.jobs[i].scoring_budget); account(last.last.query[i]);
     }
     if (trace.reserved_bytes > report.reserved_bytes) report.reserved_bytes = trace.reserved_bytes;
     report.public_add_attempts += trace.public_add_attempts;
@@ -1171,7 +1187,9 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     }
     observe_drift_fanout(work.fanout,count,report.last,trace);
     account(common.source_budget); account(common.controller);
-    for (size_t i = 0; i < count; ++i) { account(common.working[i]); account(common.assigned[i]); }
+    for (size_t i = 0; i < count; ++i) {
+      account(common.working[i]); account(common.assigned[i]); account(work.fanout.jobs[i].scoring_budget);
+    }
   } else {
     resident_merger_walk_fanout_report work{};
     walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
@@ -1197,7 +1215,9 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     }
     observe_drift_fanout(work.fanout,count,report.last,trace);
     account(common.source_budget); account(common.controller);
-    for (size_t i = 0; i < count; ++i) { account(common.working[i]); account(common.assigned[i]); }
+    for (size_t i = 0; i < count; ++i) {
+      account(common.working[i]); account(common.assigned[i]); account(work.fanout.jobs[i].scoring_budget);
+    }
   } // All drift sources/WORK/queries/outputs and the existing runtime retired.
   trace.public_add_attempts += trace.baseline_added+trace.endpoint_added+trace.checkpoint_added+trace.alternatives_added;
   trace.walk_completed = walked;
@@ -1310,7 +1330,9 @@ bool workspace::collect_merger_all_rounds(merger_handle handle, uint64_t seed, u
       trace.temporary_tracked_copy_bytes += budget.tracked_copy_bytes;
     };
     account(last.source_budget); account(last.controller);
-    for (size_t i = 0; i < count; ++i) { account(last.working[i]); account(last.assigned[i]); }
+    for (size_t i = 0; i < count; ++i) {
+      account(last.working[i]); account(last.assigned[i]); account(last.phase.jobs[i].scoring_budget);
+    }
     trace.reserved_bytes = last.reserved_bytes; trace.total_ns = last.total_ns;
     if (last.reserved_bytes > report.reserved_bytes) report.reserved_bytes = last.reserved_bytes;
     report.public_add_attempts += trace.public_add_attempts;
@@ -1391,8 +1413,8 @@ bool workspace::walk_merger_fanout_impl(merger_handle handle, uint64_t sample_se
                             resident_merger_walk_fanout_report& report, error& err) noexcept {
   if (!valid_fanout_radius_policy(policy))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
-  if (collection.scoring != working_fitch_scoring::full_tree)
-    return fail(err,errc::invalid_graph,0,"retained endpoint fanout requires full-tree scoring");
+  if (!valid_radius_scoring(collection.scoring))
+    return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
   if (!valid_minimum_sampling_policy(sampling_policy))
     return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
   const auto copied = operation; const auto collect = collection;
@@ -1424,8 +1446,8 @@ bool workspace::walk_merger_fanout_impl(merger_handle handle, uint64_t sample_se
                             resident_merger_walk_checkpoints_fanout_report& report, error& err) noexcept {
   if (!valid_fanout_radius_policy(policy))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
-  if (collection.scoring != working_fitch_scoring::full_tree)
-    return fail(err,errc::invalid_graph,0,"retained endpoint fanout requires full-tree scoring");
+  if (!valid_radius_scoring(collection.scoring))
+    return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
   if (!valid_minimum_sampling_policy(sampling_policy))
     return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
   const auto copied = operation; const auto collect = collection;
@@ -1453,6 +1475,10 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
   auto report = automatic ? producer_observation{*automatic} : fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
+  if (!valid_radius_scoring(options_.radius_scoring)) {
+    fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
+    report.problem = err.code; report.problem_offset = err.offset; return false;
+  }
   if (fanout && fanout->operation.acceptance != radius_spr_collect_acceptance::strict_profitable) {
     fail(err, errc::invalid_graph, 0, "walk endpoint fanout requires strict-profitable collection");
     report.problem = err.code; report.problem_offset = err.offset;

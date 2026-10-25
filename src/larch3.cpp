@@ -2319,7 +2319,8 @@ bool best_response(FILE* output, const char* prefix, const object_handle* output
     if (fprintf(output,"spr_min_best_job %s_%u id=%llu source=%u:%llu handle=%u:%llu",prefix,unsigned(i),
         (unsigned long long)job.id,job.source.slot,(unsigned long long)job.source.generation,
         outputs[i].slot,(unsigned long long)outputs[i].generation) < 0 ||
-        !response_numbers(output,fields,sizeof(fields)/sizeof(*fields))) return false;
+        !response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false) ||
+        !write_radius_scoring_fields(output,"",scan.index,job.scoring_budget) || fputc('\n',output)==EOF) return false;
   }
   return true;
 }
@@ -2726,7 +2727,8 @@ bool collect_job_fields(FILE* output, resident_collect_job_report const& job,
     {"prepare_ns",job.prepare_ns},{"search_ns",job.search_ns},{"last_publication_ns",job.publication_ns}
   };
   return response_numbers(output,job_fields,sizeof(job_fields)/sizeof(*job_fields),false) &&
-    feedback_assignment(output,"baseline",baseline) && fputc('\n',output) != EOF;
+    feedback_assignment(output,"baseline",baseline) &&
+    write_radius_scoring_fields(output,"",scan.index,job.scoring_budget) && fputc('\n',output) != EOF;
 }
 bool collect_rank_fields(FILE* output, resident_collect_rank_report const& rank, size_t index) noexcept {
   const response_number rank_fields[]{

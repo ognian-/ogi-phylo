@@ -1,16 +1,18 @@
 #include "larch3_fanout_response.hpp"
+#include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
 bool row(FILE* output, const char* tag, const char* builder,
-         const number* fields, size_t count) noexcept {
+         const number* fields, size_t count,const working_fitch_index_metrics* index=nullptr,
+         const resident_spr_budget* scoring=nullptr) noexcept {
   if (fprintf(output, "%s %s", tag, builder) < 0) return false;
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].name,
                 static_cast<unsigned long long>(fields[i].value)) < 0) return false;
-  return fputc('\n', output) != EOF;
+  return (!index||(scoring&&write_radius_scoring_fields(output,"",*index,*scoring))) && fputc('\n', output) != EOF;
 }
 }
 
@@ -115,7 +117,7 @@ bool write_merger_walk_fanout_tail(FILE* output, const char* builder, uint64_t c
       {"edge_slots",scan.edge_slots},{"total_ns",scan.total_ns}
     };
     static_assert(sizeof(fields) / sizeof(*fields) == 29);
-    if (!row(output, combined ? "merger_walk_checkpoints_fanout_scan" : "merger_walk_fanout_scan", builder, fields, 29)) return false;
+    if (!row(output, combined ? "merger_walk_checkpoints_fanout_scan" : "merger_walk_fanout_scan", builder, fields, 29,&scan.index,&job.scoring_budget)) return false;
   }
   for (size_t k = 0; k < fanout.operation.max_moves; ++k) {
     const auto& rank = fanout.rank[k]; const auto& batch = rank.batch;

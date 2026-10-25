@@ -25,6 +25,9 @@ bool valid_genome_access(fitch_genome_access access) noexcept {
 bool valid_emission(fitch_emission emission) noexcept {
   return emission == fitch_emission::two_pass || emission == fitch_emission::transition_journal;
 }
+bool valid_radius_scoring(working_fitch_scoring scoring) noexcept {
+  return scoring == working_fitch_scoring::full_tree || scoring == working_fitch_scoring::affected_ancestors;
+}
 bool weighted_domain(uint64_t baseline, uint64_t score, const weighted_collect_options& options) noexcept {
   if (options.all_scored) return true;
   if (score >= baseline) return options.delta_ceiling >= 0 && score-baseline <= uint64_t(options.delta_ceiling);
@@ -169,6 +172,19 @@ resident_spr_budget spr_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
 }
+// Only cached serial radius scans acquire these SCORE owners. Full scans keep
+// the existing OUTPUT scratch, while parallel scans use their own lane group.
+class radius_score_rows {
+  memory_budget rows_[4];
+ public:
+  radius_score_rows(size_t count,uint64_t limit) noexcept
+      : rows_{memory_budget{count?limit:0},memory_budget{count>1?limit:0},
+              memory_budget{count>2?limit:0},memory_budget{count>3?limit:0}} {}
+  memory_budget* scratch(size_t row,memory_budget* fallback) noexcept {
+    return rows_[row].limit()?rows_+row:fallback;
+  }
+  resident_spr_budget observation(size_t row) const noexcept { return spr_budget(rows_[row]); }
+};
 resident_validation_budget validation_budget(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
           memory.allocation_count(), memory.tracked_copy_bytes()};
@@ -1199,6 +1215,11 @@ bool workspace::spr_feedback_impl(const char* destination, object_handle base_ha
       : "feedback needs count1..4, rounds1..2 and positive radius/pair cap/epochs");
   if (!valid_genome_access(options_.genome_access) || !valid_emission(options_.emission))
     return fail(err, errc::invalid_graph, 0, "invalid feedback Fitch policy");
+  if (!valid_radius_scoring(options_.radius_scoring))
+    return fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
+  const bool indexed = collect && options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  if (indexed && !options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
   if (!options_.workers || options_.workers > 64 || !options_.controller_bytes || !options_.merge_bytes ||
       !options_.working_bytes || !options_.output_bytes || !options_.max_nodes || !options_.max_edges ||
       !options_.max_search_nodes || !options_.max_search_leaves || !options_.tile_sites)
@@ -1231,6 +1252,7 @@ bool workspace::spr_feedback_impl(const char* destination, object_handle base_ha
   workspace_snapshot inventory{}; if (!list_objects(inventory, err)) return false;
   uint64_t per_job{}, private_limits{}, reservation{};
   if (!checked_add(options_.working_bytes, options_.output_bytes, per_job) ||
+      (indexed && !checked_add(per_job,options_.score_bytes,per_job)) ||
       !checked_mul(count, per_job, private_limits) ||
       !checked_add(inventory.reserved_bytes, options_.merge_bytes, reservation) ||
       !checked_add(reservation, options_.output_bytes, reservation) ||
@@ -1376,6 +1398,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
               : walk ? retained_work_observation{*walk} : retained_work_observation{*collect};
   // The owner TU already established usable READY state. Do every scalar,
   // history/journal and held-LIMIT check before the first native snapshot.
+  if (!valid_radius_scoring(options_.radius_scoring))
+    return fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
   if (!count || count > 4 || !radius || !pair_cap || (!all && (!bound || bound > 4)))
     return fail(err, errc::resource_limit, 0, all
       ? "retained ALL collection needs count1..4 and positive radius/pair cap" : walking
@@ -1384,8 +1408,12 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   if (fanout && fanout->radius_policy != fanout_radius_policy::fixed &&
       fanout->radius_policy != fanout_radius_policy::endpoint_depth)
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
-  if (fanout && fanout->operation.scoring != working_fitch_scoring::full_tree)
-    return fail(err,errc::invalid_graph,0,"retained endpoint fanout requires full-tree scoring");
+  if (fanout && !valid_radius_scoring(fanout->operation.scoring))
+    return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
+  const bool indexed = walking ? fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors
+    : options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  if (indexed && !options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
   if (fanout && ((fanout->radius_policy == fanout_radius_policy::fixed && !fanout->operation.radius) || !fanout->operation.pair_cap ||
       !fanout->operation.max_moves || fanout->operation.max_moves > 4))
     return fail(err, errc::resource_limit, 0, "endpoint fanout needs positive radius/pair cap and max moves1..4");
@@ -1427,6 +1455,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   uint64_t per_job{}, private_limits{}, reservation{};
   // inventory ALREADY includes the retained MERGE, and all public graphs/runs.
   if (!checked_add(options_.working_bytes, options_.output_bytes, per_job) ||
+      (indexed && !checked_add(per_job,options_.score_bytes,per_job)) ||
       !checked_mul(count, per_job, private_limits) ||
       !checked_add(inventory.reserved_bytes, options_.output_bytes, reservation) ||
       !checked_add(reservation, options_.controller_bytes, reservation) ||
@@ -1539,6 +1568,11 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   const size_t count = size_t(report.count);
   const auto start = report.start, radius = report.radius, cap = report.pair_cap;
   const auto& novelty = report.novelty.operation;
+  if (!valid_radius_scoring(options_.radius_scoring))
+    return fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
+  const bool indexed = options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  if (indexed && !options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
   if (novelty.novelty_penalty && !novelty.query_bytes)
     return fail(err,errc::resource_limit,0,"positive novelty penalty requires a private QUERY limit");
   if (!count || count > 4 || !radius || !cap)
@@ -1588,6 +1622,7 @@ bool workspace::collect_merger_fragments_impl(merge_dag& merger,
   uint64_t per_job{}, private_limits{}, reservation{};
   // Retained MERGE and every borrowed donor LIMIT are ALREADY in inventory.
   if (!checked_add(options_.working_bytes,options_.output_bytes,per_job) ||
+      (indexed && !checked_add(per_job,options_.score_bytes,per_job)) ||
       (novelty.novelty_penalty && !checked_add(per_job,novelty.query_bytes,per_job)) ||
       !checked_mul(count,per_job,private_limits) ||
       !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) ||
@@ -1832,6 +1867,11 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   const bool query_enabled = weighted ? weighted->operation.novelty_coefficient != 0 : novelty.novelty_penalty != 0;
   const auto query_limit = weighted ? weighted->operation.query_bytes : novelty.query_bytes;
   const auto scan_lanes = weighted ? weighted->operation.scan_lanes : uint64_t{1};
+  if (!valid_radius_scoring(options_.radius_scoring))
+    return fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
+  const bool indexed_serial = scan_lanes == 1 && options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  if (indexed_serial && !options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
   const bool verify_current = rounds || (radii && radii->operation.refresh_whole);
   const auto verify_lanes = verify_current ? options_.fitch_verify_lanes : uint64_t{1};
   const auto generate_lanes = verify_current ? options_.fitch_generate_lanes : uint64_t{1};
@@ -1896,6 +1936,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     return fail(err,errc::overflow,0,"parallel scan lane LIMITs overflow");
   if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
       !checked_add(per_row,options_.output_bytes,per_row) ||
+      (indexed_serial && !checked_add(per_row,options_.score_bytes,per_row)) ||
       (query_enabled && !checked_add(per_row,query_limit,per_row)) ||
       !checked_mul(count,per_row,limits) ||
       !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) || !checked_add(reservation,limits,reservation) ||
@@ -2090,6 +2131,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto report = walk ? spr_flow_observation{*walk} : collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
   const bool radius_mode = best || descent || collect || walk;
+  const bool indexed_serial = fanout
+    ? fanout->operation.scoring == working_fitch_scoring::affected_ancestors
+    : (best || collect) && !(feedback && feedback->parallel) &&
+      options_.radius_scoring == working_fitch_scoring::affected_ancestors;
   const bool minimum_mode = !fragments && (minimum || radius_mode);
   const auto minimum_observation = [&]() noexcept {
     if (walk) return spr_minimum_observation{*walk};
@@ -2103,6 +2148,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     return fail(err, errc::invalid_graph, 0, "invalid Fitch genome access policy");
   if (!valid_emission(options_.emission))
     return fail(err, errc::invalid_graph, 0, "invalid Fitch emission policy");
+  if (radius_mode && !valid_radius_scoring(options_.radius_scoring))
+    return fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
+  if (fanout && !valid_radius_scoring(fanout->operation.scoring))
+    return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
+  if (indexed_serial && !options_.score_bytes)
+    return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
   if ((!requested && !feedback) || !count || count > 4 || (!radius_mode && (!trials || trials > 8)))
     return fail(err, errc::resource_limit, 0, "resident SPR needs 1..4 sources and 1..8 valid trials each");
   uint64_t additional_slots = trials, journal_count{}, journal_bytes{}, epoch_count{}, rank_count{}, step_count{}, planned_edges{}, fanout_slots{};
@@ -2210,6 +2261,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   workspace_snapshot snapshot{}; if (!list_objects(snapshot, err)) return false;
   uint64_t per_job{}, private_limits{}, reservation{};
   if (!checked_add(options_.working_bytes, options_.output_bytes, per_job) ||
+      (indexed_serial && !checked_add(per_job,options_.score_bytes,per_job)) ||
       !checked_mul(count, per_job, private_limits) ||
       !checked_add(snapshot.reserved_bytes, options_.controller_bytes, reservation) ||
       !checked_add(reservation, private_limits, reservation))
@@ -2235,6 +2287,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto& controller = feedback ? feedback->controller : local_controller;
   memory_budget local_working[4]{memory_budget{options_.working_bytes}, memory_budget{options_.working_bytes},
                                 memory_budget{options_.working_bytes}, memory_budget{options_.working_bytes}};
+  radius_score_rows scoring_rows{count,indexed_serial?options_.score_bytes:0};
   auto& working_memory = feedback ? feedback->working : local_working;
   memory_budget* output_memory[4]{}; working_tree* working[4]{};
   graph* projections[4]{}; graph* values[4]{};
@@ -2301,10 +2354,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               job.steps = steps.data() + i * size_t(max_steps); job.step_capacity = size_t(max_steps);
             } else if (collect) {
               auto& job = collect_jobs[i];
-              job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
-              job.options = options; job.algorithm = algorithm;
+              job.id = start + i; job.working = working[i]; job.memory = scoring_rows.scratch(i,output_memory[i]);
+              job.options = options; job.options.memory = job.memory; job.algorithm = algorithm;
               job.operation = {radius, pair_cap, all ? 0 : max_moves, feedback->acceptance,
-                all ? radius_spr_collect_mode::all_profitable : radius_spr_collect_mode::ranked};
+                all ? radius_spr_collect_mode::all_profitable : radius_spr_collect_mode::ranked,options_.radius_scoring};
               job.leaf_access = working_fitch_leaf_access::stream;
               job.candidates = candidates.data() + i * size_t(pair_cap);
               job.candidate_capacity = size_t(pair_cap);
@@ -2322,9 +2375,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               job.epoch_capacity = size_t(max_epochs);
             } else if (best) {
               auto& job = best_jobs[i];
-              job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
-              job.options = options; job.algorithm = algorithm;
-              job.operation = {best->radius, best->pair_cap};
+              job.id = start + i; job.working = working[i]; job.memory = scoring_rows.scratch(i,output_memory[i]);
+              job.options = options; job.options.memory = job.memory; job.algorithm = algorithm;
+              job.operation = {best->radius, best->pair_cap,options_.radius_scoring};
               job.leaf_access = working_fitch_leaf_access::stream;
               job.candidates = candidates.data() + i * size_t(best->pair_cap);
               job.candidate_capacity = size_t(best->pair_cap);
@@ -2475,6 +2528,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           job = {};
           job.id = start + i; job.input = working[i]; job.memory = output_memory[i];
           job.options = walk ? walk_jobs[i].options : collect ? collect_jobs[i].options : descent ? descent_jobs[i].options : best ? best_jobs[i].options : search_jobs[i].options;
+          job.options.memory = job.memory; // Assignment always owns ASSIGNED, never scan SCORE.
           job.algorithm = walk ? walk_jobs[i].algorithm : collect ? collect_jobs[i].algorithm : descent ? descent_jobs[i].algorithm : best ? best_jobs[i].algorithm : search_jobs[i].algorithm;
           job.mode = working_fitch_mode::compact_snapshot; job.leaf_access = working_fitch_leaf_access::point;
           job.projection = projections[i]; job.output = values[i];
@@ -2800,8 +2854,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         }
         for (size_t i = 0; i < count; ++i) {
           auto& job = collect_jobs[i]; const auto& previous = walk_jobs[i];
-          job = {}; job.id = previous.id; job.working = working[i]; job.memory = output_memory[i];
-          job.options = previous.options; job.algorithm = previous.algorithm;
+          job = {}; job.id = previous.id; job.working = working[i]; job.memory = scoring_rows.scratch(i,output_memory[i]);
+          job.options = previous.options; job.options.memory = job.memory; job.algorithm = previous.algorithm;
           job.operation = fanout->operation; job.leaf_access = previous.leaf_access;
           job.operation.radius = fanout->jobs[i].effective_radius;
           job.candidates = candidates.data() + i * size_t(candidate_cap);
@@ -2958,12 +3012,13 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             radii->working_ready[i] = true; ++radii->working_initializations[i];
             radii->depth[i] = row.new_depth; radii->radius_bound[i] = row.new_bound;
             radii->row_complete[i] = next_radius > row.new_bound; report.jobs[i].source = {};
-            auto& job = collect_jobs[i]; job.working = working[i]; job.options = options; job.options.memory = output_memory[i];
+            auto& job = collect_jobs[i]; job.working = working[i]; job.options = options; job.options.memory = job.memory;
           }
           working_fitch_job controls[4]{};
           for (size_t j = 0; j < refresh_count; ++j) {
             const auto i = rows[j]; auto& job = controls[j]; const auto& source_job = collect_jobs[i];
             job.id = start+i; job.input = working[i]; job.memory = output_memory[i]; job.options = source_job.options;
+            job.options.memory = job.memory;
             job.algorithm = source_job.algorithm; job.mode = working_fitch_mode::direct; job.leaf_access = working_fitch_leaf_access::stream;
             observed.control_source_current_bytes += feedback->selected_memory[i].current();
           }
@@ -2994,6 +3049,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           auto& query = publication_jobs[i]; const auto& source_job = collect_jobs[i];
           query = {}; query.id = start+i; query.input = working[i]; query.memory = output_memory[i];
           query.options = source_job.options; query.algorithm = source_job.algorithm;
+          query.options.memory = query.memory;
           query.mode = working_fitch_mode::direct; query.leaf_access = working_fitch_leaf_access::stream;
         }
         const bool scored = executor.run_working_fitch(publication_jobs,count,feedback->control_batch(),err);
@@ -3248,6 +3304,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   // Executor and deferred jobs are gone. Destroy every source-borrowing
   // projection/working owner before observing/releasing its private budget.
   for (size_t i = 0; i < count; ++i) {
+    if (best) best->jobs[i].scoring_budget = scoring_rows.observation(i);
+    if (collect) collect->jobs[i].scoring_budget = scoring_rows.observation(i);
+    if (fanout) fanout->jobs[i].scoring_budget = scoring_rows.observation(i);
     if (projections[i]) { projections[i]->~graph(); memory_->deallocate(projections[i]); }
     if (working[i]) {
       if (!radii || radii->working_ready[i]) report.jobs[i].working = working[i]->metrics;

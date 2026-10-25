@@ -573,6 +573,8 @@ struct resident_best_spr_job_report {
   fitch_validation_metrics validation{};
   resident_spr_budget working_budget{}, output_budget{};
   uint64_t prepare_ns{}, search_ns{}, publication_ns{};
+  // Retired private SCORE history for cached serial radius scoring only.
+  resident_spr_budget scoring_budget{};
 };
 struct resident_minimum_best_spr_report {
   uint64_t sample_seed{}, start{}, count{}, radius{}, pair_cap{}, published{};
@@ -701,6 +703,7 @@ struct resident_collect_job_report {
   fitch_validation_metrics validation{};
   resident_spr_budget working_budget{}, output_budget{};
   uint64_t prepare_ns{}, search_ns{}, publication_ns{};
+  resident_spr_budget scoring_budget{};
 };
 struct resident_collect_phase_report {
   uint64_t sample_seed{}, start{}, count{}, radius{}, pair_cap{}, max_moves{}, published{};
@@ -1315,6 +1318,7 @@ struct resident_walk_fanout_job_report {
   // observed only for endpoint_depth. effective_radius is the scan's radius.
   bool depth_known{};
   uint64_t endpoint_depth{}, effective_radius{};
+  resident_spr_budget scoring_budget{};
 };
 struct resident_walk_fanout_report {
   // Strict-profitable only; configured radius is ignored for endpoint_depth.
@@ -1435,6 +1439,9 @@ struct workspace_options {
   // >1 uses one-pass private journals and requires transition_journal.
   // G/V reuse one score_bytes budget group of max(G,V), after full phase join.
   uint64_t fitch_generate_lanes{1};
+  // Ordinary complete radius best/collect/CURRENT scans. Native fanout keeps
+  // its explicit operation.scoring; inner walk/descent/random scans stay full.
+  working_fitch_scoring radius_scoring{working_fitch_scoring::full_tree};
 };
 class workspace {
   struct entry {
