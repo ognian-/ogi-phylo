@@ -1,13 +1,42 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C96–100 / larch128–132
+## Current authorization — C101–105 / larch133–137
 
-Exactly FIVE NEW campaigns; **5/5 complete at final clean/drained closure**. Clean baseline
-Appf9f9f2b / sharedbcef257 / Cfc0d5a1 / libogi cd0b04f. The
-[current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c96100--larch128132)
-owns counting. App127/earlier stay completed history. Commit concrete plans before
-code, preserve failures/local commits, no pushes; root max4 native jobs. This
-closes the authorized sequence. No sixth campaign is started under this goal.
+Exactly FIVE NEW campaigns; **0/5, goal ACTIVE**. Clean baseline App3622fad /
+shared0727ce9/C25d34ed/libogi cd0b04f. The
+[current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c101105--larch133137)
+owns counting; App128–132 stays completed history. Commit concrete plans before
+code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
+all five, selecting each successor from verified results. No release/full20B gate.
+
+## Campaign133 — tile-parallel journal generation: planned
+
+Measured generation .530s now dominates the .934s CURRENT optimizer call. Add
+fitch_generate_lanes/--fitch-generate-lanes1..64, default1 exact old behavior;
+>1 requires explicit transition_journal, with no silent policy switch. Same
+executor joins projection/init, then private whole-tile DP/journals, then coordinator
+canonical output construction, then exact verification before success/import.
+Partition existing source endpoint score by range B_i; allocate each journal once
+at min(B_i,GLOBAL max_journal_entries). Physical capacity SUM<=source_score but
+can exceed GLOBALcap. Checked actual SUM must fit GLOBALcap BEFORE output init.
+Same run_pass once per range; coordinator edge-major prefixes and lane-ordered
+scatter preserve sorted canonical mutations without shared graph writers,
+atomics, second DP, new pool or full assignment matrix. Keep payloads/UA exact.
+Admission counts dedup source/CTRL CURRENT (including retained sites/witness after
+prepare), output LIMIT and ALL generation-lane LIMITs. Join/drain and release all
+G scratch before V; reuse ONE resident score budget group max(G,V) across rows /
+initial/actual refresh, not G+V or COUNT/stages/TOTAL. Old G1 path remains exact.
+Shared46 fitch.hpp/.cpp/new private helper; native60 sampling/working four files;
+root resident options/workspace/admission/CLI; evidence60 independent SCI native /
+resident plus frozen benchmark, ctest29 guards, grammar30 SCI peer, c28 guard
+peer after C source freeze, apptest60 qualifier, review30 production/evidence.
+Test all four policies/backends/fixed UA, zero/uneven/skewed ranges, actual global
+cap with physical SUM>cap, canonical scatter, owner/quota/cancel/drain/reuse and
+source-free CURRENT refresh/resume. Root-exclusive same real10k G1/G4 comparison
+fixes V4/workers4/scan4/bulk+journal; retain work/timers/copies/owner envelopes/RSS
+and byte-identical controls, no timing/biology win required. Artifacts external
+campaign101-larch133.Oa2K27. Reviewed commits/actual clean-drained closure count
+Run1/5 once, then derive the next useful frontier; no preselected five variants.
 
 ## Campaign132 — exact tile-parallel verification in the optimizer: complete FINAL campaign
 
