@@ -2,13 +2,14 @@
 
 ## Current authorization — C106–110 / larch138–142
 
-Exactly FIVE NEW campaigns, **4/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
+Exactly FIVE NEW campaigns, **5/5; goal COMPLETE**, starting Appc88514d/sharedbe2f251 /
 C6421e4e/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c106110--larch138142)
 owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
-Finish five then stop; no pushes/release/full20B or timing-win gate.
+Actual audited clean/drained closure at 15:27:33 UTC completes all five. Work
+stops; no sixth campaign, push, release/full20B or timing-win claim.
 
-## Campaign142 — parallel weight batches with minimum original-sample observation: qualified FINAL campaign
+## Campaign142 — parallel weight batches with minimum original-sample observation: complete; final campaign
 
 Selected after actual four-clean/native-drained Run4 closure at 14:38:56 UTC.
 Weight COUNT1..4 now uses existing checked factory/worker rows and explicit
@@ -34,8 +35,8 @@ copy-history ordering fixes precede native2 success; a unique exclusive-save
 path and CLI-only retry complete8. FIRST ASan/TSan NEW3 pass1.489/4.249s.
 No production repair, old passing-target replay or benchmark. Actual build
 fanout/costs and both original failed epochs remain external110-larch142.cd3tEe.
-Both lanes are drained; same goal4/5 awaits reviewed commits/root audit and the
-actual final5/5 clean/drained closure, then COMPLETE and STOP. Future work needs
+Reviewed final commits and the actual audited four-clean/native-drained closure
+at 2026-10-25 15:27:33 UTC complete5/5 and this goal. Work stops. Future work needs
 new authorization; remaining reference-backed optimizer parity, weight drift
 and owned multi-sample begin are explicit frontiers, not a sixth implementation.
 
