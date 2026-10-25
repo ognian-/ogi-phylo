@@ -2,14 +2,14 @@
 
 ## Current authorization — C101–105 / larch133–137
 
-Exactly FIVE NEW campaigns; **4/5 at Run4 closure, goal ACTIVE**. Clean baseline App3622fad /
+Exactly FIVE NEW campaigns; **5/5 at final closure, goal COMPLETE**. Clean baseline App3622fad /
 shared0727ce9/C25d34ed/libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c101105--larch133137)
 owns counting; App128–132 stays completed history. Commit concrete plans before
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
-## Campaign137 — cached scoring in CURRENT optimizer consumers: planned FINAL campaign
+## Campaign137 — cached scoring in CURRENT optimizer consumers: complete FINAL campaign
 
 Selected after Run4 actual clean/drained closure09:17:19UTC, SAME goal4/5 ACTIVE.
 Expose ordinary complete radius best/collect/CURRENT scans through immutable
@@ -47,6 +47,25 @@ cache work versus whole API, copying/owner history/RSS honestly, no timing or
 biological win requirement. Root max4 compilers/drained root-only timings;
 external105.HqNz9H. Reviewed commits/docs/evidence plus actual final four-clean /
 native-drained fence count5/5, complete SAME goal and STOP, no sixth/push/release gate.
+
+Implemented50dd065/testsd9d0957. FIRST tool production25TUs24.107s/130716KiB passes.
+Actual test build finds unavailable handle==, repaired by TEST250d7d5's three-field
+comparison. FirstR12/13 native controls all pass; only positive CLI setups use
+unsupported stdin/submission mode. TESTb2b912a switches those to lines; failedCLI-
+only supplement completesR13, FIRSTD/A/U/T NEW3/7CLI each pass. No production
+repair or passing runtime replay; originals remain. Copied budget metadata makes
+caller_report_bytes larger truthfully, without changing scientific output.
+Root-exclusive frozen real10k pair preserves504pairs/490scores/491queries,
+174ties/316worse/zero profitable moves and output98f24fa3. Selected54-node /
+38-tip/80-site scan joined18.858→4.923ms; complete CURRENT API565.058→549.800ms,
+process.677870→.662239s. This small neighborhood is dominated by whole-tree
+Fitch/verification; no general win or full20B/biological claim. Cache4320B and
+tracked4320copybytes once; search SCORE peak-history SUM64848→24485B/current0,
+serial SCORE0 (parallel path), G/V history30442656B and reservation2080374784B
+unchanged. Reviewed evidence/docs/local commits and actual final four-clean /
+native-drained fence close5/5, complete SAME goal and STOP. Inner walk/descent
+caching, sparse/large-clade scaling and remaining non-ML parity remain future
+implementation work; no sixth campaign under this authorization.
 
 ## Campaign136 — one shared index across parallel scan lanes: complete
 

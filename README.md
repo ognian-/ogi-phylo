@@ -29,9 +29,18 @@ from the budget's observed peak. Fresh TREE parallel collection uses the same
 option, sharing one index in lane0 SCORE and private query scratch per lane.
 All lanes bind the exact restored baseline before dispatch; join/drain precedes
 index retirement and rank publication. Build/masks count once, query work sums
-across lanes, and `query_workspace_bytes` reports private scratch. Resident
-consumers still reject this mode until deliberately enabled; no script/CLI
-switch is added here.
+across lanes, and `query_workspace_bytes` reports private scratch.
+
+Resident ordinary complete radius/CURRENT scans opt in with `--spr-scoring index`
+or `workspace_options.radius_scoring`. The default is `full`; cached serial
+rows use distinct `score_bytes` owners and reserve COUNT*SCORE, while parallel
+scans retain their existing lane owners. Publication always uses ASSIGNED memory
+after cache retirement. Native endpoint fanout takes its explicit
+`operation.scoring` independently; scripted fanout remains defaultfull. Inner
+walk/descent/random-trial and old anchored-session scans retain full scoring.
+Optional copied fields report LAST index work and retired serial SCORE history;
+parallel owner history is reported once. New budget fields enlarge report-byte
+diagnostics truthfully, while scientific outputs remain identical.
 
 The retained optimizer can continue across fresh script submissions and `--stay`
 commands after `merger_begin`:
