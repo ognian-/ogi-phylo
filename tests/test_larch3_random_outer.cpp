@@ -154,6 +154,7 @@ void last(const larch3::resident_random_iteration_report& actual,const iteration
     prep.policy==p.sampling_policy&&prep.root_policy==p.root_policy&&prep.minimum_trees==(counted?want.worlds:0)&&prep.count_scope==(counted?tree_count_scope::minimum:tree_count_scope::none)&&
     row.id==want.id&&row.active&&row.assigned&&row.sample_status==sampling_job_status::succeeded&&row.sampling.selected_mutations==want.sampled&&
     row.score==want.score&&row.ua_score==want.ua&&row.nodes==want.tree_nodes&&row.edges+1==want.tree_nodes&&row.mutations==want.score);
+  CHECK(row.sampling.rng_draws==uint64_t(p.sampling_domain==tree_sampling_domain::all_local)&&row.sampling.choice_groups==uint64_t(p.sampling_domain==tree_sampling_domain::all_local));
   const auto& baseline=actual.baseline;CHECK(baseline.attempted&&baseline.verified&&baseline.add_attempted&&baseline.added&&baseline.status==sampling_job_status::succeeded&&
     baseline.score==want.score&&baseline.ua_score==want.ua&&baseline.nodes==want.tree_nodes&&baseline.edges+1==want.tree_nodes&&baseline.mutations==want.score&&baseline.problem==errc::none);
   const auto& proposal=actual.last_proposal;CHECK(proposal.attempt==want.attempts&&proposal.src==want.last_src&&proposal.dst==want.last_dst&&
@@ -183,7 +184,8 @@ void bounded(const char* path,const char* directory,fixture kind,unsigned worker
       result.public_add_attempts==expected.generated+expected.iterations&&result.initial_rng_state==expected.initial_rng&&result.final_rng_state==expected.final_rng&&
       result.rng_draws==expected.draws&&result.best_observed_objective==expected.best&&result.idle_iterations==expected.idle&&
       result.observed_pre_iteration_objective==expected.rows[expected.iterations-1].pre&&result.operation.move_seed==p.move_seed&&result.operation.sample_seed==p.sample_seed&&
-      result.operation.max_alternatives==p.max_alternatives&&result.operation.total_attempts==p.total_attempts&&result.operation.root_policy==p.root_policy&&result.caller_report_bytes==sizeof result);
+      result.operation.max_alternatives==p.max_alternatives&&result.operation.total_attempts==p.total_attempts&&result.operation.root_policy==p.root_policy&&
+      result.operation.sampling_domain==p.sampling_domain&&result.caller_report_bytes==sizeof result);
     uint64_t best=none;for(uint64_t i=0;i<expected.iterations;++i){if(expected.rows[i].pre<best)best=expected.rows[i].pre;trace(result.iterations[i],expected.rows[i],i,best);}
     last(result.last,expected.rows[expected.iterations-1],p);history(result.merge,expected.output);
     bool equal=frozen.count==fitch_test::frozen::size(*original);if(equal)frozen.transfer(*original,nullptr,equal);
