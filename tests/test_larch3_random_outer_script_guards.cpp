@@ -321,7 +321,16 @@ void dispatch_failures(const char* path,unsigned variant) {
     else CHECK(after.status.phase==larch3::merger_phase::failed&&!after.usable&&after.status.nodes<=32);
     sticky(f,w,main,h,variant==2,e);
     if(variant==2) {
-      larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));CHECK(frozen.unchanged(*graph));
+      const auto retiring=observe(main);larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));
+      REQUIRE(w.graph_view(held,e)==graph);bool payload=fitch_test::frozen::size(*graph)==frozen.count;
+      if(payload)frozen.transfer(*graph,nullptr,payload);
+      CHECK(payload&&!memcmp(&frozen.metrics,&graph->metrics,sizeof frozen.metrics)&&
+        !memcmp(&frozen.genomes,&graph->genome_storage.metrics(),sizeof frozen.genomes));
+      // The survivor shares MAIN; retirement frees the builder owner and budget there.
+      larch3::workspace_snapshot inventory{};REQUIRE(w.list_objects(inventory,e));
+      auto expected=retiring;expected.current=main.current();
+      CHECK(expected.current<retiring.current&&same(expected,observe(main))&&!retired.released.current_bytes&&
+        !inventory.has_merger&&w.reserved_bytes()+o.merge_bytes==reserved&&w.object_count()==1);
     }
   }
   CHECK(!main.current()&&!parse.current());
