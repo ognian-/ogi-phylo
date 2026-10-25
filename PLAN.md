@@ -2,12 +2,32 @@
 
 ## Current authorization — C111–115 / larch143–147
 
-Exactly FIVE NEW campaigns, **2/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
+Exactly FIVE NEW campaigns, **3/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
 C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c111115--larch143147)
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign145 — scripted RF objectives and factored sampling-mode grammar: qualified; paired closure pending
+## Campaign146 — native opt-in UA-free mutation-record sampling: planned
+
+Selected after actual paired closure17:01:13 UTC. Reference ua-free cost is zero
+only for edges parented by actual UA. Add concrete include(default)/exclude policy
+to existing integer plan/report and copied view binding. Preserve old overloads,
+streams and raw selected_mutations/payload/UA genomes/weights/freshFitch. Thread
+objective through DP/count/selector/owned+view proof/trim+closure; one DP/optional
+count table, no owner/pool/metrics/TU. Reject exclude-UA ALL count/domain bindings.
+Existing minimum_policy batch fences cover it; objective-neutral direct consumers
+need no invented guard. app143_source owns sampling.hpp/minimum_sampling.cpp/
+sampling_plan.hpp/sampling.cpp; rf143_views owns sampling_view.hpp/.cpp. Science/
+guards pin real winner full8/7→excluded5/7, freshFitch6, ties/counts, nonzero UA,
+cross-policy view rejection even with same topology, trim/source-free payload,
+quota/cancel/retry. app143_science SCI, c111_build guards+C lane, app143_build App
+maxj2, frontier111_review source/results. Shared parser changes get default
+unsigned-consumer controls. Native only; typed/script policy and distinct reference
+drift-probe behavior follow verification. External114-larch146.hDOA4c.
+
+## Campaign145 — scripted RF objectives and factored sampling-mode grammar: complete
+
+Actual reviewed four-clean/native-drained checkpoint17:01:13 UTC counts Run3/5.
 
 Selected after actual paired closure16:38:54 UTC. Append rf_minsum,
 rf_minsum_uniform,rf_maxsum,rf_maxsum_uniform IDs6..9. Factor common 8-atom wrapper
