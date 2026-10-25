@@ -2,13 +2,37 @@
 
 ## Current authorization — C106–110 / larch138–142
 
-Exactly FIVE NEW campaigns, **1/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
+Exactly FIVE NEW campaigns, **2/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
 C6421e4e/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c106110--larch138142)
 owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign139 — native minimum stored-edge-weight sampling: qualified; paired checkpoint pending
+## Campaign140 — typed weight-domain automatic optimization and resume: planned
+
+Selected after actual four-clean/native-drained Run2 closure at 11:52:46 UTC.
+Enable existing minimum_edge_weight domain in typed automatic/resume operations,
+initially COUNT1 and drift disabled; reject unsupported combinations before work.
+Other domains keep existing COUNT1..4 behavior. The source factory chooses ONE
+weight plan instead of integer preparation, retaining current SOURCE/CTRL budgets
+and lifetimes. Expose strict DP minimum and actual selected weight separately;
+integer record preparation stays unattempted for the weight domain, and fresh
+Fitch remains its own integer observation. Patience follows the original whole
+sample's actual edge sum with larch2's relative tolerance, including negatives.
+Proper extraction and inner refresh retain that iteration's original observation.
+Persist finite actual/best double observations across continuation chunks and
+validate restored state before mutation. No new kernel, pool or script grammar.
+Exactly larch3.hpp (shared46) and workspace/merger.cpp (native60); evidence60
+science, ctest29 guards, apptest60 affected Release/new ASan/TSan, review30 peer.
+Use canonical CURRENT 11N14E3M with weight arc−41: selected weight−0.5/raw3/Fitch0,
+then actual enrichment12N17E3M and two weight-minimum ties. Check local/count,
+nested tolerance sums, original observation through refresh/proper extraction,
+monolithic versus chunks, failure/reuse and source-free payload. Root max4
+compiler jobs, concise build time/RSS/logs; external108-larch140.G8CBiF.
+Same goal 2/5; count Run3 only after reviewed commits and actual clean/drained
+closure, then select the next useful frontier.
+
+## Campaign139 — native minimum stored-edge-weight sampling: complete
 
 Selected after Run1's actual four-clean/native-drained checkpoint at 11:17:19
 UTC. Add a concrete minimum_edge_weight_plan/report beside the integer mutation
@@ -41,8 +65,8 @@ are incremental costs, with original logs external107.k7xaut. Independent
 local/count CDF, negative/fractional/nested-tie and source-free owned/view/batch
 controls pass. No production repair, replay, CLI or benchmark. Typed COUNT1
 resident weight sampling is a useful unselected next step; existing borrowed
-export/SPR restrictions remain. Count stays1/5 pending root's paired reviewed
-commits and actual clean/drained checkpoint.
+export/SPR restrictions remain. Reviewed commits and actual clean/drained
+checkpoint at 11:52:46 UTC close Run2 at 2/5 ACTIVE.
 
 ## Campaign138 — cached retained inner radius walks: complete
 
