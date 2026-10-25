@@ -1,8 +1,14 @@
 # ogi-phylo campaign results
 
-Current authorization C116–125 / larch148–157 is **9/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 23:00:18 UTC completed Run9. Earlier campaigns remain completed history.
+Authorization C116–125 / larch148–157 is **10/10 COMPLETE**. Actual root four-clean/native-idle closure at2026-10-25 23:30:08 UTC completed Run10 once. Earlier campaigns remain completed history.
 
-Final Run10 C125/App157 is planned: fixed unsigned32/unsigned-long32 C and optional P0 patience for saved automatic controllers. No Run10 implementation/check result is claimed. Complete the final audit/actual checkpoint, then stop at ten; no Run11.
+All ten campaigns are complete. The [actual checkpoint](../ogi-phylo-results/campaign125-larch157.F9NG2g/series-completion-checkpoint.json) records shared14e4ade/Ccc94d9c/App3e00e1e/libogi cd0b04f. Stop at ten; no Run11 or follow-on work is selected.
+
+## Campaign157: optional saved automatic patience
+
+Source `4927cb9`/tests `3e00e1e` accept saved AUTOMATIC P0 through the authored numeric rule and native controller gates, preserving one-shot/defaults/geometry. ONE combined SCI and two old grammar ports pass: typed/script COUNT1/full-count UA-free workers4 P0 reaches TOTAL10/idle9 through1+4+4+1, ten normal baselines and zero configured drift attempts/preparation/imports/resumes. DP objective0, raw1 and full Fitch1(UA1) stay distinct; P1 stops2, old one-shot P0 rejects, and exact4N3E1M/full16/source-free payloads remain. FIRST production20TUs26.552s/140060KiB, Release8 and ASan/TSan changed3 1.183/3.024s pass; all10 commands0 without failure/repair/retry/late edit/passing replay. [Receipts](../ogi-phylo-results/campaign125-larch157.F9NG2g/app-qualification-summary.txt) retain incremental/per-descendant costs. No new API/writer/helper/kernel/pool, benchmark, biological improvement or broad source-profile matrix is claimed.
+
+ALL/random/drift/saved controls have expanded; native random parent/sibling filtering/RNG differences, COUNT1 random streams, bounded batching/chunk profiles and existing source/drift restrictions remain reference boundaries. Full non-ML larch2 parity remains unfinished. The completed ten-campaign sequence selects no further work.
 
 ## Campaign156: scripted random continuation
 

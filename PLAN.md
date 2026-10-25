@@ -2,13 +2,13 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **9/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **10/10 COMPLETE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
-Derive successors from verified results; exactly ten then stop, no pushes.
+All ten are complete; stop. No successor campaign or push is authorized.
 
-## Campaign157 — optional patience for saved automatic controllers: planned, final campaign
+## Campaign157 — optional patience for saved automatic controllers: complete, final campaign
 
 Selected after actual Run9 closure2026-10-25 23:00:18 UTC at App02cd11b/sharedab00c88/
 Ce9b85e7/libogi cd0b04f. Three source files: include/ogi_phylo/larch3.hpp comments,
@@ -26,6 +26,24 @@ No new guard file or old warmup. Affected Release/NEW A/T, independent science/
 source review/concise costs/original epochs; App max2 within root2+2.
 External125-larch157.F9NG2g. Root commits before code. Final audit/actual checkpoint
 completes exactly ten, then stop; no Campaign158.
+
+Source `4927cb9`/tests `3e00e1e` pass independent source/science review. FIRST
+production20TUs26.552s/140060KiB, Release8 and ASan/TSan changed3 1.183/3.024s
+pass; all10 commands0, no failure/repair/retry/late optional edit/passing replay.
+ONE combined SCI plus two old grammar ports prove typed/script COUNT1/full-count
+UA-free workers4 P0 reaches TOTAL10/idle9 through1+4+4+1 with ten baselines and
+zero configured drift work. DP objective0/raw1/full Fitch1(UA1) stay distinct;
+P1 stops2 and old one-shot P0 still rejects. Exact4N3E1M/full16/source-free
+payloads and scalar/status/response/no-allocation observations pass.
+[Receipts](../ogi-phylo-results/campaign125-larch157.F9NG2g/app-qualification-summary.txt)
+retain incremental/per-descendant costs; no broad source-profile/biology/timing
+claim. Actual root four-clean/native-idle checkpoint2026-10-25 23:30:08 UTC
+counted Run10 once at10/10; all ten campaigns complete, then stop.
+
+ALL/random/drift/saved controls have expanded, while random parent/sibling
+filtering/RNG differences, COUNT1 random streams, bounded batching/chunk profiles
+and existing source/drift restrictions remain reference boundaries. Full non-ML
+larch2 parity remains unfinished; no further campaign is selected.
 
 ## Campaign156 — scripted random continuation: complete
 
