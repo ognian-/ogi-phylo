@@ -2,13 +2,38 @@
 
 ## Current authorization — C106–110 / larch138–142
 
-Exactly FIVE NEW campaigns, **0/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
+Exactly FIVE NEW campaigns, **1/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
 C6421e4e/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c106110--larch138142)
 owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign138 — cached retained inner radius walks: qualified; paired checkpoint pending
+## Campaign139 — native minimum stored-edge-weight sampling: planned
+
+Selected after Run1's actual four-clean/native-drained checkpoint at 11:17:19
+UTC. Add a concrete minimum_edge_weight_plan/report beside the integer mutation
+plan: one double/source-node DP and optional uint64 completion counts, explicit
+borrowed source/preparation ownership. Reuse existing owned/view/batch sampling
+and integer keyed choices; preserve old mutation defaults and admission formulas.
+Objective is sum of stored edge weights, including UA. Minimize each clade's
+edge+child cost, then sum clades; select reference tolerance ties locally.
+Finite negatives and signed zero are valid. Reject NaN/infinities before publishing
+preparation. Keep strict root minimum, actual sampled edge sum and raw mutation
+records distinct; nested tolerated deviations need not sum to the root minimum.
+Verify every selected edge's local membership. Retain explicit legacy export/SPR
+restrictions; no accidental expansion of unsupported borrowed-view paths.
+Shared46 owns plan/sampler core; native60 view/batch seam (touch admission only
+if required). Evidence60 owns independent exhaustive/CDF/payload science;
+ctest29 guards, apptest60 affected Release/new ASan/TSan checks, review30 peer.
+Root coordinates at most four compiler jobs globally; no new pool or generic
+WeightOps framework. Test negative/fractional/near ties, unequal completion counts,
+nonfinite and quota failures, source immutability, owner retirement/reuse, P1/P4
+and source-free outputs. Keep compiler time/RSS practical with concise actual logs.
+Resident optimizer/script integration follows this verified native feature.
+Artifacts external107-larch139.k7xaut; reviewed local commits and actual clean/
+drained closure count Run2 once, then derive the next useful frontier.
+
+## Campaign138 — cached retained inner radius walks: complete
 
 Append native walk JOB.scoring defaultfull, validate known modes and forward
 every complete inner scan into the existing scan-local index. Rebuild actual

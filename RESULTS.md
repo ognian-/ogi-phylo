@@ -5,7 +5,7 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [cached retained inner walks](#one-hundred-and-thirty-eighth-campaign-cached-retained-inner-walks), qualified below. The new C106–110/larch138–142 goal remains 0/5 ACTIVE pending Run1's reviewed commits and actual four-repo clean/drained checkpoint. Earlier completed goals remain historical and are never recounted.
+Current implementation: [cached retained inner walks](#one-hundred-and-thirty-eighth-campaign-cached-retained-inner-walks), qualified below. Run1 closed at the actual four-clean/native-drained checkpoint 2026-10-25 11:17:19 UTC. The C106–110/larch138–142 goal is 1/5 ACTIVE; native edge-weight-minimum sampling is the selected Run2 scope. Earlier completed goals remain historical and are never recounted.
 
 ## One hundred and thirty-eighth campaign: cached retained inner walks
 
