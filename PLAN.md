@@ -9,6 +9,42 @@ owns counting; App128–132 stays completed history. Commit concrete plans befor
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
+## Campaign137 — cached scoring in CURRENT optimizer consumers: planned FINAL campaign
+
+Selected after Run4 actual clean/drained closure09:17:19UTC, SAME goal4/5 ACTIVE.
+Expose ordinary complete radius best/collect/CURRENT scans through immutable
+workspace_options.radius_scoring and CLI --spr-scoring full|index, defaultfull.
+Native endpoint fanout respects its EXPLICIT operation.scoring independently;
+script fanout remains defaultfull. Validate enums centrally before public work,
+preserve fixed resume policy and report actual cache/scoring ownership. Inner
+walk neighborhoods/descent/randomtrial/old anchored sessions remain full; this
+slice does not silently claim those kernels migrated.
+
+Cached SERIAL rows receive distinct existing score_bytes owners (<=4 bounded
+rows), with COUNT*SCORE held only on that path through normal/drift MAX plans.
+Ordinary jobs take workspace policy; fanout takes explicit policy. Full default
+retains old OUTPUT scoring scratch, allocation and response bytes. Parallel
+group keeps its existing private SCORE limits/shared cache; G/V maxgroup stays
+separately held and unchanged, no invented reuse. Every publication/control
+copy from job.options restores memory=ASSIGNED; index and serial SCORE scratch
+retire before output handoff. Capture per-row scoring_budget histories after
+retirement, zero for the inactive path, without double-counting parallel owners.
+
+Shared46 owns workspace.cpp/merger.cpp and bounded private score context; root
+public options/three job report fields, CLI/help/copiedresponses/CMake/docs.
+Evidence60 full/index native+script CURRENT/resume/refresh/RNG/payload/source-free
+controls and benchmark; ctest29 quotas/aliases/enum/CLI/prefix guards, c28 guard
+peer after Cfreeze, apptest60 qualifier, review30 production/evidence. Test exact
+held and -1 admission, tiny SCORE failure's REAL already-published baseline
+prefix, serial cache under SCORE rather than OUTPUT, parallel cacheonce,
+explicit fanout independence/global default, disabled/inert paths and recovery.
+Use existing frozen real10k proper-clade workload for FIRST full/index settings
+with unchanged sampling/seed/workers/G/V/access policies/output oracle; scope
+cache work versus whole API, copying/owner history/RSS honestly, no timing or
+biological win requirement. Root max4 compilers/drained root-only timings;
+external105.HqNz9H. Reviewed commits/docs/evidence plus actual final four-clean /
+native-drained fence count5/5, complete SAME goal and STOP, no sixth/push/release gate.
+
 ## Campaign136 — one shared index across parallel scan lanes: complete
 
 Selected after actual Run3 clean/drained closure08:36:01UTC, same goal3/5 ACTIVE.
