@@ -9,6 +9,42 @@ owns counting; App128–132 stays completed history. Commit concrete plans befor
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
+## Campaign135 — scan-local affected-ancestor Fitch scoring: planned
+
+Selected after Run2 actual clean/drained closure07:49:15UTC, same goal2/5 ACTIVE.
+Every valid SPR candidate currently repeats full topology/site/leaf/DP work.
+Add opt-in working_fitch_scoring::affected_ancestors to radius and collect options;
+full_tree remains the exact default. Build ONE immutable baseline index from the
+actual retained WORK per synchronous scan, including evolved WORK, then use the
+existing trial result to recompute the union of changed ancestor paths. Account
+for suppressed old parent, new graft and fixed UA separately; preserve the same
+max-child-support mask/tie recurrence and multifurcations. No new move algorithm.
+
+Retain one byte per baseline node/site plus mapping/local cost metadata; query
+scratch is dirty nodes times tile width, not another complete mask matrix or
+per-candidate copy. Checked N*S obeys max_node_site_work/max_active_sites and the
+existing distinct SCORE budget holds cache plus simultaneous scratch. Explicit
+resource failure, no silent fallback or new owner/quota. This dense opt-in is not
+a whole20B memory solution. Cache is private to one scan and retires before any
+winner replay/accepted commit and on every failure/cancel; no public cache handle
+or stale epoch protocol. Ranked/ALL serial collection forwards the same policy.
+Parallel sharing/adaptive/workflow exposure are successors, not promised here.
+
+Native60 owns working_fitch.hpp/.cpp and NEW private working_fitch_internal.hpp
+(same compiled TU); shared46 owns radius_spr.hpp/.cpp and collect.hpp/.cpp.
+Expose copied index metrics on radius/collect reports: baseline preparation work,
+query attempts/success, affected work, mask/scratch payload and phase times;
+full-tree path remains zero. Evidence60 independent science/fixture/full-score
+candidate and rank controls; ctest29 guards, c28 guard peer after C freeze,
+grammar30 science peer after C tests, apptest60 exact qualifier, review30 source /
+evidence. Root CMake/docs; max4 compiler jobs globally. Cover binary suppression,
+multifurcations, fixed/proper UA, zero sites, all storage policies, rollback,
+accepted move then rebuilt baseline, aliases/quotas/overflow/cancel/reuse and
+failure publication. Record actual work/memory/timing on a fitting workload,
+without compulsory win, forced whole-tree cache or biological claim. External
+campaign103-larch135.gJ9A68. Commit reviewed source/tests/evidence/docs and actual
+four-clean/native-drained closure before counting Run3 once, then derive App136.
+
 ## Campaign134 — authored automatic drift sessions: complete
 
 Selected after Run1 actual clean/drained closure06:26:15UTC, goal1/5 ACTIVE.
