@@ -36,7 +36,8 @@ void observation(const chunk& r,double expected){CHECK(r.admitted&&r.completed&&
 void early_constraints(const char* path){memory_budget main{64*mib};error e{};{larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));auto p=operation();chunk r{};
   REQUIRE(w.begin_merger_automatic(h,12,p,r,e));observation(r,-.5);status before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));const saved cursor{before.state};
   for(unsigned variant=0;variant<3;++variant){auto bad=p;if(variant==1)bad.drift.enabled=true;if(variant==2)bad.rounds.sampling_policy=minimum_sampling_policy(255);state fresh{};const saved unchanged{fresh};const auto memory=observe(main);
-    CHECK(!w.collect_merger_auto_chunk(h,12,variant==0?2:1,bad,fresh,r,e)&&e.code==errc::invalid_graph&&!r.admitted&&!r.work.rounds.initial.snapshot.attempted&&!r.work.public_add_attempts&&unchanged.matches(fresh)&&same(memory,observe(main)));
+    CHECK(!w.collect_merger_auto_chunk(h,12,variant==0?5:1,bad,fresh,r,e)&&e.code==(variant==0?errc::resource_limit:errc::invalid_graph)&&
+      (variant!=0||strstr(e.message,"automatic chunk needs count/chunk1..4"))&&!r.admitted&&!r.work.rounds.initial.snapshot.attempted&&!r.work.public_add_attempts&&unchanged.matches(fresh)&&same(memory,observe(main)));
     REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(cursor.matches(after.state)&&same_owner(before,after));released(r);}
   auto bad=p;bad.drift.enabled=true;const auto memory=observe(main);CHECK(!w.begin_merger_automatic(h,12,bad,r,e)&&!r.admitted&&!r.work.rounds.initial.snapshot.attempted&&same(memory,observe(main)));
   REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(cursor.matches(after.state)&&same_owner(before,after));
@@ -85,4 +86,4 @@ void cancellation(const char* path){auto o=options();ogi::stop_source stop{};o.c
 int main(){char directory[]="/tmp/ogi-weight-domain-guards-XXXXXX";if(!mkdtemp(directory))return 1;char paths[3][512]{};
   for(unsigned i=0;i<3;++i){snprintf(paths[i],sizeof paths[i],"%s/source%u.pb",directory,i);memory_budget source{16*mib},writer{8*mib};graph g{};error e{};if(!fc::emit(i==2?refresh_model():model(i?-1.0f:-.5f),g,{.memory=&source},e)||!save_native(g,paths[i],writer,e))return 1;}
   early_constraints(paths[0]);progress_and_revision(paths[0],paths[1]);admission(paths[0],false,false);admission(paths[0],true,false);admission(paths[0],true,true);failures_and_retry(paths[0],false);failures_and_retry(paths[2],true);cancellation(paths[0]);
-  for(const auto* path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("weight domain guards pass: COUNT1/drift-off prework, finite negative original/best progress, tamper/revision/reset, exact held budgets, source-free snapshots, failed-prefix restart and cancellation");return failures?1:0;}
+  for(const auto* path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("weight domain guards pass: COUNT1..4 bounds/drift-off prework, finite negative original/best progress, tamper/revision/reset, exact held budgets, source-free snapshots, failed-prefix restart and cancellation");return failures?1:0;}

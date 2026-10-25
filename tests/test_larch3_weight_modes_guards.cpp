@@ -63,9 +63,10 @@ void numeric_order(){memory_budget main{64*mib},parse{16*mib};error e{};
 void cheap_count_and_drift(const char* path,const char* mode){memory_budget main{64*mib},parse{16*mib};error e{};
  {larch3::workspace w{main,options()};larch3::object_handle base{};larch3::merger_handle h{};REQUIRE(open(w,path,base,h,e));larch3::command_frontend f{parse};
   auto c=begin_case(mode);char source[2048]{};command(source,sizeof source,c);dispatch(f,w,source,1,e);status before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));
-  command_case bad{};bad.mode=mode;bad.number[2]="2";command(source,sizeof source,bad,"drop(base);");REQUIRE(ready(f,source,e));
+  command_case bad{};bad.mode=mode;bad.number[2]="5";command(source,sizeof source,bad,"drop(base);");
   const auto memory=observe(main);const auto held=w.reserved_bytes();larch3::dispatch_result r{};
-  CHECK(!f.dispatch(w,nullptr,r,e)&&e.code==errc::invalid_graph&&!r.committed_commands&&same(memory,observe(main))&&w.reserved_bytes()==held);
+  CHECK(f.begin(text(source),e)&&f.refine(4,e)==larch3::parse_status::invalid&&strstr(e.message,"COUNT must be 1..4"));
+  CHECK(!f.dispatch(w,nullptr,r,e)&&!r.committed_commands&&same(memory,observe(main))&&w.reserved_bytes()==held);
   REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(same_state(before,after)&&w.graph_view(base,e));sticky(f,w,main,h,0);
   snprintf(source,sizeof source,"merger_optimize_drift_begin(builder,1979,12,0,sampling(%s,16777216,16777216),rounds(6,10,1,64,0),drift(uniform,final,1,0,0,1000,900000,1));drop(base);",mode);
   const auto saved=observe(main);CHECK(f.begin(text(source),e)&&f.refine(4,e)==larch3::parse_status::invalid&&strstr(e.message,"automatic drift requires minimum or minimum_uniform"));
@@ -125,4 +126,4 @@ int main(){char directory[]="/tmp/ogi-script-weight-guards-XXXXXX";if(!mkdtemp(d
  {memory_budget source{16*mib},writer{8*mib};graph g{};error e{};if(!fc::emit(model(),g,{.memory=&source},e)||!save_native(g,path,writer,e))return 1;}
  numeric_order();const char* modes[]{"edge_weight","edge_weight_uniform"};for(unsigned i=0;i<2;++i){cheap_count_and_drift(path,modes[i]);admitted_source_failure(path,modes[i]);session_and_stale(path,modes[i],bool(i));}
  for(unsigned i=0;i<4;++i)io_once(path,i);CHECK(!unlink(path)&&!rmdir(directory));
- if(!failures)puts("script weight guards pass: both modes, NOFOLD/name/source-order arithmetic, cheap COUNT2/drift0, admitted SOURCE1/one-shot0, retained stale/status/restart and sticky optimize/begin/step/status EPIPE");return failures?1:0;}
+ if(!failures)puts("script weight guards pass: both modes, NOFOLD/name/source-order arithmetic, cheap COUNT5/drift0, admitted SOURCE1/one-shot0, retained stale/status/restart and sticky optimize/begin/step/status EPIPE");return failures?1:0;}
