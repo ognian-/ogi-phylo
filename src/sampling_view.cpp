@@ -34,6 +34,9 @@ bool replay_weight_tie(double cost,double best) noexcept {
   const double tolerance=1e-10+1e-10*(magnitude>1?magnitude:1);
   return cost<=best+tolerance;
 }
+uint64_t replay_record_cost(const graph& source, const edge& value, mutation_record_root_policy policy) noexcept {
+  return policy == mutation_record_root_policy::exclude_ua && value.parent == source.root ? 0 : value.mutation_count;
+}
 bool replay_rf_add(int64_t left, int64_t right, int64_t& result) noexcept {
   constexpr int64_t lower = -__INT64_MAX__ - 1;
   if ((right > 0 && left > __INT64_MAX__ - right) ||
@@ -208,6 +211,7 @@ bool tree_sampler::sample_view(uint64_t seed, uint64_t id, sampled_tree_view& re
   result.memory_ = options.memory; result.source_ = &source;
   result.source_edges_ = source.edges.size(); result.seed_ = seed; result.logical_id_ = id;
   result.minimum_policy_ = minimum_policy(); result.policy_ = sampling_policy(); result.domain_ = sampling_domain();
+  result.root_policy_ = root_policy();
   if (!result.pool_.initialize(*options.memory, options.storage, err) ||
       !result.nodes_.initialize(count, result.pool_, err) ||
       !result.edges_.initialize(count - 1, result.pool_, err) ||
@@ -228,7 +232,7 @@ bool tree_sampler::sample_view(uint64_t seed, uint64_t id, sampled_tree_view& re
                                rf_ ? rf_->contributions_.data() : nullptr,
                                rf_ ? rf_->costs_.data() : nullptr,
                                rf_ && rf_->objective_ == rf_sampling_objective::maximum_sum,
-                               rf_ ? rf_->shift_sum_ : 0)) return false;
+                               rf_ ? rf_->shift_sum_ : 0,root_policy() == mutation_record_root_policy::exclude_ua)) return false;
   if (result.node_count_ > options.max_nodes || result.edge_count_ > options.max_edges)
     return fail(err, errc::resource_limit, 0, "sampling view selected node or edge limit exceeded");
   result.plan_ = sampling_detail::graph_shape(source, metrics);
@@ -251,7 +255,7 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
       value.nodes_[0] != source_->root)
     return fail(err, errc::invalid_graph, 0, "sampling view does not bind this frozen source");
   if (value.minimum_policy_ != minimum_policy() || value.policy_ != sampling_policy() ||
-      value.domain_ != sampling_domain())
+      value.domain_ != sampling_domain() || value.root_policy_ != root_policy())
     return fail(err, errc::invalid_graph, 0, "sampling view policy does not match this sampler");
   sampling_detail::timer embedding{metrics.embedding_ns};
   const auto& source = *source_;
@@ -267,7 +271,7 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
     }
   }
   uint64_t state = value.seed_ ^ replay_mix(value.logical_id_ + 0x9e3779b97f4a7c15ULL);
-  uint64_t next_edge{}, draws{}, examined{}, choice_groups{}, mutations{}, alleles{};
+  uint64_t next_edge{}, draws{}, examined{}, choice_groups{}, mutations{}, alleles{}, objective_mutations{};
   const bool counted = all_counts_ || sampling_policy() == minimum_sampling_policy::full_minimum_trees;
   const auto* counts = all_counts_ ? all_counts_->counts_.data() : weight_minimum_ ? weight_minimum_->counts_.data()
     : rf_ ? rf_->counts_.data() : minimum_ ? minimum_->counts_.data() : nullptr;
@@ -298,7 +302,7 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
           const auto edge_id = source.outgoing[n.outgoing_begin + at];
           const auto& edge = source.edges[edge_id];
           uint64_t candidate{};
-          if (!checked_add(edge.mutation_count, minimum_->costs_[size_t(edge.child)], candidate))
+          if (!checked_add(replay_record_cost(source,edge,root_policy()), minimum_->costs_[size_t(edge.child)], candidate))
             return fail(err, errc::overflow, edge_id, "sampling view minimum replay cost overflow");
           if (!eligible || candidate < best) { best = candidate; eligible = 1; }
           else if (candidate == best) ++eligible;
@@ -342,7 +346,7 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
           const auto edge_id = source.outgoing[n.outgoing_begin+at];
           const auto& edge = source.edges[edge_id]; uint64_t candidate{};
           if (minimum_) {
-            if (!checked_add(edge.mutation_count,minimum_->costs_[size_t(edge.child)],candidate))
+            if (!checked_add(replay_record_cost(source,edge,root_policy()),minimum_->costs_[size_t(edge.child)],candidate))
               return fail(err,errc::overflow,edge_id,"sampling view count replay cost overflow");
             if (candidate != best) continue;
           } else if (weight_minimum_) {
@@ -368,7 +372,7 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
           const auto edge_id = source.outgoing[n.outgoing_begin + at];
           const auto& edge = source.edges[edge_id];
           uint64_t candidate{};
-          if (minimum_ && !checked_add(edge.mutation_count, minimum_->costs_[size_t(edge.child)], candidate))
+          if (minimum_ && !checked_add(replay_record_cost(source,edge,root_policy()), minimum_->costs_[size_t(edge.child)], candidate))
             return fail(err, errc::overflow, edge_id, "sampling view minimum replay cost overflow");
           if (minimum_ && candidate != best) continue;
           if (weight_minimum_) {
@@ -403,6 +407,8 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
       signature = (signature ^ expected_edge) * 0x100000001b3ULL;
       if (!checked_add(mutations, e.mutation_count, mutations))
         return fail(err, errc::overflow, next_edge, "sampling view mutation count overflow");
+      if (minimum_ && !checked_add(objective_mutations,replay_record_cost(source,e,root_policy()),objective_mutations))
+        return fail(err,errc::overflow,next_edge,"sampling view objective record count overflow");
       for (uint64_t j = 0; j < e.mutation_count; ++j)
         if (!checked_add(alleles, source.mutations[e.mutation_begin + j].allele_count, alleles))
           return fail(err, errc::overflow, next_edge, "sampling view allele count overflow");
@@ -423,7 +429,7 @@ bool tree_sampler::verify_view(const sampled_tree_view& value, const load_option
       planned.choice_groups != choice_groups || planned.source_edges_examined != examined ||
       planned.selection_signature != signature)
     return fail(err, errc::invalid_graph, 0, "sampling view retained plan differs from exact projection");
-  if (minimum_ && mutations != minimum_->minimum_mutations())
+  if (minimum_ && objective_mutations != minimum_->minimum_mutations())
     return fail(err, errc::invalid_graph, 0, "sampling view is not a minimum-mutation source tree");
   if (rf_ && metrics.selected_rf_sum != rf_->optimal_sum())
     return fail(err,errc::invalid_graph,0,"sampling view is not an optimal RF source tree");
@@ -439,7 +445,7 @@ bool tree_sampler::materialize_view(const sampled_tree_view& value, graph& resul
       result.finalized || result.nodes.size() || result.edges.size())
     return fail(err, errc::invalid_graph, 0, "view materialization requires this source and a fresh graph");
   if (value.minimum_policy_ != minimum_policy() || value.policy_ != sampling_policy() ||
-      value.domain_ != sampling_domain())
+      value.domain_ != sampling_domain() || value.root_policy_ != root_policy())
     return fail(err, errc::invalid_graph, 0, "sampling view policy does not match this sampler");
   const auto& plan = value.selection_;
   metrics.selected_nodes = plan.selected_nodes; metrics.selected_edges = plan.selected_edges;

@@ -105,7 +105,7 @@ bool minimum_mutation_plan::trim(graph& result, const load_options& requested,
       !checked_mul(slots,sizeof(uint64_t),bytes) || bytes > __SIZE_MAX__)
     return fail(err,errc::overflow,0,"minimum DAG trim source/index plan overflows");
   report.attempted = true; report.source_nodes = source.nodes.size(); report.source_edges = source.edges.size();
-  report.minimum_mutations = minimum_mutations(); observed.memory = options.memory;
+  report.minimum_mutations = minimum_mutations(); report.root_policy = root_policy_; observed.memory = options.memory;
   const auto cancelled = [&]() noexcept {
     if (!stop.stop_requested()) return false;
     report.cancelled = true; fail(err,errc::unsupported,0,"minimum DAG trim cancelled at a synchronous boundary"); return true;
@@ -138,14 +138,14 @@ bool minimum_mutation_plan::trim(graph& result, const load_options& requested,
           for (auto at = begin; at < end; ++at) {
             const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id];
             uint64_t cost{};
-            if (!checked_add(edge.mutation_count,costs_[size_t(edge.child)],cost))
+            if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
               return fail(err,errc::overflow,edge_id,"minimum DAG trim edge cost overflows");
             if (first || cost < best) { best = cost; first = false; }
           }
           for (auto at = begin; at < end; ++at) {
             const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id];
             uint64_t cost{};
-            if (!checked_add(edge.mutation_count,costs_[size_t(edge.child)],cost))
+            if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
               return fail(err,errc::overflow,edge_id,"minimum DAG trim edge cost overflows");
             if (cost != best) continue;
             if (remap[size_t(edge.child)] == no_id) {
@@ -201,7 +201,7 @@ bool minimum_mutation_plan::verify_trim(const graph& candidate, const load_optio
       !checked_add(bytes,source.edges.size(),bytes) || bytes > __SIZE_MAX__)
     return fail(err,errc::overflow,0,"minimum DAG verification source/index plan overflows");
   report.attempted = true; report.source_nodes = source.nodes.size(); report.source_edges = source.edges.size();
-  report.minimum_mutations = minimum_mutations(); observed.memory = options.memory;
+  report.minimum_mutations = minimum_mutations(); report.root_policy = root_policy_; observed.memory = options.memory;
   const auto cancelled = [&]() noexcept {
     if (!stop.stop_requested()) return false;
     report.cancelled = true; fail(err,errc::unsupported,0,"minimum DAG verification cancelled at a synchronous boundary"); return true;
@@ -302,13 +302,13 @@ bool minimum_mutation_plan::verify_trim(const graph& candidate, const load_optio
         uint64_t best{}; bool first = true;
         for (auto at = begin; at < end; ++at) {
           const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id]; uint64_t cost{};
-          if (!checked_add(edge.mutation_count,costs_[size_t(edge.child)],cost))
+          if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
             return fail(err,errc::overflow,edge_id,"minimum DAG verification edge cost overflows");
           if (first || cost < best) { best = cost; first = false; }
         }
         for (auto at = begin; at < end; ++at) {
           const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id]; uint64_t cost{};
-          if (!checked_add(edge.mutation_count,costs_[size_t(edge.child)],cost))
+          if (!checked_add(sampling_detail::record_cost(source,edge,root_policy_ == mutation_record_root_policy::exclude_ua),costs_[size_t(edge.child)],cost))
             return fail(err,errc::overflow,edge_id,"minimum DAG verification edge cost overflows");
           const bool eligible = cost == best;
           if (bool(seen_edges[size_t(edge_id)]) != eligible)
@@ -345,6 +345,8 @@ bool tree_sampler::initialize(const minimum_mutation_plan& plan, tree_sampling_d
   if (domain != tree_sampling_domain::minimum_records && domain != tree_sampling_domain::all_local &&
       domain != tree_sampling_domain::all_uniform)
     return fail(err,errc::invalid_graph,0,"invalid tree sampling domain");
+  if (plan.root_policy_ == mutation_record_root_policy::exclude_ua && domain != tree_sampling_domain::minimum_records)
+    return fail(err,errc::invalid_graph,0,"exclude-UA record costs require the minimum_records sampling domain");
   err = {};
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
   minimum_ = nullptr; all_counts_ = nullptr; weight_minimum_ = nullptr; rf_ = nullptr;
@@ -429,7 +431,7 @@ bool tree_sampler::sample(uint64_t seed, uint64_t logical_sample_id, graph& resu
                                  weight_minimum_ ? weight_minimum_->costs_.data() : nullptr,
                                  rf_ ? rf_->contributions_.data() : nullptr, rf_ ? rf_->costs_.data() : nullptr,
                                  rf_ && rf_->objective() == rf_sampling_objective::maximum_sum,
-                                 rf_ ? rf_->shift_sum() : 0)) return false;
+                                 rf_ ? rf_->shift_sum() : 0,root_policy() == mutation_record_root_policy::exclude_ua)) return false;
     plan = sampling_detail::graph_shape(source, metrics);
     uint64_t payload_bytes{};
     if (!sampling_detail::payload_size(plan, payload_bytes, err)) return false;
@@ -504,7 +506,8 @@ bool tree_sampler::verify(const graph& candidate, const load_options& options, e
       if (!same_mutation_payload(source, source.mutations[expected.mutation_begin + j],
                                  candidate, candidate.mutations[actual.mutation_begin + j]))
         return fail(err, errc::invalid_graph, id, "sample edge changes source mutation payload");
-    if (minimum_ && !checked_add(selected_mutations, actual.mutation_count, selected_mutations))
+    if (minimum_ && !checked_add(selected_mutations,
+        sampling_detail::record_cost(source,expected,root_policy() == mutation_record_root_policy::exclude_ua),selected_mutations))
       return fail(err, errc::overflow, id, "minimum-mutation selected record sum overflow");
     if (weight_minimum_) {
       metrics.selected_edge_weight += double(actual.weight);

@@ -22,6 +22,7 @@ class sampled_tree_view {
   bool ready_{}, minimum_policy_{};
   minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
   tree_sampling_domain domain_{tree_sampling_domain::all_local};
+  mutation_record_root_policy root_policy_{mutation_record_root_policy::include_ua};
   friend class tree_sampler;
  public:
   sampled_tree_view() noexcept = default;
@@ -38,6 +39,7 @@ class sampled_tree_view {
   bool minimum_policy() const noexcept { return minimum_policy_; }
   minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
   tree_sampling_domain sampling_domain() const noexcept { return domain_; }
+  mutation_record_root_policy root_policy() const noexcept { return root_policy_; }
   // IDs and addresses are stable until destruction. As with graph tables,
   // callers must supply an in-range view node/edge ID.
   const uint64_t& source_node_id(uint64_t i) const noexcept { return nodes_[i]; }
@@ -73,7 +75,9 @@ bool consume_graph(const graph&, sampling_consumer_metrics&, error&) noexcept;
 // or genome semantics. Thus its genome counters and semantics_ns remain zero.
 // A view stores its selection policy, never a minimum-plan pointer. Minimum
 // replay also proves exact eligible ties, optional integer count prefixes and
-// root mutation-record minimum. The dedicated edge-weight domain instead
+// policy-selected root mutation-record minimum. The copied root policy binds
+// include/exclude-UA eligibility even when the selected edges happen to agree.
+// The dedicated edge-weight domain instead
 // proves every clade-local tolerance tie and its keyed choice. Its sampled
 // edge-weight sum may differ from the strict root minimum through nested ties.
 // RF replay proves exact signed clade optima, keyed choices and the natural

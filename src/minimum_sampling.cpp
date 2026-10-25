@@ -2,6 +2,9 @@
 
 namespace ogi_phylo {
 namespace {
+uint64_t record_cost(const graph& source, const edge& value, mutation_record_root_policy policy) noexcept {
+  return policy == mutation_record_root_policy::exclude_ua && value.parent == source.root ? 0 : value.mutation_count;
+}
 struct preparation_observer {
   minimum_mutation_report& report;
   const memory_budget* memory;
@@ -57,6 +60,26 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
                                        minimum_sampling_policy policy, tree_count_scope scope,
                                        minimum_mutation_report& report, error& err,
                                        ogi::stop_token stop) noexcept {
+  return initialize(source,options,mutation_record_root_policy::include_ua,policy,scope,report,err,stop);
+}
+bool minimum_mutation_plan::initialize(const graph& source, const load_options& options,
+    mutation_record_root_policy root_policy, minimum_mutation_report& report, error& err,
+    ogi::stop_token stop) noexcept {
+  return initialize(source,options,root_policy,minimum_sampling_policy::local_edges,report,err,stop);
+}
+bool minimum_mutation_plan::initialize(const graph& source, const load_options& options,
+    mutation_record_root_policy root_policy, minimum_sampling_policy policy,
+    minimum_mutation_report& report, error& err, ogi::stop_token stop) noexcept {
+  return initialize(source,options,root_policy,policy,policy == minimum_sampling_policy::full_minimum_trees
+    ? tree_count_scope::minimum : tree_count_scope::none,report,err,stop);
+}
+bool minimum_mutation_plan::initialize(const graph& source, const load_options& options,
+    mutation_record_root_policy root_policy, minimum_sampling_policy policy, tree_count_scope scope,
+    minimum_mutation_report& report, error& err, ogi::stop_token stop) noexcept {
+  if (root_policy != mutation_record_root_policy::include_ua && root_policy != mutation_record_root_policy::exclude_ua)
+    return fail(err,errc::invalid_graph,0,"invalid mutation-record root policy");
+  if (root_policy == mutation_record_root_policy::exclude_ua && scope == tree_count_scope::all)
+    return fail(err,errc::invalid_graph,0,"exclude-UA record costs do not support ALL tree counts");
   if (policy != minimum_sampling_policy::local_edges && policy != minimum_sampling_policy::full_minimum_trees)
     return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
   if (!((scope==tree_count_scope::none&&policy==minimum_sampling_policy::local_edges)||
@@ -66,6 +89,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
   report = {}; err = {};
   report.policy = policy;
   report.count_scope = scope;
+  report.root_policy = root_policy;
   preparation_observer observed{report, options.memory, err};
   if (source_)
     return fail(err, errc::invalid_graph, 0, "minimum-mutation plan initialized twice");
@@ -118,7 +142,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
           const auto& edge = source.edges[edge_id];
           ++report.dp_edges;
           uint64_t cost{};
-          if (!checked_add(edge.mutation_count, candidate[size_t(edge.child)], cost))
+          if (!checked_add(record_cost(source,edge,root_policy), candidate[size_t(edge.child)], cost))
             return fail(err, errc::overflow, edge_id, "minimum-mutation edge cost overflow");
           if (first || cost < minimum) { minimum = cost; first = false; }
         }
@@ -157,7 +181,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
           const auto edge_id = source.outgoing[node.outgoing_begin+edge_at];
           const auto& edge = source.edges[edge_id]; uint64_t cost{};
           ++report.count_mark_edges;
-          if (!checked_add(edge.mutation_count,candidate[size_t(edge.child)],cost))
+          if (!checked_add(record_cost(source,edge,root_policy),candidate[size_t(edge.child)],cost))
             return fail(err,errc::overflow,edge_id,"minimum-tree mark edge cost overflow");
           if (first || cost < minimum) { minimum = cost; first = false; }
         }
@@ -165,7 +189,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
           const auto edge_id = source.outgoing[node.outgoing_begin+edge_at];
           const auto& edge = source.edges[edge_id]; uint64_t cost{};
           ++report.count_mark_edges;
-          if (!checked_add(edge.mutation_count,candidate[size_t(edge.child)],cost))
+          if (!checked_add(record_cost(source,edge,root_policy),candidate[size_t(edge.child)],cost))
             return fail(err,errc::overflow,edge_id,"minimum-tree mark edge cost overflow");
           if (cost == minimum) counted[size_t(edge.child)] = 1;
         }
@@ -188,7 +212,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
           const auto edge_id = source.outgoing[node.outgoing_begin+edge_at];
           const auto& edge = source.edges[edge_id]; uint64_t cost{};
           ++report.count_edges;
-          if (!checked_add(edge.mutation_count,candidate[size_t(edge.child)],cost))
+          if (!checked_add(record_cost(source,edge,root_policy),candidate[size_t(edge.child)],cost))
             return fail(err,errc::overflow,edge_id,"minimum-tree count edge cost overflow");
           if (first || cost < minimum) { minimum = cost; first = false; }
         }
@@ -196,7 +220,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
           const auto edge_id = source.outgoing[node.outgoing_begin+edge_at];
           const auto& edge = source.edges[edge_id]; uint64_t cost{};
           ++report.count_edges;
-          if (!checked_add(edge.mutation_count,candidate[size_t(edge.child)],cost))
+          if (!checked_add(record_cost(source,edge,root_policy),candidate[size_t(edge.child)],cost))
             return fail(err,errc::overflow,edge_id,"minimum-tree count edge cost overflow");
           if (cost != minimum) continue;
           const auto weight = counted[size_t(edge.child)];
@@ -269,7 +293,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
   }
   report.minimum_mutations = candidate[size_t(source.root)];
   costs_ = static_cast<buffer<uint64_t>&&>(candidate);
-  counts_ = static_cast<buffer<uint64_t>&&>(counted); policy_ = policy; count_scope_ = scope;
+  counts_ = static_cast<buffer<uint64_t>&&>(counted); policy_ = policy; count_scope_ = scope; root_policy_ = root_policy;
   source_ = &source; memory_ = options.memory;
   report.payload_bytes = payload_bytes;
   report.prepared = true;

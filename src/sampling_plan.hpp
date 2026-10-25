@@ -70,6 +70,9 @@ struct discard_offsets {
   uint64_t ignored{};
   uint64_t& operator[](uint64_t) noexcept { return ignored; }
 };
+inline uint64_t record_cost(const graph& source, const edge& value, bool exclude_ua) noexcept {
+  return exclude_ua && value.parent == source.root ? 0 : value.mutation_count;
+}
 
 // The ONE production choice walk. Owned buffers and view-owned planned tables
 // implement the same bounded append interface; neither changes stream order.
@@ -81,7 +84,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
             const uint64_t* minimum_counts = nullptr,
             const double* minimum_weights = nullptr,
             const int64_t* rf_contributions = nullptr, const int64_t* rf_costs = nullptr,
-            bool rf_maximum = false, int64_t rf_shift = 0) noexcept {
+            bool rf_maximum = false, int64_t rf_shift = 0, bool exclude_ua = false) noexcept {
   const auto source_nodes = source.nodes.size();
   for (uint64_t i = 0; i < source_nodes; ++i) remap[i] = no_id;
   if (source.root >= source_nodes)
@@ -114,7 +117,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           const auto edge_id = source.outgoing[n.outgoing_begin + at];
           const auto& edge = source.edges[edge_id];
           uint64_t cost{};
-          if (!checked_add(edge.mutation_count, minimum_costs[edge.child], cost))
+          if (!checked_add(record_cost(source,edge,exclude_ua), minimum_costs[edge.child], cost))
             return fail(err, errc::overflow, edge_id, "minimum-mutation choice cost overflow");
           if (!eligible || cost < minimum) { minimum = cost; eligible = 1; }
           else if (cost == minimum) ++eligible;
@@ -155,7 +158,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           const auto candidate_id = source.outgoing[n.outgoing_begin+at];
           const auto& candidate = source.edges[candidate_id]; uint64_t cost{};
           if (minimum_costs) {
-            if (!checked_add(candidate.mutation_count,minimum_costs[candidate.child],cost))
+            if (!checked_add(record_cost(source,candidate,exclude_ua),minimum_costs[candidate.child],cost))
               return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice cost overflow");
             if (cost != minimum) continue;
           }
@@ -183,7 +186,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           const auto candidate_id = source.outgoing[n.outgoing_begin + at];
           const auto& candidate = source.edges[candidate_id];
           uint64_t cost{};
-          if (minimum_costs && !checked_add(candidate.mutation_count, minimum_costs[candidate.child], cost))
+          if (minimum_costs && !checked_add(record_cost(source,candidate,exclude_ua), minimum_costs[candidate.child], cost))
             return fail(err, errc::overflow, candidate_id, "minimum-mutation choice cost overflow");
           if (rf_costs) {
             int64_t rf_cost{};
