@@ -8,6 +8,7 @@
 #include <ogi_phylo/merge_prepare.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/retained_spr.hpp>
+#include <ogi_phylo/scored_spr.hpp>
 #include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/radius_spr_descent.hpp>
 #include <ogi_phylo/radius_spr_collect.hpp>
@@ -1200,6 +1201,69 @@ struct resident_merger_auto_rounds_report {
   // Natural signed RF values. Only patience uses the reference double conversion.
   int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
 };
+// One total pair budget; independent native-valid non-noop alternatives from
+// one frozen CURRENT tree include ties/worse/duplicates, before baseline LAST.
+struct random_round_options {
+  uint64_t sample_seed{1979}, move_seed{2718}, max_iterations{1}, patience{1};
+  uint64_t max_alternatives{10}, total_attempts{100};
+  uint64_t source_bytes{uint64_t{128} << 20}, tree_bytes{uint64_t{128} << 20};
+  minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
+  tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
+  mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+};
+struct resident_random_proposal {
+  uint64_t attempt{}, src{}, dst{}, initial_rng_state{}, final_rng_state{}, rng_draws{};
+  scored_spr_status status{scored_spr_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+};
+struct resident_random_alternative_report {
+  uint64_t id{}, ordinal{}, attempt{}, src{}, dst{}, score{}, ua_score{}, add_ns{};
+  bool generated{}, add_attempted{}, added{};
+  scored_spr_status status{scored_spr_status::pending};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  scored_spr_metrics metrics{};
+};
+struct resident_random_iteration_report {
+  bool attempted{}, prepared{}, completed{}, cancelled{}, source_too_small{};
+  bool alternative_limit_reached{}, attempt_limit_reached{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t sample_id{}, attempted_pairs{}, rejected_pairs{}, generated{}, alternatives_added{}, baseline_added{};
+  uint64_t public_add_attempts{}, better{}, ties{}, worse{}, initial_rng_state{}, final_rng_state{}, rng_draws{};
+  uint64_t reserved_bytes{}, total_ns{};
+  resident_current_tree_report initial{};
+  resident_random_proposal last_proposal{};
+  resident_random_alternative_report alternatives[10]{};
+  resident_feedback_assignment baseline{};
+  resident_spr_budget source{}, tree{}, working{}, assigned{}, controller{};
+  resident_parallel_verification_report verification{};
+  resident_parallel_generation_report generation{};
+};
+struct resident_random_round_trace {
+  uint64_t iteration{}, sample_id{}, attempted_pairs{}, rejected_pairs{}, generated{}, alternatives_added{}, baseline_added{};
+  uint64_t public_add_attempts{}, better{}, ties{}, worse{}, initial_rng_state{}, final_rng_state{}, rng_draws{};
+  bool attempted{}, prepared{}, completed{}, cancelled{}, objective_observed{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t initial_sampled_mutations{}, initial_score{}, initial_ua_score{};
+  uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{}, total_ns{};
+  double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
+  int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
+};
+struct resident_merger_random_rounds_report {
+  random_round_options operation{};
+  merger_stats before{}, status{};
+  uint64_t start{}, count{1}, caller_report_bytes{}, reserved_bytes{}, total_ns{};
+  bool admitted{}, attempted{}, completed{}, cancelled{}, objective_observed{};
+  bool patience_triggered{}, iteration_limit_reached{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  uint64_t attempted_iterations{}, completed_iterations{}, attempted_pairs{}, rejected_pairs{}, generated{};
+  uint64_t alternatives_added{}, baseline_added{}, public_add_attempts{}, initial_rng_state{}, final_rng_state{}, rng_draws{};
+  uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
+  double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
+  int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
+  resident_random_round_trace iterations[4]{};
+  resident_random_iteration_report last{}; // LAST factory, no borrowed pointers.
+  merge_metrics merge{}; // ONE cumulative retained-owner observation.
+};
 enum class fanout_radius_policy : uint8_t { fixed, endpoint_depth };
 enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
 struct automatic_drift_options {
@@ -1603,6 +1667,9 @@ class workspace {
                           mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
   bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
                                  resident_current_objective_report&, error&) noexcept;
+  bool collect_merger_random_iteration_impl(merge_dag&, uint64_t sample_id,
+      const random_round_options&, uint64_t reservation, uint64_t& move_state,
+      resident_random_iteration_report&, error&) noexcept;
   struct automatic_chunk_context;
   bool collect_merger_auto_rounds_impl(merger_handle, uint64_t start, size_t count,
                                        const automatic_round_options&,
@@ -2133,6 +2200,12 @@ class workspace {
   bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
                                    const automatic_round_options&,
                                    resident_merger_auto_rounds_report&, error&) noexcept;
+  // COUNT1/I/P1..4; sample IDs start+i*(A+1), followed by A alternative IDs.
+  // ORIGINAL source objective patience is distinct from full candidate Fitch.
+  // The keyed xorshift/unbiased stream continues across iterations. Native
+  // no-op filtering/RNG differ from larch2; public prefixes survive failure.
+  bool collect_merger_random_rounds(merger_handle, uint64_t start,
+      const random_round_options&, resident_merger_random_rounds_report&, error&) noexcept;
   // Opt-in bounded fresh whole-CURRENT drift attempts at patience, only with another
   // ordinary iteration available. Drift IDs follow the full I*S*COUNT normal
   // window: start+I*S*COUNT+(iteration*A+attempt)*COUNT+row; check I*(S+A)*COUNT.

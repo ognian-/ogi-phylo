@@ -1893,6 +1893,143 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
   if (!completed) { observed.problem = err.code; observed.problem_offset = err.offset; }
   return completed;
 }
+bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t sample_id,
+    const random_round_options& operation,uint64_t reservation,uint64_t& move_state,
+    resident_random_iteration_report& report,error& err) noexcept {
+  report={}; report.attempted=true; report.sample_id=sample_id; report.reserved_bytes=reservation;
+  report.initial_rng_state=report.final_rng_state=move_state;
+  const auto began=clock_ns();
+  const auto stopped=[&]() noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled=true;
+    fail(err,errc::unsupported,sample_id,"random rounds cancelled; accepted public prefix is retained"); return true;
+  };
+  memory_budget controller{options_.controller_bytes},source{operation.source_bytes},assigned{options_.output_bytes};
+  memory_budget working[4]{memory_budget{options_.working_bytes},memory_budget{0},memory_budget{0},memory_budget{0}};
+  memory_budget tree_memory[4]{memory_budget{operation.tree_bytes},memory_budget{0},memory_budget{0},memory_budget{0}};
+  bool completed{};
+  {
+    graph trees[4]{};
+    completed=[&]() noexcept {
+      {
+        sampling_executor executor{};
+        const auto generate=options_.fitch_generate_lanes,verify=options_.fitch_verify_lanes;
+        const auto lanes=generate>verify ? generate : verify;
+        fitch_verification_group verification{controller,options_,
+          verify>1 ? &report.verification : nullptr,generate>1 ? &report.generation : nullptr};
+        if (verify>1) { report.verification.lanes=verify; report.verification.lane_reserved_bytes=verify*options_.score_bytes; }
+        if (generate>1) {
+          report.generation.lanes=generate; report.generation.shared_lanes=lanes;
+          report.generation.lane_reserved_bytes=lanes*options_.score_bytes;
+        }
+        const sampling_batch_options batch{.memory=&controller,.workers=options_.workers,
+          .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation};
+        if (!executor.initialize(size_t(lanes),batch,err) || stopped()) return false;
+        working_tree temporary[4]{}; working_tree* pointers[4]{temporary,temporary+1,temporary+2,temporary+3};
+        const size_t rows[4]{0,1,2,3};
+        report.prepared=build_current_trees(merger,executor,controller,source,working,tree_memory,pointers,trees,
+          rows,1,operation.sample_seed,sample_id,1,0,report.initial,err,operation.sampling_policy,
+          operation.sampling_domain,lanes>1 ? &verification : nullptr,operation.root_policy);
+        report.cancelled=report.cancelled || report.initial.cancelled;
+        if (!report.prepared || stopped()) return false;
+      } // Source DP/views/TEMP WORK and its executor/GV group have all drained.
+      const auto& baseline=trees[0];
+      auto& baseline_record=report.baseline; const auto& original=report.initial.rows[0];
+      baseline_record.attempted=baseline_record.verified=true;
+      baseline_record.status=sampling_job_status::succeeded; baseline_record.score=original.score;
+      baseline_record.ua_score=original.ua_score; baseline_record.nodes=baseline.nodes.size();
+      baseline_record.edges=baseline.edges.size(); baseline_record.mutations=baseline.mutations.size();
+      baseline_record.alleles=baseline.alleles.size(); baseline_record.compact_mutations=original.compact.mutations;
+      buffer<uint64_t> sources{controller,true};
+      if (baseline.nodes.size()>__SIZE_MAX__ || !sources.resize(size_t(baseline.nodes.size()),err)) return false;
+      uint64_t source_count{};
+      for (uint64_t i=0;i<baseline.nodes.size();++i)
+        if (baseline.nodes[i].kind==node_kind::inner && i!=baseline.root) sources[size_t(source_count++)]=i;
+      for (uint64_t i=0;i<baseline.nodes.size();++i)
+        if (baseline.nodes[i].kind==node_kind::leaf) sources[size_t(source_count++)]=i;
+      report.source_too_small=source_count<2 || baseline.nodes.size()<4;
+      const auto choose=[&](uint64_t bound,uint64_t& result) noexcept {
+        const auto threshold=(uint64_t{0}-bound)%bound;
+        for (;;) {
+          if (stopped()) return false;
+          if (report.rng_draws==__UINT64_MAX__)
+            return fail(err,errc::overflow,sample_id,"random proposal RNG draw count overflows");
+          if (!move_state) move_state=0x9e3779b97f4a7c15ULL;
+          move_state^=move_state>>12; move_state^=move_state<<25; move_state^=move_state>>27;
+          const uint64_t value=move_state*2685821657736338717ULL;
+          ++report.rng_draws; ++report.last_proposal.rng_draws;
+          if (value>=threshold) { result=value%bound; return true; }
+        }
+      };
+      for (uint64_t attempt=0; !report.source_too_small && attempt<operation.total_attempts &&
+           report.generated<operation.max_alternatives; ++attempt) {
+        if (stopped()) return false;
+        auto& proposal=report.last_proposal; proposal={}; proposal.attempt=attempt+1;
+        proposal.initial_rng_state=move_state;
+        uint64_t source_index{},destination{};
+        if (!choose(source_count,source_index) || !choose(baseline.nodes.size(),destination)) return false;
+        proposal.src=sources[size_t(source_index)]; proposal.dst=destination;
+        proposal.final_rng_state=move_state; ++report.attempted_pairs;
+        graph snapshot{},output{};
+        const scored_spr_pair pair{proposal.src,proposal.dst}; scored_spr_proposal native_proposal{};
+        load_options work_options{.memory=working,.storage=options_.storage,.workers=1,
+          .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
+          .root_boundary={&baseline.genome_storage,baseline.nodes[baseline.root].genome}};
+        auto output_options=work_options; output_options.memory=&assigned;
+        fitch_options algorithm{options_.tile_sites,options_.max_active_sites,options_.max_node_site_work};
+        algorithm.genome_access=options_.genome_access; algorithm.emission=options_.emission;
+        algorithm.max_journal_entries=options_.max_journal_entries;
+        scored_spr_job job{}; job.id=sample_id+1+report.generated;
+        job.incumbent=&baseline; job.snapshot=&snapshot; job.output=&output;
+        job.options={.snapshot=work_options,.output=output_options,.algorithm=algorithm,
+          .seed=move_state,.max_attempts=1,.prescribed=&pair,.prescribed_count=1};
+        job.proposals=&native_proposal; job.proposal_capacity=1;
+        const bool scored=score_spr_candidate(job,err,options_.cancellation);
+        proposal.status=job.status; proposal.problem=job.problem.code; proposal.problem_offset=job.problem.offset;
+        if (scored && job.status==scored_spr_status::exhausted) {
+          proposal.problem=native_proposal.code; proposal.problem_offset=native_proposal.offset;
+          ++report.rejected_pairs; continue;
+        }
+        auto& alternative=report.alternatives[report.generated];
+        alternative.id=job.id; alternative.ordinal=report.generated; alternative.attempt=attempt+1;
+        alternative.src=proposal.src; alternative.dst=proposal.dst; alternative.status=job.status;
+        alternative.metrics=job.metrics; alternative.problem=job.problem.code; alternative.problem_offset=job.problem.offset;
+        if (!scored) { report.cancelled=report.cancelled || job.status==scored_spr_status::cancelled; return false; }
+        if (job.status!=scored_spr_status::scored)
+          return fail(err,errc::invalid_graph,job.id,"random alternative lacks a scored native result");
+        alternative.generated=true; ++report.generated;
+        alternative.score=job.metrics.reassignment.score; alternative.ua_score=job.metrics.validation.ua_score;
+        if (alternative.score<original.score) ++report.better;
+        else if (alternative.score==original.score) ++report.ties;
+        else ++report.worse;
+        if (stopped()) return false;
+        alternative.add_attempted=true; ++report.public_add_attempts;
+        const auto add_started=clock_ns(); alternative.added=merger.add(output,err);
+        alternative.add_ns=clock_ns()-add_started;
+        if (!alternative.added) {
+          alternative.problem=err.code; alternative.problem_offset=err.offset; return false;
+        }
+        ++report.alternatives_added;
+      } // Each native WORK/snapshot and OUTPUT retires before the next pair.
+      report.alternative_limit_reached=report.generated==operation.max_alternatives;
+      report.attempt_limit_reached=report.attempted_pairs==operation.total_attempts;
+      if (stopped()) return false;
+      baseline_record.add_attempted=true; ++report.public_add_attempts;
+      const auto add_started=clock_ns(); baseline_record.added=merger.add(baseline,err);
+      baseline_record.add_ns=clock_ns()-add_started;
+      if (!baseline_record.added) {
+        baseline_record.problem=err.code; baseline_record.problem_offset=err.offset; return false;
+      }
+      ++report.baseline_added; return !stopped();
+    }();
+  } // The baseline TREE and every source/assignment borrower have retired.
+  report.source=spr_budget(source); report.tree=spr_budget(tree_memory[0]);
+  report.working=spr_budget(working[0]); report.assigned=spr_budget(assigned); report.controller=spr_budget(controller);
+  if (report.last_proposal.attempt) report.last_proposal.final_rng_state=move_state;
+  report.final_rng_state=move_state; report.completed=completed; report.total_ns=clock_ns()-began;
+  if (!completed) { report.problem=err.code; report.problem_offset=err.offset; }
+  return completed;
+}
 bool workspace::collect_merger_auto_impl(merge_dag& merger,
     resident_merger_auto_all_report& report, error& err, resident_merger_auto_best_report* weighted,
     resident_merger_auto_radii_report* radii, resident_merger_auto_rounds_report* rounds) noexcept {

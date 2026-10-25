@@ -818,6 +818,155 @@ bool workspace::inspect_merger_automatic(merger_handle handle,
      report.state.progress.mutation_revision != report.current_revision);
   return true;
 }
+bool workspace::collect_merger_random_rounds(merger_handle handle,uint64_t start,
+    const random_round_options& operation,resident_merger_random_rounds_report& report,error& err) noexcept {
+  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"random-round report overlaps its retained merger");
+  const auto copied=operation;
+  report={}; err={}; report.operation=copied; report.start=start; report.caller_report_bytes=sizeof(report);
+  operation_timer elapsed{report.total_ns};
+  if (!valid_merger(handle,err)) { report.problem=err.code; report.problem_offset=err.offset; return false; }
+  auto& owner=*merger_; const bool was_usable=owner.native.usable();
+  error observation{}; inspect_merger(handle,report.before,observation);
+  const auto finish=[&](bool succeeded) noexcept {
+    if (!owner.native.usable()) {
+      owner.phase=merger_phase::failed;
+      if (was_usable) { owner.problem=err.code; owner.problem_offset=err.offset; }
+    } else if (report.admitted) {
+      owner.phase=owner.native.retained_subdag_status().dirty ? merger_phase::staged : merger_phase::ready;
+    }
+    report.merge=owner.native.metrics; observation={}; inspect_merger(handle,report.status,observation);
+    if (!succeeded) { report.problem=err.code; report.problem_offset=err.offset; }
+    return succeeded;
+  };
+  const auto reject=[&](errc code,const char* message) noexcept {
+    fail(err,code,0,message); return finish(false);
+  };
+  if (!was_usable) return reject(errc::invalid_graph,"retained merger is poisoned; retire it before collection");
+  if (owner.native.retained_subdag_status().dirty)
+    return reject(errc::invalid_graph,"random rounds require READY; explicitly publish/reconcile staged or waiting roots first");
+  if (!copied.max_iterations || copied.max_iterations>4 || !copied.patience || copied.patience>4 ||
+      !copied.max_alternatives || copied.max_alternatives>10 || !copied.total_attempts || copied.total_attempts>100 ||
+      !copied.source_bytes || !copied.tree_bytes)
+    return reject(errc::resource_limit,"random rounds need iterations/patience1..4, alternatives1..10, total attempts1..100 and positive SOURCE/TREE limits");
+  if (!valid_minimum_sampling_policy(copied.sampling_policy))
+    return reject(errc::invalid_graph,"invalid random-round minimum sampling policy");
+  if (copied.sampling_domain!=tree_sampling_domain::minimum_records &&
+      copied.sampling_domain!=tree_sampling_domain::all_local && copied.sampling_domain!=tree_sampling_domain::all_uniform &&
+      copied.sampling_domain!=tree_sampling_domain::minimum_edge_weight && !rf_sampling_domain(copied.sampling_domain))
+    return reject(errc::invalid_graph,"invalid random-round sampling domain");
+  if (copied.root_policy!=mutation_record_root_policy::include_ua && copied.root_policy!=mutation_record_root_policy::exclude_ua)
+    return reject(errc::invalid_graph,"invalid random-round mutation-record root policy");
+  if (copied.root_policy==mutation_record_root_policy::exclude_ua && copied.sampling_domain!=tree_sampling_domain::minimum_records)
+    return reject(errc::invalid_graph,"exclude-UA random sampling requires minimum_records");
+  if ((copied.sampling_domain==tree_sampling_domain::all_local || copied.sampling_domain==tree_sampling_domain::all_uniform) &&
+      copied.sampling_policy!=minimum_sampling_policy::local_edges)
+    return reject(errc::invalid_graph,"ALL random sampling requires local edges");
+  if ((options_.genome_access!=fitch_genome_access::point && options_.genome_access!=fitch_genome_access::stream &&
+       options_.genome_access!=fitch_genome_access::stream_events && options_.genome_access!=fitch_genome_access::stream_bulk) ||
+      (options_.emission!=fitch_emission::two_pass && options_.emission!=fitch_emission::transition_journal))
+    return reject(errc::invalid_graph,"invalid random-round Fitch access/emission policy");
+  if (!options_.workers || options_.workers>64 || !options_.controller_bytes || !options_.working_bytes ||
+      !options_.output_bytes || !options_.max_nodes || !options_.max_edges || !options_.max_search_nodes ||
+      !options_.max_search_leaves || !options_.tile_sites ||
+      !options_.fitch_generate_lanes || options_.fitch_generate_lanes>64 ||
+      !options_.fitch_verify_lanes || options_.fitch_verify_lanes>64)
+    return reject(errc::resource_limit,"invalid random-round workspace worker/private-budget/search/Fitch limits");
+  const auto lanes=options_.fitch_generate_lanes>options_.fitch_verify_lanes
+    ? options_.fitch_generate_lanes : options_.fitch_verify_lanes;
+  if (lanes>1 && !options_.score_bytes)
+    return reject(errc::resource_limit,"parallel random CURRENT assignment needs a positive private SCORE limit");
+  if (options_.fitch_generate_lanes>1 && options_.emission!=fitch_emission::transition_journal)
+    return reject(errc::unsupported,"parallel random CURRENT generation requires transition journal emission");
+  uint64_t stride{},window{},last_id{},attempt_bound{},add_bound{};
+  if (!checked_add(copied.max_alternatives,1,stride) || !checked_mul(stride,copied.max_iterations,window) ||
+      !checked_add(start,window-1,last_id) || !checked_mul(copied.total_attempts,copied.max_iterations,attempt_bound) ||
+      !checked_mul(stride,copied.max_iterations,add_bound))
+    return reject(errc::overflow,"random-round full ID/counter plan overflows");
+  workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
+  uint64_t reservation{},lane_limits{};
+  if ((lanes>1 && !checked_mul(lanes,options_.score_bytes,lane_limits)) ||
+      !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) ||
+      !checked_add(reservation,copied.source_bytes,reservation) || !checked_add(reservation,copied.tree_bytes,reservation) ||
+      !checked_add(reservation,options_.working_bytes,reservation) || !checked_add(reservation,options_.output_bytes,reservation) ||
+      !checked_add(reservation,lane_limits,reservation))
+    return reject(errc::overflow,"random-round LIMIT plan overflows");
+  report.reserved_bytes=reservation;
+  if (reservation>options_.aggregate_bytes)
+    return reject(errc::resource_limit,"random-round held/private LIMITs exceed aggregate capacity");
+  const auto stopped=[&]() noexcept {
+    if (!options_.cancellation.stop_requested()) return false;
+    report.cancelled=true;
+    fail(err,errc::unsupported,0,"random rounds cancelled; accepted public prefix is retained"); return true;
+  };
+  if (stopped()) return finish(false);
+  report.admitted=true;
+  uint64_t move_state=scored_spr_seed(copied.move_seed,start);
+  report.initial_rng_state=report.final_rng_state=move_state;
+  for (uint64_t iteration=0;iteration<copied.max_iterations;++iteration) {
+    if (stopped()) return finish(false);
+    auto& trace=report.iterations[iteration]; trace.iteration=iteration; trace.sample_id=start+iteration*stride;
+    trace.attempted=report.attempted=true; ++report.attempted_iterations;
+    trace.best_observed_objective=report.best_observed_objective; trace.idle_iterations=report.idle_iterations;
+    trace.best_sampled_edge_weight=report.best_sampled_edge_weight; trace.best_sampled_rf_sum=report.best_sampled_rf_sum;
+    const bool succeeded=collect_merger_random_iteration_impl(owner.native,trace.sample_id,copied,reservation,move_state,report.last,err);
+    const auto& last=report.last;
+    trace.prepared=last.prepared; trace.completed=last.completed; trace.cancelled=last.cancelled;
+    trace.problem=last.problem; trace.problem_offset=last.problem_offset; trace.total_ns=last.total_ns;
+    trace.attempted_pairs=last.attempted_pairs; trace.rejected_pairs=last.rejected_pairs; trace.generated=last.generated;
+    trace.alternatives_added=last.alternatives_added; trace.baseline_added=last.baseline_added;
+    trace.public_add_attempts=last.public_add_attempts; trace.better=last.better; trace.ties=last.ties; trace.worse=last.worse;
+    trace.initial_rng_state=last.initial_rng_state; trace.final_rng_state=last.final_rng_state; trace.rng_draws=last.rng_draws;
+    trace.initial_sampled_mutations=last.initial.rows[0].sampling.selected_mutations;
+    trace.initial_score=last.initial.rows[0].score; trace.initial_ua_score=last.initial.rows[0].ua_score;
+    report.attempted_pairs+=last.attempted_pairs; report.rejected_pairs+=last.rejected_pairs; report.generated+=last.generated;
+    report.alternatives_added+=last.alternatives_added; report.baseline_added+=last.baseline_added;
+    report.public_add_attempts+=last.public_add_attempts; report.final_rng_state=last.final_rng_state;
+    report.cancelled=report.cancelled || last.cancelled;
+    if (!checked_add(report.rng_draws,last.rng_draws,report.rng_draws))
+      return reject(errc::overflow,"random-round cumulative RNG draw count overflows");
+    if (!succeeded) return finish(false);
+    if (copied.sampling_domain==tree_sampling_domain::minimum_edge_weight) {
+      const double objective=last.initial.rows[0].sampling.selected_edge_weight;
+      if (!__builtin_isfinite(objective)) {
+        trace.completed=false;
+        return reject(errc::invalid_graph,"random sampled edge-weight objective must be finite");
+      }
+      trace.observed_sampled_edge_weight=report.observed_sampled_edge_weight=objective;
+      const double magnitude=objective<0 ? -objective : objective;
+      const double tolerance=1e-10*(magnitude>1 ? magnitude : 1);
+      if (!report.objective_observed || objective<report.best_sampled_edge_weight-tolerance) {
+        report.best_sampled_edge_weight=objective; report.idle_iterations=0;
+      } else ++report.idle_iterations;
+      trace.best_sampled_edge_weight=report.best_sampled_edge_weight;
+    } else if (rf_sampling_domain(copied.sampling_domain)) {
+      const auto objective=last.initial.rows[0].sampling.selected_rf_sum;
+      trace.observed_sampled_rf_sum=report.observed_sampled_rf_sum=objective;
+      if (!report.objective_observed || rf_patience_improvement(copied.sampling_domain,objective,report.best_sampled_rf_sum)) {
+        report.best_sampled_rf_sum=objective; report.idle_iterations=0;
+      } else ++report.idle_iterations;
+      trace.best_sampled_rf_sum=report.best_sampled_rf_sum;
+    } else {
+      // Reference ALL-source sampling observes its ORIGINAL freshly assigned
+      // sample. Minimum-record/UA-free sampling retains the original DP value.
+      const auto objective=copied.sampling_domain==tree_sampling_domain::minimum_records
+        ? last.initial.preparation.minimum_mutations : last.initial.rows[0].score;
+      trace.observed_pre_iteration_objective=report.observed_pre_iteration_objective=objective;
+      if (!report.objective_observed || objective<report.best_observed_objective) {
+        report.best_observed_objective=objective; report.idle_iterations=0;
+      } else ++report.idle_iterations;
+      trace.best_observed_objective=report.best_observed_objective;
+    }
+    ++report.completed_iterations; report.objective_observed=trace.objective_observed=true;
+    trace.idle_iterations=report.idle_iterations;
+    if (report.idle_iterations>=copied.patience) {
+      report.completed=report.patience_triggered=true; return finish(true);
+    }
+  }
+  report.completed=report.iteration_limit_reached=true; return finish(true);
+}
 bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t start, size_t count,
     const automatic_round_options& operation, resident_merger_auto_rounds_report& report,
     error& err, resident_merger_auto_drift_report* drift, automatic_chunk_context* chunk) noexcept {
