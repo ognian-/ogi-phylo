@@ -1,11 +1,13 @@
 # ogi-phylo campaign results
 
+Current authorization C116–125 / larch148–157 is **0/10 ACTIVE**. Run1 is planned; no new implementation or qualification is claimed yet. Earlier campaigns remain completed history.
+
 Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 `../ogi-phylo-results` archive. Historical `results/FILENAME` paths resolve through
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current authorization C111–115 / larch143–147 is **5/5 COMPLETE**. The actual audited four-clean/native-idle checkpoint at 2026-10-25 18:29:53 UTC completed all five new campaigns under this goal. Prior goals remain historical; work stops at five.
+Completed authorization C111–115 / larch143–147 is **5/5 COMPLETE**. The actual audited four-clean/native-idle checkpoint at 2026-10-25 18:29:53 UTC completed all five new campaigns under this goal. Prior goals remain historical; work stops at five.
 
 ## One hundred and forty-seventh campaign: UA-free resident/script optimization and full drift probes
 

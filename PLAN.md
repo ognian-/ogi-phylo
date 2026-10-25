@@ -1,6 +1,29 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C111–115 / larch143–147
+## Current authorization — C116–125 / larch148–157
+
+Exactly TEN NEW campaigns, **0/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
+owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
+review/checks/local commits and actual clean/native-idle count once per run.
+Derive successors from verified results; exactly ten then stop, no pushes.
+
+## Campaign148 — native strict ALL automatic optimization: planned
+
+Three source files larch3.hpp/workspace.cpp/merger.cpp. move_policy enum
+weighted_best(default)/all_profitable, bind in resume; ALL pscore1/nscore0/delta-1/
+!all_scored/K0, selection novelty and drift disabled. True ALL collection/replay
+through clades/radii/refresh/source objectives/patience/chunks/native sessions.
+Weighted behavior pointer null; radii.last only parallel/G/V envelope, weighted
+fields0. History2*cap*stages, refresh2*cap*remaining, progress(cap+1)*stages; no K,
+new pool/kernel/report owner/script. parity_optimizer_audit owns3,
+parity_workflows_audit SCI/fixture, app148_guards guardCPP, ckit_arch_audit review/
+outcomes, app148_build maxj2. Literal ALL25N46E28M vsK4 23N41E25M (>4 imports),
+R2/R4/R8, proper/refresh/COUNT4/P4/chunks/payload, exact budgets/failure/cancel/
+native prefix/restart/retire. Focused Release/NEW A/T natives; external116-larch148.
+wPcbFB. Nine successors unselected; no parity/20B/timing/release gate.
+
+## Completed authorization — C111–115 / larch143–147
 
 Exactly FIVE NEW campaigns, **5/5; goal COMPLETE**, baseline Appc1bfc04/shared93d0a3d/
 C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c111115--larch143147)
