@@ -86,7 +86,7 @@ void ordinary_control(const char* path,const char* directory,uint64_t start,uint
     CHECK(r.completed_iterations==2&&r.baseline_added==2*count&&!r.alternatives_added&&r.public_add_attempts==2*count);history(r.merge,prefix);
     source_free(w,merger,held,directory,&prefix,nullptr,e);}CHECK(!main.current());}
 void bounded(const char* path,const char* directory,unsigned workers,uint64_t count,bool checkpoints,bool blocked=false,bool no_eligible=false,bool cursor=false,bool indexed=false){
-  const auto start=count==1?8u:0u,id=start+4*count;auto d=drift(checkpoints,blocked,no_eligible);expected want{};
+  const uint64_t start=count==1?8u:0u,id=start+4*count;auto d=drift(checkpoints,blocked,no_eligible);expected want{};
   REQUIRE(want.initialize(blocked,checkpoints,id,count,d.walk));
   if(!want.emitted)ordinary_control(path,directory,start,count,workers,want.prefix);
   memory_budget main{64*mib};error e{};
