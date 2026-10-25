@@ -2,13 +2,31 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **2/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **3/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign150 — native accepted-only walk drift: qualified
+## Campaign151 — scripted accepted-only walk drift: planned
+
+Selected after actual Run3 closure2026-10-25 20:13:22 UTC at App8b91573/shared04f309f/
+Cf166eb1/libogi cd0b04f. Four private grammar/dispatch/response files author
+drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS),
+retaining old default-fanout syntax/bytes. Factor wrappers38+four selector atoms;
+whole one-token mode/SELECT/EMIT literals fit current nine ranges. Aux policy
+word9 carries closed mode; main fact16/three facts/six numeric roles/order stay.
+Forward native mode and pure(cap+1)*steps history. Pure-only policy fields expose
+mode1/baseline_emitted0/fanout_enabled0 and omit inactive geometry; validate mode
+and forbidden baseline/fanout publication counts before writer output. Root
+updates help/README. Focus typed/script literal accepted-only and zero-add
+payloads, saved begin/step/status/once-only and changed grammar/response/failure
+paths; retain old response bytes/native limits, with no kernel/pool change.
+Affected Release/NEW A/T, independent review and concise costs/original failures;
+App max2 within root2+2. External119-larch151.LDwlsW. No implementation/check
+results claimed; six later successors unselected. Root commits plan before code.
+
+## Campaign150 — native accepted-only walk drift: complete
 
 Selected after actual Run2 closure2026-10-25 19:57:02 UTC at App500a53a/shared7354963/
 Ce187244/libogi cd0b04f. Three native header/workspace/merger files append enabled
@@ -37,7 +55,8 @@ explicit uint64_t TEST repair preserves oracles, failed/incomplete2-TU completio
 [Receipts](../ogi-phylo-results/campaign118-larch150.tZscZd/app-qualification-summary.txt)
 retain incremental costs/original failure. No production repair/runtime retry/
 passing replay/CLI/benchmark; script/full non-ML parity remain unfinished.
-Count stays2/10 pending root's actual four-clean/native-idle checkpoint.
+Actual root four-clean/native-idle closure2026-10-25 20:13:22 UTC completed Run3
+at3/10; Campaign151 is planned above.
 
 ## Campaign149 — scripted strict automatic ALL: complete
 
