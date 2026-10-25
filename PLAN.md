@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign151 — scripted accepted-only walk drift: planned
+## Campaign151 — scripted accepted-only walk drift: qualified
 
 Selected after actual Run3 closure2026-10-25 20:13:22 UTC at App8b91573/shared04f309f/
 Cf166eb1/libogi cd0b04f. Four private grammar/dispatch/response files author
@@ -24,7 +24,20 @@ payloads, saved begin/step/status/once-only and changed grammar/response/failure
 paths; retain old response bytes/native limits, with no kernel/pool change.
 Affected Release/NEW A/T, independent review and concise costs/original failures;
 App max2 within root2+2. External119-larch151.LDwlsW. No implementation/check
-results claimed; six later successors unselected. Root commits plan before code.
+results were claimed at planning; six later successors were unselected.
+Root committed the plan before code.
+
+Source `8ad65c0`/tests `d31a4d9` pass independent source/science/guard review.
+Typed/script exact final6N5E1M or checkpoints10N15E3M retain weight minima1;
+weighted no-eligible DRIFT adds0 matches two normal prefixes. UA-free PRE0/full
+ENTRY-POST1, proper fragment prefixes, saved/full16/source-free payloads, literal
+default bytes and pure policy/prewrite/once-only/EPIPE controls pass. FIRST
+production4TUs11.036s/131832KiB, Release9 and FIRST ASan/TSan NEW2 .865/2.220s
+pass; all ten commands exit0 without failure/repair/retry/passing replay.
+[Receipts](../ogi-phylo-results/campaign119-larch151.LDwlsW/app-qualification-summary.txt)
+retain incremental costs. Native kernels/owners stay unchanged; no nonzero
+weighted-choice, CLI/native-history matrix, benchmark or full non-ML claim.
+Count stays3/10 pending root's actual four-clean/native-idle checkpoint.
 
 ## Campaign150 — native accepted-only walk drift: complete
 

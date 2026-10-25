@@ -2,7 +2,13 @@
 
 Current authorization C116–125 / larch148–157 is **3/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 20:13:22 UTC completed Run3. Earlier campaigns remain completed history.
 
-Campaign151 scripted accepted-only walk_only drift is planned, retaining native publication/ownership rules. No Run4 implementation/check result is claimed; six later successors remain unselected.
+Campaign151 is qualified; count stays3/10 pending the actual root checkpoint. Six later successors remain unselected.
+
+## One hundred and fifty-first campaign: scripted accepted-only walk drift
+
+Source `8ad65c0`/tests `d31a4d9` add authored walk_only/SELECT/EMIT wrappers in four private source files plus root help/README, using42 atoms/current bounds and auxiliary policy word9. Sixteen numeric roles keep source order; saved native dispatch uses pure history and unchanged kernels/owners. Independent typed/script ordered-parent/Sankoff/RNG models prove actual final6N5E1M weight minima1 or checkpoints10N15E3M without an extra endpoint. Weighted no-eligible zero-DRIFT-add control matches two normal occurrences; UA-free PRE0/raw-Fitch1/full ENTRY-POST1, proper fragment prefixes/full endpoint, saved/full16/source-free round trips and exact legacy response bytes pass. Pure policy omits inactive fanout geometry and rejects impossible copied counts before output.
+
+FIRST production4TUs11.036s/max-descendant131832KiB, Release9/9 and FIRST ASan/TSan NEW2 .865/2.220s pass. All ten commands exit0 without compile/runtime failure, repair, retry or passing replay. Incremental sanitizer builds10.835/7.777s peak231792/165424KiB remain separate from runtime RSS259232/94988KiB. [Receipts](../ogi-phylo-results/campaign119-larch151.LDwlsW/app-qualification-summary.txt) retain exact scope/costs. No CLI/subprocess, native-history matrix, benchmark, nonzero weighted-choice or full non-ML parity claim occurs; existing move-ALL/drift exclusion remains.
 
 ## One hundred and fiftieth campaign: native accepted-only walk drift
 
