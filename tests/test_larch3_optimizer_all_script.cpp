@@ -91,7 +91,7 @@ void source_free(larch3::workspace& w,larch3::merger_handle merger,const invento
     REQUIRE(w.publish_merger_prepared("owned",merger,output,published,e)&&w.retire_merger(merger,retired,e)&&!retired.released.current_bytes&&
       w.save_graph(output,saved,writer,e,encoded)&&w.load("restored",saved,restored,e)&&w.drop_graph(output,e));CHECK(!writer.current()&&encoded.encoded_bytes==encoded.bytes_written);}
   const auto* graph=w.graph_view(restored,e);REQUIRE(graph);memory_budget scratch{16*mib};
-  CHECK(model?wr::science(*graph,*model,scratch,e):projection&&ac::science(*graph,*projection)&&
+  CHECK(model?wr::science(*graph,*model,scratch,e,'h'):projection&&ac::science(*graph,*projection)&&
     validate_semantics(*graph,{.memory=&scratch},e)&&validate_semantics_dense(*graph,{.memory=&scratch},e));
   CHECK(w.object_count()==1&&!scratch.current()&&!unlink(saved));}
 void paired_star(const char* path,const char* directory,unsigned mode,uint64_t count,unsigned workers,bool all=true){

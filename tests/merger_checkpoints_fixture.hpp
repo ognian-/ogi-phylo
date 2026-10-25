@@ -113,7 +113,7 @@ struct union_model {
       count+=roles[n].kind==node_kind::inner&&roles[n].leaves==7&&roles[n].degree==2;
     return count;
   }
-  bool matches(const graph& g)const {
+  bool matches(const graph& g,uint8_t max_leaf='f')const {
     if(!g.finalized||g.nodes.size()!=nodes||g.edges.size()!=edges||g.mutations.size()!=mutations()||
        g.alleles.size()!=mutations()||g.reference_sequence.size!=3||g.newick.size)return false;
     uint64_t leaf_count{};for(uint64_t n=0;n<nodes;++n)leaf_count+=roles[n].kind==node_kind::leaf;
@@ -121,7 +121,7 @@ struct union_model {
     for(unsigned s=0;s<3;++s)if(g.strings[g.reference_sequence.offset+s]!='A')return false;
     uint64_t masks[64]{},mapping[64]{};bool used[64]{},seen[128]{};
     for(uint64_t n=0;n<nodes;++n)if(g.nodes[n].kind==node_kind::leaf){const auto name=fc::name(g,n);
-      if(name<'a'||name>'f')return false;masks[n]=uint64_t{1}<<(name-'a');}
+      if(name<'a'||name>max_leaf)return false;masks[n]=uint64_t{1}<<(name-'a');}
     for(uint64_t pass=0;pass<nodes;++pass)for(uint64_t e=0;e<edges;++e)
       masks[g.edges[e].parent]|=masks[g.edges[e].child];
     for(uint64_t n=0;n<nodes;++n){role want{};want.kind=g.nodes[n].kind;want.leaves=masks[n];

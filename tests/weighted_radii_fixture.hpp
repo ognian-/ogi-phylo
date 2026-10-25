@@ -78,7 +78,7 @@ inline fc::model proper_complete() {
 }
 // Genotype plus descendant leaves alone cannot distinguish binary/star roots
 // or the three CAA/ABC partitions. Build identities ONLY from literal semantics.
-inline bool science(const graph& g,const fc::model& expected,memory_budget& scratch,error& err) {
+inline bool science(const graph& g,const fc::model& expected,memory_budget& scratch,error& err,uint8_t max_leaf='f') {
   if(expected.nodes>fc::node_cap||expected.edges>fc::edge_cap)return false;
   cp::union_model model{};model.nodes=expected.nodes;model.edges=expected.edges;uint64_t masks[fc::node_cap]{};
   for(uint64_t n=0;n<expected.nodes;++n)if(expected.name[n])masks[n]=uint64_t{1}<<(expected.name[n]-'a');
@@ -93,6 +93,6 @@ inline bool science(const graph& g,const fc::model& expected,memory_budget& scra
   for(uint64_t e=0;e<expected.edges;++e){const auto& arc=expected.arcs[e];const auto& parent=model.roles[arc.parent];uint64_t clade{};
     while(clade<parent.degree&&parent.parts[clade]!=masks[arc.child])++clade;
     if(clade==parent.degree||clade!=arc.clade)return false;model.arcs[e]={arc.parent,arc.child,arc.weight};}
-  return model.matches(g)&&validate_semantics(g,{.memory=&scratch},err)&&validate_semantics_dense(g,{.memory=&scratch},err);
+  return model.matches(g,max_leaf)&&validate_semantics(g,{.memory=&scratch},err)&&validate_semantics_dense(g,{.memory=&scratch},err);
 }
 } // namespace weighted_radii_test
