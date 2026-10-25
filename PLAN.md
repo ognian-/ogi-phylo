@@ -2,13 +2,37 @@
 
 ## Current authorization — C106–110 / larch138–142
 
-Exactly FIVE NEW campaigns, **3/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
+Exactly FIVE NEW campaigns, **4/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
 C6421e4e/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c106110--larch138142)
 owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign141 — scripted weight-domain optimization and observations: qualified
+## Campaign142 — parallel weight batches with minimum original-sample observation: planned
+
+Selected after actual four-clean/native-drained Run4 closure at 14:38:56 UTC.
+Enable weight COUNT1..4 through existing checked factory/worker rows and explicit
+one-shot script COUNT, while owned begin stays implicit1 and drift stays disabled.
+The iteration observation is MIN finite actual ORIGINAL whole-sample weight
+across rows; exact ties select first logical ID. Apply existing relative patience
+to that scalar and preserve current actual/best chunk state. Add only an observed
+sample ID to the trace and optional existing iteration responses, not the cursor.
+One immutable weight plan/snapshot/CTRL serves all rows; count-scaled TREE/WORK/
+Fitch/private owners and G/V remain distinct. No new pool/kernel/grammar/limits.
+This is a larch3 batch extension; reference larch2 samples one tree, so no claim
+of identical batch stopping behavior. Strict DP/raw records/Fitch remain separate.
+Native60 owns larch3.hpp and merger.cpp; weight_responses owns automatic/resume
+responses and embedded/tool help. Independent science/guards use literal near
+IDs18..21 actual[2d,0,0,2d]→0/id19, COUNT2/4 local/full, P1/P4, real chunks/refresh/
+proper extraction, full source-free payload and one preparation owner. Check
+exact/-1 reservation, invalid bounds/drift and changed-count resume rejection.
+Genuine old COUNT2 negatives move to supported-positive/new-boundary controls;
+all former COUNT1 behavior remains. A useful real workload measurement may follow
+after native queues drain, without a required speedup. Root global4 compiler jobs,
+affected Release/new ASan/TSan; external110-larch142.cd3tEe. Same goal4/5: commit,
+audit actual5/5 clean/drained state, complete goal and STOP, no sixth/push.
+
+## Campaign141 — scripted weight-domain optimization and observations: complete
 
 Selected after actual four-clean/native-drained Run3 closure at 14:11:59 UTC.
 Source607f566/tests59616bb expose edge_weight/edge_weight_uniform in optimizer/
@@ -30,8 +54,8 @@ once-only dispatch/closed-pipe behavior. FIRST production11.018s/130592KiB,
 Release7/15CLI and ASan/TSan NEW3/3CLI each pass without compile/runtime failure,
 retry or benchmark. Reused test builds12.005/11.698/8.620s are incremental costs,
 not optimizer timings. Originals stay external109-larch141.DJrGwP. Source/results
-review passes and both lanes are drained; same goal3/5 awaits reviewed commits
-and the actual root-owned clean/drained Run4 checkpoint. App142 is unselected.
+review passes. Reviewed commits and actual clean/drained closure at 14:38:56 UTC
+complete Run4 at4/5 ACTIVE. App142 above is the selected final campaign.
 
 ## Campaign140 — typed weight-domain automatic optimization and resume: complete
 
