@@ -17,12 +17,14 @@ struct sampling_metrics {
   // choices can make it exceed that plan's strict root minimum. Other modes
   // leave this observation zero.
   double selected_edge_weight{};
+  int64_t selected_rf_sum{};
 };
 struct sampling_validation_metrics {
   uint64_t nodes{}, edges{}, clades{}, leaves{};
   genome_work genome{};
   uint64_t semantics_ns{}, embedding_ns{}, total_ns{};
   double selected_edge_weight{}; // Actual candidate sum in edge-weight mode.
+  int64_t selected_rf_sum{};
 };
 // A complete deterministic read-only consumer. The signature is diagnostic;
 // exact provenance maps and independent materialized proofs remain the proof.
@@ -32,7 +34,8 @@ struct sampling_consumer_metrics {
 };
 class sampled_tree_view;
 enum class minimum_sampling_policy : uint8_t { local_edges, full_minimum_trees };
-enum class tree_sampling_domain : uint8_t { minimum_records, all_local, all_uniform, minimum_edge_weight };
+enum class tree_sampling_domain : uint8_t { minimum_records, all_local, all_uniform, minimum_edge_weight, minimum_rf_sum, maximum_rf_sum };
+enum class rf_sampling_objective : uint8_t { minimum_sum, maximum_sum };
 enum class tree_count_scope : uint8_t { none, minimum, all };
 
 // One preparation attempt. payload_bytes is the uint64 cost table only;
@@ -69,6 +72,19 @@ struct minimum_edge_weight_report {
   // families are not counted. Attempt capacities remain observable on failure.
   uint64_t minimum_trees{}, count_payload_bytes{}, count_mark_nodes{}, count_mark_edges{};
   uint64_t count_nodes{}, count_edges{}, count_clades{}, count_ns{};
+};
+struct rf_sampling_report {
+  bool attempted{}, prepared{}, cancelled{};
+  rf_sampling_objective objective{rf_sampling_objective::minimum_sum};
+  minimum_sampling_policy policy{minimum_sampling_policy::local_edges};
+  uint64_t source_nodes{}, source_edges{}, represented_trees{}, optimal_trees{};
+  int64_t shift_sum{}, optimal_unshifted_sum{}, optimal_sum{};
+  uint64_t payload_bytes{}, count_payload_bytes{}, temporary_payload_bytes{};
+  uint64_t leaf_set_nodes{}, leaf_set_bytes{}, leaf_set_index_bytes{};
+  uint64_t dp_nodes{}, dp_edges{}, dp_clades{}, count_nodes{}, count_edges{}, count_clades{};
+  uint64_t validation_ns{}, preparation_ns{}, dp_ns{}, count_ns{}, total_ns{};
+  uint64_t budget_current_bytes{}, budget_peak_bytes{};
+  errc problem{}; uint64_t problem_offset{};
 };
 struct minimum_trim_report {
   bool attempted{}, complete{}, cancelled{};
@@ -191,6 +207,47 @@ class minimum_edge_weight_plan {
   }
 };
 
+// Exact self-reference RF over ALL physical source-edge completions. Scalar
+// compatibility/first-sample leaf names must be nonempty and unique. Clades
+// aggregate across genome variants. Contribution T-2*C(child) and shift SUM(C)
+// include singleton and real-root clades; unary repeats can yield negative sums.
+// uint64 counts and int64 contributions/DP/shift/observations are checked.
+// Temporary Patricia labels/counts retire before publication. Source and budget
+// outlive bound calls/joins. Failed fresh preparation publishes nothing/retries.
+class rf_sampling_plan {
+  const graph* source_{};
+  memory_budget* memory_{};
+  buffer<int64_t> contributions_{}, costs_{};
+  buffer<uint64_t> counts_{};
+  rf_sampling_objective objective_{rf_sampling_objective::minimum_sum};
+  minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
+  uint64_t represented_trees_{};
+  int64_t shift_sum_{};
+  friend class tree_sampler;
+ public:
+  rf_sampling_plan() noexcept = default;
+  rf_sampling_plan(const rf_sampling_plan&) = delete;
+  rf_sampling_plan& operator=(const rf_sampling_plan&) = delete;
+  rf_sampling_plan(rf_sampling_plan&&) = delete;
+  rf_sampling_plan& operator=(rf_sampling_plan&&) = delete;
+  bool initialize(const graph&, const load_options&, rf_sampling_objective,
+                  rf_sampling_report&, error&, ogi::stop_token = {}) noexcept;
+  bool initialize(const graph&, const load_options&, rf_sampling_objective,
+                  minimum_sampling_policy, rf_sampling_report&, error&, ogi::stop_token = {}) noexcept;
+  bool usable() const noexcept { return source_ != nullptr; }
+  const graph* source() const noexcept { return source_; }
+  const memory_budget* memory() const noexcept { return memory_; }
+  rf_sampling_objective objective() const noexcept { return objective_; }
+  minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
+  uint64_t represented_trees() const noexcept { return represented_trees_; }
+  int64_t shift_sum() const noexcept { return shift_sum_; }
+  int64_t optimal_unshifted_sum() const noexcept { return source_ ? costs_[size_t(source_->root)] : 0; }
+  int64_t optimal_sum() const noexcept { return source_ ? optimal_unshifted_sum()+shift_sum_ : 0; }
+  uint64_t optimal_trees() const noexcept {
+    return source_ && policy_ == minimum_sampling_policy::full_minimum_trees ? counts_[size_t(source_->root)] : 0;
+  }
+};
+
 // Borrows an exactly validated, immutable source. Source and sampler must
 // outlive active calls. Initialization is serial; sample/verify are read-only
 // and use caller-private output/options/metrics/error. No shared query counters.
@@ -203,6 +260,7 @@ class tree_sampler {
   const minimum_mutation_plan* minimum_{};
   const minimum_mutation_plan* all_counts_{};
   const minimum_edge_weight_plan* weight_minimum_{};
+  const rf_sampling_plan* rf_{};
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
   // Use the prepared local-edge or exact full-minimum-tree choice policy. The plan
@@ -220,21 +278,23 @@ class tree_sampler {
   // Same owned/view/batch paths and keyed integer choices, with the dedicated
   // local edge-weight tie objective. No implicit mutation minimum is claimed.
   bool initialize(const minimum_edge_weight_plan&, error&) noexcept;
+  bool initialize(const rf_sampling_plan&, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
-  bool minimum_policy() const noexcept { return minimum_ || weight_minimum_; }
+  bool minimum_policy() const noexcept { return minimum_ || weight_minimum_ || rf_; }
   bool edge_weight_policy() const noexcept { return weight_minimum_ != nullptr; }
   tree_sampling_domain sampling_domain() const noexcept {
-    return weight_minimum_ ? tree_sampling_domain::minimum_edge_weight :
+    return rf_ ? (rf_->objective() == rf_sampling_objective::maximum_sum ? tree_sampling_domain::maximum_rf_sum : tree_sampling_domain::minimum_rf_sum) :
+      weight_minimum_ ? tree_sampling_domain::minimum_edge_weight :
       minimum_ ? tree_sampling_domain::minimum_records :
       all_counts_ ? tree_sampling_domain::all_uniform : tree_sampling_domain::all_local;
   }
   minimum_sampling_policy sampling_policy() const noexcept {
-    return weight_minimum_ ? weight_minimum_->sampling_policy() :
+    return rf_ ? rf_->sampling_policy() : weight_minimum_ ? weight_minimum_->sampling_policy() :
       minimum_ ? minimum_->sampling_policy() : minimum_sampling_policy::local_edges;
   }
   const memory_budget* preparation_memory() const noexcept {
-    return weight_minimum_ ? weight_minimum_->memory() :
+    return rf_ ? rf_->memory() : weight_minimum_ ? weight_minimum_->memory() :
       minimum_ ? minimum_->memory() : all_counts_ ? all_counts_->memory() : nullptr;
   }
   // Fresh destination only. Output owns data independently of source/sampler;

@@ -76,10 +76,13 @@ bool consume_graph(const graph&, sampling_consumer_metrics&, error&) noexcept;
 // root mutation-record minimum. The dedicated edge-weight domain instead
 // proves every clade-local tolerance tie and its keyed choice. Its sampled
 // edge-weight sum may differ from the strict root minimum through nested ties.
+// RF replay proves exact signed clade optima, keyed choices and the natural
+// selected RF sum. Distinct minimum/maximum RF domains bind the objective.
 // Both verification and materialization require the sampler's matching policy;
 // ALL-uniform replay also requires its bound ALL count plan; edge-weight replay
-// requires its dedicated weight plan. all_local remains source-only. The view
-// copies the objective domain, never a plan pointer. The view and plan need not
+// requires its dedicated weight plan, and RF replay its dedicated RF plan.
+// all_local remains source-only. The view copies the objective domain, never
+// a plan pointer. The view and plan need not
 // survive an initialized working tree.
 // The immutable source still outlives that working owner and all its queries.
 // View root state is inherited from that source; load_options.root_boundary
