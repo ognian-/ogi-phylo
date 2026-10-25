@@ -105,12 +105,14 @@ void native(unsigned kind,bool weighted,storage_backend storage,genome_mode mode
     walk_owner owners[6]{}; for(auto& o:owners)REQUIRE(o.tree.initialize(source,options(o.work,storage,mode,&source),e,{steps*(policy.pair_cap+1)}));
     fitch_test::frozen frozen{source}; sampling_executor executor{}; REQUIRE(executor.initialize(4,{.memory=&control,.workers=workers,.aggregate_owned_bytes=1024*mib},e)); sampling_spr_batch_metrics batch{};
     radius_spr_walk_job mono[2]{job(owners[0],source,storage,mode,id,policy,false),job(owners[1],source,storage,mode,id,policy,true)};
-    REQUIRE(executor.run_radius_spr_walk(mono,2,batch,e));
+    // Equal keyed controls belong to separate batches: IDs are unique within
+    // one batch. Keep the SAME scientific RNG key for every scoring mode.
+    for(auto& j:mono){REQUIRE(executor.run_radius_spr_walk(&j,1,batch,e));CHECK(batch.succeeded==1&&batch.workers_used==1);}
     for(unsigned m=0;m<2;++m){for(uint64_t s=0;s<steps;++s)step(owners[m].steps[s],predicted[s],m,sites);journal(owners[m].pairs,predicted[steps-1]);CHECK(live(owners[m].tree,expected)&&!owners[m].score.current()&&frozen.unchanged(source));}
     radius_spr_walk_job split[4]{}; auto segment=policy;segment.max_steps=1;
     for(unsigned m=0;m<4;++m){split[m]=job(owners[m+2],source,storage,mode,id,segment,m==1||m==3);split[m].continuation.enabled=true;}
     for(uint64_t s=0;s<steps;++s){for(unsigned m=0;m<4;++m){split[m].status=sampling_job_status::pending;const bool indexed=m==1||(m==2&&s==1)||(m==3&&s!=1);split[m].scoring=indexed?working_fitch_scoring::affected_ancestors:working_fitch_scoring::full_tree;}
-      REQUIRE(executor.run_radius_spr_walk(split,4,batch,e));CHECK(batch.succeeded==4&&batch.workers_used==workers);
+      for(auto& j:split){REQUIRE(executor.run_radius_spr_walk(&j,1,batch,e));CHECK(batch.succeeded==1&&batch.workers_used==1);}
       for(unsigned m=0;m<4;++m){const auto& j=split[m];const auto& p=predicted[s];const bool indexed=j.scoring==working_fitch_scoring::affected_ancestors;
         step(owners[m+2].steps[0],p,indexed,sites);journal(owners[m+2].pairs,p);CHECK(live(owners[m+2].tree,models[s])&&!owners[m+2].score.current()&&j.report.score==p.value.score&&j.report.ua_score==p.value.ua&&
           j.continuation.rng_state==p.value.scan.final_rng&&j.continuation.worsening_spent==p.value.spent_after&&j.continuation.temperature==p.after&&j.continuation.cooling_step==p.cooling_after&&frozen.unchanged(source));
