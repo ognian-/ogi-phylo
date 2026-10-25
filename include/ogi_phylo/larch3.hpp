@@ -1380,6 +1380,8 @@ struct resident_merger_auto_drift_report {
 };
 struct automatic_run_options {
   automatic_round_options rounds{}; // max_iterations is this call's chunk cap1..4.
+  // Saved controllers allow patience0 to disable stopping/drift triggers while
+  // still observing best/idle through TOTAL. One-shot limits/defaults stay put.
   automatic_drift_options drift{};
   // Fixed global window. No TOTAL-sized storage/reservation; checked uint64
   // IDs reserve TOTAL*COUNT*(STAGES+enabled ATTEMPTS) before first work.
@@ -2287,7 +2289,8 @@ class workspace {
   // Patience/drift use global remaining budget, even at a chunk boundary.
   // Cheap rejection preserves state; an admitted failure terminalizes it and
   // retains actual public prefixes. Reset state explicitly to start a new run.
-  // Positive scalar patience may exceed4. State/report may not overlap;
+  // Patience0 disables stopping/drift triggers; positive patience may exceed4.
+  // State/report may not overlap;
   // operation may alias either previous record. Error must be separate from
   // state/report; forbidden output overlap returns without writing them.
   bool collect_merger_auto_chunk(merger_handle, uint64_t start, size_t count,

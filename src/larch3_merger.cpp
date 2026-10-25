@@ -727,7 +727,7 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
       return reject(errc::invalid_graph,"automatic run binding or fixed configuration changed; reset state to begin anew");
     if (p.terminal || p.failed || p.next_iteration >= copied.total_iterations ||
         p.attempted_iterations != p.next_iteration || p.completed_iterations != p.next_iteration ||
-        !p.objective_observed || p.idle_iterations >= copied.rounds.patience)
+        !p.objective_observed || (copied.rounds.patience && p.idle_iterations >= copied.rounds.patience))
       return reject(errc::invalid_graph,"automatic run state is terminal or inconsistent; reset state to begin anew");
     if (copied.rounds.sampling_domain == tree_sampling_domain::minimum_edge_weight &&
         (!__builtin_isfinite(p.observed_sampled_edge_weight) || !__builtin_isfinite(p.best_sampled_edge_weight)))
@@ -1229,13 +1229,13 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       : "ALL-uniform automatic sampling requires local edges and disabled drift"); return finish(false);
   }
   if (!count || count > 4 || !copied.max_iterations || copied.max_iterations > 4 ||
-      !copied.patience || (!chunk && copied.patience > 4) || !radii.max_stages || radii.max_stages > 64 ||
+      (!chunk && (!copied.patience || copied.patience > 4)) || !radii.max_stages || radii.max_stages > 64 ||
       selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
       (!all_moves && (!scoring.max_moves || scoring.max_moves > 4)) || !copied.source_bytes || !copied.initial_tree_bytes ||
       !scoring.scan_lanes || scoring.scan_lanes > 64 || (scoring.scan_lanes > 1 && !options_.score_bytes) ||
       (radii.refresh_whole && !radii.refresh_source_bytes) || (scoring.novelty_coefficient && !scoring.query_bytes)) {
     fail(err,errc::resource_limit,0,chunk
-      ? "automatic chunk needs count/chunk1..4, positive patience, stages1..64, radius2 and valid private limits"
+      ? "automatic chunk needs count/chunk1..4, stages1..64, radius2 and valid private limits"
       : "automatic rounds need count/iterations/patience1..4, stages1..64, radius2 and valid private limits");
     return finish(false);
   }
@@ -1548,7 +1548,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     trace.idle_iterations = report.idle_iterations;
     // Only the ORIGINAL pre-iteration objective is observed, AFTER full success.
     // Inner refresh scores and the post-import CURRENT are different facts.
-    if (report.idle_iterations >= copied.patience) {
+    if (copied.patience && report.idle_iterations >= copied.patience) {
       if (drift && drift->operation.enabled && global_iteration+1 < total) {
         if (!run_auto_drift(handle,iteration,drift_start+global_iteration*drift->operation.max_attempts*count,count,*drift,err,global_iteration)) {
           report.cancelled = report.cancelled || drift->drift[iteration].cancelled; return finish(false);

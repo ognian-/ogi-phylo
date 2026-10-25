@@ -77,6 +77,10 @@ merger_optimize_status(builder);
 merger_optimize_step(builder,4);
 ```
 
+Saved automatic runs also accept PATIENCE0 to continue to TOTAL without early
+stopping. They keep best and idle observations across chunks; disabled patience
+never triggers configured drift. One-shot automatic runs retain PATIENCE1..4.
+
 Use `rounds(all_profitable,...)` to collect every strictly profitable directed
 SPR record in traversal order. This move policy is independent of source-tree
 selection through `sampling(all_local,...)` or `sampling(all_uniform,...)`.

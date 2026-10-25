@@ -172,7 +172,7 @@ constexpr optimize_number_rule optimize_session_numbers[]{
   {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},
   {8,0,__UINT64_MAX__,nullptr},{9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},
   {10,1,__UINT64_MAX__,"TREE_BYTES must be positive"},{11,1,__UINT64_MAX__,"TOTAL must be positive"},
-  {12,1,__UINT64_MAX__,"PATIENCE must be positive"},{3,1,64,"STAGES must be 1..64"},
+  {12,0,__UINT64_MAX__,nullptr},{3,1,64,"STAGES must be 1..64"},
   {4,1,__UINT64_MAX__,"PAIR_CAP must be positive"},{5,0,__UINT64_MAX__,nullptr}
 };
 constexpr predicate prepared_subdags_matches[][2]{
