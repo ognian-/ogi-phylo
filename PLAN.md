@@ -7,7 +7,7 @@ C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-c
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign143 — native exact self-reference RF min/max sampling: planned
+## Campaign143 — native exact self-reference RF min/max sampling: qualified; closure pending
 
 Reference larch2 rf_minsum/rf_maxsum counts physical completions below/above,
 aggregates identical sample-descendant clades across genome variants, and uses
@@ -28,6 +28,18 @@ frontier111_review independent source/results. Witness T2 RF4/4, genome-multipli
 T3 RF8/4/4, polytomyT3 RF6/6/4 and local/full CDF. Weight drift is forbidden by
 larch2 and owned multi-sample begin is an extension, not the selected parity gap.
 External111-larch143.cVA9ZP; verify native foundation then derive integration.
+
+Sourcebc02c0a/tests02cea44 implement the native foundation; independent frozen
+source/oracle review passes. Pre-execution review corrected avoidable BFS
+observation-prefix overflow with exact two-word accumulation and final signed64
+extraction; local contribution/DP admission stays signed64. FIRST production
+26.860s/139388KiB passes with two retained indentation warnings, then formatting-
+only fixes. FIRST affected Release7 passes.710s, including NEW2 and five old
+controls; no App execution failure or retry has occurred. Reused test build
+24.190s/106580KiB includes final source refresh. FIRST ASan/TSan NEW2 each pass
+.335/.818s; all ten App commands exit0, with no failure/retry/production repair,
+passing replay or benchmark. Both lanes are drained and qualification passes;
+root counts Run1 only at the actual reviewed four-clean/native-drained checkpoint.
 
 ## Completed authorization — C106–110 / larch138–142
 

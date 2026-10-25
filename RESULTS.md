@@ -5,7 +5,15 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [parallel weight batches and minimum original-sample observation](#one-hundred-and-forty-second-campaign-parallel-weight-batches-and-minimum-original-sample-observation), qualified below. The actual audited four-clean/native-drained checkpoint at 2026-10-25 15:27:33 UTC completes5/5 and this goal; no sixth campaign is started. Earlier completed goals remain historical and are never recounted.
+Current authorization is C111–115 / larch143–147, **0/5 ACTIVE pending Run1 closure**. Native RF sampling below is qualified; earlier completed goals remain historical and are never recounted. Root counts this run only after reviewed commits and the actual four-clean/native-drained checkpoint.
+
+## One hundred and forty-third campaign: native exact self-reference RF min/max sampling
+
+Source `bc02c0a`/tests `02cea44` add a dedicated native RF plan, exact local or completion-counted selection, and owned/view/materialized sampling through the existing batch path. Physical completion counts above/below aggregate equal sample-descendant clades across genome variants; signed contributions T−2C and shiftΣC include singleton and real-root clades. Unary repeated clades may have C>T and negative natural sums. Two signed node tables and optional exact64 optimum counts remain; charged Patricia/count/order/sibling scratch retires before publication. Nonempty unique compatibility/first-sample identities and immutable source lifetime are explicit limits. Resident/script integration remains unfinished.
+
+Independent exhaustive physical-tree/clade-occurrence oracles pin RF4/4, genome-multiplicity8/4/4, polytomy6/6/4, local/full CDF and unary−12. Source-free literal payloads, signed/count boundaries54/55/63/64, exact/-1 quotas, SOURCE/CTRL admission, aliases, partial joins/cancel/reuse and legacy export/SPR fences are covered. Pre-execution review corrected avoidable BFS prefix overflow with exact two-word observation accumulation and final signed64 extraction; view replay uses its independent implementation.
+
+FIRST production19TUs passes26.860s/max-descendant139388KiB, retaining two indentation warnings before formatting-only fixes. FIRST affected Release7 passes.710s, including NEW2 and five existing controls. Reused test build9TUs24.190s/106580KiB includes final source/view refresh. FIRST ASan/TSan NEW2 each pass.335/.818s; their incremental builds21TUs20.962/17.271s are separate from runtime RSS113760/38348KiB. All ten App commands exit0 with no compile/runtime failure, retry, production repair, passing replay or benchmark. No resident/CLI qualification or scaling claim is made. Both lanes are drained; counting awaits root's actual reviewed four-clean/native-drained checkpoint. [Concise receipts and original logs](../ogi-phylo-results/campaign111-larch143.cVA9ZP/app-qualification-summary.txt) retain actual scopes/costs.
 
 ## One hundred and forty-second campaign: parallel weight batches and minimum original-sample observation
 
