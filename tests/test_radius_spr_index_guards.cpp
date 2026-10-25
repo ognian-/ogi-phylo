@@ -101,19 +101,23 @@ void joined_batch(uint32_t workers,bool enough,bool mixed){memory_budget source_
     CHECK(first.restored(trees[0])&&second.restored(trees[1])&&frozen.unchanged(source));
   }CHECK(!controller.current()&&!controller.scratch_current());
 }
-void parallel_rejects_index(){memory_budget source_memory{16*mib},controller{8*mib},work{16*mib},score{8*mib};graph source{};error e{};
+void parallel_scoring_modes(bool unknown){memory_budget source_memory{16*mib},controller{8*mib},work{16*mib},score{8*mib};graph source{};error e{};
   REQUIRE(rt::fixture(source,options(&source_memory),e));fitch_test::frozen frozen{source};working_tree tree{};radius_spr_parallel_lane lane{.working=&tree,.working_memory=&work,.memory=&score};
   radius_spr_candidate records[8]{};radius_spr_rank ranks[2]{};auto requested=options(nullptr,&source);radius_spr_parallel_job j{.id=12,.source=&source,.options=requested,.algorithm={2,8,1000000},
     .operation={2,8,working_fitch_scoring::affected_ancestors},.max_moves=2,.lanes=&lane,.lane_count=1,.candidates=records,.candidate_capacity=8,.ranks=ranks,.rank_capacity=2};
   sampling_spr_batch_metrics m{};{sampling_executor executor{};REQUIRE(executor.initialize(1,{.memory=&controller,.workers=1,.aggregate_owned_bytes=64*mib},e));
+    if(!unknown){REQUIRE(executor.run_radius_spr_parallel(j,m,e));CHECK(j.report.scan.complete&&j.report.scan.ranked_moves==2&&j.report.scan.index.prepared&&
+        j.report.scan.index.mask_bytes==6&&j.report.scan.index.queries==4&&m.succeeded==1&&tree.usable()&&!tree.trial_pending()&&
+        !tree.metrics.trial_committed&&!score.current()&&!score.scratch_current()&&frozen.unchanged(source));}
+    else {j.operation.scoring=working_fitch_scoring(255);
     uint8_t a[sizeof j]{},b[sizeof lane]{},c[sizeof m]{};memcpy(a,&j,sizeof j);memcpy(b,&lane,sizeof lane);memcpy(c,&m,sizeof m);const auto saved=observe(controller);
     CHECK(!executor.run_radius_spr_parallel(j,m,e)&&e.code!=errc::none&&!memcmp(a,&j,sizeof j)&&!memcmp(b,&lane,sizeof lane)&&!memcmp(c,&m,sizeof m)&&
-      !tree.memory()&&!work.current()&&!score.current()&&same(saved,observe(controller))&&frozen.unchanged(source));}
+      !tree.memory()&&!work.current()&&!score.current()&&same(saved,observe(controller))&&frozen.unchanged(source));}}
   CHECK(!controller.current());
 }
 } // namespace
 int main(){constexpr bool modes[]{false,true};constexpr uint32_t workers[]{1,4};for(bool all:modes)for(unsigned variant=0;variant<6;++variant)serial_boundaries(all,variant);
   for(unsigned variant=0;variant<8;++variant){rejected_roles(variant,false);rejected_roles(variant,true);}real_work_bounds(false,false);real_work_bounds(false,true);real_work_bounds(true,true);
   accepted_epoch_and_pending(working_fitch_leaf_access::point);accepted_epoch_and_pending(working_fitch_leaf_access::stream);
-  for(auto count:workers){joined_batch(count,false,false);joined_batch(count,true,false);joined_batch(count,true,true);}parallel_rejects_index();
-  if(!failures)puts("scan-local index guards pass: enum/owner/span admission, real N*S/trial bounds, rollback/retired SCORE, accepted epoch rebuild/default full, CAP1/prefix ranks, exact batch LIMIT/shared-source charge, drain/reuse/parallel rejection");return failures?1:0;}
+  for(auto count:workers){joined_batch(count,false,false);joined_batch(count,true,false);joined_batch(count,true,true);}parallel_scoring_modes(false);parallel_scoring_modes(true);
+  if(!failures)puts("scan-local index guards pass: enum/owner/span admission, real N*S/trial bounds, rollback/retired SCORE, accepted epoch rebuild/default full, CAP1/prefix ranks, exact batch LIMIT/shared-source charge, drain/reuse/parallel scoring modes");return failures?1:0;}

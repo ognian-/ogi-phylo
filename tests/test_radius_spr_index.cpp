@@ -2,6 +2,7 @@
 #include "spr_min_feedback_fixture.hpp"
 #include <ogi_phylo/anchored.hpp>
 #include <ogi_phylo/radius_spr_collect.hpp>
+#include <ogi_phylo/sampling_spr.hpp>
 #include <ogi_phylo/working_fitch_batch.hpp>
 #include <stdio.h>
 #include <stdlib.h>
@@ -163,8 +164,51 @@ int measure(bool indexed) {
   printf("measure indexed=%u repeats=50 nodes=128 tips=64 sites=37 tile=4 radius=2 cap=512 queries=%llu full_logical_node_cells=58963200 baseline_node_cells=%llu affected_nodes=%llu dirty_node_cells=%llu dirty_edge_cells=%llu mask_bytes=%llu workspace_bytes=%llu prepare_ns=%llu index_query_ns=%llu query_ns=%llu scan_ns=%llu initialize_ns=%llu cleanup_ns=%llu loop_ns=%llu source_current=%llu work_current=%llu work_peak=%llu score_current=%llu score_peak=%llu score_scratch_peak=%llu score_allocations=%llu score_copy_bytes=%llu\n",unsigned(indexed),(unsigned long long)queries,(unsigned long long)baseline_cells,(unsigned long long)affected,(unsigned long long)dirty_cells,(unsigned long long)dirty_edges,(unsigned long long)masks,(unsigned long long)workspace,(unsigned long long)prepare,(unsigned long long)index_query,(unsigned long long)query,(unsigned long long)wall,(unsigned long long)init_ns,(unsigned long long)cleanup_ns,(unsigned long long)elapsed,(unsigned long long)source_memory.current(),(unsigned long long)working_memory.current(),(unsigned long long)working_memory.peak(),(unsigned long long)score.current(),(unsigned long long)score.peak(),(unsigned long long)score.scratch_peak(),(unsigned long long)score.allocation_count(),(unsigned long long)score.tracked_copy_bytes());
   return working_memory.current() || score.current() || !frozen.unchanged(source) ? 9 : 0;
 }
+// Optional App136 ROOT-only fresh-TREE parallel comparison. The literal SOURCE
+// and 374-record oracle remain exactly those of the qualified serial measure.
+int parallel_measure(bool indexed,unsigned workers) {
+  memory_budget source_memory{32*mib},control{16*mib}; graph source{}; error err{};
+  if (!balanced(source,options(source_memory),err,64,37)) return 2; fitch_test::frozen frozen{source};
+  memory_budget work[4]{memory_budget{32*mib},memory_budget{32*mib},memory_budget{32*mib},memory_budget{32*mib}};
+  memory_budget score[4]{memory_budget{16*mib},memory_budget{16*mib},memory_budget{16*mib},memory_budget{16*mib}};
+  sampling_executor executor{}; if (!executor.initialize(workers,{.memory=&control,.workers=workers,.aggregate_owned_bytes=512*mib},err)) return 3;
+  radius_spr_candidate first[512]{}; radius_spr_rank first_ranks[4]{};
+  uint64_t api{},joined{},query{},prepare{},leaf_query{},baseline_cells{},dirty_cells{},dirty_edges{},affected{},copies{},masks{},workspace{},query_workspace{},initialize{},enumerate{},queries{},tasks{};
+  const auto began=now();
+  for (unsigned repeat=0;repeat<50;++repeat) {
+    working_tree trees[4]{}; radius_spr_parallel_lane lanes[4]{};
+    for (unsigned i=0;i<workers;++i) { lanes[i].working=&trees[i]; lanes[i].working_memory=&work[i]; lanes[i].memory=&score[i]; }
+    radius_spr_candidate candidates[512]{}; radius_spr_rank ranks[4]{}; auto init=options(source_memory,storage_backend::chain,genome_mode::shared,&source); init.memory=nullptr;
+    radius_spr_parallel_job job{.source=&source,.options=init,.algorithm={4,37,1000000},.operation={2,512,indexed?working_fitch_scoring::affected_ancestors:working_fitch_scoring::full_tree},
+      .max_moves=4,.lanes=lanes,.lane_count=workers,.candidates=candidates,.candidate_capacity=512,.ranks=ranks,.rank_capacity=4};
+    sampling_spr_batch_metrics batch{}; const auto at=now();
+    if (!executor.run_radius_spr_parallel(job,batch,err)) { fprintf(stderr,"parallel measure error %u %s\n",unsigned(err.code),err.message); return 4; }
+    api+=now()-at; const auto& r=job.report.scan; const auto& x=r.index;
+    if (!r.complete || !job.report.journal_complete || r.pairs!=374 || r.scored_pairs!=248 || r.query_count!=249 || !frozen.unchanged(source)) return 5;
+    if (!repeat) { memcpy(first,candidates,sizeof(first)); memcpy(first_ranks,ranks,sizeof(ranks));
+      printf("scan baseline=%llu ua=%llu pairs=%llu invalid=%llu scored=%llu profitable=%llu ties=%llu worse=%llu queries=%llu ranks=%llu\n",(unsigned long long)r.baseline_score,(unsigned long long)r.baseline_ua_score,(unsigned long long)r.pairs,(unsigned long long)r.invalid_pairs,(unsigned long long)r.scored_pairs,(unsigned long long)r.profitable_pairs,(unsigned long long)r.ties,(unsigned long long)r.worse,(unsigned long long)r.query_count,(unsigned long long)r.ranked_moves);
+      printf("admission source_current=%llu controller_current=%llu reserved_bytes=%llu\n",(unsigned long long)job.report.source_current_bytes,(unsigned long long)job.report.controller_current_bytes,(unsigned long long)job.report.reserved_bytes);
+    }
+    for (uint64_t i=0;i<374;++i) { const auto& a=candidates[i]; const auto& b=first[i]; if (a.src!=b.src || a.dst!=b.dst || a.lca!=b.lca || a.valid!=b.valid || a.score!=b.score || a.ua_score!=b.ua_score) return 6; }
+    for (unsigned i=0;i<4;++i) if (memcmp(ranks+i,first_ranks+i,sizeof(ranks[i]))) return 7;
+    for (unsigned i=0;i<workers;++i) { if (score[i].current() || trees[i].trial_pending() || trees[i].metrics.trial_committed) return 8;
+      if (!repeat) printf("lane index=%u begin=%llu end=%llu queries=%llu build_cells=%llu mask_bytes=%llu dirty_cells=%llu query_workspace_bytes=%llu\n",i,(unsigned long long)lanes[i].begin,(unsigned long long)lanes[i].end,(unsigned long long)lanes[i].report.query_count,(unsigned long long)lanes[i].report.index.baseline_node_site_cells,(unsigned long long)lanes[i].report.index.mask_bytes,(unsigned long long)lanes[i].report.index.node_site_cells,(unsigned long long)lanes[i].report.index.query_workspace_bytes);
+    }
+    joined+=r.scan_ns; query+=r.query_ns; prepare+=x.prepare_ns; leaf_query+=x.query_ns; baseline_cells+=x.baseline_node_site_cells; dirty_cells+=x.node_site_cells; dirty_edges+=x.edge_site_cells; affected+=x.affected_nodes;
+    initialize+=job.report.initialize_ns; enumerate+=job.report.enumeration_ns; queries+=r.query_count; tasks+=batch.submitted;
+    if (x.mask_bytes>masks) masks=x.mask_bytes; if (x.workspace_bytes>workspace) workspace=x.workspace_bytes; if (x.query_workspace_bytes>query_workspace) query_workspace=x.query_workspace_bytes;
+  }
+  const auto loop=now()-began;
+  for (uint64_t i=0;i<374;++i) { const auto& a=first[i]; printf("candidate index=%llu src=%llu dst=%llu lca=%llu valid=%u score=%llu ua=%llu\n",(unsigned long long)i,(unsigned long long)a.src,(unsigned long long)a.dst,(unsigned long long)a.lca,unsigned(a.valid),(unsigned long long)a.score,(unsigned long long)a.ua_score); }
+  for (unsigned i=0;i<4;++i) { const auto& a=first_ranks[i]; printf("rank index=%u candidate=%llu src=%llu dst=%llu score=%llu ua=%llu\n",i,(unsigned long long)a.candidate_index,(unsigned long long)a.src,(unsigned long long)a.dst,(unsigned long long)a.score,(unsigned long long)a.ua_score); }
+  for (unsigned i=0;i<workers;++i) { if (work[i].current() || score[i].current()) return 9; copies+=score[i].tracked_copy_bytes();
+    printf("budget lane=%u work_limit=%llu work_current=%llu work_peak=%llu score_limit=%llu score_current=%llu score_peak=%llu score_scratch_peak=%llu score_allocations=%llu score_copies=%llu\n",i,(unsigned long long)work[i].limit(),(unsigned long long)work[i].current(),(unsigned long long)work[i].peak(),(unsigned long long)score[i].limit(),(unsigned long long)score[i].current(),(unsigned long long)score[i].peak(),(unsigned long long)score[i].scratch_peak(),(unsigned long long)score[i].allocation_count(),(unsigned long long)score[i].tracked_copy_bytes()); }
+  printf("parallel_measure indexed=%u workers=%u repeats=50 nodes=128 tips=64 sites=37 tile=4 radius=2 cap=512 queries=%llu tasks=%llu full_logical_node_cells=58963200 baseline_node_cells=%llu affected_nodes=%llu dirty_node_cells=%llu dirty_edge_cells=%llu mask_bytes=%llu workspace_bytes=%llu query_workspace_bytes=%llu score_copy_bytes=%llu prepare_ns=%llu index_query_SUM_ns=%llu query_SUM_ns=%llu joined_scan_ns=%llu initialize_ns=%llu enumerate_ns=%llu api_wall_ns=%llu loop_ns=%llu source_current=%llu controller_current=%llu\n",unsigned(indexed),workers,(unsigned long long)queries,(unsigned long long)tasks,(unsigned long long)baseline_cells,(unsigned long long)affected,(unsigned long long)dirty_cells,(unsigned long long)dirty_edges,(unsigned long long)masks,(unsigned long long)workspace,(unsigned long long)query_workspace,(unsigned long long)copies,(unsigned long long)prepare,(unsigned long long)leaf_query,(unsigned long long)query,(unsigned long long)joined,(unsigned long long)initialize,(unsigned long long)enumerate,(unsigned long long)api,(unsigned long long)loop,(unsigned long long)source_memory.current(),(unsigned long long)control.current());
+  return frozen.unchanged(source)?0:10;
+}
 }
 int main(int argc,char** argv) {
+  if (argc==4 && !strcmp(argv[1],"--measure") && (!strcmp(argv[2],"full") || !strcmp(argv[2],"index")) && (!strcmp(argv[3],"1") || !strcmp(argv[3],"4"))) return parallel_measure(!strcmp(argv[2],"index"),!strcmp(argv[3],"4")?4:1);
   if (argc==3 && !strcmp(argv[1],"--measure") && (!strcmp(argv[2],"full") || !strcmp(argv[2],"index"))) return measure(!strcmp(argv[2],"index"));
   if (argc!=1) return 2; science(); return failures?1:0;
 }
