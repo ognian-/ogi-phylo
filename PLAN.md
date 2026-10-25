@@ -2,13 +2,35 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **6/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **7/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign154 — scripted random outer optimization: qualified
+## Campaign155 — native random continuation and owned cursors: planned
+
+Selected after actual Run7 closure2026-10-25 22:01:54 UTC at App42bd5ce/shared3c80e39/
+C97dd4be/libogi cd0b04f. Header+merger add random_run_options/progress/state,
+chunk/status reports and collect_merger_random_chunk, begin_merger_random,
+step_merger_random, inspect_merger_random. New cursor profile defaults TOTAL10/
+P0 disabled; positive uint64 P enables patience. rounds.max_iterations is the
+real cap1..4 per call, including begin(default1); step supplies its next cap.
+Fixed binding ignores only cap. Full TOTAL*(A+1) IDs/TOTAL*T attempts/carry
+windows precede admission; min(cap,remaining) bounds work/report storage. Work
+counters are local; trace iterations/sample IDs and saved RNG/objective/best/
+idle/revision/cumulative counters stay global. Admitted failure is terminal with
+actual prefix; cheap state is unchanged. Owned admitted random/automatic begins
+clear the opposite cursor, preserving one owned initialized strategy without
+a discriminator/framework. Existing workspace iteration helper and one-shot
+limits/bytes/writer remain. Focus beyond4 TOTAL10/P0 chunks1+4+4+1/continuous2000
+draws and literal alternate/objective streams, caller-owned/owned equivalence,
+stale/cheap/failure/retire/restart boundaries. No kernel/pool/script extension.
+Affected Release/NEW A/T, independent science/guard review/concise costs/original
+failures; App max2 within root2+2. External123-larch155.HJWJof. No implementation/
+check result claimed; two later successors unselected. Root commits before code.
+
+## Campaign154 — scripted random outer optimization: complete
 
 Selected after actual Run6 closure2026-10-25 21:26:58 UTC at Appe2e46f0/sharedc0df9a6/
 Cd689c9a/libogi cd0b04f. Six private grammar/syntax/semantics/dispatch/automatic-
@@ -41,7 +63,8 @@ only retry.052s completes6; FIRST ASan/TSan NEW2 .585/1.339s pass.
 [Receipts](../ogi-phylo-results/campaign122-larch154.6bHuHx/app-qualification-summary.txt)
 retain original epochs/incremental costs. No production repair/unchanged replay/
 benchmark/App153 matrix; native kernels/owners/reference boundaries stay.
-Count stays6/10 pending root's actual four-clean/native-idle checkpoint.
+Actual root four-clean/native-idle closure2026-10-25 22:01:54 UTC completed Run7
+at7/10; Campaign155 follows after its plan commit.
 
 ## Campaign153 — native reference random alternatives: complete
 
