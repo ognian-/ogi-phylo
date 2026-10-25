@@ -7,7 +7,7 @@ C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-c
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign145 — scripted RF objectives and factored sampling-mode grammar: planned
+## Campaign145 — scripted RF objectives and factored sampling-mode grammar: qualified; paired closure pending
 
 Selected after actual paired closure16:38:54 UTC. Append rf_minsum,
 rf_minsum_uniform,rf_maxsum,rf_maxsum_uniform IDs6..9. Factor common 8-atom wrapper
@@ -23,6 +23,19 @@ app143_build App maxj2/C testpeer, frontier111_review source/results. Verify bot
 objectives/policies, COUNT4 P4, begin/step/status, refresh/proper/chunks/signed
 display, cheap/admitted failures, ordering/once-only/pipe and source-free payload.
 No new kernel; external113-larch145.WhBrAS. Derive Run4 from verified results.
+
+Source834aa81/testse6dbc49+repaird773819 pass independent frozen grammar/response/
+science/guard reviews. FIRST production
+11.190s/131096KiB passes. FIRST Release9/11 retains old8 and NEW CLI; failed
+NEW native2 reveal TEST harness errors: an enabled absent optional predecessor,
+checking a refine offset after invalid dispatch overwrites it, and writing a
+proper-begin response into a previously read update stream. Narrow fixes disable
+the optional binding, save the refine offset and use a fresh capture file;
+all fact/location/proper/RF/payload checks remain. Failed-NEW2-only retry passes,
+completing11/29CLI; FIRST ASan/TSan NEW3/4CLI each pass1.995/5.258s. Help-only
+bfb962c rebuilds naturally with the failed tests; no production logic repair
+or passing-target replay. Both lanes are drained; root counts Run3 at the actual
+reviewed four-clean/native-drained checkpoint.
 
 ## Campaign144 — typed resident RF optimizer and resume: complete
 
