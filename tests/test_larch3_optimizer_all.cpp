@@ -1,6 +1,7 @@
 #include "optimizer_all_fixture.hpp"
 #include "larch3_science_fixture.hpp"
 #include <ogi_phylo/save_native.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -38,7 +39,8 @@ void weighted_zero(const larch3::resident_merger_auto_best_report& r){
     !r.evaluation_batches_verified&&!r.evaluation_batches_completed&&!r.evaluation_last.eligible);
   for(unsigned i=0;i<4;++i){CHECK(!r.evaluated[i]&&!r.negative[i]&&!r.selected_count[i]&&!r.cost_last[i].attempted&&
       !r.query[i].current_bytes&&!r.query[i].peak_bytes&&!r.query[i].allocations);
-    for(const auto& selected:r.selected[i])CHECK(!selected.move.candidate_index&&!selected.move.src&&!selected.move.dst&&
+    for(const auto& selected:r.selected[i])CHECK(selected.move.candidate_index==spr_no_id&&selected.move.src==spr_no_id&&
+      selected.move.dst==spr_no_id&&selected.move.lca==spr_no_id&&!selected.move.score&&!selected.move.ua_score&&
       !selected.parsimony_delta&&!selected.cost&&!selected.novel_partitions);}}
 void retired(const larch3::resident_merger_auto_rounds_report& r,uint64_t count){const auto& last=r.last.last;const auto& c=last.common;
   CHECK(!r.initial_source.current_bytes&&!r.last.refresh_source.current_bytes&&!c.controller.current_bytes&&

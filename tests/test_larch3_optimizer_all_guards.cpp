@@ -85,8 +85,9 @@ void unweighted(const chunk& r) {
     !b.evaluation_last.eligible && !b.evaluation_last.added && !b.evaluation_last.batch.started);
   for (unsigned i=0;i<4;++i) {
     CHECK(!b.evaluated[i] && !b.negative[i] && !b.selected_count[i] && !b.cost_last[i].attempted);
-    for (const auto& recipe:b.selected[i]) CHECK(!recipe.move.candidate_index && !recipe.move.src && !recipe.move.dst &&
-      !recipe.move.score && !recipe.move.ua_score && !recipe.parsimony_delta && !recipe.cost && !recipe.novel_partitions);
+    for (const auto& recipe:b.selected[i]) CHECK(recipe.move.candidate_index==spr_no_id && recipe.move.src==spr_no_id &&
+      recipe.move.dst==spr_no_id && recipe.move.lca==spr_no_id && !recipe.move.score && !recipe.move.ua_score &&
+      !recipe.parsimony_delta && !recipe.cost && !recipe.novel_partitions);
   }
   for (uint64_t s=0;s<n.last.attempted_stages && s<64;++s) {
     const auto& t=n.last.stages[s];
@@ -168,10 +169,16 @@ void boundary(const char* path, uint64_t count, uint64_t lanes, bool enough) {
       const auto& n=r.work.rounds; const auto& b=n.last.last; const auto& c=b.common;
       CHECK(r.admitted && r.completed && n.completed_iterations==1 && n.baseline_added==count && !n.alternatives_added &&
         r.after.next_iteration==1 && r.after.public_add_attempts==count && n.initial.sampling.succeeded==count &&
-        n.initial.assignment.succeeded==count && c.phase.search.succeeded==count && main.current()==memory.current &&
+        n.initial.assignment.succeeded==count && c.phase.search.started && c.phase.search.submitted==count*lanes &&
+        c.phase.search.succeeded==count*lanes && !c.phase.search.failed && !c.phase.search.cancelled && main.current()==memory.current &&
         c.reserved_bytes==expected && b.parallel.lanes==(lanes>1?lanes:0));
       for (uint64_t i=0;i<count;++i) CHECK(c.phase.jobs[i].working.planned_additional_node_slots==128 &&
-        !c.phase.jobs[i].search.ranked_moves && c.phase.jobs[i].search.complete);
+        c.phase.jobs[i].search_status==sampling_job_status::succeeded && !c.phase.jobs[i].search.ranked_moves &&
+        c.phase.jobs[i].search.complete && !c.phase.jobs[i].search.incomplete);
+      if (lanes>1) CHECK(b.parallel.attempted_scans==count && b.parallel.completed_scans==count &&
+        b.parallel.submitted==count*lanes && b.parallel.succeeded==count*lanes && !b.parallel.failed && !b.parallel.cancelled &&
+        b.parallel.last_batch.started && b.parallel.last_batch.submitted==lanes && b.parallel.last_batch.succeeded==lanes &&
+        !b.parallel.last_batch.failed && !b.parallel.last_batch.cancelled);
       const saved old_state{cursor}; const saved old_report{r}; auto& alias=*reinterpret_cast<error*>(&cursor);
       CHECK(!w.collect_merger_auto_chunk(h,12,count,p,cursor,r,alias) && old_state.matches(cursor) && old_report.matches(r));
     }
@@ -279,10 +286,21 @@ void scan_prefix_and_restart(const char* path, uint32_t workers, bool later) {
       r.work.rounds.initial.complete && r.work.rounds.iterations[0].collector_entered &&
       r.work.rounds.last.completed_stages==uint64_t(later) && r.work.rounds.last.attempted_stages==1+uint64_t(later) &&
       r.work.rounds.baseline_added==1+uint64_t(later) && r.work.rounds.alternatives_added==(later?2u:0u) &&
-      r.work.public_add_attempts==(later?4u:1u) && r.work.rounds.last.last.common.phase.search.failed==1 &&
+      r.work.public_add_attempts==(later?4u:1u) &&
       !r.work.rounds.last.last.common.replay_batches_attempted &&
       r.work.rounds.status.phase==larch3::merger_phase::ready && frozen.unchanged(*old) &&
       main.current()==live && w.reserved_bytes()==held); unweighted(r);
+    const auto& details=r.work.rounds.last.last; const auto& c=details.common; const auto& row=c.phase.jobs[0];
+    CHECK(row.status==sampling_job_status::failed && row.search_status==sampling_job_status::failed &&
+      row.search.incomplete && !row.search.complete && !row.search.ranked_moves && !c.phase.search.succeeded &&
+      !c.phase.search.cancelled && c.phase.search.started==(workers==1) &&
+      c.phase.search.submitted==uint64_t(workers==1) && c.phase.search.failed==uint64_t(workers==1));
+    // A parallel cap failure exits during coordinator enumeration, before any lane task is submitted.
+    if (workers>1) CHECK(details.parallel.attempted_scans==1+uint64_t(later) &&
+      details.parallel.completed_scans==uint64_t(later) && details.parallel.submitted==workers*uint64_t(later) &&
+      details.parallel.succeeded==workers*uint64_t(later) && !details.parallel.failed && !details.parallel.cancelled &&
+      !details.parallel.last_batch.started && !details.parallel.last_batch.submitted && !details.parallel.last_batch.succeeded &&
+      !details.parallel.last_batch.failed && !details.parallel.last_batch.cancelled && details.parallel.last.scan.incomplete);
     const auto wanted=later?r2_prefix():ac::prefix(0);
     CHECK(wanted.nodes==(later?17u:14u) && wanted.count==(later?26u:19u) && wanted.mutations==(later?18u:15u));
     larch3::object_handle prefix{}; REQUIRE(w.publish_merger_prepared("prefix",h,prefix,pub,e));
@@ -331,7 +349,9 @@ void native_poison(const char* path, uint32_t workers) {
       r.work.rounds.status.phase==larch3::merger_phase::failed && r.work.rounds.merge.graphs_added==2 &&
       r.work.rounds.merge.add_calls==3 && r.work.rounds.merge.add_failures==1);
     const auto& c=r.work.rounds.last.last.common; const auto& row=c.last.jobs[0];
-    CHECK(c.phase.search.succeeded==1 && c.phase.jobs[0].search.ranked_moves==2 &&
+    CHECK(c.phase.search.started && c.phase.search.submitted==workers && c.phase.search.succeeded==workers &&
+      !c.phase.search.failed && !c.phase.search.cancelled && c.phase.jobs[0].search_status==sampling_job_status::succeeded &&
+      c.phase.jobs[0].search.complete && !c.phase.jobs[0].search.incomplete && c.phase.jobs[0].search.ranked_moves==2 &&
       c.replay_batches_attempted==1 && c.replay_batches_verified==1 && !c.replay_batches_completed &&
       !c.last.rank && !c.last.added && row.begun && row.rolled_back && row.selected.candidate_index==6 &&
       row.assignment.verified && row.assignment.add_attempted && !row.assignment.added && frozen.unchanged(*old)); unweighted(r);
