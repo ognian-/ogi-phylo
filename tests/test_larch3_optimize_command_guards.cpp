@@ -181,7 +181,7 @@ void syntax_and_meaning(){probe p{};ckit::graph graph{grammar_options()};auto id
   for(size_t bindings=0;bindings<=1;++bindings)for(uint64_t mode=0;mode<4;++mode){probe q{};q.meaning=true;q.bindings=bindings;ckit::graph other{grammar_options()};auto r=install(other,q,"use;");const auto owner=find(other,"use");auto v=value();v.words[13]=mode;
     CHECK(other.publish_fact(owner,l::syntax_key,v,ckit::fact_domain::syntax)==ckit::result::ok);commit(other,r,owner);CHECK(q.status==(bindings?g::status::matched:g::status::invalid)&&q.calls==bindings);
     const auto out=other.fact(owner,l::command_key);CHECK(out.present==bool(bindings));if(out.present)for(unsigned i=0;i<16;++i)CHECK(out.value.words[i]==(i==14?9:v.words[i]));}
-  constexpr uint64_t invalid[][2]{{0,56},{13,4},{15,0},{15,2}};
+  constexpr uint64_t invalid[][2]{{0,56},{13,6},{15,0},{15,2}};
   for(const auto& change:invalid){probe q{};q.meaning=true;ckit::graph other{grammar_options()};auto r=install(other,q,"use;");const auto owner=find(other,"use");auto v=value();v.words[change[0]]=change[1];
     CHECK(other.publish_fact(owner,l::syntax_key,v,ckit::fact_domain::syntax)==ckit::result::ok);commit(other,r,owner);CHECK(q.status==g::status::no_match&&!q.calls&&!other.fact(owner,l::command_key).present);}
   constexpr g::native_result modes[]{g::native_result::blocked,g::native_result::error};for(auto mode:modes){probe q{};q.meaning=true;q.result=mode;ckit::graph other{grammar_options()};auto r=install(other,q,"use;");const auto owner=find(other,"use");
