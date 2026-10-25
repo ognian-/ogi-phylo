@@ -580,7 +580,8 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
           : "optimizer rounds grammar configuration failure",rounds.problem); return;
       }
       for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
-      syntax.words[13]=uint64_t(sampling.mode);
+      syntax.words[13]=uint64_t(sampling.mode) |
+        (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable ? grammar_detail::optimize_move_policy_bit : 0);
       if (drift_begin) {
         grammar_detail::optimize_drift_syntax drift{};
         status=grammar_detail::recognize_optimize_drift(context,session.drift_range,session.outer.wrapper,drift);
@@ -642,7 +643,9 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     const auto origin=context.subject().source.begin;
     syntax.words[1]=context.token_at(optimizer.name.begin).source.begin-origin;
     syntax.words[2]=context.token_at(optimizer.name.end-1).source.end-origin;
-    syntax.words[13]=uint64_t(sampling.mode); syntax.words[list_name_count_word]=1;
+    syntax.words[13]=uint64_t(sampling.mode) |
+      (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable ? grammar_detail::optimize_move_policy_bit : 0);
+    syntax.words[list_name_count_word]=1;
     delta.narrow(optimizer.candidates);
     if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
     return;
@@ -1148,8 +1151,10 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
   };
   const auto kind=value.words[0];
   const bool begin=kind==grammar_detail::merger_optimize_begin_kind;
+  const auto sampling=grammar_detail::optimize_sampling_value(value.words[13]);
+  const bool all_moves=grammar_detail::optimize_move_value(value.words[13])==grammar_detail::optimize_move_policy::all_profitable;
   if (!opaque || !inputs || count!=2 || action>2 || value.words[list_name_count_word]!=1 ||
-      (action==0 ? !begin || value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform)
+      (action==0 ? !begin || uint64_t(sampling)>uint64_t(grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform)
                         : action==1 ? kind!=grammar_detail::merger_optimize_step_kind
                                                         : kind!=grammar_detail::merger_optimize_status_kind)) {
     diagnostics.fail("invalid optimizer session native grammar binding",context.subject().source); return failed();
@@ -1188,7 +1193,7 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
     }
     if (i==8) {
       uint64_t history{},edges{},candidates{},ranks{},bytes{};
-      if (!checked_mul(number,2,history) || !checked_add(history,1,history) ||
+      if (!checked_mul(number,2,history) || (!all_moves && !checked_add(history,1,history)) ||
           !checked_mul(history,value.words[3],history) || !checked_mul(history,4,edges) ||
           edges>uint64_t(__INT64_MAX__) || history>__SIZE_MAX__/(2*sizeof(uint64_t)) ||
           !checked_mul(number,sizeof(radius_spr_candidate),candidates) ||
@@ -1241,7 +1246,7 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
     problem=diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  const auto mode=grammar_detail::optimize_sampling_mode(value.words[13]);
+  const auto mode=grammar_detail::optimize_sampling_value(value.words[13]);
   if (mode!=grammar_detail::optimize_sampling_mode::minimum &&
       mode!=grammar_detail::optimize_sampling_mode::minimum_uniform &&
       mode!=grammar_detail::optimize_sampling_mode::minimum_ua_free &&
@@ -1313,7 +1318,7 @@ ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
   if (!opaque || !inputs || count!=2 || action || value.words[0]!=grammar_detail::merger_optimize_kind ||
-      value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform) ||
+      uint64_t(grammar_detail::optimize_sampling_value(value.words[13]))>uint64_t(grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform) ||
       value.words[list_name_count_word]!=1) {
     diagnostics.fail("invalid optimizer native grammar binding",context.subject().source); return failed();
   }
@@ -1331,7 +1336,8 @@ ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     return failed();
   }
   for (size_t i=0;i<10;++i) {
-    const auto rule=grammar_detail::optimize_numeric_rule(i); const auto packed=value.words[rule.word];
+    const auto rule=grammar_detail::optimize_numeric_rule(i,grammar_detail::optimize_move_value(value.words[13]));
+    const auto packed=value.words[rule.word];
     const raw_token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32))}; uint64_t number{};
     if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
     value.words[rule.word]=number;
@@ -3945,7 +3951,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         operation.radii.refresh_seed=value.words[6]; operation.radii.refresh_source_bytes=value.words[9];
         operation.radii.scoring.parsimony_coefficient=1; operation.radii.scoring.novelty_coefficient=0;
         operation.radii.scoring.delta_ceiling=-1; operation.radii.scoring.max_moves=1;
-        switch (grammar_detail::optimize_sampling_mode(value.words[13])) {
+        if (grammar_detail::optimize_move_value(value.words[13])==grammar_detail::optimize_move_policy::all_profitable) {
+          operation.move_policy=automatic_move_policy::all_profitable; operation.radii.scoring.max_moves=0;
+        }
+        switch (grammar_detail::optimize_sampling_value(value.words[13])) {
           case grammar_detail::optimize_sampling_mode::minimum: break;
           case grammar_detail::optimize_sampling_mode::minimum_uniform:
             operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
@@ -4019,7 +4028,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       operation.radii.refresh_seed=value.words[6]; operation.radii.refresh_source_bytes=value.words[9];
       operation.radii.scoring.parsimony_coefficient=1; operation.radii.scoring.novelty_coefficient=0;
       operation.radii.scoring.delta_ceiling=-1; operation.radii.scoring.max_moves=value.words[5];
-      switch (grammar_detail::optimize_sampling_mode(value.words[13])) {
+      if (grammar_detail::optimize_move_value(value.words[13])==grammar_detail::optimize_move_policy::all_profitable)
+        operation.move_policy=automatic_move_policy::all_profitable;
+      switch (grammar_detail::optimize_sampling_value(value.words[13])) {
         case grammar_detail::optimize_sampling_mode::minimum: break;
         case grammar_detail::optimize_sampling_mode::minimum_uniform:
           operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
@@ -4726,6 +4737,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_publish_trimmed(DEST,M,SOURCE_BYTES); publishes all minimum-record-cost paths, then save(DEST,path).\n"
         "merger_optimize(M,SEED,START,COUNT,sampling(MODE,SOURCE_BYTES,TREE_BYTES),rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K));\n"
         "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
+        "rounds(all_profitable,ITERATIONS,PATIENCE,STAGES,PAIR_CAP,0) selects every strict profitable directed move; sampling MODE independently selects source trees.\n"
+        "Begin also accepts rounds(all_profitable,TOTAL,PATIENCE,STAGES,CAP,MAX); saved max_moves=0, drift disabled.\n"
         "Edge-weight modes support COUNT1..4 with disabled drift; patience takes MIN actual original whole-sample edge-weight sum.\n"
         "Exact weight ties retain the first logical sample ID; strict preparation minima print separately.\n"
         "RF modes minimize/maximize summed RF against CURRENT's physical trees; _uniform counts optimal completions.\n"
@@ -4735,7 +4748,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "SOURCE_BYTES admits distinct initial/refresh owners; TREE_BYTES limits initial TREEs. Publish/trim/save remain explicit.\n"
         "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX));\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
-        "  COUNT/K1; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
+        "  COUNT1; weighted K1 or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS));\n"
         "  Four minimum modes only (including UA-free); SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"

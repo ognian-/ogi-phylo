@@ -275,6 +275,7 @@ constexpr production prepared_subdags_alternatives[]{
 constexpr syntax_description prepared_subdags_syntax{prepared_subdags_alternatives,3,true};
 constexpr atom sampling_keyword{atom_kind::literal,{"sampling",8}};
 constexpr atom rounds_keyword{atom_kind::literal,{"rounds",6}};
+constexpr atom all_profitable_moves{atom_kind::literal,{"all_profitable",14}};
 constexpr atom minimum_mode{atom_kind::literal,{"minimum",7}};
 constexpr atom minimum_uniform_mode{atom_kind::literal,{"minimum_uniform",15}};
 constexpr atom all_local_mode{atom_kind::literal,{"all_local",9}};
@@ -336,8 +337,12 @@ constexpr production optimize_sampling_modes[]{
 };
 constexpr syntax_description optimize_sampling_mode_syntax{optimize_sampling_modes,12,true};
 constexpr atom optimize_rounds[]{rounds_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
-constexpr production optimize_rounds_alternatives[]{{1,0,optimize_rounds,12}};
-constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,1,true};
+constexpr atom optimize_all_rounds[]{rounds_keyword,opening,all_profitable_moves,comma,
+  re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
+constexpr production optimize_rounds_alternatives[]{
+  {1,0,optimize_rounds,12},{2,0,optimize_all_rounds,14}
+};
+constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,2,true};
 constexpr atom drift_keyword{atom_kind::literal,{"drift",5}};
 constexpr atom drift_uniform{atom_kind::literal,{"uniform",7}}, drift_weighted{atom_kind::literal,{"weighted",8}};
 constexpr atom drift_final{atom_kind::literal,{"final",5}}, drift_checkpoints{atom_kind::literal,{"checkpoints",11}};
@@ -1184,7 +1189,7 @@ const char* optimize_session_command_signature(uint64_t kind) noexcept {
     : "expected merger_optimize_status(M)";
 }
 const char* optimize_session_rounds_signature() noexcept {
-  return "expected rounds(TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES)";
+  return "expected rounds([all_profitable,]TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES)";
 }
 ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
     token_range range, ckit::grammarlet_handle expected_parent, optimize_sampling_syntax& output) noexcept {
@@ -1233,12 +1238,16 @@ ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
   const auto matched=match(optimize_rounds_inner,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  if (matches.count!=1) return status::invalid;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>2) return status::invalid;
   optimize_rounds_syntax prepared{}; prepared.inner=arguments;
+  const bool all_moves=matches.matches[0].id==2;
+  if (all_moves && arguments.ranges[0].end!=arguments.ranges[0].begin+1) return status::native_error;
+  prepared.move_policy=all_moves ? optimize_move_policy::all_profitable : optimize_move_policy::weighted_best;
+  const size_t first=all_moves ? 4 : 2;
   for (size_t i=0;i<5;++i) {
     const auto& capture=matches.matches[0].captures[i];
-    if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
-    prepared.expressions[i]=arguments.ranges[i];
+    if (!capture.present || capture.begin!=first+2*i || capture.end!=capture.begin+1) return status::invalid;
+    prepared.expressions[i]=arguments.ranges[i+size_t(all_moves)];
   }
   output=prepared; return status::matched;
 }
@@ -1279,7 +1288,7 @@ const char* optimize_drift_signature() noexcept {
 }
 const char* optimize_command_signature() noexcept { return "expected merger_optimize(M,S,I,N,sampling(...),rounds(...))"; }
 const char* optimize_sampling_signature() noexcept { return "expected sampling(MODE,SOURCE_BYTES,TREE_BYTES)"; }
-const char* optimize_rounds_signature() noexcept { return "expected rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K)"; }
+const char* optimize_rounds_signature() noexcept { return "expected rounds([all_profitable,]ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K)"; }
 
 ckit::grammar::status recognize_budgeted_command(ckit::context& context,
     size_t begin, size_t end, budgeted_command_syntax& output) noexcept {

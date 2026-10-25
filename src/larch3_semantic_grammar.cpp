@@ -39,18 +39,18 @@ constexpr semantic_description expression_meaning{
   inputs,2,expression_clauses,7,command_key,ckit::fact_domain::semantic
 };
 constexpr predicate optimize_matches[][3]{
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,10},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,__UINT64_MAX__,11},{0,15,__UINT64_MAX__,1}}
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,2},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,3},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,4},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,9},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,10},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_kind},{0,13,optimize_sampling_match_mask,11},{0,15,__UINT64_MAX__,1}}
 };
 constexpr clause optimize_clauses[]{
   {optimize_matches[0],3,0,0,{},false,true,0},{optimize_matches[1],3,0,0,{},false,true,0},
@@ -62,20 +62,20 @@ constexpr clause optimize_clauses[]{
 };
 constexpr semantic_description optimize_meaning{inputs,2,optimize_clauses,12,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_session_matches[][3]{
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,2},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,3},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_step_kind},{0,15,__UINT64_MAX__,1}},
   {{0,0,__UINT64_MAX__,merger_optimize_status_kind},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,10},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,__UINT64_MAX__,11},{0,15,__UINT64_MAX__,1}}
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,4},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,9},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,10},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_begin_kind},{0,13,optimize_sampling_match_mask,11},{0,15,__UINT64_MAX__,1}}
 };
 constexpr clause optimize_session_clauses[]{
   {optimize_session_matches[0],3,0,0,{},false,true,0},{optimize_session_matches[1],3,0,0,{},false,true,0},
@@ -88,18 +88,18 @@ constexpr clause optimize_session_clauses[]{
 };
 constexpr semantic_description optimize_session_meaning{inputs,2,optimize_session_clauses,14,command_key,ckit::fact_domain::semantic};
 constexpr predicate optimize_drift_matches[][3]{
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,10},{0,15,__UINT64_MAX__,1}},
-  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,__UINT64_MAX__,11},{0,15,__UINT64_MAX__,1}}
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,0},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,1},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,2},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,3},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,4},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,9},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,10},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_drift_begin_kind},{0,13,optimize_sampling_match_mask,11},{0,15,__UINT64_MAX__,1}}
 };
 constexpr clause optimize_drift_clauses[]{
   {optimize_drift_matches[0],3,0,0,{},false,true,0},{optimize_drift_matches[1],3,0,0,{},false,true,0},
@@ -141,6 +141,7 @@ constexpr optimize_number_rule optimize_numbers[]{
   {12,1,4,"PATIENCE must be 1..4"},{3,1,64,"STAGES must be 1..64"},
   {4,1,__UINT64_MAX__,"PAIR_CAP must be positive"},{5,1,4,"K must be 1..4"}
 };
+constexpr optimize_number_rule optimize_all_k{5,0,0,"ALL K must be 0"};
 constexpr predicate budgeted_matches[]{
   {0,0,__UINT64_MAX__,merger_walk_budgeted_kind},
   {0,5,__UINT64_MAX__,9}, {0,15,__UINT64_MAX__,1}
@@ -585,7 +586,8 @@ optimize_number_rule optimize_session_numeric_rule(size_t number) noexcept {
 const ckit::grammar::semantic_description& prepared_subdags_command_semantics() noexcept {
   return prepared_subdags_meaning;
 }
-optimize_number_rule optimize_numeric_rule(size_t number) noexcept {
+optimize_number_rule optimize_numeric_rule(size_t number,optimize_move_policy policy) noexcept {
+  if (number==9 && policy==optimize_move_policy::all_profitable) return optimize_all_k;
   return number<10 ? optimize_numbers[number] : optimize_number_rule{};
 }
 ckit::grammar::semantic_description const& remaining_command_semantics() noexcept { return remaining_meaning; }

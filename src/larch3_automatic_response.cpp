@@ -5,6 +5,44 @@
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
+struct all_fields {
+  bool include_max{}, include_last{};
+  uint64_t profitable{}, selected{}, attempted{}, verified{}, completed{}, ordinal{};
+};
+bool valid_moves(const automatic_round_options& operation,bool drift=false) noexcept {
+  if (operation.move_policy==automatic_move_policy::weighted_best) return true;
+  const auto& scoring=operation.radii.scoring;
+  return operation.move_policy==automatic_move_policy::all_profitable && !drift &&
+    !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
+    !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;
+}
+bool prepare_all_fields(const resident_merger_auto_all_report& report,size_t count,
+                        bool include_max,all_fields& fields) noexcept {
+  if (count>4) return false;
+  fields={}; fields.include_max=include_max; fields.include_last=true;
+  for (size_t i=0;i<count;++i) {
+    const auto& scan=report.phase.jobs[i].search;
+    if (!checked_add(fields.profitable,scan.profitable_pairs,fields.profitable) ||
+        !checked_add(fields.selected,scan.ranked_moves,fields.selected)) return false;
+  }
+  fields.attempted=report.replay_batches_attempted; fields.verified=report.replay_batches_verified;
+  fields.completed=report.replay_batches_completed; fields.ordinal=report.last.rank;
+  return fields.completed<=fields.verified && fields.verified<=fields.attempted;
+}
+bool write_all_fields(FILE* output,const all_fields& fields) noexcept {
+  if (fprintf(output," move_policy=%u",unsigned(automatic_move_policy::all_profitable))<0 ||
+      (fields.include_max && fprintf(output," max_moves=0")<0)) return false;
+  if (!fields.include_last) return true;
+  const number counts[]{
+    {"last_all_profitable_pairs",fields.profitable},{"last_all_selected_records",fields.selected},
+    {"last_all_replay_batches_attempted",fields.attempted},{"last_all_replay_batches_verified",fields.verified},
+    {"last_all_replay_batches_completed",fields.completed}
+  };
+  for (const auto& field:counts)
+    if (fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  return !fields.attempted || fprintf(output," last_all_replay_ordinal=%llu",
+    static_cast<unsigned long long>(fields.ordinal))>=0;
+}
 struct ua_fields {
   const minimum_mutation_report* initial{};
   const minimum_mutation_report* refresh{};
@@ -94,13 +132,14 @@ bool valid_label(const char* name) noexcept {
 }
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
-         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr) noexcept {
+         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
+         const all_fields* all=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
   return (!last||write_radius_scoring_last_fields(output,*last)) &&
     (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
-    (!ua||write_ua_fields(output,*ua)) && fputc('\n',output)!=EOF;
+    (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) && fputc('\n',output)!=EOF;
 }
 }
 namespace {
@@ -191,6 +230,10 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
   const auto& o=r.operation; const auto& ladder=r.last; const auto& refresh=ladder.last_refresh;
   const bool weight_mode=o.sampling_domain==tree_sampling_domain::minimum_edge_weight;
   const bool ua_mode=o.root_policy==mutation_record_root_policy::exclude_ua;
+  const bool all_moves=o.move_policy==automatic_move_policy::all_profitable;
+  all_fields summary_all{}, policy_all{};
+  // LAST native factory counts, never whole-run sums or weighted recipes.
+  if (!valid_moves(o) || (all_moves && !prepare_all_fields(ladder.last.common,size_t(r.count),false,summary_all))) return false;
   const ua_fields policy_ua{};
   const bool rf_enabled=rf_mode(o.sampling_domain);
   if (!output || !valid_label(builder) || !r.count || r.count>4 || !o.max_iterations || o.max_iterations>4 ||
@@ -235,7 +278,8 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     nullptr,&r.initial.rf_preparation,&refresh.rf_preparation};
   const ua_fields summary_ua{&r.initial.preparation,&refresh.preparation};
   if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary),&ladder.last,
-           weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr)) return false;
+           weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr,
+           all_moves?&summary_all:nullptr)) return false;
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
     const number fields[]{
@@ -261,7 +305,8 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     const rf_fields iteration_rf{t.objective_observed,t.observed_sampled_rf_sum,t.best_sampled_rf_sum,
       nullptr,nullptr,nullptr,&t.observed_rf_sample_id};
     if (!row(output,"merger_optimize_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
-             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr,ua_mode?&policy_ua:nullptr)) return false;
+             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr,ua_mode?&policy_ua:nullptr,
+             all_moves?&policy_all:nullptr)) return false;
   }
   for (size_t i=0;i<r.count;++i) if (r.initial.rows[i].active) {
     const auto& a=r.initial.rows[i]; const auto& memory=r.initial_trees[i];
@@ -321,7 +366,8 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
       {"evaluated",t.evaluated},{"negative",t.negative},{"selected",t.selected},
       {"evaluation_batches",t.evaluation_batches},{"import_batches",t.import_batches},{"total_ns",t.total_ns}
     };
-    if (!row(output,"merger_optimize_stage",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+    if (!row(output,"merger_optimize_stage",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
+             nullptr,nullptr,nullptr,all_moves?&summary_all:nullptr)) return false;
   }
   return true;
 }

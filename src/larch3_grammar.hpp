@@ -114,6 +114,18 @@ enum class optimize_sampling_mode : uint64_t {
   rf_minsum, rf_minsum_uniform, rf_maxsum, rf_maxsum_uniform,
   minimum_ua_free, minimum_ua_free_uniform
 };
+enum class optimize_move_policy : uint64_t { weighted_best, all_profitable };
+// Orthogonal source/move choices share one existing fact word. All other bits
+// remain part of the exact sampling-ID match and cannot become extra policies.
+inline constexpr uint64_t optimize_move_policy_bit = uint64_t{1} << 32;
+inline constexpr uint64_t optimize_sampling_match_mask = ~optimize_move_policy_bit;
+constexpr optimize_sampling_mode optimize_sampling_value(uint64_t value) noexcept {
+  return optimize_sampling_mode(value & optimize_sampling_match_mask);
+}
+constexpr optimize_move_policy optimize_move_value(uint64_t value) noexcept {
+  return value & optimize_move_policy_bit ? optimize_move_policy::all_profitable
+                                        : optimize_move_policy::weighted_best;
+}
 struct optimize_command_syntax {
   uint64_t candidates{};
   original_arguments outer{};
@@ -128,6 +140,7 @@ struct optimize_sampling_syntax {
 };
 struct optimize_rounds_syntax {
   original_arguments inner{};
+  optimize_move_policy move_policy{};
   ckit::grammar::token_range expressions[5]{};
   ckit::span problem{};
 };
@@ -146,7 +159,8 @@ const char* optimize_command_signature() noexcept;
 const char* optimize_sampling_signature() noexcept;
 const char* optimize_rounds_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept;
-optimize_number_rule optimize_numeric_rule(size_t source_order) noexcept;
+optimize_number_rule optimize_numeric_rule(size_t source_order,
+    optimize_move_policy = optimize_move_policy::weighted_best) noexcept;
 // Saved optimizer commands have independent whole outer productions and
 // meaning. Begin reuses sampling/rounds original-range composition; its MIN
 // word8 and MAX word5 are never COUNT/K or numeric-count metadata.

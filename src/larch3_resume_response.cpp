@@ -6,6 +6,44 @@
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
+struct all_fields {
+  bool include_max{}, include_last{};
+  uint64_t profitable{}, selected{}, attempted{}, verified{}, completed{}, ordinal{};
+};
+bool valid_moves(const automatic_round_options& operation,bool drift=false) noexcept {
+  if (operation.move_policy==automatic_move_policy::weighted_best) return true;
+  const auto& scoring=operation.radii.scoring;
+  return operation.move_policy==automatic_move_policy::all_profitable && !drift &&
+    !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
+    !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;
+}
+bool prepare_all_fields(const resident_merger_auto_all_report& report,size_t count,
+                        bool include_max,all_fields& fields) noexcept {
+  if (count>4) return false;
+  fields={}; fields.include_max=include_max; fields.include_last=true;
+  for (size_t i=0;i<count;++i) {
+    const auto& scan=report.phase.jobs[i].search;
+    if (!checked_add(fields.profitable,scan.profitable_pairs,fields.profitable) ||
+        !checked_add(fields.selected,scan.ranked_moves,fields.selected)) return false;
+  }
+  fields.attempted=report.replay_batches_attempted; fields.verified=report.replay_batches_verified;
+  fields.completed=report.replay_batches_completed; fields.ordinal=report.last.rank;
+  return fields.completed<=fields.verified && fields.verified<=fields.attempted;
+}
+bool write_all_fields(FILE* output,const all_fields& fields) noexcept {
+  if (fprintf(output," move_policy=%u",unsigned(automatic_move_policy::all_profitable))<0 ||
+      (fields.include_max && fprintf(output," max_moves=0")<0)) return false;
+  if (!fields.include_last) return true;
+  const number counts[]{
+    {"last_all_profitable_pairs",fields.profitable},{"last_all_selected_records",fields.selected},
+    {"last_all_replay_batches_attempted",fields.attempted},{"last_all_replay_batches_verified",fields.verified},
+    {"last_all_replay_batches_completed",fields.completed}
+  };
+  for (const auto& field:counts)
+    if (fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  return !fields.attempted || fprintf(output," last_all_replay_ordinal=%llu",
+    static_cast<unsigned long long>(fields.ordinal))>=0;
+}
 struct ua_fields {
   const minimum_mutation_report* initial{};
   const minimum_mutation_report* refresh{};
@@ -105,7 +143,8 @@ bool valid_label(const char* label) noexcept {
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
          const resident_merger_auto_chunk_report* drift=nullptr,
-         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr) noexcept {
+         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
+         const all_fields* all=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
@@ -119,10 +158,12 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
       if(!write_walk_scoring_fields(output,prefixes[i],&drift->work.last[i].last.scan.index,nullptr))return false;
   }
   return (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
-    (!ua||write_ua_fields(output,*ua)) && fputc('\n',output)!=EOF;
+    (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) && fputc('\n',output)!=EOF;
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
+  if (!valid_moves(operation.rounds,operation.drift.enabled)) return false;
+  const all_fields all{true};
   const number fields[]{
     {"initialized",p.initialized},{"next_iteration",p.next_iteration},
     {"total_iterations",operation.total_iterations},{"terminal",p.terminal},{"failed",p.failed},
@@ -139,7 +180,8 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
   return row(output,"optimizer_progress",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
     operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr,
     rf_mode(operation.rounds.sampling_domain)?&rf:nullptr,
-    operation.rounds.root_policy==mutation_record_root_policy::exclude_ua?&ua:nullptr);
+    operation.rounds.root_policy==mutation_record_root_policy::exclude_ua?&ua:nullptr,
+    operation.rounds.move_policy==automatic_move_policy::all_profitable?&all:nullptr);
 }
 struct drift_totals {
   uint64_t attempted{},completed{},escapes{},resumed{};
@@ -244,6 +286,10 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   for (uint64_t i=0;i<work.attempted_iterations;++i)
     if (!work.iterations[i].attempted || work.iterations[i].iteration!=r.first_iteration+i) return false;
   const bool drift_enabled=r.operation.drift.enabled;
+  const bool all_moves=r.operation.rounds.move_policy==automatic_move_policy::all_profitable;
+  all_fields summary_all{}, policy_all{};
+  if (!valid_moves(r.operation.rounds,drift_enabled) ||
+      (all_moves && !prepare_all_fields(work.last.last.common,size_t(r.count),true,summary_all))) return false;
   const bool weight_mode=r.operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight;
   const bool rf_enabled=rf_mode(r.operation.rounds.sampling_domain);
   const bool ua_mode=r.operation.rounds.root_policy==mutation_record_root_policy::exclude_ua;
@@ -278,7 +324,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   const ua_fields summary_ua{&work.initial.preparation,&work.last.last_refresh.preparation};
   if (!row(output,tag,builder,
            summary,sizeof(summary)/sizeof(*summary),&work.last.last,nullptr,weight_mode?&summary_weight:nullptr,
-           rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr) ||
+           rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr,all_moves?&summary_all:nullptr) ||
       !progress(output,builder,r.operation,r.after)) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i) {
     const auto& t=work.iterations[i];
@@ -295,7 +341,8 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     const rf_fields iteration_rf{t.objective_observed,t.observed_sampled_rf_sum,t.best_sampled_rf_sum,
       nullptr,nullptr,&t.observed_rf_sample_id};
     if (!row(output,"optimizer_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
-             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr,ua_mode?&policy_ua:nullptr)) return false;
+             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr,ua_mode?&policy_ua:nullptr,
+             all_moves?&policy_all:nullptr)) return false;
   }
   if (drift_enabled && (!policy(output,builder,r.operation.drift) ||
       !drift_summary(output,builder,r,totals) || !drift_attempts(output,builder,r))) return false;
@@ -313,6 +360,7 @@ bool write_merger_optimize_status_response(FILE* output,const char* builder,
     {"start",r.state.start},{"count",r.state.count}
   };
   const bool ua_mode=r.initialized && r.state.operation.rounds.root_policy==mutation_record_root_policy::exclude_ua;
+  if (r.initialized && !valid_moves(r.state.operation.rounds,r.state.operation.drift.enabled)) return false;
   if (r.initialized && ((r.state.operation.rounds.root_policy!=mutation_record_root_policy::include_ua && !ua_mode) ||
       (ua_mode && r.state.operation.rounds.sampling_domain!=tree_sampling_domain::minimum_records))) return false;
   const ua_fields ua{};

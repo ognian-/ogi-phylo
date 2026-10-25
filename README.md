@@ -54,6 +54,17 @@ merger_optimize_status(builder);
 merger_optimize_step(builder,4);
 ```
 
+Use `rounds(all_profitable,...)` to collect every strictly profitable directed
+SPR record in traversal order. This move policy is independent of source-tree
+selection through `sampling(all_local,...)` or `sampling(all_uniform,...)`.
+Ordinary ALL requires K=0; begin retains MAX_LEAVES as its final argument and
+reports the saved policy with `max_moves=0`. ALL drift remains unsupported.
+
+```text
+merger_optimize(builder,1979,12,4,sampling(minimum,134217728,134217728),rounds(all_profitable,2,2,2,8192,0));
+merger_optimize_begin(builder,1979,12,0,sampling(minimum,134217728,134217728),rounds(all_profitable,100,10,2,8192,0));
+```
+
 Patience-triggered drift uses the same cursor and step/status commands:
 
 ```text
