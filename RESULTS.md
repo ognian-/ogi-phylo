@@ -5,7 +5,34 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [authored automatic drift sessions](#one-hundred-and-thirty-fourth-campaign-authored-automatic-drift-sessions), qualified below. Counting remains subject to paired C102/scoped-commit/four-repo clean-drained closure under the ACTIVE C101–105/larch133–137 five-campaign goal. Earlier completed goals remain historical.
+Current implementation: [scan-local affected-ancestor Fitch scoring](#one-hundred-and-thirty-fifth-campaign-scan-local-affected-ancestor-fitch-scoring), qualified below. Paired campaign closure remains subject to scoped commits and the four-repo clean-drained fence under the ACTIVE C101–105/larch133–137 five-campaign goal. Earlier completed goals remain historical.
+
+## One hundred and thirty-fifth campaign: scan-local affected-ancestor Fitch scoring
+
+Plans `bf91610`/`72c7f15` preceded production `c4c09c4`, independent SCI `5e9a287` and guards `fa215a8`. Serial radius-best and ranked/ALL collection append explicit `affected_ancestors`; default full-tree scoring remains unchanged, and the fresh parallel interface rejects this mode before initialization. ONE scan-local index builds masks/local costs from the ACTUAL restored WORK baseline under the existing distinct SCORE budget. Each trial recomputes changed ancestor paths, including suppression, the new graft, multifurcations and fixed UA. The byte-per-baseline-node/site masks and simultaneous scratch are charged; actual trial liveN×S limits remain intact. The index retires before accepted replay and on every return; the next scan rebuilds from its evolved baseline. No persistent cache, new owner/pool or move algorithm is added.
+Independent ordered-topology/Sankoff witnesses compare EVERY candidate's validity, TOTAL and subtree-mask-policy UA, then exact ranked or traversal-order ALL records against old full scoring. Both storage/genome/leaf-access modes, four DNA states, runtime/edge permutations, polytomies, zero/UA-only sites and an imported proper ACA boundary pass. Repeated accepted-baseline scans retain tombstones yet rebuild against active nodes; compact assigned genotypes/records/alleles/names/annotations/weight bits match the independent model and remain valid after original SOURCE/WORK retirement. Source bytes, metrics and budget histories remain immutable; query work excludes baseline construction in the index counters.
+FIRST Release was10/11: six guard setup REQUIRE failures at line90 omitted mandatory `requirements.options.memory`, before the intended joined-index assertions. TEST-only `92dd1b5` supplies the existing controller pointer, retaining all assertions/configuration/science. Failed-guard-only retry completes composite Release11 with the original10 passes retained. FIRST Debug/ASan/UBSan/TSan each run ONLY NEW2 and pass. No production repair, compile failure, diagnostic run, CLI, UNKNOWN or passing-check replay occurred. The measurement timing-label correction preceded execution and changed no source/oracle.
+
+| Actual qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| FIRST production native + resident libraries |34.926910330|—|134792 /—|
+| FIRST Release10/11, status8 |28.220874675|.921610590|109016 /14796|
+| Corrected guard1 |4.599671716|.043887006|91560 /14620|
+| FIRST Debug2 |8.744689514|.222847060|141748 /15044|
+| FIRST ASan2 |12.797062986|.351388060|151420 /88276|
+| FIRST UBSan2 |15.789487391|.279930927|178328 /14896|
+| FIRST TSan2 |10.545763434|1.002942862|142024 /30940|
+
+All builds used j2. Production configure .494099439s compiled28 C++/two archives across the actual public-header/native/resident coupling cone; Release11 compiled/linked11, retry1/1. EACH development profile compiled12 C++/one archive/two executables. Reused incremental walls and maximum-child RSS are not cold or aggregate/compiler-only memory. Original failure/status/epoch/configuration/fanout/LastTest packets are external `campaign103-larch135.gJ9A68/app-qualification-summary.json`.
+ROOT separately reserved ONE FIRST process per full/index setting using frozen recipe `c92a91ba…`, the SAME literal balanced128N/64-tip/37-site SOURCE, tile4/R2/CAP512/K4 and50 fresh WORK scans per process. The pre-runtime host parent-edit/dense-Sankoff oracle `3e418701…` matches EVERY374 candidate and all four unpublished-rank sentinel rows in BOTH outputs: baseline804/UA0,126 invalid/248 scored,228 ties/20 worse/zero profitable,249 queries/scan. No candidate redraw, accepted move or RNG work occurs.
+
+| ROOT bounded50-scan observation | Collect API SUM s | Outer query SUM s | Process s / max-child RSS KiB | SCORE peak B / copied B |
+| --- | ---: | ---: | ---: | ---: |
+| Full tree |2.084165160|1.809361038|2.096473015 /1768|26376 /0|
+| Affected ancestors |.385949302|.112100997|.398587221 /1792|29240 /236800|
+
+Full logical node/site work58963200 becomes index baseline236800 PLUS trial2826800 (=3063600,19.246× fewer cells); actual trial edge cells5194800 and cumulative affected nodes76400 remain separate. The mask payload4736B is rebuilt50 times. INDEX preparation8.735750ms plus trial-leaf69.567060ms are nonoverlapping SUBSETS of its combined outer query112.100997ms; do not add preparation to that outer timer. API/loop/process timers include additional proposal/rollback/rank/init/cleanup scopes. This single pair observes API5.400×/process5.260× with SCORE peak+2864B and RSS+24KiB; no general timing win follows.
+SOURCE CURRENT373576B and WORK peak162984B stay equal; WORK/SCORE CURRENT return0. SCORE allocations112050→62600 and copies0→236800 are actual50-scan histories. Scratch peaks equal the reported SCORE peaks, not another owner; workspace payload29080B is a conservative cache/historical-DP envelope, not a simultaneous-peak guarantee. Host-only `bounded-measurement-summary.json` (`f30fa0f6…`) binds both actual root exit0 receipts, raw TSV metrics despite their .json suffix, complete host-oracle comparisons and the current binary's qualified SHA. The root receipt is explicitly post-run, not an invented pre-run manifest. This is a constructed cache-fit serial scan measurement, not a full13k/20B dense cache, end-to-end optimizer scaling, convergence/biological improvement, parallel-index support or completed paired-goal count.
 
 ## One hundred and thirty-fourth campaign: authored automatic drift sessions
 

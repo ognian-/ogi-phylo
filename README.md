@@ -15,6 +15,19 @@ The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
 
+Native serial radius-best and ranked/ALL collection can opt into
+`job.operation.scoring = working_fitch_scoring::affected_ancestors`.
+Each scan prepares an immutable baseline mask index from its actual retained
+WORK and scores trial changes along affected ancestors, including suppression,
+new graft and fixed-UA costs. Full-tree scoring remains the default.
+Plan one mask byte per active node/site plus metadata and simultaneous tiled
+query scratch in the existing distinct SCORE budget. The dense cache fails
+explicitly if its limits do not fit; it is not a whole20B memory solution.
+It retires before accepted replay and on failure/cancel. Copied `report.index`
+separates baseline construction, candidate work and conservative payload bounds
+from the budget's observed peak. Parallel and resident consumers currently
+reject this mode until deliberately enabled; no script/CLI switch is added here.
+
 The retained optimizer can continue across fresh script submissions and `--stay`
 commands after `merger_begin`:
 

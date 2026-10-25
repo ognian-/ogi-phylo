@@ -2,14 +2,14 @@
 
 ## Current authorization — C101–105 / larch133–137
 
-Exactly FIVE NEW campaigns; **2/5 at Run2 closure, goal ACTIVE**. Clean baseline App3622fad /
+Exactly FIVE NEW campaigns; **3/5 at Run3 closure, goal ACTIVE**. Clean baseline App3622fad /
 shared0727ce9/C25d34ed/libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c101105--larch133137)
 owns counting; App128–132 stays completed history. Commit concrete plans before
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
-## Campaign135 — scan-local affected-ancestor Fitch scoring: planned
+## Campaign135 — scan-local affected-ancestor Fitch scoring: complete
 
 Selected after Run2 actual clean/drained closure07:49:15UTC, same goal2/5 ACTIVE.
 Every valid SPR candidate currently repeats full topology/site/leaf/DP work.
@@ -48,6 +48,21 @@ failure publication. Record actual work/memory/timing on a fitting workload,
 without compulsory win, forced whole-tree cache or biological claim. External
 campaign103-larch135.gJ9A68. Commit reviewed source/tests/evidence/docs and actual
 four-clean/native-drained closure before counting Run3 once, then derive App136.
+
+Productionc4c09c4/testsfa215a8+5e9a287 implement the serial cache and early unsupported
+consumer guards. FIRST production28TUs34.927s passes. OriginalR10/11 retained all
+science/default controls; six joined-batch setups missed the required planning
+memory owner. TEST92dd1b5 changes that argument only; failed-guard-only retry
+completesR11, FIRSTD/A/U/T NEW2 pass. Root-exclusive frozen128-node/64-tip/37-site,
+50scan/process pair matches all374 candidates/4 ranks to the independent oracle.
+ScanSUM2.084165→.385949s, process2.096473→.398587s; baseline236800+dirty2826800 cells
+versus full58963200; SCOREpeak26376→29240B/copies0→236800B. Baseline804/UA0/zero
+profitable moves was fixed before runtime. One constructed cache-fit observation,
+not real20B/full-pipeline/biological evidence. Consumer RESULTS preserve source /
+failure/timing/memory domains and exact receipts. Reviewed docs/local commits and
+actual paired clean/drained closure count3/5; SAME goal ACTIVE. Sharing one immutable
+index across fresh parallel lanes and deliberately enabling optimizer consumers
+are remaining implementation frontiers, not claims of this serial slice.
 
 ## Campaign134 — authored automatic drift sessions: complete
 
