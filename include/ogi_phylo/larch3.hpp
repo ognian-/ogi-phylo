@@ -1056,6 +1056,8 @@ struct resident_radius_refresh_report {
   uint64_t assignment_source_current_bytes{}, assignment_controller_current_bytes{};
   uint64_t control_source_current_bytes{}, control_controller_current_bytes{};
   resident_radius_refresh_row rows[4]{};
+  // Weight mode only; the integer preparation above remains unattempted.
+  minimum_edge_weight_report weight_preparation{};
 };
 struct resident_weighted_radius_trace {
   uint64_t index{}, radius{}, active_count{};
@@ -1107,6 +1109,7 @@ struct resident_current_tree_report {
   uint64_t sampling_source_current_bytes{}, sampling_controller_current_bytes{};
   uint64_t assignment_source_current_bytes{}, assignment_controller_current_bytes{};
   resident_radius_refresh_row rows[4]{};
+  minimum_edge_weight_report weight_preparation{}; // Strict DP, weight mode only.
 };
 struct automatic_round_options {
   automatic_clade_options selection{};
@@ -1122,13 +1125,18 @@ struct automatic_round_options {
   // all_local/all_uniform permit worse stored-record trees, while the PRE
   // objective remains the CURRENT minimum. Both require local_edges and no
   // drift; all_uniform prepares one optional exact64 ALL-completion table.
+  // minimum_edge_weight selects local/counted weight tolerance ties with one
+  // dedicated plan. Initially COUNT1 and drift disabled. Patience observes the
+  // ORIGINAL whole sample's actual edge sum, not its strict preparation minimum
+  // or a proper extraction/inner refresh/fresh Fitch score.
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};
   bool attempted{}, prepared{}, collector_entered{}, completed{}, cancelled{}, objective_observed{};
   errc problem{errc::none}; uint64_t problem_offset{};
-  // Successful original PRE-iteration rawDP only, never a post-import minimum.
+  // Record domains: successful original PRE-iteration rawDP only, never a
+  // post-import minimum. These integer objectives remain0 in the weight mode.
   uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
   uint64_t initial_score[4]{}, initial_ua_score[4]{};
   uint64_t initial_sampled_mutations[4]{}; // Actual selected records, before fresh Fitch.
@@ -1137,6 +1145,9 @@ struct resident_auto_round_trace {
   uint64_t initial_all_trees{};
   uint64_t public_add_attempts{}, baseline_added{}, alternatives_added{}, completed_stages{}, refresh_completed{};
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
+  // Weight mode only; objective_observed also guards these original whole-
+  // sample observations. The strict DP value lives in weight_preparation.
+  double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
 };
 struct resident_merger_auto_rounds_report {
   automatic_round_options operation{};
@@ -1157,6 +1168,9 @@ struct resident_merger_auto_rounds_report {
   // initial preparation fails. Shared runtime/budget admission may be observed.
   resident_merger_auto_radii_report last{};
   merge_metrics merge{}; // ONE cumulative retained-owner observation, never SUM.
+  // LAST successful original whole-sample observation and best so far in the
+  // weight domain. Record-domain integer objectives above remain separate.
+  double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
 };
 enum class fanout_radius_policy : uint8_t { fixed, endpoint_depth };
 struct automatic_drift_options {
@@ -1234,6 +1248,10 @@ struct automatic_run_progress {
   bool patience_triggered{}, iteration_limit_reached{};
   uint64_t next_iteration{}, best_observed_objective{}, idle_iterations{}, mutation_revision{};
   uint64_t attempted_iterations{}, completed_iterations{}, public_add_attempts{};
+  // Weight-domain LAST actual and best successful original whole samples,
+  // guarded by objective_observed. Finite state persists across joined chunks;
+  // record-only best_observed_objective remains0 for this domain.
+  double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
 };
 struct automatic_run_state {
   merger_handle merger{}; // Identity only, never extends any owner lifetime.

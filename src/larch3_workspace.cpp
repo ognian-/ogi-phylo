@@ -122,14 +122,16 @@ void retire_work(resident_retired_work_totals& total, const spr_metrics& value) 
   add_counter(total.trial_rolled_back,value.trial_rolled_back);
   add_counter(total.node_slots,value.node_slots); add_counter(total.edge_slots,value.edge_slots);
 }
-// Concrete shared snapshot/validation/raw-DP leaf. The caller owns graph/plan
+// Concrete shared snapshot/validation/objective-DP leaf. The caller owns graph/plan
 // lifetimes; sampling may follow, or an objective-only observer may retire them.
 bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_plan& plan,
     const workspace_options& options, memory_budget& source, memory_budget& controller,
     resident_feedback_snapshot& snapshot, minimum_mutation_report& preparation,
     bool& was_cancelled, error& err, const char* cancellation_message,
     minimum_sampling_policy sampling_policy = minimum_sampling_policy::local_edges,
-    tree_sampling_domain sampling_domain = tree_sampling_domain::minimum_records) noexcept {
+    tree_sampling_domain sampling_domain = tree_sampling_domain::minimum_records,
+    minimum_edge_weight_plan* weight_plan = nullptr,
+    minimum_edge_weight_report* weight_preparation = nullptr) noexcept {
   const auto cancelled = [&]() noexcept {
     if (!options.cancellation.stop_requested()) return false;
     was_cancelled = true; fail(err,errc::unsupported,0,cancellation_message); return true;
@@ -147,6 +149,14 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
   if (!snapshot.validated || cancelled()) return false;
   auto preparation_options = source_options; preparation_options.memory = &controller;
   preparation_options.root_boundary = {&current.genome_storage,current.nodes[current.root].genome};
+  if (sampling_domain == tree_sampling_domain::minimum_edge_weight) {
+    if (!weight_plan || !weight_preparation)
+      return fail(err,errc::invalid_graph,0,"CURRENT edge-weight preparation needs its dedicated plan and report");
+    const bool prepared = weight_plan->initialize(current,preparation_options,sampling_policy,
+      *weight_preparation,err,options.cancellation);
+    was_cancelled = was_cancelled || weight_preparation->cancelled;
+    return prepared;
+  }
   const bool prepared = sampling_domain == tree_sampling_domain::all_uniform
     ? plan.initialize(current,preparation_options,sampling_policy,tree_count_scope::all,preparation,err,options.cancellation)
     : plan.initialize(current,preparation_options,sampling_policy,preparation,err,options.cancellation);
@@ -1773,13 +1783,16 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     return true;
   };
   const bool completed = [&]() noexcept {
-    graph current{}; minimum_mutation_plan plan{};
+    graph current{}; minimum_mutation_plan plan{}; minimum_edge_weight_plan weight_plan{};
     const auto message = generation ? "resident SPR cancelled at a synchronous boundary; no outputs published"
                                     : "CURRENT TREE preparation cancelled; accepted public prefix is retained";
     if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
-          observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy,sampling_domain)) return false;
+          observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy,sampling_domain,
+          &weight_plan,&observed.weight_preparation)) return false;
     tree_sampler sampler{};
-    if (!sampler.initialize(plan,sampling_domain,err) || cancelled()) return false;
+    const bool bound = sampling_domain == tree_sampling_domain::minimum_edge_weight
+      ? sampler.initialize(weight_plan,err) : sampler.initialize(plan,sampling_domain,err);
+    if (!bound || cancelled()) return false;
     const load_options preparation_options{.memory=&controller,.storage=options_.storage,.workers=1,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
       .root_boundary={&current.genome_storage,current.nodes[current.root].genome}};
@@ -2972,6 +2985,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             count,observed.generation,prepared,err,feedback->sampling_policy,feedback->sampling_domain,
             feedback->verification);
           observed.snapshot = prepared.snapshot; observed.preparation = prepared.preparation;
+          observed.weight_preparation = prepared.weight_preparation;
           observed.sampling = prepared.sampling; observed.assignment = prepared.assignment;
           observed.sampling_source_current_bytes = prepared.sampling_source_current_bytes;
           observed.sampling_controller_current_bytes = prepared.sampling_controller_current_bytes;
