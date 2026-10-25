@@ -2,6 +2,7 @@
 #include "optimizer_sampling_fixture.hpp"
 #include "larch3_science_fixture.hpp"
 #include <ogi_phylo/save_native.hpp>
+#include <ogi_phylo/sampling_view.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
