@@ -29,6 +29,10 @@ a whole20B memory solution. Cache is private to one scan and retires before any
 winner replay/accepted commit and on every failure/cancel; no public cache handle
 or stale epoch protocol. Ranked/ALL serial collection forwards the same policy.
 Parallel sharing/adaptive/workflow exposure are successors, not promised here.
+The new options field also reaches existing typed drift fanout by a wholesale
+copy. Bind it in resumable configuration equality and reject non-full scoring
+in enabled drift before public work, until that consumer is deliberately enabled.
+Shared46 owns the narrow existing consumer fix; ctest29 ports its affected guard.
 
 Native60 owns working_fitch.hpp/.cpp and NEW private working_fitch_internal.hpp
 (same compiled TU); shared46 owns radius_spr.hpp/.cpp and collect.hpp/.cpp.
