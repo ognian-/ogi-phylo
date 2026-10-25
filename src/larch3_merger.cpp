@@ -54,17 +54,19 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
   if (!a.drift.enabled) return true;
   const auto& e = a.drift; const auto& f = b.drift;
   const auto& w = e.walk; const auto& z = f.walk;
-  return e.every_step == f.every_step && e.sample_seed == f.sample_seed &&
+  return e.mode == f.mode && e.every_step == f.every_step && e.sample_seed == f.sample_seed &&
     e.objective_source_bytes == f.objective_source_bytes && e.max_attempts == f.max_attempts &&
-    e.fanout_radius == f.fanout_radius && w.radius == z.radius && w.pair_cap == z.pair_cap &&
+    w.radius == z.radius && w.pair_cap == z.pair_cap &&
     w.max_steps == z.max_steps && w.move_seed == z.move_seed && w.accept_threshold == z.accept_threshold &&
     w.worsening_budget == z.worsening_budget && w.selection == z.selection &&
     (w.selection != radius_spr_walk_selection::random_weighted ||
       (w.initial_temperature == z.initial_temperature && w.cooling_rate == z.cooling_rate)) &&
-    (e.fanout_radius != fanout_radius_policy::fixed || e.fanout.radius == f.fanout.radius) &&
-    e.fanout.pair_cap == f.fanout.pair_cap && e.fanout.max_moves == f.fanout.max_moves &&
-    e.fanout.acceptance == f.fanout.acceptance && e.fanout.mode == f.fanout.mode &&
-    e.fanout.scoring == f.fanout.scoring;
+    (e.mode == automatic_drift_mode::walk_only ||
+      (e.fanout_radius == f.fanout_radius &&
+       (e.fanout_radius != fanout_radius_policy::fixed || e.fanout.radius == f.fanout.radius) &&
+       e.fanout.pair_cap == f.fanout.pair_cap && e.fanout.max_moves == f.fanout.max_moves &&
+       e.fanout.acceptance == f.fanout.acceptance && e.fanout.mode == f.fanout.mode &&
+       e.fanout.scoring == f.fanout.scoring));
 }
 bool overlaps(const void* a, size_t an, const void* b, size_t bn) noexcept {
   const auto x = reinterpret_cast<uintptr_t>(a), y = reinterpret_cast<uintptr_t>(b);
@@ -932,38 +934,42 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   uint64_t drift_start{};
   if (drift && drift->operation.enabled) {
     const auto& policy = drift->operation; const auto& walk = policy.walk; const auto& fanout = policy.fanout;
+    if (policy.mode != automatic_drift_mode::walk_fanout && policy.mode != automatic_drift_mode::walk_only) {
+      fail(err,errc::invalid_graph,0,"invalid automatic drift mode"); return finish(false);
+    }
+    const bool with_fanout = policy.mode == automatic_drift_mode::walk_fanout;
     if (!policy.max_attempts || policy.max_attempts > 4) {
       fail(err,errc::resource_limit,0,"automatic drift needs max attempts1..4"); return finish(false);
     }
-    if (!valid_fanout_radius_policy(policy.fanout_radius)) {
+    if (with_fanout && !valid_fanout_radius_policy(policy.fanout_radius)) {
       fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy"); return finish(false);
     }
-    if (!valid_radius_scoring(fanout.scoring)) {
+    if (with_fanout && !valid_radius_scoring(fanout.scoring)) {
       fail(err,errc::invalid_graph,0,"invalid automatic drift fanout scoring policy"); return finish(false);
     }
-    if (fanout.scoring == working_fitch_scoring::affected_ancestors && !options_.score_bytes) {
+    if (with_fanout && fanout.scoring == working_fitch_scoring::affected_ancestors && !options_.score_bytes) {
       fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit"); return finish(false);
     }
     if (!walk.radius || !walk.pair_cap || !walk.max_steps || walk.max_steps > 4 ||
-        (policy.fanout_radius == fanout_radius_policy::fixed && !fanout.radius) ||
-        !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4 || !policy.objective_source_bytes) {
+        (with_fanout && ((policy.fanout_radius == fanout_radius_policy::fixed && !fanout.radius) ||
+          !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4)) || !policy.objective_source_bytes) {
       fail(err,errc::resource_limit,0,"automatic drift needs positive radii/caps/probe limit, steps/K1..4"); return finish(false);
     }
-    if (fanout.acceptance != radius_spr_collect_acceptance::strict_profitable || fanout.mode != radius_spr_collect_mode::ranked) {
+    if (with_fanout && (fanout.acceptance != radius_spr_collect_acceptance::strict_profitable || fanout.mode != radius_spr_collect_mode::ranked)) {
       fail(err,errc::invalid_graph,0,"automatic drift fanout requires strict ranked collection"); return finish(false);
     }
     if (!validate_radius_spr_walk_selection(walk,err)) return finish(false);
     uint64_t extra{}, combined{}, slots{}, edge_slots{}, journals{}, step_bytes{}, fanout_bytes{};
-    const auto cap = walk.pair_cap > fanout.pair_cap ? walk.pair_cap : fanout.pair_cap;
+    const auto cap = with_fanout && fanout.pair_cap > walk.pair_cap ? fanout.pair_cap : walk.pair_cap;
     if (!checked_add(start,identities,drift_start) || !checked_mul(total,count,extra) ||
         !checked_mul(extra,policy.max_attempts,extra) ||
         !checked_add(identities,extra,combined) || !checked_add(start,combined-1,last_id) ||
         !checked_add(walk.pair_cap,1,slots) || !checked_mul(slots,walk.max_steps,slots) ||
-        !checked_add(slots,fanout.pair_cap,slots) || !checked_add(slots,fanout.max_moves,slots) ||
+        (with_fanout && (!checked_add(slots,fanout.pair_cap,slots) || !checked_add(slots,fanout.max_moves,slots))) ||
         !checked_mul(slots,4,edge_slots) || edge_slots > uint64_t(__INT64_MAX__) || slots > __SIZE_MAX__/(2*sizeof(uint64_t)) ||
         !checked_mul(count,cap,journals) || !checked_mul(journals,sizeof(radius_spr_candidate),bytes) ||
         !checked_mul(count,walk.max_steps,journals) || !checked_mul(journals,sizeof(radius_spr_walk_step),step_bytes) ||
-        !checked_mul(count,fanout.max_moves,journals) || !checked_mul(journals,sizeof(radius_spr_rank),fanout_bytes) ||
+        (with_fanout && (!checked_mul(count,fanout.max_moves,journals) || !checked_mul(journals,sizeof(radius_spr_rank),fanout_bytes))) ||
         !checked_add(bytes,step_bytes,bytes) || !checked_add(bytes,fanout_bytes,bytes) ||
         (policy.every_step && !checked_add(bytes,4*sizeof(resident_walk_checkpoint_level_report),bytes)) || bytes > __SIZE_MAX__) {
       fail(err,errc::overflow,0,"automatic drift full ID/history/journal plan overflows"); return finish(false);
@@ -1010,7 +1016,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (drift && drift->operation.enabled) {
       if (!checked_add(options_.working_bytes,options_.output_bytes,per_row) ||
           ((options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
-            drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors) &&
+            (drift->operation.mode == automatic_drift_mode::walk_fanout &&
+             drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors)) &&
             !checked_add(per_row,options_.score_bytes,per_row)) || !checked_mul(count,per_row,limits) ||
           !checked_add(inventory.reserved_bytes,options_.controller_bytes,walking) ||
           !checked_add(walking,options_.output_bytes,walking) || !checked_add(walking,limits,walking) ||
@@ -1050,8 +1057,10 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (drift && drift->operation.enabled) {
       const auto& policy = drift->operation;
       const uint64_t checkpoints = policy.every_step ? policy.walk.max_steps : 1;
-      if (!checked_add(checkpoints,policy.fanout.max_moves,drift_adds) ||
-          !checked_add(drift_adds,1,drift_adds) || !checked_mul(drift_adds,policy.max_attempts,drift_adds)) {
+      drift_adds = checkpoints;
+      if ((policy.mode == automatic_drift_mode::walk_fanout &&
+          (!checked_add(drift_adds,policy.fanout.max_moves,drift_adds) || !checked_add(drift_adds,1,drift_adds))) ||
+          !checked_mul(drift_adds,policy.max_attempts,drift_adds)) {
         fail(err,errc::overflow,0,"automatic run drift counters overflow"); return finish(false);
       }
     }
@@ -1269,11 +1278,21 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     return succeeded;
   };
   const auto& policy = report.operation;
+  const bool with_fanout = policy.mode == automatic_drift_mode::walk_fanout;
   bool walked{};
   if (policy.every_step) {
     resident_merger_walk_checkpoints_fanout_report work{};
-    walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
-      policy.fanout_radius,trace.sampling_policy,work,err,trace.root_policy);
+    if (with_fanout) {
+      walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
+        policy.fanout_radius,trace.sampling_policy,work,err,trace.root_policy);
+    } else {
+      auto& common = work.common;
+      common.operation = policy.walk; common.sample_seed = policy.sample_seed; common.start = start; common.count = count;
+      walked = produce_merger_impl(handle,policy.sample_seed,policy.walk.move_seed,start,count,
+        policy.walk.radius,policy.walk.pair_cap,policy.walk.max_steps,radius_spr_collect_acceptance::nonworsening,
+        nullptr,nullptr,err,&common,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
+        trace.sampling_policy,trace.root_policy,false);
+    }
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations_including_ua;
@@ -1300,16 +1319,28 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
       row.final_rng_state = final.rng_state; row.worsening_spent = final.worsening_spent;
       row.checkpoint_added = final.checkpoint_added;
     }
-    observe_drift_fanout(work.fanout,count,report.last,trace);
+    if (with_fanout) observe_drift_fanout(work.fanout,count,report.last,trace);
     account(common.source_budget); account(common.controller);
     for (size_t i = 0; i < count; ++i) {
       account(common.working[i]); account(common.assigned[i]);
-      account(common.phase.jobs[i].scoring_budget); account(work.fanout.jobs[i].scoring_budget);
+      account(common.phase.jobs[i].scoring_budget);
+      if (with_fanout) account(work.fanout.jobs[i].scoring_budget);
     }
   } else {
     resident_merger_walk_fanout_report work{};
-    walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
-      policy.fanout_radius,trace.sampling_policy,work,err,trace.root_policy);
+    if (with_fanout) {
+      walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
+        policy.fanout_radius,trace.sampling_policy,work,err,trace.root_policy);
+    } else {
+      auto& common = work.common;
+      common.operation = policy.walk; common.sample_seed = policy.sample_seed; common.move_seed = policy.walk.move_seed;
+      common.start = start; common.count = count; common.radius = policy.walk.radius;
+      common.pair_cap = policy.walk.pair_cap; common.max_steps = policy.walk.max_steps;
+      walked = produce_merger_impl(handle,policy.sample_seed,policy.walk.move_seed,start,count,
+        policy.walk.radius,policy.walk.pair_cap,policy.walk.max_steps,radius_spr_collect_acceptance::nonworsening,
+        nullptr,&common,err,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,
+        trace.sampling_policy,trace.root_policy,false);
+    }
     const auto& common = work.common;
     trace.entry_observed = common.phase.preparation.prepared;
     trace.entry_objective = common.phase.preparation.minimum_mutations_including_ua;
@@ -1330,11 +1361,12 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
       row.endpoint_added = common.endpoint[i].added;
       trace.public_add_attempts += failed_add(common.baseline[i])+failed_add(common.endpoint[i]);
     }
-    observe_drift_fanout(work.fanout,count,report.last,trace);
+    if (with_fanout) observe_drift_fanout(work.fanout,count,report.last,trace);
     account(common.source_budget); account(common.controller);
     for (size_t i = 0; i < count; ++i) {
       account(common.working[i]); account(common.assigned[i]);
-      account(common.phase.jobs[i].scoring_budget); account(work.fanout.jobs[i].scoring_budget);
+      account(common.phase.jobs[i].scoring_budget);
+      if (with_fanout) account(work.fanout.jobs[i].scoring_budget);
     }
   } // All drift sources/WORK/queries/outputs and the existing runtime retired.
   trace.public_add_attempts += trace.baseline_added+trace.endpoint_added+trace.checkpoint_added+trace.alternatives_added;
@@ -1592,7 +1624,8 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
                                      resident_merger_auto_radii_report* radii,
                                      resident_merger_auto_rounds_report* rounds,
                                      minimum_sampling_policy sampling_policy,
-                                     mutation_record_root_policy root_policy) noexcept {
+                                     mutation_record_root_policy root_policy,
+                                     bool emit_walk_baseline) noexcept {
   auto report = automatic ? producer_observation{*automatic} : fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
@@ -1636,7 +1669,8 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     if (automatic) return collect_merger_auto_impl(owner.native,*automatic,err,weighted,radii,rounds);
     if (fragments) return collect_merger_fragments_impl(owner.native,*fragments,err);
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
-      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all,sampling_policy,root_policy);
+      radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all,sampling_policy,root_policy,
+      emit_walk_baseline);
   }();
   if (!owner.native.usable()) {
     owner.phase = merger_phase::failed;

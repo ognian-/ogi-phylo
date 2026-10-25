@@ -1200,13 +1200,17 @@ struct resident_merger_auto_rounds_report {
   int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
 };
 enum class fanout_radius_policy : uint8_t { fixed, endpoint_depth };
+enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
 struct automatic_drift_options {
   bool enabled{}, every_step{};
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
   radius_spr_walk_options walk{};
-  radius_spr_collect_options fanout{}; // Strict ranked only, K1..4.
+  radius_spr_collect_options fanout{}; // Strict ranked only, K1..4; inactive in walk_only.
   uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
   fanout_radius_policy fanout_radius{fanout_radius_policy::fixed}; // Ignored disabled.
+  // Walk-only verifies and discards its private baseline, then imports only
+  // accepted endpoints/checkpoints. Fanout settings are inactive in that mode.
+  automatic_drift_mode mode{automatic_drift_mode::walk_fanout};
 };
 struct resident_current_objective_report {
   bool attempted{}, completed{}, cancelled{};
@@ -1233,11 +1237,13 @@ struct resident_auto_drift_row {
 };
 struct resident_auto_drift_trace {
   uint64_t iteration{}, start{}, count{}, attempt{};
-  // walk_completed covers the existing combined walk/checkpoint+fanout call;
+  // walk_completed covers the selected walk/checkpoint call and optional fanout;
   // completed additionally requires its post-CURRENT objective probe.
   bool attempted{}, walk_completed{}, completed{}, entry_observed{}, post_observed{}, escaped{}, resumed{}, cancelled{};
   errc problem{errc::none}; uint64_t problem_offset{};
   uint64_t entry_objective{}, post_objective{}, best_observed_objective{}, idle_before{}, idle_after{};
+  // walk_only never imports its verified private baseline; only accepted
+  // endpoints/checkpoints contribute public additions and occurrence weights.
   uint64_t public_add_attempts{}, baseline_added{}, endpoint_added{}, checkpoint_added{}, alternatives_added{};
   uint64_t reserved_bytes{}, total_ns{}, temporary_allocations{}, temporary_tracked_copy_bytes{};
   // Actual entry/post snapshot geometry, separate from raw-DP observations.
@@ -1577,7 +1583,8 @@ class workspace {
                             resident_merger_auto_radii_report* = nullptr,
                             resident_merger_auto_rounds_report* = nullptr,
                             minimum_sampling_policy = minimum_sampling_policy::local_edges,
-                            mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
+                            mutation_record_root_policy = mutation_record_root_policy::include_ua,
+                            bool emit_walk_baseline = true) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
                                 resident_merger_auto_best_report* = nullptr,
@@ -1625,7 +1632,8 @@ class workspace {
                                   resident_walk_fanout_report* = nullptr,
                                   resident_merger_collect_all_report* = nullptr,
                                   minimum_sampling_policy = minimum_sampling_policy::local_edges,
-                                  mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
+                                  mutation_record_root_policy = mutation_record_root_policy::include_ua,
+                                  bool emit_walk_baseline = true) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;

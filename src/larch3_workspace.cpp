@@ -553,6 +553,7 @@ struct workspace::feedback_step {
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  bool emit_walk_baseline{true};
   bool evaluating{};
   bool ranking{};
   bool collecting() const noexcept { return all || collect || (fanout && ranking); }
@@ -1416,7 +1417,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
                                           resident_walk_fanout_report* fanout,
                                           resident_merger_collect_all_report* all,
                                           minimum_sampling_policy sampling_policy,
-                                          mutation_record_root_policy root_policy) noexcept {
+                                          mutation_record_root_policy root_policy,
+                                          bool emit_walk_baseline) noexcept {
   const bool walking = walk || checkpoints;
   auto report = all ? retained_work_observation{*all} : checkpoints ? retained_work_observation{*checkpoints}
               : walk ? retained_work_observation{*walk} : retained_work_observation{*collect};
@@ -1546,6 +1548,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
         step.fanout = fanout;
         step.sampling_policy = sampling_policy;
         step.root_policy = root_policy;
+        step.emit_walk_baseline = emit_walk_baseline;
         if (checkpoints) {
           step.checkpoints = checkpoints;
           produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
@@ -2679,6 +2682,13 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         // PRIVATE ingestion. Owned outputs outlive their projection queries.
         for (size_t i = 0; i < count; ++i) {
           if (!values[i]) continue;
+          if (baseline && !feedback->emit_walk_baseline) {
+            // The verified baseline remains a score barrier, not a public
+            // occurrence. End both borrows before reusing ASSIGNED for a move.
+            values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
+            projections[i]->~graph(); memory_->deallocate(projections[i]); projections[i] = nullptr;
+            continue;
+          }
           if (!baseline && feedback->novelty && !feedback->novelty->last[i].admitted) {
             // All trials are resolved; retire borrowers before budget reuse.
             values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
