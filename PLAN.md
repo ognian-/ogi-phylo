@@ -2,12 +2,32 @@
 
 ## Current authorization — C111–115 / larch143–147
 
-Exactly FIVE NEW campaigns, **0/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
+Exactly FIVE NEW campaigns, **1/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
 C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c111115--larch143147)
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign143 — native exact self-reference RF min/max sampling: qualified; closure pending
+## Campaign144 — typed resident RF optimizer and resume: planned
+
+Selected after actual Run1 clean/drained closure16:20:28 UTC. Connect native
+minimum_rf_sum/maximum_rf_sum in larch3.hpp/workspace/merger only. Exactly one
+RF plan under existing SOURCE/CTRL ownership serves COUNT1..4 joined rows; whole
+refresh has its own RF preparation report. Keep raw record/Fitch/double weight
+and exact natural signed RF observations distinct. Capture original whole-row
+RF before proper extraction, retain it through refresh/chunks, preserve signed
+best/last. Min improves downward/max upward; exact ties choose first logical ID.
+Use reference relative double patience without negating signed INT64_MIN or
+floating eligibility. Drift explicitly off, owned begin stays implicit1. Keep
+legacy record count fields zero for RF; no new generic objective framework,
+pool or script surface. app143_source owns3, app143_science independent science,
+rf143_views guards, app143_build maxj2 Release/new ASan/TSan; frontier111_review
+source/results and c111_build peer. Exact min/max/multiplicity, negative unary,
+proper/refresh, chunks, budgets/failure/reuse/source-free payload checks.
+External112-larch144.5jS6yH; next script integration follows verified typed results.
+
+## Campaign143 — native exact self-reference RF min/max sampling: complete
+
+Actual paired four-clean/native-drained checkpoint16:20:28 UTC counts Run1/5.
 
 Reference larch2 rf_minsum/rf_maxsum counts physical completions below/above,
 aggregates identical sample-descendant clades across genome variants, and uses
