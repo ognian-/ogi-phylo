@@ -2,7 +2,13 @@
 
 Current authorization C116–125 / larch148–157 is **5/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 20:46:43 UTC completed Run5. Earlier campaigns remain completed history.
 
-Campaign153 native reference random outer alternatives is planned. No Run6 implementation/check result is claimed; four later successors remain unselected.
+Campaign153 is qualified; count stays5/10 pending the actual root checkpoint. Four later successors remain unselected.
+
+## One hundred and fifty-third campaign: streamed native random alternatives
+
+Source `b6e6ea6`/tests `49e6ddb`+`2c2280e` add one-shot COUNT1/I-P1..4/A<=10/attempts<=100 per iteration. A frozen assigned TREE feeds independent prescribed1 scored-SPR trials; ties/worse/duplicate non-noop alternatives import before baseline LAST, with WORK/snapshot/OUTPUT retired per trial. Independent population/RNG/minimum-tree/Sankoff/union models pin37 attempts/ten ALTs (2 better/6 ties/2 worse),33N64E37M and continued14-attempt resampling. UA-free/tiny/no-valid100/patience,168MiB exact limits, OUTPUT-first failure, ten-ALT→baseline poison and full16/source-free payloads pass. Pre-native review corrects ALL patience to original assigned4 versus raw/DP5; actual sampler draw/choice1 distinguishes ALL from unique-min0. Native no-op/RNG differences remain explicit reference boundaries.
+
+FIRST production19TUs23.978s/max-descendant130920KiB, Release6/6 and FIRST ASan/TSan NEW2 .504/1.258s pass. Optional final SCI assertions require only changed-SCI Release/ASan rebuilds5.354/2.999s and checks.096/.380s; the uncertain ASan object is replaced alone from verified final input, preserving the guard pass. TSan compiles final SCI. All14 measured commands exit0; no failed native test or production repair occurs. A helper invocation126 starts no native command before bash runs the existing script. Incremental sanitizer20-TU builds20.555/15.809s peak233056/164904KiB remain separate from runtime RSS175484/72228KiB. [Receipts](../ogi-phylo-results/campaign121-larch153.1yEzcH/app-qualification-summary.txt) retain all epochs. No unchanged-target replay, CLI/history matrix, benchmark, kernel/pool/grammar/script/resume extension or full parity claim occurs.
 
 ## One hundred and fifty-second campaign: ALL normal rounds with independent drift
 

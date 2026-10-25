@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign153 — native reference random alternatives: planned
+## Campaign153 — native reference random alternatives: qualified
 
 Selected after actual Run5 closure2026-10-25 20:46:43 UTC at App5409fed/shared82ef1af/
 C55e4a3a/libogi cd0b04f. Three native header/workspace/merger files add dedicated
@@ -36,6 +36,19 @@ Release/NEW A/T, independent science/guard review/concise costs/original failure
 App max2 within root2+2. External121-larch153.1yEzcH. No implementation/check
 result claimed; four later successors unselected. Root commits this bounded
 plan before App code.
+
+Source `b6e6ea6`/tests `49e6ddb`+`2c2280e` pass independent review. First37
+attempts yield ten ALTs (2 better/6 ties/2 worse), duplicate physical history and
+baseline-last33N64E37M; continued14-attempt resampling, tiny/UA-free/no-valid100,
+168MiB limits/failure prefixes and source-free payloads pass. Pre-native peer
+correction makes ALL observe original assigned4 versus raw/DP5, while minimum
+retains DP. FIRST production19TUs23.978s/130920KiB, Release6 and ASan/TSan NEW2
+.504/1.258s pass. Final optional source-domain assertions pass changed-SCI-only
+Release/ASan .096/.380s; uncertain ASan object is rebuilt alone from verified
+final input. All14 measured commands exit0; original epochs remain in [receipts](../ogi-phylo-results/campaign121-larch153.1yEzcH/app-qualification-summary.txt).
+No failed native test/production repair/unchanged-target replay/benchmark; no
+kernel/pool/grammar/script/resume extension. Native no-op/RNG boundaries and
+COUNT1 one-shot/full non-ML gap remain. Count stays5/10 pending root checkpoint.
 
 ## Campaign152 — canonical ALL normal rounds with independent drift: complete
 
