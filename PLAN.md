@@ -9,6 +9,37 @@ owns counting; App128–132 stays completed history. Commit concrete plans befor
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
+## Campaign134 — authored automatic drift sessions: planned
+
+Selected after Run1 actual clean/drained closure06:26:15UTC, goal1/5 ACTIVE.
+Expose existing native patience-triggered drift through one new kind62 command:
+merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),
+rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),
+drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)).
+Four authored SELECT uniform|weighted /EMIT final|checkpoints productions;
+steps/attempts1..4, nonnegative threshold/budget, weighted fixed-point T/1000 and
+cool/1e6 use native guards. MODE minimum/minimum_uniform only. Explicitly reuse
+outer SEED for sample/move, SOURCE objective budget, CAP walk/fanout, walk radius2
+and strict endpoint-depth fanout K1. Native full policy API stays available.
+Keep occupied main fact16 layout; one auxiliary policy fact on the same command
+owner, no persistent profile registry/new driver/kernel. Certify all16 numeric
+ranges NOFOLD, admit names, fold base10 then policy6 in source order. Plan three
+facts/command instead of two and report actual frontend memory/fanout cost.
+Reuse begin1/step1..4/status scalar cursor, full TOTAL*(STAGES+ATTEMPTS)*COUNT ID
+window and normal/walk/probe MAX admission. Preserve pending/resumed boundaries,
+RNG/cooling/budget, admitted-failure1/cheap0/status0/EPIPE behavior and old commands.
+Writer keeps disabled bytes exact, adds policy/summary/unique attempts<=24rows
+and copied status policy; aggregate drift work differs from normal-only rounds.
+Native60 existing frontend/grammar4, shared46 existing resume response2; root
+tool help/CMake/docs. Evidence60 script/native science, ctest29 guards, grammar30
+grammar/CLI+science peer, c28 guard peer, apptest60 qualifier/review30 source+evidence.
+Test positive escape+cross-chunk resume, exhausted attempts, weighted worsening /
+cooling/checkpoint payloads and source-free output, fixed IDs, NOFOLD/name/fold
+order, invalid mode/overflow/quota/cancel/stale/EPIPE/failure prefixes. Do useful
+observed workflow measurement if warranted, not mandatory biological/timing win.
+External campaign102-larch134.gjuqOs. Reviewed commits/actual clean-drained closure
+count Run2 once at2/5; select the next operational/performance frontier afterward.
+
 ## Campaign133 — tile-parallel journal generation: complete
 
 Measured generation .530s now dominates the .934s CURRENT optimizer call. Add
