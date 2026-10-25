@@ -2,7 +2,11 @@
 
 Current authorization C116–125 / larch148–157 is **7/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 22:01:54 UTC completed Run7. Earlier campaigns remain completed history.
 
-Run8 C123/App155 is planned: typed L/l runtime literals and native random continuation. No Run8 implementation/check result is claimed; two later successors remain unselected.
+Run8 C123/App155 is qualified; count remains7/10 until root's actual four-clean/native-idle closure. Two later successors remain unselected.
+
+## Campaign155: native random continuation and owned cursors
+
+Source `8cdde87`/tests `af5f608` add caller-owned/owned cursor APIs in header+merger, reusing the existing iteration helper. P0 TOTAL10 chunks1+4+4+1 retain2000 draws/ten baseline imports; P6 stops7, and counted positive1+1 matches one-shot2/literal48N102E55M. Exact full16/source-free payloads, global IDs/objectives/revision, fixed binding/variable cap, admitted-only mutual cursor replacement, real poison prefix and scalar RNG-carry boundaries pass. FIRST production19TUs24.785s/138824KiB, Release7 and ASan/TSan NEW2 1.428/4.575s pass; all10 commands exit0 without failure/repair/retry/passing replay. [Receipts](../ogi-phylo-results/campaign123-larch155.HJWJof/app-qualification-summary.txt) retain incremental/per-descendant costs. Actual cursor science is minimum/local and counted include-UA; other source modes, script extension, new kernel/pool, benchmark and full non-ML parity remain outside this qualification.
 
 ## One hundred and fifty-fourth campaign: scripted random outer optimization
 

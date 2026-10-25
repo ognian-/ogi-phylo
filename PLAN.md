@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign155 — native random continuation and owned cursors: planned
+## Campaign155 — native random continuation and owned cursors: qualified
 
 Selected after actual Run7 closure2026-10-25 22:01:54 UTC at App42bd5ce/shared3c80e39/
 C97dd4be/libogi cd0b04f. Header+merger add random_run_options/progress/state,
@@ -28,7 +28,19 @@ draws and literal alternate/objective streams, caller-owned/owned equivalence,
 stale/cheap/failure/retire/restart boundaries. No kernel/pool/script extension.
 Affected Release/NEW A/T, independent science/guard review/concise costs/original
 failures; App max2 within root2+2. External123-larch155.HJWJof. No implementation/
-check result claimed; two later successors unselected. Root commits before code.
+check result was claimed at selection; two later successors unselected. Root commits before code.
+
+Source `8cdde87`/tests `af5f608` pass independent source/science/guard review and
+FIRST production19TUs24.785s/138824KiB, Release7, ASan/TSan NEW2 1.428/4.575s;
+all10 commands exit0. TOTAL10/P0 chunks1+4+4+1 retain2000 draws/ten baselines;
+P6 stops7, and counted positive1+1 matches one-shot2/literal48N102E55M. Full16/
+source-free exact payloads, global bounds/revision, admitted-only cursor
+replacement, real poison prefixes and scalar RNG-carry boundaries pass.
+[Receipts](../ogi-phylo-results/campaign123-larch155.HJWJof/app-qualification-summary.txt)
+retain incremental costs. No failure/repair/retry/passing replay/benchmark or
+workspace/kernel/script change; actual cursor science is minimum/local and
+counted include-UA, with other source domains unqualified here. Qualified;
+shared count7/10 awaits root closure.
 
 ## Campaign154 — scripted random outer optimization: complete
 
