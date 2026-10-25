@@ -2,7 +2,13 @@
 
 Current authorization C116–125 / larch148–157 is **1/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 19:32:59 UTC completed Run1. Earlier campaigns remain completed history.
 
-Campaign149 scripted strict automatic ALL is planned through authored rounds(all_profitable,...) and existing native owners. No Run2 implementation/check result is claimed; eight later successors remain unselected.
+Run2 is implemented and qualified; current count remains1/10 until root's actual clean/native-idle checkpoint. Eight later successors remain unselected.
+
+## One hundred and forty-ninth campaign: scripted strict automatic ALL
+
+Source `618a509`/tests `9701bbf`+TEST repair `f0ece3a` author ordinary/begin rounds(all_profitable,...), retaining source IDs0..11 plus one policy bit,26/64 rounds atoms and existing fact/capture limits. ALL K0 remains distinct from begin MAX; source selection and move policy dispatch independently. Old weighted output remains; ALL exposes actual LAST native scan/rank/replay observations. Independent six-directed star16N39E21M versus K4 14N29E16M, refreshed19N31E20M, source-ALL/raw3/Fitch0, weight/RF/UA-free smoke, proper begin, saved chunks and source-free round trips pass.
+
+FIRST production5TUs11.287s/max-descendant131280KiB passes. FIRST Release9/11 retains old8+NEW guards. A stale invalid-mode6 fixture ports to12; an opt-in max_leaf='h' parameter admits the NEW star while old helpers retain default'f'. All exact role/edge/genome/weight/mutation/sample/reference/native+dense checks remain. Failed SCI/oldguard2-only retry.470s completes11; FIRST ASan/TSan NEW2 pass1.776/4.577s. Incremental sanitizer builds11.477/8.283s peak231832/165672KiB remain separate from runtime RSS354080/114560KiB. [Receipts](../ogi-phylo-results/campaign117-larch149.adKEnK/app-qualification-summary.txt) retain the original failure. No production repair, passing replay, CLI or benchmark; strict native limits and full non-ML parity remain unfinished.
 
 ## One hundred and forty-eighth campaign: native strict automatic ALL
 

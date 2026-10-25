@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign149 — scripted strict automatic ALL: planned
+## Campaign149 — scripted strict automatic ALL: implemented and qualified
 
 Selected after actual Run1 closure2026-10-25 19:32:59 UTC: App1371e57/shared23f99dc/
 Ced2930e/libogi cd0b04f. Six private grammar/dispatch/response files author
@@ -24,7 +24,19 @@ refresh19N31E20M and eight-leaf S1 six-ALL16N39E21M script/native payload proofs
 proper/resume/local-counted and grammar/admission/once-only/pipe guards; affected
 Release/NEW A/T, concise incremental costs/original failures. App max2 compilers
 within root2+2; external117-larch149.adKEnK. No implementation/check results
-claimed; eight later successors unselected.
+were claimed at planning; eight later successors unselected.
+
+Source `618a509`/tests `9701bbf`+TEST repair `f0ece3a` pass independent source/
+science/guard review. Script/typed six-directed16N39E21M versus K4 14N29E16M,
+refreshed19N31E20M, source-ALL versus move-ALL, weight/RF/UA-free source smoke,
+proper begin MAX and saved chunks/once-only/pipe behavior pass. FIRST production
+5TUs11.287s/131280KiB passes. FIRST Release9/11 retains old8+NEW guards; stale
+source-ID6→12 and opt-in max_leaf='h' TEST repairs preserve exact assertions,
+old helper defaults and literal payloads. Failed2-only retry.470s completes11;
+FIRST ASan/TSan NEW2 pass1.776/4.577s. [Receipts](../ogi-phylo-results/campaign117-larch149.adKEnK/app-qualification-summary.txt)
+retain the original failure and incremental costs. No production repair,
+passing replay/benchmark/CLI; native strict limits/full non-ML gap remain.
+Root checkpoint pending; current count1/10.
 
 ## Campaign148 — native strict ALL automatic optimization: complete
 
