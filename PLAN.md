@@ -1,6 +1,36 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C101–105 / larch133–137
+## Current authorization — C106–110 / larch138–142
+
+Exactly FIVE NEW campaigns, **0/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
+C6421e4e/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c106110--larch138142)
+owns counting; prior five remain completed history. Root max4 compilers/drained
+timings, focused checks/review/local commits and actual clean/drained closure.
+Finish five then stop; no pushes/release/full20B or timing-win gate.
+
+## Campaign138 — cached retained inner radius walks: planned
+
+Append native walk JOB.scoring defaultfull, validate known modes and forward
+every complete inner scan into the existing scan-local index. Rebuild actual
+CURRENT WORK after commits; retire before selection/replay/failure, no persisted
+matrix/kernel/pool. No continuation mode binding: full/index share one objective
+and can change between joins, as mixed-mode exact trajectory tests must prove.
+Resident workspace mode reaches inner walks. One row SCORE iff innerindex OR
+explicitfanoutindex; select scratch PER PHASE so a full phase keeps OUTPUT.
+Both indexed phases reuse one owner sequentially, COUNT*SCORE held once through
+outer MAX plans. Capture history once (fanout primary if indexed, otherwise
+walkrow.scoring_budget), separating per-step work from owner history. G/V and
+ASSIGNED publication stay unchanged. Native60 nativewalk2, shared46 core2,
+root header/help/responses; evidence60 science, ctest29 guards/c28 peer after
+Cfreeze, apptest60 qualifier, review30 source/evidence. Known profitable,
+neutral→worse→improve, weighted cooling and monolithic/resumed/mixed mode cases
+cover exact scores/UA/RNG/spending/payloads, P1/P4/fixedUA, prefix failure,
+budgets/cancel/reuse and source-free final/checkpoint outputs. Tiny work and
+rebuild counts suffice, no large benchmark required. External106-larch138.zX1EUF.
+Reviewed docs/local commits and actual paired clean/drained checkpoint count1/5,
+then choose App139 from verified results under the same active goal.
+
+## Completed authorization — C101–105 / larch133–137
 
 Exactly FIVE NEW campaigns; **5/5 at final closure, goal COMPLETE**. Clean baseline App3622fad /
 shared0727ce9/C25d34ed/libogi cd0b04f. The
