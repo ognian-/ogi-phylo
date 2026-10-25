@@ -28,7 +28,7 @@ void best_admission(const char* path,bool index,bool enough,uint64_t score_limit
   {larch3::workspace w{main,o};larch3::object_handle input{};REQUIRE(source(w,path,input,e));const auto* original=w.graph_view(input,e);REQUIRE(original);fitch_test::frozen frozen{*original};
     CHECK(w.reserved_bytes()==80*mib);larch3::object_handle outputs[4]{};for(auto& h:outputs)h=input;const auto saved=observe(main);const auto held=w.reserved_bytes();larch3::resident_minimum_best_spr_report r{};
     CHECK(w.spr_min_best_trees("best",input,1979,12,4,2,8,outputs,r,e)==enough&&r.reserved_bytes==exact&&frozen.unchanged(*original));
-    if(!enough){CHECK(e.code==errc::resource_limit&&!r.published&&same(saved,observe(main))&&w.reserved_bytes()==held&&w.object_count()==1);for(auto h:outputs)CHECK(h==input);}
+    if(!enough){CHECK(e.code==errc::resource_limit&&!r.published&&same(saved,observe(main))&&w.reserved_bytes()==held&&w.object_count()==1);for(auto h:outputs)CHECK(h.slot==input.slot&&h.generation==input.generation&&h.owner==input.owner);}
     else{CHECK(r.published==4&&w.object_count()==5&&w.reserved_bytes()==held+64*mib);for(unsigned i=0;i<4;++i){const auto* g=w.graph_view(outputs[i],e);REQUIRE(g);
         CHECK(g->memory->limit()==16*mib&&g->memory!=original->memory&&r.jobs[i].publication_status==sampling_job_status::succeeded&&r.jobs[i].validation.nodes==g->nodes.size());
         row_budget(r.jobs[i].scoring_budget,index?8*mib:0,index);CHECK(r.jobs[i].search.index.prepared==index&&r.jobs[i].output_budget.limit_bytes==16*mib);}
@@ -39,7 +39,7 @@ void invalid_and_cancel(const char* path,bool cancel){auto o=options();ogi::stop
   memory_budget main{64*mib};error e{};{larch3::workspace w{main,o};larch3::object_handle input{};REQUIRE(source(w,path,input,e));if(cancel)REQUIRE(stop.request_stop());
     const auto saved=observe(main);const auto held=w.reserved_bytes();larch3::object_handle outputs[4]{input,input,input,input};larch3::resident_minimum_best_spr_report r{};
     CHECK(!w.spr_min_best_trees("best",input,1979,12,4,2,8,outputs,r,e)&&!r.published&&e.code!=errc::none&&same(saved,observe(main))&&w.reserved_bytes()==held&&w.object_count()==1);
-    for(auto h:outputs)CHECK(h==input);for(const auto& row:r.jobs)CHECK(!row.scoring_budget.current_bytes&&!row.scoring_budget.allocations&&!row.search.index.prepared);
+    for(auto h:outputs)CHECK(h.slot==input.slot&&h.generation==input.generation&&h.owner==input.owner);for(const auto& row:r.jobs)CHECK(!row.scoring_budget.current_bytes&&!row.scoring_budget.allocations&&!row.search.index.prepared);
   }CHECK(!main.current());}
 bool retained(larch3::workspace& w,const char* path,larch3::merger_handle& h,error& e){larch3::object_handle input{};larch3::resident_merger_begin_report r{};
   return source(w,path,input,e)&&w.begin_merger("builder",input,h,r,e)&&w.drop_graph(input,e);}
