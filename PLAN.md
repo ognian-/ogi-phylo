@@ -2,12 +2,31 @@
 
 ## Current authorization — C111–115 / larch143–147
 
-Exactly FIVE NEW campaigns, **1/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
+Exactly FIVE NEW campaigns, **2/5; goal ACTIVE**, baseline Appc1bfc04/shared93d0a3d/
 C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c111115--larch143147)
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign144 — typed resident RF optimizer and resume: qualified; paired closure pending
+## Campaign145 — scripted RF objectives and factored sampling-mode grammar: planned
+
+Selected after actual paired closure16:38:54 UTC. Append rf_minsum,
+rf_minsum_uniform,rf_maxsum,rf_maxsum_uniform IDs6..9. Factor common 8-atom wrapper
+and ten1-atom mode description (18 authored atoms within64, captures2/fact16,
+numeric ordering/ranges unchanged); no shared capacity increase. Extend ordinary/
+session/drift semantic rows so RF drift reaches explicit minimum-only rejection.
+Native dispatch maps min/max local/full, COUNT1..4/begin1 unchanged. RF responses
+append signed natural best/last/actual, strict prep and counts only in RF modes;
+winning ID observed-trace-only, no cursor ID; preserve old output. app143_source
+owns4 grammar/dispatch files, rf143_views2 response files, root help/README.
+app143_science independent native/script/CLI science, c111_build guards+C lane,
+app143_build App maxj2/C testpeer, frontier111_review source/results. Verify both
+objectives/policies, COUNT4 P4, begin/step/status, refresh/proper/chunks/signed
+display, cheap/admitted failures, ordering/once-only/pipe and source-free payload.
+No new kernel; external113-larch145.WhBrAS. Derive Run4 from verified results.
+
+## Campaign144 — typed resident RF optimizer and resume: complete
+
+Actual reviewed four-clean/native-drained checkpoint16:38:54 UTC counts Run2/5.
 
 Selected after actual Run1 clean/drained closure16:20:28 UTC. Connect native
 minimum_rf_sum/maximum_rf_sum in larch3.hpp/workspace/merger only. Exactly one
