@@ -5,7 +5,17 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current authorization is C111–115 / larch143–147, **2/5 ACTIVE pending Run3 closure** after Run2's actual clean/drained checkpoint at16:38:54 UTC. Scripted RF objectives below are qualified; earlier completed goals remain historical and are never recounted. Root counts Run3 after reviewed commits and the actual four-clean/native-drained checkpoint.
+Current authorization is C111–115 / larch143–147, **3/5 ACTIVE** after Run3's actual reviewed four-clean/native-drained checkpoint at17:01:13 UTC. Earlier completed goals remain historical and are never recounted. Run4 is qualified with both lanes drained; root counts it only after its actual reviewed clean/drained checkpoint.
+
+## One hundred and forty-sixth campaign: native UA-free mutation-record sampling
+
+Source `7bd86c7`/tests `ecf5528` add opt-in mutation_record_root_policy::exclude_ua through six native files to the existing integer minimum plan, reports and copied view identity. Default overloads retain include_ua. Objective cost is zero exactly when an edge's parent is the actual source.root; raw selected_mutations, physical records/alleles, UA genomes, weights and fresh Fitch remain separate. The policy reaches DP/counting, selection, owned/view proofs and trim closure through the existing one-cost/optional-count tables. Exclude-UA ALL preparation/domain bindings reject before publication.
+
+Independent physical-tree oracles pin the winner reversal full8/7→excluded5/7, fresh Fitch6, local/count ties and CDF, nonzero/reordered UA, no-op records and unused alleles. Same-choice cross-policy views reject while valid owned payloads can verify under both plans. P1/P4, exact/-1 admission, aliases, cancellation/partial joins/reuse, newly admitted2^64 count overflow and source-free sample/trim payloads are covered. Pre-runtime review corrected guard validation options to carry the fixture's actual nonempty UA boundary.
+
+FIRST production19TUs passes26.634s/max-descendant139664KiB. The FIRST test build has33 TU attempts and fails46.470s/131520KiB before runtime because unqualified fixture node_id/edge_id calls find competing associated-namespace helpers. Four explicit ua_free_sampling_test qualifications preserve the permutation, literal science and payload. Completion2TUs5.210s/95904KiB precedes FIRST Release10/10 passing.888s/25488KiB. FIRST ASan/TSan NEW2 each pass.245/.507s, with runtime RSS63736/40484KiB. No App runtime failure, production repair, passing-target replay or benchmark occurred.
+
+Sanitizer21-TU builds18.708/15.429s peak151148/144512KiB, separate from runtime memory. These are reused incremental dependency costs, separate from sampling timings. Eleven measured commands retain the original build exit1 and ten exits0. The old default streams and practical unsigned numeric consumer pass; standalone shared expression checks are not duplicated. [Concise receipts and original failed build](../ogi-phylo-results/campaign114-larch146.hDOA4c/app-qualification-summary.txt) retain exact scopes/costs. Native policy only is qualified; typed/script integration and the distinct reference drift-probe behavior remain outside this slice. Run4 awaits the root's actual reviewed four-clean/native-drained checkpoint.
 
 ## One hundred and forty-fifth campaign: scripted RF objectives and factored mode grammar
 
@@ -15,7 +25,7 @@ Independent literal clade/payload science, typed/script comparisons across all f
 
 FIRST production6TUs11.190s/max-descendant131096KiB passes; FIRST Release9/11 retains old8 and NEW CLI. Failed NEW native2 reveal TEST-only harness errors: optional predecessor input was accidentally enabled, a refine diagnostic offset was read after dispatch overwrote it, and a proper-begin response reused a read update stream. Narrow fixes preserve all exact fact/location/proper/RF/payload assertions. Failed-NEW2-only retry passes.424s, completing11/29CLI. Help-only `bfb962c` naturally rebuilds with the two repaired tests. FIRST ASan/TSan NEW3/4CLI each pass1.995/5.258s; no production logic repair, passing-target replay or benchmark occurred.
 
-Incremental Release builds7TUs15.458s and retry3TUs10.799s are distinct from optimizer timings; sanitizer8-TU builds11.818/8.769s and runtime RSS307536/81844KiB remain separate. [Concise receipts and original failure](../ogi-phylo-results/campaign113-larch145.WhBrAS/app-qualification-summary.txt) retain all twelve commands and the original failed epoch. Both lanes are drained and qualified; root counts Run3 at the actual reviewed four-clean/native-drained checkpoint.
+Incremental Release builds7TUs15.458s and retry3TUs10.799s are distinct from optimizer timings; sanitizer8-TU builds11.818/8.769s and runtime RSS307536/81844KiB remain separate. [Concise receipts and original failure](../ogi-phylo-results/campaign113-larch145.WhBrAS/app-qualification-summary.txt) retain all twelve commands and the original failed epoch. The actual reviewed four-clean/native-drained checkpoint at17:01:13 UTC completed Run3 at3/5 ACTIVE.
 
 ## One hundred and forty-fourth campaign: typed resident RF optimization and resume
 

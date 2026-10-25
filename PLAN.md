@@ -7,7 +7,7 @@ C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-c
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign146 — native opt-in UA-free mutation-record sampling: planned
+## Campaign146 — native opt-in UA-free mutation-record sampling: qualified; closure pending
 
 Selected after actual paired closure17:01:13 UTC. Reference ua-free cost is zero
 only for edges parented by actual UA. Add concrete include(default)/exclude policy
@@ -25,6 +25,16 @@ quota/cancel/retry. app143_science SCI, c111_build guards+C lane, app143_build A
 maxj2, frontier111_review source/results. Shared parser changes get default
 unsigned-consumer controls. Native only; typed/script policy and distinct reference
 drift-probe behavior follow verification. External114-larch146.hDOA4c.
+
+Source7bd86c7/testsecf5528 pass independent source/science/guard reviews. FIRST production26.634s/139664KiB
+passes. FIRST test build46.470s/131520KiB fails before runtime on fixture ID-helper
+ADL; four explicit qualifications retain physical permutation and literal oracles.
+Completion5.210s precedes FIRST Release10/10/.888s; FIRST ASan/TSan NEW2 each
+pass.245/.507s. Guard actual-UA boundary repair precedes runtime. No App production
+repair, runtime failure, passing replay or benchmark. Native-only scope and exact
+count limits remain; root counts Run4 only at its actual reviewed clean/drained
+checkpoint. Both qualifier lanes are drained; all eleven App attempts remain
+in the final receipt.
 
 ## Campaign145 — scripted RF objectives and factored sampling-mode grammar: complete
 
