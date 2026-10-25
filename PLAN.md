@@ -2,13 +2,26 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **4/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **5/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign152 — canonical ALL normal rounds with independent drift: qualified
+## Campaign153 — native reference random alternatives: planned
+
+Selected after actual Run5 closure2026-10-25 20:46:43 UTC at App5409fed/shared82ef1af/
+C55e4a3a/libogi cd0b04f. Add native one-shot reference random outer alternatives:
+globally100 attempts/first10 valid independent trials, including ties/worse,
+with alternatives imported before baseline. COUNT1/iterations-patience1..4;
+stream up to10 alternatives through existing ownership/helper seams. Source/
+report details are being bounded before root's plan commit; no code is admitted
+by this draft. No speculative framework or full non-ML parity claim. Affected
+Release/NEW A/T, independent science/guard review and concise costs/original
+failures; App max2 within root2+2. External121-larch153.1yEzcH. No implementation/
+check result claimed; four later successors unselected.
+
+## Campaign152 — canonical ALL normal rounds with independent drift: complete
 
 Selected after actual Run4 closure2026-10-25 20:31:40 UTC at Appeb0addd/shared59db33c/
 Cc108f14/libogi cd0b04f. Four small native/copied-response source files remove
@@ -37,7 +50,8 @@ affected5 2.183/5.126s pass; all10 commands exit0 without failure/repair/retry/
 passing replay. [Receipts](../ogi-phylo-results/campaign120-larch152.ua5L7b/app-qualification-summary.txt)
 retain incremental costs. ONE NEW SCI/no new guard; source restrictions and
 geometry/kernels/owners stay. No benchmark/CLI/history matrix/full parity claim.
-Count stays4/10 pending root's actual four-clean/native-idle checkpoint.
+Actual root four-clean/native-idle closure2026-10-25 20:46:43 UTC completed Run5
+at5/10; Campaign153 is planned above.
 
 ## Campaign151 — scripted accepted-only walk drift: complete
 
