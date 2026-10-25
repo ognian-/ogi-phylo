@@ -2,13 +2,30 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **1/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **2/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign149 — scripted strict automatic ALL: implemented and qualified
+## Campaign150 — native accepted-only walk drift: planned
+
+Selected after actual Run2 closure2026-10-25 19:57:02 UTC at App500a53a/shared7354963/
+Ce187244/libogi cd0b04f. Three native header/workspace/merger files append enabled
+drift mode walk_only, retaining walk_fanout default. Verify baseline then retire
+its private payload without adding; final emission requires accepted steps,
+checkpoint emission imports accepted levels once with no extra endpoint/fanout.
+Bind enabled mode in saved configuration; ignore inactive fanout guards/geometry/
+budgets, retain walk SCORE/history. Full-UA ENTRY/POST, sampling/root policy,
+retry/patience/chunks and ID windows stay. Attempt bound excludes baseline/K.
+No new kernel/pool/script; existing ALL-move drift exclusion remains. Focus
+zero-accept unchanged CURRENT/adds0, accepted literal payload/weights, checkpoint
+no-final-duplicate, resume and changed-path budget/failure/cancel/retire checks;
+retain old fanout controls. Affected Release/NEW A/T, concise costs/original
+failures and independent review. App max2 within root2+2; external118-larch150.
+tZscZd. No implementation/check results claimed; seven successors unselected.
+
+## Campaign149 — scripted strict automatic ALL: complete
 
 Selected after actual Run1 closure2026-10-25 19:32:59 UTC: App1371e57/shared23f99dc/
 Ced2930e/libogi cd0b04f. Six private grammar/dispatch/response files author
@@ -36,7 +53,8 @@ old helper defaults and literal payloads. Failed2-only retry.470s completes11;
 FIRST ASan/TSan NEW2 pass1.776/4.577s. [Receipts](../ogi-phylo-results/campaign117-larch149.adKEnK/app-qualification-summary.txt)
 retain the original failure and incremental costs. No production repair,
 passing replay/benchmark/CLI; native strict limits/full non-ML gap remain.
-Root checkpoint pending; current count1/10.
+Actual root four-clean/native-idle closure2026-10-25 19:57:02 UTC completed Run2
+at2/10. Campaign150 is planned above.
 
 ## Campaign148 — native strict ALL automatic optimization: complete
 
