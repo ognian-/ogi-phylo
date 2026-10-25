@@ -7,7 +7,7 @@ C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-c
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign144 — typed resident RF optimizer and resume: planned
+## Campaign144 — typed resident RF optimizer and resume: qualified; paired closure pending
 
 Selected after actual Run1 clean/drained closure16:20:28 UTC. Connect native
 minimum_rf_sum/maximum_rf_sum in larch3.hpp/workspace/merger only. Exactly one
@@ -24,6 +24,17 @@ rf143_views guards, app143_build maxj2 Release/new ASan/TSan; frontier111_review
 source/results and c111_build peer. Exact min/max/multiplicity, negative unary,
 proper/refresh, chunks, budgets/failure/reuse/source-free payload checks.
 External112-larch144.5jS6yH; next script integration follows verified typed results.
+
+Source77febc3/testsd783140 pass independent source/oracle review and FIRST
+production18TUs22.938s/130716KiB plus affected Release7/1.746s. Actual min4→4/
+max4→8 and originalRF0 through refreshmin2/max6 remain separate from synthetic
+saved-history−12/INT64_MIN patience controls. Negative-unary preparation/sampling
+is checked before the existing unsupported WORK boundary; completed unary
+optimization is not claimed. Deterministic refresh-ID and distinct-unary-genome
+fixture corrections precede runtime. FIRST ASan/TSan NEW2 each pass3.208/9.879s;
+all ten App commands exit0 with no failure, retry, production repair, passing
+replay or benchmark. Both lanes are drained and qualified; root counts Run2
+at the actual reviewed four-clean/native-drained checkpoint.
 
 ## Campaign143 — native exact self-reference RF min/max sampling: complete
 
