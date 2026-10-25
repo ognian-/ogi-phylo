@@ -2,13 +2,34 @@
 
 ## Current authorization — C106–110 / larch138–142
 
-Exactly FIVE NEW campaigns, **2/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
+Exactly FIVE NEW campaigns, **3/5; goal ACTIVE**, starting Appc88514d/sharedbe2f251 /
 C6421e4e/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c106110--larch138142)
 owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign140 — typed weight-domain automatic optimization and resume: qualified; paired checkpoint pending
+## Campaign141 — scripted weight-domain optimization and observations: planned
+
+Selected after actual four-clean/native-drained Run3 closure at 14:11:59 UTC.
+Append edge_weight/edge_weight_uniform modes to existing optimizer sampling
+syntax and session begin; step/status use saved typed state. Existing fact word13
+copies mode, so no semantic-grammar or native-kernel change is needed. Six modes
+fit48 atoms/6 alternatives under current64/16, captures2/fact16 unchanged.
+COUNT1 and disabled drift remain explicit typed constraints. Native60 owns
+grammar.hpp, syntax_grammar.cpp and larch3.cpp dispatch; a response/help worker
+owns automatic_response.cpp, resume_response.cpp and tools/larch3.cpp.
+On existing rows append optional %.17g actual/best ORIGINAL whole-sample weights
+and separate strict initial/refresh preparation facts. Preserve old modes' format
+and IDs, existing rows/tags and honest report-byte diagnostics. No relabeling raw
+record or fresh Fitch values. Check real fresh script submissions and begin/step/
+status, local/count sampling, negative/near-tie patience, save/load/source-free
+12N17E3M payload, cheap bad-mode/count/drift rejection, admitted failure prefixes,
+stale sessions and pipe/once-only behavior. Independent science/guard/source
+review, affected Release and meaningful new ASan/TSan; no benchmark/host gate.
+Root budget four compiler jobs, large logs external109-larch141.DJrGwP. Same
+goal3/5; count Run4 only after reviewed commits and actual clean/drained checkpoint.
+
+## Campaign140 — typed weight-domain automatic optimization and resume: complete
 
 Selected after actual four-clean/native-drained Run2 closure at 11:52:46 UTC.
 Enable existing minimum_edge_weight domain in typed automatic/resume operations,
@@ -39,9 +60,9 @@ and TESTaa0ef4b uses legal legacy patience and a proven strict-winner prefix
 fixture. NEW2-only retry completes8; FIRST ASan/TSan NEW2 pass, no production
 repair, diagnostic or passing replay. Original whole weight−0.5 versus proper7.5
 and refresh44→30, plus monolithic/chunk and near-tie patience controls, pass.
-No CLI or benchmark; scripted weight modes are an unselected next step. Original
-logs stay external108.G8CBiF; count remains2/5 pending root's reviewed commits and
-actual paired clean/drained checkpoint.
+No CLI or benchmark; scripted weight modes became App141. Original logs stay
+external108.G8CBiF; reviewed commits and actual clean/drained closure at 14:11:59
+UTC complete Run3 at 3/5 ACTIVE.
 
 ## Campaign139 — native minimum stored-edge-weight sampling: complete
 
