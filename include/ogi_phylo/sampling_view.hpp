@@ -73,10 +73,14 @@ bool consume_graph(const graph&, sampling_consumer_metrics&, error&) noexcept;
 // or genome semantics. Thus its genome counters and semantics_ns remain zero.
 // A view stores its selection policy, never a minimum-plan pointer. Minimum
 // replay also proves exact eligible ties, optional integer count prefixes and
-// root mutation-record minimum.
+// root mutation-record minimum. The dedicated edge-weight domain instead
+// proves every clade-local tolerance tie and its keyed choice. Its sampled
+// edge-weight sum may differ from the strict root minimum through nested ties.
 // Both verification and materialization require the sampler's matching policy;
-// ALL-uniform replay also requires its bound ALL count plan; all_local remains
-// source-only. The view and plan need not survive an initialized working tree.
+// ALL-uniform replay also requires its bound ALL count plan; edge-weight replay
+// requires its dedicated weight plan. all_local remains source-only. The view
+// copies the objective domain, never a plan pointer. The view and plan need not
+// survive an initialized working tree.
 // The immutable source still outlives that working owner and all its queries.
 // View root state is inherited from that source; load_options.root_boundary
 // does not replace borrowed genomes. It applies to owned materialization only.

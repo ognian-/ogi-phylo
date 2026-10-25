@@ -13,11 +13,16 @@ struct sampling_metrics {
   uint64_t clades{}, choice_groups{}, rng_draws{}, source_edges_examined{};
   uint64_t selection_signature{}, workspace_bytes{}, payload_copied_bytes{};
   uint64_t plan_ns{}, emit_ns{}, genome_ns{}, finalize_ns{}, total_ns{};
+  // Actual selected stored-edge sum for minimum_edge_weight only. Tolerance
+  // choices can make it exceed that plan's strict root minimum. Other modes
+  // leave this observation zero.
+  double selected_edge_weight{};
 };
 struct sampling_validation_metrics {
   uint64_t nodes{}, edges{}, clades{}, leaves{};
   genome_work genome{};
   uint64_t semantics_ns{}, embedding_ns{}, total_ns{};
+  double selected_edge_weight{}; // Actual candidate sum in edge-weight mode.
 };
 // A complete deterministic read-only consumer. The signature is diagnostic;
 // exact provenance maps and independent materialized proofs remain the proof.
@@ -27,7 +32,7 @@ struct sampling_consumer_metrics {
 };
 class sampled_tree_view;
 enum class minimum_sampling_policy : uint8_t { local_edges, full_minimum_trees };
-enum class tree_sampling_domain : uint8_t { minimum_records, all_local, all_uniform };
+enum class tree_sampling_domain : uint8_t { minimum_records, all_local, all_uniform, minimum_edge_weight };
 enum class tree_count_scope : uint8_t { none, minimum, all };
 
 // One preparation attempt. payload_bytes is the uint64 cost table only;
@@ -49,6 +54,21 @@ struct minimum_mutation_report {
   uint64_t count_nodes{}, count_edges{}, count_clades{}, count_ns{};
   tree_count_scope count_scope{tree_count_scope::none};
   uint64_t all_trees{}; // ALL physical completions, never minimum_trees.
+};
+struct minimum_edge_weight_report {
+  bool attempted{}, prepared{}, cancelled{};
+  uint64_t source_nodes{}, source_edges{};
+  double minimum_weight{}; // Strict DP minimum, including the UA edge(s).
+  uint64_t dp_nodes{}, dp_edges{}, dp_clades{}, payload_bytes{};
+  uint64_t validation_ns{}, dp_ns{}, total_ns{};
+  uint64_t budget_current_bytes{}, budget_peak_bytes{};
+  errc problem{}; uint64_t problem_offset{};
+  minimum_sampling_policy policy{minimum_sampling_policy::local_edges};
+  // Exact physical completions admitted by LOCAL clade tolerance ties, not
+  // unique topologies or a global epsilon around minimum_weight. Unreached
+  // families are not counted. Attempt capacities remain observable on failure.
+  uint64_t minimum_trees{}, count_payload_bytes{}, count_mark_nodes{}, count_mark_edges{};
+  uint64_t count_nodes{}, count_edges{}, count_clades{}, count_ns{};
 };
 struct minimum_trim_report {
   bool attempted{}, complete{}, cancelled{};
@@ -132,6 +152,45 @@ class minimum_mutation_plan {
                     error&, ogi::stop_token = {}) const noexcept;
 };
 
+// Dedicated stored-edge-weight preparation: ONE double/source-node table and
+// optional uint64 completion table. It does not compute mutation-record costs.
+// Each clade minimizes double(edge.weight)+child minimum, then clades sum.
+// Finite negative weights and signed zero are valid; all nonfinite weights
+// reject preparation. A clade admits cost<=best+1e-10+1e-10*max(1,abs(best)).
+// Nested admitted deviations may accumulate beyond the strict root minimum.
+// Source and preparation budget outlive this plan and every bound call/join;
+// failed fresh preparation publishes nothing and is retryable.
+class minimum_edge_weight_plan {
+  const graph* source_{};
+  memory_budget* memory_{};
+  buffer<double> costs_{};
+  buffer<uint64_t> counts_{};
+  minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
+  friend class tree_sampler;
+ public:
+  minimum_edge_weight_plan() noexcept = default;
+  minimum_edge_weight_plan(const minimum_edge_weight_plan&) = delete;
+  minimum_edge_weight_plan& operator=(const minimum_edge_weight_plan&) = delete;
+  minimum_edge_weight_plan(minimum_edge_weight_plan&&) = delete;
+  minimum_edge_weight_plan& operator=(minimum_edge_weight_plan&&) = delete;
+  bool initialize(const graph&, const load_options&, minimum_edge_weight_report&,
+                  error&, ogi::stop_token = {}) noexcept;
+  // Invalid policy leaves this owner and the caller report unchanged.
+  bool initialize(const graph&, const load_options&, minimum_sampling_policy,
+                  minimum_edge_weight_report&, error&, ogi::stop_token = {}) noexcept;
+  bool usable() const noexcept { return source_ != nullptr; }
+  const graph* source() const noexcept { return source_; }
+  const memory_budget* memory() const noexcept { return memory_; }
+  minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
+  double minimum_weight() const noexcept {
+    return source_ ? costs_[size_t(source_->root)] : 0;
+  }
+  uint64_t minimum_trees() const noexcept {
+    return source_ && policy_ == minimum_sampling_policy::full_minimum_trees
+      ? counts_[size_t(source_->root)] : 0;
+  }
+};
+
 // Borrows an exactly validated, immutable source. Source and sampler must
 // outlive active calls. Initialization is serial; sample/verify are read-only
 // and use caller-private output/options/metrics/error. No shared query counters.
@@ -143,6 +202,7 @@ class tree_sampler {
   const graph* source_{};
   const minimum_mutation_plan* minimum_{};
   const minimum_mutation_plan* all_counts_{};
+  const minimum_edge_weight_plan* weight_minimum_{};
  public:
   bool initialize(const graph&, const load_options&, error&) noexcept;
   // Use the prepared local-edge or exact full-minimum-tree choice policy. The plan
@@ -157,18 +217,25 @@ class tree_sampler {
   // minimum_records retains the existing source+plan lifetime and tie policy.
   // all_uniform requires ALL counts and borrows that plan AND its source.
   bool initialize(const minimum_mutation_plan&, tree_sampling_domain, error&) noexcept;
+  // Same owned/view/batch paths and keyed integer choices, with the dedicated
+  // local edge-weight tie objective. No implicit mutation minimum is claimed.
+  bool initialize(const minimum_edge_weight_plan&, error&) noexcept;
   bool usable() const noexcept { return source_ != nullptr; }
   const graph* source() const noexcept { return source_; }
-  bool minimum_policy() const noexcept { return minimum_ != nullptr; }
+  bool minimum_policy() const noexcept { return minimum_ || weight_minimum_; }
+  bool edge_weight_policy() const noexcept { return weight_minimum_ != nullptr; }
   tree_sampling_domain sampling_domain() const noexcept {
-    return minimum_ ? tree_sampling_domain::minimum_records : all_counts_
-      ? tree_sampling_domain::all_uniform : tree_sampling_domain::all_local;
+    return weight_minimum_ ? tree_sampling_domain::minimum_edge_weight :
+      minimum_ ? tree_sampling_domain::minimum_records :
+      all_counts_ ? tree_sampling_domain::all_uniform : tree_sampling_domain::all_local;
   }
   minimum_sampling_policy sampling_policy() const noexcept {
-    return minimum_ ? minimum_->sampling_policy() : minimum_sampling_policy::local_edges;
+    return weight_minimum_ ? weight_minimum_->sampling_policy() :
+      minimum_ ? minimum_->sampling_policy() : minimum_sampling_policy::local_edges;
   }
   const memory_budget* preparation_memory() const noexcept {
-    return minimum_ ? minimum_->memory() : all_counts_ ? all_counts_->memory() : nullptr;
+    return weight_minimum_ ? weight_minimum_->memory() :
+      minimum_ ? minimum_->memory() : all_counts_ ? all_counts_->memory() : nullptr;
   }
   // Fresh destination only. Output owns data independently of source/sampler;
   // its memory budget must outlive it. Destroy partial output after failure.
@@ -216,7 +283,7 @@ struct sampling_job {
 struct sampling_batch_options {
   // Exclusive controller budget, possibly also the source's budget. Each job
   // needs a DISTINCT budget, not this budget nor another job/source budget.
-  // A minimum-mutation plan must use this budget or the source budget. Its
+  // A bound minimum/count plan must use this budget or the source budget. Its
   // retained table is then included once in the existing current/peak charges.
   memory_budget* memory{};
   uint32_t workers{1};

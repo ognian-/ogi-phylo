@@ -39,6 +39,10 @@ inline uint64_t choice(uint64_t& state, uint64_t bound, sampling_metrics& metric
 inline void signature(uint64_t& value, uint64_t id) noexcept {
   value = (value ^ id) * signature_prime;
 }
+inline bool minimum_weight_tie(double value, double best) noexcept {
+  const auto magnitude = best < 0 ? -best : best;
+  return value <= best + (1e-10 + 1e-10*(magnitude > 1 ? magnitude : 1));
+}
 struct discard_offsets {
   uint64_t ignored{};
   uint64_t& operator[](uint64_t) noexcept { return ignored; }
@@ -51,7 +55,8 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
             Remap& remap, Nodes& selected_nodes, Edges& selected_edges,
             Offsets& offsets, sampling_metrics& metrics, error& err,
             const uint64_t* minimum_costs = nullptr,
-            const uint64_t* minimum_counts = nullptr) noexcept {
+            const uint64_t* minimum_counts = nullptr,
+            const double* minimum_weights = nullptr) noexcept {
   const auto source_nodes = source.nodes.size();
   for (uint64_t i = 0; i < source_nodes; ++i) remap[i] = no_id;
   if (source.root >= source_nodes)
@@ -75,6 +80,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
       add(metrics.clades); add(metrics.source_edges_examined, count);
       auto eligible = count;
       uint64_t minimum{};
+      double minimum_weight{};
       if (minimum_costs) {
         eligible = 0;
         for (auto at = begin; at < end; ++at) {
@@ -85,6 +91,22 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
             return fail(err, errc::overflow, edge_id, "minimum-mutation choice cost overflow");
           if (!eligible || cost < minimum) { minimum = cost; eligible = 1; }
           else if (cost == minimum) ++eligible;
+        }
+      }
+      if (minimum_weights) {
+        // Establish the STRICT minimum before applying its local tolerance;
+        // counting tentative ties while the minimum changes is order-sensitive.
+        bool first = true;
+        for (auto at = begin; at < end; ++at) {
+          const auto edge_id = source.outgoing[n.outgoing_begin+at]; const auto& edge = source.edges[edge_id];
+          const auto cost = double(edge.weight)+minimum_weights[edge.child];
+          if (!__builtin_isfinite(cost)) return fail(err,errc::overflow,edge_id,"minimum edge-weight choice cost overflow");
+          if (first || cost < minimum_weight) { minimum_weight = cost; first = false; }
+        }
+        eligible = 0;
+        for (auto at = begin; at < end; ++at) {
+          const auto& edge = source.edges[source.outgoing[n.outgoing_begin+at]];
+          if (minimum_weight_tie(double(edge.weight)+minimum_weights[edge.child],minimum_weight)) ++eligible;
         }
       }
       if (eligible > 1) add(metrics.choice_groups);
@@ -99,6 +121,8 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
               return fail(err,errc::overflow,candidate_id,"minimum-tree weighted choice cost overflow");
             if (cost != minimum) continue;
           }
+          if (minimum_weights &&
+              !minimum_weight_tie(double(candidate.weight)+minimum_weights[candidate.child],minimum_weight)) continue;
           const auto weight = minimum_counts[candidate.child];
           if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
           if (!checked_add(choices,weight,choices))
@@ -109,7 +133,7 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
       // that edge. Every descendant makes its own conditional choice later.
       auto picked = choice(state, choices, metrics);
       uint64_t edge_id{};
-      if (!minimum_costs && !minimum_counts) edge_id = source.outgoing[n.outgoing_begin + begin + picked];
+      if (!minimum_costs && !minimum_counts && !minimum_weights) edge_id = source.outgoing[n.outgoing_begin + begin + picked];
       else {
         for (auto at = begin; at < end; ++at) {
           const auto candidate_id = source.outgoing[n.outgoing_begin + at];
@@ -117,7 +141,8 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
           uint64_t cost{};
           if (minimum_costs && !checked_add(candidate.mutation_count, minimum_costs[candidate.child], cost))
             return fail(err, errc::overflow, candidate_id, "minimum-mutation choice cost overflow");
-          if (!minimum_costs || cost == minimum) {
+          if ((!minimum_costs || cost == minimum) && (!minimum_weights ||
+              minimum_weight_tie(double(candidate.weight)+minimum_weights[candidate.child],minimum_weight))) {
             const auto weight = minimum_counts ? minimum_counts[candidate.child] : uint64_t{1};
             if (!weight) return fail(err,errc::invalid_graph,candidate_id,"minimum-tree weighted choice has zero count");
             if (picked < weight) { edge_id = candidate_id; break; }
@@ -137,6 +162,11 @@ bool select(const graph& source, uint64_t seed, uint64_t logical_id,
       signature(metrics.selection_signature, edge_id);
       if (!checked_add(metrics.selected_mutations, e.mutation_count, metrics.selected_mutations))
         return fail(err, errc::overflow, edge_id, "sampling mutation count overflow");
+      if (minimum_weights) {
+        metrics.selected_edge_weight += double(e.weight);
+        if (!__builtin_isfinite(metrics.selected_edge_weight))
+          return fail(err,errc::overflow,edge_id,"sampled edge-weight sum overflow");
+      }
       for (uint64_t j = 0; j < e.mutation_count; ++j)
         if (!checked_add(metrics.selected_alleles, source.mutations[e.mutation_begin + j].allele_count,
                          metrics.selected_alleles))

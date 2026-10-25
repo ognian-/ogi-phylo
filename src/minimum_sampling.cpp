@@ -22,6 +22,23 @@ struct phase_timer {
   uint64_t start{clock_ns()};
   ~phase_timer() { elapsed = clock_ns() - start; }
 };
+struct weight_preparation_observer {
+  minimum_edge_weight_report& report;
+  const memory_budget* memory;
+  const error& problem;
+  uint64_t start{clock_ns()};
+  ~weight_preparation_observer() {
+    report.total_ns = clock_ns()-start; report.problem = problem.code;
+    report.problem_offset = problem.offset;
+    if (memory) {
+      report.budget_current_bytes = memory->current(); report.budget_peak_bytes = memory->peak();
+    }
+  }
+};
+bool weight_tie(double value, double best) noexcept {
+  const auto magnitude = best < 0 ? -best : best;
+  return value <= best + (1e-10 + 1e-10*(magnitude > 1 ? magnitude : 1));
+}
 } // namespace
 
 bool minimum_mutation_plan::initialize(const graph& source, const load_options& options,
@@ -257,5 +274,142 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
   report.payload_bytes = payload_bytes;
   report.prepared = true;
   return true;
+}
+
+bool minimum_edge_weight_plan::initialize(const graph& source, const load_options& options,
+    minimum_edge_weight_report& report, error& err, ogi::stop_token stop) noexcept {
+  return initialize(source,options,minimum_sampling_policy::local_edges,report,err,stop);
+}
+bool minimum_edge_weight_plan::initialize(const graph& source, const load_options& options,
+    minimum_sampling_policy policy, minimum_edge_weight_report& report, error& err,
+    ogi::stop_token stop) noexcept {
+  if (policy != minimum_sampling_policy::local_edges && policy != minimum_sampling_policy::full_minimum_trees)
+    return fail(err,errc::invalid_graph,0,"invalid minimum edge-weight sampling policy");
+  report = {}; err = {}; report.policy = policy;
+  weight_preparation_observer observed{report,options.memory,err};
+  if (source_) return fail(err,errc::invalid_graph,0,"minimum edge-weight plan initialized twice");
+  if (!options.memory || !options.workers || options.workers > 256)
+    return fail(err,errc::resource_limit,0,"invalid minimum edge-weight preparation budget");
+  if (source.nodes.size() > uint64_t(__INT64_MAX__) || source.edges.size() > uint64_t(__INT64_MAX__) ||
+      source.nodes.size() > __SIZE_MAX__ || source.edges.size() > __SIZE_MAX__)
+    return fail(err,errc::overflow,0,"minimum edge-weight source runtime ID range overflow");
+  report.source_nodes = source.nodes.size(); report.source_edges = source.edges.size();
+  report.attempted = true;
+  const auto cancelled = [&]() noexcept {
+    if (!stop.stop_requested()) return false;
+    report.cancelled = true;
+    fail(err,errc::unsupported,0,"minimum edge-weight preparation cancelled at a synchronous boundary");
+    return true;
+  };
+  if (cancelled()) return false;
+  {
+    phase_timer validation{report.validation_ns};
+    if (!validate_semantics(source,options,err)) return false;
+  }
+  if (cancelled()) return false;
+  // Validate ALL physical weights before allocating/publishing a cost table.
+  // Even irrelevant alternatives must have defined finite objective values.
+  for (uint64_t e = 0; e < source.edges.size(); ++e) {
+    if (cancelled()) return false;
+    if (!__builtin_isfinite(source.edges[e].weight))
+      return fail(err,errc::invalid_graph,e,"minimum edge-weight source has a nonfinite weight");
+  }
+  buffer<double> candidate{*options.memory};
+  buffer<uint64_t> counted{*options.memory};
+  {
+    phase_timer dynamic_program{report.dp_ns};
+    if (!candidate.resize(size_t(source.nodes.size()),err) ||
+        !checked_mul(candidate.capacity(),sizeof(double),report.payload_bytes)) {
+      if (err.code == errc::none) fail(err,errc::overflow,0,"minimum edge-weight table byte count overflow");
+      return false;
+    }
+    for (uint64_t remaining = source.topological.size(); remaining; --remaining) {
+      if (cancelled()) return false;
+      const auto id = source.topological[remaining-1]; const auto& node = source.nodes[id];
+      ++report.dp_nodes; double total{};
+      for (uint64_t begin = 0; begin < node.outgoing_count;) {
+        const auto clade = source.edges[source.outgoing[node.outgoing_begin+begin]].clade;
+        auto end = begin+1;
+        while (end < node.outgoing_count && source.edges[source.outgoing[node.outgoing_begin+end]].clade == clade) ++end;
+        ++report.dp_clades; double best{}; bool first = true;
+        for (auto at = begin; at < end; ++at) {
+          const auto edge_id = source.outgoing[node.outgoing_begin+at]; const auto& edge = source.edges[edge_id];
+          const auto cost = double(edge.weight)+candidate[size_t(edge.child)]; ++report.dp_edges;
+          if (!__builtin_isfinite(cost)) return fail(err,errc::overflow,edge_id,"minimum edge-weight edge cost overflow");
+          if (first || cost < best) { best = cost; first = false; }
+        }
+        total += best;
+        if (!__builtin_isfinite(total)) return fail(err,errc::overflow,id,"minimum edge-weight clade sum overflow");
+        begin = end;
+      }
+      candidate[size_t(id)] = total;
+    }
+  }
+  if (cancelled()) return false;
+  if (policy == minimum_sampling_policy::full_minimum_trees) {
+    phase_timer counting{report.count_ns};
+    if (!counted.resize(size_t(source.nodes.size()),err) ||
+        !checked_mul(counted.capacity(),sizeof(uint64_t),report.count_payload_bytes)) {
+      if (err.code == errc::none) fail(err,errc::overflow,0,"minimum edge-weight count table byte count overflow");
+      return false;
+    }
+    counted[size_t(source.root)] = 1;
+    // Reuse counts as root-reachable marks, following LOCAL tolerance ties.
+    for (uint64_t at = 0; at < source.topological.size(); ++at) {
+      if (cancelled()) return false;
+      const auto id = source.topological[at]; if (!counted[size_t(id)]) continue;
+      ++report.count_mark_nodes; const auto& node = source.nodes[id];
+      for (uint64_t begin = 0; begin < node.outgoing_count;) {
+        const auto clade = source.edges[source.outgoing[node.outgoing_begin+begin]].clade;
+        auto end = begin+1;
+        while (end < node.outgoing_count && source.edges[source.outgoing[node.outgoing_begin+end]].clade == clade) ++end;
+        double best{}; bool first = true;
+        for (auto e = begin; e < end; ++e) {
+          const auto& edge = source.edges[source.outgoing[node.outgoing_begin+e]];
+          const auto cost = double(edge.weight)+candidate[size_t(edge.child)]; ++report.count_mark_edges;
+          if (first || cost < best) { best = cost; first = false; }
+        }
+        for (auto e = begin; e < end; ++e) {
+          const auto& edge = source.edges[source.outgoing[node.outgoing_begin+e]]; ++report.count_mark_edges;
+          if (weight_tie(double(edge.weight)+candidate[size_t(edge.child)],best)) counted[size_t(edge.child)] = 1;
+        }
+        begin = end;
+      }
+    }
+    for (uint64_t remaining = source.topological.size(); remaining; --remaining) {
+      if (cancelled()) return false;
+      const auto id = source.topological[remaining-1]; if (!counted[size_t(id)]) continue;
+      ++report.count_nodes; const auto& node = source.nodes[id]; uint64_t product{1};
+      for (uint64_t begin = 0; begin < node.outgoing_count;) {
+        const auto clade = source.edges[source.outgoing[node.outgoing_begin+begin]].clade;
+        auto end = begin+1;
+        while (end < node.outgoing_count && source.edges[source.outgoing[node.outgoing_begin+end]].clade == clade) ++end;
+        ++report.count_clades; double best{}; bool first = true;
+        for (auto e = begin; e < end; ++e) {
+          const auto& edge = source.edges[source.outgoing[node.outgoing_begin+e]];
+          const auto cost = double(edge.weight)+candidate[size_t(edge.child)]; ++report.count_edges;
+          if (first || cost < best) { best = cost; first = false; }
+        }
+        uint64_t sum{};
+        for (auto e = begin; e < end; ++e) {
+          const auto edge_id = source.outgoing[node.outgoing_begin+e]; const auto& edge = source.edges[edge_id];
+          ++report.count_edges;
+          if (!weight_tie(double(edge.weight)+candidate[size_t(edge.child)],best)) continue;
+          const auto count = counted[size_t(edge.child)];
+          if (!count) return fail(err,errc::invalid_graph,edge_id,"minimum edge-weight count missed an eligible child");
+          if (!checked_add(sum,count,sum)) return fail(err,errc::overflow,edge_id,"minimum edge-weight clade count overflow");
+        }
+        if (!checked_mul(product,sum,product)) return fail(err,errc::overflow,id,"minimum edge-weight product count overflow");
+        begin = end;
+      }
+      counted[size_t(id)] = product;
+    }
+    if (cancelled()) return false;
+    report.minimum_trees = counted[size_t(source.root)];
+  }
+  report.minimum_weight = candidate[size_t(source.root)];
+  costs_ = static_cast<buffer<double>&&>(candidate); counts_ = static_cast<buffer<uint64_t>&&>(counted);
+  policy_ = policy; source_ = &source; memory_ = options.memory;
+  report.prepared = true; return true;
 }
 } // namespace ogi_phylo

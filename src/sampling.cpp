@@ -325,7 +325,7 @@ bool minimum_mutation_plan::verify_trim(const graph& candidate, const load_optio
 
 bool tree_sampler::initialize(const graph& source, const load_options& options, error& err) noexcept {
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
-  minimum_ = nullptr; all_counts_ = nullptr;
+  minimum_ = nullptr; all_counts_ = nullptr; weight_minimum_ = nullptr;
   if (!options.memory || !options.workers || options.workers > 256)
     return fail(err, errc::resource_limit, 0, "invalid sampling memory or worker budget");
   if (source.nodes.size() > uint64_t(__INT64_MAX__) || source.edges.size() > uint64_t(__INT64_MAX__) ||
@@ -347,7 +347,7 @@ bool tree_sampler::initialize(const minimum_mutation_plan& plan, tree_sampling_d
     return fail(err,errc::invalid_graph,0,"invalid tree sampling domain");
   err = {};
   if (source_) return fail(err, errc::invalid_graph, 0, "tree sampler initialized twice");
-  minimum_ = nullptr; all_counts_ = nullptr;
+  minimum_ = nullptr; all_counts_ = nullptr; weight_minimum_ = nullptr;
   if (!plan.source_ || !plan.source_->finalized || !plan.memory_ ||
       plan.costs_.size() != plan.source_->nodes.size() ||
       (plan.count_scope_ != tree_count_scope::none &&
@@ -357,6 +357,20 @@ bool tree_sampler::initialize(const minimum_mutation_plan& plan, tree_sampling_d
     return fail(err,errc::invalid_graph,0,"ALL-uniform sampling requires a prepared ALL count table");
   source_ = plan.source_; minimum_ = domain == tree_sampling_domain::minimum_records ? &plan : nullptr;
   all_counts_ = domain == tree_sampling_domain::all_uniform ? &plan : nullptr;
+  return true;
+}
+
+bool tree_sampler::initialize(const minimum_edge_weight_plan& plan, error& err) noexcept {
+  err = {};
+  if (source_) return fail(err,errc::invalid_graph,0,"tree sampler initialized twice");
+  if (!plan.source_ || !plan.source_->finalized || !plan.memory_ ||
+      plan.source_->root >= plan.source_->nodes.size() ||
+      plan.costs_.size() != plan.source_->nodes.size() ||
+      (plan.policy_ != minimum_sampling_policy::local_edges && plan.policy_ != minimum_sampling_policy::full_minimum_trees) ||
+      (plan.policy_ == minimum_sampling_policy::full_minimum_trees &&
+       (plan.counts_.size() != plan.source_->nodes.size() || !plan.counts_[size_t(plan.source_->root)])))
+    return fail(err,errc::invalid_graph,0,"tree sampler needs a prepared minimum edge-weight plan");
+  source_ = plan.source_; minimum_ = nullptr; all_counts_ = nullptr; weight_minimum_ = &plan;
   return true;
 }
 
@@ -392,7 +406,10 @@ bool tree_sampler::sample(uint64_t seed, uint64_t logical_sample_id, graph& resu
                                  minimum_ ? minimum_->costs_.data() : nullptr,
                                  all_counts_ ? all_counts_->counts_.data() :
                                    minimum_ && sampling_policy() == minimum_sampling_policy::full_minimum_trees
-                                     ? minimum_->counts_.data() : nullptr)) return false;
+                                     ? minimum_->counts_.data() :
+                                   weight_minimum_ && sampling_policy() == minimum_sampling_policy::full_minimum_trees
+                                     ? weight_minimum_->counts_.data() : nullptr,
+                                 weight_minimum_ ? weight_minimum_->costs_.data() : nullptr)) return false;
     plan = sampling_detail::graph_shape(source, metrics);
     uint64_t payload_bytes{};
     if (!sampling_detail::payload_size(plan, payload_bytes, err)) return false;
@@ -468,6 +485,11 @@ bool tree_sampler::verify(const graph& candidate, const load_options& options, e
         return fail(err, errc::invalid_graph, id, "sample edge changes source mutation payload");
     if (minimum_ && !checked_add(selected_mutations, actual.mutation_count, selected_mutations))
       return fail(err, errc::overflow, id, "minimum-mutation selected record sum overflow");
+    if (weight_minimum_) {
+      metrics.selected_edge_weight += double(actual.weight);
+      if (!__builtin_isfinite(metrics.selected_edge_weight))
+        return fail(err,errc::overflow,id,"sampled edge-weight verification sum overflow");
+    }
     add(metrics.edges);
   }
   for (uint64_t id = 0; id < source.nodes.size(); ++id) {
@@ -484,6 +506,18 @@ bool tree_sampler::verify(const graph& candidate, const load_options& options, e
         return fail(err, errc::invalid_graph, id, "sample omits a reached source clade");
       auto end = begin + 1;
       while (end < expected.outgoing_count && source.edges[source.outgoing[expected.outgoing_begin + end]].clade == clade) ++end;
+      if (weight_minimum_) {
+        double best{}; bool first = true;
+        for (auto e = begin; e < end; ++e) {
+          const auto& edge = source.edges[source.outgoing[expected.outgoing_begin+e]];
+          const auto cost = double(edge.weight)+weight_minimum_->costs_[size_t(edge.child)];
+          if (first || cost < best) { best = cost; first = false; }
+        }
+        const auto& chosen = candidate.edges[candidate.outgoing[actual.outgoing_begin+groups]];
+        const auto& edge = source.edges[uint64_t(chosen.source_id)];
+        if (!sampling_detail::minimum_weight_tie(double(edge.weight)+weight_minimum_->costs_[size_t(edge.child)],best))
+          return fail(err,errc::invalid_graph,uint64_t(chosen.source_id),"sample edge is outside its local minimum edge-weight tie set");
+      }
       ++groups; add(metrics.clades); begin = end;
     }
     if (groups != actual.outgoing_count)
