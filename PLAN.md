@@ -7,7 +7,7 @@ C5db1935/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-five-campaign-c
 owns progress; prior five stay completed history. Root max4 compilers/drained
 timing, affected checks/review/local commits; exactly five then stop, no pushes.
 
-## Campaign147 — UA-free resident/script optimization with correct drift gates: planned; final
+## Campaign147 — UA-free resident/script optimization with correct drift gates: qualified; final closure pending
 
 Selected after actual paired closure17:37:16 UTC; same goal4/5, final campaign.
 Add automatic root_policy(defaultinclude), validate exclude onlyminimum_records,
@@ -26,6 +26,17 @@ workers, fullentry versusselected/raw/Fitch drift, failure/reuse/pipe/payload
 oracles and meaningful affected controls. External115-larch147.7Pa2Rq, root max4
 compilers, practical build costs/NEW A/T; no forced biological/timing win.
 After actual5/5 reviewed clean/native-idle audit mark goal complete and stop.
+
+Sourcebc658b0/tests807f9e8+repair7b7566f pass independent source/reference,
+grammar/science/guard reviews. FIRST native19TUs26.590s/139380KiB + frontend25TUs
+25.399s/131476KiB pass. FIRST Release12/14 retains old11+NEW guards; the SCI/CLI
+one-step model missed a later full4→3 enrichment while selected PRE stayed3.
+Reviewed TEST-only canonical second-R2 witness, literal12N26E28M union/weights
+and exact raw3/4 CDF retain every iteration/payload check. Failed-NEW2-only
+retry.457s completes14/3CLI; FIRST ASan/TSan NEW3/3CLI each passes2.507/7.115s.
+All thirteen attempts remain; no production repair/passing replay/benchmark.
+Both lanes are drained/qualified. Root actual four-clean/native-idle audit
+precedes final5/5/goalcomplete/STOP; full non-ML parity remains unfinished, no sixth.
 
 ## Campaign146 — native opt-in UA-free mutation-record sampling: complete
 

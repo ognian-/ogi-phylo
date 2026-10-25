@@ -5,7 +5,17 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current authorization is C111–115 / larch143–147, **3/5 ACTIVE** after Run3's actual reviewed four-clean/native-drained checkpoint at17:01:13 UTC. Earlier completed goals remain historical and are never recounted. Run4 is qualified with both lanes drained; root counts it only after its actual reviewed clean/drained checkpoint.
+Current authorization is C111–115 / larch143–147, **4/5 ACTIVE** after Run4's actual reviewed four-clean/native-drained checkpoint at17:37:16 UTC. Earlier completed goals remain historical and are never recounted. The final Run5 is qualified; root counts5/5 only after its actual reviewed clean/native-idle audit, then completes this goal and stops.
+
+## One hundred and forty-seventh campaign: UA-free resident/script optimization and full drift probes
+
+Source `bc658b0`/tests `807f9e8`+repair `7b7566f` bind actual-UA root policy across typed/script initial, refresh, resume and drift sampling. Exclusion rejects outside minimum_records. One checked full-UA scalar uses each raw root-edge cost plus its own existing child DP within the same edge loop, without another table/owner/pass. Normal patience keeps selected-policy PRE; drift ENTRY uses the full scalar and POST retains full parsimony, matching the local larch2 reference. Modes10/11 fit20 atoms under unchanged64/captures2/fact16; both dispatch paths and exclude-only responses preserve selected/full/raw/Fitch separation.
+
+Independent models and actual runs distinguish selected5/full7/raw8/Fitch6, first AB score4/10N21E25M, then nested ABC score3/12N26E28M, refresh and all-CAA selected0/raw1/Fitch1/full ENTRY=POST1. Typed/script/local/counted COUNT/workers, chunks/owned sessions, source-free literal payloads, saved policy binding, exact one-plan budgets, quota/retry/durable prefixes, stale/reset/cancel and once-only/EPIPE are covered. Full non-ML parity remains unfinished.
+
+FIRST native19TUs26.590s/max-descendant139380KiB and frontend25TUs25.399s/131476KiB pass. FIRST Release12/14 retains old11+NEW guards; SCI/CLI incorrectly stop the expected model after the first score4 enrichment. TEST `7b7566f` adds an independent canonical second R2 witness, explicit nested roles/weights and exact later raw3/4 CDF, preserving every iteration and payload assertion. Failed-NEW2-only retry.457s completes14/3CLI. FIRST ASan/TSan NEW3/3CLI each passes2.507/7.115s. No production repair or passing-target replay occurs.
+
+Release13-TU test build33.861s/109508KiB and failed-target1-TU rebuild5.290s/108616KiB are incremental dependency costs. Sanitizer46-TU builds36.634/29.216s peak231792/163412KiB, distinct from runtime RSS342068/94740KiB and sampling timings. [Concise receipts and original failed epoch](../ogi-phylo-results/campaign115-larch147.7Pa2Rq/app-qualification-summary.txt) retain all thirteen commands. All required checks pass; this final campaign awaits root's actual reviewed clean/native-idle audit at4/5 ACTIVE, followed by5/5 completion and STOP. No sixth scope is selected.
 
 ## One hundred and forty-sixth campaign: native UA-free mutation-record sampling
 
@@ -15,7 +25,7 @@ Independent physical-tree oracles pin the winner reversal full8/7→excluded5/7,
 
 FIRST production19TUs passes26.634s/max-descendant139664KiB. The FIRST test build has33 TU attempts and fails46.470s/131520KiB before runtime because unqualified fixture node_id/edge_id calls find competing associated-namespace helpers. Four explicit ua_free_sampling_test qualifications preserve the permutation, literal science and payload. Completion2TUs5.210s/95904KiB precedes FIRST Release10/10 passing.888s/25488KiB. FIRST ASan/TSan NEW2 each pass.245/.507s, with runtime RSS63736/40484KiB. No App runtime failure, production repair, passing-target replay or benchmark occurred.
 
-Sanitizer21-TU builds18.708/15.429s peak151148/144512KiB, separate from runtime memory. These are reused incremental dependency costs, separate from sampling timings. Eleven measured commands retain the original build exit1 and ten exits0. The old default streams and practical unsigned numeric consumer pass; standalone shared expression checks are not duplicated. [Concise receipts and original failed build](../ogi-phylo-results/campaign114-larch146.hDOA4c/app-qualification-summary.txt) retain exact scopes/costs. Native policy only is qualified; typed/script integration and the distinct reference drift-probe behavior remain outside this slice. Run4 awaits the root's actual reviewed four-clean/native-drained checkpoint.
+Sanitizer21-TU builds18.708/15.429s peak151148/144512KiB, separate from runtime memory. These are reused incremental dependency costs, separate from sampling timings. Eleven measured commands retain the original build exit1 and ten exits0. The old default streams and practical unsigned numeric consumer pass; standalone shared expression checks are not duplicated. [Concise receipts and original failed build](../ogi-phylo-results/campaign114-larch146.hDOA4c/app-qualification-summary.txt) retain exact scopes/costs. Native policy only is qualified; typed/script integration and the distinct reference drift-probe behavior remain outside this slice. The actual reviewed four-clean/native-drained checkpoint at17:37:16 UTC completed Run4 at4/5 ACTIVE.
 
 ## One hundred and forty-fifth campaign: scripted RF objectives and factored mode grammar
 
