@@ -1270,6 +1270,7 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
   }
   ckit::fact_value policy{}; policy.words[0]=value.words[0];
   policy.words[1]=uint64_t(drift.selection); policy.words[2]=uint64_t(drift.emission);
+  policy.words[9]=uint64_t(drift.mode);
   ckit::span anchors[6]{};
   for (size_t i=0;i<6;++i) {
     const auto rule=grammar_detail::optimize_drift_numeric_rule(i);
@@ -1284,7 +1285,8 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
     diagnostics.fail("START + TOTAL * (STAGES + ATTEMPTS) - 1 exceeds uint64",anchors[5]); return failed();
   }
   if (!checked_add(value.words[4],1,slots) || !checked_mul(slots,policy.words[3],slots) ||
-      !checked_add(slots,value.words[4],slots) || !checked_add(slots,1,slots) ||
+      (drift.mode==grammar_detail::optimize_drift_mode::walk_fanout &&
+        (!checked_add(slots,value.words[4],slots) || !checked_add(slots,1,slots))) ||
       !checked_mul(slots,4,edges) || edges>uint64_t(__INT64_MAX__) || slots>__SIZE_MAX__/(2*sizeof(uint64_t))) {
     diagnostics.fail("drift walk/fanout history exceeds supported range",anchors[5]); return failed();
   }
@@ -3987,11 +3989,14 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         }
         if (drift_begin) {
           const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
-          if (!policy.present || policy.value.words[0]!=uint64_t(kind) || policy.value.words[1]>1 || policy.value.words[2]>1) {
+          if (!policy.present || policy.value.words[0]!=uint64_t(kind) || policy.value.words[1]>1 || policy.value.words[2]>1 ||
+              policy.value.words[9]>1) {
             fail(err,errc::malformed,region.source.begin,"optimizer drift policy refinement did not complete"); return failed();
           }
           const auto& p=policy.value; auto& drift=run.drift;
           drift.enabled=true; drift.every_step=p.words[2]==uint64_t(grammar_detail::optimize_drift_emission::checkpoints);
+          drift.mode=p.words[9]==uint64_t(grammar_detail::optimize_drift_mode::walk_only)
+            ? automatic_drift_mode::walk_only : automatic_drift_mode::walk_fanout;
           drift.sample_seed=value.words[6]; drift.objective_source_bytes=value.words[9]; drift.max_attempts=p.words[8];
           drift.walk.radius=2; drift.walk.pair_cap=value.words[4]; drift.walk.move_seed=value.words[6];
           drift.walk.max_steps=p.words[3]; drift.walk.accept_threshold=p.words[4]; drift.walk.worsening_budget=p.words[5];
@@ -4751,6 +4756,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  COUNT1; weighted K1 or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS));\n"
         "  Four minimum modes only (including UA-free); SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
+        "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"

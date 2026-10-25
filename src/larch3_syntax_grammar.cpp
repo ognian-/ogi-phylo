@@ -346,22 +346,22 @@ constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,
 constexpr atom drift_keyword{atom_kind::literal,{"drift",5}};
 constexpr atom drift_uniform{atom_kind::literal,{"uniform",7}}, drift_weighted{atom_kind::literal,{"weighted",8}};
 constexpr atom drift_final{atom_kind::literal,{"final",5}}, drift_checkpoints{atom_kind::literal,{"checkpoints",11}};
-constexpr atom drift_uniform_final[]{drift_keyword,opening,drift_uniform,comma,drift_final,comma,
+constexpr atom drift_walk_only{atom_kind::literal,{"walk_only",9}};
+constexpr atom drift_literal{atom_kind::token_kind,{},ckit::token_kind::identifier};
+constexpr atom drift_shape[]{drift_keyword,opening,drift_literal,comma,drift_literal,comma,
   re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
-constexpr atom drift_uniform_checkpoints[]{drift_keyword,opening,drift_uniform,comma,drift_checkpoints,comma,
-  re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
-constexpr atom drift_weighted_final[]{drift_keyword,opening,drift_weighted,comma,drift_final,comma,
-  re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
-constexpr atom drift_weighted_checkpoints[]{drift_keyword,opening,drift_weighted,comma,drift_checkpoints,comma,
+constexpr atom drift_walk_shape[]{drift_keyword,opening,drift_walk_only,comma,drift_literal,comma,drift_literal,comma,
   re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
 constexpr production optimize_drift_alternatives[]{
-  {1,0,drift_uniform_final,18},{2,0,drift_uniform_checkpoints,18},
-  {3,0,drift_weighted_final,18},{4,0,drift_weighted_checkpoints,18}
+  {1,0,drift_shape,18},{2,0,drift_walk_shape,20}
 };
-// The atom bound applies to the SUM across a description, not one row.
-// Keep all four authored policies in two independently bounded groups.
-constexpr syntax_description optimize_drift_uniform_inner{optimize_drift_alternatives,2,true};
-constexpr syntax_description optimize_drift_weighted_inner{optimize_drift_alternatives+2,2,true};
+// Shared wrappers and closed policy literals use42 atoms across descriptions;
+// no description exceeds38. The original six numeric captures stay unchanged.
+constexpr syntax_description optimize_drift_inner{optimize_drift_alternatives,2,true};
+constexpr production optimize_drift_selections[]{{1,0,&drift_uniform,1},{2,0,&drift_weighted,1}};
+constexpr syntax_description optimize_drift_selection_syntax{optimize_drift_selections,2,true};
+constexpr production optimize_drift_emissions[]{{1,0,&drift_final,1},{2,0,&drift_checkpoints,1}};
+constexpr syntax_description optimize_drift_emission_syntax{optimize_drift_emissions,2,true};
 
 // The last outer capture is an original RANGE, not acceptance of a nested
 // literal. Its independent whole stage runs after six outer NO-FOLD checks.
@@ -1263,28 +1263,36 @@ ckit::grammar::status recognize_optimize_drift(ckit::context& context,
   const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
   argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
   const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
-  auto matched=match(optimize_drift_uniform_inner,stream,0,stream.count,matches,{argument_role,&input,2});
-  if (matched==status::no_match) {
-    matches={};
-    matched=match(optimize_drift_weighted_inner,stream,0,stream.count,matches,{argument_role,&input,2});
-  }
+  const auto matched=match(optimize_drift_inner,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>4) return status::invalid;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>2) return status::invalid;
+  const bool walk_only=matches.matches[0].id==2;
+  const size_t policies=walk_only ? 3 : 2;
   // Literal policies consume WHOLE original arguments, never a token prefix.
-  for (size_t i=0;i<2;++i) if (arguments.ranges[i].end!=arguments.ranges[i].begin+1) return status::native_error;
+  for (size_t i=0;i<policies;++i) if (arguments.ranges[i].end!=arguments.ranges[i].begin+1) return status::native_error;
   optimize_drift_syntax prepared{}; prepared.inner=arguments;
-  prepared.selection=optimize_drift_selection((matches.matches[0].id-1)/2);
-  prepared.emission=optimize_drift_emission((matches.matches[0].id-1)%2);
+  prepared.mode=walk_only ? optimize_drift_mode::walk_only : optimize_drift_mode::walk_fanout;
   for (size_t i=0;i<6;++i) {
     const auto& capture=matches.matches[0].captures[i];
-    if (!capture.present || capture.begin!=6+2*i || capture.end!=capture.begin+1) return status::invalid;
-    prepared.expressions[i]=arguments.ranges[i+2];
+    if (!capture.present || capture.begin!=2+2*policies+2*i || capture.end!=capture.begin+1) return status::invalid;
+    prepared.expressions[i]=arguments.ranges[i+policies];
+  }
+  const size_t first=walk_only ? 4 : 2;
+  for (size_t i=0;i<2;++i) {
+    syntax_matches literal{};
+    const auto& description=i ? optimize_drift_emission_syntax : optimize_drift_selection_syntax;
+    const auto selected=match(description,stream,first+2*i,first+2*i+1,literal);
+    if (selected==status::invalid || selected==status::exhausted) return selected;
+    if (selected!=status::matched) return status::native_error;
+    if (literal.count!=1 || literal.matches[0].id<1 || literal.matches[0].id>2) return status::invalid;
+    if (i) prepared.emission=optimize_drift_emission(literal.matches[0].id-1);
+    else prepared.selection=optimize_drift_selection(literal.matches[0].id-1);
   }
   output=prepared; return status::matched;
 }
 const char* optimize_drift_signature() noexcept {
-  return "expected drift(uniform|weighted,final|checkpoints,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)";
+  return "expected drift([walk_only,]uniform|weighted,final|checkpoints,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)";
 }
 const char* optimize_command_signature() noexcept { return "expected merger_optimize(M,S,I,N,sampling(...),rounds(...))"; }
 const char* optimize_sampling_signature() noexcept { return "expected sampling(MODE,SOURCE_BYTES,TREE_BYTES)"; }

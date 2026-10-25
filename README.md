@@ -71,6 +71,14 @@ Patience-triggered drift uses the same cursor and step/status commands:
 merger_optimize_drift_begin(builder,1979,12,3,sampling(minimum,134217728,134217728),rounds(4,1,1,64,3),drift(uniform,final,1,0,0,1000,1000000,1));
 ```
 
+Prefix the tuple with `walk_only` to publish only accepted endpoints or
+checkpoints and skip fanout. The verified baseline stays private; an attempt
+that accepts no move makes no public addition.
+
+```text
+merger_optimize_drift_begin(builder,2718,8,0,sampling(minimum,134217728,134217728),rounds(3,1,1,64,0),drift(walk_only,uniform,final,3,1,0,1000,1000000,1));
+```
+
 The drift tuple selects uniform/weighted moves, final/checkpoints publication,
 steps, per-move worsening threshold, total worsening budget, temperature in
 thousandths, cooling in millionths, and attempts per patience trigger. Steps and

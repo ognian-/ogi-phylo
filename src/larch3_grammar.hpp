@@ -178,15 +178,17 @@ const ckit::grammar::semantic_description& optimize_session_command_semantics() 
 optimize_number_rule optimize_session_numeric_rule(size_t source_order) noexcept;
 enum class optimize_drift_selection : uint64_t { uniform, weighted };
 enum class optimize_drift_emission : uint64_t { final, checkpoints };
+enum class optimize_drift_mode : uint64_t { walk_fanout, walk_only };
 struct optimize_drift_syntax {
   original_arguments inner{};
   optimize_drift_selection selection{};
   optimize_drift_emission emission{};
+  optimize_drift_mode mode{};
   ckit::grammar::token_range expressions[6]{};
   ckit::span problem{};
 };
 // Auxiliary semantic fact: kind0, selection1, emission2; STEPS/THRESHOLD/
-// BUDGET/TEMP_MILLI/COOL_PPM/ATTEMPTS in3..8. Main command fact stays unchanged.
+// BUDGET/TEMP_MILLI/COOL_PPM/ATTEMPTS in3..8, mode9. Main fact stays unchanged.
 ckit::grammar::status recognize_optimize_drift(ckit::context&, ckit::grammar::token_range,
     ckit::grammarlet_handle expected_parent, optimize_drift_syntax&) noexcept;
 const char* optimize_drift_signature() noexcept;

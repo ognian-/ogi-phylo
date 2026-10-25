@@ -17,6 +17,10 @@ bool valid_moves(const automatic_round_options& operation,bool drift=false) noex
     !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
     !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;
 }
+bool valid_drift_mode(const automatic_drift_options& policy) noexcept {
+  return !policy.enabled || policy.mode==automatic_drift_mode::walk_fanout ||
+    policy.mode==automatic_drift_mode::walk_only;
+}
 bool prepare_all_fields(const resident_merger_auto_all_report& report,size_t count,
                         bool include_max,all_fields& fields) noexcept {
   if (count>4) return false;
@@ -162,7 +166,7 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
-  if (!valid_moves(operation.rounds,operation.drift.enabled)) return false;
+  if (!valid_moves(operation.rounds,operation.drift.enabled) || !valid_drift_mode(operation.drift)) return false;
   const all_fields all{true};
   const number fields[]{
     {"initialized",p.initialized},{"next_iteration",p.next_iteration},
@@ -190,6 +194,15 @@ struct drift_totals {
 bool add(uint64_t& total,uint64_t value) noexcept { return checked_add(total,value,total); }
 bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& totals) noexcept {
   const auto& work=r.work;
+  const auto& operation=r.operation.drift;
+  const bool walk_only=operation.mode==automatic_drift_mode::walk_only;
+  if (!valid_drift_mode(operation)) return false;
+  if (walk_only) for (size_t i=0;i<r.count;++i) {
+    const auto& row=work.last[i];
+    if (row.fanout_ranked || row.fanout_added || row.fanout_status!=sampling_job_status::pending ||
+        row.fanout_problem!=errc::none || row.fanout_problem_offset || row.fanout_depth_known ||
+        row.fanout_endpoint_depth || row.fanout_effective_radius) return false;
+  }
   for (size_t i=0;i<4;++i) {
     const auto attempts=work.attempted_per_trigger[i];
     if (attempts>4 || attempts>r.operation.drift.max_attempts || work.completed_per_trigger[i]>attempts ||
@@ -198,6 +211,8 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
     for (uint64_t j=0;j<attempts;++j) {
       const auto& t=work.attempts[i][j];
       if (!t.attempted || t.iteration!=r.first_iteration+i || t.attempt!=j || t.count!=r.count ||
+          (walk_only && (t.baseline_added || t.alternatives_added ||
+            (operation.every_step ? t.endpoint_added : t.checkpoint_added))) ||
           t.root_policy!=r.operation.rounds.root_policy ||
           !add(totals.attempted,1) || !add(totals.completed,t.completed) ||
           !add(totals.escapes,t.escaped) || !add(totals.resumed,t.resumed) || !add(completed,t.completed) ||
@@ -213,6 +228,8 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
     add(all_adds,totals.public_add_attempts) && all_adds==work.public_add_attempts;
 }
 bool policy(FILE* output,const char* builder,const automatic_drift_options& p) noexcept {
+  if (!valid_drift_mode(p)) return false;
+  const bool walk_only=p.mode==automatic_drift_mode::walk_only;
   const number fields[]{
     {"enabled",p.enabled},{"every_step",p.every_step},{"selection",uint64_t(p.walk.selection)},
     {"sample_seed",p.sample_seed},{"move_seed",p.walk.move_seed},{"radius",p.walk.radius},
@@ -223,8 +240,11 @@ bool policy(FILE* output,const char* builder,const automatic_drift_options& p) n
     {"fanout_acceptance",uint64_t(p.fanout.acceptance)},{"fanout_mode",uint64_t(p.fanout.mode)}
   };
   if (fprintf(output,"optimizer_drift_policy %s",builder)<0) return false;
-  for (const auto& field:fields)
-    if (fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  const size_t count=walk_only ? 12 : sizeof(fields)/sizeof(*fields);
+  for (size_t i=0;i<count;++i)
+    if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
+  if (walk_only && fprintf(output," drift_mode=%u baseline_emitted=0 fanout_enabled=0",
+      unsigned(automatic_drift_mode::walk_only))<0) return false;
   return fprintf(output," initial_temperature=%.17g cooling_rate=%.17g\n",
     p.walk.initial_temperature,p.walk.cooling_rate)>=0;
 }
@@ -288,7 +308,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   const bool drift_enabled=r.operation.drift.enabled;
   const bool all_moves=r.operation.rounds.move_policy==automatic_move_policy::all_profitable;
   all_fields summary_all{}, policy_all{};
-  if (!valid_moves(r.operation.rounds,drift_enabled) ||
+  if (!valid_moves(r.operation.rounds,drift_enabled) || !valid_drift_mode(r.operation.drift) ||
       (all_moves && !prepare_all_fields(work.last.last.common,size_t(r.count),true,summary_all))) return false;
   const bool weight_mode=r.operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight;
   const bool rf_enabled=rf_mode(r.operation.rounds.sampling_domain);
@@ -360,7 +380,8 @@ bool write_merger_optimize_status_response(FILE* output,const char* builder,
     {"start",r.state.start},{"count",r.state.count}
   };
   const bool ua_mode=r.initialized && r.state.operation.rounds.root_policy==mutation_record_root_policy::exclude_ua;
-  if (r.initialized && !valid_moves(r.state.operation.rounds,r.state.operation.drift.enabled)) return false;
+  if (r.initialized && (!valid_moves(r.state.operation.rounds,r.state.operation.drift.enabled) ||
+                       !valid_drift_mode(r.state.operation.drift))) return false;
   if (r.initialized && ((r.state.operation.rounds.root_policy!=mutation_record_root_policy::include_ua && !ua_mode) ||
       (ua_mode && r.state.operation.rounds.sampling_domain!=tree_sampling_domain::minimum_records))) return false;
   const ua_fields ua{};
