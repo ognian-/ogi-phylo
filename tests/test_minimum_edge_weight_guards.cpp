@@ -38,7 +38,7 @@ void nonfinite(){const float bad[]{__builtin_nanf(""),__builtin_inff(),-__builti
     source.edges[edge_id].weight=weight;REQUIRE(plan.initialize(source,options(preparation),policy::full_minimum_trees,r,e));CHECK(r.prepared&&r.minimum_weight==93&&r.minimum_trees==1&&plan.minimum_trees()==1);}
   CHECK(!preparation.current());}}
 void count_family(unsigned choices,bool irrelevant){memory_budget source_memory{64*mib},preparation{16*mib},output_memory{16*mib},scratch{16*mib};graph output{};error e{};
-  {graph source{};REQUIRE(cg::emit(choices,irrelevant,source,options(source_memory),e));for(auto& edge:source.edges)edge.weight=0;if(irrelevant)source.edges[1].weight=1;
+  {graph source{};REQUIRE(cg::emit(choices,irrelevant,source,options(source_memory),e));for(uint64_t id=0;id<source.edges.size();++id)source.edges[id].weight=0;if(irrelevant)source.edges[1].weight=1;
     fitch_test::frozen frozen{source};minimum_edge_weight_plan plan{};minimum_edge_weight_report r{};const bool overflow=choices==64&&!irrelevant;
     CHECK(plan.initialize(source,options(preparation),policy::full_minimum_trees,r,e)==!overflow);
     if(overflow){CHECK(e.code==errc::overflow&&r.attempted&&!r.prepared&&!r.minimum_trees&&r.count_payload_bytes>=8*source.nodes.size()&&!plan.usable()&&!plan.source()&&!plan.memory()&&!preparation.current()&&!r.budget_current_bytes);
