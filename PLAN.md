@@ -8,30 +8,36 @@ owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign142 — parallel weight batches with minimum original-sample observation: planned
+## Campaign142 — parallel weight batches with minimum original-sample observation: qualified FINAL campaign
 
 Selected after actual four-clean/native-drained Run4 closure at 14:38:56 UTC.
-Enable weight COUNT1..4 through existing checked factory/worker rows and explicit
-one-shot script COUNT, while owned begin stays implicit1 and drift stays disabled.
-The iteration observation is MIN finite actual ORIGINAL whole-sample weight
-across rows; exact ties select first logical ID. Apply existing relative patience
-to that scalar and preserve current actual/best chunk state. Add only an observed
-sample ID to the trace and optional existing iteration responses, not the cursor.
-One immutable weight plan/snapshot/CTRL serves all rows; count-scaled TREE/WORK/
-Fitch/private owners and G/V remain distinct. No new pool/kernel/grammar/limits.
-This is a larch3 batch extension; reference larch2 samples one tree, so no claim
-of identical batch stopping behavior. Strict DP/raw records/Fitch remain separate.
-Native60 owns larch3.hpp and merger.cpp; weight_responses owns automatic/resume
-responses and embedded/tool help. Independent science/guards use literal near
-IDs18..21 local[2d,0,d,2d]→0/id19 and independently derived counted ties,
-COUNT2/4 local/full, P1/P4, real chunks/refresh/
-proper extraction, full source-free payload and one preparation owner. Check
-exact/-1 reservation, invalid bounds/drift and changed-count resume rejection.
-Genuine old COUNT2 negatives move to supported-positive/new-boundary controls;
-all former COUNT1 behavior remains. A useful real workload measurement may follow
-after native queues drain, without a required speedup. Root global4 compiler jobs,
-affected Release/new ASan/TSan; external110-larch142.cd3tEe. Same goal4/5: commit,
-audit actual5/5 clean/drained state, complete goal and STOP, no sixth/push.
+Weight COUNT1..4 now uses existing checked factory/worker rows and explicit
+one-shot script COUNT; owned begin stays implicit1 and drift stays disabled.
+MIN finite actual ORIGINAL whole-sample sums drive existing relative patience;
+exact ties select first logical ID. Only the trace/observed weight iteration
+rows gain that ID, not the cursor. One immutable weight plan/SOURCE/CTRL serves
+all rows, with checked count-scaled private TREE/WORK/Fitch owners. Strict DP,
+raw records and fresh Fitch remain separate. This is a larch3 batch extension,
+without a larch2 batch-stopping parity claim or new pool/kernel/grammar/limits.
+
+Independent local18..21[2d,0,d,2d]→0/id19 and counted48..51[2d,0,0,2d]→0/id49
+before50 prove non-row0 minima/exact ties. COUNT2P1/COUNT4P4 submit/succeed real
+sampling/Fitch rows, keep one preparation payload, preserve negative patience
+and monolithic/chunk trajectories, and retain original sums through proper/
+refresh work with full source-free save/reload payloads. Exact/-1 admission
+240/352MiB, finite/change-count/drift guards and real COUNT2 durable4-add failure
+prefix/reset/retirement pass; old COUNT1 controls retain first passes.
+
+Production19TUs23.285s/130096KiB passes. FIRST Release5/8 retains old5. TEST-only
+counted-ID literal, SOURCE/TREE geometry,608MiB CLI admission and dense-validation
+copy-history ordering fixes precede native2 success; a unique exclusive-save
+path and CLI-only retry complete8. FIRST ASan/TSan NEW3 pass1.489/4.249s.
+No production repair, old passing-target replay or benchmark. Actual build
+fanout/costs and both original failed epochs remain external110-larch142.cd3tEe.
+Both lanes are drained; same goal4/5 awaits reviewed commits/root audit and the
+actual final5/5 clean/drained closure, then COMPLETE and STOP. Future work needs
+new authorization; remaining reference-backed optimizer parity, weight drift
+and owned multi-sample begin are explicit frontiers, not a sixth implementation.
 
 ## Campaign141 — scripted weight-domain optimization and observations: complete
 
