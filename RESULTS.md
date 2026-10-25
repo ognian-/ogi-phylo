@@ -5,7 +5,34 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [parallel exact Fitch verification](#one-hundred-and-thirty-second-campaign-parallel-exact-fitch-verification), qualified below. C96–100/larch128–132 closes at5/5 with the reviewed scoped commits and final four-repo clean/native-drained fence recorded by the shared PLAN. Earlier completed goals remain historical; no sixth campaign is executed under this goal.
+Current implementation: [tile-parallel journal generation](#one-hundred-and-thirty-third-campaign-tile-parallel-journal-generation), qualified below. Counting remains subject to paired C101/scoped-commit/four-repo clean-drained closure under the ACTIVE C101–105/larch133–137 five-campaign goal. The completed C96–100/larch128–132 goal and earlier goals remain historical.
+
+## One hundred and thirty-third campaign: tile-parallel journal generation
+
+Plans `96f913e`/`0960eab` preceded production `cb6b928` and independent SCI/guards `7a306ca`. Opt-in `fitch_generate_lanes`/`--fitch-generate-lanes`1..64 defaults1 to the unchanged generation/policy path. G>1 explicitly requires transition_journal. The SAME executor joins projection/init, computes exact source endpoint witnesses per whole-tile range, runs the existing DP leaf into private journals, then joins before coordinator-only prefix/scatter/finalize and exact verification. No shared output writer, new pool, second DP or full assignment matrix is added. Each range reserves min(B_i,GLOBALcap); physical capacity SUM may exceed that logical cap but cannot exceed source endpoint score. Checked actual SUM must fit GLOBALcap BEFORE output initialization; range order preserves canonical per-edge positions.
+Independent dense Sankoff, original-coordinate/per-owner payload and all-four-policy work checks cover score/UA9/0 and12/3, fixed UA, binary metadata/17001-byte labels, weight bits, runtime/edge permutations, true zero and uneven ranges. Literal source bounds[3,6,1,2] versus transitions[3,3,1,2] (fixed[4,7,1,3]/[4,4,1,3]) prove capacity12/15 can validly exceed global9/12. Ancestral-only coordinate9 has active1/source cost5 but optimum0: cap0 succeeds after real DP, distinct from zero active sites. Serial two-pass controls, exact node sparse EOF/edge-major transitions, immutable SOURCE ledgers and source-free outputs pass.
+Resident G1/V1 two-pass, G1/V4, G4/V4 and G4/V1 controls retain original PRE5/fresh Fitch4, two REAL CURRENT refreshes3/2, COUNT1/2, exact19N31E20M/bridge1 and occurrence histories. TOTAL6 begin1+step4+step1 preserves global IDs3..8/CDF signatures and61N64E history, full16 slots and owned outputs. ONE physical max(G,V)*SCORE group is reused across sequential rows/initial/refresh and G→V phases; all G roots retire before verification, and no import succeeds before proof. With G>1 its history appears only in generation.scoring; V call/LAST statistics stay separate and are not another owner SUM.
+ALL FIRST Release11, Debug6 and ASan/UBSan/TSan5 pass. Five direct generation-flag smoke processes for1/4/64/0/65 return0/0/0/2/2. No App compile/runtime failure, repair/retry, diagnostic run, CTest Python/old CLI, UNKNOWN or passing-check replay occurred. Source-peer cancellation-boundary refinements and the requested ancestral-only positive control preceded qualification; independent C101 history is separate.
+
+| Actual FIRST qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Production larch3 |68.240076364|—|135580 /—|
+| Release11 |28.135581355|1.621972019|108472 /18312|
+| Debug6 |36.878893877|2.092131612|142788 /17860|
+| ASan5 |52.644337499|3.839280865|228360 /338876|
+| UBSan5 |64.546018580|2.594900239|233952 /24568|
+| TSan5 |42.433415957|9.081085654|159920 /90512|
+
+All builds used j2. Production configure .485555964s compiled47 C++/two archives/one tool across the actual public-header/dependent cone, not eleven isolated files. Release compiled11/linked11; Debug52 C++/two archives/six executables, EACH sanitizer51/two/five. Reused incremental walls and maximum-child RSS are not cold builds or aggregate/compiler-only memory. Original manifests/statuses/LastTests/five flag receipts are external `campaign101-larch133.Oa2K27/app-qualification-summary.json`.
+ROOT separately reserved ONE first process each G1 thenG4, fixing verifier4/workers4/scan4/bulk+journal and the same real10k input SHA `6a6dcf…`, frozen recipe `5e23ace0…`, seeds1979/start12, selected32..64-tip R2/CAP8192/S1/strict−1 configuration. Both exits0 retain7150 sites/447 tiles/ONE logical generation pass,95087850 node cells/95080700 edge cells,71385600 reference fills/361853 sparse overrides, capacity17054 and17051 emitted/scattered transitions. PRE/sample17054 versus fresh Fitch17051/UA32 remain distinct. The same node2242/38-tip/fixed-UA35 neighborhood has504 pairs/490 scores/491 queries,174 ties/316 worse/zero profitable moves; one baseline and no alternatives leave13299N13298E17054M.
+
+| ROOT generation observation, V4 fixed | API s | Generation wall s | Verification wall s | Process s / max-child RSS KiB |
+| --- | ---: | ---: | ---: | ---: |
+| G1 |.921556812|.522533153|.236294441|1.033160952 /73364|
+| G4 |.581758005|.166700672|.238254677|.694244729 /73632|
+
+These NESTED times are not additive. G4 preparation/join/materialization walls are3.820388/138.047168/24.823060ms; DP count_ns is worker-time SUM535.633215ms versus serial493.820354ms, not joined wall or less logical work. The single pair observes generation3.135×/API1.584×; RSS increases268KiB and no general timing or CPU-reduction claim follows. Verification remains~.237s and scan19.053/20.730ms; those are separate costs.
+Parent admission stays2080374784B for BOTH widths: ONE four×64MiB group, not G+V. Its actual peak/scratch-history SUM stays30442656B/current0/copies0, while allocations36→64 and history moves V→G; these are conservative distinct-owner histories, not simultaneous RSS. Initial TREE peak9365851B stays fixed while scratch peak3656440→323496B moves work to the reused group. Native G4 TASK admission separately counts SOURCE11072311+CTRL1402605 CURRENT, OUTPUT134217728 LIMIT and four lane LIMITs (=415128100B). Final MERGE retires before independent validation/save; OUTPUT current7963675B and1034636B native bytes SHA `98f24fa3…` equal both widths and the prior qualified result. All pre/post/current input/binary/harness/recipe/script identities match. Host-only `root-benchmark-summary.json` (`6b3d2e24…`) binds raw statuses/metrics/outputs and independent work arithmetic. This is one real-data CURRENT preparation plus a selected38-tip neighborhood, not whole10k/20B search, general scaling/convergence, required biological improvement, full non-ML parity or completed paired-goal count.
 
 ## One hundred and thirty-second campaign: parallel exact Fitch verification
 

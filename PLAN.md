@@ -2,14 +2,14 @@
 
 ## Current authorization — C101–105 / larch133–137
 
-Exactly FIVE NEW campaigns; **0/5, goal ACTIVE**. Clean baseline App3622fad /
+Exactly FIVE NEW campaigns; **1/5 at Run1 closure, goal ACTIVE**. Clean baseline App3622fad /
 shared0727ce9/C25d34ed/libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c101105--larch133137)
 owns counting; App128–132 stays completed history. Commit concrete plans before
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
-## Campaign133 — tile-parallel journal generation: planned
+## Campaign133 — tile-parallel journal generation: complete
 
 Measured generation .530s now dominates the .934s CURRENT optimizer call. Add
 fitch_generate_lanes/--fitch-generate-lanes1..64, default1 exact old behavior;
@@ -37,6 +37,20 @@ fixes V4/workers4/scan4/bulk+journal; retain work/timers/copies/owner envelopes/
 and byte-identical controls, no timing/biology win required. Artifacts external
 campaign101-larch133.Oa2K27. Reviewed commits/actual clean-drained closure count
 Run1/5 once, then derive the next useful frontier; no preselected five variants.
+
+Implemented cb6b928/tests7a306ca; FIRST R11/D6/A-U-T5 and all five flag children
+pass without failure/retry. Exact science includes physical journal capacities
+12/15 versus actual caps9/12, ancestral-only active1/source5/min0/cap0, canonical
+scatter, source-free CURRENT generations and continued sessions. Frozen G1→4,
+V4 fixed: generation.522533→.166701s, API.921557→.581758s, process1.033161→.694245s,
+RSS73364→73632KiB. Same95,087,850cells/7150sites/447tiles/17051entries and output
+98f24fa3, zero profitable moves. Parent reservation2,080,374,784B and shared
+four-owner scratch-peak SUM30,442,656B/current0 are unchanged; G and V share the
+same budgets. count_ns is worker SUM, lane_ns joined wall; results are one pair.
+Production47TUs68.240s/maxchild135580KiB and all exact scopes/costs are in RESULTS.
+Reviewed scoped commits and the actual paired clean/drained fence count1/5,
+SAME goal ACTIVE. Select the next useful operational optimizer/language frontier
+after this closure; no successor code is included in Run1.
 
 ## Campaign132 — exact tile-parallel verification in the optimizer: complete FINAL campaign
 

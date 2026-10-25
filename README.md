@@ -43,6 +43,14 @@ and refreshes. More lanes trade memory and cursor setup for parallel work.
 Verification still checks all payloads, leaves, ancestral states and endpoint
 mutations. Invalid candidates use deterministic tile/local errors followed by
 per-node/per-edge cardinality errors; their first offset can differ from serial.
+`--workers 4 --fitch-emission journal --fitch-generate-lanes 4` also splits
+initial/refresh generation into private tile journals. The coordinator assembles
+one canonical output and then runs exact verification. Generation defaults1;
+parallel generation requires explicit journal emission. Generation and verification
+join separately and reuse one scratch group sized to their larger lane count,
+so enabling both at4 reserves four private score limits. The journal entry cap
+applies to the combined actual transitions. Conservative private journal capacities
+can sum above that cap, bounded by source endpoint counts and private memory limits.
 In one frozen real10k bulk/journal observation, verification1→4 reduced the
 optimizer call from1.432s to.934s and verification from.734s to.244s, with identical
 output bytes. Process RSS rose from51,408 to73,884KiB. See [RESULTS.md](RESULTS.md)
