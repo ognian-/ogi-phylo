@@ -2,14 +2,14 @@
 
 ## Current authorization — C101–105 / larch133–137
 
-Exactly FIVE NEW campaigns; **3/5 at Run3 closure, goal ACTIVE**. Clean baseline App3622fad /
+Exactly FIVE NEW campaigns; **4/5 at Run4 closure, goal ACTIVE**. Clean baseline App3622fad /
 shared0727ce9/C25d34ed/libogi cd0b04f. The
 [current five-campaign ledger](../ckit/PLAN.md#current-five-campaign-continuation--c101105--larch133137)
 owns counting; App128–132 stays completed history. Commit concrete plans before
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
-## Campaign136 — one shared index across parallel scan lanes: planned
+## Campaign136 — one shared index across parallel scan lanes: complete
 
 Selected after actual Run3 clean/drained closure08:36:01UTC, same goal3/5 ACTIVE.
 The verified cache-fit serial scan was5.4x faster with19.25x fewer node/site cells;
@@ -39,6 +39,20 @@ cache/copy/owner/RSS bounds and identical controls; no required timing win.
 Root max4 compiler jobs/drained measurement window, external104.HESugZ.
 Reviewed docs/local commits and actual four-clean/native-drained closure count
 Run4 once, then derive the final implementation frontier from verified results.
+
+Implemented9e197c1/testsf4da4f2. FIRST rawproduction10TUs13.155s/135456KiB and
+R12 +D/A/U/T NEW2 all pass with no failures/repairs/replays; affected shared /
+resident test dependency cost36TUs57.032s is separately recorded. Root-exclusive
+four constructed50scan settings full/index×P1/P4 preserve all374 candidates /
+4 sentinels against the unchanged host oracle. Full API2.094381/.669401s versus
+index .405358/.186792s; joined scan2.075478/.621949 versus .382186/.139918s.
+Index build236800+trial2826800 cells, masks4736B and copies236800B remain once
+at both widths; P4 SCORE historical-peak SUM93600→36527B is not simultaneous/RSS.
+One fixed cache-fit workload with baseline804/UA0/zero profitable moves; no real
+pipeline/20B/biology claim. Native cache is ready for deliberate optimizer
+consumer exposure with correct SCORE ownership and immutable resume policy.
+Reviewed local docs/commits and actual paired clean/drained fence count4/5 once;
+SAME goal ACTIVE with one final successor to select.
 
 ## Campaign135 — scan-local affected-ancestor Fitch scoring: complete
 

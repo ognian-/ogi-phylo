@@ -5,7 +5,36 @@ Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 ignored local compatibility links, not GitHub-hosted files. See the
 [storage policy](results/README.md) and [checksums](results/ARCHIVE.tsv).
 
-Current implementation: [scan-local affected-ancestor Fitch scoring](#one-hundred-and-thirty-fifth-campaign-scan-local-affected-ancestor-fitch-scoring), qualified below. Paired campaign closure remains subject to scoped commits and the four-repo clean-drained fence under the ACTIVE C101–105/larch133–137 five-campaign goal. Earlier completed goals remain historical.
+Current implementation: [one shared Fitch index across parallel lanes](#one-hundred-and-thirty-sixth-campaign-one-shared-fitch-index-across-parallel-lanes), qualified below. Paired campaign closure remains subject to scoped commits and the four-repo clean-drained fence under the ACTIVE C101–105/larch133–137 five-campaign goal. Earlier completed goals remain historical.
+
+## One hundred and thirty-sixth campaign: one shared Fitch index across parallel lanes
+
+Plans `b584784`/`c4f90d9` preceded production `9e197c1` and tests `f4da4f2`. Fresh-TREE parallel collection now accepts explicit affected_ancestors. ONE immutable baseline index lives in already-advertised lane0 SCORE; every active WORK is fully bound against exact source/runtime topology, root/boundary and genomes before dispatch. Queries read cached arrays plus their own WORK/private SCORE, never mutable lane0 topology. All tasks join/drain before cache/bindings retire and ranks publish. Existing serial owner-bound behavior and default full scoring remain intact; evolved WORK is not a parallel input, and resident optimizer consumers remain explicitly full-tree pending deliberate integration. No new public owner, pool or LIMIT is introduced.
+Independent ordered-topology/Sankoff science checks EVERY candidate's TOTAL/UA/validity and global ranked/ALL order against serial full/index controls. P1/P4, both leaf-access/storage/genome modes, fixed UA, zero sites, binary suppression, multifurcations,14-pair uneven ranges, runtime permutations and CT's six profitable ALL records pass. Lane histories remain range-local, with no trial commits; separately replayed recipes preserve complete assigned genomes, records/alleles, names/annotations and weight bits in owned outputs validated after SOURCE/WORK retirement. Guards cover complete baseline binding, aliases, cache+query quota/coadmission, caps/cancel/join/reuse, unused lanes and no consumable failure ranks. Build/masks count ONCE globally; only private query work/time and query_workspace_bytes SUM across lanes.
+ALL FIRST Release12 and Debug/ASan/UBSan/TSan NEW2 each pass. No App compile/runtime failure, repair/retry, diagnostic, CLI, UNKNOWN or passing-check replay occurred. The existing serial science runner gains only an optional fresh-lane measurement branch; its zero-argument checks and earlier serial measurement branch remain unchanged.
+
+| Actual FIRST qualification | Build s | Test s | Build / test max-child RSS KiB |
+| --- | ---: | ---: | ---: |
+| Raw production ogi_phylo |13.155202045|—|135456 /—|
+| Release12 |57.031693523|1.248643877|130844 /14988|
+| Debug2 |9.071619715|.732250261|143600 /14676|
+| ASan2 |13.147578310|1.163666448|150184 /306964|
+| UBSan2 |16.317266533|.945610221|178180 /14260|
+| TSan2 |10.705381432|3.461091978|142924 /46180|
+
+All builds used j2. Raw production configure .493500550s compiled10 C++/one archive. Release compiled36 C++/three archives/twelve links across its actual shared/runtime/resident binary-grammar dependency cone (shared operator epoch `829bd5c` included); EACH development profile compiled12/one/two. These reused incremental walls and maximum-child RSS are not cold or aggregate/compiler-only memory. Original statuses/configurations/source manifests/fanout/LastTests are external `campaign104-larch136.HESugZ/app-qualification-summary.json`; historical copied LastTestsFailed files do not override current exit0 receipts.
+ROOT separately reserved ONE FIRST process each full/index×P1/P4 using frozen recipe `a0a8397d…`: the unchanged App135 literal128N/64-tip/37-site SOURCE, tile4/R2/CAP512/K4,50 fresh WORK groups and ONE reused executor per process. All four actual exits0/empty stderr match EVERY374 candidate and four sentinel ranks to the pre-runtime host parent-edit/dense-Sankoff oracle `3e418701…` and each other: baseline804/UA0,126 invalid/248 scored,228 ties/20 worse/zero profitable,249 queries/scan. No redraw, accepted move or RNG work occurs.
+
+| ROOT50-scan setting | API wall SUM s | Joined scan wall SUM s | Query work SUM s | Process s / RSS KiB | SCORE peak-history SUM B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full P1 |2.094380919|2.075477961|1.805210120|2.100409689 /2208|26376|
+| Full P4 |.669401353|.621949364|1.921980241|.677849836 /2588|93600|
+| Index P1 |.405358475|.382186461|.117083239|.410372937 /2116|29240|
+| Index P4 |.186791778|.139917869|.238509416|.194409435 /2204|36527|
+
+Both INDEX widths retain baseline236800+trial2826800=3063600 node/site cells versus full58963200 (19.246× fewer),76400 affected nodes and5194800 trial edge cells. Mask4736B and copied236800B are charged ONCE, entirely to lane0 at P4; other lane copies/build fields remain0. P4 query counts[70,70,61,47] cover stable ranges[0,94)/[94,188)/[188,281)/[281,374). Private query-workspace bound SUM grows2349→9392B; global conservative payload bound stays29080B. Actual P4 SCORE peak-history SUM93600→36527B is a distinct-owner historical envelope, not observed simultaneous peak or RSS.
+Query work SUM includes ONE baseline build plus joined workers' score-call times; INDEX prepare10.667423/10.545752ms and trial-leaf SUM72.634650/192.649620ms are nested components, not extra wall. P4 query SUM rises despite lower joined wall. The single observations give full P1→P4 API3.129×, index P1→P4 API2.170× and P4 full→index3.584×; no general scaling/CPU/timing win follows. WORK peak-history SUM162920→463200B across P1→P4 is unchanged by scoring mode; SOURCE CURRENT stays373576B, executor CTRL CURRENT358117→1157101B and admission51063341→202857269B reflect all private WORK/SCORE LIMITs once. Every WORK/SCORE CURRENT returns0; SOURCE/executor remain live at their printed observation.
+Host-only `bounded-measurement-summary.json` (`3f41de14…`) binds actual root script/receipt/raw metrics, complete oracle comparisons and current benchmark/SCI binaries against qualified SHAs; the root receipt's pre-run binary SHA matches. This is a constructed cache-fit fresh-TREE scan, not a whole13k/20B dense cache, evolved-WORK parallel support, adaptive optimizer integration, biological improvement/convergence or completed paired-goal count.
 
 ## One hundred and thirty-fifth campaign: scan-local affected-ancestor Fitch scoring
 

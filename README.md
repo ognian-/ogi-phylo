@@ -25,8 +25,13 @@ query scratch in the existing distinct SCORE budget. The dense cache fails
 explicitly if its limits do not fit; it is not a whole20B memory solution.
 It retires before accepted replay and on failure/cancel. Copied `report.index`
 separates baseline construction, candidate work and conservative payload bounds
-from the budget's observed peak. Parallel and resident consumers currently
-reject this mode until deliberately enabled; no script/CLI switch is added here.
+from the budget's observed peak. Fresh TREE parallel collection uses the same
+option, sharing one index in lane0 SCORE and private query scratch per lane.
+All lanes bind the exact restored baseline before dispatch; join/drain precedes
+index retirement and rank publication. Build/masks count once, query work sums
+across lanes, and `query_workspace_bytes` reports private scratch. Resident
+consumers still reject this mode until deliberately enabled; no script/CLI
+switch is added here.
 
 The retained optimizer can continue across fresh script submissions and `--stay`
 commands after `merger_begin`:
