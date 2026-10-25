@@ -92,10 +92,10 @@ ckit::options grammar_options() {
 }
 void grammar_modes_and_facts() {
   const char* all[]{"minimum","minimum_uniform","all_local","all_uniform","edge_weight","edge_weight_uniform",
-                    "rf_minsum","rf_minsum_uniform","rf_maxsum","rf_maxsum_uniform"};
+                    "rf_minsum","rf_minsum_uniform","rf_maxsum","rf_maxsum_uniform","minimum_ua_free","minimum_ua_free_uniform"};
   CHECK(uint64_t(gd::optimize_sampling_mode::rf_minsum)==6 && uint64_t(gd::optimize_sampling_mode::rf_maxsum_uniform)==9);
   constexpr uint8_t words[]{6,7,8,9,10,11,12,3,4,5};
-  for (unsigned mode=0;mode<10;++mode) for (unsigned session=0;session<2;++session) {
+  for (unsigned mode=0;mode<12;++mode) for (unsigned session=0;session<2;++session) {
     probe p{}; p.kind=session ? 59 : 57; ckit::graph graph{grammar_options()}; uint32_t id{}; char source[2048]{};
     auto c=session ? begin_case(all[mode]) : command_case{}; c.mode=all[mode]; command(source,sizeof source,c);
     REQUIRE(graph.valid() && graph.add_rule({0x72666772616d0001ULL,rule,&p},&id)==ckit::result::ok && graph.set_source(ckit::literal(source))==ckit::result::ok);
@@ -107,14 +107,14 @@ void grammar_modes_and_facts() {
     for (unsigned i=0;i<10;++i) CHECK((session ? gd::optimize_session_numeric_rule(i) : gd::optimize_numeric_rule(i)).word==words[i]);
   }
   constexpr uint64_t kinds[]{57,59,62};
-  for (auto kind:kinds) for (unsigned mode=0;mode<=10;++mode) {
+  for (auto kind:kinds) for (unsigned mode=0;mode<=12;++mode) {
     probe p{}; p.meaning=true; p.kind=kind; ckit::graph graph{grammar_options()}; uint32_t id{};
     REQUIRE(graph.valid() && graph.add_rule({0x72666772616d0002ULL,rule,&p},&id)==ckit::result::ok && graph.set_source(ckit::literal("use;"))==ckit::result::ok);
     const auto owner=graph.region(0).handle; ckit::fact_value input{}; for (unsigned i=0;i<16;++i) input.words[i]=100+i;
     input.words[0]=kind; input.words[5]=4; input.words[13]=mode; input.words[15]=1;
     REQUIRE(graph.publish_fact(owner,gd::syntax_key,input,ckit::fact_domain::syntax)==ckit::result::ok);
     ckit::delta d; REQUIRE(graph.prepare(id,owner,d)==ckit::result::ok && graph.commit(d)==ckit::result::ok);
-    const auto output=graph.fact(owner,gd::command_key); const bool matched=mode<10;
+    const auto output=graph.fact(owner,gd::command_key); const bool matched=mode<12;
     CHECK(p.result==(matched ? gram::status::matched : gram::status::no_match) && p.calls==uint64_t(matched) && output.present==matched);
     if (matched) for (unsigned i=0;i<16;++i) CHECK(output.value.words[i]==(i==14 ? 9u : input.words[i]));
   }
@@ -222,6 +222,6 @@ int main() {
   grammar_modes_and_facts(); numeric_and_literal_order();
   for (unsigned mode=0;mode<4;++mode) { cheap_and_admitted(path,mode); for (unsigned variant=0;variant<4;++variant) closed_pipe(path,mode,variant); }
   CHECK(!unlink(path) && !rmdir(directory));
-  if (!failures) puts("RF grammar guards pass: ten literal modes/fact16, original numeric captures/order, min/max local/full dispatch, cheap drift/count versus admitted SOURCE failure, stale/reset and sticky optimize/begin/step/status EPIPE");
+  if (!failures) puts("RF grammar guards pass: twelve literal modes/fact16, original numeric captures/order, min/max local/full dispatch, cheap drift/count versus admitted SOURCE failure, stale/reset and sticky optimize/begin/step/status EPIPE");
   return failures ? 1 : 0;
 }
