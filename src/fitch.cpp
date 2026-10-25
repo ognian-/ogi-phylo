@@ -1,5 +1,6 @@
 #include <ogi_phylo/fitch.hpp>
 #include "fitch_verify_internal.hpp"
+#include "fitch_generate_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -79,11 +80,7 @@ struct projection_cursor {
   uint64_t node{};
   bool ready{};
 };
-struct transition {
-  uint64_t edge{};
-  int32_t position{};
-  uint8_t parent{}, child{};
-};
+using transition = fitch_generate_detail::transition;
 bool advance(projection_cursor& cursor, const genome_store& storage,
              fitch_projection_metrics& observed, error& err) noexcept {
   if (!increase(observed.cursor_advances, 1, err)) return false;
@@ -480,8 +477,9 @@ bool run_pass(const graph& source, bool fixed_boundary, workspace& scratch, kern
   return true;
 }
 
+template<class Visit>
 bool source_scores(const graph& source, uint64_t& score, uint64_t& ua_score,
-                   genome_work& work, error& err) noexcept {
+                   genome_work& work, error& err, Visit visit) noexcept {
   for (uint64_t i = 0; i < source.edges.size(); ++i) {
     const auto& e = source.edges[i]; genome_difference_cursor cursor{};
     if (!source.genome_storage.begin_difference(source.nodes[e.parent].genome,
@@ -492,10 +490,16 @@ bool source_scores(const graph& source, uint64_t& score, uint64_t& ua_score,
       const auto parent = difference.left_present ? difference.left_base : reference;
       const auto child = difference.right_present ? difference.right_base : reference;
       if (parent != child && (!increase(score, 1, err) ||
-          (e.parent == source.root && !increase(ua_score, 1, err)))) return false;
+          (e.parent == source.root && !increase(ua_score, 1, err)) ||
+          !visit(difference.position, e.parent == source.root))) return false;
     }
   }
   return true;
+}
+
+bool source_scores(const graph& source, uint64_t& score, uint64_t& ua_score,
+                   genome_work& work, error& err) noexcept {
+  return source_scores(source,score,ua_score,work,err,[](int32_t,bool) noexcept { return true; });
 }
 
 bool copied_payload(const graph& source, uint64_t& bytes, error& err) noexcept {
@@ -1024,5 +1028,250 @@ bool finish(prepared& plan,const fitch_verify_lane* lanes,size_t count,
     fail(err,errc::invalid_graph,0,"Fitch verified score differs from canonical mutation count");
 }
 } // namespace fitch_verify_detail
+
+namespace fitch_generate_detail {
+void prepared::bind(const tree_fitch& owner) noexcept {
+  source=owner.source_; fixed_boundary=owner.fixed_boundary_;
+}
+void prepared::release() noexcept {
+  ready=false;
+  for(auto& lane:lanes) {
+    lane.edge_counts=buffer<uint64_t>{}; lane.journal=buffer<transition>{};
+  }
+  sites=buffer<int32_t>{memory,true};
+  edge_counts=buffer<uint64_t>{memory,true};
+}
+bool prepare(const tree_fitch& owner,const load_options& requested,const fitch_options& algorithm,
+    size_t count,prepared& plan,fitch_metrics& metrics,error& err) noexcept {
+  plan.release(); plan.bind(owner); plan.output_options=requested; plan.algorithm=algorithm; plan.lane_count=count;
+  metrics={}; timer total{metrics.total_ns}; timer discovery{metrics.discovery_ns};
+  plan.leaves=plan.width=plan.tiles=plan.source_score=plan.source_ua_score=0;
+  for(size_t i=0;i<64;++i) plan.first_tiles[i]=plan.tile_counts[i]=plan.source_scores[i]=plan.source_ua_scores[i]=0;
+  if(!plan.source || !plan.source->finalized || !count || count>64)
+    return fail(err,errc::invalid_graph,0,"parallel Fitch generation needs a frozen source and 1..64 lanes");
+  const auto& source=*plan.source;
+  auto& options=plan.output_options;
+  options.root_boundary=plan.fixed_boundary
+    ? root_genome_boundary{&source.genome_storage,source.nodes[source.root].genome}:root_genome_boundary{};
+  if(!options_valid(options,algorithm,source,err))return false;
+  if(&plan.memory==source.memory || options.memory==&plan.memory)
+    return fail(err,errc::invalid_graph,0,"parallel Fitch generation needs distinct source, controller and output budgets");
+  if(algorithm.emission!=fitch_emission::transition_journal)
+    return fail(err,errc::unsupported,0,"parallel Fitch generation requires transition journal emission");
+  metrics.nodes=source.nodes.size();metrics.edges=source.edges.size();
+  for(uint64_t node=0;node<source.nodes.size();++node) metrics.leaves+=source.nodes[node].kind==node_kind::leaf;
+  plan.leaves=metrics.leaves;
+  workspace scratch{plan.memory,metrics.workspace_bytes};
+  if(!scratch.discover(source,plan.fixed_boundary,algorithm,metrics.active_sites,err))return false;
+  if(source.edges.size()>__SIZE_MAX__)
+    return fail(err,errc::overflow,0,"Fitch generation coordinator edge count overflow");
+  if(!plan.edge_counts.resize(size_t(source.edges.size()),err))return false;
+  uint64_t list_bytes{},count_bytes{},workspace_bytes{};
+  if(!checked_mul(scratch.sites.capacity(),sizeof(int32_t),list_bytes) ||
+      !checked_mul(plan.edge_counts.capacity(),sizeof(uint64_t),count_bytes) ||
+      !checked_add(list_bytes,count_bytes,workspace_bytes))
+    return fail(err,errc::overflow,0,"Fitch generation coordinator workspace overflow");
+  if(workspace_bytes>metrics.workspace_bytes)metrics.workspace_bytes=workspace_bytes;
+  plan.width=algorithm.tile_sites<scratch.sites.size()?algorithm.tile_sites:scratch.sites.size();
+  plan.tiles=plan.width?1+(scratch.sites.size()-1)/plan.width:0;
+  const auto base=plan.tiles/count,remainder=plan.tiles%count; uint64_t first{};
+  size_t active{};
+  for(size_t i=0;i<count;++i) {
+    plan.first_tiles[i]=first;plan.tile_counts[i]=base+uint64_t(i<remainder);
+    first+=plan.tile_counts[i];if(plan.tile_counts[i])++active;
+  }
+  const auto partition=[&](int32_t position,bool ua) noexcept {
+    if(!active || position<scratch.sites[0] || position>scratch.sites[scratch.sites.size()-1])
+      return fail(err,errc::invalid_graph,0,"Fitch source endpoint position is outside active generation ranges");
+    size_t low{},high=active;
+    while(low<high) {
+      const auto middle=low+(high-low)/2;
+      const auto ordinal=plan.first_tiles[middle]*plan.width;
+      if(scratch.sites[size_t(ordinal)]<=position)low=middle+1;else high=middle;
+    }
+    const auto lane=low-1;
+    return increase(plan.source_scores[lane],1,err) && (!ua || increase(plan.source_ua_scores[lane],1,err));
+  };
+  if(!source_scores(source,metrics.source_score,metrics.source_ua_score,metrics.genome,err,partition))return false;
+  plan.source_score=metrics.source_score;plan.source_ua_score=metrics.source_ua_score;
+  metrics.journal.limit=algorithm.max_journal_entries;metrics.journal.record_bytes=sizeof(transition);
+  plan.sites=static_cast<buffer<int32_t>&&>(scratch.sites);plan.ready=true;return true;
+}
+bool run_lane(prepared& plan,size_t index,fitch_generate_lane& lane,ogi::stop_token stop) noexcept {
+  auto* memory=lane.memory;const auto first_tile=lane.first_tile,tile_count=lane.tile_count;
+  lane={.memory=memory,.first_tile=first_tile,.tile_count=tile_count,.status=fitch_job_status::running};
+  auto& metrics=lane.generation;auto& err=lane.problem;
+  struct lane_account {
+    fitch_generate_lane& lane;uint64_t started{clock_ns()};bool succeeded{};
+    ~lane_account() {
+      lane.total_ns=clock_ns()-started;lane.generation.total_ns=lane.total_ns;
+      if(succeeded)lane.status=fitch_job_status::succeeded;
+      else if(lane.status!=fitch_job_status::cancelled)lane.status=fitch_job_status::failed;
+    }
+  } account{lane};
+  if(!plan.ready || !plan.source || !memory || index>=plan.lane_count ||
+      first_tile!=plan.first_tiles[index] || tile_count!=plan.tile_counts[index] ||
+      memory==&plan.memory || memory==plan.source->memory || memory==plan.output_options.memory)
+    return fail(err,errc::invalid_graph,0,"Fitch generation lane needs an independent prepared range");
+  const auto cancelled=[&]() noexcept {
+    if(!stop.stop_requested())return false;
+    lane.status=fitch_job_status::cancelled;
+    fail(err,errc::unsupported,0,"Fitch generation cancelled at a tile boundary");return true;
+  };
+  if(cancelled())return false;
+  if(!tile_count){account.succeeded=true;return true;}
+  uint64_t last_tile{},first{},last{};
+  if(!checked_add(first_tile,tile_count,last_tile) || last_tile>plan.tiles ||
+      !checked_mul(first_tile,plan.width,first) || !checked_mul(last_tile,plan.width,last))
+    return fail(err,errc::overflow,0,"Fitch generation tile range overflow");
+  if(last>plan.sites.size())last=plan.sites.size();
+  const auto& source=*plan.source;
+  metrics.nodes=source.nodes.size();metrics.edges=source.edges.size();metrics.leaves=plan.leaves;
+  metrics.active_sites=last-first;metrics.source_score=plan.source_scores[index];
+  metrics.source_ua_score=plan.source_ua_scores[index];
+  aggregate_projection_work projection_work{metrics.genome,metrics.leaf_projection};
+  workspace scratch{*memory,metrics.workspace_bytes};scratch.borrowed_sites=&plan.sites;
+  struct retain {
+    workspace& scratch;lane_storage& storage;
+    ~retain() {
+      storage.edge_counts=static_cast<buffer<uint64_t>&&>(scratch.edge_counts);
+      storage.journal=static_cast<buffer<transition>&&>(scratch.journal);
+    }
+  } retained{scratch,plan.lanes[index]};
+  {
+    timer setup{metrics.discovery_ns};
+    if(!scratch.prepare(source,plan.algorithm,plan.leaves,metrics.leaf_projection,nullptr,err) ||
+        !scratch.reserve_journal(metrics.source_score,plan.algorithm.max_journal_entries,metrics.journal,err))return false;
+  }
+  const auto ignore_node=[](uint64_t,int32_t,int32_t) noexcept {return true;};
+  const auto record=[&](uint64_t edge,int32_t position,int32_t parent,int32_t child) noexcept {
+    if(scratch.journal.size()==scratch.journal.capacity()) {
+      if(plan.algorithm.max_journal_entries<metrics.source_score)
+        return fail(err,errc::resource_limit,edge,"Fitch transition journal entry limit exceeded");
+      return fail(err,errc::invalid_graph,edge,"Fitch transitions exceed source endpoint witness");
+    }
+    if(!scratch.journal.push({edge,position,uint8_t(parent),uint8_t(child)},err))return false;
+    metrics.journal.entries=scratch.journal.size();
+    return increase(scratch.edge_counts[size_t(edge)],1,err);
+  };
+  {
+    timer count{metrics.count_ns};++metrics.dp_passes;
+    kernel_observations observed{metrics.tiles,metrics.node_site_cells,metrics.edge_site_cells,
+      &metrics.leaf_lookups,metrics.genome,metrics.leaf_projection};
+    if(!run_pass(source,plan.fixed_boundary,scratch,observed,metrics.score,metrics.ua_score,
+                 ignore_node,record,err,first,last,stop)) {
+      if(stop.stop_requested() && err.code==errc::unsupported) {
+        lane.status=fitch_job_status::cancelled;
+        fail(err,errc::unsupported,0,"Fitch generation cancelled at a tile boundary");
+      }
+      return false;
+    }
+    if(metrics.score>metrics.source_score)
+      return fail(err,errc::invalid_graph,0,"Fitch minimum exceeds range source endpoint score");
+  }
+  account.succeeded=true;return true;
+}
+bool materialize(prepared& plan,const fitch_generate_lane* lanes,size_t count,graph& output,
+    fitch_metrics& metrics,error& err,ogi::stop_token stop) noexcept {
+  if(!plan.ready || !plan.source || !lanes || count!=plan.lane_count || !count || count>64 ||
+      output.memory || output.finalized || output.nodes.size() || output.edges.size())
+    return fail(err,errc::invalid_graph,0,"Fitch generation materialization needs joined lanes and fresh output");
+  const auto& source=*plan.source;
+  const auto options=plan.output_options;
+  metrics.score=metrics.ua_score=metrics.journal.entries=0;
+  metrics.source_score=plan.source_score;metrics.source_ua_score=plan.source_ua_score;
+  const auto cancelled=[&]() noexcept {
+    if(!stop.stop_requested())return false;
+    fail(err,errc::unsupported,0,"Fitch generation cancelled during materialization");return true;
+  };
+  if(cancelled())return false;
+  for(size_t i=0;i<count;++i) {
+    if(lanes[i].first_tile!=plan.first_tiles[i] || lanes[i].tile_count!=plan.tile_counts[i])
+      return fail(err,errc::invalid_graph,i,"Fitch generation lane range changed after preparation");
+    if(!plan.tile_counts[i])continue;
+    if(lanes[i].status!=fitch_job_status::succeeded || plan.lanes[i].edge_counts.size()!=source.edges.size() ||
+        plan.lanes[i].journal.size()!=lanes[i].generation.journal.entries)
+      return fail(err,errc::invalid_graph,i,"Fitch generation range did not complete");
+    if(!increase(metrics.score,lanes[i].generation.score,err) ||
+        !increase(metrics.ua_score,lanes[i].generation.ua_score,err) ||
+        !increase(metrics.journal.entries,plan.lanes[i].journal.size(),err))return false;
+  }
+  // Private reservations are bounded per range, not divided evenly by cap.
+  // Only this checked global SUM decides whether any owned output may begin.
+  if(metrics.journal.entries>plan.algorithm.max_journal_entries)
+    return fail(err,errc::resource_limit,0,"Fitch transition journal global entry limit exceeded");
+  if(metrics.score!=metrics.journal.entries || metrics.score>plan.source_score)
+    return fail(err,errc::invalid_graph,0,"Fitch generation journal disagrees with exact score");
+  uint64_t total{};
+  for(uint64_t edge=0;edge<source.edges.size();++edge) {
+    uint64_t expected{};
+    for(size_t lane=0;lane<count;++lane) if(plan.tile_counts[lane] &&
+        !increase(expected,plan.lanes[lane].edge_counts[size_t(edge)],err))return false;
+    plan.edge_counts[size_t(edge)]=expected;
+    if(!increase(total,expected,err))return false;
+  }
+  if(total!=metrics.score)
+    return fail(err,errc::invalid_graph,0,"Fitch generation edge counts disagree with exact score");
+  metrics.mutations=metrics.alleles=metrics.score;
+  {
+    timer emit{metrics.emit_ns};
+    graph_plan target{.nodes=source.nodes.size(),.edges=source.edges.size(),
+      .mutations=metrics.mutations,.alleles=metrics.alleles,.strings=source.strings.size(),
+      .samples=source.samples.size(),.annotations=source.annotations.size()};
+    uint64_t payload_bytes{};
+    if(!copied_payload(source,payload_bytes,err) || !output.initialize(target,options,err))return false;
+    output.format=source.format;output.reference_id=source.reference_id;
+    output.reference_sequence=source.reference_sequence;output.newick={};
+    for(uint64_t i=0;i<target.strings;++i)output.strings[i]=source.strings[i];
+    for(uint64_t i=0;i<target.samples;++i)output.samples[i]=source.samples[i];
+    for(uint64_t i=0;i<target.annotations;++i)output.annotations[i]=source.annotations[i];
+    for(uint64_t i=0;i<target.nodes;++i) {
+      output.nodes[i]=source.nodes[i];auto& node=output.nodes[i];node.genome={};
+      node.incoming_begin=node.incoming_count=node.outgoing_begin=node.outgoing_count=0;
+    }
+    uint64_t offset{};
+    for(uint64_t i=0;i<target.edges;++i) {
+      output.edges[i]=source.edges[i];auto& edge=output.edges[i];
+      edge.mutation_begin=offset;edge.mutation_count=plan.edge_counts[size_t(i)];
+      if(!increase(offset,edge.mutation_count,err))return false;
+      plan.edge_counts[size_t(i)]=0;
+    }
+    if(offset!=target.mutations)
+      return fail(err,errc::invalid_graph,0,"Fitch generation prefix differs from exact plan");
+    metrics.payload_copied_bytes=payload_bytes;output.metrics.copied_bytes=payload_bytes;
+    options.memory->note_copy(payload_bytes);
+    uint64_t emitted{},emitted_ua{};
+    for(size_t lane=0;lane<count;++lane) {
+      if(cancelled())return false;
+      for(const auto& change:plan.lanes[lane].journal) {
+        if(change.edge>=target.edges)
+          return fail(err,errc::invalid_graph,change.edge,"Fitch journal edge is outside the source");
+        const auto& edge=output.edges[change.edge];auto& used=plan.edge_counts[size_t(change.edge)];
+        if(used>=edge.mutation_count)
+          return fail(err,errc::invalid_graph,change.edge,"Fitch emission exceeds planned edge mutations");
+        if(used && output.mutations[edge.mutation_begin+used-1].position>=change.position)
+          return fail(err,errc::invalid_graph,change.edge,"Fitch journal edge positions are not ascending");
+        const auto id=edge.mutation_begin+used++;
+        output.mutations[id]={.position=change.position,.parent=change.parent,
+          .reference=reference_base(source,change.position),.has_reference=true,
+          .alleles_begin=id,.allele_count=1,.chromosome={}};
+        output.alleles[id]=change.child;
+        if(!increase(metrics.journal.scattered_records,1,err) || !increase(emitted,1,err) ||
+            (edge.parent==source.root && !increase(emitted_ua,1,err)))return false;
+      }
+    }
+    if(emitted!=metrics.score || emitted_ua!=metrics.ua_score || metrics.journal.scattered_records!=metrics.score)
+      return fail(err,errc::invalid_graph,0,"Fitch generation scatter disagrees with exact score");
+    for(uint64_t edge=0;edge<target.edges;++edge)
+      if(plan.edge_counts[size_t(edge)]!=output.edges[edge].mutation_count)
+        return fail(err,errc::invalid_graph,edge,"Fitch generation scatter differs from planned edge count");
+  }
+  // Graph tables are now owned. No generation roots overlap finalizer scratch.
+  plan.release();
+  if(cancelled())return false;
+  timer finalize{metrics.finalize_ns};
+  return finalize_graph(output,options,err);
+}
+} // namespace fitch_generate_detail
 
 }  // namespace ogi_phylo

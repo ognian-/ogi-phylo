@@ -973,7 +973,15 @@ struct resident_parallel_verification_report {
   uint64_t lanes{}, lane_reserved_bytes{}, attempted{}, completed{}, total_ns{};
   uint64_t last_row{}, last_generation{};
   sampling_fitch_verification_metrics last{};
-  // One reusable private scratch group across initial preparation and refresh.
+  // At G1, the reusable private scratch group. At G>1 these are overlapping
+  // V-prefix LIMITs; sole physical history lives in generation.scoring.
+  resident_parallel_budget_totals scoring{};
+};
+struct resident_parallel_generation_report {
+  uint64_t lanes{}, shared_lanes{}, lane_reserved_bytes{}, attempted{}, completed{}, total_ns{};
+  uint64_t last_row{}, last_generation{};
+  sampling_fitch_generation_metrics last{};
+  // Sole shared G/V scratch history when G>1; V's history stays zero.
   resident_parallel_budget_totals scoring{};
 };
 struct resident_merger_auto_best_report {
@@ -998,6 +1006,7 @@ struct resident_merger_auto_best_report {
   resident_spr_budget query[4]{}; // Retired QUERY histories; zero at node coefficient0.
   resident_parallel_scan_report parallel{}; // All zero when scan_lanes1.
   resident_parallel_verification_report verification{}; // All zero at default1.
+  resident_parallel_generation_report generation{}; // All zero at G1.
 };
 namespace weighted_collect_detail {
 // Actual compiled cost leaf used by the producer. No allocation. Unsigned
@@ -1423,6 +1432,9 @@ struct workspace_options {
   // Opt-in exact tile verification for CURRENT preparation and whole refresh.
   // 1 retains the old path; 2..64 reserve one score_bytes LIMIT per lane.
   uint64_t fitch_verify_lanes{1};
+  // >1 uses one-pass private journals and requires transition_journal.
+  // G/V reuse one score_bytes budget group of max(G,V), after full phase join.
+  uint64_t fitch_generate_lanes{1};
 };
 class workspace {
   struct entry {

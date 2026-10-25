@@ -1,5 +1,6 @@
 #include <ogi_phylo/working_fitch_batch.hpp>
 #include "fitch_verify_internal.hpp"
+#include "fitch_generate_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -45,7 +46,7 @@ bool preflight(const working_fitch_job& j,error& err) noexcept {
 }
 
 namespace {
-bool run_working_fitch_impl(working_fitch_job& job, tree_fitch* retained) noexcept {
+bool run_working_fitch_impl(working_fitch_job& job, tree_fitch* retained, bool source_only = false) noexcept {
   const auto started=clock_ns();error problem{};
   const bool valid=preflight(job,problem);
   if (valid && retained && (retained->usable() || job.mode==working_fitch_mode::direct))
@@ -78,6 +79,7 @@ bool run_working_fitch_impl(working_fitch_job& job, tree_fitch* retained) noexce
     tree_fitch local{}; auto& fitch=retained?*retained:local;
     stage=clock_ns();const bool initialized=fitch.initialize(*projection,projection_options,job.problem);
     job.initialize_ns=clock_ns()-stage;if(!initialized)return false;
+    if (source_only) return true;
     stage=clock_ns();const bool scored=fitch.reassign(*output,options,algorithm,job.reassignment,job.problem);
     job.score_ns=clock_ns()-stage;job.score=job.reassignment.score;job.ua_score=job.reassignment.ua_score;
     if(!scored)return false;
@@ -93,6 +95,9 @@ bool run_working_fitch_impl(working_fitch_job& job, tree_fitch* retained) noexce
 } // namespace
 bool run_working_fitch(working_fitch_job& job) noexcept { return run_working_fitch_impl(job,nullptr); }
 namespace working_fitch_detail {
+bool prepare_source(working_fitch_job& job, tree_fitch& owner) noexcept {
+  return run_working_fitch_impl(job,&owner,true);
+}
 bool prepare_output(working_fitch_job& job, tree_fitch& verifier) noexcept {
   return run_working_fitch_impl(job,&verifier);
 }

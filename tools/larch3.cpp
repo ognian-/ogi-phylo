@@ -44,6 +44,7 @@ void usage(FILE* out) {
     "  --fitch-emission two-pass|journal  assigned-tree emission (default two-pass)\n"
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
     "  --fitch-verify-lanes N  CURRENT/refresh exact verification lanes, 1..64 (default 1)\n"
+    "  --fitch-generate-lanes N  CURRENT/refresh journal generation lanes, 1..64 (default 1)\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); sample(TREE,DAG,SEED,ID);\n"
     "  sample_batch(PREFIX,DAG,SEED,START,COUNT);\n"
     "  sample_min_many(PREFIX,SOURCE,SEED,START,COUNT);\n"
@@ -351,6 +352,7 @@ int main(int argc, char** argv) {
       else if (!strcmp(key, "--max-input-bytes")) options.input.max_input_bytes = options.input.max_spool_bytes = numeric;
       else if (!strcmp(key, "--workers") && (numeric == 1 || numeric == 4)) options.workers = uint32_t(numeric);
       else if (!strcmp(key, "--fitch-verify-lanes") && numeric <= 64) options.fitch_verify_lanes = numeric;
+      else if (!strcmp(key, "--fitch-generate-lanes") && numeric <= 64) options.fitch_generate_lanes = numeric;
       else if (!strcmp(key, "--aggregate-bytes")) options.aggregate_bytes = numeric;
       else if (!strcmp(key, "--controller-bytes")) options.controller_bytes = numeric;
       else if (!strcmp(key, "--seed-bytes")) options.seed_bytes = numeric;

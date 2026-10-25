@@ -13,6 +13,7 @@
 #include <ogi_phylo/anchored_retained.hpp>
 #include "radius_spr_internal.hpp"
 #include "fitch_verify_internal.hpp"
+#include "fitch_generate_internal.hpp"
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -206,6 +207,15 @@ ogi::task<void, job_traits> run_working_fitch_prepare_job(working_fitch_job* job
   if (co_await ogi::cancel_point{}) { job->status=sampling_job_status::cancelled; co_return; }
   (void)working_fitch_detail::prepare_output(*job,*verifier);
 }
+ogi::task<void, job_traits> run_working_fitch_source_job(working_fitch_job* job,tree_fitch* owner) {
+  if (co_await ogi::cancel_point{}) { job->status=sampling_job_status::cancelled; co_return; }
+  (void)working_fitch_detail::prepare_source(*job,*owner);
+}
+ogi::task<void, job_traits> run_fitch_generation_lane(fitch_generate_detail::prepared* plan,
+    size_t index,fitch_generate_lane* lane,ogi::stop_token token) {
+  if (co_await ogi::cancel_point{}) { lane->status=fitch_job_status::cancelled; co_return; }
+  (void)fitch_generate_detail::run_lane(*plan,index,*lane,token);
+}
 ogi::task<void, job_traits> run_fitch_verification_lane(fitch_verify_detail::prepared* plan,
     size_t index,fitch_verify_lane* lane,ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) { lane->status=fitch_job_status::cancelled; co_return; }
@@ -387,6 +397,89 @@ bool add_fitch_lane(fitch_validation_metrics& a,const fitch_validation_metrics& 
     return fail(err,errc::overflow,0,"parallel Fitch lane observations overflow");
   return add_fitch_projection(a.leaf_projection,b.leaf_projection,err) &&
     add_fitch_projection(a.candidate_projection,b.candidate_projection,err);
+}
+bool fitch_generation_admission(const graph& source,memory_budget& output,
+    const sampling_batch_options& options,const fitch_generate_lane* lanes,size_t count,
+    uint64_t& admission,error& err) noexcept {
+  admission=options.memory->current();
+  if ((source.memory!=options.memory && !checked_add(admission,source.memory->current(),admission)) ||
+      !checked_add(admission,output.limit(),admission))
+    return fail(err,errc::overflow,0,"parallel Fitch generation owner admission overflows");
+  for (size_t i=0;i<count;++i) if (!checked_add(admission,lanes[i].memory->limit(),admission))
+    return fail(err,errc::overflow,i,"parallel Fitch generation lane admission overflows");
+  return admission<=options.aggregate_owned_bytes ||
+    fail(err,errc::resource_limit,0,"parallel Fitch generation aggregate admission exceeded");
+}
+bool check_fitch_generation(const tree_fitch& owner,const graph& output,const load_options& requested,
+    fitch_generate_lane* lanes,size_t count,const sampling_batch_options& options,
+    const sampling_fitch_generation_metrics& report,const error& external,
+    uint64_t& admission,bool& error_safe,error& err) noexcept {
+  error_safe=false;
+  if (!lanes || !count || count>64 || reinterpret_cast<uintptr_t>(lanes)%alignof(fitch_generate_lane) ||
+      !requested.memory || reinterpret_cast<uintptr_t>(requested.memory)%alignof(memory_budget))
+    return fail(err,errc::invalid_graph,0,"parallel generation needs lanes and an OUTPUT owner");
+  const uint64_t span=count*sizeof(*lanes);
+  if (span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(lanes))
+    return fail(err,errc::overflow,0,"parallel generation lane span overflows");
+  const void* known[]{&owner,&output,lanes,&report,&external,options.memory,requested.memory};
+  const uint64_t sizes[]{sizeof(owner),sizeof(output),span,sizeof(report),sizeof(external),sizeof(memory_budget),sizeof(memory_budget)};
+  for (size_t i=0;i<7;++i) for (size_t j=0;j<i;++j)
+    if (!(i==6 && j==5 && known[i]==known[j]) && overlap(known[i],sizes[i],known[j],sizes[j]))
+      return fail(err,errc::invalid_graph,0,"parallel generation input/output roles overlap");
+  for (size_t i=0;i<count;++i) {
+    const auto* memory=lanes[i].memory;
+    if (!memory || reinterpret_cast<uintptr_t>(memory)%alignof(memory_budget))
+      return fail(err,errc::invalid_graph,i,"parallel generation lane budget is invalid");
+    for (size_t j=0;j<7;++j) if (overlap(memory,sizeof(memory_budget),known[j],sizes[j]))
+      return fail(err,errc::invalid_graph,i,"parallel generation lane overlaps caller roles");
+    for (size_t j=0;j<i;++j) if (overlap(memory,sizeof(memory_budget),lanes[j].memory,sizeof(memory_budget)))
+      return fail(err,errc::invalid_graph,i,"parallel generation lanes share a budget");
+  }
+  const auto* source=owner.source();
+  if (source) {
+    if (reinterpret_cast<uintptr_t>(source)%alignof(graph))
+      return fail(err,errc::invalid_graph,0,"parallel generation source is misaligned");
+    for (size_t j=0;j<7;++j) if (overlap(source,sizeof(graph),known[j],sizes[j]))
+      return fail(err,errc::invalid_graph,0,"parallel generation source overlaps caller roles");
+    for (size_t i=0;i<count;++i) if (overlap(source,sizeof(graph),lanes[i].memory,sizeof(memory_budget)))
+      return fail(err,errc::invalid_graph,i,"parallel generation source overlaps lane memory");
+  }
+  if (source && source->memory) {
+    auto* memory=source->memory;
+    if (reinterpret_cast<uintptr_t>(memory)%alignof(memory_budget))
+      return fail(err,errc::invalid_graph,0,"parallel generation source budget is misaligned");
+    for (size_t j=0;j<7;++j) if (!((j==5 || j==6) && memory==known[j]) &&
+        overlap(memory,sizeof(memory_budget),known[j],sizes[j]))
+      return fail(err,errc::invalid_graph,0,"parallel generation source budget overlaps caller roles");
+    if (overlap(memory,sizeof(memory_budget),source,sizeof(graph)))
+      return fail(err,errc::invalid_graph,0,"parallel generation source budget overlaps graph");
+    for (size_t i=0;i<count;++i) if (overlap(memory,sizeof(memory_budget),lanes[i].memory,sizeof(memory_budget)))
+      return fail(err,errc::invalid_graph,i,"parallel generation lane overlaps source budget");
+  }
+  error_safe=true;
+  if (!source || !source->finalized || !source->memory || source->memory==options.memory ||
+      requested.memory==options.memory || requested.memory==source->memory)
+    return fail(err,errc::invalid_graph,0,"parallel generation needs distinct SOURCE, CTRL and OUTPUT budgets");
+  if (output.memory || output.finalized || output.nodes.size() || output.edges.size())
+    return fail(err,errc::invalid_graph,0,"parallel generation needs a fresh output graph");
+  if (!requested.memory->limit()) return fail(err,errc::resource_limit,0,"parallel generation OUTPUT limit must be positive");
+  for (size_t i=0;i<count;++i) if (lanes[i].status!=fitch_job_status::pending ||
+      lanes[i].memory->current() || !lanes[i].memory->limit())
+    return fail(err,errc::invalid_graph,i,"parallel generation needs pending empty positive lane budgets");
+  return fitch_generation_admission(*source,*requested.memory,options,lanes,count,admission,err);
+}
+bool add_fitch_generation_lane(fitch_metrics& a,const fitch_metrics& b,error& err) noexcept {
+  uint64_t* left[]{&a.tiles,&a.node_site_cells,&a.edge_site_cells,&a.leaf_lookups,&a.workspace_bytes,&a.count_ns,
+    &a.score,&a.ua_score,&a.genome.branch_visits,&a.genome.leaf_visits,&a.genome.shared_subtrees_skipped,
+    &a.genome.shared_entries_skipped,&a.journal.capacity,&a.journal.workspace_bytes,&a.journal.entries};
+  const uint64_t right[]{b.tiles,b.node_site_cells,b.edge_site_cells,b.leaf_lookups,b.workspace_bytes,b.count_ns,
+    b.score,b.ua_score,b.genome.branch_visits,b.genome.leaf_visits,b.genome.shared_subtrees_skipped,
+    b.genome.shared_entries_skipped,b.journal.capacity,b.journal.workspace_bytes,b.journal.entries};
+  for (size_t i=0;i<sizeof(right)/sizeof(*right);++i) if (!checked_add(*left[i],right[i],*left[i]))
+    return fail(err,errc::overflow,0,"parallel generation observations overflow");
+  if (b.dp_passes>a.dp_passes) a.dp_passes=b.dp_passes;
+  if (b.journal.record_bytes>a.journal.record_bytes) a.journal.record_bytes=b.journal.record_bytes;
+  return add_fitch_projection(a.leaf_projection,b.leaf_projection,err);
 }
 bool check_preparation_budget(const tree_sampler& sampler,
                                const sampling_batch_options& options, error& err) noexcept {
@@ -1245,6 +1338,103 @@ bool sampling_executor::run_fitch_verification(const tree_fitch& owner,const gra
   metrics.finish_ns=clock_ns()-phase; return finish(checked);
 }
 
+bool sampling_executor::run_fitch_generation(const tree_fitch& owner,graph& output,
+    const load_options& requested,const fitch_options& algorithm,fitch_generate_lane* lanes,size_t count,
+    sampling_fitch_generation_metrics& metrics,error& err) noexcept {
+  const auto copied=requested; const auto copied_algorithm=algorithm;
+  if (!impl_ || !impl_->ready) return false;
+  auto& s=*impl_; error problem{}; uint64_t admission{}; bool error_safe{};
+  if (!check_fitch_generation(owner,output,copied,lanes,count,s.options,metrics,err,admission,error_safe,problem)) {
+    if (error_safe) err=problem;
+    return false;
+  }
+  if (count>s.capacity) return fail(err,errc::resource_limit,0,"parallel Fitch lane capacity exceeded");
+  if (!copied.workers || copied.workers>256 || !copied_algorithm.tile_sites ||
+      (copied_algorithm.genome_access!=fitch_genome_access::point && copied_algorithm.genome_access!=fitch_genome_access::stream &&
+       copied_algorithm.genome_access!=fitch_genome_access::stream_events && copied_algorithm.genome_access!=fitch_genome_access::stream_bulk) ||
+      copied_algorithm.emission!=fitch_emission::transition_journal)
+    return fail(err,errc::invalid_graph,0,"parallel Fitch generation policy is invalid");
+  metrics={}; err={}; metrics.lanes=count; metrics.workers_requested=s.options.workers;
+  metrics.aggregate_reserved_bytes=admission; metrics.source_current_bytes=owner.source()->memory->current();
+  metrics.output_limit_bytes=copied.memory->limit(); metrics.controller_current_bytes=s.controller.current();
+  if (s.options.cancellation.stop_requested()) {
+    metrics.cancelled=true; return fail(err,errc::unsupported,0,"parallel Fitch generation cancelled before preparation");
+  }
+  metrics.started=true; const auto started=clock_ns();
+  fitch_generate_detail::prepared plan{s.controller};
+  const auto finish=[&](bool succeeded) noexcept {
+    plan.release(); metrics.completed=succeeded; metrics.total_ns=clock_ns()-started;
+    metrics.generation.total_ns=metrics.total_ns;
+    return succeeded;
+  };
+  for (size_t i=0;i<count;++i) { auto* memory=lanes[i].memory; lanes[i]={}; lanes[i].memory=memory; }
+  auto phase=clock_ns();
+  const bool prepared=fitch_generate_detail::prepare(owner,copied,copied_algorithm,count,plan,metrics.generation,err);
+  metrics.prepare_ns=clock_ns()-phase; metrics.prepared=prepared;
+  if (!prepared) return finish(false);
+  // Shared sites remain live while lanes run: task admission observes that
+  // additional CTRL CURRENT, even though no worker has entered yet.
+  metrics.source_current_bytes=owner.source()->memory->current();
+  metrics.output_limit_bytes=copied.memory->limit(); metrics.controller_current_bytes=s.controller.current();
+  if (!fitch_generation_admission(*owner.source(),*copied.memory,s.options,lanes,count,
+        metrics.aggregate_reserved_bytes,err)) return finish(false);
+  if (s.options.cancellation.stop_requested()) {
+    metrics.cancelled=true; fail(err,errc::unsupported,0,"parallel Fitch generation cancelled after preparation"); return finish(false);
+  }
+  for (size_t i=0;i<count;++i) {
+    lanes[i].first_tile=plan.first_tiles[i]; lanes[i].tile_count=plan.tile_counts[i];
+    if (lanes[i].tile_count) ++metrics.active_lanes;
+  }
+  metrics.workers_used=metrics.active_lanes<s.options.workers?uint32_t(metrics.active_lanes):s.options.workers;
+  error admission_problem{}; phase=clock_ns();
+  if (metrics.active_lanes) {
+    auto reservation=s.domain.try_reserve(size_t(metrics.active_lanes),size_t(s.options.maximum_frame_bytes));
+    const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+      s.scope_root.data,s.plan.scope.backing_bytes,s.plan.scope.alignment);
+    if (!reservation || !region) {
+      fail(err,errc::resource_limit,0,"parallel Fitch scope reservation failed"); return finish(false);
+    }
+    auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),size_t(metrics.active_lanes));
+    if (!scope) { fail(err,errc::resource_limit,0,"parallel Fitch scope preparation failed"); return finish(false); }
+    {
+      ogi::stop_callback cancel{s.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};
+      for (size_t i=0;i<count;++i) if (lanes[i].tile_count) {
+        const auto submitted=scope->try_spawn([owner=&plan,i,lane=lanes+i,token=s.options.cancellation]() {
+          return run_fitch_generation_lane(owner,i,lane,token);
+        });
+        if (!submitted) {
+          admission_problem={errc::resource_limit,i,"parallel Fitch lane admission failed or cancelled"};
+          (void)scope->request_cancel(); break;
+        }
+        ++metrics.submitted;
+      }
+      scope->join();
+    }
+    while (s.pool->drain_destroy(s.capacity)) {}
+  }
+  metrics.lane_ns=clock_ns()-phase; size_t earliest=count; error observation_problem{};
+  for (size_t i=0;i<count;++i) if (lanes[i].tile_count) {
+    auto& lane=lanes[i];
+    if (lane.status==fitch_job_status::pending || lane.status==fitch_job_status::running) lane.status=fitch_job_status::cancelled;
+    if (lane.status==fitch_job_status::succeeded) ++metrics.succeeded;
+    else if (lane.status==fitch_job_status::failed) { ++metrics.failed; if (earliest==count) earliest=i; }
+    else ++metrics.cancelled_lanes;
+    if (observation_problem.code==errc::none) (void)add_fitch_generation_lane(metrics.generation,lane.generation,observation_problem);
+  }
+  metrics.cancelled=metrics.cancelled_lanes!=0 || s.options.cancellation.stop_requested();
+  if (earliest!=count) { err=lanes[earliest].problem; return finish(false); }
+  if (observation_problem.code!=errc::none) { err=observation_problem; return finish(false); }
+  if (admission_problem.code!=errc::none) { err=admission_problem; return finish(false); }
+  if (metrics.cancelled) {
+    fail(err,errc::unsupported,0,"parallel Fitch generation cancelled; no output generated"); return finish(false);
+  }
+  metrics.lanes_completed=true; phase=clock_ns();
+  const bool checked=fitch_generate_detail::materialize(plan,lanes,count,output,metrics.generation,err,s.options.cancellation);
+  metrics.materialize_ns=clock_ns()-phase;
+  if (!checked && s.options.cancellation.stop_requested()) metrics.cancelled=true;
+  return finish(checked);
+}
+
 bool sampling_executor::run_working_fitch(working_fitch_job* jobs,size_t count,
     sampling_spr_batch_metrics& metrics,error& err) noexcept {
   return run_working_fitch_stage(jobs,count,nullptr,metrics,err);
@@ -1372,8 +1562,194 @@ bool sampling_executor::run_working_fitch(working_fitch_job* jobs,size_t count,
   err={}; return true;
 }
 
+bool sampling_executor::run_working_fitch(working_fitch_job* jobs,size_t count,
+    fitch_generate_lane* generation,size_t generation_count,
+    fitch_verify_lane* verification,size_t verification_count,sampling_spr_batch_metrics& metrics,error& err) noexcept {
+  if (generation_count==1) return verification_count==1 ? run_working_fitch(jobs,count,metrics,err)
+    : run_working_fitch(jobs,count,verification,verification_count,metrics,err);
+  if (!impl_ || !impl_->ready || !jobs || !count || count>64 || count>impl_->capacity ||
+      !generation || !generation_count || generation_count>64 || generation_count>impl_->capacity ||
+      reinterpret_cast<uintptr_t>(jobs)%alignof(working_fitch_job) ||
+      reinterpret_cast<uintptr_t>(generation)%alignof(fitch_generate_lane)) return false;
+  if (!verification_count || verification_count>64 || verification_count>impl_->capacity ||
+      (verification_count>1 && (!verification || reinterpret_cast<uintptr_t>(verification)%alignof(fitch_verify_lane)))) return false;
+  auto& s=*impl_; const size_t vcount=verification_count>1?verification_count:0;
+  const uint64_t vspan=vcount*sizeof(*verification);
+  const uint64_t job_span=count*sizeof(*jobs),lane_span=generation_count*sizeof(*generation);
+  if (job_span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(jobs) ||
+      lane_span>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(generation) ||
+      (vspan && vspan>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(verification))) return false;
+  const void* known[]{jobs,generation,&metrics,&err,s.options.memory,vcount?verification:nullptr};
+  const uint64_t sizes[]{job_span,lane_span,sizeof(metrics),sizeof(err),sizeof(memory_budget),vspan};
+  for (size_t i=0;i<6;++i) for (size_t j=0;j<i;++j)
+    if (overlap(known[i],sizes[i],known[j],sizes[j])) return false;
+  for (size_t i=0;i<vcount;++i) {
+    auto* memory=verification[i].memory;
+    if (!memory || reinterpret_cast<uintptr_t>(memory)%alignof(memory_budget)) return false;
+    for (size_t j=0;j<6;++j) if (overlap(memory,sizeof(memory_budget),known[j],sizes[j])) return false;
+    for (size_t j=0;j<i;++j) if (overlap(memory,sizeof(memory_budget),verification[j].memory,sizeof(memory_budget))) return false;
+    for (size_t j=0;j<generation_count;++j) if (memory!=generation[j].memory &&
+        overlap(memory,sizeof(memory_budget),generation[j].memory,sizeof(memory_budget))) return false;
+    for (size_t j=0;j<count;++j) {
+      const void* values[]{jobs[j].input,jobs[j].memory,jobs[j].projection,jobs[j].output};
+      const uint64_t lengths[]{sizeof(working_tree),sizeof(memory_budget),sizeof(graph),sizeof(graph)};
+      for (size_t k=0;k<4;++k) if (values[k] && overlap(memory,sizeof(memory_budget),values[k],lengths[k])) return false;
+    }
+  }
+  for (size_t i=0;i<generation_count;++i) {
+    auto* memory=generation[i].memory;
+    if (!memory || reinterpret_cast<uintptr_t>(memory)%alignof(memory_budget)) return false;
+    for (size_t k=0;k<6;++k) if (overlap(memory,sizeof(memory_budget),known[k],sizes[k])) return false;
+    for (size_t j=0;j<i;++j) if (overlap(memory,sizeof(memory_budget),generation[j].memory,sizeof(memory_budget))) return false;
+    for (size_t j=0;j<count;++j) {
+      const void* values[]{jobs[j].input,jobs[j].memory,jobs[j].projection,jobs[j].output};
+      const uint64_t value_sizes[]{sizeof(working_tree),sizeof(memory_budget),sizeof(graph),sizeof(graph)};
+      for (size_t k=0;k<4;++k) if (values[k] && overlap(memory,sizeof(memory_budget),values[k],value_sizes[k])) return false;
+    }
+  }
+  for (size_t i=0;i<count;++i) {
+    const void* values[]{jobs[i].input,jobs[i].memory,jobs[i].projection,jobs[i].output};
+    const uint64_t value_sizes[]{sizeof(working_tree),sizeof(memory_budget),sizeof(graph),sizeof(graph)};
+    for (size_t k=0;k<4;++k) if (values[k]) {
+      for (size_t j=0;j<6;++j) if (overlap(values[k],value_sizes[k],known[j],sizes[j])) return false;
+      for (size_t j=0;j<count;++j) {
+        const void* other[]{jobs[j].input,jobs[j].memory,jobs[j].projection,jobs[j].output};
+        const uint64_t other_sizes[]{sizeof(working_tree),sizeof(memory_budget),sizeof(graph),sizeof(graph)};
+        for (size_t q=0;q<4;++q) if ((i!=j || k!=q) && other[q] &&
+            overlap(values[k],value_sizes[k],other[q],other_sizes[q])) return false;
+      }
+    }
+  }
+  // Complete the derived-role proof before publishing an ordinary diagnostic.
+  for (size_t i=0;i<count;++i) {
+    if (!jobs[i].input || reinterpret_cast<uintptr_t>(jobs[i].input)%alignof(working_tree) ||
+        !jobs[i].memory || reinterpret_cast<uintptr_t>(jobs[i].memory)%alignof(memory_budget)) return false;
+    const auto* source=jobs[i].input->source(); auto* work=jobs[i].input->memory();
+    if (source) {
+      if (reinterpret_cast<uintptr_t>(source)%alignof(graph)) return false;
+      for (size_t j=0;j<6;++j) if (overlap(source,sizeof(graph),known[j],sizes[j])) return false;
+      for (size_t j=0;j<generation_count;++j) if (overlap(source,sizeof(graph),generation[j].memory,sizeof(memory_budget))) return false;
+      for (size_t j=0;j<vcount;++j) if (overlap(source,sizeof(graph),verification[j].memory,sizeof(memory_budget))) return false;
+      for (size_t j=0;j<count;++j) {
+        const void* values[]{jobs[j].input,jobs[j].memory,jobs[j].projection,jobs[j].output};
+        const uint64_t value_sizes[]{sizeof(working_tree),sizeof(memory_budget),sizeof(graph),sizeof(graph)};
+        for (size_t k=0;k<4;++k) if (values[k] && overlap(source,sizeof(graph),values[k],value_sizes[k])) return false;
+      }
+    }
+    const memory_budget* borrowed[]{source?source->memory:nullptr,work};
+    for (const auto* memory:borrowed) if (memory) {
+      if (reinterpret_cast<uintptr_t>(memory)%alignof(memory_budget)) return false;
+      for (size_t j=0;j<6;++j) if (!(j==4 && memory==s.options.memory) && overlap(memory,sizeof(memory_budget),known[j],sizes[j])) return false;
+      if (source && overlap(memory,sizeof(memory_budget),source,sizeof(graph))) return false;
+      for (size_t j=0;j<generation_count;++j) if (overlap(memory,sizeof(memory_budget),generation[j].memory,sizeof(memory_budget))) return false;
+      for (size_t j=0;j<vcount;++j) if (overlap(memory,sizeof(memory_budget),verification[j].memory,sizeof(memory_budget))) return false;
+      for (size_t j=0;j<count;++j) {
+        const void* values[]{jobs[j].input,jobs[j].memory,jobs[j].projection,jobs[j].output};
+        const uint64_t value_sizes[]{sizeof(working_tree),sizeof(memory_budget),sizeof(graph),sizeof(graph)};
+        for (size_t k=0;k<4;++k) if (values[k] && overlap(memory,sizeof(memory_budget),values[k],value_sizes[k])) return false;
+      }
+    }
+  }
+  error problem{}; uint64_t admission{};
+  if (!check_working_fitch_jobs(jobs,count,s.options,admission,problem)) { err=problem; return false; }
+  for (size_t i=0;i<count;++i) if (jobs[i].mode==working_fitch_mode::direct)
+    return fail(err,errc::invalid_graph,i,"parallel generation requires snapshot controls");
+  for (size_t i=0;i<generation_count;++i) {
+    if (generation[i].status==fitch_job_status::running || generation[i].memory->current() || !generation[i].memory->limit())
+      return fail(err,errc::invalid_graph,i,"working Fitch generation needs empty idle lane budgets");
+    if (!checked_add(admission,generation[i].memory->limit(),admission))
+      return fail(err,errc::overflow,i,"working Fitch generation admission overflows");
+  }
+  for (size_t i=0;i<count;++i) if (jobs[i].algorithm.emission!=fitch_emission::transition_journal)
+    return fail(err,errc::invalid_graph,i,"parallel generation requires transition_journal");
+  for (size_t i=0;i<vcount;++i) {
+    auto* memory=verification[i].memory;
+    if (verification[i].status==fitch_job_status::running || memory->current() || !memory->limit())
+      return fail(err,errc::invalid_graph,i,"parallel generation needs empty idle verification budgets");
+    bool repeated{};
+    for (size_t j=0;j<generation_count;++j) repeated=repeated || generation[j].memory==memory;
+    if (!repeated && !checked_add(admission,memory->limit(),admission))
+      return fail(err,errc::overflow,i,"combined generation/verification admission overflows");
+  }
+  if (admission>s.options.aggregate_owned_bytes)
+    return fail(err,errc::resource_limit,0,"working Fitch generation aggregate admission exceeded");
+  const auto started=clock_ns(); tree_fitch retained[64]{};
+  const bool prepared=run_working_fitch_stage(jobs,count,retained,metrics,err,true);
+  if (!metrics.started) return false;
+  const auto preparation_problem=err; metrics.aggregate_reserved_bytes=admission;
+  for (size_t i=0;i<count;++i) if (jobs[i].status==sampling_job_status::running) {
+    auto& job=jobs[i];
+    if (s.options.cancellation.stop_requested()) {
+      job.status=sampling_job_status::cancelled;
+      job.problem={errc::unsupported,i,"working Fitch cancelled before parallel generation"}; continue;
+    }
+    struct row_account {
+      working_fitch_job& job; uint64_t allocations,copies;
+      explicit row_account(working_fitch_job& j) noexcept : job{j},
+        allocations{j.memory->allocation_count()+j.input->memory()->allocation_count()},
+        copies{j.memory->tracked_copy_bytes()+j.input->memory()->tracked_copy_bytes()} {}
+      ~row_account() {
+        job.allocation_delta+=job.memory->allocation_count()+job.input->memory()->allocation_count()-allocations;
+        job.copy_delta+=job.memory->tracked_copy_bytes()+job.input->memory()->tracked_copy_bytes()-copies;
+      }
+    } account{job};
+    for (size_t j=0;j<generation_count;++j) { auto* memory=generation[j].memory; generation[j]={}; generation[j].memory=memory; }
+    error query_problem{}; auto began=clock_ns();
+    const bool generated=run_fitch_generation(retained[i],*job.output,job.options,job.algorithm,
+      generation,generation_count,job.parallel_generation,query_problem);
+    auto elapsed=clock_ns()-began; job.score_ns+=elapsed; job.total_ns+=elapsed;
+    job.reassignment=job.parallel_generation.generation;
+    job.score=job.reassignment.score; job.ua_score=job.reassignment.ua_score;
+    if (job.parallel_generation.workers_used>metrics.workers_used) metrics.workers_used=job.parallel_generation.workers_used;
+    if (!generated) {
+      if (query_problem.code==errc::none) fail(query_problem,errc::invalid_graph,i,"prepared generation rejected its private query");
+      job.problem=query_problem;
+      job.status=job.parallel_generation.cancelled?sampling_job_status::cancelled:sampling_job_status::failed;
+      continue;
+    }
+    // The generation query releases all G roots before V can reuse them.
+    if (s.options.cancellation.stop_requested()) {
+      job.status=sampling_job_status::cancelled;
+      job.problem={errc::unsupported,i,"working Fitch cancelled before output verification"};
+      continue;
+    }
+    began=clock_ns(); bool verified{};
+    if (verification_count==1) {
+      verified=retained[i].verify(*job.output,job.options,job.algorithm,query_problem,&job.validation);
+    } else {
+      for (size_t j=0;j<verification_count;++j) { auto* memory=verification[j].memory; verification[j]={}; verification[j].memory=memory; }
+      auto options=job.options; options.memory=s.options.memory;
+      verified=run_fitch_verification(retained[i],*job.output,options,job.algorithm,
+        verification,verification_count,job.parallel_verification,query_problem);
+      job.validation=job.parallel_verification.validation;
+      if (job.parallel_verification.workers_used>metrics.workers_used) metrics.workers_used=job.parallel_verification.workers_used;
+    }
+    elapsed=clock_ns()-began; job.verification_ns+=elapsed; job.total_ns+=elapsed;
+    if (verified) job.status=sampling_job_status::succeeded;
+    else {
+      if (query_problem.code==errc::none) fail(query_problem,errc::invalid_graph,i,"generated output verification rejected its private query");
+      job.problem=query_problem;
+      job.status=job.parallel_verification.cancelled?sampling_job_status::cancelled:sampling_job_status::failed;
+    }
+  }
+  metrics.succeeded=metrics.failed=metrics.cancelled=0; size_t earliest=count;
+  for (size_t i=0;i<count;++i) {
+    auto& job=jobs[i];
+    if (job.status==sampling_job_status::pending || job.status==sampling_job_status::running) job.status=sampling_job_status::cancelled;
+    if (job.status==sampling_job_status::succeeded) ++metrics.succeeded;
+    else if (job.status==sampling_job_status::failed) {
+      ++metrics.failed; if (earliest==count || job.id<jobs[earliest].id) earliest=i;
+    } else ++metrics.cancelled;
+  }
+  metrics.total_ns=clock_ns()-started;
+  if (earliest!=count) { err=jobs[earliest].problem; return false; }
+  if (!prepared) { err=preparation_problem; return false; }
+  if (metrics.cancelled) return fail(err,errc::unsupported,0,"working Fitch generation batch cancelled");
+  err={}; return true;
+}
+
 bool sampling_executor::run_working_fitch_stage(working_fitch_job* jobs,size_t count,tree_fitch* retained,
-    sampling_spr_batch_metrics& metrics,error& err) noexcept {
+    sampling_spr_batch_metrics& metrics,error& err,bool source_only) noexcept {
   err={};metrics={};
   if(!impl_||!impl_->ready||!count||count>impl_->capacity)
     return fail(err,errc::invalid_graph,0,"working Fitch executor unprepared or capacity exceeded");
@@ -1396,7 +1772,9 @@ bool sampling_executor::run_working_fitch_stage(working_fitch_job* jobs,size_t c
     ogi::stop_callback cancel{s.options.cancellation,[owner=&*scope]() noexcept {(void)owner->request_cancel();}};
     for(size_t i=0;i<count;++i) {
       const bool submitted=retained
-        ? bool(scope->try_spawn([job=jobs+i,owner=retained+i](){return run_working_fitch_prepare_job(job,owner);}))
+        ? (source_only
+          ? bool(scope->try_spawn([job=jobs+i,owner=retained+i](){return run_working_fitch_source_job(job,owner);}))
+          : bool(scope->try_spawn([job=jobs+i,owner=retained+i](){return run_working_fitch_prepare_job(job,owner);})))
         : bool(scope->try_spawn([job=jobs+i](){return run_working_fitch_job(job);}));
       if(!submitted) {
         admission_problem={errc::resource_limit,i,"working Fitch admission failed or cancelled"};

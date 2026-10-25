@@ -28,6 +28,7 @@ struct working_fitch_job {
   compact_snapshot_metrics compact{};
   fitch_metrics reassignment{};
   fitch_validation_metrics validation{};
+  sampling_fitch_generation_metrics parallel_generation{};
   sampling_fitch_verification_metrics parallel_verification{}; // ONE actual opt-in query; default zero.
   uint64_t score{}, ua_score{};
   uint64_t snapshot_ns{}, verification_ns{}, initialize_ns{}, score_ns{}, total_ns{};

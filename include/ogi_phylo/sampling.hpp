@@ -273,6 +273,19 @@ struct sampling_fitch_verification_metrics {
   uint64_t prepare_ns{}, lane_ns{}, finish_ns{}, total_ns{};
   fitch_validation_metrics validation{};
 };
+// Parallel scope overrides serial scratch/timer interpretation: workspace is
+// coordinator plus SUM independent lane peak payloads (an upper bound),
+// count_ns sums worker DP walls, total_ns is whole-query wall, and dp_passes
+// is the logical maximum0/1. Journal capacity is a physical SUM that may
+// exceed the GLOBAL logical entry cap; accepted actual entries may not.
+struct sampling_fitch_generation_metrics {
+  bool started{}, prepared{}, lanes_completed{}, completed{}, cancelled{};
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t lanes{}, active_lanes{}, submitted{}, succeeded{}, failed{}, cancelled_lanes{};
+  uint64_t aggregate_reserved_bytes{}, source_current_bytes{}, controller_current_bytes{}, output_limit_bytes{};
+  uint64_t prepare_ns{}, lane_ns{}, materialize_ns{}, total_ns{};
+  fitch_metrics generation{};
+};
 struct sampling_executor_impl;
 struct sampling_export_job;
 struct sampling_export_batch_metrics;
@@ -302,7 +315,7 @@ class sampling_executor {
   memory_budget* memory_{};
   sampling_executor_impl* impl_{};
   bool run_working_fitch_stage(working_fitch_job*, size_t count, tree_fitch* retained,
-                               sampling_spr_batch_metrics&, error&) noexcept;
+                               sampling_spr_batch_metrics&, error&, bool source_only = false) noexcept;
  public:
   sampling_executor() noexcept = default;
   ~sampling_executor();
@@ -357,6 +370,20 @@ class sampling_executor {
   // bypass flag or borrowed source may escape this coordinator call.
   bool run_working_fitch(working_fitch_job*, size_t count,
       fitch_verify_lane*, size_t lane_count, sampling_spr_batch_metrics&, error&) noexcept;
+
+  // JOURNAL-only generation; options.memory is the fresh OUTPUT owner.
+  // Scratch retires before return; a partial failed graph is destroy-only.
+  // Success does not claim independent verification.
+  bool run_fitch_generation(const tree_fitch&, graph& output,
+      const load_options&, const fitch_options&, fitch_generate_lane*, size_t lane_count,
+      sampling_fitch_generation_metrics&, error&) noexcept;
+  // G1 delegates old generation/verification and ignores unused G records.
+  // G>1: projection/init JOIN, generation/materialize, release G, then exact V.
+  // Separate record arrays can share exact budgets ACROSS sequential phases;
+  // every unique budget LIMIT is counted once. No owner borrow escapes.
+  bool run_working_fitch(working_fitch_job*, size_t count,
+      fitch_generate_lane*, size_t generation_count, fitch_verify_lane*, size_t verification_count,
+      sampling_spr_batch_metrics&, error&) noexcept;
 
   // Bounded accept/reject trajectories on distinct retained private working
   // owners. Same prepared runtime, join/drain before subsequent publication.

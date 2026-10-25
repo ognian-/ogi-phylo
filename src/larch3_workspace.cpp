@@ -587,35 +587,61 @@ struct workspace::feedback_step {
   }
 };
 
+// Joined G and V phases reuse the same budget prefix; record arrays are distinct.
 struct workspace::fitch_verification_group {
   memory_budget& controller;
   const workspace_options& options;
   resident_parallel_verification_report* report{};
+  resident_parallel_generation_report* generated{};
   memory_budget* budgets{};
   fitch_verify_lane* lanes{};
-  size_t count{}, constructed{};
+  fitch_generate_lane* generation_lanes{};
+  size_t count{}, constructed{}, verify_count{}, generate_count{};
+  bool initialized{};
   fitch_verification_group(memory_budget& owner,const workspace_options& opts,
-      resident_parallel_verification_report* observation) noexcept
-      : controller{owner},options{opts},report{observation},
-        count{observation ? size_t(opts.fitch_verify_lanes) : 0} {}
+      resident_parallel_verification_report* observation,
+      resident_parallel_generation_report* generation=nullptr) noexcept
+      : controller{owner},options{opts},report{observation},generated{generation},
+        verify_count{observation ? size_t(opts.fitch_verify_lanes) : 0},
+        generate_count{generation ? size_t(opts.fitch_generate_lanes) : 0} {
+    count=verify_count>generate_count ? verify_count : generate_count;
+  }
   static void sum(uint64_t& target,uint64_t value) noexcept {
     if (!checked_add(target,value,target)) target=__UINT64_MAX__;
   }
   bool initialize(error& err) noexcept {
-    if (!count || lanes) return true;
+    if (!count || initialized) return true;
     budgets=static_cast<memory_budget*>(controller.allocate(count*sizeof(memory_budget),err));
     if (!budgets) return false;
     for (;constructed<count;++constructed)
       ::new(static_cast<void*>(budgets+constructed)) memory_budget{options.score_bytes};
-    lanes=static_cast<fitch_verify_lane*>(controller.allocate(count*sizeof(fitch_verify_lane),err));
-    if (!lanes) return false;
-    for (size_t i=0;i<count;++i) {
-      ::new(static_cast<void*>(lanes+i)) fitch_verify_lane{};
-      lanes[i].memory=budgets+i;
+    if (verify_count) {
+      lanes=static_cast<fitch_verify_lane*>(controller.allocate(verify_count*sizeof(fitch_verify_lane),err));
+      if (!lanes) return false;
+      for (size_t i=0;i<verify_count;++i) {
+        ::new(static_cast<void*>(lanes+i)) fitch_verify_lane{};
+        lanes[i].memory=budgets+i;
+      }
     }
+    if (generate_count) {
+      generation_lanes=static_cast<fitch_generate_lane*>(controller.allocate(generate_count*sizeof(fitch_generate_lane),err));
+      if (!generation_lanes) return false;
+      for (size_t i=0;i<generate_count;++i) {
+        ::new(static_cast<void*>(generation_lanes+i)) fitch_generate_lane{};
+        generation_lanes[i].memory=budgets+i;
+      }
+    }
+    initialized=true;
     return true;
   }
   void capture(const working_fitch_job& job,size_t row,uint64_t generation) noexcept {
+    if (generated && job.parallel_generation.started) {
+      ++generated->attempted;
+      generated->completed+=job.parallel_generation.completed;
+      sum(generated->total_ns,job.parallel_generation.total_ns);
+      generated->last=job.parallel_generation;
+      generated->last_row=row; generated->last_generation=generation;
+    }
     if (!report || !job.parallel_verification.started) return;
     ++report->attempted;
     report->completed+=job.parallel_verification.completed;
@@ -625,14 +651,15 @@ struct workspace::fitch_verification_group {
   }
   ~fitch_verification_group() {
     for (size_t i=0;i<constructed;++i) {
-      auto& out=report->scoring; const auto& owner=budgets[i];
+      auto& out=generated ? generated->scoring : report->scoring; const auto& owner=budgets[i];
       ++out.owners; sum(out.limit_bytes,owner.limit()); sum(out.current_bytes,owner.current());
       sum(out.peak_upper_bound_bytes,owner.peak()); sum(out.scratch_peak_upper_bound_bytes,owner.scratch_peak());
       sum(out.allocations,owner.allocation_count()); sum(out.tracked_copy_bytes,owner.tracked_copy_bytes());
       budgets[i].~memory_budget();
     }
-    if (lanes) for (size_t i=0;i<count;++i) lanes[i].~fitch_verify_lane();
-    controller.deallocate(lanes); controller.deallocate(budgets);
+    if (lanes) for (size_t i=0;i<verify_count;++i) lanes[i].~fitch_verify_lane();
+    if (generation_lanes) for (size_t i=0;i<generate_count;++i) generation_lanes[i].~fitch_generate_lane();
+    controller.deallocate(generation_lanes); controller.deallocate(lanes); controller.deallocate(budgets);
   }
 };
 
@@ -1771,9 +1798,12 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     if (verification && !verification->initialize(err)) return false;
     observed.assignment_source_current_bytes = current.memory->current();
     observed.assignment_controller_current_bytes = controller.current();
-    const bool assigned = verification
-      ? executor.run_working_fitch(jobs,size,verification->lanes,verification->count,observed.assignment,err)
-      : executor.run_working_fitch(jobs,size,observed.assignment,err);
+    const bool assigned = verification && verification->generate_count
+      ? executor.run_working_fitch(jobs,size,verification->generation_lanes,verification->generate_count,
+          verification->lanes,verification->verify_count ? verification->verify_count : 1,observed.assignment,err)
+      : verification
+        ? executor.run_working_fitch(jobs,size,verification->lanes,verification->verify_count,observed.assignment,err)
+        : executor.run_working_fitch(jobs,size,observed.assignment,err);
     for (size_t j = 0; j < size; ++j) {
       const auto i = rows[j]; const auto& job = jobs[j]; auto& row = observed.rows[i];
       if (verification) verification->capture(job,i,generation);
@@ -1801,6 +1831,12 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   const auto scan_lanes = weighted ? weighted->operation.scan_lanes : uint64_t{1};
   const bool verify_current = rounds || (radii && radii->operation.refresh_whole);
   const auto verify_lanes = verify_current ? options_.fitch_verify_lanes : uint64_t{1};
+  const auto generate_lanes = verify_current ? options_.fitch_generate_lanes : uint64_t{1};
+  const auto phase_lanes=generate_lanes>verify_lanes ? generate_lanes : verify_lanes;
+  if (!generate_lanes || generate_lanes>64 || (generate_lanes>1 && !options_.score_bytes))
+    return fail(err,errc::resource_limit,0,"CURRENT generation needs lanes1..64 and a positive private SCORE limit");
+  if (generate_lanes>1 && options_.emission!=fitch_emission::transition_journal)
+    return fail(err,errc::unsupported,0,"parallel generation requires transition journal emission");
   if (!verify_lanes || verify_lanes>64 || (verify_lanes>1 && !options_.score_bytes))
     return fail(err,errc::resource_limit,0,"CURRENT verification needs lanes1..64 and a positive private SCORE limit");
   if (!scan_lanes || scan_lanes > 64 || (scan_lanes > 1 && !options_.score_bytes))
@@ -1850,7 +1886,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   }
   workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return false;
   uint64_t per_row{}, limits{}, reservation{}, lane_limits{}, verify_limits{};
-  if (verify_lanes>1 && !checked_mul(verify_lanes,options_.score_bytes,verify_limits))
+  if (phase_lanes>1 && !checked_mul(phase_lanes,options_.score_bytes,verify_limits))
     return fail(err,errc::overflow,0,"CURRENT verification lane LIMITs overflow");
   if (scan_lanes > 1 && (!checked_add(options_.working_bytes,options_.score_bytes,lane_limits) ||
       !checked_mul(lane_limits,scan_lanes,lane_limits)))
@@ -1872,7 +1908,12 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   }
   if (weighted && verify_lanes>1) {
     weighted->verification.lanes=verify_lanes;
-    weighted->verification.lane_reserved_bytes=verify_limits;
+    weighted->verification.lane_reserved_bytes=verify_lanes*options_.score_bytes;
+  }
+  if (weighted && generate_lanes>1) {
+    weighted->generation.lanes=generate_lanes;
+    weighted->generation.shared_lanes=phase_lanes;
+    weighted->generation.lane_reserved_bytes=verify_limits;
   }
   if (reservation > options_.aggregate_bytes)
     return fail(err,errc::resource_limit,0,"automatic ALL held/private LIMITs exceed aggregate capacity");
@@ -1906,14 +1947,15 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   {
     parallel_scan_group parallel{controller,options_,weighted};
     fitch_verification_group verification{controller,options_,
-      weighted && verify_lanes>1 ? &weighted->verification : nullptr};
+      weighted && verify_lanes>1 ? &weighted->verification : nullptr,
+      weighted && generate_lanes>1 ? &weighted->generation : nullptr};
     graph initial_trees[4]{}, fragments[4]{}; const graph* sources[4]{}; bool proper[4]{};
     sampling_executor executor{};
     const auto initialize_executor = [&]() noexcept {
       const sampling_batch_options options{.memory=&controller,.workers=options_.workers,
         .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation};
       const auto scan_capacity = scan_lanes > count ? size_t(scan_lanes) : count;
-      const auto capacity = verify_lanes > scan_capacity ? size_t(verify_lanes) : scan_capacity;
+      const auto capacity = phase_lanes > scan_capacity ? size_t(phase_lanes) : scan_capacity;
       const bool ready = executor.initialize(capacity,options,err); report.phase.runtime = executor.metrics();
       return ready && !cancelled();
     };
@@ -1925,7 +1967,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         const bool prepared = build_current_trees(merger,executor,controller,initial_source,
           working,initial_memory,pointers,initial_trees,rows,count,rounds->operation.sample_seed,
           start,count,0,rounds->initial,err,rounds->operation.sampling_policy,rounds->operation.sampling_domain,
-          verify_lanes>1 ? &verification : nullptr);
+          phase_lanes>1 ? &verification : nullptr);
         report.cancelled = report.cancelled || rounds->initial.cancelled;
         if (!prepared || cancelled()) return false;
         // Private entry: these are verified owned outputs of the real builder.
@@ -1993,7 +2035,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = weighted;
       if (scan_lanes > 1) step.parallel = &parallel;
-      if (verify_lanes > 1) step.verification = &verification;
+      if (phase_lanes > 1) step.verification = &verification;
       step.radii = radii;
       step.sampling_policy = rounds ? rounds->operation.sampling_policy : minimum_sampling_policy::local_edges;
       step.sampling_domain = rounds ? rounds->operation.sampling_domain : tree_sampling_domain::minimum_records;

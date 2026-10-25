@@ -6,6 +6,7 @@
 namespace ogi_phylo {
 
 namespace fitch_verify_detail { struct prepared; }
+namespace fitch_generate_detail { struct prepared; }
 
 enum class fitch_genome_access { point, stream, stream_events, stream_bulk };
 enum class fitch_emission { two_pass, transition_journal };
@@ -29,10 +30,12 @@ struct fitch_options {
   // Bulk additionally fills source leaf tiles from original-reference masks
   // then patches exact sparse events; it uses the same events verifier.
   fitch_genome_access genome_access{fitch_genome_access::point};
-  // Two-pass is the allocation/work-compatible control. Journal reserves ONCE
+  // Two-pass is the allocation/work-compatible control. Serial journal reserves ONCE
   // min(actual source endpoint score INCLUDING UA, max_journal_entries), uses
   // one DP pass and stable per-edge scatter, with no implicit fallback/growth.
   // This cap is generation-only; verification never journals or applies it.
+  // Parallel generation reserves each range separately and checks the GLOBAL
+  // actual entry SUM before output initialization (see fitch_generate_lane).
   fitch_emission emission{fitch_emission::two_pass};
   uint64_t max_journal_entries{1000000};
 };
@@ -95,6 +98,7 @@ struct fitch_validation_metrics {
 // query writes, persistent full ancestry matrix or shared query counters.
 class tree_fitch {
   friend struct fitch_verify_detail::prepared;
+  friend struct fitch_generate_detail::prepared;
   const graph* source_{};
   bool fixed_boundary_{};
  public:
@@ -123,6 +127,16 @@ class tree_fitch {
 };
 
 enum class fitch_job_status { pending, running, succeeded, failed, cancelled };
+// Private range journals reserve min(range source endpoint score, global cap).
+// Capacity SUM can exceed that logical cap, but not the source endpoint score.
+struct fitch_generate_lane {
+  memory_budget* memory{};
+  uint64_t first_tile{}, tile_count{};
+  fitch_job_status status{fitch_job_status::pending};
+  error problem{};
+  fitch_metrics generation{};
+  uint64_t total_ns{};
+};
 // Executor-assigned tile ranges; private budgets outlive join/count checks.
 // Validation geometry repeats per lane; active_sites is this range and other
 // work is actual. Opt-in errors select tile/local failure before per-node and
