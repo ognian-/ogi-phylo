@@ -6,7 +6,7 @@ using namespace ogi_phylo;
 namespace uf=ua_free_sampling_test;
 namespace fc=final_context_test;
 namespace wt=radius_walk_test;
-inline fc::model model(bool enriched,bool profitable=false) {
+inline fc::model model(bool enriched,bool profitable=false,bool nested=false) {
   const auto input=uf::model(uf::kind::reversal); fc::model out{}; out.nodes=input.nodes;
   for (uint64_t n=0;n<input.nodes;++n) { out.name[n]=input.name[n]; for (unsigned p=0;p<3;++p) out.state[n][p]=input.state[n][p]; }
   for (uint64_t e=0;e<input.edges;++e) { const auto& a=input.arcs[e]; fc::add(out,a.parent,a.child,a.clade,a.weight); }
@@ -18,6 +18,11 @@ inline fc::model model(bool enriched,bool profitable=false) {
     out.nodes=10; out.state[8][0]=1; for (unsigned p=0;p<3;++p) out.state[9][p]=1;
     fc::add(out,0,8,0,-0.0f); fc::add(out,8,9,0,1); fc::add(out,8,5,1,input.arcs[4].weight);
     fc::add(out,8,6,2,input.arcs[5].weight); fc::add(out,9,3,0,1); fc::add(out,9,4,1,1);
+  }
+  if (nested) {
+    out.nodes=12; out.state[11][0]=1;
+    fc::add(out,0,10,0,-0.0f); fc::add(out,10,11,0,1); fc::add(out,10,6,1,input.arcs[5].weight);
+    fc::add(out,11,9,0,1); fc::add(out,11,5,1,1);
   }
   return out;
 }
@@ -39,6 +44,18 @@ inline bool witness() {
   for (uint64_t i=0;i<count;++i) if (pairs[i].valid && (!found || pairs[i].score<best.score ||
       (pairs[i].score==best.score && (pairs[i].src<best.src || (pairs[i].src==best.src && pairs[i].dst<best.dst))))) { best=pairs[i]; found=true; }
   if (!found || best.score!=4 || best.src!=2 || best.dst!=3) return false;
-  m.apply(2,3); return m.score(score,ua,assigned) && score==4 && ua==1 && model(true,true).edges==21;
+  m.apply(2,3); if (!m.score(score,ua,assigned) || score!=4 || ua!=1 || model(true,true).edges!=21) return false;
+  // Rebuild the actual canonical fresh-Fitch BFS before the next R2 scan.
+  // AB is now node2, c node3 and d node4. Grafting AB onto c creates ABC;
+  // its root can be AAA, so the full score drops while exclusion stays3.
+  weighted_refresh_test::named_tree first{},canonical{}; first.tree=m;
+  first.names[2]='a'; first.names[3]='b'; first.names[4]='c'; first.names[5]='d';
+  if (!weighted_refresh_test::canonical_fitch(first,canonical)) return false;
+  count=0; found=false; best={}; if (!canonical.tree.enumerate(2,pairs,count)) return false;
+  for (uint64_t i=0;i<count;++i) if (pairs[i].valid && (!found || pairs[i].score<best.score ||
+      (pairs[i].score==best.score && (pairs[i].src<best.src || (pairs[i].src==best.src && pairs[i].dst<best.dst))))) { best=pairs[i]; found=true; }
+  if (!found || best.score!=3 || best.src!=2 || best.dst!=3) return false;
+  canonical.tree.apply(best.src,best.dst);
+  return canonical.tree.score(score,ua,assigned) && score==3 && ua==0 && model(true,true,true).edges==26;
 }
 } // namespace ua_free_optimizer_test

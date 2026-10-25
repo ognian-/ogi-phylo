@@ -18,11 +18,24 @@ NAMES = {3: b'a', 4: b'b', 5: b'c', 6: b'd'}
 EDGES = ((0, 1, 0, -0.), (0, 2, 0, -19.25)) + tuple(
     (parent, leaf, leaf - 3, (parent * 8 + leaf) / 2)
     for parent in (1, 2) for leaf in range(3, 7))
-FINAL_STATES = STATES + ((1, 0, 0), (1, 0, 0), (1, 1, 1))
+FINAL_STATES = STATES + ((1, 0, 0), (1, 0, 0), (1, 1, 1), (0, 0, 0), (1, 0, 0))
 FINAL_EDGES = EDGES + ((0, 7, 0, -0.), (7, 3, 0, 5.5), (7, 4, 1, 6.),
                        (7, 5, 2, 6.5), (7, 6, 3, 7.),
                        (0, 8, 0, -0.), (8, 9, 0, 1.), (8, 5, 1, 6.5),
-                       (8, 6, 2, 7.), (9, 3, 0, 1.), (9, 4, 1, 1.))
+                       (8, 6, 2, 7.), (9, 3, 0, 1.), (9, 4, 1, 1.),
+                       (0, 10, 0, -0.), (10, 11, 0, 1.), (10, 6, 1, 7.),
+                       (11, 9, 0, 1.), (11, 5, 1, 1.))
+
+
+def first_ticket(logical_id):
+    mask, step = (1 << 64) - 1, 0x9e3779b97f4a7c15
+
+    def mix(value):
+        value = ((value ^ (value >> 30)) * 0xbf58476d1ce4e5b9) & mask
+        value = ((value ^ (value >> 27)) * 0x94d049bb133111eb) & mask
+        return value ^ (value >> 31)
+
+    return mix(((1979 ^ mix((logical_id + step) & mask)) + step) & mask) % 2
 
 
 def expected():
@@ -81,8 +94,8 @@ class UaFreeOptimizerCli(unittest.TestCase):
     def payload(self, path):
         graph, nodes, arcs = actual_projection(path)
         self.assertEqual((nodes, arcs), expected())
-        self.assertEqual((len(graph['nodes']), len(graph['edges'])), (10, 21))
-        self.assertEqual(sum(len(edge['mutations']) for edge in graph['edges']), 25)
+        self.assertEqual((len(graph['nodes']), len(graph['edges'])), (12, 26))
+        self.assertEqual(sum(len(edge['mutations']) for edge in graph['edges']), 28)
         self.assertEqual(graph['reference'], b'AAA')
 
     def test_counted_four_rows_keep_original_objective_and_exact_profitable_union(self):
@@ -101,7 +114,7 @@ class UaFreeOptimizerCli(unittest.TestCase):
             self.assertEqual((summary['root_policy'], summary['sampling_domain'], summary['sampling_policy']), (1, 0, 1))
             self.assertEqual((summary['completed_iterations'], summary['patience_triggered']), (4, 1))
             self.assertEqual((summary['observed_pre_iteration_objective'], summary['best_observed_objective'],
-                              summary['last_initial_minimum_mutations_including_ua']), (3, 3, 4))
+                              summary['last_initial_minimum_mutations_including_ua']), (3, 3, 3))
             iterations = self.rows(stdout, 'merger_optimize_iteration')
             self.assertEqual([row['start'] for row in iterations], [0, 4, 8, 12])
             self.assertEqual([row['observed_pre_iteration_objective'] for row in iterations], [5, 3, 3, 3])
@@ -109,8 +122,11 @@ class UaFreeOptimizerCli(unittest.TestCase):
             for index, row in enumerate(iterations):
                 self.assertEqual(row['root_policy'], 1)
                 for slot in range(4):
-                    self.assertEqual(row[f'sampled_mutations_{slot}'], 8 if not index else 4)
-                    self.assertEqual(row[f'fitch_score_{slot}'], 6 if not index else 4)
+                    # Eligible AAA nested ABC (raw3) and CAA AB|C|D (raw4)
+                    # roots share excluded objective3 after the second stage.
+                    raw = 8 if not index else 4 if index == 1 else 3 + first_ticket(4 * index + slot)
+                    self.assertEqual(row[f'sampled_mutations_{slot}'], raw)
+                    self.assertEqual(row[f'fitch_score_{slot}'], 6 if not index else raw)
             self.payload(saved)
 
     def test_local_owned_cursor_survives_fresh_submissions_with_root_policy(self):
@@ -134,7 +150,7 @@ class UaFreeOptimizerCli(unittest.TestCase):
             begin, = self.rows(stdout, 'merger_optimize_begin')
             self.assertEqual((begin['root_policy'], begin['last_initial_minimum_mutations_including_ua']), (1, 7))
             steps = self.rows(stdout, 'merger_optimize_step')
-            self.assertEqual([row['last_initial_minimum_mutations_including_ua'] for row in steps], [4, 4])
+            self.assertEqual([row['last_initial_minimum_mutations_including_ua'] for row in steps], [4, 3])
             statuses = self.rows(stdout, 'merger_optimize_status')
             self.assertEqual([row['count'] for row in statuses], [1, 1, 1])
             for row in statuses:

@@ -53,7 +53,7 @@ void factory(const larch3::resident_merger_auto_rounds_report& r,uint64_t count,
   retired(r,count);
 }
 bool science(const graph& g,bool profitable,bool refresh,memory_budget& scratch,error& e) {
-  if (!refresh) return wr::science(g,uo::model(true,profitable),scratch,e);
+  if (!refresh) return wr::science(g,uo::model(true,profitable,profitable),scratch,e);
   return ac::science(g,weighted_refresh_test::complete()) && validate_semantics(g,{.memory=&scratch},e) && validate_semantics_dense(g,{.memory=&scratch},e);
 }
 uint64_t source_free(larch3::workspace& w,larch3::merger_handle h,const char* saved,bool profitable,bool refresh,error& e) {
@@ -131,7 +131,7 @@ void paired(const char* path,const char* saved,bool counted,uint64_t count,unsig
       native.iterations[0].initial_score[0]==(refresh ? 4u : 6u));
     if (refresh) CHECK(native.last.last_refresh.preparation.root_policy==exclude && native.last.last_refresh.preparation.minimum_mutations==3 &&
       native.last.last_refresh.preparation.minimum_mutations_including_ua==3 && native.observed_pre_iteration_objective==5);
-    else CHECK(native.observed_pre_iteration_objective==3 && native.status.nodes==10 && native.status.edges==21);
+    else CHECK(native.observed_pre_iteration_objective==3 && native.status.nodes==12 && native.status.edges==26);
     signature=source_free(w,h,saved,true,refresh,e);
   }
   {
@@ -170,7 +170,8 @@ void session(const char* path,const char* saved,bool counted) {
     REQUIRE(submit(f,w,"merger_optimize_step(builder,2);merger_optimize_status(builder);",4,out,e));
     REQUIRE(w.inspect_merger_automatic(h,status,e)); CHECK(status.state.progress.next_iteration==4 && status.state.progress.terminal && status.state.progress.patience_triggered &&
       status.state.operation.rounds.root_policy==exclude && status.state.progress.best_observed_objective==3);
-    REQUIRE(find(out,"merger_optimize_step",1,row)); CHECK(number(row,"root_policy",1) && number(row,"last_initial_minimum_mutations_including_ua",4));
+    REQUIRE(find(out,"merger_optimize_step",0,row)); CHECK(number(row,"last_initial_minimum_mutations_including_ua",4));
+    REQUIRE(find(out,"merger_optimize_step",1,row)); CHECK(number(row,"root_policy",1) && number(row,"last_initial_minimum_mutations_including_ua",3));
     for (uint64_t i=0;i<4;++i) { REQUIRE(find(out,"optimizer_iteration",i,row)); CHECK(number(row,"root_policy",1) && number(row,"pre_objective",i ? 3 : 5)); }
     fclose(out); CHECK(source_free(w,h,saved,true,false,e));
   }
