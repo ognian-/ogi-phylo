@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign150 — native accepted-only walk drift: planned
+## Campaign150 — native accepted-only walk drift: qualified
 
 Selected after actual Run2 closure2026-10-25 19:57:02 UTC at App500a53a/shared7354963/
 Ce187244/libogi cd0b04f. Three native header/workspace/merger files append enabled
@@ -23,7 +23,21 @@ zero-accept unchanged CURRENT/adds0, accepted literal payload/weights, checkpoin
 no-final-duplicate, resume and changed-path budget/failure/cancel/retire checks;
 retain old fanout controls. Affected Release/NEW A/T, concise costs/original
 failures and independent review. App max2 within root2+2; external118-larch150.
-tZscZd. No implementation/check results claimed; seven successors unselected.
+tZscZd. At planning, seven successors remained unselected.
+
+Source `31d2bbb`/tests `97a02f6`+TEST `515a358` pass independent source/science/
+guard review. Zero-accept DRIFT native adds0 preserve ordinary history; actual
+accepted final6N5E1M/three checkpoints10N15E3M retain weight minima1 without
+baseline/fanout/extra endpoint. Pure/default five-leaf17N26E18M/19N31E20M,
+COUNT4/P4, indexed SCORE, saved/source-free payloads,184/216MiB admission and
+late-probe durable prefixes pass. FIRST production19TUs23.895s/131340KiB passes.
+Original test compile26.377s fails before runtime on mixed-type multi-auto;
+explicit uint64_t TEST repair preserves oracles, failed/incomplete2-TU completion
+5.828s precedes FIRST Release11/11. FIRST ASan/TSan NEW2 pass2.007/5.357s.
+[Receipts](../ogi-phylo-results/campaign118-larch150.tZscZd/app-qualification-summary.txt)
+retain incremental costs/original failure. No production repair/runtime retry/
+passing replay/CLI/benchmark; script/full non-ML parity remain unfinished.
+Count stays2/10 pending root's actual four-clean/native-idle checkpoint.
 
 ## Campaign149 — scripted strict automatic ALL: complete
 

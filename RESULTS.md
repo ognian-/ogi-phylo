@@ -2,7 +2,13 @@
 
 Current authorization C116–125 / larch148–157 is **2/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 19:57:02 UTC completed Run2. Earlier campaigns remain completed history.
 
-Campaign150 native accepted-only walk_only drift is planned, with verified private baselines and no fanout. No Run3 implementation/check result is claimed; seven later successors remain unselected.
+Campaign150 is qualified; count stays2/10 pending the actual root checkpoint. Seven later successors remain unselected.
+
+## One hundred and fiftieth campaign: native accepted-only walk drift
+
+Source `31d2bbb`/tests `97a02f6`+TEST `515a358` add walk_only beside default walk_fanout in three native files. Verified private baseline retires before native add/counters; only accepted endpoint or accepted checkpoint levels publish. Independent ordered-parent/Sankoff/RNG controls prove zero-accept DRIFT native adds0 against exact ordinary CURRENT/history, final6N5E1M with actual non-UA weight minima1 and checkpoints10N15E3M without an extra endpoint. Pure five-leaf CURRENT4→3/17N26E18M differs from default4→2/19N31E20M. COUNT4/P4, one positive indexed SCORE control, saved sessions/full16/source-free round trips, inactive-fanout binding/resources,184MiB pure versus216MiB legacy admission and accepted-only POST-failure prefixes pass.
+
+FIRST production19TUs23.895s/max-descendant131340KiB passes. Original test build26.377s fails before runtime on a mixed-type multi-auto declaration; a one-line explicit uint64_t TEST repair preserves values/IDs/all assertions. Failed/incomplete2-TU completion5.828s precedes FIRST Release11/11, retaining nine old controls. FIRST ASan/TSan NEW2 pass2.007/5.357s; incremental builds20.927/16.310s peak230840/165096KiB remain separate from runtime RSS351768/96700KiB. [Receipts](../ogi-phylo-results/campaign118-larch150.tZscZd/app-qualification-summary.txt) retain all eleven commands/original failure. No production repair, runtime retry, passing replay, CLI or benchmark occurs. Full-UA probes/retries/patience stay; existing move-ALL/drift exclusion remains. Script integration and full non-ML parity remain unfinished.
 
 ## One hundred and forty-ninth campaign: scripted strict automatic ALL
 
