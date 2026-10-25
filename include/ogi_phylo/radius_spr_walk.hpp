@@ -89,6 +89,10 @@ struct radius_spr_walk_job {
   error problem{};
   radius_spr_walk_report report{};
   radius_spr_walk_continuation continuation{};
+  // Exact implementation policy for EACH complete inner scan. Its cache is
+  // rebuilt from current WORK and retires before selection/replay. It may
+  // change between joined continuation segments without changing objective.
+  working_fitch_scoring scoring{working_fitch_scoring::full_tree};
 };
 
 // Each COMPLETE CURRENT-baseline scan admits ALL scored directed records with

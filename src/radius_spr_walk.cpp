@@ -34,6 +34,8 @@ bool spans(const radius_spr_walk_job& job, uint64_t& candidates,
     fail(err, errc::overflow, job.id, "radius walk journal/report span overflow");
 }
 bool records(const radius_spr_walk_job& job, bool batch, error& err) noexcept {
+  if (job.scoring!=working_fitch_scoring::full_tree && job.scoring!=working_fitch_scoring::affected_ancestors)
+    return fail(err,errc::invalid_graph,job.id,"invalid radius walk scoring policy");
   if (!validate_radius_spr_walk_selection(job.operation, err, job.id)) return false;
   if (!job.working || reinterpret_cast<uintptr_t>(job.working) % alignof(working_tree) ||
       !fits(job.working, sizeof(working_tree)) ||
@@ -387,7 +389,7 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       radius_spr_job scan{};
       scan.id = job.id; scan.working = job.working; scan.memory = job.memory;
       scan.options = job.options; scan.algorithm = job.algorithm;
-      scan.operation = {job.operation.radius, job.operation.pair_cap}; scan.leaf_access = job.leaf_access;
+      scan.operation = {job.operation.radius, job.operation.pair_cap,job.scoring}; scan.leaf_access = job.leaf_access;
       scan.candidates = job.candidates; scan.candidate_capacity = job.candidate_capacity;
       const bool complete = radius_spr_detail::run_scan(scan, stop);
       step.scan = scan.report;

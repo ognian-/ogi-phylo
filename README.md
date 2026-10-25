@@ -31,13 +31,16 @@ All lanes bind the exact restored baseline before dispatch; join/drain precedes
 index retirement and rank publication. Build/masks count once, query work sums
 across lanes, and `query_workspace_bytes` reports private scratch.
 
-Resident ordinary complete radius/CURRENT scans opt in with `--spr-scoring index`
+Resident ordinary complete radius/CURRENT scans and inner walks opt in with `--spr-scoring index`
 or `workspace_options.radius_scoring`. The default is `full`; cached serial
 rows use distinct `score_bytes` owners and reserve COUNT*SCORE, while parallel
 scans retain their existing lane owners. Publication always uses ASSIGNED memory
 after cache retirement. Native endpoint fanout takes its explicit
-`operation.scoring` independently; scripted fanout remains defaultfull. Inner
-walk/descent/random-trial and old anchored-session scans retain full scoring.
+`operation.scoring` independently; scripted fanout remains defaultfull. Walks
+rebuild the baseline index after each accepted move and retire it before replay.
+An indexed inner walk and indexed endpoint fanout reuse one row SCORE owner in
+sequence; its history appears once, on fanout when fanout is indexed. Descent,
+random-trial and old anchored-session scans retain full scoring.
 Optional copied fields report LAST index work and retired serial SCORE history;
 parallel owner history is reported once. New budget fields enlarge report-byte
 diagnostics truthfully, while scientific outputs remain identical.

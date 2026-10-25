@@ -1274,6 +1274,7 @@ struct resident_walk_job_report {
   fitch_validation_metrics validation{};
   resident_spr_budget working_budget{}, output_budget{};
   uint64_t prepare_ns{}, search_ns{}, publication_ns{};
+  resident_spr_budget scoring_budget{};
 };
 struct resident_walk_phase_report {
   uint64_t sample_seed{}, move_seed{}, start{}, count{}, radius{}, pair_cap{}, max_steps{}, published{};
@@ -1439,8 +1440,8 @@ struct workspace_options {
   // >1 uses one-pass private journals and requires transition_journal.
   // G/V reuse one score_bytes budget group of max(G,V), after full phase join.
   uint64_t fitch_generate_lanes{1};
-  // Ordinary complete radius best/collect/CURRENT scans. Native fanout keeps
-  // its explicit operation.scoring; inner walk/descent/random scans stay full.
+  // Ordinary complete radius best/collect/CURRENT scans and inner walks.
+  // Native fanout keeps explicit operation.scoring; descent/random stay full.
   working_fitch_scoring radius_scoring{working_fitch_scoring::full_tree};
 };
 class workspace {

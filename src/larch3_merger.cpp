@@ -958,7 +958,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     uint64_t maximum = normal;
     if (drift && drift->operation.enabled) {
       if (!checked_add(options_.working_bytes,options_.output_bytes,per_row) ||
-          (drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors &&
+          ((options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
+            drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors) &&
             !checked_add(per_row,options_.score_bytes,per_row)) || !checked_mul(count,per_row,limits) ||
           !checked_add(inventory.reserved_bytes,options_.controller_bytes,walking) ||
           !checked_add(walking,options_.output_bytes,walking) || !checked_add(walking,limits,walking) ||
@@ -1188,7 +1189,8 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     observe_drift_fanout(work.fanout,count,report.last,trace);
     account(common.source_budget); account(common.controller);
     for (size_t i = 0; i < count; ++i) {
-      account(common.working[i]); account(common.assigned[i]); account(work.fanout.jobs[i].scoring_budget);
+      account(common.working[i]); account(common.assigned[i]);
+      account(common.phase.jobs[i].scoring_budget); account(work.fanout.jobs[i].scoring_budget);
     }
   } else {
     resident_merger_walk_fanout_report work{};
@@ -1216,7 +1218,8 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     observe_drift_fanout(work.fanout,count,report.last,trace);
     account(common.source_budget); account(common.controller);
     for (size_t i = 0; i < count; ++i) {
-      account(common.working[i]); account(common.assigned[i]); account(work.fanout.jobs[i].scoring_budget);
+      account(common.working[i]); account(common.assigned[i]);
+      account(common.phase.jobs[i].scoring_budget); account(work.fanout.jobs[i].scoring_budget);
     }
   } // All drift sources/WORK/queries/outputs and the existing runtime retired.
   trace.public_add_attempts += trace.baseline_added+trace.endpoint_added+trace.checkpoint_added+trace.alternatives_added;

@@ -180,8 +180,8 @@ class radius_score_rows {
   radius_score_rows(size_t count,uint64_t limit) noexcept
       : rows_{memory_budget{count?limit:0},memory_budget{count>1?limit:0},
               memory_budget{count>2?limit:0},memory_budget{count>3?limit:0}} {}
-  memory_budget* scratch(size_t row,memory_budget* fallback) noexcept {
-    return rows_[row].limit()?rows_+row:fallback;
+  memory_budget* scratch(size_t row,memory_budget* fallback,bool indexed=true) noexcept {
+    return indexed && rows_[row].limit()?rows_+row:fallback;
   }
   resident_spr_budget observation(size_t row) const noexcept { return spr_budget(rows_[row]); }
 };
@@ -1410,7 +1410,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
   if (fanout && !valid_radius_scoring(fanout->operation.scoring))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
-  const bool indexed = walking ? fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors
+  const bool indexed = walking ? options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
+      (fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors)
     : options_.radius_scoring == working_fitch_scoring::affected_ancestors;
   if (indexed && !options_.score_bytes)
     return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
@@ -2131,10 +2132,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto report = walk ? spr_flow_observation{*walk} : collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
   const bool radius_mode = best || descent || collect || walk;
-  const bool indexed_serial = fanout
-    ? fanout->operation.scoring == working_fitch_scoring::affected_ancestors
-    : (best || collect) && !(feedback && feedback->parallel) &&
-      options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  const bool indexed_walk = walk && options_.radius_scoring == working_fitch_scoring::affected_ancestors;
+  const bool indexed_fanout = fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors;
+  const bool indexed_serial = indexed_walk || indexed_fanout || ((best || collect) &&
+    !(feedback && feedback->parallel) && options_.radius_scoring == working_fitch_scoring::affected_ancestors);
   const bool minimum_mode = !fragments && (minimum || radius_mode);
   const auto minimum_observation = [&]() noexcept {
     if (walk) return spr_minimum_observation{*walk};
@@ -2344,9 +2345,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             algorithm.max_journal_entries = options_.max_journal_entries;
             if (walk) {
               auto& job = walk_jobs[i];
-              job.id = start + i; job.working = working[i]; job.memory = output_memory[i];
-              job.options = options; job.algorithm = algorithm;
+              job.id = start + i; job.working = working[i]; job.memory = scoring_rows.scratch(i,output_memory[i],indexed_walk);
+              job.options = options; job.options.memory = job.memory; job.algorithm = algorithm;
               job.operation = walk->operation;
+              job.scoring = options_.radius_scoring;
               if (checkpoints) { job.operation.max_steps = 1; job.continuation.enabled = true; }
               job.leaf_access = working_fitch_leaf_access::stream;
               job.candidates = candidates.data() + i * size_t(candidate_cap);
@@ -2854,7 +2856,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         }
         for (size_t i = 0; i < count; ++i) {
           auto& job = collect_jobs[i]; const auto& previous = walk_jobs[i];
-          job = {}; job.id = previous.id; job.working = working[i]; job.memory = scoring_rows.scratch(i,output_memory[i]);
+          job = {}; job.id = previous.id; job.working = working[i]; job.memory = scoring_rows.scratch(i,output_memory[i],indexed_fanout);
           job.options = previous.options; job.options.memory = job.memory; job.algorithm = previous.algorithm;
           job.operation = fanout->operation; job.leaf_access = previous.leaf_access;
           job.operation.radius = fanout->jobs[i].effective_radius;
@@ -3306,7 +3308,10 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   for (size_t i = 0; i < count; ++i) {
     if (best) best->jobs[i].scoring_budget = scoring_rows.observation(i);
     if (collect) collect->jobs[i].scoring_budget = scoring_rows.observation(i);
-    if (fanout) fanout->jobs[i].scoring_budget = scoring_rows.observation(i);
+    // A shared walk/fanout SCORE owner has ONE history. Keep the existing
+    // fanout field primary when that phase is indexed, otherwise the walk row.
+    if (fanout && indexed_fanout) fanout->jobs[i].scoring_budget = scoring_rows.observation(i);
+    else if (walk) walk->jobs[i].scoring_budget = scoring_rows.observation(i);
     if (projections[i]) { projections[i]->~graph(); memory_->deallocate(projections[i]); }
     if (working[i]) {
       if (!radii || radii->working_ready[i]) report.jobs[i].working = working[i]->metrics;
