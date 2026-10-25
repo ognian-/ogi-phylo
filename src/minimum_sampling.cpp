@@ -128,14 +128,14 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
       const auto id = source.topological[remaining - 1];
       const auto& node = source.nodes[id];
       ++report.dp_nodes;
-      uint64_t total{};
+      uint64_t total{}, including_ua{};
       for (uint64_t begin = 0; begin < node.outgoing_count;) {
         const auto clade = source.edges[source.outgoing[node.outgoing_begin + begin]].clade;
         auto end = begin + 1;
         while (end < node.outgoing_count &&
                source.edges[source.outgoing[node.outgoing_begin + end]].clade == clade) ++end;
         ++report.dp_clades;
-        uint64_t minimum{};
+        uint64_t minimum{}, full_minimum{};
         bool first = true;
         for (auto at = begin; at < end; ++at) {
           const auto edge_id = source.outgoing[node.outgoing_begin + at];
@@ -144,13 +144,23 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
           uint64_t cost{};
           if (!checked_add(record_cost(source,edge,root_policy), candidate[size_t(edge.child)], cost))
             return fail(err, errc::overflow, edge_id, "minimum-mutation edge cost overflow");
-          if (first || cost < minimum) { minimum = cost; first = false; }
+          if (id == source.root) {
+            uint64_t full_cost{};
+            if (!checked_add(edge.mutation_count,candidate[size_t(edge.child)],full_cost))
+              return fail(err,errc::overflow,edge_id,"full-UA minimum edge cost overflow");
+            if (first || full_cost < full_minimum) full_minimum = full_cost;
+          }
+          if (first || cost < minimum) minimum = cost;
+          first = false;
         }
         if (!checked_add(total, minimum, total))
           return fail(err, errc::overflow, id, "minimum-mutation clade sum overflow");
+        if (id == source.root && !checked_add(including_ua,full_minimum,including_ua))
+          return fail(err,errc::overflow,id,"full-UA minimum clade sum overflow");
         begin = end;
       }
       candidate[size_t(id)] = total;
+      if (id == source.root) report.minimum_mutations_including_ua = including_ua;
     }
   }
   if (cancelled()) return false;
@@ -294,6 +304,7 @@ bool minimum_mutation_plan::initialize(const graph& source, const load_options& 
   report.minimum_mutations = candidate[size_t(source.root)];
   costs_ = static_cast<buffer<uint64_t>&&>(candidate);
   counts_ = static_cast<buffer<uint64_t>&&>(counted); policy_ = policy; count_scope_ = scope; root_policy_ = root_policy;
+  minimum_including_ua_ = report.minimum_mutations_including_ua;
   source_ = &source; memory_ = options.memory;
   report.payload_bytes = payload_bytes;
   report.prepared = true;

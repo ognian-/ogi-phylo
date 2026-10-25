@@ -59,6 +59,9 @@ struct minimum_mutation_report {
   tree_count_scope count_scope{tree_count_scope::none};
   uint64_t all_trees{}; // ALL physical completions, never minimum_trees.
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  // Full-UA minimum derived from the SAME nonroot DP. Distinct from both the
+  // selected-policy objective and the actual raw count of a sampled tree.
+  uint64_t minimum_mutations_including_ua{};
 };
 struct minimum_edge_weight_report {
   bool attempted{}, prepared{}, cancelled{};
@@ -124,6 +127,7 @@ class minimum_mutation_plan {
   minimum_sampling_policy policy_{minimum_sampling_policy::local_edges};
   tree_count_scope count_scope_{tree_count_scope::none};
   mutation_record_root_policy root_policy_{mutation_record_root_policy::include_ua};
+  uint64_t minimum_including_ua_{};
   friend class tree_sampler;
  public:
   minimum_mutation_plan() noexcept = default;
@@ -159,6 +163,7 @@ class minimum_mutation_plan {
   }
   minimum_sampling_policy sampling_policy() const noexcept { return policy_; }
   mutation_record_root_policy root_policy() const noexcept { return root_policy_; }
+  uint64_t minimum_mutations_including_ua() const noexcept { return source_ ? minimum_including_ua_ : 0; }
   tree_count_scope count_scope() const noexcept { return count_scope_; }
   uint64_t minimum_trees() const noexcept {
     return source_ && count_scope_ == tree_count_scope::minimum

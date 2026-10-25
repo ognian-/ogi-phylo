@@ -1138,6 +1138,9 @@ struct automatic_round_options {
   // with first logical ID on exact ties. Only patience converts to double;
   // exact preparation, raw records and fresh Fitch stay distinct.
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
+  // Applies to record-domain original/refresh/drift SAMPLING. Drift escape
+  // entry/post probes retain their full-UA parsimony objective.
+  mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};
@@ -1230,6 +1233,8 @@ struct resident_auto_drift_trace {
   uint64_t source_nodes{}, source_edges{}, source_mutations{}, post_nodes{}, post_edges{}, post_mutations{};
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges}; // Copied outer setting.
   uint64_t minimum_trees{}, count_payload_bytes{}, count_nodes{}, count_edges{}; // Actual preparation work.
+  mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  uint64_t sampling_minimum_mutations{}; // Selected-policy DP, separate from full entry/post gates.
 };
 struct resident_merger_auto_drift_report {
   automatic_drift_options operation{};
@@ -1560,7 +1565,8 @@ class workspace {
                             resident_merger_auto_best_report* = nullptr,
                             resident_merger_auto_radii_report* = nullptr,
                             resident_merger_auto_rounds_report* = nullptr,
-                            minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
+                            minimum_sampling_policy = minimum_sampling_policy::local_edges,
+                            mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
                                 resident_merger_auto_best_report* = nullptr,
@@ -1574,7 +1580,8 @@ class workspace {
                           resident_current_tree_report&, error&,
                           minimum_sampling_policy = minimum_sampling_policy::local_edges,
                           tree_sampling_domain = tree_sampling_domain::minimum_records,
-                          fitch_verification_group* = nullptr) noexcept;
+                          fitch_verification_group* = nullptr,
+                          mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
   bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
                                  resident_current_objective_report&, error&) noexcept;
   struct automatic_chunk_context;
@@ -1592,11 +1599,13 @@ class workspace {
   bool walk_merger_fanout_impl(merger_handle, uint64_t sample_seed, uint64_t start,
                     size_t count, const radius_spr_walk_options&, const radius_spr_collect_options&,
                     fanout_radius_policy, minimum_sampling_policy,
-                    resident_merger_walk_fanout_report&, error&) noexcept;
+                    resident_merger_walk_fanout_report&, error&,
+                    mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
   bool walk_merger_fanout_impl(merger_handle, uint64_t sample_seed, uint64_t start,
                     size_t count, const radius_spr_walk_options&, const radius_spr_collect_options&,
                     fanout_radius_policy, minimum_sampling_policy,
-                    resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
+                    resident_merger_walk_checkpoints_fanout_report&, error&,
+                    mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -1604,7 +1613,8 @@ class workspace {
                                   resident_merger_walk_checkpoints_report* = nullptr,
                                   resident_walk_fanout_report* = nullptr,
                                   resident_merger_collect_all_report* = nullptr,
-                                  minimum_sampling_policy = minimum_sampling_policy::local_edges) noexcept;
+                                  minimum_sampling_policy = minimum_sampling_policy::local_edges,
+                                  mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
  public:
   explicit workspace(memory_budget&, workspace_options = {}) noexcept;
   workspace(const workspace&) = delete;

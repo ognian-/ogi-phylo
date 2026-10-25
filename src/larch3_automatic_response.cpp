@@ -5,6 +5,19 @@
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
+struct ua_fields {
+  const minimum_mutation_report* initial{};
+  const minimum_mutation_report* refresh{};
+  const minimum_mutation_report* preparation{};
+};
+bool write_ua_fields(FILE* output,const ua_fields& fields) noexcept {
+  if (fprintf(output," root_policy=%u",unsigned(mutation_record_root_policy::exclude_ua))<0) return false;
+  const auto full=[&](const char* prefix,const minimum_mutation_report* p) noexcept {
+    return !p || !p->prepared || fprintf(output," %sminimum_mutations_including_ua=%llu",prefix,
+      static_cast<unsigned long long>(p->minimum_mutations_including_ua))>=0;
+  };
+  return full("last_initial_",fields.initial) && full("last_refresh_",fields.refresh) && full("",fields.preparation);
+}
 struct weight_fields {
   bool observed{};
   double actual{}, best{};
@@ -81,12 +94,13 @@ bool valid_label(const char* name) noexcept {
 }
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
-         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr) noexcept {
+         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
   return (!last||write_radius_scoring_last_fields(output,*last)) &&
-    (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) && fputc('\n',output)!=EOF;
+    (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
+    (!ua||write_ua_fields(output,*ua)) && fputc('\n',output)!=EOF;
 }
 }
 namespace {
@@ -176,10 +190,14 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
                                     const resident_merger_auto_rounds_report& r) noexcept {
   const auto& o=r.operation; const auto& ladder=r.last; const auto& refresh=ladder.last_refresh;
   const bool weight_mode=o.sampling_domain==tree_sampling_domain::minimum_edge_weight;
+  const bool ua_mode=o.root_policy==mutation_record_root_policy::exclude_ua;
+  const ua_fields policy_ua{};
   const bool rf_enabled=rf_mode(o.sampling_domain);
   if (!output || !valid_label(builder) || !r.count || r.count>4 || !o.max_iterations || o.max_iterations>4 ||
       !o.radii.max_stages || o.radii.max_stages>64 || r.attempted_iterations>o.max_iterations ||
       r.completed_iterations>r.attempted_iterations || ladder.attempted_stages>o.radii.max_stages ||
+      (o.root_policy!=mutation_record_root_policy::include_ua && !ua_mode) ||
+      (ua_mode && o.sampling_domain!=tree_sampling_domain::minimum_records) ||
       ladder.completed_stages>ladder.attempted_stages || r.initial.count>r.count || refresh.count>r.count) return false;
   const number summary[]{
     {"builder_generation",r.status.handle.generation},{"phase",uint64_t(r.status.phase)},
@@ -215,8 +233,9 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     nullptr,&r.initial.weight_preparation,&refresh.weight_preparation};
   const rf_fields summary_rf{r.objective_observed,r.observed_sampled_rf_sum,r.best_sampled_rf_sum,
     nullptr,&r.initial.rf_preparation,&refresh.rf_preparation};
+  const ua_fields summary_ua{&r.initial.preparation,&refresh.preparation};
   if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary),&ladder.last,
-           weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr)) return false;
+           weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr)) return false;
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
     const number fields[]{
@@ -242,7 +261,7 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     const rf_fields iteration_rf{t.objective_observed,t.observed_sampled_rf_sum,t.best_sampled_rf_sum,
       nullptr,nullptr,nullptr,&t.observed_rf_sample_id};
     if (!row(output,"merger_optimize_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
-             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr)) return false;
+             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr,ua_mode?&policy_ua:nullptr)) return false;
   }
   for (size_t i=0;i<r.count;++i) if (r.initial.rows[i].active) {
     const auto& a=r.initial.rows[i]; const auto& memory=r.initial_trees[i];
@@ -259,7 +278,7 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     const rf_fields sample_rf{false,0,0,&a.sampling};
     if (!row(output,"merger_optimize_initial",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
              weight_mode && a.sample_status==sampling_job_status::succeeded?&sample_weight:nullptr,
-             rf_enabled && a.sample_status==sampling_job_status::succeeded?&sample_rf:nullptr)) return false;
+             rf_enabled && a.sample_status==sampling_job_status::succeeded?&sample_rf:nullptr,ua_mode?&policy_ua:nullptr)) return false;
   }
   const number refreshed[]{
     {"attempted",refresh.attempted},{"complete",refresh.complete},{"cancelled",refresh.cancelled},
@@ -272,7 +291,9 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     {"count_payload_bytes",refresh.preparation.count_payload_bytes},{"count_nodes",refresh.preparation.count_nodes},
     {"count_edges",refresh.preparation.count_edges},{"total_ns",refresh.total_ns}
   };
-  if (!row(output,"merger_optimize_refresh",builder,refreshed,sizeof(refreshed)/sizeof(*refreshed))) return false;
+  const ua_fields refresh_ua{nullptr,nullptr,&refresh.preparation};
+  if (!row(output,"merger_optimize_refresh",builder,refreshed,sizeof(refreshed)/sizeof(*refreshed),nullptr,
+           nullptr,nullptr,ua_mode?&refresh_ua:nullptr)) return false;
   for (size_t i=0;i<r.count;++i) if (refresh.rows[i].active) {
     const auto& a=refresh.rows[i];
     const number fields[]{
@@ -288,7 +309,7 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
     const rf_fields sample_rf{false,0,0,&a.sampling};
     if (!row(output,"merger_optimize_refresh_input",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
              weight_mode && a.sample_status==sampling_job_status::succeeded?&sample_weight:nullptr,
-             rf_enabled && a.sample_status==sampling_job_status::succeeded?&sample_rf:nullptr)) return false;
+             rf_enabled && a.sample_status==sampling_job_status::succeeded?&sample_rf:nullptr,ua_mode?&policy_ua:nullptr)) return false;
   }
   if (ladder.attempted_stages) {
     const auto& t=ladder.stages[ladder.attempted_stages-1];

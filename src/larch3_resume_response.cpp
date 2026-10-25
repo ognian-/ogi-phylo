@@ -6,6 +6,21 @@
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
+struct ua_fields {
+  const minimum_mutation_report* initial{};
+  const minimum_mutation_report* refresh{};
+  const uint64_t* sampling_minimum{};
+};
+bool write_ua_fields(FILE* output,const ua_fields& fields) noexcept {
+  if (fprintf(output," root_policy=%u",unsigned(mutation_record_root_policy::exclude_ua))<0) return false;
+  const auto full=[&](const char* prefix,const minimum_mutation_report* p) noexcept {
+    return !p || !p->prepared || fprintf(output," %sminimum_mutations_including_ua=%llu",prefix,
+      static_cast<unsigned long long>(p->minimum_mutations_including_ua))>=0;
+  };
+  return full("last_initial_",fields.initial) && full("last_refresh_",fields.refresh) &&
+    (!fields.sampling_minimum || fprintf(output," sampling_minimum_mutations=%llu",
+      static_cast<unsigned long long>(*fields.sampling_minimum))>=0);
+}
 struct weight_fields {
   bool observed{};
   double actual{}, best{};
@@ -90,7 +105,7 @@ bool valid_label(const char* label) noexcept {
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
          const resident_merger_auto_chunk_report* drift=nullptr,
-         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr) noexcept {
+         const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
@@ -103,7 +118,8 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
     for(size_t i=0;i<drift->count;++i)
       if(!write_walk_scoring_fields(output,prefixes[i],&drift->work.last[i].last.scan.index,nullptr))return false;
   }
-  return (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) && fputc('\n',output)!=EOF;
+  return (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
+    (!ua||write_ua_fields(output,*ua)) && fputc('\n',output)!=EOF;
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
@@ -119,9 +135,11 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
   };
   const weight_fields weight{p.objective_observed,p.observed_sampled_edge_weight,p.best_sampled_edge_weight};
   const rf_fields rf{p.objective_observed,p.observed_sampled_rf_sum,p.best_sampled_rf_sum};
+  const ua_fields ua{};
   return row(output,"optimizer_progress",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
     operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr,
-    rf_mode(operation.rounds.sampling_domain)?&rf:nullptr);
+    rf_mode(operation.rounds.sampling_domain)?&rf:nullptr,
+    operation.rounds.root_policy==mutation_record_root_policy::exclude_ua?&ua:nullptr);
 }
 struct drift_totals {
   uint64_t attempted{},completed{},escapes{},resumed{};
@@ -138,6 +156,7 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
     for (uint64_t j=0;j<attempts;++j) {
       const auto& t=work.attempts[i][j];
       if (!t.attempted || t.iteration!=r.first_iteration+i || t.attempt!=j || t.count!=r.count ||
+          t.root_policy!=r.operation.rounds.root_policy ||
           !add(totals.attempted,1) || !add(totals.completed,t.completed) ||
           !add(totals.escapes,t.escaped) || !add(totals.resumed,t.resumed) || !add(completed,t.completed) ||
           !add(totals.public_add_attempts,t.public_add_attempts) || !add(totals.baseline_added,t.baseline_added) ||
@@ -206,7 +225,9 @@ bool drift_attempts(FILE* output,const char* builder,const resident_merger_auto_
       {"minimum_trees",t.minimum_trees},{"count_payload_bytes",t.count_payload_bytes},
       {"count_nodes",t.count_nodes},{"count_edges",t.count_edges}
     };
-    if (!row(output,"optimizer_drift_attempt",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+    const ua_fields ua{nullptr,nullptr,t.entry_observed?&t.sampling_minimum_mutations:nullptr};
+    if (!row(output,"optimizer_drift_attempt",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
+             nullptr,nullptr,t.root_policy==mutation_record_root_policy::exclude_ua?&ua:nullptr)) return false;
   }
   return true;
 }
@@ -225,6 +246,10 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   const bool drift_enabled=r.operation.drift.enabled;
   const bool weight_mode=r.operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight;
   const bool rf_enabled=rf_mode(r.operation.rounds.sampling_domain);
+  const bool ua_mode=r.operation.rounds.root_policy==mutation_record_root_policy::exclude_ua;
+  if ((r.operation.rounds.root_policy!=mutation_record_root_policy::include_ua && !ua_mode) ||
+      (ua_mode && r.operation.rounds.sampling_domain!=tree_sampling_domain::minimum_records)) return false;
+  const ua_fields policy_ua{};
   drift_totals totals{};
   uint64_t baseline=work.baseline_added,alternatives=work.alternatives_added;
   if (drift_enabled && (!inspect_drift(r,totals) || !add(baseline,totals.baseline_added) ||
@@ -250,9 +275,10 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     &work.initial.weight_preparation,&work.last.last_refresh.weight_preparation};
   const rf_fields summary_rf{work.objective_observed,work.observed_sampled_rf_sum,work.best_sampled_rf_sum,
     &work.initial.rf_preparation,&work.last.last_refresh.rf_preparation,nullptr,work.initial.rows,work.last.last_refresh.rows};
+  const ua_fields summary_ua{&work.initial.preparation,&work.last.last_refresh.preparation};
   if (!row(output,tag,builder,
            summary,sizeof(summary)/sizeof(*summary),&work.last.last,nullptr,weight_mode?&summary_weight:nullptr,
-           rf_enabled?&summary_rf:nullptr) ||
+           rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr) ||
       !progress(output,builder,r.operation,r.after)) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i) {
     const auto& t=work.iterations[i];
@@ -269,7 +295,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     const rf_fields iteration_rf{t.objective_observed,t.observed_sampled_rf_sum,t.best_sampled_rf_sum,
       nullptr,nullptr,&t.observed_rf_sample_id};
     if (!row(output,"optimizer_iteration",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
-             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr)) return false;
+             weight_mode?&iteration_weight:nullptr,rf_enabled?&iteration_rf:nullptr,ua_mode?&policy_ua:nullptr)) return false;
   }
   if (drift_enabled && (!policy(output,builder,r.operation.drift) ||
       !drift_summary(output,builder,r,totals) || !drift_attempts(output,builder,r))) return false;
@@ -286,7 +312,12 @@ bool write_merger_optimize_status_response(FILE* output,const char* builder,
     {"stale",r.stale},{"ready",r.ready},{"usable",r.usable},
     {"start",r.state.start},{"count",r.state.count}
   };
-  if (!row(output,"merger_optimize_status",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+  const bool ua_mode=r.initialized && r.state.operation.rounds.root_policy==mutation_record_root_policy::exclude_ua;
+  if (r.initialized && ((r.state.operation.rounds.root_policy!=mutation_record_root_policy::include_ua && !ua_mode) ||
+      (ua_mode && r.state.operation.rounds.sampling_domain!=tree_sampling_domain::minimum_records))) return false;
+  const ua_fields ua{};
+  if (!row(output,"merger_optimize_status",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
+           nullptr,nullptr,ua_mode?&ua:nullptr)) return false;
   if (r.initialized && !progress(output,builder,r.state.operation,r.state.progress)) return false;
   if (r.initialized && r.state.operation.drift.enabled && !policy(output,builder,r.state.operation.drift)) return false;
   return !ferror(output);

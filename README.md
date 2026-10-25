@@ -64,7 +64,8 @@ The drift tuple selects uniform/weighted moves, final/checkpoints publication,
 steps, per-move worsening threshold, total worsening budget, temperature in
 thousandths, cooling in millionths, and attempts per patience trigger. Steps and
 attempts are1..4; temperature/cooling apply to weighted selection. Sampling mode
-is minimum or minimum_uniform. SEED, SOURCE and CAP also configure drift; native
+is minimum, minimum_uniform, minimum_ua_free or minimum_ua_free_uniform.
+SEED, SOURCE and CAP also configure drift; native
 callers can still supply independent full policies. Drift scans the whole sampled
 CURRENT tree, so CAP must fit that neighborhood and endpoint fanout even when
 ordinary iterations select a small clade. Status reports the stored policy;
@@ -83,6 +84,14 @@ supports COUNT1..4; begin uses one sample and RF drift is disabled. Signed outpu
 keeps original whole-sample observations, strict initial/refresh preparation and
 fresh Fitch scores separate. Patience follows the original RF observation through
 proper-clade extraction and refresh.
+
+`minimum_ua_free` and `minimum_ua_free_uniform` exclude records on edges parented
+by the actual UA from the sampling objective and ordinary patience. They retain
+those records, UA genomes and full fixed-UA Fitch scoring. Initial, refresh and
+drift sampling share this policy; drift entry and post-change gates still use
+full parsimony. Reports distinguish the selected sampling minimum from the full
+minimum, raw selected records and fresh Fitch score. The full minimum is derived
+from the existing DP, without another snapshot or cost table.
 
 The tuple specifies seed/start/minimum leaves, sampling mode/source/tree byte
 limits, then total iterations/patience/stages/pair cap/maximum leaves. Bounds0/0

@@ -1149,7 +1149,7 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
   const auto kind=value.words[0];
   const bool begin=kind==grammar_detail::merger_optimize_begin_kind;
   if (!opaque || !inputs || count!=2 || action>2 || value.words[list_name_count_word]!=1 ||
-      (action==0 ? !begin || value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::rf_maxsum_uniform)
+      (action==0 ? !begin || value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform)
                         : action==1 ? kind!=grammar_detail::merger_optimize_step_kind
                                                         : kind!=grammar_detail::merger_optimize_status_kind)) {
     diagnostics.fail("invalid optimizer session native grammar binding",context.subject().source); return failed();
@@ -1241,7 +1241,11 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
     problem=diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::minimum_uniform)) {
+  const auto mode=grammar_detail::optimize_sampling_mode(value.words[13]);
+  if (mode!=grammar_detail::optimize_sampling_mode::minimum &&
+      mode!=grammar_detail::optimize_sampling_mode::minimum_uniform &&
+      mode!=grammar_detail::optimize_sampling_mode::minimum_ua_free &&
+      mode!=grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform) {
     diagnostics.fail("automatic drift requires minimum or minimum_uniform sampling",context.subject().source); return failed();
   }
   auto begin=next_meaningful(context,0,context.token_count());
@@ -1309,7 +1313,7 @@ ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
   if (!opaque || !inputs || count!=2 || action || value.words[0]!=grammar_detail::merger_optimize_kind ||
-      value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::rf_maxsum_uniform) ||
+      value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform) ||
       value.words[list_name_count_word]!=1) {
     diagnostics.fail("invalid optimizer native grammar binding",context.subject().source); return failed();
   }
@@ -3964,6 +3968,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           case grammar_detail::optimize_sampling_mode::rf_maxsum_uniform:
             operation.sampling_domain=tree_sampling_domain::maximum_rf_sum;
             operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+          case grammar_detail::optimize_sampling_mode::minimum_ua_free:
+            operation.sampling_domain=tree_sampling_domain::minimum_records;
+            operation.root_policy=mutation_record_root_policy::exclude_ua; break;
+          case grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform:
+            operation.sampling_domain=tree_sampling_domain::minimum_records;
+            operation.root_policy=mutation_record_root_policy::exclude_ua;
+            operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
         }
         if (drift_begin) {
           const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
@@ -4030,6 +4041,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           operation.sampling_domain=tree_sampling_domain::maximum_rf_sum; break;
         case grammar_detail::optimize_sampling_mode::rf_maxsum_uniform:
           operation.sampling_domain=tree_sampling_domain::maximum_rf_sum;
+          operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
+        case grammar_detail::optimize_sampling_mode::minimum_ua_free:
+          operation.sampling_domain=tree_sampling_domain::minimum_records;
+          operation.root_policy=mutation_record_root_policy::exclude_ua; break;
+        case grammar_detail::optimize_sampling_mode::minimum_ua_free_uniform:
+          operation.sampling_domain=tree_sampling_domain::minimum_records;
+          operation.root_policy=mutation_record_root_policy::exclude_ua;
           operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
       }
       if (!workspace.collect_merger_auto_rounds(merger,value.words[7],size_t(value.words[8]),operation,report,err)) {
@@ -4707,17 +4725,19 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_publish_prepared(DEST, BUILDER); opts into an owner-local retained snapshot layout plan.\n"
         "merger_publish_trimmed(DEST,M,SOURCE_BYTES); publishes all minimum-record-cost paths, then save(DEST,path).\n"
         "merger_optimize(M,SEED,START,COUNT,sampling(MODE,SOURCE_BYTES,TREE_BYTES),rounds(ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K));\n"
-        "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
+        "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
         "Edge-weight modes support COUNT1..4 with disabled drift; patience takes MIN actual original whole-sample edge-weight sum.\n"
         "Exact weight ties retain the first logical sample ID; strict preparation minima print separately.\n"
         "RF modes minimize/maximize summed RF against CURRENT's physical trees; _uniform counts optimal completions.\n"
         "RF COUNT1..4/begin1, disabled drift; signed original whole-sample observations and strict initial/refresh scores stay separate.\n"
+        "UA-free modes exclude UA-edge records from sampling/ordinary patience, retaining raw records and fixed-UA Fitch.\n"
+        "Drift samples follow that policy, but entry/post gates use full parsimony; reports distinguish these costs.\n"
         "SOURCE_BYTES admits distinct initial/refresh owners; TREE_BYTES limits initial TREEs. Publish/trim/save remain explicit.\n"
         "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX));\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
         "  COUNT/K1; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS));\n"
-        "  Minimum modes only; SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
+        "  Four minimum modes only (including UA-free); SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"

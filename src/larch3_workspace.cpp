@@ -132,7 +132,8 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
     tree_sampling_domain sampling_domain = tree_sampling_domain::minimum_records,
     minimum_edge_weight_plan* weight_plan = nullptr,
     minimum_edge_weight_report* weight_preparation = nullptr,
-    rf_sampling_plan* rf_plan = nullptr, rf_sampling_report* rf_preparation = nullptr) noexcept {
+    rf_sampling_plan* rf_plan = nullptr, rf_sampling_report* rf_preparation = nullptr,
+    mutation_record_root_policy root_policy = mutation_record_root_policy::include_ua) noexcept {
   const auto cancelled = [&]() noexcept {
     if (!options.cancellation.stop_requested()) return false;
     was_cancelled = true; fail(err,errc::unsupported,0,cancellation_message); return true;
@@ -169,8 +170,8 @@ bool prepare_current_source(merge_dag& merger, graph& current, minimum_mutation_
     return prepared;
   }
   const bool prepared = sampling_domain == tree_sampling_domain::all_uniform
-    ? plan.initialize(current,preparation_options,sampling_policy,tree_count_scope::all,preparation,err,options.cancellation)
-    : plan.initialize(current,preparation_options,sampling_policy,preparation,err,options.cancellation);
+    ? plan.initialize(current,preparation_options,root_policy,sampling_policy,tree_count_scope::all,preparation,err,options.cancellation)
+    : plan.initialize(current,preparation_options,root_policy,sampling_policy,preparation,err,options.cancellation);
   was_cancelled = was_cancelled || preparation.cancelled;
   return prepared;
 }
@@ -551,6 +552,7 @@ struct workspace::feedback_step {
   memory_budget* refresh_memory{};
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
+  mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
   bool evaluating{};
   bool ranking{};
   bool collecting() const noexcept { return all || collect || (fanout && ranking); }
@@ -1413,7 +1415,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
                                           resident_merger_walk_checkpoints_report* checkpoints,
                                           resident_walk_fanout_report* fanout,
                                           resident_merger_collect_all_report* all,
-                                          minimum_sampling_policy sampling_policy) noexcept {
+                                          minimum_sampling_policy sampling_policy,
+                                          mutation_record_root_policy root_policy) noexcept {
   const bool walking = walk || checkpoints;
   auto report = all ? retained_work_observation{*all} : checkpoints ? retained_work_observation{*checkpoints}
               : walk ? retained_work_observation{*walk} : retained_work_observation{*collect};
@@ -1542,6 +1545,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
         step.walk_steps = &steps;
         step.fanout = fanout;
         step.sampling_policy = sampling_policy;
+        step.root_policy = root_policy;
         if (checkpoints) {
           step.checkpoints = checkpoints;
           produced = spr_trees_impl(nullptr, nullptr, count, 0, start, 0, unused,
@@ -1778,7 +1782,8 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     memory_budget* tree_memory, working_tree** working, graph* trees, const size_t* rows,
     size_t size, uint64_t seed, uint64_t start, size_t count, uint64_t generation,
     resident_current_tree_report& observed, error& err, minimum_sampling_policy sampling_policy,
-    tree_sampling_domain sampling_domain, fitch_verification_group* verification) noexcept {
+    tree_sampling_domain sampling_domain, fitch_verification_group* verification,
+    mutation_record_root_policy root_policy) noexcept {
   observed = {}; observed.attempted = true; observed.count = size;
   for (size_t j = 0; j < size; ++j) {
     const auto i = rows[j]; auto& row = observed.rows[i]; row.active = true;
@@ -1799,7 +1804,7 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
                                     : "CURRENT TREE preparation cancelled; accepted public prefix is retained";
     if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
           observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy,sampling_domain,
-          &weight_plan,&observed.weight_preparation,&rf_plan,&observed.rf_preparation)) return false;
+          &weight_plan,&observed.weight_preparation,&rf_plan,&observed.rf_preparation,root_policy)) return false;
     tree_sampler sampler{};
     const bool bound = sampling_domain == tree_sampling_domain::minimum_edge_weight
       ? sampler.initialize(weight_plan,err) :
@@ -2038,7 +2043,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         const bool prepared = build_current_trees(merger,executor,controller,initial_source,
           working,initial_memory,pointers,initial_trees,rows,count,rounds->operation.sample_seed,
           start,count,0,rounds->initial,err,rounds->operation.sampling_policy,rounds->operation.sampling_domain,
-          phase_lanes>1 ? &verification : nullptr);
+          phase_lanes>1 ? &verification : nullptr,rounds->operation.root_policy);
         report.cancelled = report.cancelled || rounds->initial.cancelled;
         if (!prepared || cancelled()) return false;
         // Private entry: these are verified owned outputs of the real builder.
@@ -2110,6 +2115,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       step.radii = radii;
       step.sampling_policy = rounds ? rounds->operation.sampling_policy : minimum_sampling_policy::local_edges;
       step.sampling_domain = rounds ? rounds->operation.sampling_domain : tree_sampling_domain::minimum_records;
+      step.root_policy = rounds ? rounds->operation.root_policy : mutation_record_root_policy::include_ua;
       if (radii && radii->operation.refresh_whole) {
         step.refresh_trees = fragments; step.selected_sources = sources;
         step.selected_memory = extracted; step.refresh_memory = &refresh_memory;
@@ -2454,7 +2460,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           .root_boundary={&source.genome_storage, source.nodes[source.root].genome}};
         const auto source_started = clock_ns();
         const auto sampling_policy = feedback ? feedback->sampling_policy : minimum_sampling_policy::local_edges;
-        const bool source_ready = plan.initialize(source, prepare_options, sampling_policy, observed_minimum.preparation,
+        const auto root_policy = feedback ? feedback->root_policy : mutation_record_root_policy::include_ua;
+        const bool source_ready = plan.initialize(source, prepare_options, root_policy, sampling_policy, observed_minimum.preparation,
           err, options_.cancellation) && sampler.initialize(plan, err);
         observed_minimum.source_prepare_ns = clock_ns() - source_started;
         report.cancelled = observed_minimum.preparation.cancelled;
@@ -2996,7 +3003,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             *feedback->refresh_memory,working_memory,feedback->selected_memory,working,
             feedback->refresh_trees,rows,refresh_count,radii->operation.refresh_seed,start,
             count,observed.generation,prepared,err,feedback->sampling_policy,feedback->sampling_domain,
-            feedback->verification);
+            feedback->verification,feedback->root_policy);
           observed.snapshot = prepared.snapshot; observed.preparation = prepared.preparation;
           observed.weight_preparation = prepared.weight_preparation;
           observed.rf_preparation = prepared.rf_preparation;

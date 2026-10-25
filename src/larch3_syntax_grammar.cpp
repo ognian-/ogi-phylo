@@ -285,6 +285,8 @@ constexpr atom rf_minsum_mode{atom_kind::literal,{"rf_minsum",9}};
 constexpr atom rf_minsum_uniform_mode{atom_kind::literal,{"rf_minsum_uniform",17}};
 constexpr atom rf_maxsum_mode{atom_kind::literal,{"rf_maxsum",9}};
 constexpr atom rf_maxsum_uniform_mode{atom_kind::literal,{"rf_maxsum_uniform",17}};
+constexpr atom minimum_ua_free_mode{atom_kind::literal,{"minimum_ua_free",15}};
+constexpr atom minimum_ua_free_uniform_mode{atom_kind::literal,{"minimum_ua_free_uniform",23}};
 constexpr atom optimize_outer[]{optimize_keyword,opening,rn0,comma,re1,comma,re2,
   comma,re3,comma,re4,comma,re5,closing};
 constexpr production optimize_prefix[]{{uint32_t(merger_optimize_kind),0,optimize_outer,1}};
@@ -317,7 +319,7 @@ constexpr production optimize_session_alternatives[]{
   {uint32_t(merger_optimize_drift_begin_kind),uint64_t{1}<<(merger_optimize_drift_begin_kind-1),optimize_drift_begin_outer,16}
 };
 constexpr syntax_description optimize_session_outer{optimize_session_alternatives,4,true};
-// One common wrapper and ten literal mode atoms fit the existing64-atom
+// One common wrapper and twelve literal mode atoms fit the existing64-atom
 // budget. Mode recognition is its own authored description; captures/ranges
 // of the two numeric expressions keep their original positions.
 constexpr atom sampling_mode{atom_kind::token_kind,{},ckit::token_kind::identifier};
@@ -329,9 +331,10 @@ constexpr production optimize_sampling_modes[]{
   {3,0,&all_local_mode,1},{4,0,&all_uniform_mode,1},
   {5,0,&edge_weight_mode,1},{6,0,&edge_weight_uniform_mode,1},
   {7,0,&rf_minsum_mode,1},{8,0,&rf_minsum_uniform_mode,1},
-  {9,0,&rf_maxsum_mode,1},{10,0,&rf_maxsum_uniform_mode,1}
+  {9,0,&rf_maxsum_mode,1},{10,0,&rf_maxsum_uniform_mode,1},
+  {11,0,&minimum_ua_free_mode,1},{12,0,&minimum_ua_free_uniform_mode,1}
 };
-constexpr syntax_description optimize_sampling_mode_syntax{optimize_sampling_modes,10,true};
+constexpr syntax_description optimize_sampling_mode_syntax{optimize_sampling_modes,12,true};
 constexpr atom optimize_rounds[]{rounds_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
 constexpr production optimize_rounds_alternatives[]{{1,0,optimize_rounds,12}};
 constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,1,true};
@@ -1211,7 +1214,7 @@ ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
   const auto mode=match(optimize_sampling_mode_syntax,stream,2,3,matches);
   if (mode==status::invalid || mode==status::exhausted) return mode;
   if (mode!=status::matched) return status::native_error;
-  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>10) return status::invalid;
+  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>12) return status::invalid;
   prepared.mode=optimize_sampling_mode(matches.matches[0].id-1);
   output=prepared; return status::matched;
 }

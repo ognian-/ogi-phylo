@@ -111,7 +111,8 @@ const char* prepared_subdags_command_signature() noexcept;
 const ckit::grammar::semantic_description& prepared_subdags_command_semantics() noexcept;
 enum class optimize_sampling_mode : uint64_t {
   minimum, minimum_uniform, all_local, all_uniform, edge_weight, edge_weight_uniform,
-  rf_minsum, rf_minsum_uniform, rf_maxsum, rf_maxsum_uniform
+  rf_minsum, rf_minsum_uniform, rf_maxsum, rf_maxsum_uniform,
+  minimum_ua_free, minimum_ua_free_uniform
 };
 struct optimize_command_syntax {
   uint64_t candidates{};
