@@ -1,6 +1,8 @@
 # ogi-phylo campaign results
 
-Current authorization C116–125 / larch148–157 is **0/10 ACTIVE**. Run1 affected checks pass; root owns the actual clean/native-idle campaign count. Earlier campaigns remain completed history.
+Current authorization C116–125 / larch148–157 is **1/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 19:32:59 UTC completed Run1. Earlier campaigns remain completed history.
+
+Campaign149 scripted strict automatic ALL is planned through authored rounds(all_profitable,...) and existing native owners. No Run2 implementation/check result is claimed; eight later successors remain unselected.
 
 ## One hundred and forty-eighth campaign: native strict automatic ALL
 

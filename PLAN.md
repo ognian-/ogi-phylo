@@ -2,13 +2,31 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **0/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **1/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign148 — native strict ALL automatic optimization: implemented and qualified
+## Campaign149 — scripted strict automatic ALL: planned
+
+Selected after actual Run1 closure2026-10-25 19:32:59 UTC: App1371e57/shared23f99dc/
+Ced2930e/libogi cd0b04f. Six private grammar/dispatch/response files author
+rounds(all_profitable,...) for optimize/owned begin; old weighted forms/output
+remain. New14+old12 rounds atoms fit26/64, with existing captures/source order/
+fact16. Source-mode word13 adds one checked move-policy bit; author ALL K0 and
+dispatch source/move independently. ALL-only policy/LAST replay fields use actual
+native observations, without repeated LAST iteration rows or duplicate keys.
+Existing native strict policy/owners/limits/resume remain; positive novelty/
+drift/move-weight scoring excluded. Edge_weight SOURCE sampling stays supported;
+no native kernel/capacity change. Independent five-leaf
+refresh19N31E20M and eight-leaf S1 six-ALL16N39E21M script/native payload proofs,
+proper/resume/local-counted and grammar/admission/once-only/pipe guards; affected
+Release/NEW A/T, concise incremental costs/original failures. App max2 compilers
+within root2+2; external117-larch149.adKEnK. No implementation/check results
+claimed; eight later successors unselected.
+
+## Campaign148 — native strict ALL automatic optimization: complete
 
 Three source files larch3.hpp/workspace.cpp/merger.cpp. move_policy enum
 weighted_best(default)/all_profitable, bind in resume; ALL pscore1/nscore0/delta-1/
@@ -21,7 +39,7 @@ parity_workflows_audit SCI/fixture, app148_guards guardCPP, ckit_arch_audit revi
 outcomes, app148_build maxj2. Literal ALL25N46E28M vsK4 23N41E25M (>4 imports),
 R2/R4/R8, proper/refresh/COUNT4/P4/chunks/payload, exact budgets/failure/cancel/
 native prefix/restart/retire. Focused Release/NEW A/T natives; external116-larch148.
-wPcbFB. Nine successors unselected; no parity/20B/timing/release gate.
+wPcbFB. At Run1 planning, nine successors were unselected; no parity/20B/timing/release gate.
 
 Source `3c17724`/tests `7ea4a1d` plus reviewed TEST-only repairs pass independent
 source/science/guard review. Literal ordered-parent/Sankoff models retain ALL
@@ -38,7 +56,8 @@ FIRST ASan/TSan NEW2 pass1.299/3.729s. No production repair or passing replay;
 [receipts](../ogi-phylo-results/campaign116-larch148.wPcbFB/app-qualification-summary.txt)
 retain all original failures and incremental build/runtime costs. Native strict
 ALL only; positive novelty/drift/script and full non-ML parity remain unfinished.
-Root owns the actual clean/native-idle checkpoint; current count remains0/10.
+Actual root four-clean/native-idle closure2026-10-25 19:32:59 UTC completed Run1
+at1/10. Campaign149 is planned above.
 
 ## Completed authorization — C111–115 / larch143–147
 
