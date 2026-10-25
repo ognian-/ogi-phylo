@@ -2,7 +2,13 @@
 
 Current authorization C116–125 / larch148–157 is **8/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 22:27:32 UTC completed Run8. Earlier campaigns remain completed history.
 
-Run9 C124/App156 is planned: generic unsigned MIR/authored C binary lowering and scripted random continuation. No Run9 implementation/check result is claimed; the final successor derives from verified Run9.
+Run9 C124/App156 is qualified; count remains8/10 until root's actual four-clean/native-idle closure. The final successor derives from verified Run9.
+
+## Campaign156: scripted random continuation
+
+Source `63f6041`/tests `ca9b211` author kind64/bit63 random_begin with nine original numbers/separate12 source clauses. Typed/script UA-free TOTAL10/P0 chunks1+4+4+1 retain2000 draws/objective0 versus full cost1; counted P4 begin1+step1 matches literal48N102E55M with exact full16/source-free payloads. Copied GLOBAL chunk/status context binds local work, cumulative counters and RNG/trace continuation; unique-owned routing, terminal/MAX-prefix, cheap/admitted replacement and once-only/EPIPE guards pass. FIRST production9TUs11.559s/139788KiB, Release6 and ASan/TSan NEW2 .824/1.793s pass; all10 commands exit0 without failure/repair/retry/passing replay. [Receipts](../ogi-phylo-results/campaign124-larch156.fDNjEy/app-qualification-summary.txt) retain incremental/per-descendant costs. Native/helper/kernel/pool and old one-shot limits/bytes stay. No broad resumed ALL/RF/weight science, CLI/native-history matrix, benchmark or full non-ML parity claim.
+
+After FIRST, `4535e0b` adds unconditional copied first_iteration>TOTAL rejection and one isolated guard using a valid unadmitted report/step label. Changed NEW2 Release/ASan/TSan .222/.803/1.756s pass; all6 commands exit0, with2TUs per profile rebuilt in4.576/4.577/3.771s (maxRSS109948KiB). The [changed receipt](../ogi-phylo-results/campaign124-larch156.fDNjEy/app-changed-epoch-qualification-summary.txt) preserves both epochs. No old4/C/shared/production-executable replay or failed-test repair occurs.
 
 ## Campaign155: native random continuation and owned cursors
 

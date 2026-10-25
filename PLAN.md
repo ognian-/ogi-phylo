@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign156 — scripted random continuation: planned
+## Campaign156 — scripted random continuation: qualified
 
 Selected after actual Run8 closure2026-10-25 22:27:32 UTC at App1b0149f/shared7d8be85/
 Ca8a92ae/libogi cd0b04f. Six existing private files: larch3_grammar.hpp,
@@ -31,6 +31,22 @@ Native/helper/kernel/pool remain unchanged. Affected Release/NEW A/T, independen
 science/guard review/concise costs/original failures; App max2 within root2+2.
 External124-larch156.fDNjEy. Final successor derives from verified Run9; root
 commits before code.
+
+Source `63f6041`/tests `ca9b211` pass independent source/science/guard review and
+FIRST production9TUs11.559s/139788KiB, Release6 and ASan/TSan NEW2 .824/1.793s;
+all10 commands exit0 without failure/repair/retry/passing replay. Typed/script
+UA-free TOTAL10/P0 retains2000 draws/objective0 versus full cost1; counted P4
+begin1+step1 yields literal48N102E55M. Full16/source-free payloads, real global
+progress/local work, counter/RNG links, unique-owned routing, terminal/MAX-prefix
+and once-only/EPIPE guards pass. [Receipts](../ogi-phylo-results/campaign124-larch156.fDNjEy/app-qualification-summary.txt)
+retain incremental/per-descendant costs. Native/helper/kernel/pool and old
+one-shot limits/bytes stay; no broad resumed ALL/RF/weight science or benchmark.
+After FIRST, `4535e0b` adds unconditional copied first_iteration>TOTAL rejection
+and one isolated guard. Changed NEW2 Release/ASan/TSan .222/.803/1.756s pass;
+all6 commands0,2TUs each rebuilt4.576/4.577/3.771s, maxRSS109948KiB.
+[Changed receipt](../ogi-phylo-results/campaign124-larch156.fDNjEy/app-changed-epoch-qualification-summary.txt)
+preserves original FIRST and this epoch; no old4/C/shared/production-executable
+replay or failed-test repair. Qualified; shared count8/10 awaits root closure.
 
 ## Campaign155 — native random continuation and owned cursors: complete
 
