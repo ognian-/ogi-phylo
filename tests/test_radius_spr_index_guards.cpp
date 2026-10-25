@@ -87,7 +87,7 @@ void joined_batch(uint32_t workers,bool enough,bool mixed){memory_budget source_
   REQUIRE(rt::fixture(source,options(&source_memory),e));fitch_test::frozen frozen{source};memory_budget work[2]{memory_budget{16*mib},memory_budget{16*mib}},score[2]{memory_budget{8*mib},memory_budget{8*mib}};
   working_tree trees[2]{};radius_spr_candidate records[2][16]{};radius_spr_rank ranks[2][16]{};radius_spr_collect_job jobs[2]{};
   for(unsigned i=0;i<2;++i){REQUIRE(trees[i].initialize(source,options(work+i,&source),e,{64}));jobs[i]=collect(trees[i],score[i],records[i],ranks[i],false,mixed&&i==1?7:8,20+i);}
-  sampling_executor_plan plan{};REQUIRE(sampling_executor::requirements(2,{.workers=workers},plan,e));
+  sampling_executor_plan plan{};REQUIRE(sampling_executor::requirements(2,{.memory=&controller,.workers=workers},plan,e));
   // SOURCE CURRENT once + executor CTRL CURRENT + each private WORK/SCORE LIMIT.
   const auto exact=source_memory.current()+plan.owned_bytes+48*mib;sampling_spr_batch_metrics metrics{};
   {sampling_executor executor{};REQUIRE(executor.initialize(2,{.memory=&controller,.workers=workers,.aggregate_owned_bytes=exact-uint64_t(!enough)},e));CHECK(controller.current()==plan.owned_bytes);
