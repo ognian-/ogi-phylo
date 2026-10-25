@@ -8,29 +8,30 @@ owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign141 — scripted weight-domain optimization and observations: planned
+## Campaign141 — scripted weight-domain optimization and observations: qualified
 
 Selected after actual four-clean/native-drained Run3 closure at 14:11:59 UTC.
-Append edge_weight/edge_weight_uniform modes to existing optimizer sampling
-syntax and session begin; step/status use saved typed state. Existing fact word13
-copies mode, but semantic descriptors enumerate values: append modes4/5 in the
-ordinary/session/drift tables (counts6/8/6), preserving actions and the native
-minimum-only drift diagnostic. This pre-execution finding extends the source
-cone to seven files; no native-kernel change is needed. Six modes
-fit48 atoms/6 alternatives under current64/16, captures2/fact16 unchanged.
-COUNT1 and disabled drift remain explicit typed constraints. Native60 owns
-grammar.hpp, syntax_grammar.cpp, semantic_grammar.cpp and larch3.cpp dispatch; a response/help worker
-owns automatic_response.cpp, resume_response.cpp and tools/larch3.cpp.
-On existing rows append optional %.17g actual/best ORIGINAL whole-sample weights
-and separate strict initial/refresh preparation facts. Preserve old modes' format
-and IDs, existing rows/tags and honest report-byte diagnostics. No relabeling raw
-record or fresh Fitch values. Check real fresh script submissions and begin/step/
-status, local/count sampling, negative/near-tie patience, save/load/source-free
-12N17E3M payload, cheap bad-mode/count/drift rejection, admitted failure prefixes,
-stale sessions and pipe/once-only behavior. Independent science/guard/source
-review, affected Release and meaningful new ASan/TSan; no benchmark/host gate.
-Root budget four compiler jobs, large logs external109-larch141.DJrGwP. Same
-goal3/5; count Run4 only after reviewed commits and actual clean/drained checkpoint.
+Source607f566/tests59616bb expose edge_weight/edge_weight_uniform in optimizer/
+begin syntax; step/status use saved typed state. Pre-execution review found
+authored semantic descriptors enumerate modes, so rows4/5 were also appended to
+ordinary/session/drift tables (counts6/8/6), preserving actions and the minimum-
+only drift diagnostic. Seven existing files suffice; six modes fit48 atoms/
+6 alternatives, captures2/fact16 unchanged. COUNT1/drift-off remains, with no
+native-kernel/API/layout change. Existing rows append optional %.17g original
+actual/best weights and separate strict initial/refresh DP, preserving old modes'
+IDs/format and existing raw-record/Fitch observations.
+
+Independent local/counted scripts retain whole-.5/raw3/Fitch0 through12N17E3M
+enrichment and completion counts1→2. Near-tie actual2d/0/d/2d versus strict0,
+proper selection, original44 through refresh30, fresh begin/step/status, copied
+state and source-free full save/reload payloads pass. Guards prove numeric/name
+ordering, cheap count/drift rejection, admitted SOURCE failure, stale/restart and
+once-only dispatch/closed-pipe behavior. FIRST production11.018s/130592KiB,
+Release7/15CLI and ASan/TSan NEW3/3CLI each pass without compile/runtime failure,
+retry or benchmark. Reused test builds12.005/11.698/8.620s are incremental costs,
+not optimizer timings. Originals stay external109-larch141.DJrGwP. Source/results
+review passes and both lanes are drained; same goal3/5 awaits reviewed commits
+and the actual root-owned clean/drained Run4 checkpoint. App142 is unselected.
 
 ## Campaign140 — typed weight-domain automatic optimization and resume: complete
 
