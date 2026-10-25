@@ -68,6 +68,13 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
        e.fanout.acceptance == f.fanout.acceptance && e.fanout.mode == f.fanout.mode &&
        e.fanout.scoring == f.fanout.scoring));
 }
+bool same_random_run_operation(const random_run_options& a,const random_run_options& b) noexcept {
+  const auto& x=a.rounds; const auto& y=b.rounds;
+  return a.total_iterations==b.total_iterations && x.sample_seed==y.sample_seed && x.move_seed==y.move_seed &&
+    x.patience==y.patience && x.max_alternatives==y.max_alternatives && x.total_attempts==y.total_attempts &&
+    x.source_bytes==y.source_bytes && x.tree_bytes==y.tree_bytes && x.sampling_policy==y.sampling_policy &&
+    x.sampling_domain==y.sampling_domain && x.root_policy==y.root_policy;
+}
 bool overlaps(const void* a, size_t an, const void* b, size_t bn) noexcept {
   const auto x = reinterpret_cast<uintptr_t>(a), y = reinterpret_cast<uintptr_t>(b);
   return x <= y ? y-x < an : x-y < bn;
@@ -165,6 +172,11 @@ struct workspace::automatic_chunk_context {
   automatic_run_progress prior{};
   bool admitted{}, pending_resume{}, resumed_previous{};
 };
+struct workspace::random_chunk_context {
+  uint64_t first{}, total{}, caller_report_bytes{};
+  random_run_progress prior{};
+  bool admitted{};
+};
 
 struct workspace::merger_owner {
   memory_budget* memory{};
@@ -174,6 +186,7 @@ struct workspace::merger_owner {
   errc problem{errc::none};
   uint64_t problem_offset{};
   automatic_run_state automatic{};
+  random_run_state random{};
   explicit merger_owner(memory_budget& budget) noexcept : memory{&budget} {}
 };
 
@@ -778,7 +791,7 @@ bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start,
   const bool succeeded = collect_merger_auto_chunk(handle,start,1,copied,candidate,report,err);
   // Cheap failure preserves the old cursor; admitted failure installs its real
   // terminal prefix. The driver retires all private work before returning.
-  if (report.admitted) merger_->automatic = candidate;
+  if (report.admitted) { merger_->automatic = candidate; merger_->random = {}; }
   return succeeded;
 }
 bool workspace::step_merger_automatic(merger_handle handle, uint64_t chunk,
@@ -818,14 +831,150 @@ bool workspace::inspect_merger_automatic(merger_handle handle,
      report.state.progress.mutation_revision != report.current_revision);
   return true;
 }
+bool workspace::begin_merger_random(merger_handle handle,uint64_t start,
+    const random_run_options& operation,resident_merger_random_chunk_report& report,error& err) noexcept {
+  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"random report overlaps its retained merger");
+  const auto copied=operation; random_run_state candidate{};
+  const bool succeeded=collect_merger_random_chunk(handle,start,copied,candidate,report,err);
+  if (report.admitted) { merger_->random=candidate; merger_->automatic={}; }
+  return succeeded;
+}
+bool workspace::step_merger_random(merger_handle handle,uint64_t chunk,
+    resident_merger_random_chunk_report& report,error& err) noexcept {
+  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"random report overlaps its retained merger");
+  if (!valid_merger(handle,err)) {
+    report={}; report.caller_report_bytes=sizeof(report); report.problem=err.code; report.problem_offset=err.offset; return false;
+  }
+  const auto previous=merger_->random;
+  auto operation=previous.operation; operation.rounds.max_iterations=chunk;
+  if (!previous.progress.initialized) {
+    report={}; report.operation=operation; report.start=previous.start; report.caller_report_bytes=sizeof(report);
+    report.before=report.after=previous.progress;
+    fail(err,errc::invalid_graph,0,"random merger session has not begun");
+    report.problem=err.code; report.problem_offset=err.offset; return false;
+  }
+  return collect_merger_random_chunk(handle,previous.start,operation,merger_->random,report,err);
+}
+bool workspace::inspect_merger_random(merger_handle handle,resident_merger_random_status_report& report,error& err) const noexcept {
+  if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"random status overlaps its retained merger");
+  report={}; err={}; report.handle=handle; report.caller_report_bytes=sizeof(report);
+  if (!inspect_merger(handle,report.status,err)) return false;
+  report.state=merger_->random; report.initialized=report.state.progress.initialized;
+  report.current_revision=merger_->native.mutation_revision(); report.usable=merger_->native.usable();
+  report.ready=report.status.phase==merger_phase::ready;
+  report.stale=report.initialized && (report.state.merger.owner!=handle.owner ||
+    report.state.merger.generation!=handle.generation || report.state.progress.mutation_revision!=report.current_revision);
+  return true;
+}
+bool workspace::collect_merger_random_chunk(merger_handle handle,uint64_t start,
+    const random_run_options& operation,random_run_state& state,
+    resident_merger_random_chunk_report& report,error& err) noexcept {
+  if (overlaps(&err,sizeof(err),&state,sizeof(state)) || overlaps(&err,sizeof(err),&report,sizeof(report)) ||
+      (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
+  if (overlaps(&state,sizeof(state),&report,sizeof(report)))
+    return fail(err,errc::invalid_graph,0,"random run state overlaps its chunk report");
+  if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
+    return fail(err,errc::invalid_graph,0,"random chunk report overlaps its retained merger");
+  const auto copied=operation; const auto previous=state;
+  report={}; err={}; report.operation=copied; report.start=start; report.caller_report_bytes=sizeof(report);
+  report.before=report.after=previous.progress.initialized ? previous.progress : random_run_progress{};
+  const auto reject=[&](errc code,const char* message) noexcept {
+    fail(err,code,0,message); report.problem=err.code; report.problem_offset=err.offset; return false;
+  };
+  if (!valid_merger(handle,err)) { report.problem=err.code; report.problem_offset=err.offset; return false; }
+  if (!copied.total_iterations) return reject(errc::resource_limit,"random run needs a positive total iteration window");
+  uint64_t first{};
+  if (previous.progress.initialized) {
+    const auto& p=previous.progress; const auto& o=copied.rounds;
+    if (previous.merger.owner!=handle.owner || previous.merger.generation!=handle.generation ||
+        previous.start!=start || !same_random_run_operation(previous.operation,copied))
+      return reject(errc::invalid_graph,"random run binding or fixed configuration changed; reset state to begin anew");
+    uint64_t pairs{},generated{},imports{},sum{};
+    if (p.terminal || p.failed || p.patience_triggered || p.iteration_limit_reached || p.next_iteration>=copied.total_iterations ||
+        p.attempted_iterations!=p.next_iteration || p.completed_iterations!=p.next_iteration || !p.objective_observed ||
+        !p.next_iteration || p.idle_iterations>=p.next_iteration || (o.patience && p.idle_iterations>=o.patience) ||
+        !checked_mul(p.next_iteration,o.total_attempts,pairs) || p.attempted_pairs>pairs ||
+        !checked_mul(p.next_iteration,o.max_alternatives,generated) || p.generated>generated ||
+        !checked_add(o.max_alternatives,1,imports) || !checked_mul(p.next_iteration,imports,imports) ||
+        p.public_add_attempts>imports || p.generated!=p.alternatives_added || p.baseline_added!=p.next_iteration ||
+        !checked_add(p.rejected_pairs,p.generated,sum) || sum!=p.attempted_pairs ||
+        !checked_add(p.alternatives_added,p.baseline_added,sum) || sum!=p.public_add_attempts ||
+        p.attempted_pairs>p.rng_draws/2 || p.initial_rng_state!=scored_spr_seed(o.move_seed,start))
+      return reject(errc::invalid_graph,"random run state is terminal or inconsistent; reset state to begin anew");
+    if (o.sampling_domain==tree_sampling_domain::minimum_edge_weight &&
+        (!__builtin_isfinite(p.observed_sampled_edge_weight) || !__builtin_isfinite(p.best_sampled_edge_weight)))
+      return reject(errc::invalid_graph,"random run edge-weight observations must be finite");
+    if (rf_sampling_domain(o.sampling_domain) &&
+        (p.best_observed_objective || p.observed_pre_iteration_objective || p.observed_sampled_edge_weight!=0 ||
+         p.best_sampled_edge_weight!=0 || rf_patience_improvement(o.sampling_domain,p.observed_sampled_rf_sum,p.best_sampled_rf_sum)))
+      return reject(errc::invalid_graph,"random run RF observations are inconsistent with their saved objective");
+    if (p.mutation_revision!=merger_->native.mutation_revision())
+      return reject(errc::invalid_graph,"retained merger mutated outside this random run");
+    first=p.next_iteration;
+  }
+  report.first_iteration=first;
+  random_chunk_context context{};
+  context.first=first; context.total=copied.total_iterations; context.caller_report_bytes=sizeof(report); context.prior=report.before;
+  bool succeeded=collect_merger_random_rounds_impl(handle,start,copied.rounds,report.work,err,&context);
+  report.admitted=context.admitted; report.cancelled=report.work.cancelled;
+  report.resumed_previous=context.admitted && previous.progress.initialized;
+  if (!context.admitted) {
+    report.problem=err.code; report.problem_offset=err.offset; return false;
+  }
+  random_run_state next{}; next.merger=handle; next.operation=copied; next.start=start;
+  auto& p=next.progress; const auto& w=report.work; const auto& before=context.prior;
+  p.initialized=true; p.next_iteration=first+w.completed_iterations;
+  p.objective_observed=w.objective_observed; p.observed_pre_iteration_objective=w.observed_pre_iteration_objective;
+  p.best_observed_objective=w.best_observed_objective; p.idle_iterations=w.idle_iterations;
+  p.observed_sampled_edge_weight=w.observed_sampled_edge_weight; p.best_sampled_edge_weight=w.best_sampled_edge_weight;
+  p.observed_sampled_rf_sum=w.observed_sampled_rf_sum; p.best_sampled_rf_sum=w.best_sampled_rf_sum;
+  // Complete carry windows were admitted before work. Unbiased draws can
+  // reject, so their actual SUM has no 2*T upper bound and is checked below.
+  p.attempted_iterations=before.attempted_iterations+w.attempted_iterations;
+  p.completed_iterations=before.completed_iterations+w.completed_iterations;
+  p.attempted_pairs=before.attempted_pairs+w.attempted_pairs; p.rejected_pairs=before.rejected_pairs+w.rejected_pairs;
+  p.generated=before.generated+w.generated; p.alternatives_added=before.alternatives_added+w.alternatives_added;
+  p.baseline_added=before.baseline_added+w.baseline_added; p.public_add_attempts=before.public_add_attempts+w.public_add_attempts;
+  p.initial_rng_state=before.initialized ? before.initial_rng_state : scored_spr_seed(copied.rounds.move_seed,start);
+  p.final_rng_state=w.final_rng_state;
+  if (!checked_add(before.rng_draws,w.rng_draws,p.rng_draws)) {
+    // The exact local count and final RNG state remain in work. MAX marks a
+    // terminal unrepresentable cumulative count instead of wrapping it.
+    p.rng_draws=__UINT64_MAX__; succeeded=false;
+    fail(err,errc::overflow,0,"random-run cumulative RNG draw count overflows; actual work prefix is retained");
+  }
+  p.failed=!succeeded; p.patience_triggered=w.patience_triggered;
+  p.iteration_limit_reached=succeeded && !w.patience_triggered && p.next_iteration==copied.total_iterations;
+  p.terminal=p.failed || p.patience_triggered || p.iteration_limit_reached;
+  p.mutation_revision=merger_->native.mutation_revision();
+  state=next; report.after=p; report.completed=succeeded;
+  report.run_completed=succeeded && p.terminal; report.chunk_limit_reached=succeeded && !p.terminal;
+  if (!succeeded) { report.problem=err.code; report.problem_offset=err.offset; }
+  return succeeded;
+}
 bool workspace::collect_merger_random_rounds(merger_handle handle,uint64_t start,
     const random_round_options& operation,resident_merger_random_rounds_report& report,error& err) noexcept {
   if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
       (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
   if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
     return fail(err,errc::invalid_graph,0,"random-round report overlaps its retained merger");
+  return collect_merger_random_rounds_impl(handle,start,operation,report,err);
+}
+bool workspace::collect_merger_random_rounds_impl(merger_handle handle,uint64_t start,
+    const random_round_options& operation,resident_merger_random_rounds_report& report,error& err,
+    random_chunk_context* chunk) noexcept {
   const auto copied=operation;
-  report={}; err={}; report.operation=copied; report.start=start; report.caller_report_bytes=sizeof(report);
+  report={}; err={}; report.operation=copied; report.start=start;
+  report.caller_report_bytes=chunk ? chunk->caller_report_bytes : sizeof(report);
   operation_timer elapsed{report.total_ns};
   if (!valid_merger(handle,err)) { report.problem=err.code; report.problem_offset=err.offset; return false; }
   auto& owner=*merger_; const bool was_usable=owner.native.usable();
@@ -847,10 +996,12 @@ bool workspace::collect_merger_random_rounds(merger_handle handle,uint64_t start
   if (!was_usable) return reject(errc::invalid_graph,"retained merger is poisoned; retire it before collection");
   if (owner.native.retained_subdag_status().dirty)
     return reject(errc::invalid_graph,"random rounds require READY; explicitly publish/reconcile staged or waiting roots first");
-  if (!copied.max_iterations || copied.max_iterations>4 || !copied.patience || copied.patience>4 ||
+  if (!copied.max_iterations || copied.max_iterations>4 || (!chunk && (!copied.patience || copied.patience>4)) ||
       !copied.max_alternatives || copied.max_alternatives>10 || !copied.total_attempts || copied.total_attempts>100 ||
       !copied.source_bytes || !copied.tree_bytes)
-    return reject(errc::resource_limit,"random rounds need iterations/patience1..4, alternatives1..10, total attempts1..100 and positive SOURCE/TREE limits");
+    return reject(errc::resource_limit,chunk
+      ? "random chunks need cap1..4, alternatives1..10, total attempts1..100 and positive SOURCE/TREE limits"
+      : "random rounds need iterations/patience1..4, alternatives1..10, total attempts1..100 and positive SOURCE/TREE limits");
   if (!valid_minimum_sampling_policy(copied.sampling_policy))
     return reject(errc::invalid_graph,"invalid random-round minimum sampling policy");
   if (copied.sampling_domain!=tree_sampling_domain::minimum_records &&
@@ -880,11 +1031,27 @@ bool workspace::collect_merger_random_rounds(merger_handle handle,uint64_t start
     return reject(errc::resource_limit,"parallel random CURRENT assignment needs a positive private SCORE limit");
   if (options_.fitch_generate_lanes>1 && options_.emission!=fitch_emission::transition_journal)
     return reject(errc::unsupported,"parallel random CURRENT generation requires transition journal emission");
+  const auto total=chunk ? chunk->total : copied.max_iterations;
+  const auto first=chunk ? chunk->first : uint64_t{0};
+  if (!total || first>=total) return reject(errc::resource_limit,"random run needs a remaining positive TOTAL window");
+  const auto remaining=total-first;
+  const auto iterations=copied.max_iterations<remaining ? copied.max_iterations : remaining;
   uint64_t stride{},window{},last_id{},attempt_bound{},add_bound{};
-  if (!checked_add(copied.max_alternatives,1,stride) || !checked_mul(stride,copied.max_iterations,window) ||
-      !checked_add(start,window-1,last_id) || !checked_mul(copied.total_attempts,copied.max_iterations,attempt_bound) ||
-      !checked_mul(stride,copied.max_iterations,add_bound))
+  if (!checked_add(copied.max_alternatives,1,stride) || !checked_mul(stride,total,window) ||
+      !checked_add(start,window-1,last_id) || !checked_mul(copied.total_attempts,total,attempt_bound) ||
+      !checked_mul(stride,total,add_bound))
     return reject(errc::overflow,"random-round full ID/counter plan overflows");
+  if (chunk) {
+    const auto& p=chunk->prior;
+    uint64_t pairs{},generated{},imports{},end{};
+    if (!checked_mul(remaining,copied.total_attempts,pairs) || !checked_mul(remaining,copied.max_alternatives,generated) ||
+        !checked_mul(remaining,stride,imports) || !checked_add(p.attempted_pairs,pairs,end) ||
+        !checked_add(p.rejected_pairs,pairs,end) || !checked_add(p.generated,generated,end) ||
+        !checked_add(p.alternatives_added,generated,end) || !checked_add(p.baseline_added,remaining,end) ||
+        !checked_add(p.public_add_attempts,imports,end) || !checked_add(p.attempted_iterations,iterations,end) ||
+        !checked_add(p.completed_iterations,iterations,end))
+      return reject(errc::overflow,"random-run cumulative counter plan overflows");
+  }
   workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
   uint64_t reservation{},lane_limits{};
   if ((lanes>1 && !checked_mul(lanes,options_.score_bytes,lane_limits)) ||
@@ -903,11 +1070,21 @@ bool workspace::collect_merger_random_rounds(merger_handle handle,uint64_t start
   };
   if (stopped()) return finish(false);
   report.admitted=true;
-  uint64_t move_state=scored_spr_seed(copied.move_seed,start);
+  if (chunk) chunk->admitted=true;
+  if (chunk && chunk->prior.initialized) {
+    const auto& p=chunk->prior;
+    report.objective_observed=p.objective_observed;
+    report.observed_pre_iteration_objective=p.observed_pre_iteration_objective;
+    report.best_observed_objective=p.best_observed_objective; report.idle_iterations=p.idle_iterations;
+    report.observed_sampled_edge_weight=p.observed_sampled_edge_weight; report.best_sampled_edge_weight=p.best_sampled_edge_weight;
+    report.observed_sampled_rf_sum=p.observed_sampled_rf_sum; report.best_sampled_rf_sum=p.best_sampled_rf_sum;
+  }
+  uint64_t move_state=chunk && chunk->prior.initialized ? chunk->prior.final_rng_state : scored_spr_seed(copied.move_seed,start);
   report.initial_rng_state=report.final_rng_state=move_state;
-  for (uint64_t iteration=0;iteration<copied.max_iterations;++iteration) {
+  for (uint64_t iteration=0;iteration<iterations;++iteration) {
     if (stopped()) return finish(false);
-    auto& trace=report.iterations[iteration]; trace.iteration=iteration; trace.sample_id=start+iteration*stride;
+    const auto global_iteration=first+iteration;
+    auto& trace=report.iterations[iteration]; trace.iteration=global_iteration; trace.sample_id=start+global_iteration*stride;
     trace.attempted=report.attempted=true; ++report.attempted_iterations;
     trace.best_observed_objective=report.best_observed_objective; trace.idle_iterations=report.idle_iterations;
     trace.best_sampled_edge_weight=report.best_sampled_edge_weight; trace.best_sampled_rf_sum=report.best_sampled_rf_sum;
@@ -961,7 +1138,7 @@ bool workspace::collect_merger_random_rounds(merger_handle handle,uint64_t start
     }
     ++report.completed_iterations; report.objective_observed=trace.objective_observed=true;
     trace.idle_iterations=report.idle_iterations;
-    if (report.idle_iterations>=copied.patience) {
+    if (copied.patience && report.idle_iterations>=copied.patience) {
       report.completed=report.patience_triggered=true; return finish(true);
     }
   }

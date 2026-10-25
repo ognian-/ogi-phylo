@@ -1264,6 +1264,48 @@ struct resident_merger_random_rounds_report {
   resident_random_iteration_report last{}; // LAST factory, no borrowed pointers.
   merge_metrics merge{}; // ONE cumulative retained-owner observation.
 };
+struct random_run_options {
+  // This call's actual cap1..4, including owned begin(default1). Only cursor
+  // calls allow patience0(disabled) or a positive limit greater than4.
+  random_round_options rounds{.patience=0};
+  uint64_t total_iterations{10};
+};
+struct random_run_progress {
+  bool initialized{}, terminal{}, failed{}, objective_observed{};
+  bool patience_triggered{}, iteration_limit_reached{};
+  uint64_t next_iteration{}, attempted_iterations{}, completed_iterations{}, mutation_revision{};
+  uint64_t attempted_pairs{}, rejected_pairs{}, generated{}, alternatives_added{}, baseline_added{}, public_add_attempts{};
+  // On terminal cumulative-draw overflow, MAX marks the unrepresentable SUM;
+  // the failed chunk retains its exact local draws and final RNG state.
+  uint64_t initial_rng_state{}, final_rng_state{}, rng_draws{};
+  uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
+  double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
+  int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
+};
+struct random_run_state {
+  merger_handle merger{}; // Identity only; no owner lifetime extension.
+  random_run_options operation{};
+  uint64_t start{};
+  random_run_progress progress{};
+};
+struct resident_merger_random_chunk_report {
+  random_run_options operation{};
+  uint64_t start{}, first_iteration{}, caller_report_bytes{};
+  random_run_progress before{}, after{};
+  bool admitted{}, completed{}, cancelled{}, chunk_limit_reached{}, run_completed{}, resumed_previous{};
+  errc problem{errc::none}; uint64_t problem_offset{};
+  // Counts are this chunk's work. Trace indices are local; iteration/sample
+  // IDs are GLOBAL. LAST owners have all retired. The one-shot response writer
+  // retains its separate bounded profile and does not consume this report.
+  resident_merger_random_rounds_report work{};
+};
+struct resident_merger_random_status_report {
+  merger_handle handle{};
+  merger_stats status{};
+  random_run_state state{};
+  bool initialized{}, stale{}, ready{}, usable{};
+  uint64_t current_revision{}, caller_report_bytes{};
+};
 enum class fanout_radius_policy : uint8_t { fixed, endpoint_depth };
 enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
 struct automatic_drift_options {
@@ -1670,6 +1712,10 @@ class workspace {
   bool collect_merger_random_iteration_impl(merge_dag&, uint64_t sample_id,
       const random_round_options&, uint64_t reservation, uint64_t& move_state,
       resident_random_iteration_report&, error&) noexcept;
+  struct random_chunk_context;
+  bool collect_merger_random_rounds_impl(merger_handle, uint64_t start,
+      const random_round_options&, resident_merger_random_rounds_report&, error&,
+      random_chunk_context* = nullptr) noexcept;
   struct automatic_chunk_context;
   bool collect_merger_auto_rounds_impl(merger_handle, uint64_t start, size_t count,
                                        const automatic_round_options&,
@@ -2206,6 +2252,22 @@ class workspace {
   // no-op filtering/RNG differ from larch2; public prefixes survive failure.
   bool collect_merger_random_rounds(merger_handle, uint64_t start,
       const random_round_options&, resident_merger_random_rounds_report&, error&) noexcept;
+  // COUNT1; bind MERGE identity/revision, fixed TOTAL/start and every option
+  // except rounds.max_iterations, the actual per-call cap1..4. Check the full
+  // TOTAL ID/attempt/carry windows before work; no TOTAL-sized storage exists.
+  // The single native RNG stream, original objective and patience cross chunks.
+  // Cheap rejection preserves state; admitted failure stores a terminal actual
+  // prefix. Reset caller-owned state explicitly to begin a new run.
+  bool collect_merger_random_chunk(merger_handle, uint64_t start,
+      const random_run_options&, random_run_state&, resident_merger_random_chunk_report&, error&) noexcept;
+  // Admitted begin replaces the other owned optimizer cursor, including an
+  // admitted failure; cheap rejection preserves it. Begin respects the supplied
+  // cap(default1). Step sets cap1..4; no TREE/WORK/pool survives a call.
+  bool begin_merger_random(merger_handle, uint64_t start, const random_run_options&,
+      resident_merger_random_chunk_report&, error&) noexcept;
+  bool step_merger_random(merger_handle, uint64_t chunk,
+      resident_merger_random_chunk_report&, error&) noexcept;
+  bool inspect_merger_random(merger_handle, resident_merger_random_status_report&, error&) const noexcept;
   // Opt-in bounded fresh whole-CURRENT drift attempts at patience, only with another
   // ordinary iteration available. Drift IDs follow the full I*S*COUNT normal
   // window: start+I*S*COUNT+(iteration*A+attempt)*COUNT+row; check I*(S+A)*COUNT.
@@ -2233,8 +2295,8 @@ class workspace {
                                   resident_merger_auto_chunk_report&, error&) noexcept;
   // ONE scalar cursor belongs to the retained merger. Begin executes chunk1 /
   // COUNT1 with scan_lanes=workspace workers; only admitted work replaces an
-  // earlier cursor, including an admitted terminal failure. Options may alias
-  // a previous copied report. No TREE/WORK/pool survives a call.
+  // earlier automatic/random cursor, including an admitted terminal failure.
+  // Options may alias a previous copied report. No TREE/WORK/pool survives a call.
   bool begin_merger_automatic(merger_handle, uint64_t start,
                                const automatic_run_options&,
                                resident_merger_auto_chunk_report&, error&) noexcept;
