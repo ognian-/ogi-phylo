@@ -115,7 +115,10 @@ void input_and_io(const char* path,unsigned variant){memory_budget main{64*mib},
 void native_scoring_boundary(const char* path){memory_budget main{64*mib},parse{16*mib};error e{};
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));larch3::command_frontend f{parse};command_case c{};char source[2048]{};
     command(source,sizeof source,c);dispatch(f,w,source,1,e);status before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));
-    const working_fitch_scoring denied[]{working_fitch_scoring::affected_ancestors,working_fitch_scoring(255)};
+    auto indexed=before.state.operation;indexed.drift.fanout.scoring=working_fitch_scoring::affected_ancestors;larch3::resident_merger_auto_chunk_report accepted{};
+    REQUIRE(w.begin_merger_automatic(h,12,indexed,accepted,e));CHECK(accepted.admitted&&accepted.operation.drift.fanout.scoring==working_fitch_scoring::affected_ancestors);
+    REQUIRE(w.inspect_merger_automatic(h,before,e));CHECK(before.state.operation.drift.fanout.scoring==working_fitch_scoring::affected_ancestors);
+    const working_fitch_scoring denied[]{working_fitch_scoring(255)};
     for(auto mode:denied){auto p=before.state.operation;p.drift.fanout.scoring=mode;larch3::resident_merger_auto_chunk_report r{};const auto saved=observe(main);
       CHECK(!w.begin_merger_automatic(h,12,p,r,e)&&!r.admitted&&!r.work.public_add_attempts&&!r.work.rounds.initial.snapshot.attempted);
       REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(same_state(before,after)&&before.current_revision==after.current_revision&&same(saved,observe(main)));dispatch(f,w,"merger_optimize_status(builder);",0,e);}
