@@ -8,7 +8,7 @@ owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign138 — cached retained inner radius walks: planned
+## Campaign138 — cached retained inner radius walks: qualified; paired checkpoint pending
 
 Append native walk JOB.scoring defaultfull, validate known modes and forward
 every complete inner scan into the existing scan-local index. Rebuild actual
@@ -29,6 +29,18 @@ budgets/cancel/reuse and source-free final/checkpoint outputs. Tiny work and
 rebuild counts suffice, no large benchmark required. External106-larch138.zX1EUF.
 Reviewed docs/local commits and actual paired clean/drained checkpoint count1/5,
 then choose App139 from verified results under the same active goal.
+
+Production796bc74/responses3902f7b and tests58e6f9d implement this slice. FIRST
+production21TUs29.399s/max-child135440KiB passes. Original Release11/12 rejects
+duplicate logical IDs in the SCI control batch; TESTa61ed5e runs equal-key
+controls as separate joined one-job batches with actualworker1, preserving all
+oracles and genuine residentCOUNT4/P4 coverage. Failed-SCI-only retry completes
+composite12; FIRST D/A/U/T NEW2 and selected response children14default/4index
+pass. No production repair, passing replay or benchmark. A separate stored-edge-
+weight sampling objective is a useful unselected parity candidate; dense-cache
+scaling, descent/random paths and full non-ML parity remain unfinished. Exact
+receipts stay external106.zX1EUF. Count stays0/5 pending root's reviewed commits
+and actual paired clean/drained checkpoint.
 
 ## Completed authorization — C101–105 / larch133–137
 
