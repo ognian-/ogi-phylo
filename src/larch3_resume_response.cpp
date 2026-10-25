@@ -16,11 +16,21 @@ bool valid_label(const char* label) noexcept {
   return false;
 }
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
-         const resident_merger_auto_best_report* last=nullptr) noexcept {
+         const resident_merger_auto_best_report* last=nullptr,
+         const resident_merger_auto_chunk_report* drift=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
-  return (!last||write_radius_scoring_last_fields(output,*last)) && fputc('\n',output)!=EOF;
+  if(last&&!write_radius_scoring_last_fields(output,*last))return false;
+  if(drift){
+    if(drift->count>4)return false;
+    static const char* prefixes[]{"last_drift_row0_","last_drift_row1_","last_drift_row2_","last_drift_row3_"};
+    // Compact drift rows retain LAST scan work only, with no budget-history
+    // copy. Do not manufacture a budget or sum aliases across attempts.
+    for(size_t i=0;i<drift->count;++i)
+      if(!write_walk_scoring_fields(output,prefixes[i],&drift->work.last[i].last.scan.index,nullptr))return false;
+  }
+  return fputc('\n',output)!=EOF;
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
@@ -95,7 +105,7 @@ bool drift_summary(FILE* output,const char* builder,const resident_merger_auto_c
     {"reserved_bytes",work.reserved_bytes},{"temporary_allocations",work.temporary_allocations},
     {"temporary_tracked_copy_bytes",work.temporary_tracked_copy_bytes},{"total_ns",work.total_ns}
   };
-  return row(output,"optimizer_drift_summary",builder,fields,sizeof(fields)/sizeof(*fields));
+  return row(output,"optimizer_drift_summary",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,&r);
 }
 bool drift_attempts(FILE* output,const char* builder,const resident_merger_auto_chunk_report& r) noexcept {
   for (size_t i=0;i<4;++i) for (uint64_t j=0;j<r.work.attempted_per_trigger[i];++j) {

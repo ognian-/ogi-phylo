@@ -1,4 +1,5 @@
 #include "larch3_weighted_response.hpp"
+#include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 
 namespace ogi_phylo::larch3 {
@@ -8,14 +9,15 @@ struct real { const char* name; double value; };
 
 bool row(FILE* output, const char* tag, const char* builder,
          const number* fields, size_t count,
-         const real* floating = nullptr, size_t floating_count = 0) noexcept {
+         const real* floating = nullptr, size_t floating_count = 0,
+         const working_fitch_index_metrics* index=nullptr,const resident_spr_budget* scoring=nullptr) noexcept {
   if (fprintf(output, "%s %s", tag, builder) < 0) return false;
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].name,
                 static_cast<unsigned long long>(fields[i].value)) < 0) return false;
   for (size_t i = 0; i < floating_count; ++i)
     if (fprintf(output, " %s=%a", floating[i].name, floating[i].value) < 0) return false;
-  return fputc('\n', output) != EOF;
+  return write_walk_scoring_fields(output,"last_scan_",index,scoring) && fputc('\n', output) != EOF;
 }
 
 bool assignment(FILE* output, const char* builder, uint64_t index, uint64_t id,
@@ -134,7 +136,7 @@ bool write_merger_walk_weighted_response(FILE* output, const char* builder,
     const real temperature[]{{"temperature",last.temperature}};
     static_assert(sizeof(witness) / sizeof(*witness) == 32);
     if (!row(output,"merger_walk_weighted_job",builder,job,58,temperatures,2) ||
-        !row(output,"merger_walk_weighted_last",builder,witness,32,temperature,1) ||
+        !row(output,"merger_walk_weighted_last",builder,witness,32,temperature,1,&scan.index,&j.scoring_budget) ||
         !assignment(output,builder,i,j.id,0,report.baseline[i]) ||
         !assignment(output,builder,i,j.id,1,report.endpoint[i])) return false;
   }

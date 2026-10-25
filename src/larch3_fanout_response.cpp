@@ -7,12 +7,14 @@ namespace {
 struct number { const char* name; uint64_t value; };
 bool row(FILE* output, const char* tag, const char* builder,
          const number* fields, size_t count,const working_fitch_index_metrics* index=nullptr,
-         const resident_spr_budget* scoring=nullptr) noexcept {
+         const resident_spr_budget* scoring=nullptr,bool inner_walk=false) noexcept {
   if (fprintf(output, "%s %s", tag, builder) < 0) return false;
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].name,
                 static_cast<unsigned long long>(fields[i].value)) < 0) return false;
-  return (!index||(scoring&&write_radius_scoring_fields(output,"",*index,*scoring))) && fputc('\n', output) != EOF;
+  const bool written=inner_walk ? write_walk_scoring_fields(output,"last_scan_",index,scoring)
+    : (!index||(scoring&&write_radius_scoring_fields(output,"",*index,*scoring)));
+  return written && fputc('\n', output) != EOF;
 }
 }
 
@@ -89,7 +91,8 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
       {"native_total_ns",walk.total_ns}
     };
     static_assert(sizeof(fields) / sizeof(*fields) == 63);
-    if (!row(output, "merger_walk_fanout_walk", builder, fields, 63)) return false;
+    if (!row(output, "merger_walk_fanout_walk", builder, fields, 63,
+             &last.scan.index,&job.scoring_budget,true)) return false;
   }
   uint64_t ids[4]{};
   for (size_t i = 0; i < common.count; ++i) ids[i] = common.phase.jobs[i].id;

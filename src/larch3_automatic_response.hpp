@@ -14,6 +14,11 @@ struct resident_spr_budget;
 // This helper writes no row/newline and never prints another owner alias.
 bool write_radius_scoring_fields(FILE*,const char* prefix,
     const working_fitch_index_metrics&,const resident_spr_budget&) noexcept;
+// LAST inner-walk scan only; the optional primary SERIAL budget is the whole
+// trajectory/factory history, emitted once with unprefixed budget keys.
+// Null pointers mean unavailable observations and produce no fields.
+bool write_walk_scoring_fields(FILE*,const char* index_prefix,
+    const working_fitch_index_metrics* last_index,const resident_spr_budget* primary_budget) noexcept;
 // LAST normal factory only: logical rows plus ONE distinct parallel budget
 // group. No duplicated parallel.last cache metrics or SUM of copied LAST rows.
 bool write_radius_scoring_last_fields(FILE*,const resident_merger_auto_best_report&) noexcept;

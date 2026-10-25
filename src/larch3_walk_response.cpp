@@ -1,4 +1,5 @@
 #include "larch3_walk_response.hpp"
+#include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 
 namespace ogi_phylo::larch3 {
@@ -6,12 +7,13 @@ namespace {
 struct number { const char* name; uint64_t value; };
 
 bool row(FILE* output, const char* tag, const char* builder,
-         const number* fields, size_t count) noexcept {
+         const number* fields, size_t count,const working_fitch_index_metrics* index=nullptr,
+         const resident_spr_budget* scoring=nullptr) noexcept {
   if (fprintf(output, "%s %s", tag, builder) < 0) return false;
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].name,
                 static_cast<unsigned long long>(fields[i].value)) < 0) return false;
-  return fputc('\n', output) != EOF;
+  return write_walk_scoring_fields(output,"last_scan_",index,scoring) && fputc('\n', output) != EOF;
 }
 
 bool assignment(FILE* output, const char* builder, uint64_t index, uint64_t id,
@@ -97,7 +99,7 @@ bool write_merger_walk_budgeted_response(FILE* output, const char* builder,
     };
     static_assert(sizeof(witness) / sizeof(*witness) == 31);
     if (!row(output, "merger_walk_budgeted_job", builder, job, 36) ||
-        !row(output, "merger_walk_budgeted_last", builder, witness, 31) ||
+        !row(output, "merger_walk_budgeted_last", builder, witness, 31,&scan.index,&j.scoring_budget) ||
         !assignment(output, builder, i, j.id, 0, report.baseline[i]) ||
         !assignment(output, builder, i, j.id, 1, report.endpoint[i])) return false;
   }

@@ -20,8 +20,9 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
   return (!last||write_radius_scoring_last_fields(output,*last)) && fputc('\n',output)!=EOF;
 }
 }
-bool write_radius_scoring_fields(FILE* output,const char* prefix,
-    const working_fitch_index_metrics& index,const resident_spr_budget& budget) noexcept {
+namespace {
+bool radius_scoring_fields(FILE* output,const char* prefix,
+    const working_fitch_index_metrics& index,const resident_spr_budget& budget,bool include_budget) noexcept {
   if(!output||ferror(output)||!prefix)return false;
   for(size_t i=0;;++i){
     if(i>31)return false;
@@ -41,10 +42,31 @@ bool write_radius_scoring_fields(FILE* output,const char* prefix,
     {"serial_scoring_peak_bytes",budget.peak_bytes},{"serial_scoring_scratch_peak_bytes",budget.scratch_peak_bytes},
     {"serial_scoring_allocations",budget.allocations},{"serial_scoring_tracked_copy_bytes",budget.tracked_copy_bytes}
   };
-  bool observed{};for(const auto& field:fields)observed=observed||field.value;
+  const size_t count=include_budget?22:16;
+  bool observed{};for(size_t i=0;i<count;++i)observed=observed||fields[i].value;
   if(!observed)return true;
-  for(const auto& field:fields)
-    if(fprintf(output," %s%s=%llu",prefix,field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  for(size_t i=0;i<count;++i)
+    if(fprintf(output," %s%s=%llu",prefix,fields[i].name,static_cast<unsigned long long>(fields[i].value))<0)return false;
+  return true;
+}
+}
+bool write_radius_scoring_fields(FILE* output,const char* prefix,
+    const working_fitch_index_metrics& index,const resident_spr_budget& budget) noexcept {
+  return radius_scoring_fields(output,prefix,index,budget,true);
+}
+bool write_walk_scoring_fields(FILE* output,const char* prefix,
+    const working_fitch_index_metrics* index,const resident_spr_budget* budget) noexcept {
+  if(!output||ferror(output))return false;
+  if(index&&!radius_scoring_fields(output,prefix,*index,{},false))return false;
+  if(!budget)return true;
+  const number fields[]{
+    {"serial_scoring_limit_bytes",budget->limit_bytes},{"serial_scoring_current_bytes",budget->current_bytes},
+    {"serial_scoring_peak_bytes",budget->peak_bytes},{"serial_scoring_scratch_peak_bytes",budget->scratch_peak_bytes},
+    {"serial_scoring_allocations",budget->allocations},{"serial_scoring_tracked_copy_bytes",budget->tracked_copy_bytes}
+  };
+  bool observed{};for(const auto& field:fields)observed=observed||field.value;
+  if(observed)for(const auto& field:fields)
+    if(fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0)return false;
   return true;
 }
 bool write_radius_scoring_last_fields(FILE* output,const resident_merger_auto_best_report& report) noexcept {

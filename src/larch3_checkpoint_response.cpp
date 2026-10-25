@@ -1,4 +1,5 @@
 #include "larch3_checkpoint_response.hpp"
+#include "larch3_automatic_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 
 namespace ogi_phylo::larch3 {
@@ -6,12 +7,13 @@ namespace {
 struct number { const char* name; uint64_t value; };
 
 bool row(FILE* output, const char* tag, const char* builder,
-         const number* fields, size_t count) noexcept {
+         const number* fields, size_t count,const working_fitch_index_metrics* index=nullptr,
+         const resident_spr_budget* scoring=nullptr) noexcept {
   if (fprintf(output, "%s %s", tag, builder) < 0) return false;
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].name,
                 static_cast<unsigned long long>(fields[i].value)) < 0) return false;
-  return fputc('\n', output) != EOF;
+  return write_walk_scoring_fields(output,"last_scan_",index,scoring) && fputc('\n', output) != EOF;
 }
 
 bool assignment(FILE* output, const char* builder, bool baseline, bool combined,
@@ -139,7 +141,7 @@ bool write_merger_walk_checkpoints_body(FILE* output, const char* builder,
       };
       static_assert(sizeof(witness) / sizeof(*witness) == 32);
       if (!row(output, combined ? "merger_walk_checkpoints_fanout_job" : "merger_walk_checkpoints_job", builder, native, 37) ||
-          !row(output, combined ? "merger_walk_checkpoints_fanout_last" : "merger_walk_checkpoints_last", builder, witness, 32) ||
+          !row(output, combined ? "merger_walk_checkpoints_fanout_last" : "merger_walk_checkpoints_last", builder, witness, 32,&scan.index) ||
           !assignment(output, builder, false, combined, level.index, i, job.id, job.checkpoint)) return false;
     }
   }
@@ -163,7 +165,8 @@ bool write_merger_walk_checkpoints_body(FILE* output, const char* builder,
       {"whole_working_peak_bytes",report.working[i].peak_bytes},{"whole_assigned_peak_bytes",report.assigned[i].peak_bytes}
     };
     static_assert(sizeof(outcome) / sizeof(*outcome) == 28);
-    if (!row(output, combined ? "merger_walk_checkpoints_fanout_final" : "merger_walk_checkpoints_final", builder, outcome, combined ? 28 : 16)) return false;
+    if (!row(output, combined ? "merger_walk_checkpoints_fanout_final" : "merger_walk_checkpoints_final", builder, outcome, combined ? 28 : 16,
+             nullptr,&report.phase.jobs[i].scoring_budget)) return false;
   }
   return true;
 }
