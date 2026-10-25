@@ -1,4 +1,4 @@
-#include "final_context_fixture.hpp"
+#include "weighted_refresh_fixture.hpp"
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
@@ -21,6 +21,11 @@ larch3::automatic_run_options operation(){larch3::automatic_run_options p{};p.to
   p.rounds.selection.switch_after=100;p.rounds.selection.min_leaves=2;p.rounds.selection.max_leaves=8;p.rounds.selection.selection_seed=1979;p.rounds.selection.radius=2;p.rounds.selection.pair_cap=8;
   p.rounds.radii.max_stages=1;p.rounds.radii.scoring.query_bytes=0;p.rounds.radii.scoring.delta_ceiling=-1;p.rounds.source_bytes=p.rounds.initial_tree_bytes=16*mib;p.rounds.sampling_domain=domain::minimum_edge_weight;return p;}
 fc::model model(float weight){fc::model m{};m.nodes=6;m.name[3]='c';m.name[4]='a';m.name[5]='b';fc::add(m,0,1,0,-0.0f);fc::add(m,1,2,0,0);fc::add(m,1,3,1,0);fc::add(m,2,4,0,0);fc::add(m,2,5,1,weight);return m;}
+fc::model refresh_model(){const auto source=weighted_refresh_test::initial();fc::model m{};m.nodes=source.tree.count;
+  for(uint64_t n=0;n<m.nodes;++n){m.name[n]=source.names[n];for(unsigned p=0;p<3;++p)m.state[n][p]=uint8_t(source.tree.nodes[n].bases[p]);}
+  // The mature CT topology has a strict R2 winner. A mandatory UA weight
+  // keeps the original sampled objective -.5 as positive-weight moves accrue.
+  for(uint64_t n=0;n<m.nodes;++n)for(uint64_t c=0;c<source.tree.nodes[n].degree;++c)fc::add(m,n,source.tree.nodes[n].children[c],c,n?0.0f:-.5f);return m;}
 bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,error& e){larch3::object_handle g{};larch3::resident_merger_begin_report r{};return w.load("base",path,g,e)&&w.begin_merger("builder",g,h,r,e)&&w.drop_graph(g,e);}
 void released(const chunk& r){const auto& n=r.work.rounds;const auto& b=n.last.last;CHECK(!n.initial_source.current_bytes&&!n.last.refresh_source.current_bytes&&!b.common.controller.current_bytes&&!b.parallel.working.current_bytes&&!b.parallel.scoring.current_bytes);
   for(unsigned i=0;i<4;++i)CHECK(!n.initial_trees[i].current_bytes&&!b.common.extracted[i].current_bytes&&!b.common.working[i].current_bytes&&!b.common.assigned[i].current_bytes&&!b.query[i].current_bytes);}
@@ -35,7 +40,7 @@ void early_constraints(const char* path){memory_budget main{64*mib};error e{};{l
     REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(cursor.matches(after.state)&&same_owner(before,after));released(r);}
   auto bad=p;bad.drift.enabled=true;const auto memory=observe(main);CHECK(!w.begin_merger_automatic(h,12,bad,r,e)&&!r.admitted&&!r.work.rounds.initial.snapshot.attempted&&same(memory,observe(main)));
   REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(cursor.matches(after.state)&&same_owner(before,after));
-  auto legacy=p.rounds;legacy.sampling_domain=domain::minimum_records;larch3::resident_merger_auto_rounds_report old{};REQUIRE(w.collect_merger_auto_rounds(h,12,2,legacy,old,e));
+  auto legacy=p.rounds;legacy.patience=4;legacy.sampling_domain=domain::minimum_records;larch3::resident_merger_auto_rounds_report old{};REQUIRE(w.collect_merger_auto_rounds(h,12,2,legacy,old,e));
   CHECK(old.completed&&old.count==2&&old.initial.preparation.prepared&&!old.initial.weight_preparation.attempted&&old.baseline_added==2&&!old.observed_sampled_edge_weight&&!old.best_sampled_edge_weight);
  }CHECK(!main.current());}
 void progress_and_revision(const char* path,const char* lower){memory_budget main{64*mib},scratch{8*mib};error e{};
@@ -62,14 +67,14 @@ void admission(const char* path,bool enough,bool counted){auto o=options();o.agg
     const saved before{cursor};const saved report{r};auto& alias=*reinterpret_cast<error*>(&cursor);CHECK(!w.collect_merger_auto_chunk(h,12,1,p,cursor,r,alias)&&before.matches(cursor)&&report.matches(r));}
  }CHECK(!main.current());}
 void failures_and_retry(const char* path,bool prefix){memory_budget main{64*mib};error e{};{larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));auto p=operation();
-  if(prefix){p.rounds.radii.max_stages=2;p.rounds.radii.refresh_whole=true;p.rounds.radii.refresh_seed=1979;p.rounds.radii.refresh_source_bytes=1;p.rounds.radii.scoring.delta_ceiling=0;p.rounds.radii.scoring.all_scored=true;}else p.rounds.source_bytes=1;
+  if(prefix){p.rounds.selection.pair_cap=64;p.rounds.radii.max_stages=2;p.rounds.radii.refresh_whole=true;p.rounds.radii.refresh_seed=1979;p.rounds.radii.refresh_source_bytes=1;p.rounds.radii.scoring.delta_ceiling=0;p.rounds.radii.scoring.all_scored=true;}else p.rounds.source_bytes=1;
   const auto current=main.current(),held=w.reserved_bytes();chunk r{};CHECK(!w.begin_merger_automatic(h,12,p,r,e)&&r.admitted&&!r.completed&&e.code==errc::resource_limit);status s{};REQUIRE(w.inspect_merger_automatic(h,s,e));
   CHECK(s.initialized&&s.ready&&s.usable&&!s.stale&&s.state.progress.terminal&&s.state.progress.failed&&!s.state.progress.next_iteration&&s.state.progress.attempted_iterations==1&&!s.state.progress.completed_iterations&&
     s.state.progress.public_add_attempts==r.work.public_add_attempts&&main.current()==current&&w.reserved_bytes()==held);
   if(prefix)CHECK(r.work.rounds.baseline_added==1&&r.work.rounds.alternatives_added==1&&r.work.public_add_attempts==2&&r.work.rounds.initial.rows[0].sampling.selected_edge_weight==-.5&&
     r.work.rounds.last.last_refresh.snapshot.attempted&&!r.work.rounds.last.last_refresh.snapshot.complete);
   else CHECK(!r.work.public_add_attempts&&r.work.rounds.initial.snapshot.attempted&&!r.work.rounds.initial.snapshot.complete);released(r);
-  p=operation();REQUIRE(w.begin_merger_automatic(h,12,p,r,e));observation(r,-.5);REQUIRE(w.inspect_merger_automatic(h,s,e));CHECK(!s.state.progress.failed&&!s.state.progress.terminal&&s.state.progress.next_iteration==1);
+  p=operation();if(prefix)p.rounds.selection.pair_cap=64;REQUIRE(w.begin_merger_automatic(h,12,p,r,e));observation(r,-.5);REQUIRE(w.inspect_merger_automatic(h,s,e));CHECK(!s.state.progress.failed&&!s.state.progress.terminal&&s.state.progress.next_iteration==1);
  }CHECK(!main.current());}
 void cancellation(const char* path){auto o=options();ogi::stop_source stop{};o.cancellation=stop.get_token();memory_budget main{64*mib};error e{};
  {larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));auto p=operation();chunk r{};REQUIRE(w.begin_merger_automatic(h,12,p,r,e));status before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));const saved prior{before.state};const auto memory=observe(main);REQUIRE(stop.request_stop());
@@ -77,7 +82,7 @@ void cancellation(const char* path){auto o=options();ogi::stop_source stop{};o.c
   REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(prior.matches(after.state)&&same_owner(before,after));released(r);
  }CHECK(!main.current());}
 } // namespace
-int main(){char directory[]="/tmp/ogi-weight-domain-guards-XXXXXX";if(!mkdtemp(directory))return 1;char paths[2][512]{};
-  for(unsigned i=0;i<2;++i){snprintf(paths[i],sizeof paths[i],"%s/source%u.pb",directory,i);memory_budget source{16*mib},writer{8*mib};graph g{};error e{};if(!fc::emit(model(i?-1.0f:-.5f),g,{.memory=&source},e)||!save_native(g,paths[i],writer,e))return 1;}
-  early_constraints(paths[0]);progress_and_revision(paths[0],paths[1]);admission(paths[0],false,false);admission(paths[0],true,false);admission(paths[0],true,true);failures_and_retry(paths[0],false);failures_and_retry(paths[0],true);cancellation(paths[0]);
+int main(){char directory[]="/tmp/ogi-weight-domain-guards-XXXXXX";if(!mkdtemp(directory))return 1;char paths[3][512]{};
+  for(unsigned i=0;i<3;++i){snprintf(paths[i],sizeof paths[i],"%s/source%u.pb",directory,i);memory_budget source{16*mib},writer{8*mib};graph g{};error e{};if(!fc::emit(i==2?refresh_model():model(i?-1.0f:-.5f),g,{.memory=&source},e)||!save_native(g,paths[i],writer,e))return 1;}
+  early_constraints(paths[0]);progress_and_revision(paths[0],paths[1]);admission(paths[0],false,false);admission(paths[0],true,false);admission(paths[0],true,true);failures_and_retry(paths[0],false);failures_and_retry(paths[2],true);cancellation(paths[0]);
   for(const auto* path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("weight domain guards pass: COUNT1/drift-off prework, finite negative original/best progress, tamper/revision/reset, exact held budgets, source-free snapshots, failed-prefix restart and cancellation");return failures?1:0;}
