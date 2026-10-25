@@ -861,8 +861,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   const bool all_moves = copied.move_policy == automatic_move_policy::all_profitable;
   if (all_moves && (scoring.parsimony_coefficient != 1 || scoring.novelty_coefficient ||
       scoring.delta_ceiling != -1 || scoring.all_scored || scoring.max_moves ||
-      selection.novelty.novelty_penalty || (drift && drift->operation.enabled))) {
-    fail(err,errc::invalid_graph,0,"automatic ALL requires canonical strict unweighted scoring and disabled novelty/drift");
+      selection.novelty.novelty_penalty)) {
+    fail(err,errc::invalid_graph,0,"automatic ALL requires canonical strict unweighted scoring and disabled novelty");
     return finish(false);
   }
   if (!valid_radius_scoring(options_.radius_scoring)) {

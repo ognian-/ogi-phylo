@@ -58,7 +58,8 @@ Use `rounds(all_profitable,...)` to collect every strictly profitable directed
 SPR record in traversal order. This move policy is independent of source-tree
 selection through `sampling(all_local,...)` or `sampling(all_uniform,...)`.
 Ordinary ALL requires K=0; begin retains MAX_LEAVES as its final argument and
-reports the saved policy with `max_moves=0`. ALL drift remains unsupported.
+reports the saved policy with `max_moves=0`. ALL normal rounds support either
+drift mode with the four minimum-record source modes.
 
 ```text
 merger_optimize(builder,1979,12,4,sampling(minimum,134217728,134217728),rounds(all_profitable,2,2,2,8192,0));
@@ -76,7 +77,7 @@ checkpoints and skip fanout. The verified baseline stays private; an attempt
 that accepts no move makes no public addition.
 
 ```text
-merger_optimize_drift_begin(builder,2718,8,0,sampling(minimum,134217728,134217728),rounds(3,1,1,64,0),drift(walk_only,uniform,final,3,1,0,1000,1000000,1));
+merger_optimize_drift_begin(builder,2718,4,0,sampling(minimum,134217728,134217728),rounds(all_profitable,5,1,1,64,0),drift(walk_only,uniform,final,1,0,0,1000,1000000,1));
 ```
 
 The drift tuple selects uniform/weighted moves, final/checkpoints publication,

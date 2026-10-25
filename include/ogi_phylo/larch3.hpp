@@ -1148,7 +1148,8 @@ struct automatic_round_options {
   // Native strict ALL replays every profitable directed record in traversal
   // order, with no K truncation. It requires parsimony_coefficient1,
   // novelty_coefficient0, delta_ceiling-1, all_scored=false and max_moves0,
-  // disabled positive novelty and disabled drift.
+  // disabled positive novelty. Drift uses its independent policy within the
+  // supported minimum-record sampling domains.
   // Source sampling objectives, clade selection, radius refresh and resume are
   // independent. Weighted recipe/evaluation observations remain zero in ALL.
   automatic_move_policy move_policy{automatic_move_policy::weighted_best};

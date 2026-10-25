@@ -10,10 +10,10 @@ struct all_fields {
   bool include_max{}, include_last{};
   uint64_t profitable{}, selected{}, attempted{}, verified{}, completed{}, ordinal{};
 };
-bool valid_moves(const automatic_round_options& operation,bool drift=false) noexcept {
+bool valid_moves(const automatic_round_options& operation) noexcept {
   if (operation.move_policy==automatic_move_policy::weighted_best) return true;
   const auto& scoring=operation.radii.scoring;
-  return operation.move_policy==automatic_move_policy::all_profitable && !drift &&
+  return operation.move_policy==automatic_move_policy::all_profitable &&
     !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
     !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;
 }
@@ -166,7 +166,7 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
-  if (!valid_moves(operation.rounds,operation.drift.enabled) || !valid_drift_mode(operation.drift)) return false;
+  if (!valid_moves(operation.rounds) || !valid_drift_mode(operation.drift)) return false;
   const all_fields all{true};
   const number fields[]{
     {"initialized",p.initialized},{"next_iteration",p.next_iteration},
@@ -308,7 +308,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   const bool drift_enabled=r.operation.drift.enabled;
   const bool all_moves=r.operation.rounds.move_policy==automatic_move_policy::all_profitable;
   all_fields summary_all{}, policy_all{};
-  if (!valid_moves(r.operation.rounds,drift_enabled) || !valid_drift_mode(r.operation.drift) ||
+  if (!valid_moves(r.operation.rounds) || !valid_drift_mode(r.operation.drift) ||
       (all_moves && !prepare_all_fields(work.last.last.common,size_t(r.count),true,summary_all))) return false;
   const bool weight_mode=r.operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight;
   const bool rf_enabled=rf_mode(r.operation.rounds.sampling_domain);
@@ -380,7 +380,7 @@ bool write_merger_optimize_status_response(FILE* output,const char* builder,
     {"start",r.state.start},{"count",r.state.count}
   };
   const bool ua_mode=r.initialized && r.state.operation.rounds.root_policy==mutation_record_root_policy::exclude_ua;
-  if (r.initialized && (!valid_moves(r.state.operation.rounds,r.state.operation.drift.enabled) ||
+  if (r.initialized && (!valid_moves(r.state.operation.rounds) ||
                        !valid_drift_mode(r.state.operation.drift))) return false;
   if (r.initialized && ((r.state.operation.rounds.root_policy!=mutation_record_root_policy::include_ua && !ua_mode) ||
       (ua_mode && r.state.operation.rounds.sampling_domain!=tree_sampling_domain::minimum_records))) return false;

@@ -9,10 +9,10 @@ struct all_fields {
   bool include_max{}, include_last{};
   uint64_t profitable{}, selected{}, attempted{}, verified{}, completed{}, ordinal{};
 };
-bool valid_moves(const automatic_round_options& operation,bool drift=false) noexcept {
+bool valid_moves(const automatic_round_options& operation) noexcept {
   if (operation.move_policy==automatic_move_policy::weighted_best) return true;
   const auto& scoring=operation.radii.scoring;
-  return operation.move_policy==automatic_move_policy::all_profitable && !drift &&
+  return operation.move_policy==automatic_move_policy::all_profitable &&
     !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
     !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;
 }
