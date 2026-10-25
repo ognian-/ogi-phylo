@@ -83,7 +83,7 @@ void rule(ckit::context& context,ckit::delta& delta,void* opaque) noexcept {
     }
     return;
   }
-  const gram::input_binding inputs[]{{context.subject().handle,true},{}};
+  const gram::input_binding inputs[]{{context.subject().handle,true},{{},false}};
   const auto& description=p.kind==57 ? gd::optimize_command_semantics() : p.kind==59 ? gd::optimize_session_command_semantics() : gd::optimize_drift_command_semantics();
   p.result=gram::apply(description,{inputs,2,{},leaf,&p,3},context,delta);
 }
@@ -122,10 +122,11 @@ void grammar_modes_and_facts() {
 void numeric_and_literal_order() {
   memory_budget main{64*mib},parse{16*mib}; error e{};
   {
-    larch3::workspace w{main,options()}; larch3::command_frontend front{parse}; char source[4096]{};
+    larch3::workspace w{main,options()}; larch3::command_frontend front{parse}; char source[4096]{}; uint64_t rejected_offset{};
     const auto reject=[&](const command_case& c,const char* message) {
       command(source,sizeof source,c); const auto memory=observe(main); larch3::dispatch_result r{};
       CHECK(front.begin(text(source),e) && front.refine(4,e)==larch3::parse_status::invalid && (!message || strstr(e.message,message)));
+      rejected_offset=e.offset;
       CHECK(!front.dispatch(w,nullptr,r,e) && !r.committed_commands && !w.object_count() && same(memory,observe(main)));
     };
     for (unsigned m=0;m<4;++m) for (unsigned session=0;session<2;++session) {
@@ -135,7 +136,7 @@ void numeric_and_literal_order() {
       c.number[9]=session ? "0" : "1"; reject(c,"object name exceeds 63 bytes"); c.name="builder"; reject(c,"subtraction underflow");
       c.number[0]="0*(18446744073709551615+1)"; reject(c,"addition overflow");
       c.number[0]="MISSING_SEED"; c.number[3]="MISSING_SOURCE"; reject(c,"unknown constant name");
-      CHECK(e.offset==uint64_t(strstr(source,"MISSING_SEED")-source)); c.number[0]="1979"; c.number[3]="16777216";
+      CHECK(rejected_offset==uint64_t(strstr(source,"MISSING_SEED")-source)); c.number[0]="1979"; c.number[3]="16777216";
       const char* invalid[]{"rf_minsum_extra","rf_minsum+0","(rf_maxsum_uniform)","\"rf_maxsum\""};
       for (auto bad:invalid) { c.mode=bad; reject(c,nullptr); }
     }

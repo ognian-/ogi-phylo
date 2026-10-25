@@ -28,7 +28,12 @@ bool open(larch3::workspace& w,const char* path,larch3::merger_handle& merger,er
   return w.load("source",path,g,e) && w.begin_merger("builder",g,merger,r,e) && w.drop_graph(g,e);
 }
 bool submit(larch3::command_frontend& front,larch3::workspace& w,const char* command,unsigned workers,FILE* output,error& e) {
-  larch3::dispatch_result r{}; return front.begin(text(command),e) && front.refine(workers,e)==larch3::parse_status::ready && front.dispatch(w,output,r,e);
+  larch3::dispatch_result r{};
+  if (!front.begin(text(command),e) || front.refine(workers,e)!=larch3::parse_status::ready || !front.dispatch(w,output,r,e)) {
+    fprintf(stderr,"RF grammar submission failed: code=%u offset=%llu message=%s command=%s\n",unsigned(e.code),
+      static_cast<unsigned long long>(e.offset),e.message,command); return false;
+  }
+  return true;
 }
 bool find(FILE* f,const char* tag,uint64_t ordinal,char (&line)[16384]) {
   if (fflush(f) || fseek(f,0,SEEK_SET)) return false; const auto n=strlen(tag);
@@ -158,8 +163,12 @@ void session(const char* path,const char* saved,unsigned mode,unsigned workers) 
     }
     // A fresh begin uses a proper two-tip fragment, while its signed
     // observation remains the original whole CURRENT's4/8.
+    // Earlier find() calls read the update stream; capture this new command
+    // separately rather than switching that stream back to writing mid-file.
+    fclose(output); output=tmpfile(); REQUIRE(output);
     snprintf(command,sizeof command,"merger_optimize_begin(builder,1979,0,2,sampling(%s,33554432,33554432),rounds(1,1,2,64,2));",modes[mode]);
-    REQUIRE(submit(front,w,command,workers,output,e)); REQUIRE(find(output,"merger_optimize_begin",1,row));
+    REQUIRE(submit(front,w,command,workers,output,e));
+    REQUIRE(find(output,"merger_optimize_begin",0,row));
     objective(row,maximum ? 8 : 4,maximum ? 8 : 4); CHECK(number(row,"last_proper",1) && number(row,"last_selected_leaves",2));
     fclose(output); CHECK(source_free(w,front,saved,workers,false,maximum,e));
   }
