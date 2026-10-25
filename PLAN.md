@@ -9,6 +9,37 @@ owns counting; App128–132 stays completed history. Commit concrete plans befor
 code, preserve failures/local commits, no pushes; root max4 native jobs. Complete
 all five, selecting each successor from verified results. No release/full20B gate.
 
+## Campaign136 — one shared index across parallel scan lanes: planned
+
+Selected after actual Run3 clean/drained closure08:36:01UTC, same goal3/5 ACTIVE.
+The verified cache-fit serial scan was5.4x faster with19.25x fewer node/site cells;
+now enable affected_ancestors on existing fresh TREE parallel collection.
+Prepare ONE index in already-advertised lane0 SCORE; initialize all active WORKs
+and bind private index/WORK/SCORE records once before dispatch. Check exact source,
+root/boundary/runtime IDs/live node+edge links/genomes against restored lane0;
+source pointer equality alone is insufficient. Worker queries read only cached
+arrays and their own WORK/SCORE, never mutable lane0 topology. Serial owner-bound
+score_trial remains exact. Lexical cache/bindings survive join/drain and retire
+before rank publication/return. No public cache owner, new pool/LIMIT or per-lane
+matrix; resident consumers stay explicitly disabled until deliberately enabled.
+
+Copied metrics count build/masks once and SUM only lane query work/time. Add
+query_workspace_bytes for private query payload; conservative global envelope
+is max(prepare bound, retained cache payload + SUM lane query peaks), distinct
+from actual per-budget peaks/RSS. Native60 working_fitch.hpp/.cpp+privatehelper;
+shared46 radius.cpp/privateheader+collect.cpp/.hpp+sampling_batch.cpp. Root docs.
+Evidence60 independent all-candidate TOTAL/UA/ranks versus full/serial controls,
+backend/access/fixed-UA/zero/permutation/ALL/uneven ranges/source-free outputs;
+ctest29 guards, c28 guardpeer after Cfreeze, shared46 SCIpeer, apptest60 qualifier,
+review30 production/evidence. Cover full baseline binding before trials, aliases,
+actual lane0 cache+scratch budget, aggregate LIMITs, cap/cancel/failure drain,
+uninitialized unused lanes/reuse and no consumable partial ranks. Compare fitting
+P1/P4 full/index modes honestly, preparation/workers SUM versus joined wall,
+cache/copy/owner/RSS bounds and identical controls; no required timing win.
+Root max4 compiler jobs/drained measurement window, external104.HESugZ.
+Reviewed docs/local commits and actual four-clean/native-drained closure count
+Run4 once, then derive the final implementation frontier from verified results.
+
 ## Campaign135 — scan-local affected-ancestor Fitch scoring: complete
 
 Selected after Run2 actual clean/drained closure07:49:15UTC, same goal2/5 ACTIVE.
