@@ -299,12 +299,19 @@ constexpr syntax_description optimize_outer_syntax{optimize_alternatives,1,true}
 constexpr atom optimize_random_keyword{atom_kind::literal,{"merger_optimize_random",22}};
 constexpr atom optimize_random_outer[]{optimize_random_keyword,opening,rn0,comma,re1,comma,re2,
   comma,re3,comma,re4,comma,re5,closing};
-constexpr production optimize_random_prefix[]{{uint32_t(merger_optimize_random_kind),0,optimize_random_outer,1}};
-constexpr syntax_description optimize_random_keywords{optimize_random_prefix,1,false};
-constexpr production optimize_random_alternatives[]{
-  {uint32_t(merger_optimize_random_kind),uint64_t{1}<<(merger_optimize_random_kind-1),optimize_random_outer,14}
+constexpr atom optimize_random_begin_keyword{atom_kind::literal,{"merger_optimize_random_begin",28}};
+constexpr atom optimize_random_begin_outer[]{optimize_random_begin_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,closing};
+constexpr production optimize_random_prefix[]{
+  {uint32_t(merger_optimize_random_kind),0,optimize_random_outer,1},
+  {uint32_t(merger_optimize_random_begin_kind),0,optimize_random_begin_outer,1}
 };
-constexpr syntax_description optimize_random_outer_syntax{optimize_random_alternatives,1,true};
+constexpr syntax_description optimize_random_keywords{optimize_random_prefix,2,false};
+constexpr production optimize_random_alternatives[]{
+  {uint32_t(merger_optimize_random_kind),uint64_t{1}<<(merger_optimize_random_kind-1),optimize_random_outer,14},
+  {uint32_t(merger_optimize_random_begin_kind),uint64_t{1}<<(merger_optimize_random_begin_kind-1),optimize_random_begin_outer,14}
+};
+constexpr syntax_description optimize_random_outer_syntax{optimize_random_alternatives,2,true};
 constexpr atom optimize_begin_keyword{atom_kind::literal,{"merger_optimize_begin",21}};
 constexpr atom optimize_step_keyword{atom_kind::literal,{"merger_optimize_step",20}};
 constexpr atom optimize_status_keyword{atom_kind::literal,{"merger_optimize_status",22}};
@@ -1168,6 +1175,7 @@ ckit::grammar::status recognize_optimize_random_command(ckit::context& context,
   if (targeted!=status::matched) return targeted;
   output={}; output.problem=context.subject().source;
   if (prefix.count!=1) return status::invalid;
+  output.kind=prefix.matches[0].id;
   original_arguments arguments{};
   const auto composed=compose_original_arguments(context,begin,end,arguments);
   if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
@@ -1180,7 +1188,8 @@ ckit::grammar::status recognize_optimize_random_command(ckit::context& context,
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
   if (matches.count!=1) return status::invalid;
-  optimize_random_command_syntax prepared{}; prepared.outer=arguments; prepared.candidates=matches.matches[0].candidates;
+  optimize_random_command_syntax prepared{}; prepared.kind=matches.matches[0].id;
+  prepared.outer=arguments; prepared.candidates=matches.matches[0].candidates;
   for (size_t i=0;i<6;++i) {
     const auto& capture=matches.matches[0].captures[i];
     if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
@@ -1191,11 +1200,14 @@ ckit::grammar::status recognize_optimize_random_command(ckit::context& context,
   }
   output=prepared; return status::matched;
 }
-const char* optimize_random_command_signature() noexcept {
-  return "expected merger_optimize_random(M,SAMPLE_SEED,MOVE_SEED,START,sampling,random)";
+const char* optimize_random_command_signature(uint64_t kind) noexcept {
+  return kind==merger_optimize_random_begin_kind
+    ? "expected merger_optimize_random_begin(M,SAMPLE_SEED,MOVE_SEED,START,sampling,random)"
+    : "expected merger_optimize_random(M,SAMPLE_SEED,MOVE_SEED,START,sampling,random)";
 }
-const char* optimize_random_signature() noexcept {
-  return "expected random(ITERATIONS,PATIENCE,ALTERNATIVES,TOTAL_ATTEMPTS)";
+const char* optimize_random_signature(uint64_t kind) noexcept {
+  return kind==merger_optimize_random_begin_kind ? "expected random(TOTAL,PATIENCE,ALTERNATIVES,TOTAL_ATTEMPTS)"
+    : "expected random(ITERATIONS,PATIENCE,ALTERNATIVES,TOTAL_ATTEMPTS)";
 }
 ckit::grammar::status recognize_optimize_random(ckit::context& context,
     token_range range, ckit::grammarlet_handle expected_parent, optimize_random_syntax& output) noexcept {

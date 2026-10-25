@@ -85,6 +85,30 @@ constexpr clause optimize_random_clauses[]{
   {optimize_random_matches[10],3,0,0,{},false,true,0},{optimize_random_matches[11],3,0,0,{},false,true,0}
 };
 constexpr semantic_description optimize_random_meaning{inputs,2,optimize_random_clauses,12,command_key,ckit::fact_domain::semantic};
+// A separate12-clause meaning stays within the existing16-alternative bound.
+constexpr predicate optimize_random_begin_matches[][3]{
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,3},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,4},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,6},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,8},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,9},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,10},{0,15,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,merger_optimize_random_begin_kind},{0,13,__UINT64_MAX__,11},{0,15,__UINT64_MAX__,1}}
+};
+constexpr clause optimize_random_begin_clauses[]{
+  {optimize_random_begin_matches[0],3,1,0,{},false,true,0},{optimize_random_begin_matches[1],3,1,0,{},false,true,0},
+  {optimize_random_begin_matches[2],3,1,0,{},false,true,0},{optimize_random_begin_matches[3],3,1,0,{},false,true,0},
+  {optimize_random_begin_matches[4],3,1,0,{},false,true,0},{optimize_random_begin_matches[5],3,1,0,{},false,true,0},
+  {optimize_random_begin_matches[6],3,1,0,{},false,true,0},{optimize_random_begin_matches[7],3,1,0,{},false,true,0},
+  {optimize_random_begin_matches[8],3,1,0,{},false,true,0},{optimize_random_begin_matches[9],3,1,0,{},false,true,0},
+  {optimize_random_begin_matches[10],3,1,0,{},false,true,0},{optimize_random_begin_matches[11],3,1,0,{},false,true,0}
+};
+constexpr semantic_description optimize_random_begin_meaning{inputs,2,optimize_random_begin_clauses,12,command_key,ckit::fact_domain::semantic};
 constexpr optimize_number_rule optimize_random_numbers[]{
   {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},{8,0,__UINT64_MAX__,nullptr},
   {9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},{10,1,__UINT64_MAX__,"TREE_BYTES must be positive"},
@@ -605,6 +629,12 @@ remaining_constraint remaining_numeric_constraint(uint16_t action, size_t number
 
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept { return optimize_meaning; }
 const ckit::grammar::semantic_description& optimize_random_command_semantics() noexcept { return optimize_random_meaning; }
+const ckit::grammar::semantic_description& optimize_random_begin_command_semantics() noexcept { return optimize_random_begin_meaning; }
+optimize_number_rule optimize_random_begin_numeric_rule(size_t number) noexcept {
+  if (number==5) return {11,1,__UINT64_MAX__,"TOTAL must be positive"};
+  if (number==6) return {12,0,__UINT64_MAX__,nullptr};
+  return optimize_random_numeric_rule(number);
+}
 optimize_number_rule optimize_random_numeric_rule(size_t number) noexcept {
   return number<9 ? optimize_random_numbers[number] : optimize_number_rule{};
 }

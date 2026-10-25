@@ -380,25 +380,36 @@ template<class T> bool random_counts_valid(const T& r,const random_round_options
     checked_add(r.rejected_pairs,r.generated,accounted) && accounted<=r.attempted_pairs &&
     r.public_add_attempts<=r.generated+1 && r.public_add_attempts>=r.alternatives_added+r.baseline_added;
 }
-bool random_report_valid(const resident_merger_random_rounds_report& r,size_t& alternatives) noexcept {
-  const auto& o=r.operation; const auto& last=r.last;
+struct random_response_context { uint64_t first{},total{}; };
+bool random_options_valid(const random_round_options& o,bool cursor) noexcept {
   const bool minimum=o.sampling_domain==tree_sampling_domain::minimum_records;
   const bool all=o.sampling_domain==tree_sampling_domain::all_local || o.sampling_domain==tree_sampling_domain::all_uniform;
   const bool weight=o.sampling_domain==tree_sampling_domain::minimum_edge_weight;
-  if (r.count!=1 || !o.max_iterations || o.max_iterations>4 || !o.patience || o.patience>4 ||
+  return !(!o.max_iterations || o.max_iterations>4 || (!cursor && (!o.patience || o.patience>4)) ||
       !o.max_alternatives || o.max_alternatives>10 || !o.total_attempts || o.total_attempts>100 ||
-      !o.source_bytes || !o.tree_bytes || r.attempted_iterations>o.max_iterations ||
-      r.completed_iterations>r.attempted_iterations || (!minimum && !all && !weight && !rf_mode(o.sampling_domain)) ||
+      !o.source_bytes || !o.tree_bytes || (!minimum && !all && !weight && !rf_mode(o.sampling_domain)) ||
       (o.sampling_policy!=minimum_sampling_policy::local_edges && o.sampling_policy!=minimum_sampling_policy::full_minimum_trees) ||
       (all && o.sampling_policy!=minimum_sampling_policy::local_edges) ||
       (o.root_policy!=mutation_record_root_policy::include_ua && o.root_policy!=mutation_record_root_policy::exclude_ua) ||
-      (!minimum && o.root_policy==mutation_record_root_policy::exclude_ua)) return false;
+      (!minimum && o.root_policy==mutation_record_root_policy::exclude_ua));
+}
+bool random_report_valid(const resident_merger_random_rounds_report& r,size_t& alternatives,
+    const random_response_context* context=nullptr) noexcept {
+  const auto& o=r.operation; const auto& last=r.last;
+  const bool weight=o.sampling_domain==tree_sampling_domain::minimum_edge_weight;
+  const auto first=context ? context->first : uint64_t{0};
+  const auto total=context ? context->total : o.max_iterations;
+  if (r.count!=1 || !random_options_valid(o,bool(context)) || !total || first>=total ||
+      r.attempted_iterations>o.max_iterations || r.attempted_iterations>total-first ||
+      r.completed_iterations>r.attempted_iterations) return false;
   uint64_t stride{},window{},last_id{},pairs{},generated{},added{},baseline{},public_attempts{},rejected{},draws{};
-  if (!checked_add(o.max_alternatives,1,stride) || !checked_mul(stride,o.max_iterations,window) ||
-      !checked_add(r.start,window-1,last_id)) return false;
+  uint64_t attempt_bound{};
+  if (!checked_add(o.max_alternatives,1,stride) || !checked_mul(stride,total,window) ||
+      !checked_add(r.start,window-1,last_id) || (context && !checked_mul(total,o.total_attempts,attempt_bound))) return false;
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
-    if (!t.attempted || t.iteration!=i || t.sample_id!=r.start+i*stride || !random_counts_valid(t,o) ||
+    if (!t.attempted || t.iteration!=first+i || t.sample_id!=r.start+(first+i)*stride || !random_counts_valid(t,o) ||
+        (context && t.initial_rng_state!=(i ? r.iterations[i-1].final_rng_state : r.initial_rng_state)) ||
         !checked_add(pairs,t.attempted_pairs,pairs) || !checked_add(rejected,t.rejected_pairs,rejected) ||
         !checked_add(generated,t.generated,generated) || !checked_add(added,t.alternatives_added,added) ||
         !checked_add(baseline,t.baseline_added,baseline) || !checked_add(public_attempts,t.public_add_attempts,public_attempts) ||
@@ -408,6 +419,7 @@ bool random_report_valid(const resident_merger_random_rounds_report& r,size_t& a
   }
   if (pairs!=r.attempted_pairs || rejected!=r.rejected_pairs || generated!=r.generated || added!=r.alternatives_added ||
       baseline!=r.baseline_added || public_attempts!=r.public_add_attempts || draws!=r.rng_draws ||
+      (context && r.final_rng_state!=(r.attempted_iterations ? r.iterations[r.attempted_iterations-1].final_rng_state : r.initial_rng_state)) ||
       (weight && r.objective_observed && (!__builtin_isfinite(r.observed_sampled_edge_weight) ||
         !__builtin_isfinite(r.best_sampled_edge_weight))) || last.initial.count>1 || !random_counts_valid(last,o) ||
       (weight && last.initial.weight_preparation.prepared &&
@@ -475,37 +487,120 @@ bool random_memory_row(FILE* output,const char* builder,const resident_random_it
   return fputc('\n',output)!=EOF;
 }
 }
-bool write_merger_optimize_random_response(FILE* output,const char* builder,
-    const resident_merger_random_rounds_report& r) noexcept {
-  size_t alternatives{};
-  if (!output || ferror(output) || !valid_label(builder) || !random_report_valid(r,alternatives)) return false;
-  const auto& o=r.operation; const auto& last=r.last;
-  const bool weight_mode=o.sampling_domain==tree_sampling_domain::minimum_edge_weight;
-  const bool rf_enabled=rf_mode(o.sampling_domain);
-  const number summary[]{
-    {"builder_generation",r.status.handle.generation},{"phase",uint64_t(r.status.phase)},
-    {"sample_seed",o.sample_seed},{"move_seed",o.move_seed},{"start",r.start},{"count",r.count},
-    {"max_iterations",o.max_iterations},{"patience",o.patience},{"max_alternatives",o.max_alternatives},{"total_attempts",o.total_attempts},
-    {"sampling_domain",uint64_t(o.sampling_domain)},{"sampling_policy",uint64_t(o.sampling_policy)},{"root_policy",uint64_t(o.root_policy)},
-    {"source_limit_bytes",o.source_bytes},{"tree_limit_bytes",o.tree_bytes},
-    {"admitted",r.admitted},{"attempted",r.attempted},{"completed",r.completed},{"cancelled",r.cancelled},
-    {"problem",uint64_t(r.problem)},{"problem_offset",r.problem_offset},
-    {"attempted_iterations",r.attempted_iterations},{"completed_iterations",r.completed_iterations},
-    {"objective_observed",r.objective_observed},{"observed_pre_iteration_objective",r.observed_pre_iteration_objective},
-    {"best_observed_objective",r.best_observed_objective},{"idle_iterations",r.idle_iterations},
-    {"patience_triggered",r.patience_triggered},{"iteration_limit_reached",r.iteration_limit_reached},
-    {"attempted_pairs",r.attempted_pairs},{"rejected_pairs",r.rejected_pairs},{"generated",r.generated},
-    {"alternatives_added",r.alternatives_added},{"baseline_added",r.baseline_added},{"public_add_attempts",r.public_add_attempts},
-    {"initial_rng_state",r.initial_rng_state},{"final_rng_state",r.final_rng_state},{"rng_draws",r.rng_draws},
-    {"reserved_bytes",r.reserved_bytes},{"caller_report_bytes",r.caller_report_bytes},
-    {"cumulative_graphs_added",r.merge.graphs_added},{"cumulative_source_nodes",r.merge.source_nodes},
-    {"cumulative_source_edges",r.merge.source_edges},{"total_ns",r.total_ns}
+namespace {
+bool same_random_progress(const random_run_progress& a,const random_run_progress& b) noexcept {
+  return a.initialized==b.initialized && a.terminal==b.terminal && a.failed==b.failed &&
+    a.objective_observed==b.objective_observed && a.patience_triggered==b.patience_triggered &&
+    a.iteration_limit_reached==b.iteration_limit_reached && a.next_iteration==b.next_iteration &&
+    a.attempted_iterations==b.attempted_iterations && a.completed_iterations==b.completed_iterations &&
+    a.mutation_revision==b.mutation_revision && a.attempted_pairs==b.attempted_pairs && a.rejected_pairs==b.rejected_pairs &&
+    a.generated==b.generated && a.alternatives_added==b.alternatives_added && a.baseline_added==b.baseline_added &&
+    a.public_add_attempts==b.public_add_attempts && a.initial_rng_state==b.initial_rng_state &&
+    a.final_rng_state==b.final_rng_state && a.rng_draws==b.rng_draws &&
+    a.observed_pre_iteration_objective==b.observed_pre_iteration_objective && a.best_observed_objective==b.best_observed_objective &&
+    a.idle_iterations==b.idle_iterations && a.observed_sampled_edge_weight==b.observed_sampled_edge_weight &&
+    a.best_sampled_edge_weight==b.best_sampled_edge_weight && a.observed_sampled_rf_sum==b.observed_sampled_rf_sum &&
+    a.best_sampled_rf_sum==b.best_sampled_rf_sum;
+}
+bool random_run_valid(const random_run_options& o,uint64_t start) noexcept {
+  uint64_t stride{},window{},last{},attempts{};
+  return random_options_valid(o.rounds,true) && o.total_iterations &&
+    checked_add(o.rounds.max_alternatives,1,stride) && checked_mul(stride,o.total_iterations,window) &&
+    checked_add(start,window-1,last) && checked_mul(o.total_iterations,o.rounds.total_attempts,attempts);
+}
+bool random_progress_valid(const random_run_progress& p,const random_run_options& o,uint64_t start) noexcept {
+  if (!p.initialized) return same_random_progress(p,{});
+  const auto& r=o.rounds;
+  uint64_t pairs{},generated{},imports{},sum{},accepted{};
+  if (p.completed_iterations!=p.next_iteration || p.completed_iterations>p.attempted_iterations ||
+      p.attempted_iterations>o.total_iterations || p.terminal!=(p.failed || p.patience_triggered || p.iteration_limit_reached) ||
+      p.objective_observed!=bool(p.completed_iterations) ||
+      (p.objective_observed && p.idle_iterations>=p.completed_iterations) || (!p.objective_observed && p.idle_iterations) ||
+      !checked_mul(p.attempted_iterations,r.total_attempts,pairs) || p.attempted_pairs>pairs ||
+      !checked_mul(p.attempted_iterations,r.max_alternatives,generated) || p.generated>generated ||
+      !checked_add(r.max_alternatives,1,imports) || !checked_mul(imports,p.attempted_iterations,imports) ||
+      p.public_add_attempts>imports || p.alternatives_added>p.generated ||
+      p.baseline_added<p.completed_iterations || p.baseline_added>p.attempted_iterations ||
+      !checked_add(p.rejected_pairs,p.generated,sum) || sum>p.attempted_pairs ||
+      !checked_add(p.alternatives_added,p.baseline_added,accepted) || accepted>p.public_add_attempts ||
+      p.initial_rng_state!=scored_spr_seed(r.move_seed,start) || (!p.failed && p.attempted_pairs>p.rng_draws/2) ||
+      (p.patience_triggered && (!r.patience || !p.objective_observed || p.idle_iterations<r.patience)) ||
+      (p.iteration_limit_reached && (p.failed || p.patience_triggered || p.next_iteration!=o.total_iterations)) ||
+      (!p.terminal && (p.next_iteration>=o.total_iterations || p.attempted_iterations!=p.completed_iterations ||
+        !p.objective_observed || p.baseline_added!=p.completed_iterations || p.generated!=p.alternatives_added ||
+        sum!=p.attempted_pairs || accepted!=p.public_add_attempts || (r.patience && p.idle_iterations>=r.patience))) ||
+      (r.sampling_domain==tree_sampling_domain::minimum_edge_weight && p.objective_observed &&
+        (!__builtin_isfinite(p.observed_sampled_edge_weight) || !__builtin_isfinite(p.best_sampled_edge_weight)))) return false;
+  return true;
+}
+bool same_random_options(const random_round_options& a,const random_round_options& b) noexcept {
+  return a.sample_seed==b.sample_seed && a.move_seed==b.move_seed && a.max_iterations==b.max_iterations &&
+    a.patience==b.patience && a.max_alternatives==b.max_alternatives && a.total_attempts==b.total_attempts &&
+    a.source_bytes==b.source_bytes && a.tree_bytes==b.tree_bytes && a.sampling_policy==b.sampling_policy &&
+    a.sampling_domain==b.sampling_domain && a.root_policy==b.root_policy;
+}
+bool random_chunk_valid(const resident_merger_random_chunk_report& r,size_t& alternatives) noexcept {
+  const auto& o=r.operation; const auto& w=r.work; const auto& a=r.before; const auto& b=r.after;
+  if (!random_run_valid(o,r.start) || !random_progress_valid(a,o,r.start) || !random_progress_valid(b,o,r.start) ||
+      r.admitted!=w.admitted || r.cancelled!=w.cancelled) return false;
+  if (!r.admitted) {
+    alternatives=0;
+    return !r.completed && !r.run_completed && !r.chunk_limit_reached && !r.resumed_previous &&
+      !w.attempted && !w.completed && !w.attempted_iterations && !w.completed_iterations && !w.last.attempted &&
+      !w.objective_observed && !w.patience_triggered && !w.iteration_limit_reached && !w.attempted_pairs &&
+      !w.rejected_pairs && !w.generated && !w.alternatives_added && !w.baseline_added && !w.public_add_attempts &&
+      !w.rng_draws && !w.initial_rng_state && !w.final_rng_state && same_random_progress(a,b);
+  }
+  const random_response_context context{r.first_iteration,o.total_iterations};
+  if (!b.initialized || r.first_iteration!=(a.initialized ? a.next_iteration : 0) || w.start!=r.start ||
+      !same_random_options(o.rounds,w.operation) || !random_report_valid(w,alternatives,&context) ||
+      r.resumed_previous!=a.initialized || r.run_completed!=(r.completed && b.terminal) ||
+      r.chunk_limit_reached!=(r.completed && !b.terminal) || b.failed==r.completed ||
+      b.patience_triggered!=w.patience_triggered ||
+      b.iteration_limit_reached!=(r.completed && !w.patience_triggered && b.next_iteration==o.total_iterations) ||
+      b.objective_observed!=w.objective_observed || b.observed_pre_iteration_objective!=w.observed_pre_iteration_objective ||
+      b.best_observed_objective!=w.best_observed_objective || b.idle_iterations!=w.idle_iterations ||
+      b.observed_sampled_edge_weight!=w.observed_sampled_edge_weight || b.best_sampled_edge_weight!=w.best_sampled_edge_weight ||
+      b.observed_sampled_rf_sum!=w.observed_sampled_rf_sum || b.best_sampled_rf_sum!=w.best_sampled_rf_sum ||
+      b.initial_rng_state!=(a.initialized ? a.initial_rng_state : scored_spr_seed(o.rounds.move_seed,r.start)) ||
+      w.initial_rng_state!=(a.initialized ? a.final_rng_state : scored_spr_seed(o.rounds.move_seed,r.start)) ||
+      b.final_rng_state!=w.final_rng_state) return false;
+  const auto sum_is=[](uint64_t x,uint64_t y,uint64_t expected) noexcept {
+    uint64_t sum{}; return checked_add(x,y,sum) && sum==expected;
   };
-  const weight_fields summary_weight{r.objective_observed,r.observed_sampled_edge_weight,r.best_sampled_edge_weight,
-    nullptr,&last.initial.weight_preparation};
-  const rf_fields summary_rf{r.objective_observed,r.observed_sampled_rf_sum,r.best_sampled_rf_sum,nullptr,&last.initial.rf_preparation};
-  if (!row(output,"merger_optimize_random",builder,summary,sizeof(summary)/sizeof(*summary),nullptr,
-      weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr)) return false;
+  if (!sum_is(r.first_iteration,w.completed_iterations,b.next_iteration) ||
+      !sum_is(a.attempted_iterations,w.attempted_iterations,b.attempted_iterations) ||
+      !sum_is(a.completed_iterations,w.completed_iterations,b.completed_iterations) ||
+      !sum_is(a.attempted_pairs,w.attempted_pairs,b.attempted_pairs) || !sum_is(a.rejected_pairs,w.rejected_pairs,b.rejected_pairs) ||
+      !sum_is(a.generated,w.generated,b.generated) || !sum_is(a.alternatives_added,w.alternatives_added,b.alternatives_added) ||
+      !sum_is(a.baseline_added,w.baseline_added,b.baseline_added) || !sum_is(a.public_add_attempts,w.public_add_attempts,b.public_add_attempts)) return false;
+  uint64_t draws{};
+  if (!checked_add(a.rng_draws,w.rng_draws,draws))
+    return !r.completed && b.failed && b.terminal && b.rng_draws==__UINT64_MAX__ && r.problem==errc::overflow;
+  return b.rng_draws==draws && r.completed==w.completed;
+}
+bool random_progress_row(FILE* output,const char* builder,uint64_t side,const random_run_progress& p,
+    tree_sampling_domain domain) noexcept {
+  const number fields[]{
+    {"side",side},{"initialized",p.initialized},{"terminal",p.terminal},{"failed",p.failed},
+    {"objective_observed",p.objective_observed},{"patience_triggered",p.patience_triggered},{"iteration_limit_reached",p.iteration_limit_reached},
+    {"next_iteration",p.next_iteration},{"attempted_iterations",p.attempted_iterations},{"completed_iterations",p.completed_iterations},
+    {"attempted_pairs",p.attempted_pairs},{"rejected_pairs",p.rejected_pairs},{"generated",p.generated},
+    {"alternatives_added",p.alternatives_added},{"baseline_added",p.baseline_added},{"public_add_attempts",p.public_add_attempts},
+    {"initial_rng_state",p.initial_rng_state},{"final_rng_state",p.final_rng_state},{"rng_draws",p.rng_draws},
+    {"observed_pre_iteration_objective",p.observed_pre_iteration_objective},{"best_observed_objective",p.best_observed_objective},
+    {"idle_iterations",p.idle_iterations},{"mutation_revision",p.mutation_revision}
+  };
+  const weight_fields weight{p.objective_observed,p.observed_sampled_edge_weight,p.best_sampled_edge_weight};
+  const rf_fields rf{p.objective_observed,p.observed_sampled_rf_sum,p.best_sampled_rf_sum};
+  return row(output,"merger_optimize_random_progress",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
+    domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr,rf_mode(domain)?&rf:nullptr);
+}
+bool write_random_work_rows(FILE* output,const char* builder,
+    const resident_merger_random_rounds_report& r,size_t alternatives) noexcept {
+  const auto& last=r.last;
+  const bool weight_mode=r.operation.sampling_domain==tree_sampling_domain::minimum_edge_weight;
+  const bool rf_enabled=rf_mode(r.operation.sampling_domain);
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
     const number fields[]{
@@ -570,5 +665,91 @@ bool write_merger_optimize_random_response(FILE* output,const char* builder,
     if (!row(output,"merger_optimize_random_baseline",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
   }
   return !last.attempted || random_memory_row(output,builder,last);
+}
+}
+bool write_merger_optimize_random_response(FILE* output,const char* builder,
+    const resident_merger_random_rounds_report& r) noexcept {
+  size_t alternatives{};
+  if (!output || ferror(output) || !valid_label(builder) || !random_report_valid(r,alternatives)) return false;
+  const auto& o=r.operation; const auto& last=r.last;
+  const bool weight_mode=o.sampling_domain==tree_sampling_domain::minimum_edge_weight;
+  const bool rf_enabled=rf_mode(o.sampling_domain);
+  const number summary[]{
+    {"builder_generation",r.status.handle.generation},{"phase",uint64_t(r.status.phase)},
+    {"sample_seed",o.sample_seed},{"move_seed",o.move_seed},{"start",r.start},{"count",r.count},
+    {"max_iterations",o.max_iterations},{"patience",o.patience},{"max_alternatives",o.max_alternatives},{"total_attempts",o.total_attempts},
+    {"sampling_domain",uint64_t(o.sampling_domain)},{"sampling_policy",uint64_t(o.sampling_policy)},{"root_policy",uint64_t(o.root_policy)},
+    {"source_limit_bytes",o.source_bytes},{"tree_limit_bytes",o.tree_bytes},
+    {"admitted",r.admitted},{"attempted",r.attempted},{"completed",r.completed},{"cancelled",r.cancelled},
+    {"problem",uint64_t(r.problem)},{"problem_offset",r.problem_offset},
+    {"attempted_iterations",r.attempted_iterations},{"completed_iterations",r.completed_iterations},
+    {"objective_observed",r.objective_observed},{"observed_pre_iteration_objective",r.observed_pre_iteration_objective},
+    {"best_observed_objective",r.best_observed_objective},{"idle_iterations",r.idle_iterations},
+    {"patience_triggered",r.patience_triggered},{"iteration_limit_reached",r.iteration_limit_reached},
+    {"attempted_pairs",r.attempted_pairs},{"rejected_pairs",r.rejected_pairs},{"generated",r.generated},
+    {"alternatives_added",r.alternatives_added},{"baseline_added",r.baseline_added},{"public_add_attempts",r.public_add_attempts},
+    {"initial_rng_state",r.initial_rng_state},{"final_rng_state",r.final_rng_state},{"rng_draws",r.rng_draws},
+    {"reserved_bytes",r.reserved_bytes},{"caller_report_bytes",r.caller_report_bytes},
+    {"cumulative_graphs_added",r.merge.graphs_added},{"cumulative_source_nodes",r.merge.source_nodes},
+    {"cumulative_source_edges",r.merge.source_edges},{"total_ns",r.total_ns}
+  };
+  const weight_fields summary_weight{r.objective_observed,r.observed_sampled_edge_weight,r.best_sampled_edge_weight,
+    nullptr,&last.initial.weight_preparation};
+  const rf_fields summary_rf{r.objective_observed,r.observed_sampled_rf_sum,r.best_sampled_rf_sum,nullptr,&last.initial.rf_preparation};
+  if (!row(output,"merger_optimize_random",builder,summary,sizeof(summary)/sizeof(*summary),nullptr,
+      weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr)) return false;
+  return write_random_work_rows(output,builder,r,alternatives);
+}
+bool write_merger_random_chunk_response(FILE* output,const char* builder,bool begin,
+    const resident_merger_random_chunk_report& r) noexcept {
+  size_t alternatives{};
+  if (!output || ferror(output) || !valid_label(builder) ||
+      (begin && (r.first_iteration || r.before.initialized || r.resumed_previous)) || !random_chunk_valid(r,alternatives)) return false;
+  const auto& o=r.operation.rounds; const auto& w=r.work;
+  const number fields[]{
+    {"builder_generation",w.status.handle.generation},{"phase",uint64_t(w.status.phase)},
+    {"sample_seed",o.sample_seed},{"move_seed",o.move_seed},{"start",r.start},{"count",1},
+    {"max_iterations",o.max_iterations},{"total_iterations",r.operation.total_iterations},{"first_iteration",r.first_iteration},
+    {"patience",o.patience},{"max_alternatives",o.max_alternatives},{"total_attempts",o.total_attempts},
+    {"sampling_domain",uint64_t(o.sampling_domain)},{"sampling_policy",uint64_t(o.sampling_policy)},{"root_policy",uint64_t(o.root_policy)},
+    {"source_limit_bytes",o.source_bytes},{"tree_limit_bytes",o.tree_bytes},
+    {"admitted",r.admitted},{"attempted",w.attempted},{"completed",r.completed},{"work_completed",w.completed},
+    {"cancelled",r.cancelled},{"problem",uint64_t(r.problem)},{"problem_offset",r.problem_offset},
+    {"chunk_limit_reached",r.chunk_limit_reached},{"run_completed",r.run_completed},{"resumed_previous",r.resumed_previous},
+    {"attempted_iterations",w.attempted_iterations},{"completed_iterations",w.completed_iterations},
+    {"objective_observed",w.objective_observed},{"observed_pre_iteration_objective",w.observed_pre_iteration_objective},
+    {"best_observed_objective",w.best_observed_objective},{"idle_iterations",w.idle_iterations},
+    {"attempted_pairs",w.attempted_pairs},{"rejected_pairs",w.rejected_pairs},{"generated",w.generated},
+    {"alternatives_added",w.alternatives_added},{"baseline_added",w.baseline_added},{"public_add_attempts",w.public_add_attempts},
+    {"initial_rng_state",w.initial_rng_state},{"final_rng_state",w.final_rng_state},{"rng_draws",w.rng_draws},
+    {"reserved_bytes",w.reserved_bytes},{"caller_report_bytes",r.caller_report_bytes},
+    {"cumulative_graphs_added",w.merge.graphs_added},{"cumulative_source_nodes",w.merge.source_nodes},
+    {"cumulative_source_edges",w.merge.source_edges},{"total_ns",w.total_ns}
+  };
+  const weight_fields weight{w.objective_observed,w.observed_sampled_edge_weight,w.best_sampled_edge_weight,
+    nullptr,r.admitted?&w.last.initial.weight_preparation:nullptr};
+  const rf_fields rf{w.objective_observed,w.observed_sampled_rf_sum,w.best_sampled_rf_sum,
+    nullptr,r.admitted?&w.last.initial.rf_preparation:nullptr};
+  return row(output,begin?"merger_optimize_random_begin":"merger_optimize_random_step",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,
+      o.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr,rf_mode(o.sampling_domain)?&rf:nullptr) &&
+    random_progress_row(output,builder,0,r.before,o.sampling_domain) && random_progress_row(output,builder,1,r.after,o.sampling_domain) &&
+    (!r.admitted || write_random_work_rows(output,builder,w,alternatives));
+}
+bool write_merger_random_status_response(FILE* output,const char* builder,
+    const resident_merger_random_status_report& r) noexcept {
+  const auto& state=r.state; const auto& o=state.operation.rounds;
+  if (!output || ferror(output) || !valid_label(builder) || r.initialized!=state.progress.initialized ||
+      !random_run_valid(state.operation,state.start) || !random_progress_valid(state.progress,state.operation,state.start)) return false;
+  const number fields[]{
+    {"builder_generation",r.status.handle.generation},{"phase",uint64_t(r.status.phase)},
+    {"initialized",r.initialized},{"stale",r.stale},{"ready",r.ready},{"usable",r.usable},{"current_revision",r.current_revision},
+    {"start",state.start},{"total_iterations",state.operation.total_iterations},{"max_iterations",o.max_iterations},
+    {"sample_seed",o.sample_seed},{"move_seed",o.move_seed},{"patience",o.patience},
+    {"max_alternatives",o.max_alternatives},{"total_attempts",o.total_attempts},
+    {"sampling_domain",uint64_t(o.sampling_domain)},{"sampling_policy",uint64_t(o.sampling_policy)},{"root_policy",uint64_t(o.root_policy)},
+    {"source_limit_bytes",o.source_bytes},{"tree_limit_bytes",o.tree_bytes},{"caller_report_bytes",r.caller_report_bytes}
+  };
+  return row(output,"merger_optimize_random_status",builder,fields,sizeof(fields)/sizeof(*fields)) &&
+    random_progress_row(output,builder,1,state.progress,o.sampling_domain);
 }
 }

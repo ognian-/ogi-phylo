@@ -8,6 +8,8 @@ namespace ogi_phylo::larch3 {
 struct resident_merger_auto_rounds_report;
 struct resident_merger_auto_best_report;
 struct resident_merger_random_rounds_report;
+struct resident_merger_random_chunk_report;
+struct resident_merger_random_status_report;
 struct resident_spr_budget;
 // Appends fields ONLY when copied index/SERIAL-budget observations exist.
 // Index work is ONE scan (query SUM, including worker SUM for parallel scans).
@@ -34,4 +36,10 @@ bool write_merger_optimize_response(FILE*, const char* builder,
 // Public effects precede this writer; partial I/O never rolls them back.
 bool write_merger_optimize_random_response(FILE*, const char* builder,
     const resident_merger_random_rounds_report&) noexcept;
+// Actual GLOBAL cursor context and before/after progress, plus bounded LAST
+// work. At most21 chunk rows; status writes2. Validate before the first byte.
+bool write_merger_random_chunk_response(FILE*, const char* builder, bool begin,
+    const resident_merger_random_chunk_report&) noexcept;
+bool write_merger_random_status_response(FILE*, const char* builder,
+    const resident_merger_random_status_report&) noexcept;
 }

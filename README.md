@@ -56,6 +56,18 @@ this initial larch2 random-strategy port.
 merger_optimize_random(builder,1979,1979,12,sampling(minimum,134217728,134217728),random(2,1,10,100));
 ```
 
+Use a saved random run to continue beyond four iterations with the same global
+IDs, RNG stream and patience state. Begin executes one iteration; generic step
+advances up to four and status reads the saved cursor. TOTAL is positive and
+PATIENCE0 disables early stopping. The most recent admitted random or automatic
+begin selects the cursor used by step and status.
+
+```text
+merger_optimize_random_begin(builder,1979,1979,12,sampling(minimum,134217728,134217728),random(10,0,10,100));
+merger_optimize_step(builder,4);
+merger_optimize_status(builder);
+```
+
 The retained optimizer can continue across fresh script submissions and `--stay`
 commands after `merger_begin`:
 
