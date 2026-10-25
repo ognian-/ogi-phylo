@@ -40,6 +40,7 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
   if (a.total_iterations != b.total_iterations || x.sample_seed != y.sample_seed || x.patience != y.patience ||
       x.source_bytes != y.source_bytes || x.initial_tree_bytes != y.initial_tree_bytes ||
       x.sampling_policy != y.sampling_policy || x.sampling_domain != y.sampling_domain || x.root_policy != y.root_policy ||
+      x.move_policy != y.move_policy ||
       c.iteration != d.iteration || c.switch_after != d.switch_after || c.min_leaves != d.min_leaves ||
       c.max_leaves != d.max_leaves || c.selection_seed != d.selection_seed || c.radius != d.radius ||
       c.pair_cap != d.pair_cap || c.novelty.novelty_penalty != d.novelty.novelty_penalty ||
@@ -851,6 +852,17 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     return finish(false);
   }
   const auto& selection = copied.selection; const auto& radii = copied.radii; const auto& scoring = radii.scoring;
+  if (copied.move_policy != automatic_move_policy::weighted_best &&
+      copied.move_policy != automatic_move_policy::all_profitable) {
+    fail(err,errc::invalid_graph,0,"invalid automatic move policy"); return finish(false);
+  }
+  const bool all_moves = copied.move_policy == automatic_move_policy::all_profitable;
+  if (all_moves && (scoring.parsimony_coefficient != 1 || scoring.novelty_coefficient ||
+      scoring.delta_ceiling != -1 || scoring.all_scored || scoring.max_moves ||
+      selection.novelty.novelty_penalty || (drift && drift->operation.enabled))) {
+    fail(err,errc::invalid_graph,0,"automatic ALL requires canonical strict unweighted scoring and disabled novelty/drift");
+    return finish(false);
+  }
   if (!valid_radius_scoring(options_.radius_scoring)) {
     fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy"); return finish(false);
   }
@@ -891,7 +903,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   if (!count || count > 4 || !copied.max_iterations || copied.max_iterations > 4 ||
       !copied.patience || (!chunk && copied.patience > 4) || !radii.max_stages || radii.max_stages > 64 ||
       selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
-      !scoring.max_moves || scoring.max_moves > 4 || !copied.source_bytes || !copied.initial_tree_bytes ||
+      (!all_moves && (!scoring.max_moves || scoring.max_moves > 4)) || !copied.source_bytes || !copied.initial_tree_bytes ||
       !scoring.scan_lanes || scoring.scan_lanes > 64 || (scoring.scan_lanes > 1 && !options_.score_bytes) ||
       (radii.refresh_whole && !radii.refresh_source_bytes) || (scoring.novelty_coefficient && !scoring.query_bytes)) {
     fail(err,errc::resource_limit,0,chunk
@@ -910,7 +922,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   uint64_t block{}, identities{}, last_id{}, last_iteration{}, history{}, edges{}, cells{}, candidate_bytes{}, rank_bytes{}, bytes{};
   if (!checked_mul(radii.max_stages,count,block) || !checked_mul(block,total,identities) ||
       !checked_add(start,identities-1,last_id) || !checked_add(selection.iteration,total-1,last_iteration) ||
-      !checked_mul(selection.pair_cap,2,history) || !checked_add(history,scoring.max_moves,history) ||
+      !checked_mul(selection.pair_cap,2,history) || (!all_moves && !checked_add(history,scoring.max_moves,history)) ||
       !checked_mul(history,radii.max_stages,history) || !checked_mul(history,4,edges) || edges > uint64_t(__INT64_MAX__) ||
       history > __SIZE_MAX__/(2*sizeof(uint64_t)) || !checked_mul(count,selection.pair_cap,cells) ||
       !checked_mul(cells,sizeof(radius_spr_candidate),candidate_bytes) || !checked_mul(cells,sizeof(radius_spr_rank),rank_bytes) ||
@@ -1031,7 +1043,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     // Reserve the largest possible counter advance in THIS bounded call, not
     // TOTAL-sized storage. No post-import overflow fence can lose a prefix.
     uint64_t normal_adds{}, drift_adds{}, maximum{}, advanced{};
-    if (!checked_add(scoring.max_moves,1,normal_adds) || !checked_mul(normal_adds,radii.max_stages,normal_adds)) {
+    if (!checked_add(all_moves ? selection.pair_cap : scoring.max_moves,1,normal_adds) ||
+        !checked_mul(normal_adds,radii.max_stages,normal_adds)) {
       fail(err,errc::overflow,0,"automatic run progress counters overflow"); return finish(false);
     }
     if (drift && drift->operation.enabled) {

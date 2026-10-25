@@ -1078,6 +1078,9 @@ struct resident_merger_auto_radii_report {
   // ladder once; total/factory timers include all radii, not LAST alone.
   // last.common.operation.radius stays the initial2; phase.radius is LAST
   // entered radius. Depth0 rows have no radius work or baseline occurrences.
+  // Native automatic ALL uses last.common for actual ordinal/import records;
+  // weighted recipe/evaluation fields remain zero. Parallel/G/V metrics still
+  // describe the same existing owners.
   resident_merger_auto_best_report last{};
   weighted_radius_options operation{};
   uint64_t depth[4]{}, radius_bound[4]{}, completed_per_row[4]{};
@@ -1113,6 +1116,7 @@ struct resident_current_tree_report {
   minimum_edge_weight_report weight_preparation{}; // Strict DP, weight mode only.
   rf_sampling_report rf_preparation{}; // Exact self-reference RF, RF modes only.
 };
+enum class automatic_move_policy : uint8_t { weighted_best = 0, all_profitable = 1 };
 struct automatic_round_options {
   automatic_clade_options selection{};
   weighted_radius_options radii{};
@@ -1141,6 +1145,13 @@ struct automatic_round_options {
   // Applies to record-domain original/refresh/drift SAMPLING. Drift escape
   // entry/post probes retain their full-UA parsimony objective.
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  // Native strict ALL replays every profitable directed record in traversal
+  // order, with no K truncation. It requires parsimony_coefficient1,
+  // novelty_coefficient0, delta_ceiling-1, all_scored=false and max_moves0,
+  // disabled positive novelty and disabled drift.
+  // Source sampling objectives, clade selection, radius refresh and resume are
+  // independent. Weighted recipe/evaluation observations remain zero in ALL.
+  automatic_move_policy move_policy{automatic_move_policy::weighted_best};
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};

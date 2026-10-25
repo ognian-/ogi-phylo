@@ -1896,8 +1896,10 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   const auto count = size_t(report.count); const auto& operation = report.operation;
   const auto start = report.start, cap = operation.pair_cap;
   const auto& novelty = report.novelty.operation;
-  const bool query_enabled = weighted ? weighted->operation.novelty_coefficient != 0 : novelty.novelty_penalty != 0;
-  const auto query_limit = weighted ? weighted->operation.query_bytes : novelty.query_bytes;
+  const bool all_moves = rounds && rounds->operation.move_policy == automatic_move_policy::all_profitable;
+  auto* ranked = all_moves ? nullptr : weighted;
+  const bool query_enabled = ranked ? ranked->operation.novelty_coefficient != 0 : novelty.novelty_penalty != 0;
+  const auto query_limit = ranked ? ranked->operation.query_bytes : novelty.query_bytes;
   const auto scan_lanes = weighted ? weighted->operation.scan_lanes : uint64_t{1};
   if (!valid_radius_scoring(options_.radius_scoring))
     return fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
@@ -1920,7 +1922,11 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     return fail(err,errc::resource_limit,0,"weighted radius ladder needs max stages1..64 and initial radius2");
   if (radii && radii->operation.refresh_whole && !radii->operation.refresh_source_bytes)
     return fail(err,errc::resource_limit,0,"whole refresh needs a positive shared SOURCE limit");
-  if (weighted && (operation.novelty.novelty_penalty || !weighted->operation.max_moves || weighted->operation.max_moves > 4))
+  if (all_moves && (!weighted || operation.novelty.novelty_penalty ||
+      weighted->operation.parsimony_coefficient != 1 || weighted->operation.novelty_coefficient ||
+      weighted->operation.delta_ceiling != -1 || weighted->operation.all_scored || weighted->operation.max_moves))
+    return fail(err,errc::invalid_graph,0,"automatic ALL requires canonical strict unweighted scoring and disabled novelty");
+  if (ranked && (operation.novelty.novelty_penalty || !ranked->operation.max_moves || ranked->operation.max_moves > 4))
     return fail(err,errc::invalid_graph,0,"weighted best needs K1..4 and no simultaneous positive ALL policy");
   if (query_enabled && !query_limit)
     return fail(err,errc::resource_limit,0,weighted ? "weighted novelty requires a private QUERY limit"
@@ -1929,7 +1935,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
     return fail(err,errc::resource_limit,0,"automatic ALL needs count1..4, positive radius/cap and valid leaf bounds");
   uint64_t last_id{}, slots{}, edge_slots{}, cells{}, candidates_bytes{}, ranks_bytes{}, bytes{};
   if (!checked_add(start,count-1,last_id) || !checked_mul(cap,2,slots) ||
-      (weighted && !checked_add(slots,weighted->operation.max_moves,slots)) ||
+      (ranked && !checked_add(slots,ranked->operation.max_moves,slots)) ||
       (radii && !checked_mul(slots,radii->operation.max_stages,slots)) ||
       !checked_mul(slots,4,edge_slots) || edge_slots > uint64_t(__INT64_MAX__) ||
       slots > __SIZE_MAX__/(2*sizeof(uint64_t)) || !checked_mul(count,cap,cells) ||
@@ -2109,7 +2115,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       feedback_step step{*sources[0],merger,controller,working,assigned,executor,candidates,epochs,ranks,
         nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
-      step.weighted = weighted;
+      step.weighted = ranked;
       if (scan_lanes > 1) step.parallel = &parallel;
       if (phase_lanes > 1) step.verification = &verification;
       step.radii = radii;
@@ -2160,6 +2166,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto* all = feedback ? feedback->all : nullptr;
   auto* weighted = feedback ? feedback->weighted : nullptr;
   auto* radii = feedback ? feedback->radii : nullptr;
+  // The ladder retains parallel/G/V observations even for ALL, whose replay
+  // deliberately has no weighted recipe/evaluation behavior.
+  auto* radius_details = radii ? &radii->last : weighted;
   const bool fragments = feedback && feedback->fragment_sources;
   auto report = walk ? spr_flow_observation{*walk} : collect ? spr_flow_observation{*collect} : descent ? spr_flow_observation{*descent}
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
@@ -2966,7 +2975,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           observed.search = job.report; observed.search_ns = job.report.total_ns;
         }
         report.cancelled = report.search.cancelled != 0 ||
-          (feedback->parallel && weighted->parallel.last.scan.cancelled);
+          (feedback->parallel && radius_details->parallel.last.scan.cancelled);
         if (!scanned || cancelled()) return false;
         for (size_t j = 0; j < active_count; ++j) {
           const auto i = rows[j]; const auto& native = collect_jobs[i].report;
@@ -3025,7 +3034,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           if (cancelled()) return false;
           const auto remaining_stages = radii->operation.max_stages-feedback->radius_stage-1;
           uint64_t history{}, edge_history{};
-          if (!checked_mul(pair_cap,2,history) || !checked_add(history,weighted->operation.max_moves,history) ||
+          if (!checked_mul(pair_cap,2,history) || (weighted && !checked_add(history,weighted->operation.max_moves,history)) ||
               !checked_mul(history,remaining_stages,history) || !checked_mul(history,4,edge_history))
             return fail(err,errc::overflow,0,"refreshed remaining history overflows");
           for (size_t j = 0; j < refresh_count; ++j) {
@@ -3117,10 +3126,11 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           trace.active_count = active_count; trace.attempted = true; ++radii->attempted_stages;
           const auto stage_started = clock_ns();
           // Reset observations/recipes, never their fixed source/WORK owners.
-          weighted->evaluation_complete = weighted->captured = false; weighted->partition_prefix = 0;
-          weighted->evaluation_batches_attempted = weighted->evaluation_batches_verified = weighted->evaluation_batches_completed = 0;
-          weighted->queries = weighted->evaluation_ns = weighted->import_ns = 0; weighted->evaluation_last = {};
-          auto& common = weighted->common;
+          auto& details = *radius_details;
+          details.evaluation_complete = details.captured = false; details.partition_prefix = 0;
+          details.evaluation_batches_attempted = details.evaluation_batches_verified = details.evaluation_batches_completed = 0;
+          details.queries = details.evaluation_ns = details.import_ns = 0; details.evaluation_last = {};
+          auto& common = *feedback->automatic;
           common.baseline_added = common.alternatives_added = 0;
           common.whole_baselines_added = common.fragment_baselines_added = common.whole_alternatives_added = common.fragment_alternatives_added = 0;
           common.replay_batches_attempted = common.replay_batches_verified = common.replay_batches_completed = 0;
@@ -3131,8 +3141,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           for (size_t i = 0; i < count; ++i) {
             trace.active[i] = active[i]; trace.initial_node_slots[i] = working[i]->node_slots();
             trace.source_generation[i] = radii->source_generation[i];
-            weighted->evaluated[i] = weighted->negative[i] = weighted->selected_count[i] = 0;
-            weighted->cost_last[i] = {}; for (auto& recipe : weighted->selected[i]) recipe = {};
+            details.evaluated[i] = details.negative[i] = details.selected_count[i] = 0;
+            details.cost_last[i] = {}; for (auto& recipe : details.selected[i]) recipe = {};
             common.baseline[i] = {}; common.alternatives_added_per_row[i] = 0;
             collect_jobs[i].operation.radius = current_radius;
             auto& job = report.jobs[i]; job.status = job.search_status = job.publication_status = sampling_job_status::pending;
@@ -3140,22 +3150,22 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             collect->jobs[i].search = {}; job.compact = {}; job.reassignment = {}; job.validation = {};
           }
           const bool completed = [&]() noexcept {
-            if (weighted->operation.novelty_coefficient) {
+            if (weighted && weighted->operation.novelty_coefficient) {
               if (!feedback->merger.capture_partition_view(feedback->novelty_view,err)) return false;
               weighted->captured = true; weighted->partition_prefix = feedback->novelty_view.partition_prefix;
             }
             if (!assign(true) || !ingest(true)) return false;
             return scan_weighted();
           }();
-          trace.completed = completed; trace.cancelled = report.cancelled; trace.partition_prefix = weighted->partition_prefix;
+          trace.completed = completed; trace.cancelled = report.cancelled; trace.partition_prefix = details.partition_prefix;
           trace.baseline_added = common.baseline_added; trace.alternatives_added = common.alternatives_added;
-          trace.novelty_queries = weighted->queries; trace.evaluation_batches = weighted->evaluation_batches_attempted;
+          trace.novelty_queries = details.queries; trace.evaluation_batches = details.evaluation_batches_attempted;
           trace.import_batches = common.replay_batches_attempted; trace.total_ns = clock_ns()-stage_started;
           for (size_t i = 0; i < count; ++i) {
             trace.final_node_slots[i] = working[i]->node_slots();
             trace.pairs += collect->jobs[i].search.pairs; trace.scored_pairs += collect->jobs[i].search.scored_pairs;
-            trace.scan_queries += collect->jobs[i].search.query_count; trace.evaluated += weighted->evaluated[i];
-            trace.negative += weighted->negative[i]; trace.selected += weighted->selected_count[i];
+            trace.scan_queries += collect->jobs[i].search.query_count; trace.evaluated += details.evaluated[i];
+            trace.negative += details.negative[i]; trace.selected += details.selected_count[i];
           }
           radii->baseline_added += trace.baseline_added; radii->alternatives_added += trace.alternatives_added;
           if (!completed) { trace.problem = err.code; trace.problem_offset = err.offset; return false; }
