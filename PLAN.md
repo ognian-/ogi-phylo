@@ -8,7 +8,7 @@ owns counting; prior five remain completed history. Root max4 compilers/drained
 timings, focused checks/review/local commits and actual clean/drained closure.
 Finish five then stop; no pushes/release/full20B or timing-win gate.
 
-## Campaign139 — native minimum stored-edge-weight sampling: planned
+## Campaign139 — native minimum stored-edge-weight sampling: qualified; paired checkpoint pending
 
 Selected after Run1's actual four-clean/native-drained checkpoint at 11:17:19
 UTC. Add a concrete minimum_edge_weight_plan/report beside the integer mutation
@@ -32,6 +32,17 @@ and source-free outputs. Keep compiler time/RSS practical with concise actual lo
 Resident optimizer/script integration follows this verified native feature.
 Artifacts external107-larch139.k7xaut; reviewed local commits and actual clean/
 drained closure count Run2 once, then derive the next useful frontier.
+
+Source305c7b9/SCI84ea57f/guards9e0b77b pass FIRST Release7 and FIRST ASan/TSan
+NEW2. The original test build failed before any runtime on a guard range-for
+over indexed storage; TESTdc7b978 changes only that loop. Production23.800s/
+139560KiB, failed build4.904s, completion16.784s and first Release runtime4.484s
+are incremental costs, with original logs external107.k7xaut. Independent
+local/count CDF, negative/fractional/nested-tie and source-free owned/view/batch
+controls pass. No production repair, replay, CLI or benchmark. Typed COUNT1
+resident weight sampling is a useful unselected next step; existing borrowed
+export/SPR restrictions remain. Count stays1/5 pending root's paired reviewed
+commits and actual clean/drained checkpoint.
 
 ## Campaign138 — cached retained inner radius walks: complete
 
@@ -61,11 +72,11 @@ duplicate logical IDs in the SCI control batch; TESTa61ed5e runs equal-key
 controls as separate joined one-job batches with actualworker1, preserving all
 oracles and genuine residentCOUNT4/P4 coverage. Failed-SCI-only retry completes
 composite12; FIRST D/A/U/T NEW2 and selected response children14default/4index
-pass. No production repair, passing replay or benchmark. A separate stored-edge-
-weight sampling objective is a useful unselected parity candidate; dense-cache
-scaling, descent/random paths and full non-ML parity remain unfinished. Exact
-receipts stay external106.zX1EUF. Count stays0/5 pending root's reviewed commits
-and actual paired clean/drained checkpoint.
+pass. No production repair, passing replay or benchmark. Stored-edge-weight
+sampling became Run2; dense-cache scaling, descent/random paths and full non-ML
+parity remain unfinished. Exact receipts stay external106.zX1EUF. Reviewed commits
+and the actual paired clean/drained checkpoint at11:17:19 UTC closed Run1 at1/5,
+goal ACTIVE.
 
 ## Completed authorization — C101–105 / larch133–137
 
