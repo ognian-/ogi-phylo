@@ -541,7 +541,8 @@ bool same_random_options(const random_round_options& a,const random_round_option
 }
 bool random_chunk_valid(const resident_merger_random_chunk_report& r,size_t& alternatives) noexcept {
   const auto& o=r.operation; const auto& w=r.work; const auto& a=r.before; const auto& b=r.after;
-  if (!random_run_valid(o,r.start) || !random_progress_valid(a,o,r.start) || !random_progress_valid(b,o,r.start) ||
+  if (!random_run_valid(o,r.start) || r.first_iteration>o.total_iterations ||
+      !random_progress_valid(a,o,r.start) || !random_progress_valid(b,o,r.start) ||
       r.admitted!=w.admitted || r.cancelled!=w.cancelled) return false;
   if (!r.admitted) {
     alternatives=0;

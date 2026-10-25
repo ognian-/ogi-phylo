@@ -298,6 +298,9 @@ void copied_context(const char* path) {
     larch3::random_run_state fresh{};p.rounds.source_bytes=__UINT64_MAX__;
     REQUIRE(!w.collect_merger_random_chunk(h,12,p,fresh,r,e)&&!r.admitted&&r.problem==errc::overflow);
     file=tmpfile();REQUIRE(file);CHECK(larch3::write_merger_random_chunk_response(file,"cheap",true,r)&&read(file,bytes,sizeof bytes));fclose(file);
+    auto outside=r;outside.first_iteration=outside.operation.total_iterations+1;
+    file=tmpfile();REQUIRE(file); // The step label isolates the unadmitted TOTAL bound from begin-label validation.
+    CHECK(!larch3::write_merger_random_chunk_response(file,"cheap",false,outside)&&ftell(file)==0);fclose(file);
     for(unsigned variant=0;variant<3;++variant) { auto bad=r;
       if(variant==0)bad.work.generated=1;if(variant==1)bad.work.initial_rng_state=1;if(variant==2)bad.work.objective_observed=true;
       file=tmpfile();REQUIRE(file);CHECK(!larch3::write_merger_random_chunk_response(file,"cheap",true,bad)&&ftell(file)==0);fclose(file);
