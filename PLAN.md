@@ -2,13 +2,37 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **7/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **8/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign155 — native random continuation and owned cursors: qualified
+## Campaign156 — scripted random continuation: planned
+
+Selected after actual Run8 closure2026-10-25 22:27:32 UTC at App1b0149f/shared7d8be85/
+Ca8a92ae/libogi cd0b04f. Six existing private files: larch3_grammar.hpp,
+larch3_syntax_grammar.cpp, larch3_semantic_grammar.cpp, larch3.cpp and
+larch3_automatic_response.hpp/.cpp. Add merger_optimize_random_begin(M,
+SAMPLE_SEED,MOVE_SEED,START,sampling(MODE,SOURCE,TREE),
+random(TOTAL,PATIENCE,ALTERNATIVES,TOTAL_ATTEMPTS)). Same nine original numbers/
+word roles6/7/8/9/10/11/12/3/4; TOTAL positive/P0 disabled, full ID check at A
+then TOTAL*T at T. Native begin explicitly uses cap1; old one-shot limits remain.
+Kind64/bit63 uses initial UINT64_MAX minus const bit20. Outer28/inner10 atoms,
+fact16 and separate12 source clauses/two binding actions fit existing capacities.
+Generic step/status inspect random.initialized, otherwise preserve automatic
+handlers/bytes. New copied chunk/status writers use actual TOTAL/first/global
+progress and bounded local work, max21 chunk rows/status2; preserve terminal
+failed/MAX-RNG prefixes without normalizing into one-shot aliases. Focus native/
+script beyond4 continuous RNG/objective/literal/source-free agreement, P0/P6,
+numeric source order/full windows, copied prewrite guards, cheap/admitted cursor
+replacement and once-only/EPIPE. Root adds help/README after source freeze.
+Native/helper/kernel/pool remain unchanged. Affected Release/NEW A/T, independent
+science/guard review/concise costs/original failures; App max2 within root2+2.
+External124-larch156.fDNjEy. Final successor derives from verified Run9; root
+commits before code.
+
+## Campaign155 — native random continuation and owned cursors: complete
 
 Selected after actual Run7 closure2026-10-25 22:01:54 UTC at App42bd5ce/shared3c80e39/
 C97dd4be/libogi cd0b04f. Header+merger add random_run_options/progress/state,
@@ -39,8 +63,9 @@ replacement, real poison prefixes and scalar RNG-carry boundaries pass.
 [Receipts](../ogi-phylo-results/campaign123-larch155.HJWJof/app-qualification-summary.txt)
 retain incremental costs. No failure/repair/retry/passing replay/benchmark or
 workspace/kernel/script change; actual cursor science is minimum/local and
-counted include-UA, with other source domains unqualified here. Qualified;
-shared count7/10 awaits root closure.
+counted include-UA, with other source domains unqualified here. Actual root
+four-clean/native-idle closure2026-10-25 22:27:32 UTC completed Run8
+at8/10.
 
 ## Campaign154 — scripted random outer optimization: complete
 
