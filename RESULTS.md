@@ -2,7 +2,13 @@
 
 Current authorization C116–125 / larch148–157 is **6/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 21:26:58 UTC completed Run6. Earlier campaigns remain completed history.
 
-Run7 C122/App154 is planned: authored expression-type prerequisites and scripted random outer optimization. No Run7 implementation/check result is claimed; three later successors remain unselected.
+Campaign154 is qualified; count stays6/10 pending the actual root checkpoint. Three later successors remain unselected.
+
+## One hundred and fifty-fourth campaign: scripted random outer optimization
+
+Source `f7da029`/tests `b242d13`+TEST `3423466` add authored kind63/bit62,24 atoms/nine original numeric roles/exact12 source modes under fact16, forwarding unchanged native random owners/kernels. Bounded copied responses validate counters/IDs/finite exposed weights before bytes; dispatch records actual prefix/success before I/O. Typed/script literal ten-ALT33N64E37M, P1 minimum/P4 counted, baseline-only minimum/ALL objective5/4, full16/source-free payloads and actual ten-ALT→baseline-poison/copied failed report pass. Other source modes have authored admission coverage here, without an actual UA-free SCI claim.
+
+FIRST production9TUs11.554s/max-descendant138720KiB passes. FIRST Release5/6 retains old4+NEW SCI; only guard fails because frozen survivor also compares shared MAIN freed by retirement. A TEST-only repair then fails compilation on private getters. Final public inventory repair preserves exact payload/metrics, released.current0, absent merger, precise reservation drop and legitimate MAIN decrease; guard-only build4.808s/retry.052s completes6. FIRST ASan/TSan NEW2 .585/1.339s pass; incremental builds11.621/8.929s peak234496/165836KiB remain separate from runtime RSS171560/92188KiB. [Receipts](../ogi-phylo-results/campaign122-larch154.6bHuHx/app-qualification-summary.txt) retain both failure epochs and pre-native removal of unrelated mutating setup. No production repair, unchanged-target replay, CLI/benchmark/App153 matrix or script resume extension occurs; native RNG/no-op/full-parity boundaries remain.
 
 ## One hundred and fifty-third campaign: streamed native random alternatives
 

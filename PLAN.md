@@ -8,7 +8,7 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign154 — scripted random outer optimization: planned
+## Campaign154 — scripted random outer optimization: qualified
 
 Selected after actual Run6 closure2026-10-25 21:26:58 UTC at Appe2e46f0/sharedc0df9a6/
 Cd689c9a/libogi cd0b04f. Six private grammar/syntax/semantics/dispatch/automatic-
@@ -29,6 +29,19 @@ stay; no resume extension. Affected Release/NEW A/T, independent science/guard
 review/concise costs, App max2 within root2+2. External122-larch154.6bHuHx. No
 implementation/check result claimed; three successors unselected. Root commits
 before code.
+
+Source `f7da029`/tests `b242d13`+TEST `3423466` pass independent source/science/
+guard review. Typed/script literal33N64E37M, P1 minimum/P4 counted, baseline-only
+minimum/ALL objective5/4 and exact source-free/ten-ALT poison/copied failed report
+checks pass. FIRST production9TUs11.554s/138720KiB passes. FIRST Release5/6 keeps
+old4+NEW SCI; guard's post-retire shared-MAIN equality fails. Repair attempt2
+fails compilation on private getters; final public inventory repair retains
+survivor bytes/metrics and explicit release/reservation/MAIN accounting. Guard-
+only retry.052s completes6; FIRST ASan/TSan NEW2 .585/1.339s pass.
+[Receipts](../ogi-phylo-results/campaign122-larch154.6bHuHx/app-qualification-summary.txt)
+retain original epochs/incremental costs. No production repair/unchanged replay/
+benchmark/App153 matrix; native kernels/owners/reference boundaries stay.
+Count stays6/10 pending root's actual four-clean/native-idle checkpoint.
 
 ## Campaign153 — native reference random alternatives: complete
 
