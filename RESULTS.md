@@ -1,6 +1,14 @@
 # ogi-phylo campaign results
 
-Current authorization C116–125 / larch148–157 is **0/10 ACTIVE**. Run1 is planned; no new implementation or qualification is claimed yet. Earlier campaigns remain completed history.
+Current authorization C116–125 / larch148–157 is **0/10 ACTIVE**. Run1 affected checks pass; root owns the actual clean/native-idle campaign count. Earlier campaigns remain completed history.
+
+## One hundred and forty-eighth campaign: native strict automatic ALL
+
+Source `3c17724`/tests `7ea4a1d` plus reviewed TEST-only repairs add automatic_move_policy::all_profitable through three existing source files. Canonical strict scoring with K0 uses real traversal-order ALL replay while the existing report envelope retains parallel/G/V observations. Weighted counters remain0 and inactive rank IDs retain spr_no_id. Saved sessions bind the policy; initial/refresh history uses2*cap per stage and progress uses(cap+1). Existing retained owners, proper anchors, source objectives and PRE patience remain.
+
+Independent ordered-parent/Sankoff and literal role models retain six directed alternatives, including duplicate-topology weight minima: fixed25N46E28M versus K4 23N41E25M and refreshed19N31E20M. R2/R4/R8, proper exterior1→local0, COUNT4/scan4, record local/counted sampling, PRE5→2 chunks/resident sessions, exact/-1 reservations, cap-sized history, failure prefixes/native poison, full16 slots and source-drop/publish-retire/save-reload payloads pass.
+
+FIRST production19TUs passes23.034s/max-descendant130872KiB. FIRST test build fails15.684s/110556KiB because consume_graph lacks its direct sampling_view.hpp include. Include-only completion21.865s precedes FIRST Release11/13, retaining old11. TEST-only rank-sentinel and lane-batch-versus-logical-row corrections preserve every scientific/prefix/owner assertion; NEW2-only retry.327s completes13. FIRST ASan/TSan NEW2 pass1.299/3.729s. Incremental sanitizer builds21.128/16.381s peak232432/164040KiB are separate from runtime RSS326584/105168KiB. [Concise receipts and all original attempts](../ogi-phylo-results/campaign116-larch148.wPcbFB/app-qualification-summary.txt) preserve both failed epochs. No production repair, passing-target replay or benchmark occurs. Positive novelty/drift/script and full non-ML parity remain unfinished. New ALL combinations with RF/weight/exclude-UA source objectives were not qualified here.
 
 Large raw packets, manifests and bulk TSVs are held in the non-Git sibling
 `../ogi-phylo-results` archive. Historical `results/FILENAME` paths resolve through

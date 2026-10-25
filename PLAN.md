@@ -8,20 +8,37 @@ owns progress; earlier goals stay historical. Root max4 compilers/drained timing
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign148 — native strict ALL automatic optimization: planned
+## Campaign148 — native strict ALL automatic optimization: implemented and qualified
 
 Three source files larch3.hpp/workspace.cpp/merger.cpp. move_policy enum
 weighted_best(default)/all_profitable, bind in resume; ALL pscore1/nscore0/delta-1/
 !all_scored/K0, selection novelty and drift disabled. True ALL collection/replay
 through clades/radii/refresh/source objectives/patience/chunks/native sessions.
 Weighted behavior pointer null; radii.last only parallel/G/V envelope, weighted
-fields0. History2*cap*stages, refresh2*cap*remaining, progress(cap+1)*stages; no K,
+counters0/inactive recipes with sentinel IDs. History2*cap*stages, refresh2*cap*remaining, progress(cap+1)*stages; no K,
 new pool/kernel/report owner/script. parity_optimizer_audit owns3,
 parity_workflows_audit SCI/fixture, app148_guards guardCPP, ckit_arch_audit review/
 outcomes, app148_build maxj2. Literal ALL25N46E28M vsK4 23N41E25M (>4 imports),
 R2/R4/R8, proper/refresh/COUNT4/P4/chunks/payload, exact budgets/failure/cancel/
 native prefix/restart/retire. Focused Release/NEW A/T natives; external116-larch148.
 wPcbFB. Nine successors unselected; no parity/20B/timing/release gate.
+
+Source `3c17724`/tests `7ea4a1d` plus reviewed TEST-only repairs pass independent
+source/science/guard review. Literal ordered-parent/Sankoff models retain ALL
+six directed imports and25N46E28M versus K4 23N41E25M; reverse occurrences lower
+two refreshed edge weights to1, producing19N31E20M. R2/R4/R8, proper boundary
+1→local0, COUNT4/scan4, record local/counted preparation, PRE5→2 patience,
+chunks/resident cursors, exact/-1 owner budgets, durable failures/native poison
+and full-slot/source-drop/save-reload payloads pass. FIRST production19TUs
+passes23.034s/130872KiB. FIRST test build fails15.684s/110556KiB on a missing
+direct sampling_view.hpp include; include-only completion21.865s precedes FIRST
+Release11/13. TEST-only declared-rank-sentinel and lane-batch/row corrections
+retain every science/prefix/ownership assertion; NEW2-only retry.327s completes13.
+FIRST ASan/TSan NEW2 pass1.299/3.729s. No production repair or passing replay;
+[receipts](../ogi-phylo-results/campaign116-larch148.wPcbFB/app-qualification-summary.txt)
+retain all original failures and incremental build/runtime costs. Native strict
+ALL only; positive novelty/drift/script and full non-ML parity remain unfinished.
+Root owns the actual clean/native-idle checkpoint; current count remains0/10.
 
 ## Completed authorization — C111–115 / larch143–147
 
