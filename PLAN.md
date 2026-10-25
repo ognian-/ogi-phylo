@@ -2,13 +2,32 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **8/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **9/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign156 — scripted random continuation: qualified
+## Campaign157 — optional patience for saved automatic controllers: planned, final campaign
+
+Selected after actual Run9 closure2026-10-25 23:00:18 UTC at App02cd11b/sharedab00c88/
+Ce9b85e7/libogi cd0b04f. Three source files: include/ogi_phylo/larch3.hpp comments,
+src/larch3_merger.cpp and src/larch3_semantic_grammar.cpp. Accept P0 only in saved
+AUTOMATIC controllers as disabled optional patience; preserve one-shot P1..4,
+existing defaults, positive-patience behavior, source/drift restrictions and
+geometry. Gate saved resume/stop checks on nonzero patience; keep observing
+objective/best/idle across chunks until TOTAL. P0 never triggers configured drift.
+Saved script grammar admits P0 through its authored numeric rule; no new kind,
+fact/capacity, writer, workspace helper, kernel, pool or framework. Root updates
+help/README. ONE new combined science test proves actual beyond4 typed/script
+continuations, disabled-drift observations, positive-P control and source-free
+literal payload/ownership; two existing P0 grammar guards port to Ready/rule-min0.
+No new guard file or old warmup. Affected Release/NEW A/T, independent science/
+source review/concise costs/original epochs; App max2 within root2+2.
+External125-larch157.F9NG2g. Root commits before code. Final audit/actual checkpoint
+completes exactly ten, then stop; no Campaign158.
+
+## Campaign156 — scripted random continuation: complete
 
 Selected after actual Run8 closure2026-10-25 22:27:32 UTC at App1b0149f/shared7d8be85/
 Ca8a92ae/libogi cd0b04f. Six existing private files: larch3_grammar.hpp,
@@ -46,7 +65,8 @@ and one isolated guard. Changed NEW2 Release/ASan/TSan .222/.803/1.756s pass;
 all6 commands0,2TUs each rebuilt4.576/4.577/3.771s, maxRSS109948KiB.
 [Changed receipt](../ogi-phylo-results/campaign124-larch156.fDNjEy/app-changed-epoch-qualification-summary.txt)
 preserves original FIRST and this epoch; no old4/C/shared/production-executable
-replay or failed-test repair. Qualified; shared count8/10 awaits root closure.
+replay or failed-test repair. Actual root four-clean/native-idle closure
+2026-10-25 23:00:18 UTC completed Run9 at9/10.
 
 ## Campaign155 — native random continuation and owned cursors: complete
 

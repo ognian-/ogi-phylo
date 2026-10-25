@@ -1,8 +1,8 @@
 # ogi-phylo campaign results
 
-Current authorization C116–125 / larch148–157 is **8/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 22:27:32 UTC completed Run8. Earlier campaigns remain completed history.
+Current authorization C116–125 / larch148–157 is **9/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 23:00:18 UTC completed Run9. Earlier campaigns remain completed history.
 
-Run9 C124/App156 is qualified; count remains8/10 until root's actual four-clean/native-idle closure. The final successor derives from verified Run9.
+Final Run10 C125/App157 is planned: fixed unsigned32/unsigned-long32 C and optional P0 patience for saved automatic controllers. No Run10 implementation/check result is claimed. Complete the final audit/actual checkpoint, then stop at ten; no Run11.
 
 ## Campaign156: scripted random continuation
 
