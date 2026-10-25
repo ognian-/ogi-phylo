@@ -2,13 +2,31 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **3/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **4/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign151 — scripted accepted-only walk drift: qualified
+## Campaign152 — canonical ALL normal rounds with independent drift: planned
+
+Selected after actual Run4 closure2026-10-25 20:31:40 UTC at Appeb0addd/shared59db33c/
+Cc108f14/libogi cd0b04f. Four small native/copied-response source files remove
+the combined canonical normal-ALL/drift rejection while retaining strict ALL
+scoring/novelty limits and independent drift validation. Native walk_only and
+default fanout keep existing histories/progress/full ID windows, geometry,
+kernels/owners and source-objective restrictions; no grammar/API change. Normal
+LAST ALL fields remain separate from drift records, and pure drift baseline0
+does not reject ordinary ALL baseline prefixes. Root updates help/docs. One NEW
+combined SCI checks actual positive ALL prefix plus independent drift/payloads,
+typed/script saved paths and full-UA objective separation without forced escape.
+Four narrow old guard ports retain remaining rejection/once-only/prefix checks;
+no standalone new guard or broad matrix. Affected Release/NEW A/T, independent
+review/concise costs/original failures, App max2 within root2+2. External120-
+larch152.ua5L7b. No implementation/check result claimed; five later successors
+unselected. Root commits plan before code.
+
+## Campaign151 — scripted accepted-only walk drift: complete
 
 Selected after actual Run3 closure2026-10-25 20:13:22 UTC at App8b91573/shared04f309f/
 Cf166eb1/libogi cd0b04f. Four private grammar/dispatch/response files author
@@ -37,7 +55,8 @@ pass; all ten commands exit0 without failure/repair/retry/passing replay.
 [Receipts](../ogi-phylo-results/campaign119-larch151.LDwlsW/app-qualification-summary.txt)
 retain incremental costs. Native kernels/owners stay unchanged; no nonzero
 weighted-choice, CLI/native-history matrix, benchmark or full non-ML claim.
-Count stays3/10 pending root's actual four-clean/native-idle checkpoint.
+Actual root four-clean/native-idle closure2026-10-25 20:31:40 UTC completed Run4
+at4/10; Campaign152 is planned above.
 
 ## Campaign150 — native accepted-only walk drift: complete
 

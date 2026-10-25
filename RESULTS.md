@@ -1,8 +1,8 @@
 # ogi-phylo campaign results
 
-Current authorization C116–125 / larch148–157 is **3/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 20:13:22 UTC completed Run3. Earlier campaigns remain completed history.
+Current authorization C116–125 / larch148–157 is **4/10 ACTIVE**. Actual root four-clean/native-idle closure at2026-10-25 20:31:40 UTC completed Run4. Earlier campaigns remain completed history.
 
-Campaign151 is qualified; count stays3/10 pending the actual root checkpoint. Six later successors remain unselected.
+Campaign152 canonical ALL normal rounds with independent drift is planned; geometry/kernels and source-objective restrictions remain. No Run5 implementation/check result is claimed; five later successors remain unselected.
 
 ## One hundred and fifty-first campaign: scripted accepted-only walk drift
 
