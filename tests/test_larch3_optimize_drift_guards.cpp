@@ -112,6 +112,16 @@ void input_and_io(const char* path,unsigned variant){memory_budget main{64*mib},
     REQUIRE(w.inspect_merger_automatic(h,before,e));CHECK(before.state.progress.next_iteration==(variant==1?2u:1u)&&before.state.operation.drift.enabled);const auto saved=observe(main);
     CHECK(!f.dispatch(w,nullptr,r,e)&&r.committed_commands==uint64_t(variant!=2)&&same(saved,observe(main)));REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(same_state(before,after));
   }CHECK(!main.current()&&!parse.current());}
+void native_scoring_boundary(const char* path){memory_budget main{64*mib},parse{16*mib};error e{};
+  {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));larch3::command_frontend f{parse};command_case c{};char source[2048]{};
+    command(source,sizeof source,c);dispatch(f,w,source,1,e);status before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));
+    const working_fitch_scoring denied[]{working_fitch_scoring::affected_ancestors,working_fitch_scoring(255)};
+    for(auto mode:denied){auto p=before.state.operation;p.drift.fanout.scoring=mode;larch3::resident_merger_auto_chunk_report r{};const auto saved=observe(main);
+      CHECK(!w.begin_merger_automatic(h,12,p,r,e)&&!r.admitted&&!r.work.public_add_attempts&&!r.work.rounds.initial.snapshot.attempted);
+      REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(same_state(before,after)&&before.current_revision==after.current_revision&&same(saved,observe(main)));dispatch(f,w,"merger_optimize_status(builder);",0,e);}
+    auto disabled=before.state.operation;disabled.drift.enabled=false;disabled.drift.fanout.scoring=working_fitch_scoring(255);larch3::resident_merger_auto_chunk_report r{};
+    REQUIRE(w.begin_merger_automatic(h,12,disabled,r,e));CHECK(r.admitted&&r.after.next_iteration==1&&!r.operation.drift.enabled);
+  }CHECK(!main.current()&&!parse.current());}
 void copied_writer(){using chunk=larch3::resident_merger_auto_chunk_report;chunk r{};r.count=1;r.operation.total_iterations=9;r.operation.rounds.max_iterations=4;r.operation.drift.enabled=true;r.operation.drift.max_attempts=4;
   r.operation.drift.walk.initial_temperature=.125;r.operation.drift.walk.cooling_rate=.5;r.first_iteration=3;r.before.next_iteration=3;r.after.next_iteration=7;
   auto& n=r.work.rounds;n.attempted_iterations=n.completed_iterations=4;n.public_add_attempts=11;n.baseline_added=7;n.alternatives_added=4;n.total_ns=123;
@@ -139,5 +149,5 @@ void copied_writer(){using chunk=larch3::resident_merger_auto_chunk_report;chunk
 int main(){numeric_priority();copied_writer();char directory[]="/tmp/ogi-optimize-drift-guards-XXXXXX";if(!mkdtemp(directory))return 1;char paths[2][512]{};
   for(unsigned i=0;i<2;++i){snprintf(paths[i],sizeof paths[i],"%s/source%u.pb",directory,i);memory_budget source{32*mib},writer{8*mib};graph g{};error e{};
     if(!(i?all_collect_test::ct::emit(g,{.memory=&source},e):fc::emit(constant(),g,{.memory=&source},e))||!save_native(g,paths[i],writer,e))return 1;}
-  policy_and_stale(paths[0]);admitted_failure(paths[0]);pending_stale(paths[1]);for(unsigned i=0;i<3;++i){admission(paths[0],i);input_and_io(paths[0],i);}
+  policy_and_stale(paths[0]);admitted_failure(paths[0]);pending_stale(paths[1]);native_scoring_boundary(paths[0]);for(unsigned i=0;i<3;++i){admission(paths[0],i);input_and_io(paths[0],i);}
   for(auto path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("drift command guards pass: numeric-before-name/source-order folds, minimum policy/MAX domain, cheap0/admitted1/status0, stale pending/restart, NeedInput/sticky EPIPE, unique-attempt copied response accounting and 24-row bounds");return failures?1:0;}
