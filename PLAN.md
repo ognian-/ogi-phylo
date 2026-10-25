@@ -17,7 +17,8 @@ objective through DP/count/selector/owned+view proof/trim+closure; one DP/option
 count table, no owner/pool/metrics/TU. Reject exclude-UA ALL count/domain bindings.
 Existing minimum_policy batch fences cover it; objective-neutral direct consumers
 need no invented guard. app143_source owns sampling.hpp/minimum_sampling.cpp/
-sampling_plan.hpp/sampling.cpp; rf143_views owns sampling_view.hpp/.cpp. Science/
+sampling_plan.hpp/sampling.cpp and sampling_view.hpp/.cpp (all6); rf143_views owns
+the two shared grammar files for C114, with a small coordinated interface. Science/
 guards pin real winner full8/7→excluded5/7, freshFitch6, ties/counts, nonzero UA,
 cross-policy view rejection even with same topology, trim/source-free payload,
 quota/cancel/retry. app143_science SCI, c111_build guards+C lane, app143_build App
