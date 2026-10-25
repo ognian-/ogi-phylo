@@ -138,12 +138,16 @@ struct observation {
 };
 bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua,
            working_fitch_detail::scan_index* index = nullptr,
-           const spr_result* move = nullptr) noexcept {
+           const spr_result* move = nullptr,
+           const working_fitch_detail::scan_index::query_lane* lane = nullptr) noexcept {
   if (job.working->live_node_count() > job.options.max_nodes ||
       job.working->live_edge_count() > job.options.max_edges)
     return fail(job.problem, errc::resource_limit, job.id, "radius SPR candidate exceeds query graph bounds");
   phase_timer timed{job.report.query_ns};
   ++job.report.query_count;
+  if (lane && move)
+    return lane->score_trial(*job.working, *move, job.algorithm,
+                             job.report.index, score, ua, job.problem);
   if (index && move)
     return index->score_trial(*job.working, *move, job.algorithm,
                               job.report.index, score, ua, job.problem);
@@ -192,7 +196,8 @@ bool radius_spr_detail::replay(working_tree& working, uint64_t src, uint64_t dst
 
 namespace {
 bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t index,
-                ogi::stop_token stop, working_fitch_detail::scan_index* baseline = nullptr) noexcept {
+                ogi::stop_token stop, working_fitch_detail::scan_index* baseline = nullptr,
+                const working_fitch_detail::scan_index::query_lane* lane = nullptr) noexcept {
   auto& report = job.report; auto& working = *job.working;
   const auto stopped = [&]() noexcept {
     if (!stop.stop_requested()) return false;
@@ -230,7 +235,7 @@ bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t inde
   bool scored{};
   {
     phase_timer timed{record.score_ns};
-    scored = query(job, record.score, record.ua_score, baseline, &move);
+    scored = query(job, record.score, record.ua_score, baseline, &move, lane);
   }
   record.scored = scored;
   const bool resolved = rollback(token, &record);
@@ -339,10 +344,13 @@ bool radius_spr_detail::run_scan(radius_spr_job& job, ogi::stop_token stop) noex
   return run_radius_spr_impl(job, stop, false);
 }
 
-bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop) noexcept {
-  if (job.operation.scoring != working_fitch_scoring::full_tree) {
+bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop,
+    working_fitch_detail::scan_index* index) noexcept {
+  const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
+  if ((indexed && !index) || (!indexed &&
+      (job.operation.scoring != working_fitch_scoring::full_tree || index))) {
     job.status = sampling_job_status::failed;
-    return fail(job.problem,errc::invalid_graph,job.id,"parallel radius SPR requires full-tree scoring");
+    return fail(job.problem,errc::invalid_graph,job.id,"parallel radius SPR needs matching baseline scoring storage");
   }
   job.report.attempted = true;
   if (stop.stop_requested()) {
@@ -350,7 +358,13 @@ bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop
     return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled before baseline query");
   }
   phase_timer timed{job.report.baseline_ns};
-  if (!query(job,job.report.baseline_score,job.report.baseline_ua_score)) return false;
+  if (index) {
+    phase_timer queried{job.report.query_ns};
+    ++job.report.query_count;
+    if (!index->prepare(*job.working,job.algorithm,job.leaf_access,job.report.index,job.problem)) return false;
+    job.report.baseline_score = index->baseline_score();
+    job.report.baseline_ua_score = index->baseline_ua_score();
+  } else if (!query(job,job.report.baseline_score,job.report.baseline_ua_score)) return false;
   job.report.baseline_scored = true;
   return true;
 }
@@ -373,10 +387,12 @@ bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token sto
   }
 }
 bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_t end,
-                                   ogi::stop_token stop) noexcept {
-  if (job.operation.scoring != working_fitch_scoring::full_tree) {
+    ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* lane) noexcept {
+  const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
+  if ((indexed && !lane) || (!indexed &&
+      (job.operation.scoring != working_fitch_scoring::full_tree || lane))) {
     job.status = sampling_job_status::failed;
-    return fail(job.problem,errc::invalid_graph,job.id,"parallel radius SPR requires full-tree scoring");
+    return fail(job.problem,errc::invalid_graph,job.id,"parallel radius SPR needs a matching query binding");
   }
   const auto started = clock_ns();
   observation observed{job,job.memory->allocation_count()+job.working->memory()->allocation_count(),
@@ -395,7 +411,7 @@ bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_
         return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled before candidate");
       }
       ++report.pairs;
-      if (!score_pair(job,job.candidates[i],i,stop)) return false;
+      if (!score_pair(job,job.candidates[i],i,stop,nullptr,lane)) return false;
     }
     report.complete = true; return true;
   }();

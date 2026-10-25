@@ -81,11 +81,16 @@ struct radius_spr_parallel_lane {
   bool initialized{};
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
+  // Indexed lanes report trial work/private query scratch only; shared cache
+  // preparation, dimensions and mask capacity belong to report.scan.index.
   radius_spr_report report{};
 };
 struct radius_spr_parallel_report {
   // Global pairs/ranks, no aggregate slot IDs. scan_ns is joined scoring wall;
   // query_ns is SUM query work, including the ONE coordinator baseline.
+  // Indexed preparation is counted once. Query work is the lane SUM;
+  // workspace_bytes bounds the retained cache plus all private query peaks,
+  // or the larger baseline-build bound. It is not an observed budget peak.
   radius_spr_collect_report scan{};
   bool journal_complete{};
   uint64_t initialized_lanes{}, active_lanes{}, initialize_ns{}, enumeration_ns{};
@@ -107,8 +112,10 @@ struct radius_spr_parallel_report {
 // No trial commits, graph outputs, source mutation or RNG work. Candidate
 // records on failure are diagnostic only; ranked_moves remains zero. All
 // objects/source/caller spans survive the enclosing call and worker drain.
-// This fresh-lane interface currently requires full_tree scoring; the serial
-// scan-local affected_ancestors policy is rejected before lane initialization.
+// affected_ancestors prepares one shared immutable baseline under lane0 SCORE.
+// All active fresh lanes bind to that exact baseline before dispatch and use
+// their own SCORE scratch. The cache survives join/drain and is released before
+// ranks are published. No cache or mutable query binding escapes this call.
 struct radius_spr_parallel_job {
   uint64_t id{};
   const graph* source{};

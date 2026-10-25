@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/radius_spr_collect.hpp>
+#include "working_fitch_internal.hpp"
 
 namespace ogi_phylo::radius_spr_detail {
 // Private compiled seam: same complete scan as radius-best, no winner replay.
@@ -8,9 +9,11 @@ bool run_scan(radius_spr_job&, ogi::stop_token) noexcept;
 // Validated coordinator/range calls only. Enumeration uses the restored
 // baseline and writes only pair identity. Range scoring shares the serial
 // pair evaluator, takes one known baseline and never commits a trial.
-bool query_baseline(radius_spr_job&, ogi::stop_token) noexcept;
+bool query_baseline(radius_spr_job&, ogi::stop_token,
+                    working_fitch_detail::scan_index* = nullptr) noexcept;
 bool enumerate_pairs(radius_spr_job&, ogi::stop_token) noexcept;
-bool score_range(radius_spr_job&, uint64_t begin, uint64_t end, ogi::stop_token) noexcept;
+bool score_range(radius_spr_job&, uint64_t begin, uint64_t end, ogi::stop_token,
+                 const working_fitch_detail::scan_index::query_lane* = nullptr) noexcept;
 // Replay one already-scored witness on the EXACT restored scan baseline. This
 // concrete tail is shared by strict-best and random walk; it never rescores or
 // assigns any best_* meaning to the choice. Every pending failure is resolved.
@@ -30,7 +33,9 @@ bool check_parallel(const radius_spr_parallel_job&, const sampling_spr_batch_met
                     memory_budget*, uint64_t aggregate,
                     uint64_t& admission, error&) noexcept;
 bool initialize_parallel_lane(radius_spr_parallel_job&, size_t, error&) noexcept;
-bool prepare_parallel(radius_spr_parallel_job&, ogi::stop_token, error&) noexcept;
-bool score_parallel_lane(radius_spr_parallel_job&, size_t, ogi::stop_token) noexcept;
+bool prepare_parallel(radius_spr_parallel_job&, ogi::stop_token, error&,
+                      working_fitch_detail::scan_index* = nullptr) noexcept;
+bool score_parallel_lane(radius_spr_parallel_job&, size_t, ogi::stop_token,
+                         const working_fitch_detail::scan_index::query_lane* = nullptr) noexcept;
 bool finish_parallel(radius_spr_parallel_job&, bool succeeded, ogi::stop_token, error&) noexcept;
 }

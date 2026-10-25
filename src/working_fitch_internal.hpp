@@ -14,7 +14,20 @@ class scan_index {
   buffer<uint8_t> masks_;
   uint64_t score_{}, ua_score_{};
   bool ready_{};
+  bool evaluate(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
+                bool include_cache,working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
  public:
+  // Private lexical borrow bound BEFORE dispatch; workers access only their
+  // own topology and scratch, plus immutable shared index arrays.
+  class query_lane {
+    friend class scan_index;
+    const scan_index* index_{};
+    const working_tree* tree_{};
+    memory_budget* memory_{};
+   public:
+    bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
+                     working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
+  };
   explicit scan_index(memory_budget& memory) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
     sites_{memory,true},masks_{memory,true} {}
@@ -24,6 +37,8 @@ class scan_index {
                working_fitch_index_metrics&,error&) noexcept;
   bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                    working_fitch_index_metrics&,uint64_t& score,uint64_t& ua,error&) const noexcept;
+  bool bind_lane(const working_tree&,memory_budget& scratch,query_lane&,error&) const noexcept;
+  uint64_t retained_payload_bytes() const noexcept;
   uint64_t baseline_score() const noexcept { return score_; }
   uint64_t baseline_ua_score() const noexcept { return ua_score_; }
   void release() noexcept;

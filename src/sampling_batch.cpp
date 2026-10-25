@@ -244,12 +244,12 @@ ogi::task<void, job_traits> run_radius_spr_collect_job(radius_spr_collect_job* j
   (void)ogi_phylo::run_radius_spr_collect(*job, token);
 }
 ogi::task<void, job_traits> run_radius_spr_parallel_job(radius_spr_parallel_job* job,
-    size_t lane, ogi::stop_token token) {
+    size_t lane,const working_fitch_detail::scan_index::query_lane* binding,ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
     job->lanes[lane].status = sampling_job_status::cancelled;
     job->lanes[lane].report.cancelled = true; co_return;
   }
-  (void)radius_spr_collect_detail::score_parallel_lane(*job,lane,token);
+  (void)radius_spr_collect_detail::score_parallel_lane(*job,lane,token,binding);
 }
 ogi::task<void, job_traits> run_radius_spr_walk_job(radius_spr_walk_job* job, ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
@@ -2023,6 +2023,9 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
   metrics.aggregate_reserved_bytes = admission;
   job.report = {}; job.problem = {}; job.status = sampling_job_status::running;
   auto& report = job.report; auto& scan = report.scan;
+  const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
+  working_fitch_detail::scan_index shared_index{*job.lanes[0].memory};
+  working_fitch_detail::scan_index::query_lane bindings[64]{};
   report.reserved_bytes = admission; report.source_current_bytes = job.source->memory->current();
   report.controller_current_bytes = state.options.memory->current();
   scan.attempted = true;
@@ -2036,12 +2039,22 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
   };
   const bool succeeded = [&]() noexcept {
     if (stopped() || !radius_spr_collect_detail::initialize_parallel_lane(job,0,err) || stopped() ||
-        !radius_spr_collect_detail::prepare_parallel(job,state.options.cancellation,err)) return false;
+        !radius_spr_collect_detail::prepare_parallel(job,state.options.cancellation,err,
+          indexed?&shared_index:nullptr)) return false;
     // All baseline/enumeration work is complete before other lane owners or
     // asynchronous tasks are touched. Empty neighborhoods need no task scope.
     const auto count = size_t(report.active_lanes);
     for (size_t i = 1; i < count; ++i)
       if (stopped() || !radius_spr_collect_detail::initialize_parallel_lane(job,i,err)) return false;
+    // All baseline comparisons finish while EVERY lane is restored. Workers
+    // retain only their own bound WORK/SCORE and immutable index arrays.
+    if (indexed) for (size_t i = 0; i < count; ++i) {
+      if (stopped()) return false;
+      auto& lane = job.lanes[i];
+      if (!shared_index.bind_lane(*lane.working,*lane.memory,bindings[i],err)) {
+        lane.problem = err; lane.status = sampling_job_status::failed; return false;
+      }
+    }
     if (stopped()) return false;
     if (!count) return true;
     metrics.workers_used = count < state.options.workers ? uint32_t(count) : state.options.workers;
@@ -2056,8 +2069,9 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
     {
       ogi::stop_callback cancel{state.options.cancellation,[owner=&*scope]() noexcept { (void)owner->request_cancel(); }};
       for (size_t i = 0; i < count; ++i) {
-        const auto submitted = scope->try_spawn([owner=&job,i,token=state.options.cancellation]() {
-          return run_radius_spr_parallel_job(owner,i,token);
+        const auto* binding = indexed?bindings+i:nullptr;
+        const auto submitted = scope->try_spawn([owner=&job,i,binding,token=state.options.cancellation]() {
+          return run_radius_spr_parallel_job(owner,i,binding,token);
         });
         if (!submitted) {
           admission_problem = {errc::resource_limit,i,"parallel radius SPR admission failed or cancelled"};
@@ -2084,6 +2098,18 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
       return fail(err,errc::unsupported,job.id,"parallel radius SPR batch cancelled");
     return true;
   }();
+  if (indexed) {
+    uint64_t query_workspace{};
+    for (size_t i = 0; i < job.lane_count; ++i)
+      query_workspace = add(query_workspace,job.lanes[i].report.index.query_workspace_bytes);
+    scan.index.query_workspace_bytes = query_workspace;
+    const auto envelope = add(shared_index.retained_payload_bytes(),query_workspace);
+    if (envelope > scan.index.workspace_bytes) scan.index.workspace_bytes = envelope;
+  }
+  // No rank publication or later source work can overlap a retained cache.
+  // All spawned callbacks and deferred task frames have joined/drained above.
+  for (size_t i = 0; i < job.lane_count; ++i) bindings[i] = {};
+  shared_index.release();
   const bool completed = radius_spr_collect_detail::finish_parallel(job,succeeded,state.options.cancellation,err);
   for (size_t i = 0; i < job.lane_count; ++i) {
     auto& lane = job.lanes[i];

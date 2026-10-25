@@ -382,6 +382,42 @@ void scan_index::release() noexcept {
   parents_=buffer<uint64_t>{memory_,true}; costs_=buffer<uint64_t>{memory_,true};
   sites_=buffer<int32_t>{memory_,true}; masks_=buffer<uint8_t>{memory_,true};
 }
+uint64_t scan_index::retained_payload_bytes() const noexcept {
+  auto bytes=payload_bound(masks_.capacity(),sites_.capacity(),sizeof(int32_t));
+  const uint64_t counts[]{dense_.capacity(),order_.capacity(),parents_.capacity(),costs_.capacity()};
+  for (const auto count:counts) bytes=payload_bound(bytes,count,sizeof(uint64_t));
+  return bytes;
+}
+bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query_lane& out,error& err) const noexcept {
+  if (!ready_ || !tree_ || !source_ || !tree_->usable() || tree_->trial_pending() ||
+      !tree.usable() || tree.trial_pending() || tree.source()!=source_ || tree_->source()!=source_ ||
+      !source_->finalized || &scratch==tree.memory() || &scratch==source_->memory || !scratch.limit())
+    return fail(err,errc::invalid_graph,0,"scan Fitch lane needs a restored baseline and private SCORE");
+  // Binding is for the fresh immutable-TREE parallel domain only. An evolved
+  // WORK can share source() while holding a different topology/stable history.
+  if (tree_->node_slots()!=source_->nodes.size() || tree_->edge_slots()!=source_->edges.size() ||
+      tree.node_slots()!=tree_->node_slots() || tree.edge_slots()!=tree_->edge_slots() ||
+      tree.live_node_count()!=order_.size() || tree.live_edge_count()+1!=order_.size() || tree.root()!=tree_->root())
+    return fail(err,errc::invalid_graph,0,"scan Fitch lane is not the same fresh runtime-ID baseline");
+  const auto left=tree.boundary(),right=tree_->boundary();
+  if (left.storage!=right.storage || left.genome.id!=right.genome.id || left.genome.count!=right.genome.count)
+    return fail(err,errc::invalid_graph,0,"scan Fitch lane fixed boundary differs");
+  for (uint64_t id=0;id<tree.node_slots();++id) {
+    const auto& a=tree.node_at(id); const auto& b=tree_->node_at(id);
+    if (!a.active || !b.active || a.source_node!=id || b.source_node!=id ||
+        a.parent_edge!=b.parent_edge || a.first_child!=b.first_child || a.last_child!=b.last_child ||
+        a.child_count!=b.child_count || a.genome.id!=b.genome.id || a.genome.count!=b.genome.count || a.kind!=b.kind)
+      return fail(err,errc::invalid_graph,id,"scan Fitch lane node differs from prepared baseline");
+  }
+  for (uint64_t id=0;id<tree.edge_slots();++id) {
+    const auto& a=tree.edge_at(id); const auto& b=tree_->edge_at(id);
+    if (!a.active || !b.active || a.parent!=b.parent || a.child!=b.child || a.previous!=b.previous ||
+        a.next!=b.next || memcmp(&a.weight,&b.weight,sizeof(a.weight)))
+      return fail(err,errc::invalid_graph,id,"scan Fitch lane edge differs from prepared baseline");
+  }
+  query_lane result{}; result.index_=this; result.tree_=&tree; result.memory_=&scratch;
+  out=result; err={}; return true;
+}
 bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err) noexcept {
   release(); observed={}; timer elapsed{observed.prepare_ns}; working_fitch_metrics build{};
@@ -422,32 +458,44 @@ bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm
   tree_=&tree; source_=source; ready_=observed.prepared=true; err={}; return true;
 }
 bool scan_index::score_trial(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
-    working_fitch_index_metrics& observed,uint64_t& out_score,uint64_t& out_ua,error& err) const noexcept {
+    working_fitch_index_metrics& observed,uint64_t& score,uint64_t& ua,error& err) const noexcept {
+  if (tree_!=&tree) return fail(err,errc::invalid_graph,0,"scan Fitch query owner differs from baseline");
+  return evaluate(tree,move,algorithm,memory_,true,observed,score,ua,err);
+}
+bool scan_index::query_lane::score_trial(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
+    working_fitch_index_metrics& observed,uint64_t& score,uint64_t& ua,error& err) const noexcept {
+  if (!index_ || !memory_ || tree_!=&tree)
+    return fail(err,errc::invalid_graph,0,"scan Fitch lane query owner differs from binding");
+  return index_->evaluate(tree,move,algorithm,*memory_,false,observed,score,ua,err);
+}
+bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
+    memory_budget& scratch,bool include_cache,working_fitch_index_metrics& observed,
+    uint64_t& out_score,uint64_t& out_ua,error& err) const noexcept {
   timer elapsed{observed.query_ns};
   if (!increase(observed.query_attempts,1,err)) return false;
   const auto nodes=order_.size(),sites=sites_.size(); uint64_t work{};
-  if (!ready_ || tree_!=&tree || tree.source()!=source_ || !tree.usable() || !tree.trial_pending() ||
+  if (!ready_ || tree.source()!=source_ || !tree.usable() || !tree.trial_pending() ||
       !algorithm.tile_sites || sites>algorithm.max_active_sites)
     return fail(err,errc::invalid_graph,0,"scan Fitch query needs its own pending trial");
   if (!checked_mul(tree.live_node_count(),sites,work) || work>algorithm.max_node_site_work)
     return fail(err,errc::resource_limit,0,"scan Fitch trial exceeds one-pass node-site work limit");
   if (move.new_parent>=tree.node_slots() || !tree.node_at(move.new_parent).active || move.new_parent<dense_.size())
     return fail(err,errc::invalid_graph,move.new_parent,"scan Fitch graft is not a fresh trial node");
-  buffer<uint8_t> marked{memory_,true},cells{memory_,true};
-  buffer<uint64_t> pending{memory_,true},queue{memory_,true},support{memory_,true};
+  buffer<uint8_t> marked{scratch,true},cells{scratch,true};
+  buffer<uint64_t> pending{scratch,true},queue{scratch,true},support{scratch,true};
   struct account {
-    const scan_index& owner; working_fitch_index_metrics& out;
+    const scan_index& owner; working_fitch_index_metrics& out; bool include_cache;
     const buffer<uint8_t>& marked; const buffer<uint8_t>& cells;
     const buffer<uint64_t>& pending; const buffer<uint64_t>& queue; const buffer<uint64_t>& support;
     ~account() {
-      auto bytes=payload_bound(owner.masks_.capacity(),owner.sites_.capacity(),sizeof(int32_t));
-      const uint64_t words[]{owner.dense_.capacity(),owner.order_.capacity(),owner.parents_.capacity(),
-        owner.costs_.capacity(),pending.capacity(),queue.capacity(),support.capacity()};
+      auto bytes=payload_bound(marked.capacity(),cells.capacity(),1);
+      const uint64_t words[]{pending.capacity(),queue.capacity(),support.capacity()};
       for (const auto count:words) bytes=payload_bound(bytes,count,sizeof(uint64_t));
-      bytes=payload_bound(bytes,marked.capacity(),1); bytes=payload_bound(bytes,cells.capacity(),1);
+      if (bytes>out.query_workspace_bytes) out.query_workspace_bytes=bytes;
+      if (include_cache) bytes=payload_bound(bytes,owner.retained_payload_bytes(),1);
       if (bytes>out.workspace_bytes) out.workspace_bytes=bytes;
     }
-  } accounting{*this,observed,marked,cells,pending,queue,support};
+  } accounting{*this,observed,include_cache,marked,cells,pending,queue,support};
   if (nodes==__SIZE_MAX__) return fail(err,errc::overflow,0,"scan Fitch dirty node range overflows");
   if (!marked.resize(nodes+1,err) || !pending.resize(nodes+1,err) || !queue.reserve(nodes+1,err)) return false;
   const auto key=[&](uint64_t id,uint64_t& out) noexcept {

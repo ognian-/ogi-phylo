@@ -17,6 +17,8 @@ struct working_fitch_index_metrics {
   uint64_t query_attempts{}, queries{}, active_nodes{}, active_sites{}, mask_cells{}, mask_bytes{};
   uint64_t baseline_node_site_cells{}, baseline_edge_site_cells{};
   uint64_t affected_nodes{}, node_site_cells{}, edge_site_cells{}, workspace_bytes{};
+  // Private query scratch ONLY; excludes the retained shared index.
+  uint64_t query_workspace_bytes{};
   uint64_t prepare_ns{}, query_ns{};
 };
 

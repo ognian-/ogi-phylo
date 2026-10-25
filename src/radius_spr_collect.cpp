@@ -378,8 +378,9 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   // Only now is a diagnostic write proven disjoint from all known roles.
   // Earlier malformed geometry/aliases return without touching public error.
   output_safe = true;
-  if (job.operation.scoring != working_fitch_scoring::full_tree)
-    return fail(err,errc::invalid_graph,job.id,"parallel radius SPR requires full-tree scoring");
+  if (job.operation.scoring != working_fitch_scoring::full_tree &&
+      job.operation.scoring != working_fitch_scoring::affected_ancestors)
+    return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR scoring policy");
   const bool all = job.mode == radius_spr_collect_mode::all_profitable;
   if ((job.mode != radius_spr_collect_mode::ranked && !all) ||
       !job.operation.radius || !job.operation.pair_cap ||
@@ -436,9 +437,9 @@ bool radius_spr_collect_detail::initialize_parallel_lane(radius_spr_parallel_job
   ++job.report.initialized_lanes; return true;
 }
 bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
-    ogi::stop_token stop, error& err) noexcept {
+    ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index) noexcept {
   auto scan = parallel_scan(job,0);
-  const bool baseline = radius_spr_detail::query_baseline(scan,stop);
+  const bool baseline = radius_spr_detail::query_baseline(scan,stop,index);
   if (baseline) {
     const bool enumerated = radius_spr_detail::enumerate_pairs(scan,stop);
     job.report.journal_complete = enumerated;
@@ -460,9 +461,9 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
   return true;
 }
 bool radius_spr_collect_detail::score_parallel_lane(radius_spr_parallel_job& job,
-    size_t i, ogi::stop_token stop) noexcept {
+    size_t i,ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* binding) noexcept {
   auto scan = parallel_scan(job,i); auto& lane = job.lanes[i];
-  const bool scored = radius_spr_detail::score_range(scan,lane.begin,lane.end,stop);
+  const bool scored = radius_spr_detail::score_range(scan,lane.begin,lane.end,stop,binding);
   lane.status = scan.status; lane.problem = scan.problem; lane.report = scan.report;
   return scored;
 }
@@ -475,6 +476,16 @@ bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bo
     out.profitable_pairs += scan.improving; out.ties += scan.ties; out.worse += scan.worse;
     out.query_count += scan.query_count; out.query_ns += scan.query_ns;
     out.cancelled = out.cancelled || scan.cancelled;
+    if (job.operation.scoring == working_fitch_scoring::affected_ancestors) {
+      auto& global = out.index; const auto& local = scan.index;
+      if (!checked_add(global.query_attempts,local.query_attempts,global.query_attempts) ||
+          !checked_add(global.queries,local.queries,global.queries) ||
+          !checked_add(global.affected_nodes,local.affected_nodes,global.affected_nodes) ||
+          !checked_add(global.node_site_cells,local.node_site_cells,global.node_site_cells) ||
+          !checked_add(global.edge_site_cells,local.edge_site_cells,global.edge_site_cells) ||
+          !checked_add(global.query_ns,local.query_ns,global.query_ns))
+        return fail(err,errc::overflow,job.id,"parallel indexed Fitch query work overflows");
+    }
   }
   if (job.mode == radius_spr_collect_mode::all_profitable) {
     // The existing executor clears max_moves entries up front. ALL has K0,
