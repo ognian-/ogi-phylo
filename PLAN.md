@@ -11,15 +11,31 @@ Derive successors from verified results; exactly ten then stop, no pushes.
 ## Campaign153 — native reference random alternatives: planned
 
 Selected after actual Run5 closure2026-10-25 20:46:43 UTC at App5409fed/shared82ef1af/
-C55e4a3a/libogi cd0b04f. Add native one-shot reference random outer alternatives:
-globally100 attempts/first10 valid independent trials, including ties/worse,
-with alternatives imported before baseline. COUNT1/iterations-patience1..4;
-stream up to10 alternatives through existing ownership/helper seams. Source/
-report details are being bounded before root's plan commit; no code is admitted
-by this draft. No speculative framework or full non-ML parity claim. Affected
-Release/NEW A/T, independent science/guard review and concise costs/original
-failures; App max2 within root2+2. External121-larch153.1yEzcH. No implementation/
-check result claimed; four later successors unselected.
+C55e4a3a/libogi cd0b04f. Three native header/workspace/merger files add dedicated
+random_round_options/resident report/collect_merger_random_rounds: COUNT1,
+I/P1..4, A1..10(default10), total attempts1..100(default100), sample/move seeds,
+SOURCE/TREE and existing source/minimum/root policies. build_current_trees holds
+one owned assigned/verified baseline TREE. For each raw pair, synchronously reuse
+score_spr_candidate prescribed1/max_attempts1 with one WORK/snapshot budget and
+one OUTPUT; retire both outputs before the next trial. First A native-valid
+non-noop independent alternatives include ties/worse/duplicate non-noop topology;
+stream alternatives into MERGE before baseline LAST. EXHAUSTED consumes one
+global attempt. Source/GV executors join/retire before the stream; no new pool.
+One scored_spr_seed(move_seed,start) xorshift/unbiased RNG continues across I;
+source order is internal non-UA including real root then leaves, destinations
+all nodes. SampleID=start+i*(A+1), ALTID=sampleID+1+validordinal; preflight full
+ID/counter/limit windows. Four scalar traces/LAST10 pointer-free pair/score/
+metrics/import records retain CURRENT preparation/retired owner/GV histories.
+Patience observes ORIGINAL selected source objective; candidate full Fitch stays
+separate. Native parent/sibling no-op filtering and RNG streams are explicit
+remaining reference boundaries, with no upstream-bug/full parity claim.
+Focus independent draw/population/attempt/ordering and literal payload oracles,
+ties/worse/duplicate accepted trials, durable failure prefixes and real owner/
+limit retirement. No kernel/script/resume/new algorithm/framework. Affected
+Release/NEW A/T, independent science/guard review/concise costs/original failures;
+App max2 within root2+2. External121-larch153.1yEzcH. No implementation/check
+result claimed; four later successors unselected. Root commits this bounded
+plan before App code.
 
 ## Campaign152 — canonical ALL normal rounds with independent drift: complete
 
