@@ -33,7 +33,7 @@ bool valid_name(const char* name) noexcept {
 
 namespace {
 constexpr uint64_t syntax_key = grammar_detail::syntax_key, command_key = grammar_detail::command_key;
-enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize, merge_subdags_final_prepared, merger_optimize_begin, merger_optimize_step, merger_optimize_status };
+enum class command_kind : uint64_t { empty = 0, load = 1, stats, help, quit, sample, begin, advance, inspect, finish, clades, retire, drop, objects, save, fitch, merge, sample_batch, spr, validate, extract, constant, extract_many, merge_clade, merge_clades, merge_clades_into, merge_fragment, merge_fragments, merge_fragments_final, merge_subdag, merge_subdags_final, merger_begin, merger_stage, merger_publish, merger_retire, merger_publish_prepared, merger_add, merger_stage_fragment, sample_min_many, spr_min_many, spr_min_best_many, spr_min_descent_many, spr_min_feedback, spr_min_collect, merger_collect, merger_collect_neutral, merger_walk_neutral, merge_prepared, merger_add_prepared, merger_walk_budgeted, merger_walk_checkpoints, merger_walk_fanout, merger_walk_checkpoints_fanout, merger_walk_weighted, merger_collect_all, merger_collect_all_rounds, merger_publish_trimmed, merger_optimize, merge_subdags_final_prepared, merger_optimize_begin, merger_optimize_step, merger_optimize_status, merger_optimize_drift_begin };
 static_assert(uint64_t(command_kind::load) == grammar_detail::load_kind);
 static_assert(uint64_t(command_kind::stats) == grammar_detail::stats_kind);
 static_assert(uint64_t(command_kind::drop) == grammar_detail::drop_kind);
@@ -93,6 +93,7 @@ static_assert(uint64_t(command_kind::merger_publish_trimmed) == grammar_detail::
 static_assert(uint64_t(command_kind::merger_optimize) == grammar_detail::merger_optimize_kind);
 static_assert(uint64_t(command_kind::merge_subdags_final_prepared) == grammar_detail::merge_subdags_final_prepared_kind);
 static_assert(uint64_t(command_kind::merger_optimize_begin) == grammar_detail::merger_optimize_begin_kind);
+static_assert(uint64_t(command_kind::merger_optimize_drift_begin) == grammar_detail::merger_optimize_drift_begin_kind);
 static_assert(uint64_t(command_kind::merger_optimize_step) == grammar_detail::merger_optimize_step_kind);
 static_assert(uint64_t(command_kind::merger_optimize_status) == grammar_detail::merger_optimize_status_kind);
 // Facts are pointer-free and all spans are region-relative. Syntax records
@@ -187,6 +188,7 @@ command_shape shape(command_kind kind) noexcept {
     case command_kind::merger_publish_trimmed: return {grammar_detail::resident_command_signature(grammar_detail::merger_publish_trimmed_kind),3,2,1,false};
     case command_kind::merger_optimize: return {grammar_detail::optimize_command_signature(),6,1,10,false};
     case command_kind::merger_optimize_begin: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),6,1,10,false};
+    case command_kind::merger_optimize_drift_begin: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),7,1,16,false};
     case command_kind::merger_optimize_step: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),2,1,1,false};
     case command_kind::merger_optimize_status: return {grammar_detail::optimize_session_command_signature(uint64_t(kind)),1,1,0,false};
     case command_kind::merger_add: return {"expected merger_add(BUILDER, SOURCE)", 2, 2, 0, false};
@@ -559,10 +561,11 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
         : grammar_detail::optimize_session_numeric_rule(number).word;
       syntax.words[word]=uint64_t(range.begin)|(uint64_t(range.end)<<32); return true;
     };
-    const size_t outer=session.kind==grammar_detail::merger_optimize_begin_kind ? 3
+    const bool drift_begin=session.kind==grammar_detail::merger_optimize_drift_begin_kind;
+    const size_t outer=(session.kind==grammar_detail::merger_optimize_begin_kind || drift_begin) ? 3
       : session.kind==grammar_detail::merger_optimize_step_kind ? 1 : 0;
     for (size_t i=0;i<outer;++i) if (!capture_number(session.expressions[i],i)) return;
-    if (session.kind==grammar_detail::merger_optimize_begin_kind) {
+    if (session.kind==grammar_detail::merger_optimize_begin_kind || drift_begin) {
       grammar_detail::optimize_sampling_syntax sampling{};
       auto status=grammar_detail::recognize_optimize_sampling(context,session.sampling_range,session.outer.wrapper,sampling);
       if (status!=ckit::grammar::status::matched) {
@@ -578,6 +581,23 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       }
       for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
       syntax.words[13]=uint64_t(sampling.mode);
+      if (drift_begin) {
+        grammar_detail::optimize_drift_syntax drift{};
+        status=grammar_detail::recognize_optimize_drift(context,session.drift_range,session.outer.wrapper,drift);
+        if (status!=ckit::grammar::status::matched) {
+          delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_drift_signature()
+            : "optimizer drift grammar configuration failure",drift.problem); return;
+        }
+        for (size_t i=0;i<6;++i) {
+          const auto capture=drift.expressions[i]; const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
+          if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+        }
+        if (session.drift_range.begin>__UINT32_MAX__ || session.drift_range.end>__UINT32_MAX__) {
+          delta.fail("drift token range exceeds uint32",drift.problem); return;
+        }
+        // This word has no environment until semantic predecessor binding.
+        syntax.words[environment_word]=uint64_t(session.drift_range.begin)|(uint64_t(session.drift_range.end)<<32);
+      }
     }
     const auto origin=context.subject().source.begin;
     syntax.words[1]=context.token_at(session.name.begin).source.begin-origin;
@@ -1196,6 +1216,87 @@ void resolve_optimize_session_command(ckit::context& context,ckit::delta& delta)
   if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
       status!=ckit::grammar::status::native_error)
     delta.fail("optimizer session semantic grammar configuration failure",context.subject().source);
+}
+struct optimize_drift_semantic_input {
+  predecessor_semantic_input predecessor{};
+  ckit::fact_value policy{};
+  bool ready{};
+};
+ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& context,
+    void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
+    ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
+  using native_result=ckit::grammar::native_result;
+  if (!opaque || action || value.words[0]!=grammar_detail::merger_optimize_drift_begin_kind)
+    return native_result::error;
+  auto& native=*static_cast<optimize_drift_semantic_input*>(opaque);
+  const auto packed=value.words[environment_word];
+  // Reuse the old NAME and ten base-number leaves with its unchanged meaning.
+  value.words[0]=grammar_detail::merger_optimize_begin_kind;
+  const auto base=prepare_optimize_session_command(context,&native.predecessor,0,inputs,count,value,problem);
+  value.words[0]=grammar_detail::merger_optimize_drift_begin_kind;
+  if (base!=native_result::ready) return base;
+  semantic_diagnostics diagnostics{};
+  const auto failed=[&]() noexcept {
+    problem=diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  if (value.words[13]>uint64_t(grammar_detail::optimize_sampling_mode::minimum_uniform)) {
+    diagnostics.fail("automatic drift requires minimum or minimum_uniform sampling",context.subject().source); return failed();
+  }
+  auto begin=next_meaningful(context,0,context.token_count());
+  auto end=meaningful_end(context,begin,context.token_count());
+  if (end>begin && punctuation(context,end-1,";")) end=meaningful_end(context,begin,end-1);
+  grammar_detail::optimize_session_command_syntax session{};
+  auto status=grammar_detail::recognize_optimize_session_command(context,begin,end,session);
+  const ckit::grammar::token_range range{size_t(uint32_t(packed)),size_t(uint32_t(packed>>32)),true};
+  if (status!=ckit::grammar::status::matched || session.kind!=value.words[0] ||
+      session.drift_range.begin!=range.begin || session.drift_range.end!=range.end) {
+    diagnostics.fail("invalid optimizer drift original range",context.subject().source); return failed();
+  }
+  grammar_detail::optimize_drift_syntax drift{};
+  status=grammar_detail::recognize_optimize_drift(context,range,session.outer.wrapper,drift);
+  if (status!=ckit::grammar::status::matched) {
+    diagnostics.fail(grammar_detail::optimize_drift_signature(),drift.problem); return failed();
+  }
+  ckit::fact_value policy{}; policy.words[0]=value.words[0];
+  policy.words[1]=uint64_t(drift.selection); policy.words[2]=uint64_t(drift.emission);
+  ckit::span anchors[6]{};
+  for (size_t i=0;i<6;++i) {
+    const auto rule=grammar_detail::optimize_drift_numeric_rule(i);
+    const raw_token_range number{drift.expressions[i].begin,drift.expressions[i].end}; uint64_t folded{};
+    if (!numeric_expression{context,diagnostics,number,true,value.words[environment_word]}.read(folded)) return failed();
+    policy.words[rule.word]=folded; anchors[i]=range_source(context,number);
+    if (folded<rule.minimum || folded>rule.maximum) { diagnostics.fail(rule.message,anchors[i]); return failed(); }
+  }
+  uint64_t window{},identities{},last_id{},slots{},edges{};
+  if (!checked_add(value.words[3],policy.words[8],window) ||
+      !checked_mul(value.words[11],window,identities) || !checked_add(value.words[7],identities-1,last_id)) {
+    diagnostics.fail("START + TOTAL * (STAGES + ATTEMPTS) - 1 exceeds uint64",anchors[5]); return failed();
+  }
+  if (!checked_add(value.words[4],1,slots) || !checked_mul(slots,policy.words[3],slots) ||
+      !checked_add(slots,value.words[4],slots) || !checked_add(slots,1,slots) ||
+      !checked_mul(slots,4,edges) || edges>uint64_t(__INT64_MAX__) || slots>__SIZE_MAX__/(2*sizeof(uint64_t))) {
+    diagnostics.fail("drift walk/fanout history exceeds supported range",anchors[5]); return failed();
+  }
+  native.policy=policy; native.ready=true; return native_result::ready;
+}
+void resolve_optimize_drift_command(ckit::context& context,ckit::delta& delta) noexcept {
+  optimize_drift_semantic_input native{}; bool located{};
+  for (size_t i=0;i<context.owner().region_count();++i) {
+    const auto owner=context.owner().region(i).handle;
+    if (owner==context.subject().handle) { located=true; break; }
+    native.predecessor.predecessor=owner;
+  }
+  if (!located) { delta.fail("command owner is not in source order",context.subject().source); return; }
+  const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},
+    {native.predecessor.predecessor,bool(native.predecessor.predecessor)}};
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_optimize_drift_command,&native,1};
+  const auto status=ckit::grammar::apply(grammar_detail::optimize_drift_command_semantics(),bindings,context,delta);
+  if (status==ckit::grammar::status::matched) {
+    if (!native.ready || !delta.emit(grammar_detail::optimize_drift_policy_key,native.policy,ckit::fact_domain::semantic))
+      delta.fail("optimizer drift policy output limit",context.subject().source);
+  } else if (status!=ckit::grammar::status::blocked && status!=ckit::grammar::status::native_error)
+    delta.fail("optimizer drift semantic grammar configuration failure",context.subject().source);
 }
 ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
     void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
@@ -1925,6 +2026,7 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
   if (kind == command_kind::merge_subdags_final_prepared) { resolve_prepared_subdags_command(context,delta); return; }
   if (kind == command_kind::merger_optimize) { resolve_optimize_command(context,delta); return; }
+  if (kind == command_kind::merger_optimize_drift_begin) { resolve_optimize_drift_command(context,delta); return; }
   if (kind == command_kind::merger_optimize_begin || kind == command_kind::merger_optimize_step ||
       kind == command_kind::merger_optimize_status) { resolve_optimize_session_command(context,delta); return; }
   if (kind == command_kind::merger_walk_budgeted || kind == command_kind::merger_walk_checkpoints ||
@@ -1974,10 +2076,11 @@ ckit::options core_options(frontend_options options) noexcept {
   result.initial_candidates |= uint64_t{1} << (grammar_detail::merge_subdags_final_prepared_kind-1);
   result.initial_candidates |= (uint64_t{1} << (grammar_detail::merger_optimize_begin_kind-1)) |
     (uint64_t{1} << (grammar_detail::merger_optimize_step_kind-1)) |
-    (uint64_t{1} << (grammar_detail::merger_optimize_status_kind-1));
+    (uint64_t{1} << (grammar_detail::merger_optimize_status_kind-1)) |
+    (uint64_t{1} << (grammar_detail::merger_optimize_drift_begin_kind-1));
   result.budget.source_bytes = size_t(options.max_source_bytes);
   result.budget.regions = options.max_commands; result.budget.memory_bytes = size_t(options.memory_bytes);
-  result.budget.facts = size_t(options.max_commands) * 2;
+  result.budget.facts = size_t(options.max_commands) * 3;
   result.budget.rules = 2;
   return result;
 }
@@ -3816,10 +3919,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }
       ++impl_->committed; // Complete public effects precede output; never replay after I/O failure.
       if (output && !write_merger_collect_all_response(output,names[0],report)) written=-1;
-    } else if (kind == command_kind::merger_optimize_begin || kind == command_kind::merger_optimize_step) {
+    } else if (kind == command_kind::merger_optimize_begin || kind == command_kind::merger_optimize_step ||
+               kind == command_kind::merger_optimize_drift_begin) {
       merger_handle merger{}; resident_merger_auto_chunk_report report{};
       if (!workspace.lookup_merger(names[0],merger,err)) return failed();
-      const bool beginning=kind==command_kind::merger_optimize_begin;
+      const bool drift_begin=kind==command_kind::merger_optimize_drift_begin;
+      const bool beginning=kind==command_kind::merger_optimize_begin || drift_begin;
       bool succeeded{};
       if (beginning) {
         automatic_run_options run{}; auto& operation=run.rounds;
@@ -3840,6 +3945,23 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             operation.sampling_domain=tree_sampling_domain::all_local; break;
           case grammar_detail::optimize_sampling_mode::all_uniform:
             operation.sampling_domain=tree_sampling_domain::all_uniform; break;
+        }
+        if (drift_begin) {
+          const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
+          if (!policy.present || policy.value.words[0]!=uint64_t(kind) || policy.value.words[1]>1 || policy.value.words[2]>1) {
+            fail(err,errc::malformed,region.source.begin,"optimizer drift policy refinement did not complete"); return failed();
+          }
+          const auto& p=policy.value; auto& drift=run.drift;
+          drift.enabled=true; drift.every_step=p.words[2]==uint64_t(grammar_detail::optimize_drift_emission::checkpoints);
+          drift.sample_seed=value.words[6]; drift.objective_source_bytes=value.words[9]; drift.max_attempts=p.words[8];
+          drift.walk.radius=2; drift.walk.pair_cap=value.words[4]; drift.walk.move_seed=value.words[6];
+          drift.walk.max_steps=p.words[3]; drift.walk.accept_threshold=p.words[4]; drift.walk.worsening_budget=p.words[5];
+          drift.walk.selection=p.words[1]==uint64_t(grammar_detail::optimize_drift_selection::weighted)
+            ? radius_spr_walk_selection::random_weighted : radius_spr_walk_selection::random_uniform;
+          drift.walk.initial_temperature=double(p.words[6])/1000.0;
+          drift.walk.cooling_rate=double(p.words[7])/1000000.0;
+          drift.fanout.pair_cap=value.words[4]; drift.fanout.max_moves=1;
+          drift.fanout_radius=fanout_radius_policy::endpoint_depth;
         }
         succeeded=workspace.begin_merger_automatic(merger,value.words[7],run,report,err);
       } else succeeded=workspace.step_merger_automatic(merger,value.words[6],report,err);
@@ -4556,6 +4678,9 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX));\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
         "  COUNT/K1; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
+        "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS));\n"
+        "  Minimum modes only; SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
+        "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"
         "merger_add(BUILDER, SOURCE); ingests one complete compatible ordinary DAG without publishing an output.\n"

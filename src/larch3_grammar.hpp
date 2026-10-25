@@ -6,6 +6,8 @@ namespace ogi_phylo::larch3::grammar_detail {
 
 inline constexpr uint64_t syntax_key = 0x6c61726368330001ULL;
 inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
+// ONE copied policy fact on the same drift-begin owner; no retained profile.
+inline constexpr uint64_t optimize_drift_policy_key = 0x6c61726368330003ULL;
 inline constexpr uint64_t load_kind = 1, stats_kind = 2, drop_kind = 12,
                                  save_kind = 14, validate_kind = 19;
 inline constexpr uint64_t fitch_kind = 15, merge_kind = 16, merge_prepared_kind = 47;
@@ -50,6 +52,7 @@ inline constexpr uint64_t merger_optimize_kind = 57;
 inline constexpr uint64_t merge_subdags_final_prepared_kind = 58;
 inline constexpr uint64_t merger_optimize_begin_kind = 59, merger_optimize_step_kind = 60,
                                  merger_optimize_status_kind = 61;
+inline constexpr uint64_t merger_optimize_drift_begin_kind = 62;
 inline constexpr size_t source_edge_word = 7;
 // Plural selected-DAG commands use11..13 for three EDGE ranges/values;
 // constants' initializer tag at13 belongs to a different command layout.
@@ -146,7 +149,7 @@ optimize_number_rule optimize_numeric_rule(size_t source_order) noexcept;
 struct optimize_session_command_syntax {
   uint64_t kind{}, candidates{};
   original_arguments outer{};
-  ckit::grammar::token_range name{}, expressions[3]{}, sampling_range{}, rounds_range{};
+  ckit::grammar::token_range name{}, expressions[3]{}, sampling_range{}, rounds_range{}, drift_range{};
   ckit::span problem{};
 };
 ckit::grammar::status recognize_optimize_session_command(ckit::context&, size_t begin, size_t end,
@@ -155,6 +158,23 @@ const char* optimize_session_command_signature(uint64_t kind) noexcept;
 const char* optimize_session_rounds_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_session_command_semantics() noexcept;
 optimize_number_rule optimize_session_numeric_rule(size_t source_order) noexcept;
+enum class optimize_drift_selection : uint64_t { uniform, weighted };
+enum class optimize_drift_emission : uint64_t { final, checkpoints };
+struct optimize_drift_syntax {
+  original_arguments inner{};
+  optimize_drift_selection selection{};
+  optimize_drift_emission emission{};
+  ckit::grammar::token_range expressions[6]{};
+  ckit::span problem{};
+};
+// Auxiliary semantic fact: kind0, selection1, emission2; STEPS/THRESHOLD/
+// BUDGET/TEMP_MILLI/COOL_PPM/ATTEMPTS in3..8. Main command fact stays unchanged.
+ckit::grammar::status recognize_optimize_drift(ckit::context&, ckit::grammar::token_range,
+    ckit::grammarlet_handle expected_parent, optimize_drift_syntax&) noexcept;
+const char* optimize_drift_signature() noexcept;
+const ckit::grammar::semantic_description& optimize_drift_command_semantics() noexcept;
+optimize_number_rule optimize_drift_numeric_rule(size_t source_order) noexcept;
+
 // Outer roles are a completed coarse stage, not proof of budget/search/anneal
 // literal or numeric syntax. The caller checks six NO-FOLD ranges first.
 struct budgeted_command_syntax {

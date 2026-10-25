@@ -34,6 +34,93 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
   };
   return row(output,"optimizer_progress",builder,fields,sizeof(fields)/sizeof(*fields));
 }
+struct drift_totals {
+  uint64_t attempted{},completed{},escapes{},resumed{};
+  uint64_t public_add_attempts{},baseline_added{},endpoint_added{},checkpoint_added{},alternatives_added{};
+};
+bool add(uint64_t& total,uint64_t value) noexcept { return checked_add(total,value,total); }
+bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& totals) noexcept {
+  const auto& work=r.work;
+  for (size_t i=0;i<4;++i) {
+    const auto attempts=work.attempted_per_trigger[i];
+    if (attempts>4 || attempts>r.operation.drift.max_attempts || work.completed_per_trigger[i]>attempts ||
+        (i>=work.rounds.attempted_iterations && (attempts || work.completed_per_trigger[i] || work.attempt_limit_reached[i]))) return false;
+    uint64_t completed{};
+    for (uint64_t j=0;j<attempts;++j) {
+      const auto& t=work.attempts[i][j];
+      if (!t.attempted || t.iteration!=r.first_iteration+i || t.attempt!=j || t.count!=r.count ||
+          !add(totals.attempted,1) || !add(totals.completed,t.completed) ||
+          !add(totals.escapes,t.escaped) || !add(totals.resumed,t.resumed) || !add(completed,t.completed) ||
+          !add(totals.public_add_attempts,t.public_add_attempts) || !add(totals.baseline_added,t.baseline_added) ||
+          !add(totals.endpoint_added,t.endpoint_added) || !add(totals.checkpoint_added,t.checkpoint_added) ||
+          !add(totals.alternatives_added,t.alternatives_added)) return false;
+    }
+    if (completed!=work.completed_per_trigger[i]) return false;
+  }
+  uint64_t all_adds=work.rounds.public_add_attempts;
+  return totals.attempted==work.attempted_drifts && totals.completed==work.completed_drifts &&
+    totals.escapes==work.escapes && totals.resumed==work.resumed_iterations &&
+    add(all_adds,totals.public_add_attempts) && all_adds==work.public_add_attempts;
+}
+bool policy(FILE* output,const char* builder,const automatic_drift_options& p) noexcept {
+  const number fields[]{
+    {"enabled",p.enabled},{"every_step",p.every_step},{"selection",uint64_t(p.walk.selection)},
+    {"sample_seed",p.sample_seed},{"move_seed",p.walk.move_seed},{"radius",p.walk.radius},
+    {"pair_cap",p.walk.pair_cap},{"max_steps",p.walk.max_steps},{"accept_threshold",p.walk.accept_threshold},
+    {"worsening_budget",p.walk.worsening_budget},{"max_attempts",p.max_attempts},
+    {"objective_source_bytes",p.objective_source_bytes},{"fanout_radius_policy",uint64_t(p.fanout_radius)},
+    {"fanout_radius",p.fanout.radius},{"fanout_pair_cap",p.fanout.pair_cap},{"fanout_max_moves",p.fanout.max_moves},
+    {"fanout_acceptance",uint64_t(p.fanout.acceptance)},{"fanout_mode",uint64_t(p.fanout.mode)}
+  };
+  if (fprintf(output,"optimizer_drift_policy %s",builder)<0) return false;
+  for (const auto& field:fields)
+    if (fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  return fprintf(output," initial_temperature=%.17g cooling_rate=%.17g\n",
+    p.walk.initial_temperature,p.walk.cooling_rate)>=0;
+}
+bool drift_summary(FILE* output,const char* builder,const resident_merger_auto_chunk_report& r,
+                   const drift_totals& totals) noexcept {
+  const auto& work=r.work;
+  const number fields[]{
+    {"attempted_drifts",work.attempted_drifts},{"completed_drifts",work.completed_drifts},
+    {"escapes",work.escapes},{"resumed_iterations",work.resumed_iterations},
+    {"pending_resume",r.after.pending_resume},{"resumed_previous",r.resumed_previous},
+    {"normal_public_add_attempts",work.rounds.public_add_attempts},
+    {"drift_public_add_attempts",totals.public_add_attempts},{"public_add_attempts",work.public_add_attempts},
+    {"normal_baseline_added",work.rounds.baseline_added},{"normal_alternatives_added",work.rounds.alternatives_added},
+    {"drift_baseline_added",totals.baseline_added},{"drift_endpoint_added",totals.endpoint_added},
+    {"drift_checkpoint_added",totals.checkpoint_added},{"drift_alternatives_added",totals.alternatives_added},
+    {"reserved_bytes",work.reserved_bytes},{"temporary_allocations",work.temporary_allocations},
+    {"temporary_tracked_copy_bytes",work.temporary_tracked_copy_bytes},{"total_ns",work.total_ns}
+  };
+  return row(output,"optimizer_drift_summary",builder,fields,sizeof(fields)/sizeof(*fields));
+}
+bool drift_attempts(FILE* output,const char* builder,const resident_merger_auto_chunk_report& r) noexcept {
+  for (size_t i=0;i<4;++i) for (uint64_t j=0;j<r.work.attempted_per_trigger[i];++j) {
+    const auto& t=r.work.attempts[i][j];
+    const number fields[]{
+      {"iteration",t.iteration},{"attempt",t.attempt},{"start",t.start},{"count",t.count},
+      {"attempted",t.attempted},{"walk_completed",t.walk_completed},{"completed",t.completed},
+      {"entry_observed",t.entry_observed},{"post_observed",t.post_observed},
+      {"entry_objective",t.entry_objective},{"post_objective",t.post_objective},
+      {"best_objective",t.best_observed_objective},{"idle_before",t.idle_before},{"idle_after",t.idle_after},
+      {"escaped",t.escaped},{"resumed",t.resumed},{"cancelled",t.cancelled},
+      {"problem",uint64_t(t.problem)},{"problem_offset",t.problem_offset},
+      {"public_add_attempts",t.public_add_attempts},{"baseline_added",t.baseline_added},
+      {"endpoint_added",t.endpoint_added},{"checkpoint_added",t.checkpoint_added},
+      {"alternatives_added",t.alternatives_added},{"source_nodes",t.source_nodes},
+      {"source_edges",t.source_edges},{"source_mutations",t.source_mutations},
+      {"post_nodes",t.post_nodes},{"post_edges",t.post_edges},{"post_mutations",t.post_mutations},
+      {"reserved_bytes",t.reserved_bytes},{"total_ns",t.total_ns},
+      {"trigger_attempted",r.work.attempted_per_trigger[i]},{"trigger_completed",r.work.completed_per_trigger[i]},
+      {"trigger_limit_reached",r.work.attempt_limit_reached[i]},{"sampling_policy",uint64_t(t.sampling_policy)},
+      {"minimum_trees",t.minimum_trees},{"count_payload_bytes",t.count_payload_bytes},
+      {"count_nodes",t.count_nodes},{"count_edges",t.count_edges}
+    };
+    if (!row(output,"optimizer_drift_attempt",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
+  }
+  return true;
+}
 }
 bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool begin,
     const resident_merger_auto_chunk_report& r) noexcept {
@@ -46,6 +133,11 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
       r.after.next_iteration>total) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i)
     if (!work.iterations[i].attempted || work.iterations[i].iteration!=r.first_iteration+i) return false;
+  const bool drift_enabled=r.operation.drift.enabled;
+  drift_totals totals{};
+  uint64_t baseline=work.baseline_added,alternatives=work.alternatives_added;
+  if (drift_enabled && (!inspect_drift(r,totals) || !add(baseline,totals.baseline_added) ||
+                        !add(alternatives,totals.alternatives_added))) return false;
   const auto& selection=work.last.last.common.rows[0];
   const number summary[]{
     {"builder_generation",work.status.handle.generation},{"admitted",r.admitted},
@@ -54,12 +146,16 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     {"chunk_max_iterations",cap},{"chunk_limit_reached",r.chunk_limit_reached},
     {"run_completed",r.run_completed},{"resumed_previous",r.resumed_previous},
     {"attempted_iterations",work.attempted_iterations},{"completed_iterations",work.completed_iterations},
-    {"baseline_added",work.baseline_added},{"alternatives_added",work.alternatives_added},
-    {"public_add_attempts",work.public_add_attempts},{"last_whole",selection.whole},
-    {"last_proper",selection.proper},{"last_no_eligible",selection.no_eligible},
-    {"last_selected_leaves",selection.selection.selected_leaves},{"total_ns",work.total_ns}
+    {"baseline_added",baseline},{"alternatives_added",alternatives},
+    {"public_add_attempts",drift_enabled?r.work.public_add_attempts:work.public_add_attempts},
+    {drift_enabled?"normal_last_whole":"last_whole",selection.whole},
+    {drift_enabled?"normal_last_proper":"last_proper",selection.proper},
+    {drift_enabled?"normal_last_no_eligible":"last_no_eligible",selection.no_eligible},
+    {drift_enabled?"normal_last_selected_leaves":"last_selected_leaves",selection.selection.selected_leaves},
+    {"total_ns",drift_enabled?r.work.total_ns:work.total_ns}
   };
-  if (!row(output,begin?"merger_optimize_begin":"merger_optimize_step",builder,
+  const auto tag=begin?(drift_enabled?"merger_optimize_drift_begin":"merger_optimize_begin"):"merger_optimize_step";
+  if (!row(output,tag,builder,
            summary,sizeof(summary)/sizeof(*summary)) || !progress(output,builder,r.operation,r.after)) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i) {
     const auto& t=work.iterations[i];
@@ -73,6 +169,8 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
     };
     if (!row(output,"optimizer_iteration",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
   }
+  if (drift_enabled && (!policy(output,builder,r.operation.drift) ||
+      !drift_summary(output,builder,r,totals) || !drift_attempts(output,builder,r))) return false;
   return !ferror(output);
 }
 bool write_merger_optimize_status_response(FILE* output,const char* builder,
@@ -87,6 +185,8 @@ bool write_merger_optimize_status_response(FILE* output,const char* builder,
     {"start",r.state.start},{"count",r.state.count}
   };
   if (!row(output,"merger_optimize_status",builder,fields,sizeof(fields)/sizeof(*fields))) return false;
-  return (!r.initialized || progress(output,builder,r.state.operation,r.state.progress)) && !ferror(output);
+  if (r.initialized && !progress(output,builder,r.state.operation,r.state.progress)) return false;
+  if (r.initialized && r.state.operation.drift.enabled && !policy(output,builder,r.state.operation.drift)) return false;
+  return !ferror(output);
 }
 }
