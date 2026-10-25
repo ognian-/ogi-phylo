@@ -23,7 +23,8 @@ class WeightBatchesCli(unittest.TestCase):
         print(f'weight_batches_cli actual_subprocesses={cls.processes}')
 
     def launch(self, root, source, mode, count, workers, start, iterations, patience):
-        saved, script = root / 'owned.pb', root / 'commands.l3'
+        saved = root / f'owned-{mode}-{count}-{start}.pb'
+        script = root / 'commands.l3'
         script.write_text(
             f'load(source,"{source}");merger_begin(builder,source);drop(source);'
             'const unit=1048576;'
