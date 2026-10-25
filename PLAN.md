@@ -2,13 +2,35 @@
 
 ## Current authorization — C116–125 / larch148–157
 
-Exactly TEN NEW campaigns, **5/10; goal ACTIVE**, clean baseline Appa0319c7/shared
+Exactly TEN NEW campaigns, **6/10; goal ACTIVE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)
 owns progress; earlier goals stay historical. Root max4 compilers/drained timing,
 review/checks/local commits and actual clean/native-idle count once per run.
 Derive successors from verified results; exactly ten then stop, no pushes.
 
-## Campaign153 — native reference random alternatives: qualified
+## Campaign154 — scripted random outer optimization: planned
+
+Selected after actual Run6 closure2026-10-25 21:26:58 UTC at Appe2e46f0/sharedc0df9a6/
+Cd689c9a/libogi cd0b04f. Six private grammar/syntax/semantics/dispatch/automatic-
+response header+source files author merger_optimize_random(M,SAMPLE_SEED,MOVE_SEED,
+START,sampling(MODE,SOURCE,TREE),random(I,P,A,T)). Outer14/inner10 atoms reuse
+sampling syntax. Kind63/bit62 and nine original numbers fit fact16; source IDs
+0..11 carry no ALL bit, count1 remains. NO-FOLD/name/fold source order maps
+sample/move/start/source/tree/I/P/A/T to words6/7/8/9/10/11/12/3/4; I/P1..4,
+A1..10,T1..100, positive SOURCE/TREE and full ID window retain native limits.
+A copied response boundary emits at most19 summary/iteration/LAST proposal/ALT/
+baseline/memory rows, exposing raw/DP/fresh-Fitch/UA/objective/RNG/import and
+retired-owner observations. Validate enums/IDs/counter containment/finite weights
+before bytes; once-only dispatch commits actual prefix/success before writer,
+so EPIPE cannot replay. Root updates help/README. Focus native/script literal
+payload/objective/ordering/source-free agreement and changed grammar/numeric/
+admission/response/failure/pipe paths. Native kernels/owners/no-op/RNG boundaries
+stay; no resume extension. Affected Release/NEW A/T, independent science/guard
+review/concise costs, App max2 within root2+2. External122-larch154.6bHuHx. No
+implementation/check result claimed; three successors unselected. Root commits
+before code.
+
+## Campaign153 — native reference random alternatives: complete
 
 Selected after actual Run5 closure2026-10-25 20:46:43 UTC at App5409fed/shared82ef1af/
 C55e4a3a/libogi cd0b04f. Three native header/workspace/merger files add dedicated
@@ -48,7 +70,8 @@ Release/ASan .096/.380s; uncertain ASan object is rebuilt alone from verified
 final input. All14 measured commands exit0; original epochs remain in [receipts](../ogi-phylo-results/campaign121-larch153.1yEzcH/app-qualification-summary.txt).
 No failed native test/production repair/unchanged-target replay/benchmark; no
 kernel/pool/grammar/script/resume extension. Native no-op/RNG boundaries and
-COUNT1 one-shot/full non-ML gap remain. Count stays5/10 pending root checkpoint.
+COUNT1 one-shot/full non-ML gap remain. Actual root four-clean/native-idle closure
+2026-10-25 21:26:58 UTC completed Run6 at6/10.
 
 ## Campaign152 — canonical ALL normal rounds with independent drift: complete
 
