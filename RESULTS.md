@@ -2,7 +2,9 @@
 
 C139–148 / larch171–180 is **1/10 ACTIVE**, from verified clean baseline
 shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 completed under
-[CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); nine successor scopes remain unselected.
+[CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); Run2 is selected under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md).
+Complete nonfallthrough-tail semantics and counted owned automatic begin are
+planned, with no Run2 result claimed; the remaining eight scopes are unselected.
 Derive each from verified results, commit plans before code and retain focused
 independent evidence/original failures. Root max4 native jobs, normally C2+App2;
 count actual clean/native-idle checkpoints, finish exactly ten then audit/STOP.
@@ -22,8 +24,8 @@ no bad-draft runtime, production repair, passing replay or speedup claim.
 
 Actual [Run1 checkpoint](../ogi-phylo-results/campaign139-larch171.wxsus6/run1-completion-checkpoint.json)
 2026-10-26 20:57:37.877494 UTC counts **1/10 once**, four clean/native idle at
-shareddc8e14b/C8fdf0d2/App87aab39/libogi cd0b04f. The goal remains **ACTIVE**;
-the other nine scopes are unselected and prior campaigns are never recounted.
+shareddc8e14b/C8fdf0d2/App87aab39/libogi cd0b04f. The goal remains **ACTIVE**.
+At that checkpoint the nine successors were unselected; prior campaigns are never recounted.
 
 Full C/non-ML parity remains unfinished; ML/NN stays excluded. Existing C
 capacity/ordinary-child limits and unresolved historical BIG-origin/missing-RHS
