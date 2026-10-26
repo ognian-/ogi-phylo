@@ -1,13 +1,17 @@
 # ogi-phylo campaign results
 
-Current C131–135 / larch163–167 authorization is **3/5 ACTIVE**, baseline
-App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Actual [Run3 checkpoint](../ogi-phylo-results/campaign133-larch165.QZvsrr/run3-completion-checkpoint.json)
-2026-10-26 13:07:58.243036 UTC counts3/5 once, four clean/native idle at
-sharedc16e685/C8334383/App5ded686/libogi cd0b04f. Same goal ACTIVE; two
-later scopes were unselected at that checkpoint. Run4 is now planned under
-[CAMPAIGN-134.md](../ckit/CAMPAIGN-134.md): compiled expression composition for assertion
-fine syntax and native exhaustive weighted automatic mode. Evidence stays in
-campaign134-larch166.58j2fR; no Run4 result claimed, final scope unselected. Earlier campaigns remain completed history.
+Current C131–135 / larch163–167 authorization is **4/5 ACTIVE**, baseline
+App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Actual [Run4 checkpoint](../ogi-phylo-results/campaign134-larch166.58j2fR/run4-completion-checkpoint.json)
+2026-10-26 14:27:23.791878 UTC counts4/5 once, four clean/native idle at
+sharedee6fd14/C986759c/Appc973d2e/libogi cd0b04f. Same goal ACTIVE; the
+final campaign awaits its committed scope.
+Earlier campaigns remain completed history.
+
+## Campaign166: native exhaustive weighted automatic workflow
+
+Source `ff64caf`/SCI `d9a5261`/guards `c973d2e` add mode2 with nonzero NC, exhaustive frozen novelty/cost and negative K1..50 selection. Shortlist facts stay0 and mode2 reports even on unflagged B1. Signed outside-window winner restores13N16E4M versus12N15E4M; B1/B4/COUNT2 history52N47E, full168-query42N169E7424M and saved whole→proper64/UA64 pass. Unknown/profile/binding/copied prewrite gates, QUERY1 fullwave rollback/baseline prefix and full source-free owners remain exact. No new pool/kernel/geometry/owner or script selector.
+
+FIRST production19TUs26.139s/141724KiB, Release7 and NEW ASan/TSan2 2.828/8.172s pass with additive shared WIP dependencies. Historical per-profile hashes were not sampled; original sanitizers remain attached to that earlier epoch. Final shared e83512a integration rebuild9TUs12.482s/142460KiB and focused Release3 .557s pass; this supersedes only the Release caveat. [Receipts](../ogi-phylo-results/campaign134-larch166.58j2fR/app-qualification-summary.txt) retain all12 commands0, original/final epochs, zero warnings/failures/retries and no full-history replay. No final-shared A/T, identical reference tie/baseline-order, benchmark or full-parity claim.
 
 ## Campaign165: automatic raw-score windows before novelty
 

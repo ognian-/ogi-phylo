@@ -2,7 +2,7 @@
 
 ## Current authorization — C131–135 / larch163–167
 
-Exactly five NEW campaigns, **3/5; goal ACTIVE**, baseline App76ddbad/shared
+Exactly five NEW campaigns, **4/5; goal ACTIVE**, baseline App76ddbad/shared
 6ffeeea/Caba3d82/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-five-campaign-continuation--c131135--larch163167)
 owns progress. Prioritize actual non-ML larch2 optimizer behavior, batching,
 merge-back and parallelism gaps over cosmetic option proliferation. Compare
@@ -12,16 +12,24 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
-## Campaign166 — exhaustive weighted automatic mode: planned
+## Campaign166 — exhaustive weighted automatic mode: complete
 
-The committed [Run4 contract](../ckit/CAMPAIGN-134.md) adds native mode2 for
-all-moves plus nonzero NC: exhaustively evaluate frozen novelty/cost, then retain
-weighted K1..50. Raw-shortlist mode and canonical ALL/K0 stay distinct. Reuse
-waves, COUNT rows, owners, import prefixes, refresh and saved controllers; emit
-mode2 and validate copied profiles before bytes, including B1. No new selector/
-pool/kernel/geometry. Outside-window winner,168 exhaustive decisions, B1/B4/
-saved-proper/payload/owner and focused Release/new A/T checks; external
-campaign134-larch166.58j2fR. Count3/5 ACTIVE, final scope unselected.
+Source `ff64caf`/SCI `d9a5261`/guards `c973d2e` add native mode2: all eligible
+nonzero-NC costs, negative K1..50 selection, zero shortlist facts. Exact13/16/4
+restores the outside-window winner versus12/15/4; full168-query42/169/7424,
+B1/B4/COUNT2, saved proper64/UA64, failure prefixes/copied reports and source-
+free owners pass. Canonical ALL and raw K/3K stay separate; no script selector.
+
+FIRST production19TUs26.139s/141724KiB, Release7 and NEW A/T2 2.828/8.172s
+pass. Their additive shared WIP dependency hashes were not sampled per profile.
+A bounded final-frozen Release3 .557s passes after9TU12.482s/142460KiB rebuild;
+original A/T stays attached to its earlier epoch, with no final A/T replay claim.
+[Receipts](../ogi-phylo-results/campaign134-larch166.58j2fR/app-qualification-summary.txt) retain both epochs/all12
+commands0, zero warnings/failures/retries. No new pool/kernel/owner/LIMIT or
+benchmark/full-parity claim. Actual [Run4 checkpoint](../ogi-phylo-results/campaign134-larch166.58j2fR/run4-completion-checkpoint.json)
+2026-10-26 14:27:23.791878 UTC counts4/5 once, four clean/native idle at
+sharedee6fd14/C986759c/Appc973d2e/libogi cd0b04f. Same goal ACTIVE; the
+final campaign awaits its committed scope.
 
 ## Campaign165 — reference weighted raw-score shortlist: complete
 
