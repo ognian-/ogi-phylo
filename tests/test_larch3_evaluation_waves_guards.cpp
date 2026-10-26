@@ -58,10 +58,10 @@ void invalid_profiles(const char* base,const char* source){
     REQUIRE(w.begin_merger_automatic(h.merger,12,run(false),initial,e));
     for(unsigned variant=0;variant<9;++variant){auto p=operation();size_t count=1;
       if(variant==0)p.evaluation_lanes=0;if(variant==1)p.evaluation_lanes=5;if(variant==2)count=5;
-      if(variant==3)p.novelty_coefficient=0;if(variant==4)p.evaluation_work_bytes=0;if(variant==5)p.evaluation_output_bytes=0;
+      if(variant==3)p.max_moves=0;if(variant==4)p.evaluation_work_bytes=0;if(variant==5)p.evaluation_output_bytes=0;
       if(variant==6)p.evaluation_work_bytes=__UINT64_MAX__;if(variant==7)p.evaluation_output_bytes=__UINT64_MAX__;
       if(variant==8){p.evaluation_work_bytes=__UINT64_MAX__/2;p.evaluation_output_bytes=1;}
-      best r{};cheap(w,main,h,count,p,r,e);CHECK(e.code==(variant<6?errc::resource_limit:errc::overflow));}
+      best r{};cheap(w,main,h,count,p,r,e);CHECK(e.code==(variant==3?errc::invalid_graph:variant<6?errc::resource_limit:errc::overflow));}
     auto all=run(true);all.rounds.move_policy=larch3::automatic_move_policy::all_profitable;
     all.rounds.radii.scoring.novelty_coefficient=0;all.rounds.radii.scoring.max_moves=0;
     state fresh{};chunk denied{};status before{},after{};REQUIRE(w.inspect_merger_automatic(h.merger,before,e));const saved cursor{before.state};const auto memory=observe(main);

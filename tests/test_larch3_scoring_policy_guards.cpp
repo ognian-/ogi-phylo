@@ -73,7 +73,7 @@ void numeric_order(){memory_budget main{64*mib},parse{16*mib};error e{};
     for(unsigned role=14;role<16;++role){const auto old=v[role];v[role]="2147483648";REQUIRE(command(source,sizeof source,62,"builder",v));reject(role==14?"PC":"NC");v[role]="0-1";
       REQUIRE(command(source,sizeof source,62,"builder",v));reject(nullptr);v[role]=old;}
     v[16]="0";REQUIRE(command(source,sizeof source,62,"builder",v));reject("QUERY");v[16]="16777216";
-    v[15]="0";REQUIRE(command(source,sizeof source,62,"builder",v));reject("NC");v[11]="1";v[16]="0";
+    v[15]="0";REQUIRE(command(source,sizeof source,62,"builder",v)&&ready(f,source,e));v[11]="1";v[16]="0";
     REQUIRE(command(source,sizeof source,59,"builder",v)&&ready(f,source,e));
     v[14]="2147483647";v[15]="2147483647";v[16]="16777216";REQUIRE(command(source,sizeof source,59,"builder",v)&&ready(f,source,e));
     v[14]="1";v[15]="0";v[16]="0";v[11]="2";REQUIRE(command(source,sizeof source,59,"builder",v,"all_profitable")&&ready(f,source,e));
