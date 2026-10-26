@@ -72,16 +72,19 @@ void native(const larch3::resident_merger_auto_chunk_report& r,unsigned coeffici
     ladder.baseline_added==2&&!ladder.alternatives_added&&ladder.public_add_attempts==2&&ladder.refresh_attempts==1&&ladder.refresh_completed==1&&
     ladder.source_generation[0]==1&&ladder.working_initializations[0]==2&&ladder.temporary_initializations[0]==1&&ladder.private_whole_source[0]&&ladder.working_ready[0]&&
     ladder.depth[0]==4&&ladder.radius_bound[0]==8&&ladder.retired_work[0].generations==1);
-  for(uint64_t s=0;s<2;++s){prediction p{};REQUIRE(predict(uint64_t{2}<<s,p));const auto& stage=ladder.stages[s];CHECK(stage.index==s&&stage.radius==(uint64_t{2}<<s)&&stage.attempted&&
+  for(uint64_t s=0;s<2;++s){prediction p{};REQUIRE(predict(uint64_t{2}<<s,p));const uint64_t kept=coefficient?(s?3:2):1;const auto& stage=ladder.stages[s];CHECK(stage.index==s&&stage.radius==(uint64_t{2}<<s)&&stage.attempted&&
       stage.completed&&!stage.cancelled&&stage.active_count==1&&stage.active[0]&&stage.source_generation[0]==s&&stage.initial_node_slots[0]==10&&
       stage.baseline_added==1&&!stage.alternatives_added&&stage.public_add_attempts==1&&stage.pairs==p.pairs&&stage.scored_pairs==p.valid&&stage.scan_queries==p.valid+1&&
-      stage.evaluated==p.candidates&&!stage.negative&&!stage.selected&&stage.evaluation_batches==p.candidates&&!stage.import_batches&&
-      stage.novelty_queries==(coefficient?p.candidates:0)&&bool(stage.partition_prefix)==bool(coefficient));}
-  prediction last{};REQUIRE(predict(4,last));const auto& cost=detail.cost_last[0];CHECK(detail.evaluation_complete&&detail.evaluated[0]==6&&!detail.negative[0]&&!detail.selected_count[0]&&
-    detail.evaluation_batches_attempted==6&&detail.evaluation_batches_verified==6&&detail.evaluation_batches_completed==6&&detail.queries==(coefficient?6u:0u)&&
+      stage.evaluated==kept&&!stage.negative&&!stage.selected&&stage.evaluation_batches==kept&&!stage.import_batches&&
+      stage.novelty_queries==(coefficient?kept:0)&&bool(stage.partition_prefix)==bool(coefficient));}
+  prediction last{};REQUIRE(predict(4,last));CHECK(last.last==30&&last.last_novelty==3);
+  // R4 raw order starts12,10,11: NC0 keeps12; NC1 ends at11 with novelty3.
+  const uint64_t kept=coefficient?3:1;const auto& cost=detail.cost_last[0];CHECK(detail.evaluation_complete&&detail.evaluated[0]==kept&&!detail.negative[0]&&!detail.selected_count[0]&&
+    detail.evaluation_batches_attempted==kept&&detail.evaluation_batches_verified==kept&&detail.evaluation_batches_completed==kept&&detail.queries==(coefficient?kept:0)&&
     detail.captured==bool(coefficient)&&bool(detail.partition_prefix)==bool(coefficient)&&cost.attempted&&cost.complete&&!cost.negative&&
-    cost.query.novel_partitions==(coefficient?last.last_novelty:0)&&cost.cost==int64_t(coefficient*last.last_novelty)&&
-    detail.evaluation_last.jobs[0].selected.candidate_index==last.last&&detail.evaluation_last.jobs[0].begun&&detail.evaluation_last.jobs[0].rolled_back&&
+    cost.query.novel_partitions==(coefficient?3u:0u)&&cost.cost==int64_t(coefficient*3)&&
+    detail.shortlist_applied&&detail.shortlist_limit==(coefficient?3u:1u)&&detail.eligible_candidates[0]==6&&detail.shortlisted_candidates[0]==kept&&
+    detail.evaluation_last.rank==kept-1&&detail.evaluation_last.jobs[0].selected.candidate_index==(coefficient?11u:12u)&&detail.evaluation_last.jobs[0].begun&&detail.evaluation_last.jobs[0].rolled_back&&
     c.phase.jobs[0].id==12&&c.phase.jobs[0].search.baseline_score==4&&!c.phase.jobs[0].search.baseline_ua_score&&c.phase.radius==4&&c.rows[0].whole&&!c.rows[0].proper&&
     c.baseline_added==1&&!c.alternatives_added&&!c.replay_batches_attempted&&!c.replay_batches_verified&&!c.replay_batches_completed);
   CHECK(refresh.attempted&&refresh.complete&&!refresh.cancelled&&refresh.trigger_stage==0&&refresh.next_radius==4&&refresh.generation==1&&refresh.count==1&&
@@ -94,8 +97,8 @@ void native(const larch3::resident_merger_auto_chunk_report& r,unsigned coeffici
     !n.initial_source.current_bytes&&!n.initial_trees[0].current_bytes&&!c.controller.current_bytes&&!c.working[0].current_bytes&&!c.assigned[0].current_bytes&&
     !c.extracted[0].current_bytes&&!detail.query[0].current_bytes&&!ladder.refresh_source.current_bytes&&!detail.parallel.working.current_bytes&&!detail.parallel.scoring.current_bytes&&
     ladder.refresh_source.allocations&&c.extracted[0].allocations&&detail.query[0].limit_bytes==(coefficient?16*mib:0));
-  if(workers==1)CHECK(ladder.retired_work[0].node_slots==24&&ladder.retired_work[0].edge_slots==65&&ladder.retired_work[0].trial_started==14&&
-    c.phase.jobs[0].working.node_slots==40&&c.phase.jobs[0].working.edge_slots==129&&c.phase.jobs[0].working.trial_started==30);
+  if(workers==1)CHECK(ladder.retired_work[0].node_slots==23&&ladder.retired_work[0].edge_slots==61&&ladder.retired_work[0].trial_started==13&&
+    c.phase.jobs[0].working.node_slots==35&&c.phase.jobs[0].working.edge_slots==109&&c.phase.jobs[0].working.trial_started==25);
   CHECK(!c.phase.jobs[0].working.trial_committed&&c.phase.jobs[0].working.trial_rolled_back==c.phase.jobs[0].working.trial_started);history(n.merge,2);
 }
 void inspect(larch3::workspace& w,larch3::merger_handle h,memory_budget& main,unsigned coefficient,unsigned workers,uint64_t next,error& e){

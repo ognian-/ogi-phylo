@@ -140,15 +140,18 @@ void rejected_refresh(const char* path,const char* directory){memory_budget main
         n.iterations[0].initial_sampled_mutations[0]==(iteration?4u:5u)&&n.iterations[0].initial_score[0]==4&&!n.iterations[0].initial_ua_score[0]&&
         ladder.refresh_attempts==1&&ladder.refresh_completed==1&&ladder.source_generation[0]==1&&ladder.working_initializations[0]==2&&ladder.temporary_initializations[0]==1&&
         ladder.stages[0].evaluated==2&&ladder.stages[0].novelty_queries==2&&!ladder.stages[0].negative&&!ladder.stages[0].selected&&ladder.stages[0].evaluation_batches==1&&
-        ladder.stages[1].evaluated==6&&ladder.stages[1].novelty_queries==6&&!ladder.stages[1].negative&&!ladder.stages[1].selected&&ladder.stages[1].evaluation_batches==2&&
+        ladder.stages[1].evaluated==3&&ladder.stages[1].novelty_queries==3&&!ladder.stages[1].negative&&!ladder.stages[1].selected&&ladder.stages[1].evaluation_batches==1&&
         ladder.stages[0].source_generation[0]==0&&ladder.stages[1].source_generation[0]==1&&ladder.stages[0].initial_node_slots[0]==10&&ladder.stages[1].initial_node_slots[0]==10&&
-        detail.evaluation_complete&&detail.evaluated[0]==6&&!detail.negative[0]&&!detail.selected_count[0]&&detail.queries==6&&detail.cost_last[0].cost==3&&
+        detail.evaluation_complete&&detail.evaluated[0]==3&&!detail.negative[0]&&!detail.selected_count[0]&&detail.queries==3&&detail.cost_last[0].cost==3&&
         detail.cost_last[0].query.novel_partitions==3&&detail.common.phase.jobs[0].id==start&&!detail.common.phase.jobs[0].working.trial_started&&
         refresh.attempted&&refresh.complete&&refresh.generation==1&&refresh.snapshot.nodes==14&&refresh.snapshot.edges==19&&refresh.snapshot.mutations==15&&
         refresh.preparation.minimum_mutations==4&&refresh.preparation.minimum_mutations_including_ua==4&&refresh.preparation.minimum_trees==1&&
         row.id==start+1&&row.generation==1&&row.assigned&&row.controlled&&row.score==4&&!row.ua_score&&row.sampling.selected_mutations==4&&!row.sampling.rng_draws&&
         !n.initial_source.current_bytes&&!n.initial_trees[0].current_bytes&&!ladder.refresh_source.current_bytes);
-      wave(detail,4,8,3,2,start,1,1);closed(detail);inspect(w,h,main,iteration+1,e);
+      CHECK(detail.shortlist_applied&&detail.shortlist_limit==3&&detail.eligible_candidates[0]==6&&detail.shortlisted_candidates[0]==3&&
+        detail.evaluation_last.rank==2&&detail.evaluation_last.jobs[0].selected.candidate_index==11);
+      constexpr uint64_t last_indices[]{12,10,11},last_costs[]{3,2,3};for(unsigned i=0;i<3;++i)CHECK(detail.evaluation_waves.last[i].replay.selected.candidate_index==last_indices[i]&&detail.evaluation_waves.last[i].term.cost==int64_t(last_costs[i]));
+      wave(detail,4,5,2,3,start,1,1);closed(detail);inspect(w,h,main,iteration+1,e);
       const auto baselines=2*(iteration+1);history(n.merge,1+baselines,11+10*baselines,12+9*baselines,9*baselines-3,9*baselines-7);
       CHECK(w.object_count()==16&&main.current()==current&&w.reserved_bytes()==reserved&&unchanged(frozen,*source));}
     const auto expected=ac::prefix(0);source_free(w,h,held,directory,nullptr,&expected,5,51,48,33,29,e);

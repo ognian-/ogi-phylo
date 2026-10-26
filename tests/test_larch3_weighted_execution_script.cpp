@@ -137,10 +137,14 @@ void native_saved(const larch3::resident_merger_auto_chunk_report& r,uint64_t i)
   CHECK(r.completed&&r.first_iteration==i&&r.run_completed==bool(i)&&n.completed_iterations==1&&n.baseline_added==2&&!n.alternatives_added&&n.public_add_attempts==2&&n.refresh_completed==1&&
     n.iterations[0].start==12+2*i&&n.iterations[0].observed_pre_iteration_objective==(i?4u:5u)&&n.iterations[0].initial_sampled_mutations[0]==(i?4u:5u)&&n.iterations[0].initial_score[0]==4&&
     n.status.nodes==14&&n.status.edges==19&&n.last.source_generation[0]==1&&n.last.last_refresh.complete&&n.last.last_refresh.preparation.minimum_mutations==4&&n.last.last_refresh.rows[0].id==13+2*i&&
-    n.last.stages[0].evaluated==2&&n.last.stages[1].evaluated==6&&!n.last.stages[0].selected&&!n.last.stages[1].selected&&d.evaluated[0]==6&&!d.negative[0]&&!d.selected_count[0]&&d.queries==6&&
-    d.cost_last[0].complete&&d.cost_last[0].cost==3&&d.cost_last[0].query.novel_partitions==3&&w.generated==8&&w.queries==8&&w.evaluated==8&&w.attempted==3&&w.verified==3&&w.completed==3&&
-    w.last_source_id==12+2*i&&w.last_stage==1&&w.last_generation==1&&w.last_count==2&&w.last[0].term.cost==2&&w.last[1].term.cost==3&&!w.last[0].term.negative&&!w.last[1].term.negative&&
-    n.merge.graphs_added==3+2*i&&n.merge.source_nodes==31+20*i&&n.merge.source_edges==30+18*i);closed(n);}
+    n.last.stages[0].evaluated==2&&n.last.stages[1].evaluated==3&&!n.last.stages[0].selected&&!n.last.stages[1].selected&&d.evaluated[0]==3&&!d.negative[0]&&!d.selected_count[0]&&d.queries==3&&
+    d.cost_last[0].complete&&d.cost_last[0].cost==3&&d.cost_last[0].query.novel_partitions==3&&w.generated==5&&w.queries==5&&w.evaluated==5&&w.attempted==2&&w.verified==2&&w.completed==2&&
+    w.last_source_id==12+2*i&&w.last_stage==1&&w.last_generation==1&&w.last_count==3&&w.last[0].term.cost==3&&w.last[1].term.cost==2&&w.last[2].term.cost==3&&
+    !w.last[0].term.negative&&!w.last[1].term.negative&&!w.last[2].term.negative&&
+    n.merge.graphs_added==3+2*i&&n.merge.source_nodes==31+20*i&&n.merge.source_edges==30+18*i);
+  CHECK(d.shortlist_applied&&d.shortlist_limit==3&&d.eligible_candidates[0]==6&&d.shortlisted_candidates[0]==3&&
+    d.evaluation_last.rank==2&&d.evaluation_last.jobs[0].selected.candidate_index==11);
+  constexpr uint64_t last_indices[]{12,10,11};for(unsigned row=0;row<3;++row)CHECK(w.last[row].replay.selected.candidate_index==last_indices[row]);closed(n);}
 void progress_fields(const char* line,uint64_t next){policy_fields(line,0);CHECK(number(line,"next_iteration",next)&&number(line,"total_iterations",2)&&number(line,"terminal",next==2)&&
   number(line,"failed",0)&&number(line,"best_objective",next==1?5:4)&&number(line,"idle_iterations",0)&&number(line,"public_add_attempts",2*next)&&!value(line,"last_candidate_wave_lanes"));}
 void saved_pair(const char* path,const char* directory){memory_budget typed{64*mib},script{64*mib},parse{16*mib};error e{};larch3::resident_merger_auto_chunk_report native[2]{};const auto expected=ac::prefix(0);
