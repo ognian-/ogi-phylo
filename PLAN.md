@@ -1,6 +1,38 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C116–125 / larch148–157
+## Current authorization — C126–130 / larch158–162
+
+Exactly FIVE NEW campaigns, **0/5; goal ACTIVE**, clean baseline Appfbb7369/
+shared d1e32c3/C9829eb9/libogi cd0b04f. The [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c126130--larch158162)
+owns progress. Prior ten campaigns remain complete history. Root max4 compilers,
+C2+App2; independent source/science review, focused checks, honest incremental
+costs/local commits and actual clean/native-idle counts. Derive each successor
+from verified results; complete exactly five then stop, no pushes or extra gate.
+
+## Campaign158 — refresh on qualifying native candidates: planned
+
+Exactly two production paths: include/ogi_phylo/larch3.hpp comments and
+src/larch3_workspace.cpp. Reference whole-tree sample-per-radius checks its
+pre-rescore candidate list (tools/larch2.cpp2214), while current larch3 gates on
+imported alternatives. Reset one stage-local qualifying_candidate flag and set
+it at actual recipe admission before assignment/query/cost: weighted scored&&
+weighted_domain, or an ALL native ranked entry. Use it only after a successful
+completed stage and existing refresh/remaining/stage/old-bound checks. Preserve
+fixed proper rows, next-active whole-row filtering and existing stage-wide COUNT
+behavior. No API/report/counter/grammar/owner/geometry/default-refresh change.
+Focus a fixed five-leaf R2 witness with explicit delta_ceiling=-1: pc0/nc0 leaves
+two strict native candidates but zero imports, and the next stage must really
+refresh to generation1. pc0/nc1 checks independent novelty partitions/queries;
+refresh SOURCE1 failure retains its baseline-only public prefix. Focused retained
+no-candidate/terminal/proper-only controls preserve boundaries; no broad profile
+matrix or benchmark. Affected Release/NEW A/T, independent science/source review,
+concise costs/original failures, App max2 within root2+2.
+External campaign126-larch158.UR6pcJ. Four later scopes remain unselected; no
+implementation/check result claimed. Root commits before code; native admission
+follows source/test freeze and independent review. C126's composition interface
+can finish independently of this App feature.
+
+## Completed authorization — C116–125 / larch148–157
 
 Exactly TEN NEW campaigns, **10/10 COMPLETE**, clean baseline Appa0319c7/shared
 ea10662/C091bc2f/libogi cd0b04f. [Shared ledger](../ckit/PLAN.md#current-ten-campaign-continuation--c116125--larch148157)

@@ -1,8 +1,8 @@
 # ogi-phylo campaign results
 
-Authorization C116–125 / larch148–157 is **10/10 COMPLETE**. Actual root four-clean/native-idle closure at2026-10-25 23:30:08 UTC completed Run10 once. Earlier campaigns remain completed history.
+Current authorization C126–130 / larch158–162 is **0/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
 
-All ten campaigns are complete. The [actual checkpoint](../ogi-phylo-results/campaign125-larch157.F9NG2g/series-completion-checkpoint.json) records shared14e4ade/Ccc94d9c/App3e00e1e/libogi cd0b04f. Stop at ten; no Run11 or follow-on work is selected.
+Run1 App158 is planned: reference candidate-driven whole refresh, including qualifying candidates rejected by final cost. No implementation/check result is claimed; four later scopes remain unselected. C126's bounded sizeof/type-family interface is being finalized independently. The prior [ten-campaign checkpoint](../ogi-phylo-results/campaign125-larch157.F9NG2g/series-completion-checkpoint.json) remains unchanged.
 
 ## Campaign157: optional saved automatic patience
 
