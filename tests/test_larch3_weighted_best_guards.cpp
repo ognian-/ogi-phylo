@@ -86,7 +86,7 @@ void scalar_admission(const char* base,const char* source){
   memory_budget main{64*mib};error e{};
   {larch3::workspace w{main,options()};inputs h{};REQUIRE(setup(w,base,source,h,e));auto s=selection(),bad_s=s;auto o=operation();
     cheap(w,main,h,0,12,s,o);cheap(w,main,h,5,12,s,o);cheap(w,main,h,2,__UINT64_MAX__,s,o);
-    o.max_moves=0;cheap(w,main,h,2,12,s,o);o.max_moves=5;cheap(w,main,h,2,12,s,o);
+    o.max_moves=0;cheap(w,main,h,2,12,s,o);o.max_moves=51;cheap(w,main,h,2,12,s,o);
     o=operation();bad_s.novelty.novelty_penalty=1;cheap(w,main,h,2,12,bad_s,o);
     bad_s=s;bad_s.radius=0;cheap(w,main,h,2,12,bad_s,o);
     bad_s=s;bad_s.pair_cap=uint64_t(__INT64_MAX__)/8;o.max_moves=4;cheap(w,main,h,2,12,bad_s,o);

@@ -162,7 +162,7 @@ void malformed_and_order(unsigned workers) {
       REQUIRE(command(source,sizeof source,session,"builder","all_uniform","all_profitable",v)&&ready(f,source,e,workers));
       if(!session) {
         v[9]="1";REQUIRE(command(source,sizeof source,false,"builder","minimum","all_profitable",v));reject(source,"K");
-        v[9]="0";REQUIRE(command(source,sizeof source,false,"builder","minimum",nullptr,v));reject(source,"K must be 1..4");
+        v[9]="0";REQUIRE(command(source,sizeof source,false,"builder","minimum",nullptr,v));reject(source,"K must be 1..50");
       } else {
         v[9]="1";REQUIRE(command(source,sizeof source,true,"builder","minimum","all_profitable",v));reject(source,"MIN/MAX");
         v[2]="0";v[9]="2";REQUIRE(command(source,sizeof source,true,"builder","minimum","all_profitable",v));reject(source,"MIN/MAX");

@@ -71,7 +71,7 @@ void malformed(uint32_t workers){memory_budget main{64*mib},parse{16*mib};error 
     struct bad_number{unsigned index;const char* number;const char* message;};const bad_number bounds[]{
       {2,"0","COUNT must be 1..4"},{2,"5","COUNT must be 1..4"},{3,"0","SOURCE_BYTES must be positive"},{4,"0","TREE_BYTES must be positive"},
       {5,"0","ITERATIONS must be 1..4"},{5,"5","ITERATIONS must be 1..4"},{6,"0","PATIENCE must be 1..4"},{6,"5","PATIENCE must be 1..4"},
-      {7,"0","STAGES must be 1..64"},{7,"65","STAGES must be 1..64"},{8,"0","PAIR_CAP must be positive"},{9,"0","K must be 1..4"},{9,"5","K must be 1..4"}};
+      {7,"0","STAGES must be 1..64"},{7,"65","STAGES must be 1..64"},{8,"0","PAIR_CAP must be positive"},{9,"0","K must be 1..50"},{9,"51","K must be 1..50"}};
     for(const auto& item:bounds){const auto* saved=valid[item.index];valid[item.index]=item.number;REQUIRE(command(source,sizeof source,"builder","minimum",valid));reject(source,item.message);valid[item.index]=saved;}
     valid[1]="18446744073709551615";valid[2]="2";REQUIRE(command(source,sizeof source,"builder","minimum",valid));reject(source,"START + COUNT - 1");
     valid[1]="18446744073709551614";valid[2]="1";valid[5]="2";valid[7]="2";REQUIRE(command(source,sizeof source,"builder","minimum",valid));reject(source,"START + ITERATIONS * STAGES * COUNT - 1");
