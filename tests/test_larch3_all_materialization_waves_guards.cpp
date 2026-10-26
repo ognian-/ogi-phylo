@@ -1,4 +1,4 @@
-#include "final_context_fixture.hpp"
+#include "weighted_radii_fixture.hpp"
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
@@ -7,6 +7,7 @@
 #include <unistd.h>
 using namespace ogi_phylo;
 namespace fc=final_context_test;
+namespace wr=weighted_radii_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;
 using operation=larch3::automatic_run_options;
@@ -121,8 +122,8 @@ void failed_prefix(const char* path,bool add_failure){
     if(add_failure){cheap(w,main,h,policy(),1,errc::invalid_graph);larch3::object_handle denied{};larch3::resident_merger_publish_report no_publication{};
       CHECK(!w.publish_merger("poisoned",h,denied,no_publication,e)&&!denied.owner);}
     else{larch3::object_handle prefix{};larch3::resident_merger_prepared_publish_report prefix_report{};REQUIRE(w.publish_merger_prepared("prefix",h,prefix,prefix_report,e));
-      const auto* graph=w.graph_view(prefix,e);REQUIRE(graph);CHECK(fc::science(*graph,star(),scratch,e));}
-    larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));CHECK(!retired.released.current_bytes&&frozen.unchanged(*original)&&fc::science(*original,star(),scratch,e));
+      const auto* graph=w.graph_view(prefix,e);REQUIRE(graph);CHECK(wr::science(*graph,star(),scratch,e,'h'));}
+    larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));CHECK(!retired.released.current_bytes&&frozen.unchanged(*original)&&wr::science(*original,star(),scratch,e,'h'));
   }CHECK(!main.current()&&!scratch.current());}
 } // namespace
 int main(){
