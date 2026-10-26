@@ -137,11 +137,11 @@ void rounds(const char* path,storage_backend backing,uint32_t workers,uint64_t l
     REQUIRE(w.collect_merger_auto_rounds(merger,12,size_t(count),operation,r,e));const auto& last=r.last;const auto& c=last.last.common;
     CHECK(r.completed&&r.completed_iterations==3&&r.attempted_iterations==3&&r.patience_triggered&&!r.iteration_limit_reached&&r.objective_observed&&
       r.observed_pre_iteration_objective==2&&r.best_observed_objective==2&&r.idle_iterations==1&&r.baseline_added==6*count&&r.alternatives_added==2*count&&
-      r.public_add_attempts==8*count&&r.completed_stages==6&&r.refresh_completed==1&&r.merge.graphs_added==1+8*count&&
+      r.public_add_attempts==8*count&&r.completed_stages==6&&r.refresh_completed==3&&r.merge.graphs_added==1+8*count&&
       r.merge.source_nodes==11+80*count&&r.merge.source_edges==12+72*count&&r.status.nodes==19&&r.status.edges==31);
     uint64_t allocations{},copies{},peak{};for(uint64_t k=0;k<3;++k){const auto& t=r.iterations[k];CHECK(t.completed&&t.prepared&&t.collector_entered&&t.start==12+k*2*count&&
       t.selection_iteration==7+k&&t.observed_pre_iteration_objective==(k?2u:5u)&&t.best_observed_objective==(k?2u:5u)&&t.idle_iterations==(k?k-1:0)&&
-      t.baseline_added==2*count&&t.alternatives_added==(k?0u:2*count)&&t.completed_stages==2&&t.refresh_completed==uint64_t(!k));
+      t.baseline_added==2*count&&t.alternatives_added==(k?0u:2*count)&&t.completed_stages==2&&t.refresh_completed==1);
       for(uint64_t i=0;i<count;++i)CHECK(t.initial_sampled_mutations[i]==(k?2u:5u)&&t.initial_score[i]==(k?2u:4u)&&!t.initial_ua_score[i]);
       allocations+=t.temporary_allocations;copies+=t.temporary_tracked_copy_bytes;if(t.reserved_bytes>peak)peak=t.reserved_bytes;}
     const auto expected=reserved+o.controller_bytes+64*mib+count*(32*mib+o.working_bytes+2*o.output_bytes)+(lanes>1?lanes*(o.working_bytes+o.score_bytes):0);
@@ -152,13 +152,15 @@ void rounds(const char* path,storage_backend backing,uint32_t workers,uint64_t l
     CHECK(r.reserved_bytes==expected&&peak==expected&&r.temporary_allocations==allocations&&r.temporary_tracked_copy_bytes==copies&&
       r.iterations[2].temporary_allocations==last_allocations&&r.iterations[2].temporary_tracked_copy_bytes==last_copies&&
       r.initial.preparation.minimum_mutations==2&&r.initial.rows[0].id==12+4*count&&!r.initial.rows[0].sampling.rng_draws&&
-      !last.last_refresh.attempted&&!last.refresh_source.allocations&&last.completed_stages==2&&!last.source_generation[0]&&
+      last.last_refresh.attempted&&last.last_refresh.complete&&last.last_refresh.preparation.minimum_mutations==2&&
+      last.last_refresh.generation==1&&last.last_refresh.rows[0].id==12+5*count&&last.last_refresh.rows[0].score==2&&
+      last.refresh_source.allocations&&last.completed_stages==2&&last.source_generation[0]==1&&
       !r.initial_source.current_bytes&&!c.controller.current_bytes&&raw_unchanged(frozen,*source)&&main.current()==current&&
       main.allocation_count()>frozen.allocations&&main.tracked_copy_bytes()>=frozen.copies&&w.object_count()==16);
-    for(uint64_t i=0;i<count;++i)CHECK(c.phase.jobs[i].working.node_slots==(lanes==1?54u:18u)&&c.phase.jobs[i].working.edge_slots==(lanes==1?185u:41u)&&
-      c.phase.jobs[i].working.trial_started==(lanes==1?44u:8u)&&c.phase.jobs[i].working.trial_rolled_back==(lanes==1?44u:8u)&&!c.phase.jobs[i].working.trial_committed&&
+    for(uint64_t i=0;i<count;++i)CHECK(c.phase.jobs[i].working.node_slots==(lanes==1?38u:14u)&&c.phase.jobs[i].working.edge_slots==(lanes==1?121u:25u)&&
+      c.phase.jobs[i].working.trial_started==(lanes==1?28u:4u)&&c.phase.jobs[i].working.trial_rolled_back==(lanes==1?28u:4u)&&!c.phase.jobs[i].working.trial_committed&&
       !c.rows[i].tree.owner&&!c.sources[i].owner&&!r.initial_trees[i].current_bytes&&!c.working[i].current_bytes&&!c.assigned[i].current_bytes&&!c.extracted[i].current_bytes);
-    parallel(last.last,o,2*count,52*count,36*count,count-1,1,0);
+    parallel(last.last,o,2*count,52*count,36*count,count-1,1,1);
     larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));const auto* result=w.graph_view(out,e);REQUIRE(result);
     CHECK(ac::science(*result,rf::complete())&&validate_semantics(*result,{.memory=&scratch},e)&&validate_semantics_dense(*result,{.memory=&scratch},e));w.clear();
   }CHECK(!main.current()&&!scratch.current());
