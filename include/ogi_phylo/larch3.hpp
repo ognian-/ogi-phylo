@@ -1026,8 +1026,9 @@ struct weighted_radius_options {
   weighted_collect_options scoring{};
   uint64_t max_stages{1}; // Caller-advertised cumulative history bound, 1..64.
   bool refresh_whole{};
-  // Only after a chosen import and another OLD-bound radius/stage; refresh ALL
-  // next-active whole rows from ONE shared snapshot. Proper rows stay fixed.
+  // After a completed stage with a qualifying native candidate before cost /
+  // novelty filtering and another OLD-bound radius/stage; refresh ALL next-active
+  // whole rows from ONE shared snapshot. Proper rows stay fixed.
   // Sampling id=start+refresh_generation*COUNT+original_row; first generation1.
   uint64_t refresh_seed{}, refresh_source_bytes{uint64_t{128} << 20};
 };

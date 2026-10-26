@@ -2848,6 +2848,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         for (auto& job : publication_jobs) job = {};
         return !cancelled();
       };
+      bool stage_has_candidates{};
       const auto replay_ranks = [&]() noexcept {
         // ALL complete scans precede this loop. Each rank is reconstructed
         // against its unchanged baseline, never against a preceding rank.
@@ -2898,6 +2899,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               observed.selected = collect_jobs[i].ranks[rank_index];
             }
             observed.eligible = true; ++rank.eligible;
+            // A native domain-qualified recipe precedes assignment and cost /
+            // novelty filtering. Selected replay alone is not a fresh witness.
+            if (evaluating || !weighted) stage_has_candidates = true;
           }
           if (!rank.eligible) continue;
           if (evaluating) ++weighted->evaluation_batches_attempted;
@@ -3272,6 +3276,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           auto& trace = radii->stages[stage_index]; trace.index = stage_index; trace.radius = current_radius;
           trace.active_count = active_count; trace.attempted = true; ++radii->attempted_stages;
           const auto stage_started = clock_ns();
+          stage_has_candidates = false;
           // Reset observations/recipes, never their fixed source/WORK owners.
           auto& details = *radius_details;
           details.evaluation_complete = details.captured = false; details.partition_prefix = 0;
@@ -3327,7 +3332,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           // remaining implies 2*radius<=some checked bound; no u64 wrap.
           if (!checked_mul(current_radius,2,current_radius))
             return fail(err,errc::overflow,0,"radius advance overflows");
-          if (radii->operation.refresh_whole && trace.alternatives_added && !refresh_whole(current_radius)) return false;
+          if (radii->operation.refresh_whole && stage_has_candidates && !refresh_whole(current_radius)) return false;
         }
         return true;
       }
