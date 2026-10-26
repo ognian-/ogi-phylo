@@ -2,14 +2,14 @@
 
 ## Current authorization — C126–130 / larch158–162
 
-Exactly FIVE NEW campaigns, **0/5; goal ACTIVE**, clean baseline Appfbb7369/
+Exactly FIVE NEW campaigns, **1/5; goal ACTIVE**, clean baseline Appfbb7369/
 shared d1e32c3/C9829eb9/libogi cd0b04f. The [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c126130--larch158162)
 owns progress. Prior ten campaigns remain complete history. Root max4 compilers,
 C2+App2; independent source/science review, focused checks, honest incremental
 costs/local commits and actual clean/native-idle counts. Derive each successor
 from verified results; complete exactly five then stop, no pushes or extra gate.
 
-## Campaign158 — refresh on qualifying native candidates: planned
+## Campaign158 — refresh on qualifying native candidates: complete
 
 Exactly two production paths: include/ogi_phylo/larch3.hpp comments and
 src/larch3_workspace.cpp. Reference whole-tree sample-per-radius checks its
@@ -27,10 +27,23 @@ refresh SOURCE1 failure retains its baseline-only public prefix. Focused retaine
 no-candidate/terminal/proper-only controls preserve boundaries; no broad profile
 matrix or benchmark. Affected Release/NEW A/T, independent science/source review,
 concise costs/original failures, App max2 within root2+2.
-External campaign126-larch158.UR6pcJ. Four later scopes remain unselected; no
-implementation/check result claimed. Root commits before code; native admission
-follows source/test freeze and independent review. C126's composition interface
-can finish independently of this App feature.
+External campaign126-larch158.UR6pcJ. Source `1d444ac`/tests `f9cccfe` pass
+independent source/science/old-port review. Strict pure R2 pairs/valid/candidates
+20/12/2 and fresh R4 32/24/6, including independent novelty2/3, reject all ALTs
+yet refresh generation1. Typed begin and generic script continuation retain
+coefficients/PRE5→4, four baseline occurrences, exact14N19E15M/full16/source-free
+payloads and retired owners; SOURCE1 rejection-only failure keeps baseline prefix.
+Old neutral iterations refresh each time with fresh WORK38/121 rather than
+accumulated54/185. FIRST production25TUs27.451s/140628KiB includes the frozen
+shared-header rebuild. Release7 and ASan/TSan changed4 3.339/9.109s pass; all10
+commands0 without failure/repair/retry/passing replay. [Receipts](../ogi-phylo-results/campaign126-larch158.UR6pcJ/app-qualification-summary.txt)
+retain incremental/per-descendant costs. Native work waited for the shared
+grammar/header freeze; no benchmark, new owner/API/geometry or full-parity claim.
+
+Actual [four-clean/native-idle checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)
+2026-10-26 05:54:26.139373 UTC counted Run1 once at1/5. The same goal remains
+active; four later scopes stay unselected. Existing batching/RNG/source-profile
+boundaries remain; this fix does not complete non-ML larch2 parity.
 
 ## Completed authorization — C116–125 / larch148–157
 

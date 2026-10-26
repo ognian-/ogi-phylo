@@ -1,8 +1,14 @@
 # ogi-phylo campaign results
 
-Current authorization C126–130 / larch158–162 is **0/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
+Current authorization C126–130 / larch158–162 is **1/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
 
-Run1 App158 is planned: reference candidate-driven whole refresh, including qualifying candidates rejected by final cost. No implementation/check result is claimed; four later scopes remain unselected. C126's bounded sizeof/type-family interface is being finalized independently. The prior [ten-campaign checkpoint](../ogi-phylo-results/campaign125-larch157.F9NG2g/series-completion-checkpoint.json) remains unchanged.
+Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active; four later scopes stay unselected.
+
+## Campaign158: refresh after cost-rejected native candidates
+
+Source `1d444ac`/tests `f9cccfe` replace the imported-alternative refresh gate with stage-local native candidate presence before assignment/query/cost, retaining completed-stage/old-bound/next-active whole-row checks and fixed proper sources. Independent strict R2 pairs/valid/candidates20/12/2 and fresh R4 32/24/6, including novelty2/3, show pc0/nc0 or pc0/nc1 rejects every ALT yet really refreshes generation1. Typed begin saves nondefault coefficients; generic script continuation/status retains PRE5→4 and four baseline occurrences with exact14N19E15M/full16/source-free publish/retire/save/reload. SOURCE1 rejection-only refresh failure preserves its baseline prefix; old neutral refresh/compact WORK38/121 and retained no-candidate/mixed/proper/ALL controls pass.
+
+FIRST production25TUs27.451s/140628KiB includes rebuilding against the frozen shared grammar header; native admission waited for that freeze. FIRST Release7 and ASan/TSan changed4 3.339/9.109s pass, all10 commands0 without failure/repair/retry/passing replay. [Receipts](../ogi-phylo-results/campaign126-larch158.UR6pcJ/app-qualification-summary.txt) retain incremental/per-descendant costs; sanitizer runtime RSS stays separate. No API/report/counter/owner/geometry/default-refresh change, benchmark, biological improvement or full non-ML larch2 parity claim. Existing native batching, RNG/no-op and source-profile boundaries remain.
 
 ## Campaign157: optional saved automatic patience
 
