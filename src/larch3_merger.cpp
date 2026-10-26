@@ -1550,7 +1550,15 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       } else ++report.idle_iterations;
       trace.best_sampled_rf_sum = report.best_sampled_rf_sum;
     } else {
-      const auto objective = report.initial.preparation.minimum_mutations;
+      auto objective = report.initial.preparation.minimum_mutations;
+      if (copied.sampling_domain==tree_sampling_domain::all_local ||
+          copied.sampling_domain==tree_sampling_domain::all_uniform) {
+        // Reference random-source sampling observes fresh ORIGINAL whole-tree
+        // Fitch, including UA. COUNT>1 takes the minimum, never a row sum or
+        // a proper/refresh/post-merge score. Equal scores keep the first row.
+        for (size_t i=0;i<count;++i)
+          if (!i || report.initial.rows[i].score<objective) objective=report.initial.rows[i].score;
+      }
       trace.observed_pre_iteration_objective = objective;
       report.observed_pre_iteration_objective = objective;
       if (!report.objective_observed || objective < report.best_observed_objective) {

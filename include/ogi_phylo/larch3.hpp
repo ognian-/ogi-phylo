@@ -1171,9 +1171,12 @@ struct automatic_round_options {
   // drift retries in this call. Objective-only DP probes remain count-free.
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
   // Source selection in original CURRENT and conditional whole refresh.
-  // all_local/all_uniform permit worse stored-record trees, while the PRE
-  // objective remains the CURRENT minimum. Both require local_edges and no
-  // drift; all_uniform prepares one optional exact64 ALL-completion table.
+  // all_local/all_uniform permit worse stored-record trees and observe the
+  // minimum ORIGINAL freshly assigned whole-tree score across COUNT, including
+  // UA, after iteration success. Neither rawDP nor proper/refresh scores replace
+  // it. Both require local_edges and no drift; all_uniform prepares one optional
+  // exact64 ALL-completion table. minimum_records retains its original rawDP
+  // objective, including the configured UA policy.
   // minimum_edge_weight selects local/counted weight tolerance ties with one
   // dedicated plan and disabled drift. For COUNT1..4, observe the minimum
   // actual ORIGINAL whole-sample edge sum across rows; exact ties use the first
@@ -1207,8 +1210,9 @@ struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};
   bool attempted{}, prepared{}, collector_entered{}, completed{}, cancelled{}, objective_observed{};
   errc problem{errc::none}; uint64_t problem_offset{};
-  // Record domains: successful original PRE-iteration rawDP only, never a
-  // post-import minimum. These fields remain0 in weight and RF modes.
+  // Successful ORIGINAL observation: minimum_records uses its rawDP objective;
+  // ALL-source domains use the minimum fresh whole-row Fitch score, including
+  // UA. Neither uses post-import/proper/refresh values. Zero in weight/RF modes.
   uint64_t observed_pre_iteration_objective{}, best_observed_objective{}, idle_iterations{};
   uint64_t initial_score[4]{}, initial_ua_score[4]{};
   uint64_t initial_sampled_mutations[4]{}; // Actual selected records, before fresh Fitch.
@@ -2289,8 +2293,10 @@ class workspace {
                                   resident_merger_auto_radii_report&, error&) noexcept;
   // Each iteration samples private CURRENT TREEs in the configured domain,
   // assigns fresh Fitch genomes, then runs the existing automatic ladder.
-  // Original rawDP minimum is observed only after whole
-  // iteration success. Fixed sample IDs occupy I*S*COUNT; selection.iteration
+  // The configured ORIGINAL objective is observed only after whole iteration
+  // success: rawDP for minimum_records, minimum fresh full Fitch for ALL-source
+  // sampling, and the selected weight/RF objective for their domains.
+  // Fixed sample IDs occupy I*S*COUNT; selection.iteration
   // advances from its copied base. No registry slots, drift or continuation
   // across sources. Options may alias the previous report.operation.
   bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
