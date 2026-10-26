@@ -5127,6 +5127,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  One source tree per iteration; I/P1..4, A1..10, T1..100 total pair attempts. Native-valid alternatives include ties/worse/duplicates, then baseline LAST.\n"
         "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
         "rounds(all_profitable,ITERATIONS,PATIENCE,STAGES,PAIR_CAP,0) selects every strict profitable directed move; sampling MODE independently selects source trees.\n"
+        "rounds(exhaustive_weighted,I,P,STAGES,CAP,K,execution(SCAN,B,WORK,OUTPUT,scoring(PC,NC,QUERY))) evaluates all eligible candidates; NC>0, K1..50.\n"
+        "Begin accepts the same selector and execution/scoring policy with rounds(TOTAL,PATIENCE,STAGES,CAP,MAX); saved weighted K is1 and MAX is the clade limit.\n"
         "Begin also accepts rounds(all_profitable,TOTAL,PATIENCE,STAGES,CAP,MAX); saved max_moves=0; minimum-record source modes also support drift.\n"
         "Edge-weight modes support COUNT1..4 with disabled drift; patience takes MIN actual original whole-sample edge-weight sum.\n"
         "Exact weight ties retain the first logical sample ID; strict preparation minima print separately.\n"
