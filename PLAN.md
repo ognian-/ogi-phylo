@@ -2,7 +2,7 @@
 
 ## Current authorization — C131–135 / larch163–167
 
-Exactly five NEW campaigns, **1/5; goal ACTIVE**, baseline App76ddbad/shared
+Exactly five NEW campaigns, **2/5; goal ACTIVE**, baseline App76ddbad/shared
 6ffeeea/Caba3d82/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-five-campaign-continuation--c131135--larch163167)
 owns progress. Prioritize actual non-ML larch2 optimizer behavior, batching,
 merge-back and parallelism gaps over cosmetic option proliferation. Compare
@@ -12,15 +12,25 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
-## Campaign164 — weighted K50 capacity: planned
+## Campaign164 — weighted K50 capacity: complete
 
-The committed [Run2 contract](../ckit/CAMPAIGN-132.md) owns five production paths
-for weighted K1..50, fixed selected[4][50] metadata and streamed ordered replay.
-Extra13,248B per containing report is explicit, with no new K owners; defaults/
-ALL K0/lane/COUNT bounds stay. Ordinary script and native saved K50 are covered;
-saved script remains implicitK1. Exact K4 versus K6/K50, order/prefix/owner/
-copied-writer guards and focused Release/NEW A/T; external
-campaign132-larch164.yrz9sQ. Count1/5 ACTIVE, three later scopes unselected.
+Source `89e4310`/SCI `1ecf4b0`/guards `ffe9a9e` support K1..50 with fixed
+selected[4][50], extra13,248B per containing report and no new owner. Six stable
+directed novelty2/cost−1 recipes give K4 14N29E16M versus K6/K50 16N39E21M.
+COUNT4, B4 ordinary script/native saved K50 whole→proper continuation, fifth
+ADD failure after four durable ALTs, copied bounds and source-free owners pass.
+Defaults/ALL K0 stay; saved script implicitK1 and reference K/3K pretrim remain
+separate boundaries.
+
+FIRST production20TUs26.088s/142344KiB has zero warnings. Release7/8 retains
+NEW2; a stale old numeric maximum4 oracle ports to50 (`5127750`), preserving
+ALL0/min1. Failed-old-only retry.168s completes8; FIRST NEW ASan/TSan2
+.720/2.249s pass. [Receipts](../ogi-phylo-results/campaign132-larch164.yrz9sQ/app-qualification-summary.txt)
+retain all12 commands/original failure, no production repair/passing replay or
+benchmark. Actual [Run2 checkpoint](../ogi-phylo-results/campaign132-larch164.yrz9sQ/run2-completion-checkpoint.json)
+2026-10-26 12:04:21.092217 UTC counts2/5 once, four clean/native idle at
+shared6013216/Cc48f5cf/App5127750/libogi cd0b04f. Same goal ACTIVE; three
+later scopes remain unselected.
 
 ## Campaign163 — original ALL-source patience objectives: complete
 

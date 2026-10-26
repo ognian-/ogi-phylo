@@ -1,12 +1,17 @@
 # ogi-phylo campaign results
 
-Current C131–135 / larch163–167 authorization is **1/5 ACTIVE**, baseline
-App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. The actual [Run1 checkpoint](../ogi-phylo-results/campaign131-larch163.Hs44o2/run1-completion-checkpoint.json)
-2026-10-26 11:30:51.000488 UTC records four clean/native idle at
-sharedf2224a3/C72a2d25/App1c22e94/libogi cd0b04f and counts1/5 once. Run2 weighted
-K50 is planned under [CAMPAIGN-132.md](../ckit/CAMPAIGN-132.md), external
-campaign132-larch164.yrz9sQ; no result claimed, three later scopes unselected.
+Current C131–135 / larch163–167 authorization is **2/5 ACTIVE**, baseline
+App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Actual [Run2 checkpoint](../ogi-phylo-results/campaign132-larch164.yrz9sQ/run2-completion-checkpoint.json)
+2026-10-26 12:04:21.092217 UTC counts2/5 once, four clean/native idle at
+shared6013216/Cc48f5cf/App5127750/libogi cd0b04f. Same goal ACTIVE; three
+later scopes remain unselected.
 Preceding campaigns remain completed history.
+
+## Campaign164: weighted K1..50 and bounded report metadata
+
+Source `89e4310`/SCI `1ecf4b0`/guards `ffe9a9e` expand selected[4][50], adding13,248B per containing report copy without new owners. Independent six-directed star recipes retain stable novelty2/cost−1 ordering: K4 14N29E16M versus K6/K50 16N39E21M. Serial COUNT4, B4 ordinary script K50, native saved whole→proper continuation, exact physical history/source-free owners and fifth-ADD failure after four durable ALTs pass. Copied K/selected bounds reject before bytes even for inactive row3/unflagged B1. ALL K0/defaults remain; saved script implicitK1 and reference K/3K pretrim remain outside this scope.
+
+FIRST production20TUs26.088s/142344KiB has zero warnings. FIRST Release7/8 retains NEW2/old5; only an old numeric maximum4 oracle fails. One TEST line ports4→50 (`5127750`) while preserving ALL0/min1; failed-old-only retry.168s completes8. FIRST NEW ASan/TSan2 .720/2.249s pass. [Receipts](../ogi-phylo-results/campaign132-larch164.yrz9sQ/app-qualification-summary.txt) retain all12 commands/original failure, no production repair/passing replay/benchmark. The earlier pre-native SCI initialized-lanes literal6 counts4+2 actual jobs; distinct private budget owners stay4. No full non-ML parity or scaling claim.
 
 ## Campaign163: original fresh ALL-source patience objectives
 
