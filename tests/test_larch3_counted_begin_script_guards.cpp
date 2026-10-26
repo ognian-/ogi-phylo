@@ -55,7 +55,7 @@ void numeric_order(){memory_budget main{64*mib},parse{16*mib};error e{};
     v[5]="4611686018427387903";v[7]="2";REQUIRE(command(source,sizeof source,"builder",v));reject("START + TOTAL * STAGES * COUNT",true);
     v[5]="1";v[7]="1";v[1]="18446744073709551612";REQUIRE(command(source,sizeof source,"builder",v)&&ready(f,source,e));
     v[1]="18446744073709551613";REQUIRE(command(source,sizeof source,"builder",v));reject("START + TOTAL * STAGES * COUNT",true);
-    const char* drift="merger_optimize_drift_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(6,0,1,64,0),drift(walk_only,uniform,final,1,64,1,1000,1000000,1),4);";
+    const char* drift="merger_optimize_drift_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(6,0,1,64,0),drift(walk_only,uniform,final,1,64,1,1000,1000000,1),5);";
     CHECK(f.begin(text(drift),e)&&f.refine(4,e)==larch3::parse_status::invalid&&!w.object_count());
   }CHECK(!main.current()&&!parse.current());}
 fc::model constant(){fc::model m{};m.nodes=6;for(unsigned n=1;n<6;++n)m.state[n][0]=1;m.name[3]='c';m.name[4]='a';m.name[5]='b';
