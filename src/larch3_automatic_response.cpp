@@ -170,6 +170,175 @@ bool preparation_lane_empty(const resident_evaluation_lane_report& lane) noexcep
     !f.attempted && !f.local_staged && !f.attached && !f.source_nodes && !f.source_edges && !f.boundary_entries &&
     !f.total_ns && f.problem==errc::none;
 }
+bool validate_candidate_wave(const automatic_round_options& o,uint64_t count,
+    const resident_merger_auto_best_report& report,const resident_parallel_evaluation_report& w,
+    uint64_t reserved,bool selected) noexcept {
+  const auto& s=o.radii.scoring;
+  const bool all=o.move_policy==automatic_move_policy::all_profitable,importing=all || selected;
+  const auto& physical=selected ? report.evaluation_waves : w;
+  const auto& batch=w.last_batch;
+  const auto& preparation=w.last_preparation_batch;
+  if (!importing || s.evaluation_lanes==1) {
+    if (w.preparation_attempted || w.preparation_completed || w.preparation_submitted || w.preparation_succeeded ||
+        w.preparation_failed || w.preparation_cancelled || w.preparation_ns || !preparation_batch_empty(preparation)) return false;
+    for (const auto& lane:w.last) if (!preparation_lane_empty(lane)) return false;
+  }
+  const auto& logical_last=importing ? report.common.last : report.evaluation_last;
+  if (s.evaluation_lanes==1 || !w.lanes || (selected && all)) {
+    if (w.lanes || w.lane_reserved_bytes || w.attempted || w.verified || w.completed || w.initialized_lanes ||
+        w.submitted || w.succeeded || w.failed || w.cancelled || w.generated || w.queries || w.evaluated ||
+        w.total_ns || w.last_source_id || w.last_stage || w.last_generation || w.last_count || w.last_row ||
+        batch.started || batch.workers_requested || batch.workers_used || batch.submitted || batch.succeeded ||
+        batch.failed || batch.cancelled || batch.aggregate_reserved_bytes || batch.total_ns) return false;
+  } else if (w.lanes!=s.evaluation_lanes || w.lane_reserved_bytes!=(selected ? 0 : reserved)) return false;
+  if (!wave_budget_valid(w.working,selected ? 0 : w.lanes,selected ? 0 : s.evaluation_work_bytes) ||
+      !wave_budget_valid(w.assigned,selected ? 0 : w.lanes,selected ? 0 : s.evaluation_output_bytes) || w.working.owners!=w.assigned.owners ||
+      w.completed>w.verified || w.verified>w.attempted || w.last_count>w.lanes ||
+      bool(w.last_count)!=bool(w.attempted) || (w.last_count &&
+        (w.last_row>=count || w.last_stage>=o.radii.max_stages || w.last_generation>w.last_stage)) ||
+      (!w.last_count && w.last_row)) return false;
+  if ((count>1 || selected) && w.last_count) {
+    uint64_t source_id{};
+    if (report.common.count!=count || !checked_add(report.common.start,w.last_row,source_id) || w.last_source_id!=source_id) return false;
+    if (!importing) for (size_t i=0;i<4;++i)
+      if (i!=w.last_row && logical_last.jobs[i].eligible) return false;
+  }
+  uint64_t capacity{},finished{},last_finished{},successful{};
+  if (!checked_mul(w.attempted,w.lanes,capacity) || w.initialized_lanes>capacity ||
+      w.submitted>w.initialized_lanes || !checked_add(w.succeeded,w.failed,successful) || successful>w.submitted ||
+      !checked_add(successful,w.cancelled,finished) || finished>w.initialized_lanes ||
+      w.generated>w.succeeded || w.queries>w.generated || w.evaluated>w.queries ||
+      batch.workers_requested>64 || batch.workers_used>batch.workers_requested || batch.workers_used>w.last_count ||
+      batch.submitted>w.last_count || !checked_add(batch.succeeded,batch.failed,last_finished) ||
+      last_finished>batch.submitted || !checked_add(last_finished,batch.cancelled,last_finished) ||
+      last_finished>w.last_count || (batch.started && (!batch.workers_used || last_finished!=w.last_count)) ||
+      (!batch.started && (batch.submitted || last_finished)) || batch.submitted>w.submitted ||
+      batch.succeeded>w.succeeded || batch.failed>w.failed || batch.cancelled>w.cancelled) return false;
+  uint64_t preparation_capacity{},preparation_successful{},preparation_finished{},last_preparation_finished{};
+  if (!checked_mul(w.preparation_attempted,w.lanes,preparation_capacity) ||
+      w.preparation_attempted>w.verified || w.preparation_completed>w.preparation_attempted ||
+      w.preparation_submitted>w.generated || w.preparation_submitted>preparation_capacity ||
+      !checked_add(w.preparation_succeeded,w.preparation_failed,preparation_successful) ||
+      preparation_successful>w.preparation_submitted ||
+      !checked_add(preparation_successful,w.preparation_cancelled,preparation_finished) || preparation_finished>preparation_capacity ||
+      (importing && w.completed>w.preparation_completed) || preparation.workers_requested>64 ||
+      preparation.workers_used>preparation.workers_requested || preparation.workers_used>w.last_count ||
+      preparation.submitted>w.last_count || !checked_add(preparation.succeeded,preparation.failed,last_preparation_finished) ||
+      last_preparation_finished>preparation.submitted || !checked_add(last_preparation_finished,preparation.cancelled,last_preparation_finished) ||
+      last_preparation_finished>w.last_count || (preparation.started && (!preparation.workers_used || last_preparation_finished!=w.last_count)) ||
+      (!preparation.started && (preparation.submitted || last_preparation_finished)) ||
+      preparation.submitted>w.preparation_submitted || preparation.succeeded>w.preparation_succeeded ||
+      preparation.failed>w.preparation_failed || preparation.cancelled>w.preparation_cancelled ||
+      (!w.preparation_attempted && (w.preparation_ns || !preparation_batch_empty(preparation)))) return false;
+  if ((importing && (w.queries || w.evaluated)) || (all && (report.queries || report.evaluation_batches_attempted ||
+      report.evaluation_batches_verified || report.evaluation_batches_completed))) return false;
+  bool context_matched{}, logical_matched{}, logical_rows_matched[4]{};
+  for (size_t i=0;i<4;++i) {
+    const auto& lane=w.last[i]; const auto& r=lane.replay; const auto& a=r.assignment; const auto& t=lane.term;
+    if (all && (report.evaluated[i] || report.negative[i] || report.selected_count[i])) return false;
+    if (i>=w.last_count) {
+      if (lane.initialized || lane.row || lane.source_id || lane.generation || lane.rank || lane.native_pairs || lane.selected_count ||
+          r.eligible || r.begun || r.rolled_back || a.attempted || a.verified ||
+          a.add_attempted || a.added || t.attempted || t.complete || t.negative || !preparation_lane_empty(lane)) return false;
+      continue;
+    }
+    if ((!selected && lane.selected_count) || (selected && (!lane.selected_count ||
+        lane.selected_count>s.max_moves || lane.rank>=lane.selected_count))) return false;
+    if (count>1 || selected) {
+      uint64_t source_id{};
+      if (lane.row>=count || !checked_add(report.common.start,lane.row,source_id) || lane.source_id!=source_id ||
+          lane.generation>w.last_stage || lane.native_pairs>o.selection.pair_cap ||
+          lane.rank>=lane.native_pairs || r.selected.candidate_index>=lane.native_pairs ||
+          (!selected && report.shortlist_applied && lane.rank>=report.shortlist_limit)) return false;
+      if (i) {
+        const auto& prior=w.last[i-1];
+        if (importing ? (lane.rank<prior.rank || (lane.rank==prior.rank && lane.row<=prior.row))
+                : (lane.row<prior.row || (lane.row==prior.row && lane.rank<=prior.rank))) return false;
+      }
+      if (!selected && report.shortlist_applied && lane.rank &&
+          ((!i && w.attempted==1) || (i && lane.row>w.last[i-1].row))) return false;
+      if (lane.row==w.last_row && lane.source_id==w.last_source_id && lane.generation==w.last_generation) context_matched=true;
+      const auto& logical=logical_last.jobs[size_t(lane.row)];
+      const auto& selected_recipe=logical.selected;
+      if (importing && logical_last.eligible && lane.rank==logical_last.rank && a.add_attempted && !logical.eligible) return false;
+      if (logical.eligible && logical_last.rank==lane.rank &&
+          selected_recipe.candidate_index==r.selected.candidate_index && selected_recipe.src==r.selected.src &&
+          selected_recipe.dst==r.selected.dst && selected_recipe.lca==r.selected.lca &&
+          selected_recipe.score==r.selected.score && selected_recipe.ua_score==r.selected.ua_score) {
+        if (importing && (logical.begun!=r.begun || logical.rolled_back!=r.rolled_back ||
+            logical.problem!=r.problem || logical.problem_offset!=r.problem_offset ||
+            logical.assignment.add_attempted!=a.add_attempted || logical.assignment.added!=a.added)) return false;
+        logical_rows_matched[size_t(lane.row)]=true;
+        if (lane.row==w.last_row) logical_matched=true;
+      }
+    }
+    if (!r.eligible || unsigned(a.status)>unsigned(sampling_job_status::cancelled) ||
+        (lane.initialized && !physical.working.owners) || (r.begun && !lane.initialized) ||
+        (r.rolled_back && !r.begun) || (a.attempted && !r.begun) ||
+        (a.verified && (!a.attempted || a.status!=sampling_job_status::succeeded ||
+          a.score!=r.selected.score || a.ua_score!=r.selected.ua_score)) ||
+        (a.add_attempted && (!importing || !a.verified || !r.rolled_back)) || (a.added && !a.add_attempted) ||
+        (t.attempted && (!a.verified || !r.rolled_back)) || (t.complete && !t.attempted) ||
+        (t.negative && !t.complete) || (t.complete && t.negative!=(t.cost<0)) ||
+        (importing && (t.attempted || t.complete || t.negative || t.parsimony_delta || t.cost || t.query.novel_partitions))) return false;
+    if (importing) {
+      const auto& p=lane.preparation; const auto& complete=lane.prepared_add; const auto& fragment=lane.prepared_fragment;
+      if (unsigned(lane.preparation_status)>unsigned(merge_preparation_status::cancelled) ||
+          lane.preparation_status==merge_preparation_status::running ||
+          p.prepared!=(lane.preparation_status==merge_preparation_status::succeeded) ||
+          p.cancelled!=(lane.preparation_status==merge_preparation_status::cancelled) ||
+          (preparation.started && (!a.verified || !r.rolled_back)) ||
+          (!p.attempted && (p.source_nodes || p.source_edges || p.scope!=merge_preparation_scope::genomes_only ||
+            p.kind!=merge_preparation_kind::complete)) ||
+          (p.attempted && (!a.verified || !r.rolled_back || !preparation.started ||
+            lane.preparation_status==merge_preparation_status::pending ||
+            p.scope!=merge_preparation_scope::structural || p.source_nodes!=a.nodes || p.source_edges!=a.edges ||
+            (p.kind!=merge_preparation_kind::complete && p.kind!=merge_preparation_kind::anchored_tree))) ||
+          (p.prepared && (!p.attempted || p.problem!=errc::none)) ||
+          p.budget_current_bytes>p.budget_peak_bytes || p.budget_peak_bytes>s.evaluation_work_bytes ||
+          (a.add_attempted && !p.prepared) || (complete.attempted && fragment.attempted) ||
+          (complete.attempted && (!a.add_attempted || p.kind!=merge_preparation_kind::complete || !complete.structural)) ||
+          (fragment.attempted && (!a.add_attempted || p.kind!=merge_preparation_kind::anchored_tree)) ||
+          (complete.attempted && (complete.source_nodes!=p.source_nodes || complete.source_edges!=p.source_edges)) ||
+          (fragment.attempted && (fragment.source_nodes!=p.source_nodes || fragment.source_edges!=p.source_edges ||
+            fragment.boundary_entries!=p.boundary_entries)) ||
+          (complete.added && !complete.attempted) || (fragment.attached && (!fragment.attempted || !fragment.local_staged)) ||
+          (a.added!=(complete.added || fragment.attached)) ||
+          (a.add_attempted && !complete.attempted && !fragment.attempted &&
+            complete.problem==errc::none && fragment.problem==errc::none) ||
+          (!preparation.started && !preparation_lane_empty(lane))) return false;
+    }
+  }
+  if ((count>1 || selected) && w.last_count) {
+    if (!context_matched || (logical_last.jobs[size_t(w.last_row)].eligible && !logical_matched)) return false;
+    if (importing) {
+      uint64_t eligible{},added{};
+      for (size_t row=0;row<4;++row) {
+        const auto& logical=logical_last.jobs[row];
+        if (!logical.eligible) {
+          if (logical.begun || logical.rolled_back || logical.assignment.add_attempted || logical.assignment.added) return false;
+          continue;
+        }
+        ++eligible; added+=logical.assignment.added;
+        if (row>=count || row>w.last_row) return false;
+        const auto& assignment=logical.assignment;
+        if (unsigned(assignment.status)>unsigned(sampling_job_status::cancelled) ||
+            (logical.rolled_back && !logical.begun) || (assignment.attempted && !logical.begun) ||
+            (assignment.verified && (!assignment.attempted || assignment.status!=sampling_job_status::succeeded ||
+              assignment.score!=logical.selected.score || assignment.ua_score!=logical.selected.ua_score)) ||
+            (assignment.add_attempted && (!assignment.verified || !logical.rolled_back)) ||
+            (assignment.added && !assignment.add_attempted)) return false;
+        // An ordinal can span packets. Its already-imported earlier rows
+        // remain logical LAST even though their physical owners have retired.
+        if (!logical_rows_matched[row] && (logical_last.rank!=w.last[0].rank ||
+            row>=w.last[0].row || !logical.assignment.added)) return false;
+      }
+      if (logical_last.eligible!=eligible || logical_last.added!=added || (eligible && !logical_matched)) return false;
+    }
+  }
+  return true;
+}
+
 }
 bool validate_optimizer_execution(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report* report) noexcept {
@@ -211,166 +380,10 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
       (!all && !s.novelty_coefficient) || !checked_add(s.evaluation_work_bytes,s.evaluation_output_bytes,per_lane) ||
       !checked_mul(s.evaluation_lanes,per_lane,reserved))) return false;
   if (!report) return true;
-  const auto& w=report->evaluation_waves; const auto& batch=w.last_batch;
-  const auto& preparation=w.last_preparation_batch;
-  if (!all || s.evaluation_lanes==1) {
-    if (w.preparation_attempted || w.preparation_completed || w.preparation_submitted || w.preparation_succeeded ||
-        w.preparation_failed || w.preparation_cancelled || w.preparation_ns || !preparation_batch_empty(preparation)) return false;
-    for (const auto& lane:w.last) if (!preparation_lane_empty(lane)) return false;
-  }
-  const auto& logical_last=all ? report->common.last : report->evaluation_last;
-  if (s.evaluation_lanes==1 || !w.lanes) {
-    if (w.lanes || w.lane_reserved_bytes || w.attempted || w.verified || w.completed || w.initialized_lanes ||
-        w.submitted || w.succeeded || w.failed || w.cancelled || w.generated || w.queries || w.evaluated ||
-        w.total_ns || w.last_source_id || w.last_stage || w.last_generation || w.last_count || w.last_row ||
-        batch.started || batch.workers_requested || batch.workers_used || batch.submitted || batch.succeeded ||
-        batch.failed || batch.cancelled || batch.aggregate_reserved_bytes || batch.total_ns) return false;
-  } else if (w.lanes!=s.evaluation_lanes || w.lane_reserved_bytes!=reserved) return false;
-  if (!wave_budget_valid(w.working,w.lanes,s.evaluation_work_bytes) ||
-      !wave_budget_valid(w.assigned,w.lanes,s.evaluation_output_bytes) || w.working.owners!=w.assigned.owners ||
-      w.completed>w.verified || w.verified>w.attempted || w.last_count>w.lanes ||
-      bool(w.last_count)!=bool(w.attempted) || (w.last_count &&
-        (w.last_row>=count || w.last_stage>=o.radii.max_stages || w.last_generation>w.last_stage)) ||
-      (!w.last_count && w.last_row)) return false;
-  if (count>1 && w.last_count) {
-    uint64_t source_id{};
-    if (report->common.count!=count || !checked_add(report->common.start,w.last_row,source_id) || w.last_source_id!=source_id) return false;
-    if (!all) for (size_t i=0;i<4;++i)
-      if (i!=w.last_row && logical_last.jobs[i].eligible) return false;
-  }
-  uint64_t capacity{},finished{},last_finished{},successful{};
-  if (!checked_mul(w.attempted,w.lanes,capacity) || w.initialized_lanes>capacity ||
-      w.submitted>w.initialized_lanes || !checked_add(w.succeeded,w.failed,successful) || successful>w.submitted ||
-      !checked_add(successful,w.cancelled,finished) || finished>w.initialized_lanes ||
-      w.generated>w.succeeded || w.queries>w.generated || w.evaluated>w.queries ||
-      batch.workers_requested>64 || batch.workers_used>batch.workers_requested || batch.workers_used>w.last_count ||
-      batch.submitted>w.last_count || !checked_add(batch.succeeded,batch.failed,last_finished) ||
-      last_finished>batch.submitted || !checked_add(last_finished,batch.cancelled,last_finished) ||
-      last_finished>w.last_count || (batch.started && (!batch.workers_used || last_finished!=w.last_count)) ||
-      (!batch.started && (batch.submitted || last_finished)) || batch.submitted>w.submitted ||
-      batch.succeeded>w.succeeded || batch.failed>w.failed || batch.cancelled>w.cancelled) return false;
-  uint64_t preparation_capacity{},preparation_successful{},preparation_finished{},last_preparation_finished{};
-  if (!checked_mul(w.preparation_attempted,w.lanes,preparation_capacity) ||
-      w.preparation_attempted>w.verified || w.preparation_completed>w.preparation_attempted ||
-      w.preparation_submitted>w.generated || w.preparation_submitted>preparation_capacity ||
-      !checked_add(w.preparation_succeeded,w.preparation_failed,preparation_successful) ||
-      preparation_successful>w.preparation_submitted ||
-      !checked_add(preparation_successful,w.preparation_cancelled,preparation_finished) || preparation_finished>preparation_capacity ||
-      (all && w.completed>w.preparation_completed) || preparation.workers_requested>64 ||
-      preparation.workers_used>preparation.workers_requested || preparation.workers_used>w.last_count ||
-      preparation.submitted>w.last_count || !checked_add(preparation.succeeded,preparation.failed,last_preparation_finished) ||
-      last_preparation_finished>preparation.submitted || !checked_add(last_preparation_finished,preparation.cancelled,last_preparation_finished) ||
-      last_preparation_finished>w.last_count || (preparation.started && (!preparation.workers_used || last_preparation_finished!=w.last_count)) ||
-      (!preparation.started && (preparation.submitted || last_preparation_finished)) ||
-      preparation.submitted>w.preparation_submitted || preparation.succeeded>w.preparation_succeeded ||
-      preparation.failed>w.preparation_failed || preparation.cancelled>w.preparation_cancelled ||
-      (!w.preparation_attempted && (w.preparation_ns || !preparation_batch_empty(preparation)))) return false;
-  if (all && (w.queries || w.evaluated || report->queries || report->evaluation_batches_attempted ||
-      report->evaluation_batches_verified || report->evaluation_batches_completed)) return false;
-  bool context_matched{}, logical_matched{}, logical_rows_matched[4]{};
-  for (size_t i=0;i<4;++i) {
-    const auto& lane=w.last[i]; const auto& r=lane.replay; const auto& a=r.assignment; const auto& t=lane.term;
-    if (all && (report->evaluated[i] || report->negative[i] || report->selected_count[i])) return false;
-    if (i>=w.last_count) {
-      if (lane.initialized || lane.row || lane.source_id || lane.generation || lane.rank || lane.native_pairs ||
-          r.eligible || r.begun || r.rolled_back || a.attempted || a.verified ||
-          a.add_attempted || a.added || t.attempted || t.complete || t.negative || !preparation_lane_empty(lane)) return false;
-      continue;
-    }
-    if (count>1) {
-      uint64_t source_id{};
-      if (lane.row>=count || !checked_add(report->common.start,lane.row,source_id) || lane.source_id!=source_id ||
-          lane.generation>w.last_stage || lane.native_pairs>o.selection.pair_cap ||
-          lane.rank>=lane.native_pairs || r.selected.candidate_index>=lane.native_pairs ||
-          (report->shortlist_applied && lane.rank>=report->shortlist_limit)) return false;
-      if (i) {
-        const auto& prior=w.last[i-1];
-        if (all ? (lane.rank<prior.rank || (lane.rank==prior.rank && lane.row<=prior.row))
-                : (lane.row<prior.row || (lane.row==prior.row && lane.rank<=prior.rank))) return false;
-      }
-      if (report->shortlist_applied && lane.rank &&
-          ((!i && w.attempted==1) || (i && lane.row>w.last[i-1].row))) return false;
-      if (lane.row==w.last_row && lane.source_id==w.last_source_id && lane.generation==w.last_generation) context_matched=true;
-      const auto& logical=logical_last.jobs[size_t(lane.row)];
-      const auto& selected=logical.selected;
-      if (all && logical_last.eligible && lane.rank==logical_last.rank && a.add_attempted && !logical.eligible) return false;
-      if (logical.eligible && logical_last.rank==lane.rank &&
-          selected.candidate_index==r.selected.candidate_index && selected.src==r.selected.src &&
-          selected.dst==r.selected.dst && selected.lca==r.selected.lca &&
-          selected.score==r.selected.score && selected.ua_score==r.selected.ua_score) {
-        if (all && (logical.begun!=r.begun || logical.rolled_back!=r.rolled_back ||
-            logical.problem!=r.problem || logical.problem_offset!=r.problem_offset ||
-            logical.assignment.add_attempted!=a.add_attempted || logical.assignment.added!=a.added)) return false;
-        logical_rows_matched[size_t(lane.row)]=true;
-        if (lane.row==w.last_row) logical_matched=true;
-      }
-    }
-    if (!r.eligible || unsigned(a.status)>unsigned(sampling_job_status::cancelled) ||
-        (lane.initialized && !w.working.owners) || (r.begun && !lane.initialized) ||
-        (r.rolled_back && !r.begun) || (a.attempted && !r.begun) ||
-        (a.verified && (!a.attempted || a.status!=sampling_job_status::succeeded ||
-          a.score!=r.selected.score || a.ua_score!=r.selected.ua_score)) ||
-        (a.add_attempted && (!all || !a.verified || !r.rolled_back)) || (a.added && !a.add_attempted) ||
-        (t.attempted && (!a.verified || !r.rolled_back)) || (t.complete && !t.attempted) ||
-        (t.negative && !t.complete) || (t.complete && t.negative!=(t.cost<0)) ||
-        (all && (t.attempted || t.complete || t.negative || t.parsimony_delta || t.cost || t.query.novel_partitions))) return false;
-    if (all) {
-      const auto& p=lane.preparation; const auto& complete=lane.prepared_add; const auto& fragment=lane.prepared_fragment;
-      if (unsigned(lane.preparation_status)>unsigned(merge_preparation_status::cancelled) ||
-          lane.preparation_status==merge_preparation_status::running ||
-          p.prepared!=(lane.preparation_status==merge_preparation_status::succeeded) ||
-          p.cancelled!=(lane.preparation_status==merge_preparation_status::cancelled) ||
-          (preparation.started && (!a.verified || !r.rolled_back)) ||
-          (!p.attempted && (p.source_nodes || p.source_edges || p.scope!=merge_preparation_scope::genomes_only ||
-            p.kind!=merge_preparation_kind::complete)) ||
-          (p.attempted && (!a.verified || !r.rolled_back || !preparation.started ||
-            lane.preparation_status==merge_preparation_status::pending ||
-            p.scope!=merge_preparation_scope::structural || p.source_nodes!=a.nodes || p.source_edges!=a.edges ||
-            (p.kind!=merge_preparation_kind::complete && p.kind!=merge_preparation_kind::anchored_tree))) ||
-          (p.prepared && (!p.attempted || p.problem!=errc::none)) ||
-          p.budget_current_bytes>p.budget_peak_bytes || p.budget_peak_bytes>s.evaluation_work_bytes ||
-          (a.add_attempted && !p.prepared) || (complete.attempted && fragment.attempted) ||
-          (complete.attempted && (!a.add_attempted || p.kind!=merge_preparation_kind::complete || !complete.structural)) ||
-          (fragment.attempted && (!a.add_attempted || p.kind!=merge_preparation_kind::anchored_tree)) ||
-          (complete.attempted && (complete.source_nodes!=p.source_nodes || complete.source_edges!=p.source_edges)) ||
-          (fragment.attempted && (fragment.source_nodes!=p.source_nodes || fragment.source_edges!=p.source_edges ||
-            fragment.boundary_entries!=p.boundary_entries)) ||
-          (complete.added && !complete.attempted) || (fragment.attached && (!fragment.attempted || !fragment.local_staged)) ||
-          (a.added!=(complete.added || fragment.attached)) ||
-          (a.add_attempted && !complete.attempted && !fragment.attempted &&
-            complete.problem==errc::none && fragment.problem==errc::none) ||
-          (!preparation.started && !preparation_lane_empty(lane))) return false;
-    }
-  }
-  if (count>1 && w.last_count) {
-    if (!context_matched || (logical_last.jobs[size_t(w.last_row)].eligible && !logical_matched)) return false;
-    if (all) {
-      uint64_t eligible{},added{};
-      for (size_t row=0;row<4;++row) {
-        const auto& logical=logical_last.jobs[row];
-        if (!logical.eligible) {
-          if (logical.begun || logical.rolled_back || logical.assignment.add_attempted || logical.assignment.added) return false;
-          continue;
-        }
-        ++eligible; added+=logical.assignment.added;
-        if (row>=count || row>w.last_row) return false;
-        const auto& assignment=logical.assignment;
-        if (unsigned(assignment.status)>unsigned(sampling_job_status::cancelled) ||
-            (logical.rolled_back && !logical.begun) || (assignment.attempted && !logical.begun) ||
-            (assignment.verified && (!assignment.attempted || assignment.status!=sampling_job_status::succeeded ||
-              assignment.score!=logical.selected.score || assignment.ua_score!=logical.selected.ua_score)) ||
-            (assignment.add_attempted && (!assignment.verified || !logical.rolled_back)) ||
-            (assignment.added && !assignment.add_attempted)) return false;
-        // An ordinal can span packets. Its already-imported earlier rows
-        // remain logical LAST even though their physical owners have retired.
-        if (!logical_rows_matched[row] && (logical_last.rank!=w.last[0].rank ||
-            row>=w.last[0].row || !logical.assignment.added)) return false;
-      }
-      if (logical_last.eligible!=eligible || logical_last.added!=added || (eligible && !logical_matched)) return false;
-    }
-  }
-  return true;
+  return validate_candidate_wave(o,count,*report,report->evaluation_waves,reserved,false) &&
+    validate_candidate_wave(o,count,*report,report->selected_waves,reserved,true);
 }
+
 bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {
   const auto& s=o.radii.scoring;
   if (o.move_policy==automatic_move_policy::exhaustive_weighted &&
@@ -453,6 +466,43 @@ bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
     }
     if (fprintf(output," last_candidate_wave_lane%zu_parsimony_delta=%lld last_candidate_wave_lane%zu_cost=%lld",i,
       static_cast<long long>(t.parsimony_delta),i,static_cast<long long>(t.cost))<0) return false;
+  }
+  if (o.move_policy!=automatic_move_policy::all_profitable) {
+    // The evaluation fields above and their one physical budget history stay
+    // intact. Selected materialization borrows that bank and has no quota row.
+    const auto& w=report.selected_waves; const auto& b=w.last_batch; const auto& p=w.last_preparation_batch;
+    const number fields[]{
+      {"lanes",w.lanes},{"reserved_bytes",w.lane_reserved_bytes},{"attempted",w.attempted},{"verified",w.verified},{"completed",w.completed},
+      {"initialized_lanes",w.initialized_lanes},{"submitted",w.submitted},{"succeeded",w.succeeded},{"failed",w.failed},{"cancelled",w.cancelled},
+      {"generated",w.generated},{"queries",w.queries},{"evaluated",w.evaluated},{"total_ns",w.total_ns},
+      {"source_id",w.last_source_id},{"stage",w.last_stage},{"generation",w.last_generation},{"count",w.last_count},{"row",w.last_row},
+      {"batch_started",b.started},{"batch_workers_used",b.workers_used},{"batch_submitted",b.submitted},{"batch_succeeded",b.succeeded},
+      {"batch_failed",b.failed},{"batch_cancelled",b.cancelled},{"batch_reserved_bytes",b.aggregate_reserved_bytes},{"batch_total_ns",b.total_ns},
+      {"preparation_attempted",w.preparation_attempted},{"preparation_completed",w.preparation_completed},
+      {"preparation_submitted",w.preparation_submitted},{"preparation_succeeded",w.preparation_succeeded},
+      {"preparation_failed",w.preparation_failed},{"preparation_cancelled",w.preparation_cancelled},{"preparation_ns",w.preparation_ns},
+      {"preparation_batch_started",p.started},{"preparation_batch_workers_used",p.workers_used},
+      {"preparation_batch_submitted",p.submitted},{"preparation_batch_succeeded",p.succeeded},
+      {"preparation_batch_failed",p.failed},{"preparation_batch_cancelled",p.cancelled},
+      {"preparation_batch_reserved_bytes",p.aggregate_reserved_bytes},{"preparation_batch_total_ns",p.total_ns}
+    };
+    for (const auto& field:fields)
+      if (fprintf(output," last_selected_wave_%s=%llu",field.name,static_cast<unsigned long long>(field.value))<0) return false;
+    for (size_t i=0;i<w.last_count;++i) {
+      const auto& l=w.last[i]; const auto& r=l.replay; const auto& a=r.assignment; const auto& p=l.preparation;
+      const number fields[]{
+        {"row",l.row},{"source_id",l.source_id},{"generation",l.generation},{"rank",l.rank},{"native_pairs",l.native_pairs},{"selected_count",l.selected_count},
+        {"initialized",l.initialized},{"eligible",r.eligible},{"candidate_index",r.selected.candidate_index},
+        {"src",r.selected.src},{"dst",r.selected.dst},{"lca",r.selected.lca},{"score",r.selected.score},{"ua_score",r.selected.ua_score},
+        {"begun",r.begun},{"rolled_back",r.rolled_back},{"status",uint64_t(a.status)},{"attempted",a.attempted},{"verified",a.verified},
+        {"assigned_score",a.score},{"assigned_ua_score",a.ua_score},{"add_attempted",a.add_attempted},{"added",a.added},
+        {"problem",uint64_t(r.problem)},{"problem_offset",r.problem_offset},
+        {"preparation_status",uint64_t(l.preparation_status)},{"prepared",p.prepared},{"preparation_kind",uint64_t(p.kind)},
+        {"preparation_problem",uint64_t(p.problem)},{"boundary_entries",p.boundary_entries}
+      };
+      for (const auto& field:fields)
+        if (fprintf(output," last_selected_wave_lane%zu_%s=%llu",i,field.name,static_cast<unsigned long long>(field.value))<0) return false;
+    }
   }
   return true;
 }

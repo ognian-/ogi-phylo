@@ -496,7 +496,7 @@ struct evaluation_wave_recipe {
   load_options options{};
   fitch_options algorithm{};
   radius_spr_rank move{};
-  uint64_t row{}, source_id{}, generation{}, rank{}, native_pairs{};
+  uint64_t row{}, source_id{}, generation{}, rank{}, native_pairs{}, selected_count{};
 };
 class evaluation_wave_group {
   struct lane {
@@ -512,6 +512,7 @@ class evaluation_wave_group {
   memory_budget& controller_;
   const weighted_collect_options* options_{};
   resident_parallel_evaluation_report* report_{};
+  resident_parallel_evaluation_report* history_{};
   lane* lanes_{};
   size_t count_{}, constructed_{}, used_{};
   static void sum(uint64_t& total,uint64_t value) noexcept { if (!add(total,value)) total=__UINT64_MAX__; }
@@ -527,7 +528,7 @@ class evaluation_wave_group {
   evaluation_wave_group(memory_budget& controller,resident_merger_auto_best_report* weighted) noexcept
     : controller_{controller} {
     if (!weighted || weighted->operation.evaluation_lanes==1) return;
-    options_=&weighted->operation; report_=&weighted->evaluation_waves;
+    options_=&weighted->operation; report_=history_=&weighted->evaluation_waves;
     count_=size_t(options_->evaluation_lanes); report_->lanes=count_;
     report_->lane_reserved_bytes=uint64_t(count_)*(options_->evaluation_work_bytes+options_->evaluation_output_bytes);
   }
@@ -544,14 +545,14 @@ class evaluation_wave_group {
   }
   ~evaluation_wave_group() {
     retire();
-    if (!report_ || !lanes_) return;
+    if (!history_ || !lanes_) return;
     for (size_t i=0;i<constructed_;++i) {
       const auto account=[&](resident_parallel_budget_totals& out,const memory_budget& owner) noexcept {
         ++out.owners; sum(out.limit_bytes,owner.limit()); sum(out.current_bytes,owner.current());
         sum(out.peak_upper_bound_bytes,owner.peak()); sum(out.scratch_peak_upper_bound_bytes,owner.scratch_peak());
         sum(out.allocations,owner.allocation_count()); sum(out.tracked_copy_bytes,owner.tracked_copy_bytes());
       };
-      account(report_->working,lanes_[i].working_memory); account(report_->assigned,lanes_[i].assigned_memory);
+      account(history_->working,lanes_[i].working_memory); account(history_->assigned,lanes_[i].assigned_memory);
       lanes_[i].~lane();
     }
     controller_.deallocate(lanes_);
@@ -589,8 +590,10 @@ class evaluation_wave_group {
     sum(report_->preparation_ns,clock_ns()-began); return prepared;
   }
   bool run(sampling_executor& executor,const evaluation_wave_recipe* recipes,size_t size,
-      uint64_t stage,error& err) noexcept {
-    retire(); const auto began=clock_ns(); ++report_->attempted;
+      uint64_t stage,error& err,resident_parallel_evaluation_report* selected=nullptr) noexcept {
+    retire(); report_=selected ? selected : history_;
+    report_->lanes=count_; // Selected observations reserve no second bank.
+    const auto began=clock_ns(); ++report_->attempted;
     report_->last_source_id=recipes[0].source_id; report_->last_row=recipes[0].row;
     report_->last_stage=stage; report_->last_generation=recipes[0].generation;
     report_->last_count=size; report_->last_batch={}; report_->last_preparation_batch={};
@@ -599,6 +602,7 @@ class evaluation_wave_group {
       auto& lane=report_->last[i]; const auto& recipe=recipes[i];
       lane.row=recipe.row; lane.source_id=recipe.source_id; lane.generation=recipe.generation; lane.rank=recipe.rank;
       lane.native_pairs=recipe.native_pairs;
+      lane.selected_count=recipe.selected_count;
       auto& observed=lane.replay; observed.eligible=true; observed.selected=recipe.move;
     }
     bool complete=[&]() noexcept {
@@ -3068,33 +3072,35 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         return !cancelled();
       };
       bool stage_has_candidates{};
-      const auto materialize_all_waves = [&]() noexcept {
-        auto& waves=radius_details->evaluation_waves;
+      const auto materialize_import_waves = [&](bool selected) noexcept {
+        auto& waves=selected ? weighted->selected_waves : radius_details->evaluation_waves;
         uint64_t available{},ordinal{}; size_t next_row{};
-        for (size_t row=0;row<count;++row)
-          if ((!radii || feedback->active_rows[row]) && collect_jobs[row].report.ranked_moves>available)
-            available=collect_jobs[row].report.ranked_moves;
+        for (size_t row=0;row<count;++row) {
+          const auto length=selected ? weighted->selected_count[row] : collect_jobs[row].report.ranked_moves;
+          if ((!radii || feedback->active_rows[row]) && length>available) available=length;
+        }
         while (ordinal<available) {
           evaluation_wave_recipe recipes[4]{}; size_t size{};
-          // Preserve the B1 profitable-ordinal/row stream, including ragged
-          // rows, while filling the same bounded bank across ordinal tails.
+          // Preserve each import policy's B1 ordinal/row stream, including
+          // ragged rows, while filling the same bank across ordinal tails.
           while (ordinal<available && size<size_t(radius_details->operation.evaluation_lanes)) {
             if (next_row==count) { next_row=0; ++ordinal; continue; }
             const auto row=next_row++; const auto& native=collect_jobs[row].report;
-            if ((radii && !feedback->active_rows[row]) || ordinal>=native.ranked_moves) continue;
+            const auto length=selected ? weighted->selected_count[row] : native.ranked_moves;
+            if ((radii && !feedback->active_rows[row]) || ordinal>=length) continue;
             recipes[size++]={sources[row],collect_jobs[row].options,collect_jobs[row].algorithm,
-              collect_jobs[row].ranks[size_t(ordinal)],row,start+row,
-              radii ? radii->source_generation[row] : 0,ordinal,native.pairs};
+              selected ? weighted->selected[row][size_t(ordinal)].move : collect_jobs[row].ranks[size_t(ordinal)],row,start+row,
+              radii ? radii->source_generation[row] : 0,ordinal,native.pairs,selected ? length : 0};
           }
           if (!size) continue;
-          stage_has_candidates=true;
+          if (!selected) stage_has_candidates=true;
           if (cancelled()) return false;
           ++all->replay_batches_attempted;
           struct wave_cleanup {
             evaluation_wave_group& owner;
             ~wave_cleanup() { owner.retire(); }
           } cleanup{*feedback->evaluation};
-          const bool generated=feedback->evaluation->run(executor,recipes,size,radii ? feedback->radius_stage : 0,err);
+          const bool generated=feedback->evaluation->run(executor,recipes,size,radii ? feedback->radius_stage : 0,err,selected ? &waves : nullptr);
           report.publication=waves.last_batch;
           report.cancelled=report.cancelled || waves.last_batch.cancelled!=0;
           const auto observe = [&](size_t i) noexcept {
@@ -3295,12 +3301,13 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           ~pass_timer() { if (total) *total = clock_ns()-start; }
         } observed_time{weighted ? (evaluating ? &weighted->evaluation_ns : &weighted->import_ns) : nullptr,
                         weighted ? clock_ns() : 0};
-        if (!weighted && feedback->evaluation) return materialize_all_waves();
+        if (!weighted && feedback->evaluation) return materialize_import_waves(false);
         if (evaluating && feedback->evaluation) {
           if (!evaluate_waves()) return false;
           weighted->evaluation_complete=true;
           continue;
         }
+        if (weighted && !evaluating && feedback->evaluation) return materialize_import_waves(true);
         uint64_t replay_count = max_moves;
         if (all) {
           replay_count = 0;

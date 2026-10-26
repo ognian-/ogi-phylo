@@ -942,7 +942,7 @@ struct weighted_collect_options {
   uint64_t max_moves{1}, query_bytes{uint64_t{128} << 20}; // Weighted K1..50; default1.
   // 1 preserves the serial scan. 2..64 use ONE auxiliary lane group, with
   // workspace working_bytes/score_bytes LIMITs per lane, reused across rows
-  // and radii. MAIN still owns assignment, cost evaluation and merge replay.
+  // and radii. Coordinator queries and ordered imports remain serial.
   uint64_t scan_lanes{1};
   // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
   // 2..4 supports weighted novelty evaluation or canonical strict automatic ALL
@@ -950,7 +950,8 @@ struct weighted_collect_options {
   // ALL retains profitable-ordinal/row order. B1 keeps its existing order.
   // All rows finish weighted cost evaluation before selected adds.
   // Fresh private WORK/OUTPUT lanes use the existing pool. Within each row,
-  // queries/costs retain recipe order; selected replay retains batch rank order.
+  // queries/costs retain recipe order; selected packets retain ordinal/row
+  // order after every row's cost decisions finish, without retaining K outputs.
   // ALL imports a wave in ordinal/row order only after generation/verification
   // of the whole wave; a later add failure retains its real prefix. Both caps must be
   // positive. The aggregate plan reserves lanes*(WORK+OUTPUT), without sharing
@@ -1005,13 +1006,16 @@ struct resident_evaluation_lane_report {
   bool initialized{};
   // Actual source and logical rank within the physical wave, never pool IDs.
   // Captured journal bound stays valid after later-stage scans reset. The
-  // five provenance fields add160B per containing report, with no new owners.
+  // provenance stays pointer-free, with no new runtime owners.
   uint64_t row{}, source_id{}, generation{}, rank{}, native_pairs{};
+  // Selected packets only: actual row bound captured before later stages can
+  // reset selection. Zero for evaluation and strict-ALL materialization.
+  uint64_t selected_count{};
   // Native candidate_index is the scan journal index, never the worker slot.
   resident_collect_rank_job_report replay{};
   spr_metrics working{};
   resident_weighted_term term{};
-  // ALL B>1 only. Preparation reuses this lane's retired WORK budget;
+  // Import packets only. Preparation reuses this lane's retired WORK budget;
   // these pointer-free native facts stay separate from Fitch and ADD status.
   merge_preparation_status preparation_status{merge_preparation_status::pending};
   merge_preparation_report preparation{};
@@ -1033,7 +1037,7 @@ struct resident_parallel_evaluation_report {
   // One actual LAST joined batch and its lane observations. These are not
   // source rows. Successful siblings of a failed wave remain destroy-only.
   sampling_spr_batch_metrics last_batch{};
-  // Actual ALL structural-preparation calls after the generation barrier.
+  // Actual import-packet structural preparations after generation/rollback.
   // WORK/OUTPUT histories below still count each physical budget only once.
   uint64_t preparation_attempted{}, preparation_completed{}, preparation_submitted{}, preparation_succeeded{};
   uint64_t preparation_failed{}, preparation_cancelled{}, preparation_ns{};
@@ -1047,7 +1051,7 @@ struct resident_merger_auto_best_report {
   // In weighted mode common.last/replay_batches_* describe SELECTED imports; native
   // strict ranked_moves are not weighted eligibility counts. phase.publication
   // is LAST actual assignment (possibly evaluation when nothing is selected).
-  // MAIN histories include evaluation/replay and serial scans only. Auxiliary
+  // MAIN histories include B1 evaluation/replay and serial scans. Auxiliary
   // parallel scans have separate retired histories below.
   resident_merger_auto_all_report common{};
   weighted_collect_options operation{};
@@ -1080,6 +1084,11 @@ struct resident_merger_auto_best_report {
   // above stay zero; common replay_batches count waves, and common.last.rank
   // remains the logical replay ordinal with batch zero (physical batch here).
   resident_parallel_evaluation_report evaluation_waves{}; // All zero at B1.
+  // Weighted SELECTED packets, after complete evaluation. Separate bounded
+  // observations share the same physical bank: lane_reserved_bytes and both
+  // budget histories here stay zero. evaluation_waves owns that history once
+  // across both phases. No source/artifact pointers or K-sized output storage.
+  resident_parallel_evaluation_report selected_waves{};
 };
 namespace weighted_collect_detail {
 // Actual compiled cost leaf used by the producer. No allocation. Unsigned
