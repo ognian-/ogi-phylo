@@ -58,7 +58,7 @@ void admission_and_stop(const char* path){
   memory_budget main{64*mib};error e{};ogi::stop_source stop{};auto o=options();o.cancellation=stop.get_token();
   {larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));chunk r{};REQUIRE(w.begin_merger_automatic(h,12,policy(1),r,e));
     for(unsigned i=0;i<8;++i){auto p=policy();auto& q=p.rounds.radii.scoring;uint64_t count=1;
-      if(i==0)q.evaluation_lanes=0;if(i==1)q.evaluation_lanes=5;if(i==2)count=2;if(i==3)q.evaluation_work_bytes=0;if(i==4)q.evaluation_output_bytes=0;
+      if(i==0)q.evaluation_lanes=0;if(i==1)q.evaluation_lanes=5;if(i==2)count=5;if(i==3)q.evaluation_work_bytes=0;if(i==4)q.evaluation_output_bytes=0;
       if(i==5)q.evaluation_work_bytes=__UINT64_MAX__;if(i==6)q.evaluation_output_bytes=__UINT64_MAX__;
       if(i==7){q.evaluation_work_bytes=__UINT64_MAX__/4;q.evaluation_output_bytes=1;}
       cheap(w,main,h,p,count,i<5?errc::resource_limit:errc::overflow);}

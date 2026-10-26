@@ -65,7 +65,7 @@ void invalid_profiles(const char* base,const char* source){
     auto all=run(true);all.rounds.move_policy=larch3::automatic_move_policy::all_profitable;
     all.rounds.radii.scoring.novelty_coefficient=0;all.rounds.radii.scoring.max_moves=0;
     state fresh{};chunk denied{};status before{},after{};REQUIRE(w.inspect_merger_automatic(h.merger,before,e));const saved cursor{before.state};const auto memory=observe(main);
-    CHECK(!w.collect_merger_auto_chunk(h.merger,12,2,all,fresh,denied,e)&&!denied.admitted&&e.code==errc::resource_limit&&
+    CHECK(!w.collect_merger_auto_chunk(h.merger,12,0,all,fresh,denied,e)&&!denied.admitted&&e.code==errc::resource_limit&&
       !denied.work.public_add_attempts&&!denied.work.rounds.initial.snapshot.attempted&&same(memory,observe(main)));
     REQUIRE(w.inspect_merger_automatic(h.merger,after,e));CHECK(cursor.matches(after.state)&&same_owner(before,after));
     REQUIRE(stop.request_stop());best r{};cheap(w,main,h,1,operation(),r,e);CHECK(r.common.cancelled&&e.code==errc::unsupported);

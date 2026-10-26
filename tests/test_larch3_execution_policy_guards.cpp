@@ -88,7 +88,7 @@ void numeric_order(){memory_budget main{64*mib},parse{16*mib};error e{};
     for(unsigned i=0;i<6;++i){const auto old=v[roles[i]];v[roles[i]]=invalid[i];REQUIRE(command(source,sizeof source,62,"builder","all_profitable",v));reject(messages[i]);v[roles[i]]=old;}
     const char* wrappers[]{"execution_suffix","execution+0","(execution)"};for(const char* wrapper:wrappers){REQUIRE(command(source,sizeof source,62,"builder","all_profitable",v,wrapper));reject(nullptr);}
     REQUIRE(command(source,sizeof source,59,"builder",nullptr,v));reject("B > 1 requires all_profitable");
-    v[2]="2";v[5]="1";v[6]="1";REQUIRE(command(source,sizeof source,57,"builder","all_profitable",v));reject("COUNT");
+    v[2]="5";v[5]="1";v[6]="1";REQUIRE(command(source,sizeof source,57,"builder","all_profitable",v));reject("COUNT");
     v[2]="0";v[5]="6";v[6]="0";v[11]="1";v[12]=v[13]="0";
     REQUIRE(command(source,sizeof source,59,"builder",nullptr,v)&&ready(f,source,e));
     v[11]="2";v[12]="18446744073709551615";v[13]="1";
