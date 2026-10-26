@@ -783,6 +783,11 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
 bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start,
     const automatic_run_options& operation, resident_merger_auto_chunk_report& report,
     error& err) noexcept {
+  return begin_merger_automatic(handle,start,1,operation,report,err);
+}
+bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start, size_t count,
+    const automatic_run_options& operation, resident_merger_auto_chunk_report& report,
+    error& err) noexcept {
   if (overlaps(&err,sizeof(err),&report,sizeof(report)) ||
       (merger_ && overlaps(&err,sizeof(err),merger_,sizeof(*merger_)))) return false;
   if (merger_ && overlaps(&report,sizeof(report),merger_,sizeof(*merger_)))
@@ -791,7 +796,7 @@ bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start,
   copied.rounds.max_iterations = 1;
   if (!copied.rounds.explicit_scan_lanes) copied.rounds.radii.scoring.scan_lanes = options_.workers;
   automatic_run_state candidate{};
-  const bool succeeded = collect_merger_auto_chunk(handle,start,1,copied,candidate,report,err);
+  const bool succeeded = collect_merger_auto_chunk(handle,start,count,copied,candidate,report,err);
   // Cheap failure preserves the old cursor; admitted failure installs its real
   // terminal prefix. The driver retires all private work before returning.
   if (report.admitted) { merger_->automatic = candidate; merger_->random = {}; }

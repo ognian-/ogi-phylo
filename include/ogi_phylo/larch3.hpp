@@ -2379,11 +2379,15 @@ class workspace {
   bool collect_merger_auto_chunk(merger_handle, uint64_t start, size_t count,
                                   const automatic_run_options&, automatic_run_state&,
                                   resident_merger_auto_chunk_report&, error&) noexcept;
-  // ONE scalar cursor belongs to the retained merger. Begin executes chunk1 /
-  // COUNT1 with scan_lanes=workspace workers; only admitted work replaces an
-  // earlier automatic/random cursor, including an admitted terminal failure.
+  // ONE scalar cursor belongs to the retained merger. Counted begin executes
+  // chunk1 at COUNT1..4, retaining explicit scan lanes or using workspace workers.
+  // Only admitted work replaces an earlier automatic/random cursor, including
+  // an admitted terminal failure. The original overload forwards COUNT1.
   // Options may alias a previous copied report. No TREE/WORK/pool survives a call.
   bool begin_merger_automatic(merger_handle, uint64_t start,
+                               const automatic_run_options&,
+                               resident_merger_auto_chunk_report&, error&) noexcept;
+  bool begin_merger_automatic(merger_handle, uint64_t start, size_t count,
                                const automatic_run_options&,
                                resident_merger_auto_chunk_report&, error&) noexcept;
   // Chunk1..4 resumes the stored configuration/window. Cheap rejection leaves
