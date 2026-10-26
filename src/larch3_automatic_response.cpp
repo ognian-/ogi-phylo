@@ -159,6 +159,8 @@ bool wave_budget_valid(const resident_parallel_budget_totals& b,uint64_t lanes,u
 bool validate_optimizer_execution(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report* report) noexcept {
   const auto& s=o.radii.scoring;
+  if (o.explicit_scoring && (s.parsimony_coefficient<0 || s.novelty_coefficient<0 ||
+      s.delta_ceiling!=-1 || s.all_scored || (s.novelty_coefficient && !s.query_bytes))) return false;
   if (!execution_visible(o)) return true;
   if (!count || count>4 || !s.scan_lanes || s.scan_lanes>64 ||
       !s.evaluation_lanes || s.evaluation_lanes>4) return false;
@@ -215,13 +217,16 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
   return true;
 }
 bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {
-  if (!execution_visible(o)) return true;
   const auto& s=o.radii.scoring;
-  return fprintf(output," explicit_scan_lanes=%u",unsigned(o.explicit_scan_lanes))>=0 &&
+  if (execution_visible(o) && !(fprintf(output," explicit_scan_lanes=%u",unsigned(o.explicit_scan_lanes))>=0 &&
     (!include_scan || fprintf(output," scan_lanes=%llu",static_cast<unsigned long long>(s.scan_lanes))>=0) &&
     fprintf(output," evaluation_lanes=%llu evaluation_work_limit_bytes=%llu evaluation_output_limit_bytes=%llu",
       static_cast<unsigned long long>(s.evaluation_lanes),static_cast<unsigned long long>(s.evaluation_work_bytes),
-      static_cast<unsigned long long>(s.evaluation_output_bytes))>=0;
+      static_cast<unsigned long long>(s.evaluation_output_bytes))>=0)) return false;
+  return !o.explicit_scoring || fprintf(output,
+    " explicit_scoring=1 parsimony_coefficient=%d novelty_coefficient=%d delta_ceiling=%lld query_limit_bytes=%llu",
+    int(s.parsimony_coefficient),int(s.novelty_coefficient),static_cast<long long>(s.delta_ceiling),
+    static_cast<unsigned long long>(s.query_bytes))>=0;
 }
 bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
     const resident_merger_auto_best_report& report) noexcept {

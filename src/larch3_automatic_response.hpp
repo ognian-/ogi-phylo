@@ -26,7 +26,7 @@ bool write_walk_scoring_fields(FILE*,const char* index_prefix,
 // LAST normal factory only: logical rows plus ONE distinct parallel budget
 // group. No duplicated parallel.last cache metrics or SUM of copied LAST rows.
 bool write_radius_scoring_last_fields(FILE*,const resident_merger_auto_best_report&) noexcept;
-// Validate copied execution policy/LAST work before writing any response row.
+// Validate copied execution/scoring policy and LAST work before any response row.
 bool validate_optimizer_execution(const automatic_round_options&,ogi::magic::uint64_t count,
     const resident_merger_auto_best_report* last=nullptr) noexcept;
 bool write_optimizer_execution_fields(FILE*,const automatic_round_options&,
