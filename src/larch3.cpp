@@ -120,8 +120,8 @@ struct constant_value {
 constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // Wide-name commands reuse the ordinary numeric words for up-to-five span
 // pairs. Their count fits the last word; all other fact layouts stay put.
-// Normal optimizer begin reuses ready word15 for COUNT after validating its
-// fixed one-NAME syntax role; syntax and other session kinds retain1.
+// Optimizer begins reuse ready word15 for COUNT after validating their fixed
+// one-NAME syntax role; syntax and other session kinds retain1.
 constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate || kind == command_kind::merge_prepared; }
 bool merger_command(command_kind kind) noexcept {
@@ -690,10 +690,6 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       }
       for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
       if (!execution_syntax(rounds)) return;
-      if (session.count_range.present) {
-        const raw_token_range range{session.count_range.begin,session.count_range.end}; uint64_t unused{};
-        if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
-      }
       syntax.words[13]=uint64_t(sampling.mode) |
         (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable ? grammar_detail::optimize_move_policy_bit : 0);
       if (drift_begin) {
@@ -712,6 +708,10 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
         }
         // This word has no environment until semantic predecessor binding.
         syntax.words[environment_word]=uint64_t(session.drift_range.begin)|(uint64_t(session.drift_range.end)<<32);
+      }
+      if (session.count_range.present) {
+        const raw_token_range range{session.count_range.begin,session.count_range.end}; uint64_t unused{};
+        if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
       }
     }
     const auto origin=context.subject().source.begin;
@@ -1290,7 +1290,10 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       diagnostics.fail("invalid optimizer execution original range",context.subject().source); return failed();
     }
     range=syntax.rounds_range; parent=syntax.outer.wrapper; kind=syntax.kind;
-    if (trailing_count) *trailing_count=syntax.count_range;
+    // Drift's base callback shares this helper but must leave COUNT until its
+    // own six numeric roles have folded.
+    if (trailing_count && syntax.kind==grammar_detail::merger_optimize_begin_kind)
+      *trailing_count=syntax.count_range;
   }
   grammar_detail::optimize_rounds_syntax rounds{};
   if (grammar_detail::recognize_optimize_rounds(context,range,parent,rounds)!=ckit::grammar::status::matched) {
@@ -1536,6 +1539,18 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
         (!checked_add(slots,value.words[4],slots) || !checked_add(slots,1,slots))) ||
       !checked_mul(slots,4,edges) || edges>uint64_t(__INT64_MAX__) || slots>__SIZE_MAX__/(2*sizeof(uint64_t))) {
     diagnostics.fail("drift walk/fanout history exceeds supported range",anchors[5]); return failed();
+  }
+  if (session.count_range.present) {
+    const auto rule=grammar_detail::optimize_session_count_numeric_rule();
+    const raw_token_range number{session.count_range.begin,session.count_range.end}; uint64_t folded{};
+    if (!numeric_expression{context,diagnostics,number,true,value.words[environment_word]}.read(folded)) return failed();
+    const auto use=range_source(context,number);
+    if (folded<rule.minimum || folded>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+    if (!checked_mul(value.words[11],window,identities) || !checked_mul(identities,folded,identities) ||
+        !checked_add(value.words[7],identities-1,last_id)) {
+      diagnostics.fail("START + TOTAL * (STAGES + ATTEMPTS) * COUNT - 1 exceeds uint64",use); return failed();
+    }
+    value.words[rule.word]=folded;
   }
   native.policy=policy; native.ready=true; return native_result::ready;
 }
@@ -4287,7 +4302,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       const bool beginning=kind==command_kind::merger_optimize_begin || drift_begin;
       bool succeeded{};
       if (beginning) {
-        const auto count=drift_begin ? uint64_t{1} : value.words[list_name_count_word];
+        const auto count=value.words[list_name_count_word];
         automatic_run_options run{}; auto& operation=run.rounds;
         run.total_iterations=value.words[11]; operation.max_iterations=1; operation.patience=value.words[12];
         operation.sample_seed=value.words[6]; operation.source_bytes=value.words[9]; operation.initial_tree_bytes=value.words[10];
@@ -5165,8 +5180,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
         "  Saved automatic PATIENCE0 disables early stopping and configured drift; best/idle observations continue through TOTAL. One-shot PATIENCE remains1..4.\n"
         "  COUNT1..4 (default1); weighted K1 or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
-        "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS));\n"
-        "  Four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
+        "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)[,COUNT]);\n"
+        "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"

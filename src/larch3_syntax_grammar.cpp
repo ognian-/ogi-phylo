@@ -325,6 +325,8 @@ constexpr atom optimize_counted_begin_outer[]{optimize_begin_keyword,opening,rn0
   comma,re3,comma,re4,comma,re5,comma,re6,closing};
 constexpr atom optimize_drift_begin_outer[]{optimize_drift_begin_keyword,opening,rn0,comma,re1,comma,re2,
   comma,re3,comma,re4,comma,re5,comma,re6,closing};
+constexpr atom optimize_counted_drift_begin_outer[]{optimize_drift_begin_keyword,opening,rn0,comma,re1,comma,re2,
+  comma,re3,comma,re4,comma,re5,comma,re6,comma,re7,closing};
 constexpr atom optimize_step_outer[]{optimize_step_keyword,opening,rn0,comma,re1,closing};
 constexpr atom optimize_status_outer[]{optimize_status_keyword,opening,rn0,closing};
 constexpr production optimize_session_prefix[]{
@@ -338,10 +340,16 @@ constexpr production optimize_session_alternatives[]{
   {uint32_t(merger_optimize_begin_kind),uint64_t{1}<<(merger_optimize_begin_kind-1),optimize_begin_outer,14},
   {uint32_t(merger_optimize_begin_kind),uint64_t{1}<<(merger_optimize_begin_kind-1),optimize_counted_begin_outer,16},
   {uint32_t(merger_optimize_step_kind),uint64_t{1}<<(merger_optimize_step_kind-1),optimize_step_outer,6},
-  {uint32_t(merger_optimize_status_kind),uint64_t{1}<<(merger_optimize_status_kind-1),optimize_status_outer,4},
-  {uint32_t(merger_optimize_drift_begin_kind),uint64_t{1}<<(merger_optimize_drift_begin_kind-1),optimize_drift_begin_outer,16}
+  {uint32_t(merger_optimize_status_kind),uint64_t{1}<<(merger_optimize_status_kind-1),optimize_status_outer,4}
 };
-constexpr syntax_description optimize_session_outer{optimize_session_alternatives,5,true};
+constexpr syntax_description optimize_session_outer{optimize_session_alternatives,4,true};
+constexpr production optimize_drift_session_alternatives[]{
+  {uint32_t(merger_optimize_drift_begin_kind),uint64_t{1}<<(merger_optimize_drift_begin_kind-1),optimize_drift_begin_outer,16},
+  {uint32_t(merger_optimize_drift_begin_kind),uint64_t{1}<<(merger_optimize_drift_begin_kind-1),optimize_counted_drift_begin_outer,18}
+};
+// Select an authored command family after the keyword match. Its40 and34
+// atoms each fit the existing64-atom bound, including counted forms.
+constexpr syntax_description optimize_drift_session_outer{optimize_drift_session_alternatives,2,true};
 // One common wrapper and twelve literal mode atoms fit the existing64-atom
 // budget. Mode recognition is its own authored description; captures/ranges
 // of the two numeric expressions keep their original positions.
@@ -1275,14 +1283,17 @@ ckit::grammar::status recognize_optimize_session_command(ckit::context& context,
   argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,
     wrapper.first_token+wrapper.token_count-1,true};
   const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
-  const auto matched=match(optimize_session_outer,stream,0,stream.count,matches,{argument_role,&input,2});
+  const auto& description=output.kind==merger_optimize_drift_begin_kind
+    ? optimize_drift_session_outer : optimize_session_outer;
+  const auto matched=match(description,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
   if (matches.count!=1) return status::invalid;
   optimize_session_command_syntax prepared{};
   prepared.kind=matches.matches[0].id; prepared.outer=arguments; prepared.candidates=matches.matches[0].candidates;
-  const bool counted=prepared.kind==merger_optimize_begin_kind && arguments.count==7;
-  const size_t roles=prepared.kind==merger_optimize_drift_begin_kind ? 7
+  const bool drift=prepared.kind==merger_optimize_drift_begin_kind;
+  const bool counted=(prepared.kind==merger_optimize_begin_kind && arguments.count==7) || (drift && arguments.count==8);
+  const size_t roles=drift ? (counted ? 8 : 7)
     : prepared.kind==merger_optimize_begin_kind ? (counted ? 7 : 6) : prepared.kind==merger_optimize_step_kind ? 2 : 1;
   for (size_t i=0;i<roles;++i) {
     const auto& capture=matches.matches[0].captures[i];
@@ -1291,13 +1302,13 @@ ckit::grammar::status recognize_optimize_session_command(ckit::context& context,
     else if (i<4) prepared.expressions[i-1]=arguments.ranges[i];
     else if (i==4) prepared.sampling_range=arguments.ranges[i];
     else if (i==5) prepared.rounds_range=arguments.ranges[i];
-    else if (counted) prepared.count_range=arguments.ranges[i];
-    else prepared.drift_range=arguments.ranges[i];
+    else if (drift && i==6) prepared.drift_range=arguments.ranges[i];
+    else prepared.count_range=arguments.ranges[i];
   }
   output=prepared; return status::matched;
 }
 const char* optimize_session_command_signature(uint64_t kind) noexcept {
-  return kind==merger_optimize_drift_begin_kind ? "expected merger_optimize_drift_begin(M,S,I,L,sampling,rounds,drift)"
+  return kind==merger_optimize_drift_begin_kind ? "expected merger_optimize_drift_begin(M,S,I,L,sampling,rounds,drift[,COUNT])"
     : kind==merger_optimize_begin_kind ? "expected merger_optimize_begin(M,S,I,L,sampling,rounds[,COUNT])"
     : kind==merger_optimize_step_kind ? "expected merger_optimize_step(M,CHUNK)"
     : "expected merger_optimize_status(M)";

@@ -216,7 +216,8 @@ optimize_number_rule optimize_random_begin_numeric_rule(size_t source_order) noe
 // Saved optimizer commands have independent whole outer productions and
 // meaning. Begin reuses sampling/rounds original-range composition; its MIN
 // word8 and MAX word5 are never COUNT/K or numeric-count metadata. Optional
-// trailing COUNT uses ready word15 only after the one-NAME syntax check.
+// trailing COUNT on either begin uses ready word15 only after the one-NAME
+// syntax check and the preceding policy's numeric expressions have folded.
 struct optimize_session_command_syntax {
   uint64_t kind{}, candidates{};
   original_arguments outer{};
