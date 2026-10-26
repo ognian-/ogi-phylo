@@ -193,11 +193,12 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
       !s.evaluation_lanes || s.evaluation_lanes>4) return false;
   const bool all=o.move_policy==automatic_move_policy::all_profitable;
   uint64_t per_lane{},reserved{};
-  if (s.evaluation_lanes>1 && ((all && count!=1) || !s.evaluation_work_bytes || !s.evaluation_output_bytes ||
+  if (s.evaluation_lanes>1 && (!s.evaluation_work_bytes || !s.evaluation_output_bytes ||
       (!all && !s.novelty_coefficient) || !checked_add(s.evaluation_work_bytes,s.evaluation_output_bytes,per_lane) ||
       !checked_mul(s.evaluation_lanes,per_lane,reserved))) return false;
   if (!report) return true;
   const auto& w=report->evaluation_waves; const auto& batch=w.last_batch;
+  const auto& logical_last=all ? report->common.last : report->evaluation_last;
   if (s.evaluation_lanes==1 || !w.lanes) {
     if (w.lanes || w.lane_reserved_bytes || w.attempted || w.verified || w.completed || w.initialized_lanes ||
         w.submitted || w.succeeded || w.failed || w.cancelled || w.generated || w.queries || w.evaluated ||
@@ -214,8 +215,8 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
   if (count>1 && w.last_count) {
     uint64_t source_id{};
     if (report->common.count!=count || !checked_add(report->common.start,w.last_row,source_id) || w.last_source_id!=source_id) return false;
-    for (size_t i=0;i<4;++i)
-      if (i!=w.last_row && report->evaluation_last.jobs[i].eligible) return false;
+    if (!all) for (size_t i=0;i<4;++i)
+      if (i!=w.last_row && logical_last.jobs[i].eligible) return false;
   }
   uint64_t capacity{},finished{},last_finished{},successful{};
   if (!checked_mul(w.attempted,w.lanes,capacity) || w.initialized_lanes>capacity ||
@@ -230,7 +231,7 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
       batch.succeeded>w.succeeded || batch.failed>w.failed || batch.cancelled>w.cancelled) return false;
   if (all && (w.queries || w.evaluated || report->queries || report->evaluation_batches_attempted ||
       report->evaluation_batches_verified || report->evaluation_batches_completed)) return false;
-  bool context_matched{}, logical_matched{};
+  bool context_matched{}, logical_matched{}, logical_rows_matched[4]{};
   for (size_t i=0;i<4;++i) {
     const auto& lane=w.last[i]; const auto& r=lane.replay; const auto& a=r.assignment; const auto& t=lane.term;
     if (all && (report->evaluated[i] || report->negative[i] || report->selected_count[i])) return false;
@@ -246,16 +247,27 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
           lane.generation>w.last_stage || lane.native_pairs>o.selection.pair_cap ||
           lane.rank>=lane.native_pairs || r.selected.candidate_index>=lane.native_pairs ||
           (report->shortlist_applied && lane.rank>=report->shortlist_limit)) return false;
-      if (i && (lane.row<w.last[i-1].row || (lane.row==w.last[i-1].row && lane.rank<=w.last[i-1].rank))) return false;
+      if (i) {
+        const auto& prior=w.last[i-1];
+        if (all ? (lane.rank<prior.rank || (lane.rank==prior.rank && lane.row<=prior.row))
+                : (lane.row<prior.row || (lane.row==prior.row && lane.rank<=prior.rank))) return false;
+      }
       if (report->shortlist_applied && lane.rank &&
           ((!i && w.attempted==1) || (i && lane.row>w.last[i-1].row))) return false;
       if (lane.row==w.last_row && lane.source_id==w.last_source_id && lane.generation==w.last_generation) context_matched=true;
-      const auto& logical=report->evaluation_last.jobs[size_t(lane.row)];
+      const auto& logical=logical_last.jobs[size_t(lane.row)];
       const auto& selected=logical.selected;
-      if (lane.row==w.last_row && logical.eligible && report->evaluation_last.rank==lane.rank &&
+      if (all && logical_last.eligible && lane.rank==logical_last.rank && a.add_attempted && !logical.eligible) return false;
+      if (logical.eligible && logical_last.rank==lane.rank &&
           selected.candidate_index==r.selected.candidate_index && selected.src==r.selected.src &&
           selected.dst==r.selected.dst && selected.lca==r.selected.lca &&
-          selected.score==r.selected.score && selected.ua_score==r.selected.ua_score) logical_matched=true;
+          selected.score==r.selected.score && selected.ua_score==r.selected.ua_score) {
+        if (all && (logical.begun!=r.begun || logical.rolled_back!=r.rolled_back ||
+            logical.problem!=r.problem || logical.problem_offset!=r.problem_offset ||
+            logical.assignment.add_attempted!=a.add_attempted || logical.assignment.added!=a.added)) return false;
+        logical_rows_matched[size_t(lane.row)]=true;
+        if (lane.row==w.last_row) logical_matched=true;
+      }
     }
     if (!r.eligible || unsigned(a.status)>unsigned(sampling_job_status::cancelled) ||
         (lane.initialized && !w.working.owners) || (r.begun && !lane.initialized) ||
@@ -267,8 +279,33 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
         (t.negative && !t.complete) || (t.complete && t.negative!=(t.cost<0)) ||
         (all && (t.attempted || t.complete || t.negative || t.parsimony_delta || t.cost || t.query.novel_partitions))) return false;
   }
-  if (count>1 && w.last_count && (!context_matched ||
-      (report->evaluation_last.jobs[size_t(w.last_row)].eligible && !logical_matched))) return false;
+  if (count>1 && w.last_count) {
+    if (!context_matched || (logical_last.jobs[size_t(w.last_row)].eligible && !logical_matched)) return false;
+    if (all) {
+      uint64_t eligible{},added{};
+      for (size_t row=0;row<4;++row) {
+        const auto& logical=logical_last.jobs[row];
+        if (!logical.eligible) {
+          if (logical.begun || logical.rolled_back || logical.assignment.add_attempted || logical.assignment.added) return false;
+          continue;
+        }
+        ++eligible; added+=logical.assignment.added;
+        if (row>=count || row>w.last_row) return false;
+        const auto& assignment=logical.assignment;
+        if (unsigned(assignment.status)>unsigned(sampling_job_status::cancelled) ||
+            (logical.rolled_back && !logical.begun) || (assignment.attempted && !logical.begun) ||
+            (assignment.verified && (!assignment.attempted || assignment.status!=sampling_job_status::succeeded ||
+              assignment.score!=logical.selected.score || assignment.ua_score!=logical.selected.ua_score)) ||
+            (assignment.add_attempted && (!assignment.verified || !logical.rolled_back)) ||
+            (assignment.added && !assignment.add_attempted)) return false;
+        // An ordinal can span packets. Its already-imported earlier rows
+        // remain logical LAST even though their physical owners have retired.
+        if (!logical_rows_matched[row] && (logical_last.rank!=w.last[0].rank ||
+            row>=w.last[0].row || !logical.assignment.added)) return false;
+      }
+      if (logical_last.eligible!=eligible || logical_last.added!=added || (eligible && !logical_matched)) return false;
+    }
+  }
   return true;
 }
 bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {

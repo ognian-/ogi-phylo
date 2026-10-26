@@ -945,14 +945,14 @@ struct weighted_collect_options {
   // and radii. MAIN still owns assignment, cost evaluation and merge replay.
   uint64_t scan_lanes{1};
   // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
-  // 2..4 supports weighted novelty evaluation at COUNT1..4, or canonical strict
-  // automatic ALL materialization at COUNT1. One lane bank packs the row-major
-  // candidate stream across row boundaries, while B1 keeps its existing
-  // ordinal-major order. All rows finish cost evaluation before selected adds.
+  // 2..4 supports weighted novelty evaluation or canonical strict automatic ALL
+  // materialization at COUNT1..4. One bank packs weighted row-major candidates;
+  // ALL retains profitable-ordinal/row order. B1 keeps its existing order.
+  // All rows finish weighted cost evaluation before selected adds.
   // Fresh private WORK/OUTPUT lanes use the existing pool. Within each row,
   // queries/costs retain recipe order; selected replay retains batch rank order.
-  // ALL imports a wave in ordinal order only after generation/verification of
-  // the whole wave; a later add failure retains its real prefix. Both caps must be
+  // ALL imports a wave in ordinal/row order only after generation/verification
+  // of the whole wave; a later add failure retains its real prefix. Both caps must be
   // positive. The aggregate plan reserves lanes*(WORK+OUTPUT), without sharing
   // either owner with MAIN, QUERY, a sibling lane or a source generation.
   uint64_t evaluation_lanes{1}, evaluation_work_bytes{}, evaluation_output_bytes{};

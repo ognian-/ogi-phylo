@@ -2228,9 +2228,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   if (!scan_lanes || scan_lanes > 64 || (scan_lanes > 1 && !options_.score_bytes))
     return fail(err,errc::resource_limit,0,"weighted scans need lanes1..64 and a positive parallel SCORE limit");
   if (!evaluation_lanes || evaluation_lanes>4 || (evaluation_lanes>1 &&
-      ((!ranked && count!=1) || (!ranked && !all_moves) || (ranked && !ranked->operation.novelty_coefficient) ||
+      ((!ranked && !all_moves) || (ranked && !ranked->operation.novelty_coefficient) ||
        !weighted->operation.evaluation_work_bytes || !weighted->operation.evaluation_output_bytes)))
-    return fail(err,errc::resource_limit,0,"candidate waves need weighted COUNT1..4 or strict ALL COUNT1, lanes2..4 and positive private limits");
+    return fail(err,errc::resource_limit,0,"candidate waves need weighted or strict ALL COUNT1..4, lanes2..4 and positive private limits");
   if (radii && (!radii->operation.max_stages || radii->operation.max_stages > 64 || operation.radius != 2))
     return fail(err,errc::resource_limit,0,"weighted radius ladder needs max stages1..64 and initial radius2");
   if (radii && radii->operation.refresh_whole && !radii->operation.refresh_source_bytes)
@@ -3036,18 +3036,26 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       bool stage_has_candidates{};
       const auto materialize_all_waves = [&]() noexcept {
         auto& waves=radius_details->evaluation_waves;
-        const auto& native=collect_jobs[0].report;
-        uint64_t ordinal{};
-        while (ordinal<native.ranked_moves) {
-          evaluation_wave_recipe recipes[4]{}; size_t size{}; const auto first=ordinal;
-          while (ordinal<native.ranked_moves && size<size_t(radius_details->operation.evaluation_lanes)) {
-            recipes[size++]={sources[0],collect_jobs[0].options,collect_jobs[0].algorithm,
-              collect_jobs[0].ranks[size_t(ordinal)],0,start,radii ? radii->source_generation[0] : 0,ordinal,native.pairs};
-            ++ordinal;
+        uint64_t available{},ordinal{}; size_t next_row{};
+        for (size_t row=0;row<count;++row)
+          if ((!radii || feedback->active_rows[row]) && collect_jobs[row].report.ranked_moves>available)
+            available=collect_jobs[row].report.ranked_moves;
+        while (ordinal<available) {
+          evaluation_wave_recipe recipes[4]{}; size_t size{};
+          // Preserve the B1 profitable-ordinal/row stream, including ragged
+          // rows, while filling the same bounded bank across ordinal tails.
+          while (ordinal<available && size<size_t(radius_details->operation.evaluation_lanes)) {
+            if (next_row==count) { next_row=0; ++ordinal; continue; }
+            const auto row=next_row++; const auto& native=collect_jobs[row].report;
+            if ((radii && !feedback->active_rows[row]) || ordinal>=native.ranked_moves) continue;
+            recipes[size++]={sources[row],collect_jobs[row].options,collect_jobs[row].algorithm,
+              collect_jobs[row].ranks[size_t(ordinal)],row,start+row,
+              radii ? radii->source_generation[row] : 0,ordinal,native.pairs};
           }
+          if (!size) continue;
           stage_has_candidates=true;
           if (cancelled()) return false;
-          all->last={}; ++all->replay_batches_attempted;
+          ++all->replay_batches_attempted;
           struct wave_cleanup {
             evaluation_wave_group& owner;
             ~wave_cleanup() { owner.retire(); }
@@ -3056,12 +3064,18 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           report.publication=waves.last_batch;
           report.cancelled=report.cancelled || waves.last_batch.cancelled!=0;
           const auto observe = [&](size_t i) noexcept {
-            const auto& lane=waves.last[i];
-            feedback->rank=size_t(first+i); all->last={}; auto& last=all->last;
-            last.rank=first+i; last.eligible=1; last.jobs[0]=lane.replay;
+            const auto& lane=waves.last[i]; const auto row=size_t(lane.row);
+            waves.last_row=lane.row; waves.last_source_id=lane.source_id; waves.last_generation=lane.generation;
+            feedback->rank=size_t(lane.rank);
+            // A physical packet can cross ordinals or split one ordinal.
+            // Logical LAST retains exactly the latest ordinal's row prefix.
+            if (!all->last.eligible || all->last.rank!=lane.rank) all->last={};
+            auto& last=all->last; last.rank=lane.rank;
+            if (!last.jobs[row].eligible) ++last.eligible;
+            last.jobs[row]=lane.replay;
             last.source_current_bytes=feedback->source_current(count);
             last.controller_current_bytes=controller.current();
-            auto& observed=report.jobs[0];
+            auto& observed=report.jobs[row];
             if (lane.initialized) {
               const auto& job=feedback->evaluation->job(i);
               observed.status=observed.publication_status=job.status;
@@ -3080,7 +3094,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               failed=0;
               while (failed+1<size && waves.last[failed].replay.assignment.verified) ++failed;
             }
-            observe(failed);
+            for (size_t i=0;i<=failed;++i) observe(i);
             // A generation-failed wave imports nothing, including successful
             // siblings; earlier completed waves remain in the retained owner.
             return false;
@@ -3089,11 +3103,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           for (size_t i=0;i<size;++i) {
             observe(i);
             if (cancelled()) return false;
-            auto& replay=all->last.jobs[0]; auto& record=replay.assignment;
+            const auto row=size_t(waves.last[i].row);
+            auto& replay=all->last.jobs[row]; auto& record=replay.assignment;
             record.add_attempted=true;
             if (radii) { ++radii->public_add_attempts; ++radii->stages[feedback->radius_stage].public_add_attempts; }
             const auto started=clock_ns(); const auto& output=feedback->evaluation->output(i);
-            record.added=fragments && feedback->fragment_sink(0)
+            record.added=fragments && feedback->fragment_sink(row)
               ? feedback->merger.add_fragment_contexts(output,err) : feedback->merger.add(output,err);
             record.add_ns=clock_ns()-started;
             if (!record.added) {
@@ -3101,7 +3116,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               waves.last[i].replay=replay;
               return false;
             }
-            waves.last[i].replay=replay; feedback->added(false,0);
+            waves.last[i].replay=replay; feedback->added(false,row);
           }
           if (cancelled()) return false;
           ++all->replay_batches_completed; ++waves.completed;
