@@ -1,5 +1,14 @@
 # ogi-phylo campaign results
 
+New C136–138 / larch168–170 authorization is **0/3 ACTIVE**, verified clean
+baseline shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Run1's concrete scope
+is under read-only audit; Runs2–3 derive from verified predecessors. No new
+implementation/qualification result is claimed. The previous five campaigns
+below remain complete history and are never recounted. Root C/shared2+App2;
+shared freezes precede App qualification, then count actual clean/native-idle
+checkpoints, finish exactly three and audit/stop. Full C/non-ML parity remain
+targets, ML/NN excluded; no fourth campaign or release/timing gate.
+
 C131–135 / larch163–167 authorization is **5/5 COMPLETE**, baseline
 App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. The actual [final checkpoint](../ogi-phylo-results/campaign135-larch167.4g1ndy/run5-completion-checkpoint.json)
 2026-10-26 15:26:03.219086 UTC records five campaigns complete, four clean/

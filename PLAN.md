@@ -1,6 +1,20 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C131–135 / larch163–167
+## Current authorization — C136–138 / larch168–170
+
+Exactly three NEW campaigns, **0/3 ACTIVE**, verified clean baseline App462fd0a/
+shared546430f/C1ea3000/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-three-campaign-continuation--c136138--larch168170)
+owns progress; previous five are complete history and never recounted. App168's
+actual non-ML reference/workflow frontier is under read-only audit; no concrete
+implementation or result claimed yet. Choose the next two from verified results.
+Preserve merge/optimizer/sampling priorities, independent scientific/owner oracles
+and normal performance work; ML/NN stays excluded and full non-ML parity unfinished.
+Root C/shared2+App2; freeze shared dependencies before App qualification. Shipped
+code uses libogi, with focused checks/build/RSS feedback, external evidence and
+local unpushed commits. No release/conformance/timing-win gate. Count three actual
+four-clean/native-idle checkpoints, audit then stop; no fourth campaign.
+
+## Completed authorization — C131–135 / larch163–167
 
 Exactly five campaigns, **5/5 COMPLETE; implementation STOPPED**, baseline App76ddbad/shared
 6ffeeea/Caba3d82/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-five-campaign-continuation--c131135--larch163167)
