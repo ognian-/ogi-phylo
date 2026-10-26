@@ -215,11 +215,12 @@ optimize_number_rule optimize_random_numeric_rule(size_t source_order) noexcept;
 optimize_number_rule optimize_random_begin_numeric_rule(size_t source_order) noexcept;
 // Saved optimizer commands have independent whole outer productions and
 // meaning. Begin reuses sampling/rounds original-range composition; its MIN
-// word8 and MAX word5 are never COUNT/K or numeric-count metadata.
+// word8 and MAX word5 are never COUNT/K or numeric-count metadata. Optional
+// trailing COUNT uses ready word15 only after the one-NAME syntax check.
 struct optimize_session_command_syntax {
   uint64_t kind{}, candidates{};
   original_arguments outer{};
-  ckit::grammar::token_range name{}, expressions[3]{}, sampling_range{}, rounds_range{}, drift_range{};
+  ckit::grammar::token_range name{}, expressions[3]{}, sampling_range{}, rounds_range{}, drift_range{}, count_range{};
   ckit::span problem{};
 };
 ckit::grammar::status recognize_optimize_session_command(ckit::context&, size_t begin, size_t end,
@@ -228,6 +229,7 @@ const char* optimize_session_command_signature(uint64_t kind) noexcept;
 const char* optimize_session_rounds_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_session_command_semantics() noexcept;
 optimize_number_rule optimize_session_numeric_rule(size_t source_order) noexcept;
+optimize_number_rule optimize_session_count_numeric_rule() noexcept;
 enum class optimize_drift_selection : uint64_t { uniform, weighted };
 enum class optimize_drift_emission : uint64_t { final, checkpoints };
 enum class optimize_drift_mode : uint64_t { walk_fanout, walk_only };

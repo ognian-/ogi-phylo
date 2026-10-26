@@ -120,6 +120,8 @@ struct constant_value {
 constexpr size_t maximum_constants = ckit::delta::max_reads - 2;
 // Wide-name commands reuse the ordinary numeric words for up-to-five span
 // pairs. Their count fits the last word; all other fact layouts stay put.
+// Normal optimizer begin reuses ready word15 for COUNT after validating its
+// fixed one-NAME syntax role; syntax and other session kinds retain1.
 constexpr size_t list_name_count_word = 15;
 bool name_list(command_kind kind) noexcept { return kind == command_kind::fitch || kind == command_kind::merge || kind == command_kind::validate || kind == command_kind::merge_prepared; }
 bool merger_command(command_kind kind) noexcept {
@@ -688,6 +690,10 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
       }
       for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
       if (!execution_syntax(rounds)) return;
+      if (session.count_range.present) {
+        const raw_token_range range{session.count_range.begin,session.count_range.end}; uint64_t unused{};
+        if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+      }
       syntax.words[13]=uint64_t(sampling.mode) |
         (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable ? grammar_detail::optimize_move_policy_bit : 0);
       if (drift_begin) {
@@ -1257,7 +1263,8 @@ void resolve_prepared_subdags_command(ckit::context& context,ckit::delta& delta)
     delta.fail("prepared subdag semantic grammar configuration failure",context.subject().source);
 }
 ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
-    optimize_semantic_input& native,const ckit::fact_value& command,ckit::diagnostic& problem) noexcept {
+    optimize_semantic_input& native,const ckit::fact_value& command,ckit::diagnostic& problem,
+    ckit::grammar::token_range* trailing_count=nullptr) noexcept {
   using native_result=ckit::grammar::native_result;
   semantic_diagnostics diagnostics{};
   const auto failed=[&]() noexcept {
@@ -1265,6 +1272,7 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
   native.execution={}; native.execution_ready=false; native.scoring={}; native.scoring_ready=false;
+  if (trailing_count) *trailing_count={};
   auto begin=next_meaningful(context,0,context.token_count());
   auto end=meaningful_end(context,begin,context.token_count());
   if (end>begin && punctuation(context,end-1,";")) end=meaningful_end(context,begin,end-1);
@@ -1282,6 +1290,7 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       diagnostics.fail("invalid optimizer execution original range",context.subject().source); return failed();
     }
     range=syntax.rounds_range; parent=syntax.outer.wrapper; kind=syntax.kind;
+    if (trailing_count) *trailing_count=syntax.count_range;
   }
   grammar_detail::optimize_rounds_syntax rounds{};
   if (grammar_detail::recognize_optimize_rounds(context,range,parent,rounds)!=ckit::grammar::status::matched) {
@@ -1421,7 +1430,24 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
       diagnostics.fail("MIN/MAX must be 0/0 or 2 <= MIN <= MAX",use); return failed();
     }
   }
-  return begin ? prepare_optimizer_execution(context,native,value,problem) : native_result::ready;
+  if (!begin) return native_result::ready;
+  ckit::grammar::token_range trailing_count{};
+  const auto execution=prepare_optimizer_execution(context,native,value,problem,&trailing_count);
+  if (execution!=native_result::ready || !trailing_count.present) return execution;
+  // The coarse syntax/meaning retains one NAME. COUNT is source-last and
+  // folds only after the existing base and execution/scoring expressions.
+  const auto rule=grammar_detail::optimize_session_count_numeric_rule();
+  const raw_token_range range{trailing_count.begin,trailing_count.end}; uint64_t number{};
+  if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return failed();
+  const auto use=range_source(context,range);
+  if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+  uint64_t identities{},last_id{};
+  if (!checked_mul(value.words[11],value.words[3],identities) || !checked_mul(identities,number,identities) ||
+      !checked_add(value.words[7],identities-1,last_id)) {
+    diagnostics.fail("START + TOTAL * STAGES * COUNT - 1 exceeds uint64",use); return failed();
+  }
+  value.words[rule.word]=number;
+  return native_result::ready;
 }
 void resolve_optimize_session_command(ckit::context& context,ckit::delta& delta) noexcept {
   optimize_semantic_input native{}; bool located{};
@@ -4261,6 +4287,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       const bool beginning=kind==command_kind::merger_optimize_begin || drift_begin;
       bool succeeded{};
       if (beginning) {
+        const auto count=drift_begin ? uint64_t{1} : value.words[list_name_count_word];
         automatic_run_options run{}; auto& operation=run.rounds;
         run.total_iterations=value.words[11]; operation.max_iterations=1; operation.patience=value.words[12];
         operation.sample_seed=value.words[6]; operation.source_bytes=value.words[9]; operation.initial_tree_bytes=value.words[10];
@@ -4306,7 +4333,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
         }
         if (!apply_optimizer_scoring(impl_->graph,region.handle,uint64_t(kind),operation,err,region.source.begin) ||
-            !apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),1,operation,err,region.source.begin)) return failed();
+            !apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),size_t(count),operation,err,region.source.begin)) return failed();
         if (drift_begin) {
           const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
           if (!policy.present || policy.value.words[0]!=uint64_t(kind) || policy.value.words[1]>1 || policy.value.words[2]>1 ||
@@ -4327,7 +4354,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           drift.fanout.pair_cap=value.words[4]; drift.fanout.max_moves=1;
           drift.fanout_radius=fanout_radius_policy::endpoint_depth;
         }
-        succeeded=workspace.begin_merger_automatic(merger,value.words[7],run,report,err);
+        succeeded=workspace.begin_merger_automatic(merger,value.words[7],size_t(count),run,report,err);
       } else succeeded=workspace.step_merger_automatic(merger,value.words[6],report,err);
       if (!succeeded) {
         // An admitted error stores a terminal cursor even when no add ran.
@@ -5130,14 +5157,14 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Edge-weight modes support COUNT1..4 with disabled drift; patience takes MIN actual original whole-sample edge-weight sum.\n"
         "Exact weight ties retain the first logical sample ID; strict preparation minima print separately.\n"
         "RF modes minimize/maximize summed RF against CURRENT's physical trees; _uniform counts optimal completions.\n"
-        "RF COUNT1..4/begin1, disabled drift; signed original whole-sample observations and strict initial/refresh scores stay separate.\n"
+        "RF COUNT1..4, disabled drift; signed original whole-sample observations and strict initial/refresh scores stay separate.\n"
         "UA-free modes exclude UA-edge records from sampling/ordinary patience, retaining raw records and fixed-UA Fitch.\n"
         "Drift samples follow that policy, but entry/post gates use full parsimony; reports distinguish these costs.\n"
         "SOURCE_BYTES admits distinct initial/refresh owners; TREE_BYTES limits initial TREEs. Publish/trim/save remain explicit.\n"
-        "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX));\n"
+        "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX)[,COUNT]);\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
         "  Saved automatic PATIENCE0 disables early stopping and configured drift; best/idle observations continue through TOTAL. One-shot PATIENCE remains1..4.\n"
-        "  COUNT1; weighted K1 or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
+        "  COUNT1..4 (default1); weighted K1 or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS));\n"
         "  Four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
