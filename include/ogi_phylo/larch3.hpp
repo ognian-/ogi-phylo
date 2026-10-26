@@ -2315,6 +2315,10 @@ class workspace {
                                   resident_merger_auto_radii_report&, error&) noexcept;
   // Each iteration samples private CURRENT TREEs in the configured domain,
   // assigns fresh Fitch genomes, then runs the existing automatic ladder.
+  // Each radius imports accepted alternatives before assigning/importing its
+  // baseline, then refreshes CURRENT when eligible. Read-only fixed-UA TOTAL/
+  // UA controls precede scans. Errors retain actual ALT/baseline prefixes;
+  // direct assigned-TREE collectors retain their baseline-FIRST contract.
   // The configured ORIGINAL objective is observed only after whole iteration
   // success: rawDP for minimum_records, minimum fresh full Fitch for ALL-source
   // sampling, and the selected weight/RF objective for their domains.

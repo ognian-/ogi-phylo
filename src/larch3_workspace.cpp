@@ -708,6 +708,7 @@ struct workspace::feedback_step {
   merge_partition_view novelty_view{};
   resident_merger_auto_best_report* weighted{};
   bool shortlist{}; // CURRENT rounds only; direct assigned-TREE APIs stay exhaustive.
+  bool baseline_last{}; // CURRENT rounds only; direct collectors retain baseline FIRST.
   parallel_scan_group* parallel{};
   evaluation_wave_group* evaluation{};
   fitch_verification_group* verification{};
@@ -2440,6 +2441,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = ranked;
       step.shortlist = rounds && ranked && rounds->operation.move_policy==automatic_move_policy::weighted_best;
+      step.baseline_last = rounds != nullptr;
       if (scan_lanes > 1) step.parallel = &parallel;
       if (evaluation_lanes>1) step.evaluation = &evaluation;
       if (phase_lanes > 1) step.verification = &verification;
@@ -3523,7 +3525,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         if (!scanned || cancelled()) return false;
         for (size_t j = 0; j < active_count; ++j) {
           const auto i = rows[j]; const auto& native = collect_jobs[i].report;
-          if (feedback->assignment(true,i).score != native.baseline_score ||
+          if (feedback->baseline_last) {
+            const auto& control=feedback->control_score(i);
+            if (feedback->control_status(i)!=sampling_job_status::succeeded || !native.baseline_scored ||
+                control.score!=native.baseline_score || control.ua_score!=native.baseline_ua_score)
+              return fail(err,errc::invalid_graph,i,"automatic raw baseline disagrees with independent initial score");
+          } else if (feedback->assignment(true,i).score != native.baseline_score ||
               feedback->assignment(true,i).ua_score != native.baseline_ua_score)
             return fail(err,errc::invalid_graph,i,"assigned feedback baseline disagrees with independent initial score");
         }
@@ -3725,8 +3732,11 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               if (!feedback->merger.capture_partition_view(feedback->novelty_view,err)) return false;
               weighted->captured = true; weighted->partition_prefix = feedback->novelty_view.partition_prefix;
             }
-            if (!assign(true) || !ingest(true)) return false;
-            return scan_weighted();
+            if (!feedback->baseline_last && (!assign(true) || !ingest(true))) return false;
+            if (!scan_weighted()) return false;
+            // Every alternative borrower and trial has retired. Reuse MAIN's
+            // ASSIGNED owners for this radius's baseline before any refresh.
+            return !feedback->baseline_last || (assign(true) && ingest(true));
           }();
           trace.completed = completed; trace.cancelled = report.cancelled; trace.partition_prefix = details.partition_prefix;
           trace.baseline_added = common.baseline_added; trace.alternatives_added = common.alternatives_added;
