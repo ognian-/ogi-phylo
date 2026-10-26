@@ -488,9 +488,9 @@ bool parallel_scan_group::run(sampling_executor& executor,const graph& source,
   return complete;
 }
 
-// Only the independent candidate assignment uses these lanes. MAIN scans and
-// selected replay retain their own owners; QUERY and MERGE remain coordinator
-// work. A wave releases every source borrower before refresh can replace it.
+// Independent assignment and ALL structural preparation reuse these lanes in
+// sequence. MAIN scans and selected replay retain their own owners; QUERY and
+// MERGE remain coordinator work. All borrowers retire before source refresh.
 struct evaluation_wave_recipe {
   const graph* source{};
   load_options options{};
@@ -506,6 +506,7 @@ class evaluation_wave_group {
     working_fitch_job job{};
     spr_trial_token token{};
     bool pending{};
+    merge_preparation preparation{};
     lane(uint64_t work,uint64_t assigned) noexcept : working_memory{work},assigned_memory{assigned} {}
   };
   memory_budget& controller_;
@@ -533,6 +534,7 @@ class evaluation_wave_group {
   void retire() noexcept {
     for (size_t i=0;i<used_;++i) {
       auto& value=lanes_[i]; value.job={};
+      value.preparation.~merge_preparation(); ::new(static_cast<void*>(&value.preparation)) merge_preparation{};
       value.output.~graph(); ::new(static_cast<void*>(&value.output)) graph{};
       value.projection.~graph(); ::new(static_cast<void*>(&value.projection)) graph{};
       value.working.~working_tree(); ::new(static_cast<void*>(&value.working)) working_tree{};
@@ -555,13 +557,43 @@ class evaluation_wave_group {
     controller_.deallocate(lanes_);
   }
   const graph& output(size_t i) const noexcept { return lanes_[i].output; }
+  const merge_preparation& preparation(size_t i) const noexcept { return lanes_[i].preparation; }
   const working_fitch_job& job(size_t i) const noexcept { return lanes_[i].job; }
+  bool prepare(sampling_executor& executor,const evaluation_wave_recipe* recipes,
+      const bool* proper,size_t size,error& err) noexcept {
+    const auto began=clock_ns(); ++report_->preparation_attempted;
+    merge_preparation_job jobs[4]{};
+    for (size_t i=0;i<size;++i) {
+      auto& value=lanes_[i];
+      // Keep the completed Fitch observations used by logical LAST, but end
+      // every WORK/projection borrower before repurposing that exact budget.
+      value.job.input=nullptr; value.job.projection=nullptr; value.job.output=nullptr;
+      value.job.options.root_boundary={};
+      value.projection.~graph(); ::new(static_cast<void*>(&value.projection)) graph{};
+      value.working.~working_tree(); ::new(static_cast<void*>(&value.working)) working_tree{};
+      auto& job=jobs[i]; job.id=i; job.source=&value.output; job.output=&value.preparation;
+      job.options=recipes[i].options; job.options.memory=&value.working_memory;
+      job.options.root_boundary={}; job.options.workers=1;
+      job.scope=merge_preparation_scope::structural;
+      job.kind=proper[i] ? merge_preparation_kind::anchored_tree : merge_preparation_kind::complete;
+    }
+    const bool prepared=executor.run_merge_preparation(jobs,size,report_->last_preparation_batch,err);
+    const auto& batch=report_->last_preparation_batch;
+    sum(report_->preparation_submitted,batch.submitted); sum(report_->preparation_succeeded,batch.succeeded);
+    sum(report_->preparation_failed,batch.failed); sum(report_->preparation_cancelled,batch.cancelled);
+    for (size_t i=0;i<size;++i) {
+      auto& observed=report_->last[i];
+      observed.preparation_status=jobs[i].status; observed.preparation=jobs[i].report;
+    }
+    if (prepared) ++report_->preparation_completed;
+    sum(report_->preparation_ns,clock_ns()-began); return prepared;
+  }
   bool run(sampling_executor& executor,const evaluation_wave_recipe* recipes,size_t size,
       uint64_t stage,error& err) noexcept {
     retire(); const auto began=clock_ns(); ++report_->attempted;
     report_->last_source_id=recipes[0].source_id; report_->last_row=recipes[0].row;
     report_->last_stage=stage; report_->last_generation=recipes[0].generation;
-    report_->last_count=size; report_->last_batch={};
+    report_->last_count=size; report_->last_batch={}; report_->last_preparation_batch={};
     for (auto& observed:report_->last) observed={};
     for (size_t i=0;i<size;++i) {
       auto& lane=report_->last[i]; const auto& recipe=recipes[i];
@@ -3102,6 +3134,26 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             return false;
           }
           ++all->replay_batches_verified;
+          bool proper[4]{};
+          for (size_t i=0;i<size;++i)
+            proper[i]=fragments && feedback->fragment_sink(size_t(recipes[i].row));
+          const bool prepared=feedback->evaluation->prepare(executor,recipes,proper,size,err);
+          report.cancelled=report.cancelled || waves.last_preparation_batch.cancelled!=0;
+          if (!prepared) {
+            size_t failed{};
+            while (failed<size && waves.last[failed].preparation_status!=merge_preparation_status::failed) ++failed;
+            if (failed==size) {
+              failed=0;
+              while (failed+1<size && waves.last[failed].preparation_status==merge_preparation_status::succeeded) ++failed;
+            }
+            auto& lane=waves.last[failed];
+            lane.replay.problem=lane.preparation.problem!=errc::none ? lane.preparation.problem : err.code;
+            lane.replay.problem_offset=lane.preparation.problem!=errc::none ? lane.preparation.problem_offset : err.offset;
+            for (size_t i=0;i<=failed;++i) observe(i);
+            // Every preparation job has drained. No successful sibling of a
+            // failed packet imports; the retained earlier prefix stays usable.
+            return false;
+          }
           for (size_t i=0;i<size;++i) {
             observe(i);
             if (cancelled()) return false;
@@ -3109,9 +3161,11 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             auto& replay=all->last.jobs[row]; auto& record=replay.assignment;
             record.add_attempted=true;
             if (radii) { ++radii->public_add_attempts; ++radii->stages[feedback->radius_stage].public_add_attempts; }
-            const auto started=clock_ns(); const auto& output=feedback->evaluation->output(i);
-            record.added=fragments && feedback->fragment_sink(row)
-              ? feedback->merger.add_fragment_contexts(output,err) : feedback->merger.add(output,err);
+            const auto started=clock_ns(); const auto& input=feedback->evaluation->preparation(i);
+            auto& lane=waves.last[i];
+            record.added=proper[i]
+              ? feedback->merger.add_fragment_prepared_contexts(input,lane.prepared_fragment,err)
+              : feedback->merger.add_prepared(input,lane.prepared_add,err);
             record.add_ns=clock_ns()-started;
             if (!record.added) {
               replay.problem=record.problem=err.code; replay.problem_offset=record.problem_offset=err.offset;

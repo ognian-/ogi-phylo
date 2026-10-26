@@ -1011,6 +1011,12 @@ struct resident_evaluation_lane_report {
   resident_collect_rank_job_report replay{};
   spr_metrics working{};
   resident_weighted_term term{};
+  // ALL B>1 only. Preparation reuses this lane's retired WORK budget;
+  // these pointer-free native facts stay separate from Fitch and ADD status.
+  merge_preparation_status preparation_status{merge_preparation_status::pending};
+  merge_preparation_report preparation{};
+  merge_prepared_add_report prepared_add{};
+  merge_prepared_fragment_report prepared_fragment{};
 };
 struct resident_parallel_evaluation_report {
   // completed follows ordered query/cost for weighted evaluation, or ordered
@@ -1027,6 +1033,11 @@ struct resident_parallel_evaluation_report {
   // One actual LAST joined batch and its lane observations. These are not
   // source rows. Successful siblings of a failed wave remain destroy-only.
   sampling_spr_batch_metrics last_batch{};
+  // Actual ALL structural-preparation calls after the generation barrier.
+  // WORK/OUTPUT histories below still count each physical budget only once.
+  uint64_t preparation_attempted{}, preparation_completed{}, preparation_submitted{}, preparation_succeeded{};
+  uint64_t preparation_failed{}, preparation_cancelled{}, preparation_ns{};
+  merge_preparation_batch_metrics last_preparation_batch{};
   resident_evaluation_lane_report last[4]{};
   // One history per persistent private budget, after all wave owners retire.
   resident_parallel_budget_totals working{}, assigned{};
