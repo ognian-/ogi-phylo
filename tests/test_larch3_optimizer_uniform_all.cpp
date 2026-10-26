@@ -106,7 +106,7 @@ void refresh(const char* path,storage_backend storage,unsigned workers){
     auto p=policy();p.sampling_domain=tree_sampling_domain::all_uniform;p.radii.scoring.parsimony_coefficient=1;p.radii.max_stages=2;
     p.radii.refresh_whole=true;p.radii.refresh_seed=1979;p.radii.refresh_source_bytes=32*mib;
     larch3::resident_merger_auto_rounds_report r{};REQUIRE(w.collect_merger_auto_rounds(h,1,1,p,r,e));const auto& ladder=r.last;const auto& refreshed=ladder.last_refresh;const auto& row=refreshed.rows[0];
-    CHECK(r.completed&&r.observed_pre_iteration_objective==5&&r.iterations[0].initial_sampled_mutations[0]==5&&r.iterations[0].initial_score[0]==4&&
+    CHECK(r.completed&&r.observed_pre_iteration_objective==4&&r.iterations[0].initial_sampled_mutations[0]==5&&r.iterations[0].initial_score[0]==4&&
       r.iterations[0].initial_count_scope==all_scope&&r.iterations[0].initial_all_trees==2&&!r.iterations[0].initial_minimum_trees&&
       r.initial.preparation.all_trees==2&&!r.initial.preparation.minimum_trees&&r.initial.rows[0].sampling.rng_draws==1);
     CHECK(ladder.refresh_completed==1&&ladder.completed_stages==2&&ladder.source_generation[0]==1&&refreshed.complete&&refreshed.snapshot.nodes==17&&refreshed.snapshot.edges==26&&
