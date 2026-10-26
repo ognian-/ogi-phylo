@@ -2,7 +2,9 @@
 
 Current authorization C126–130 / larch158–162 is **1/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
 
-Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active; four later scopes stay unselected.
+Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active.
+
+Run2 App159 is planned in three native files: evaluation_lanes1 default, opt-in2..4 for COUNT1 weighted novelty only with explicit private WORK/OUTPUT caps, existing-pool generation followed by ordered serial query/cost and unchanged selected replay/import. Typed side wave observations and drained failure/refresh lifetimes remain explicit; ALL/random waves, new pool/kernel/syntax/response constructors are outside. External campaign127-larch159.R0qPg5; no implementation/check result claimed. Three later scopes remain unselected; a bounded168-candidate measurement is optional after compiler drain with no speed gate.
 
 ## Campaign158: refresh after cost-rejected native candidates
 

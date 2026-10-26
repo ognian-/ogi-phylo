@@ -9,6 +9,32 @@ C2+App2; independent source/science review, focused checks, honest incremental
 costs/local commits and actual clean/native-idle counts. Derive each successor
 from verified results; complete exactly five then stop, no pushes or extra gate.
 
+## Campaign159 — COUNT1 weighted novelty evaluation waves: planned
+
+Selected from verified App158. Three native files: include/ogi_phylo/larch3.hpp,
+src/larch3_workspace.cpp and src/larch3_merger.cpp. evaluation_lanes defaults1
+and preserves the existing path/memory. Opt-in2..4 requires COUNT1 weighted
+evaluation with nonzero novelty and positive explicit evaluation_work_bytes/
+evaluation_output_bytes. Reserve B*(WORK+OUTPUT) privately. Each fresh lane WORK
+uses the immutable selected SOURCE's active-node IDs/proper UA; source sample/
+assignment/tie settings remain those of the original row. Existing executor
+run_working_fitch supplies compact/Fitch/verification on the same pool. Join the
+wave, then query/cost in recipe order before unchanged selected replay/import.
+Any evaluation failure leaves the baseline-only public prefix; all borrows,
+trial rollbacks and private owners drain before source refresh/replacement.
+Typed side wave/LAST metrics report actual lane/batch work separately from the
+source row. No ALL/random waves, new pool/kernel, syntax or response constructor
+change; native saved binding must retain the enabled policy/caps.
+
+Focus independent serial/wave candidate, novelty/cost/selection and exact payload
+equivalence, admission/exact caps, cancellation/failure cleanup and native saved
+continuation. Focused science and changed-path guards/controls, affected
+Release/NEW A/T, independent source/science review and concise
+costs. Optional bounded168-candidate measurement only after compiler drain; no
+timing win or speed gate. Root App2 within2+2; external campaign127-larch159.R0qPg5.
+Root commits before code; native follows source/test freeze+peer. Run1 remains
+1/5 and the same goal active; three later scopes unselected, no Run2 result yet.
+
 ## Campaign158 — refresh on qualifying native candidates: complete
 
 Exactly two production paths: include/ogi_phylo/larch3.hpp comments and
@@ -42,7 +68,8 @@ grammar/header freeze; no benchmark, new owner/API/geometry or full-parity claim
 
 Actual [four-clean/native-idle checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)
 2026-10-26 05:54:26.139373 UTC counted Run1 once at1/5. The same goal remains
-active; four later scopes stay unselected. Existing batching/RNG/source-profile
+active; four later scopes were unselected at that checkpoint. Existing batching/
+RNG/source-profile
 boundaries remain; this fix does not complete non-ML larch2 parity.
 
 ## Completed authorization — C116–125 / larch148–157
