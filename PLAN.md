@@ -2,13 +2,13 @@
 
 ## Current authorization — C139–148 / larch171–180
 
-Exactly ten new campaigns are authorized, **1/10 ACTIVE**, from verified clean
+Exactly ten new campaigns are authorized, **2/10 ACTIVE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
 owns selection/progress and per-campaign scope. Run1 C139/App171 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): authored dead structured controls and
-automatic-only baseline-LAST. Run2 is selected under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md):
+automatic-only baseline-LAST. Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md):
 complete nonfallthrough-tail semantics and counted owned automatic begin. The
-remaining eight scopes are unselected; no Run2 result is claimed.
+remaining eight scopes are unselected; focused Run2 results are recorded below.
 Successors follow preceding verified results, with committed plans before code.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled
@@ -22,6 +22,28 @@ audit and **STOP after10; no eleventh**.
 
 Prior C136–138 / larch168–170 completed3/3. The completed authorization below
 retains its original history/stop boundary verbatim and is never recounted.
+
+## Run2 — larch172 — counted owned automatic begin: complete
+
+App `14a863c`/SCI `167847a`/guards `61441b6` add owned native COUNT1..4
+begin with a COUNT1 forwarding overload. Aliased options, forced chunk1/default
+or explicit SCAN, saved-count step/status and admitted replacement retain the
+existing driver. Independent COUNT4 two-iteration19/31/20/history25graphs251N228E
+and quiet TOTAL10/P0, copied reports/failure prefixes/source-free owners pass.
+FIRST production19TUs25.456s/141640KiB, Release6 and NEW A/T2 .768/2.410s pass;
+[App receipts](../ogi-phylo-results/campaign140-larch172.wHNKoN/app-qualification-summary.txt) retain ten commands/all0/zero warnings.
+No new owner/options/report, old ports, native failure, production repair or replay.
+
+Actual [Run2 checkpoint](../ogi-phylo-results/campaign140-larch172.wHNKoN/run2-completion-checkpoint.json)
+2026-10-26 21:27:33.897519 UTC counts **2/10 once**, four clean/native idle at
+shared57329ba/Cfca6586/App61441b6/libogi cd0b04f. The goal remains **ACTIVE**;
+eight later scopes remain unselected and previous campaigns are never recounted.
+
+Scripted begin remains COUNT1; generic script step/status can continue a native
+counted cursor. Inherited malformed copied-report COUNT-channel correspondence
+is deferred; genuine reports and range checks are covered. Existing C capacities,
+ordinary-child limits and historical BIG-origin/missing-RHS debt remain. Full C/
+non-ML parity, exhaustive copied-state validation and wall-time speedup are not claimed.
 
 ## Run1 — larch171 — automatic baseline-LAST: complete
 
