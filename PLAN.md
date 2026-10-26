@@ -2,23 +2,37 @@
 
 ## Current authorization — C126–130 / larch158–162
 
-Exactly FIVE NEW campaigns, **3/5; goal ACTIVE**, clean baseline Appfbb7369/
+Exactly FIVE NEW campaigns, **4/5; goal ACTIVE**, clean baseline Appfbb7369/
 shared d1e32c3/C9829eb9/libogi cd0b04f. The [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c126130--larch158162)
 owns progress. Prior ten campaigns remain complete history. Root max4 compilers,
 C2+App2; independent source/science review, focused checks, honest incremental
 costs/local commits and actual clean/native-idle counts. Derive each successor
 from verified results; complete exactly five then stop, no pushes or extra gate.
 
-## Campaign161 — scripted execution policy: planned
+## Campaign162 — final scope pending
 
-The committed [Run4 contract](../ckit/CAMPAIGN-129.md) owns nine production paths
-for optional execution(SCAN,B,WORK,OUTPUT) in rounds, one same-owner auxiliary
-fact, saved explicit-scan binding and conditional policy/wave/budget responses.
-Script B2..4 admits canonical strict-ALL COUNT1; preserve default syntax/bytes,
-NOFOLD/name/fold order and existing native weighted novelty. No workspace/kernel/
-pool change. Typed/script whole/proper/saved science, grammar/caps/copied-writer/
-EPIPE guards and focused Release/NEW A/T; external campaign129-larch161.sGcPL8.
-Run5 remains unselected.
+The committed [final contract](../ckit/CAMPAIGN-130.md) admits C130; App162
+will be committed before its source work. External campaign130-larch162.67Km6H;
+count4/5 ACTIVE, no App162 result claimed. Stop after the fifth campaign.
+
+## Campaign161 — scripted execution policy: complete
+
+Source `05b04e9`+`59e30e8`, tests `747cf9f`/`1d9006f`+`29c0daf`, author
+optional execution(SCAN,B,WORK,OUTPUT), one same-owner auxiliary fact and saved
+explicit-scan binding. Conditional policy/physical wave/LAST/retired budgets
+validate before output; default syntax/bytes remain. Whole16/39/21, proper
+fixed-UA1 20/43/26 and saved19/31/20/full16/source-free payloads pass. MAIN24→60
+trials proves actual SCAN1 under workers4; logical empty LAST remains separate
+from physical stage1/gen1, and the next zero-wave call clears its own history.
+
+FIRST production23.327s/10 attempted TUs fails on an unqualified header integer;
+one-token ogi::magic qualification permits incomplete completion11.425s/13TUs/
+142076KiB. NEWguard's omitted direct native-API include causes the original test
+build failure11.353s; include-only completion14.846s preserves every oracle.
+FIRST runtime Release8 and NEW ASan/TSan2 .424/.761s pass. [Receipts](../ogi-phylo-results/campaign129-larch161.sGcPL8/app-qualification-summary.txt)
+retain both compile failures/all12 commands, zero warnings and no runtime retry/
+passing replay/benchmark. No workspace/kernel/pool change. Actual [Run4 checkpoint](../ogi-phylo-results/campaign129-larch161.sGcPL8/run4-completion-checkpoint.json)
+2026-10-26 09:26:10.500545 UTC counted4/5 once, four clean/native idle.
 
 ## Campaign160 — COUNT1 strict-ALL materialization waves: complete
 

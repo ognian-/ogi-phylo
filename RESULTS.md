@@ -1,12 +1,20 @@
 # ogi-phylo campaign results
 
-Current authorization C126–130 / larch158–162 is **3/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
+Current authorization C126–130 / larch158–162 is **4/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
 
 Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active.
 
 [Run2 checkpoint](../ogi-phylo-results/campaign127-larch159.R0qPg5/run2-completion-checkpoint.json)2026-10-26 08:03:54.660884 UTC records four clean/native idle at shared011323c/C194d165/App1583ab1/libogi cd0b04f, counting2/5 once. The same goal remains active.
 
-[Run3 checkpoint](../ogi-phylo-results/campaign128-larch160.E2vlxI/run3-completion-checkpoint.json)2026-10-26 08:54:11.427841 UTC records four clean/native idle at shared6d13f11/Cabcf0af/Appeee0b13/libogi cd0b04f, counting3/5 once. Run4 scripted execution policy is planned under the committed [contract](../ckit/CAMPAIGN-129.md), external campaign129-larch161.sGcPL8; no result claimed, Run5 unselected.
+[Run3 checkpoint](../ogi-phylo-results/campaign128-larch160.E2vlxI/run3-completion-checkpoint.json)2026-10-26 08:54:11.427841 UTC records four clean/native idle at shared6d13f11/Cabcf0af/Appeee0b13/libogi cd0b04f, counting3/5 once.
+
+[Run4 checkpoint](../ogi-phylo-results/campaign129-larch161.sGcPL8/run4-completion-checkpoint.json)2026-10-26 09:26:10.500545 UTC records four clean/native idle at sharedcfbfcce/C094d62e/App29c0daf/libogi cd0b04f, counting4/5 once. Final [Run5 contract](../ckit/CAMPAIGN-130.md) admits C130; App162 remains pending, external campaign130-larch162.67Km6H.
+
+## Campaign161: authored execution and copied wave responses
+
+Source `05b04e9`+`59e30e8`, tests `747cf9f`/`1d9006f`+`29c0daf`, add optional execution(SCAN,B,WORK,OUTPUT), one same-owner fact, saved explicit-scan binding and conditional policy/wave/LAST/budget fields. Default syntax/bytes remain; prewrite checks accept unentered and actual failed prefixes, reject malformed copies, and preserve logical ALL versus physical wave observations. Typed/script whole16/39/21, proper fixed-UA1 20/43/26 and saved19/31/20 pass. MAIN24→60 proves SCAN1 under workers4; physical LASTstage1/gen1 can outlive empty final source LAST, while the next zero-wave call reports its own empty history. Full16/source-free payloads and once-only EPIPE effects pass.
+
+Original production build23.327s/10 attempted TUs fails on an unqualified header integer type. One-token existing ogi::magic qualification permits incomplete completion11.425s/13TUs/142076KiB. Original NEWguard build11.353s/4 attempted TUs fails on its omitted direct native-API include; include-only completion14.846s/5TUs retains every oracle. FIRST runtime Release8 and NEW ASan/TSan2 .424/.761s pass. [Receipts](../ogi-phylo-results/campaign129-larch161.sGcPL8/app-qualification-summary.txt) retain all12 commands/two compile failures, zero warnings and no runtime retry/passing replay/benchmark. No workspace/kernel/pool change; full non-ML parity remains unfinished.
 
 ## Campaign160: strict-ALL candidate materialization waves
 
