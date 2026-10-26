@@ -2,21 +2,43 @@
 
 ## Current authorization — C126–130 / larch158–162
 
-Exactly FIVE NEW campaigns, **2/5; goal ACTIVE**, clean baseline Appfbb7369/
+Exactly FIVE NEW campaigns, **3/5; goal ACTIVE**, clean baseline Appfbb7369/
 shared d1e32c3/C9829eb9/libogi cd0b04f. The [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c126130--larch158162)
 owns progress. Prior ten campaigns remain complete history. Root max4 compilers,
 C2+App2; independent source/science review, focused checks, honest incremental
 costs/local commits and actual clean/native-idle counts. Derive each successor
 from verified results; complete exactly five then stop, no pushes or extra gate.
 
-## Campaign160 — COUNT1 strict-ALL materialization waves: planned
+## Campaign161 — scripted execution policy: planned
 
-The committed [Run3 contract](../ckit/CAMPAIGN-128.md) owns three native paths,
-whole-wave generation/verification before ordered ALL imports, no failed-wave
-imports, actual ADD-failure prefix/poison and retired speculative owners.
-Preserve B1/weighted/proper-UA/saved binding and truthful side counters.
-Focused Release/NEW A/T; external campaign128-larch160.E2vlxI. Count2/5 ACTIVE,
-two later scopes unselected; no implementation result claimed.
+The committed [Run4 contract](../ckit/CAMPAIGN-129.md) owns nine production paths
+for optional execution(SCAN,B,WORK,OUTPUT) in rounds, one same-owner auxiliary
+fact, saved explicit-scan binding and conditional policy/wave/budget responses.
+Script B2..4 admits canonical strict-ALL COUNT1; preserve default syntax/bytes,
+NOFOLD/name/fold order and existing native weighted novelty. No workspace/kernel/
+pool change. Typed/script whole/proper/saved science, grammar/caps/copied-writer/
+EPIPE guards and focused Release/NEW A/T; external campaign129-larch161.sGcPL8.
+Run5 remains unselected.
+
+## Campaign160 — COUNT1 strict-ALL materialization waves: complete
+
+Source `dcb3cdc`/SCI `f6aec70`+TEST `eee0b13` use the existing B2..4 private
+lanes/pool for native-ranked ALL recipes. Whole-wave generation/verification
+precedes serial ordinal imports; a failed generation wave imports0, while a
+native ADD failure retains its real prefix/poison. Joined speculation retires
+before refresh. Physical wave metrics remain separate from logical LAST ordinal;
+weighted query/evaluation/selected counters stay0, B1 remains unchanged.
+Independent six-directed star16N39E21M, genuine proper fixed-UA1 score7→6/
+20N43E26M and saved refresh19N31E20M/full16/source-free payloads pass.
+
+FIRST production19TUs25.817s/140504KiB has zero warnings. FIRST Release7/8
+retains NEW SCI/old6; only a test matcher capped at a..d rejects the a..h star.
+Existing wr::science(...,'h') repairs that guard alone, preserving every frozen/
+retirement and failure-prefix check. Guard-only retry.080s completes8; FIRST NEW
+ASan/TSan2 .621/1.753s pass. [Receipts](../ogi-phylo-results/campaign128-larch160.E2vlxI/app-qualification-summary.txt)
+retain all12 commands/original failure; no production repair, passing replay or
+measurement. No new kernel/pool/grammar. Actual [Run3 checkpoint](../ogi-phylo-results/campaign128-larch160.E2vlxI/run3-completion-checkpoint.json)
+2026-10-26 08:54:11.427841 UTC counted3/5 once, four clean/native idle.
 
 ## Campaign159 — COUNT1 weighted novelty evaluation waves: complete
 

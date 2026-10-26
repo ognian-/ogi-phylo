@@ -1,12 +1,18 @@
 # ogi-phylo campaign results
 
-Current authorization C126–130 / larch158–162 is **2/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
+Current authorization C126–130 / larch158–162 is **3/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
 
 Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active.
 
 [Run2 checkpoint](../ogi-phylo-results/campaign127-larch159.R0qPg5/run2-completion-checkpoint.json)2026-10-26 08:03:54.660884 UTC records four clean/native idle at shared011323c/C194d165/App1583ab1/libogi cd0b04f, counting2/5 once. The same goal remains active.
 
-Run3 is selected under the committed [contract](../ckit/CAMPAIGN-128.md): full current-integer sizeof(expr) and COUNT1 strict-ALL materialization waves. External campaign128-larch160.E2vlxI; no Run3 result claimed, two later scopes unselected.
+[Run3 checkpoint](../ogi-phylo-results/campaign128-larch160.E2vlxI/run3-completion-checkpoint.json)2026-10-26 08:54:11.427841 UTC records four clean/native idle at shared6d13f11/Cabcf0af/Appeee0b13/libogi cd0b04f, counting3/5 once. Run4 scripted execution policy is planned under the committed [contract](../ckit/CAMPAIGN-129.md), external campaign129-larch161.sGcPL8; no result claimed, Run5 unselected.
+
+## Campaign160: strict-ALL candidate materialization waves
+
+Source `dcb3cdc`/SCI `f6aec70`+TEST `eee0b13` use COUNT1 canonical strict-ALL B2..4 on the existing private lanes/pool. Whole-wave generation/verification precedes ordered imports; generation failure imports none from that wave, while ADD failure keeps its actual prefix/poison and discards later outputs. Cleanup precedes refresh. Logical LAST ordinal/batch0 stays separate from physical wave observations; weighted evaluation/query/selected counters remain0.
+
+Independent six-directed star16N39E21M, genuine proper fixed-UA1 score7→6/payload20N43E26M, and saved refresh/continuation19N31E20M pass. Exact caps/binding, joined OUTPUT1 failure, cap14 ADD ordinal4 poison, full16/retired owners/source-free save-reload preserve payload and failure boundaries. FIRST production19TUs25.817s/140504KiB has zero warnings. FIRST Release7/8 retains SCI/old6; only the new guard's a..d matcher rejects its a..h star. Existing wr::science(...,'h') repairs that guard alone, retaining frozen/current/retirement assertions. Failed-guard-only retry.080s completes8; FIRST NEW ASan/TSan2 .621/1.753s pass. [Receipts](../ogi-phylo-results/campaign128-larch160.E2vlxI/app-qualification-summary.txt) retain all12 commands/original failure. No production repair, passing replay, new kernel/pool/grammar or timing observation; scripted wave policy follows under Run4.
 
 ## Campaign159: COUNT1 weighted novelty evaluation waves
 
