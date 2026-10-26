@@ -2227,6 +2227,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       weighted->operation.parsimony_coefficient != 1 || weighted->operation.novelty_coefficient ||
       weighted->operation.delta_ceiling != -1 || weighted->operation.all_scored || weighted->operation.max_moves))
     return fail(err,errc::invalid_graph,0,"automatic ALL requires canonical strict unweighted scoring and disabled novelty");
+  if (rounds && rounds->operation.move_policy==automatic_move_policy::exhaustive_weighted &&
+      (!ranked || !ranked->operation.novelty_coefficient || operation.novelty.novelty_penalty))
+    return fail(err,errc::invalid_graph,0,"exhaustive weighted requires a nonzero node coefficient and disabled positive ALL novelty");
   if (ranked && (operation.novelty.novelty_penalty || !ranked->operation.max_moves || ranked->operation.max_moves > weighted_move_capacity))
     return fail(err,errc::invalid_graph,0,"weighted best needs K1..50 and no simultaneous positive ALL policy");
   if (query_enabled && !query_limit)
@@ -2424,7 +2427,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = ranked;
-      step.shortlist = rounds && ranked;
+      step.shortlist = rounds && ranked && rounds->operation.move_policy==automatic_move_policy::weighted_best;
       if (scan_lanes > 1) step.parallel = &parallel;
       if (evaluation_lanes>1) step.evaluation = &evaluation;
       if (phase_lanes > 1) step.verification = &verification;

@@ -1184,10 +1184,16 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   }
   const auto& selection = copied.selection; const auto& radii = copied.radii; const auto& scoring = radii.scoring;
   if (copied.move_policy != automatic_move_policy::weighted_best &&
-      copied.move_policy != automatic_move_policy::all_profitable) {
+      copied.move_policy != automatic_move_policy::all_profitable &&
+      copied.move_policy != automatic_move_policy::exhaustive_weighted) {
     fail(err,errc::invalid_graph,0,"invalid automatic move policy"); return finish(false);
   }
   const bool all_moves = copied.move_policy == automatic_move_policy::all_profitable;
+  if (copied.move_policy==automatic_move_policy::exhaustive_weighted &&
+      (!scoring.novelty_coefficient || selection.novelty.novelty_penalty)) {
+    fail(err,errc::invalid_graph,0,"exhaustive weighted requires a nonzero node coefficient and disabled positive ALL novelty");
+    return finish(false);
+  }
   if (all_moves && (scoring.parsimony_coefficient != 1 || scoring.novelty_coefficient ||
       scoring.delta_ceiling != -1 || scoring.all_scored || scoring.max_moves ||
       selection.novelty.novelty_penalty)) {

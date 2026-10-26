@@ -11,7 +11,8 @@ struct all_fields {
   uint64_t profitable{}, selected{}, attempted{}, verified{}, completed{}, ordinal{};
 };
 bool valid_moves(const automatic_round_options& operation) noexcept {
-  if (operation.move_policy==automatic_move_policy::weighted_best) return true;
+  if (operation.move_policy==automatic_move_policy::weighted_best ||
+      operation.move_policy==automatic_move_policy::exhaustive_weighted) return true;
   const auto& scoring=operation.radii.scoring;
   return operation.move_policy==automatic_move_policy::all_profitable &&
     !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&

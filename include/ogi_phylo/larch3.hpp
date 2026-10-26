@@ -1040,7 +1040,7 @@ struct resident_merger_auto_best_report {
   // evaluated/negative count completed cost decisions, including prefixes on
   // failure. verified counts fresh ALL-row TOTAL+UA before later query/cost.
   uint64_t evaluated[4]{}, negative[4]{}, selected_count[4]{}, queries{}, evaluation_ns{}, import_ns{};
-  // Automatic CURRENT rounds only: before generation/query, retain raw-score
+  // Automatic weighted_best CURRENT rounds only: before generation/query, retain raw-score
   // top K (node coefficient0) or3K (nonzero). Native ties use src/dst/pair index.
   // The existing private pair-cap rank journal holds these recipes. Direct
   // assigned-TREE best/radii APIs remain exhaustive and leave these facts zero.
@@ -1168,7 +1168,7 @@ struct resident_current_tree_report {
   minimum_edge_weight_report weight_preparation{}; // Strict DP, weight mode only.
   rf_sampling_report rf_preparation{}; // Exact self-reference RF, RF modes only.
 };
-enum class automatic_move_policy : uint8_t { weighted_best = 0, all_profitable = 1 };
+enum class automatic_move_policy : uint8_t { weighted_best = 0, all_profitable = 1, exhaustive_weighted = 2 };
 struct automatic_round_options {
   automatic_clade_options selection{};
   weighted_radius_options radii{};
@@ -1207,6 +1207,11 @@ struct automatic_round_options {
   // supported minimum-record sampling domains.
   // Source sampling objectives, clade selection, radius refresh and resume are
   // independent. Weighted recipe/evaluation observations remain zero in ALL.
+  // exhaustive_weighted is the node-penalty all-moves callback: evaluate the
+  // complete configured delta domain, then retain cost-negative best K1..50,
+  // with no raw K/3K shortlist. It requires nonzero novelty_coefficient and
+  // disabled positive ALL novelty. Existing native signed coefficients, stable
+  // cost ties, frozen query prefix and ordered replay remain the same.
   automatic_move_policy move_policy{automatic_move_policy::weighted_best};
   // Owned begin otherwise chooses scan_lanes=workers. Opt-in preserves the
   // caller's configured scan lanes; continuation binds this choice and policy.

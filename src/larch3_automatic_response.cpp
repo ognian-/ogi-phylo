@@ -10,7 +10,8 @@ struct all_fields {
   uint64_t profitable{}, selected{}, attempted{}, verified{}, completed{}, ordinal{};
 };
 bool valid_moves(const automatic_round_options& operation) noexcept {
-  if (operation.move_policy==automatic_move_policy::weighted_best) return true;
+  if (operation.move_policy==automatic_move_policy::weighted_best ||
+      operation.move_policy==automatic_move_policy::exhaustive_weighted) return true;
   const auto& scoring=operation.radii.scoring;
   return operation.move_policy==automatic_move_policy::all_profitable &&
     !operation.selection.novelty.novelty_penalty && scoring.parsimony_coefficient==1 &&
@@ -159,7 +160,9 @@ bool wave_budget_valid(const resident_parallel_budget_totals& b,uint64_t lanes,u
 bool validate_optimizer_execution(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report* report) noexcept {
   const auto& s=o.radii.scoring;
-  if (o.move_policy==automatic_move_policy::weighted_best) {
+  if (o.move_policy==automatic_move_policy::exhaustive_weighted &&
+      (!s.novelty_coefficient || !s.query_bytes || o.selection.novelty.novelty_penalty)) return false;
+  if (o.move_policy==automatic_move_policy::weighted_best || o.move_policy==automatic_move_policy::exhaustive_weighted) {
     if (!s.max_moves || s.max_moves>weighted_move_capacity) return false;
     if (report) for (size_t i=0;i<4;++i)
       if (report->selected_count[i]>s.max_moves) return false;
@@ -242,6 +245,8 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
 }
 bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {
   const auto& s=o.radii.scoring;
+  if (o.move_policy==automatic_move_policy::exhaustive_weighted &&
+      fprintf(output," move_policy=2")<0) return false;
   if (execution_visible(o) && !(fprintf(output," explicit_scan_lanes=%u",unsigned(o.explicit_scan_lanes))>=0 &&
     (!include_scan || fprintf(output," scan_lanes=%llu",static_cast<unsigned long long>(s.scan_lanes))>=0) &&
     fprintf(output," evaluation_lanes=%llu evaluation_work_limit_bytes=%llu evaluation_output_limit_bytes=%llu",
