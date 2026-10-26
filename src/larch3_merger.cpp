@@ -49,7 +49,9 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
       (r.refresh_whole && (r.refresh_seed != t.refresh_seed || r.refresh_source_bytes != t.refresh_source_bytes)) ||
       u.parsimony_coefficient != v.parsimony_coefficient || u.novelty_coefficient != v.novelty_coefficient ||
       u.all_scored != v.all_scored || (!u.all_scored && u.delta_ceiling != v.delta_ceiling) ||
-      u.max_moves != v.max_moves || u.scan_lanes != v.scan_lanes ||
+      u.max_moves != v.max_moves || u.scan_lanes != v.scan_lanes || u.evaluation_lanes != v.evaluation_lanes ||
+      (u.evaluation_lanes>1 && (u.evaluation_work_bytes != v.evaluation_work_bytes ||
+        u.evaluation_output_bytes != v.evaluation_output_bytes)) ||
       (u.novelty_coefficient && u.query_bytes != v.query_bytes) || a.drift.enabled != b.drift.enabled) return false;
   if (!a.drift.enabled) return true;
   const auto& e = a.drift; const auto& f = b.drift;
@@ -1233,6 +1235,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
       (!all_moves && (!scoring.max_moves || scoring.max_moves > 4)) || !copied.source_bytes || !copied.initial_tree_bytes ||
       !scoring.scan_lanes || scoring.scan_lanes > 64 || (scoring.scan_lanes > 1 && !options_.score_bytes) ||
+      !scoring.evaluation_lanes || scoring.evaluation_lanes > 4 ||
+      (scoring.evaluation_lanes>1 && (all_moves || count!=1 || !scoring.novelty_coefficient ||
+        !scoring.evaluation_work_bytes || !scoring.evaluation_output_bytes)) ||
       (radii.refresh_whole && !radii.refresh_source_bytes) || (scoring.novelty_coefficient && !scoring.query_bytes)) {
     fail(err,errc::resource_limit,0,chunk
       ? "automatic chunk needs count/chunk1..4, stages1..64, radius2 and valid private limits"
@@ -1303,7 +1308,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   }
   if (chunk || (drift && drift->operation.enabled)) {
     workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
-    uint64_t per_row{}, limits{}, normal{}, walking{}, probe{}, lane_limits{}, verify_limits{};
+    uint64_t per_row{}, limits{}, normal{}, walking{}, probe{}, lane_limits{}, verify_limits{}, evaluation_limits{};
     if (!options_.fitch_generate_lanes || options_.fitch_generate_lanes>64 ||
         (options_.fitch_generate_lanes>1 && !options_.score_bytes)) {
       fail(err,errc::resource_limit,0,"automatic generation needs lanes1..64 and a positive SCORE limit");
@@ -1327,6 +1332,11 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
          !checked_mul(lane_limits,scoring.scan_lanes,lane_limits))) {
       fail(err,errc::overflow,0,"automatic parallel lane LIMITs overflow"); return finish(false);
     }
+    if (scoring.evaluation_lanes>1 &&
+        (!checked_add(scoring.evaluation_work_bytes,scoring.evaluation_output_bytes,evaluation_limits) ||
+         !checked_mul(evaluation_limits,scoring.evaluation_lanes,evaluation_limits))) {
+      fail(err,errc::overflow,0,"automatic evaluation lane LIMITs overflow"); return finish(false);
+    }
     if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
         !checked_add(per_row,options_.output_bytes,per_row) || !checked_add(per_row,copied.initial_tree_bytes,per_row) ||
         (indexed_serial && !checked_add(per_row,options_.score_bytes,per_row)) ||
@@ -1335,6 +1345,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
         !checked_add(normal,limits,normal) || !checked_add(normal,copied.source_bytes,normal) ||
         !checked_add(normal,lane_limits,normal) ||
         !checked_add(normal,verify_limits,normal) ||
+        !checked_add(normal,evaluation_limits,normal) ||
         (radii.refresh_whole && !checked_add(normal,radii.refresh_source_bytes,normal))) {
       fail(err,errc::overflow,0,chunk ? "automatic phase LIMIT plan overflows" : "automatic drift phase LIMIT plan overflows"); return finish(false);
     }
@@ -1476,10 +1487,13 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     trace.temporary_allocations += last.last.parallel.working.allocations + last.last.parallel.scoring.allocations;
     trace.temporary_allocations += last.last.verification.scoring.allocations;
     trace.temporary_allocations += last.last.generation.scoring.allocations;
+    trace.temporary_allocations += last.last.evaluation_waves.working.allocations + last.last.evaluation_waves.assigned.allocations;
     trace.temporary_tracked_copy_bytes += last.last.parallel.working.tracked_copy_bytes +
       last.last.parallel.scoring.tracked_copy_bytes;
     trace.temporary_tracked_copy_bytes += last.last.verification.scoring.tracked_copy_bytes;
     trace.temporary_tracked_copy_bytes += last.last.generation.scoring.tracked_copy_bytes;
+    trace.temporary_tracked_copy_bytes += last.last.evaluation_waves.working.tracked_copy_bytes +
+      last.last.evaluation_waves.assigned.tracked_copy_bytes;
     for (size_t i = 0; i < count; ++i) {
       account(report.initial_trees[i]); account(common.extracted[i]); account(common.working[i]);
       account(common.assigned[i]); account(common.phase.jobs[i].scoring_budget); account(last.last.query[i]);

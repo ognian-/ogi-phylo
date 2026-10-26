@@ -943,6 +943,13 @@ struct weighted_collect_options {
   // workspace working_bytes/score_bytes LIMITs per lane, reused across rows
   // and radii. MAIN still owns assignment, cost evaluation and merge replay.
   uint64_t scan_lanes{1};
+  // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
+  // 2..4 requires COUNT1 and nonzero novelty. Only candidate evaluation uses
+  // fresh private WORK/OUTPUT lanes on the existing pool; queries/costs and
+  // selected replay/import retain their original order. Both caps must be
+  // positive. The aggregate plan reserves lanes*(WORK+OUTPUT), without sharing
+  // either owner with MAIN, QUERY, a sibling lane or a source generation.
+  uint64_t evaluation_lanes{1}, evaluation_work_bytes{}, evaluation_output_bytes{};
 };
 struct resident_weighted_recipe {
   radius_spr_rank move{};
@@ -988,6 +995,27 @@ struct resident_parallel_generation_report {
   // Sole shared G/V scratch history when G>1; V's history stays zero.
   resident_parallel_budget_totals scoring{};
 };
+struct resident_evaluation_lane_report {
+  bool initialized{};
+  // Native candidate_index remains the recipe ordinal, not the worker slot.
+  resident_collect_rank_job_report replay{};
+  spr_metrics working{};
+  resident_weighted_term term{};
+};
+struct resident_parallel_evaluation_report {
+  uint64_t lanes{}, lane_reserved_bytes{}, attempted{}, verified{}, completed{};
+  uint64_t initialized_lanes{}, submitted{}, succeeded{}, failed{}, cancelled{};
+  uint64_t generated{}, queries{}, evaluated{}, total_ns{};
+  // Original logical source-row id, unchanged by refresh; generation is
+  // separate, and the refreshed sample id remains in last_refresh.rows[].
+  uint64_t last_source_id{}, last_stage{}, last_generation{}, last_count{};
+  // One actual LAST joined batch and its lane observations. These are not
+  // source rows. Successful siblings of a failed wave remain destroy-only.
+  sampling_spr_batch_metrics last_batch{};
+  resident_evaluation_lane_report last[4]{};
+  // One history per persistent private budget, after all wave owners retire.
+  resident_parallel_budget_totals working{}, assigned{};
+};
 struct resident_merger_auto_best_report {
   // Same selection/baseline/strict native scan/lifecycle/cumulative MERGE facts.
   // common.last and replay_batches_* describe SELECTED imports only; native
@@ -998,6 +1026,9 @@ struct resident_merger_auto_best_report {
   resident_merger_auto_all_report common{};
   weighted_collect_options operation{};
   bool evaluation_complete{}, captured{};
+  // At evaluation_lanes>1 these count actual wave calls. evaluation_last keeps
+  // the original source row/LAST recipe; its batch stays zero and the physical
+  // batch/lanes are reported only in evaluation_waves below.
   uint64_t partition_prefix{}, evaluation_batches_attempted{}, evaluation_batches_verified{}, evaluation_batches_completed{};
   // evaluated/negative count completed cost decisions, including prefixes on
   // failure. verified counts fresh ALL-row TOTAL+UA before later query/cost.
@@ -1011,6 +1042,7 @@ struct resident_merger_auto_best_report {
   resident_parallel_scan_report parallel{}; // All zero when scan_lanes1.
   resident_parallel_verification_report verification{}; // All zero at default1.
   resident_parallel_generation_report generation{}; // All zero at G1.
+  resident_parallel_evaluation_report evaluation_waves{}; // All zero at B1.
 };
 namespace weighted_collect_detail {
 // Actual compiled cost leaf used by the producer. No allocation. Unsigned
