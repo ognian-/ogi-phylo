@@ -79,7 +79,7 @@ void numeric_order(){memory_budget main{64*mib},parse{16*mib};error e{};
     v[14]="1";v[15]="0";v[16]="0";v[11]="2";REQUIRE(command(source,sizeof source,59,"builder",v,"all_profitable")&&ready(f,source,e));
     v[14]="2";REQUIRE(command(source,sizeof source,59,"builder",v,"all_profitable"));reject("ALL requires PC1 and NC0");
     v[14]="1";v[15]="1";v[16]="16777216";REQUIRE(command(source,sizeof source,59,"builder",v,"all_profitable"));reject("ALL requires PC1 and NC0");
-    v[2]="2";v[5]="1";v[6]="1";v[9]="1";REQUIRE(command(source,sizeof source,57,"builder",v));reject("COUNT");v[2]="0";v[5]="6";v[6]="0";v[9]="0";
+    v[2]="5";v[5]="1";v[6]="1";v[9]="1";REQUIRE(command(source,sizeof source,57,"builder",v));reject("COUNT");v[2]="0";v[5]="6";v[6]="0";v[9]="0";
     const char* wrappers[]{"scoring_suffix","scoring+0","(scoring)"};for(auto wrapper:wrappers){REQUIRE(command(source,sizeof source,59,"builder",v,nullptr,wrapper));reject(nullptr);}
     REQUIRE(command(source,sizeof source,59,"builder",v));char shadowed[2560]{};REQUIRE(snprintf(shadowed,sizeof shadowed,"const scoring=99;%s",source)>0&&ready(f,shadowed,e));
     REQUIRE(f.begin(text("merger_optimize_begin(builder,1979,12,0,sampling(minimum,16777216,16777216),rounds(6,0,1,64,0,execution(1,2,4194304,16777216,scoring(3,1,"),e));

@@ -46,7 +46,7 @@ void limits_and_binding(const char* path){memory_budget main{64*mib},parse{16*mi
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));chunk initial{};REQUIRE(w.begin_merger_automatic(h,12,run(),initial,e));retired(initial);
     CHECK(initial.operation.rounds.radii.scoring.max_moves==50&&initial.after.next_iteration==1&&!initial.after.failed);
     for(unsigned i=0;i<6;++i){auto p=run();size_t count=1;if(i==0)p.rounds.radii.scoring.max_moves=51;if(i==1)count=5;if(i==2)p.rounds.radii.scoring.evaluation_lanes=5;
-      if(i==3)count=2;if(i==4){p.rounds.move_policy=larch3::automatic_move_policy::all_profitable;p.rounds.radii.scoring.parsimony_coefficient=1;p.rounds.radii.scoring.novelty_coefficient=0;}
+      if(i==3)count=0;if(i==4){p.rounds.move_policy=larch3::automatic_move_policy::all_profitable;p.rounds.radii.scoring.parsimony_coefficient=1;p.rounds.radii.scoring.novelty_coefficient=0;}
       if(i==5){p.drift.enabled=true;p.drift.objective_source_bytes=16*mib;p.drift.max_attempts=1;p.drift.walk={2,64,1,2718,0,0};p.drift.fanout={2,64,5};}
       cheap(w,main,h,count,p,i==4?errc::invalid_graph:errc::resource_limit);}
     status before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));auto bad=before.state;bad.operation.rounds.radii.scoring.max_moves=49;const saved old{bad};const auto memory=observe(main);chunk denied{};

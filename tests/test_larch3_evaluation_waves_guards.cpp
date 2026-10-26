@@ -57,7 +57,7 @@ void invalid_profiles(const char* base,const char* source){
   {larch3::workspace w{main,o};inputs h{};REQUIRE(setup(w,base,source,h,e));chunk initial{};
     REQUIRE(w.begin_merger_automatic(h.merger,12,run(false),initial,e));
     for(unsigned variant=0;variant<9;++variant){auto p=operation();size_t count=1;
-      if(variant==0)p.evaluation_lanes=0;if(variant==1)p.evaluation_lanes=5;if(variant==2)count=2;
+      if(variant==0)p.evaluation_lanes=0;if(variant==1)p.evaluation_lanes=5;if(variant==2)count=5;
       if(variant==3)p.novelty_coefficient=0;if(variant==4)p.evaluation_work_bytes=0;if(variant==5)p.evaluation_output_bytes=0;
       if(variant==6)p.evaluation_work_bytes=__UINT64_MAX__;if(variant==7)p.evaluation_output_bytes=__UINT64_MAX__;
       if(variant==8){p.evaluation_work_bytes=__UINT64_MAX__/2;p.evaluation_output_bytes=1;}
