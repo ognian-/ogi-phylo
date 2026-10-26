@@ -93,7 +93,8 @@ void mixed_ua(const char* const paths[3],const char* directory){memory_budget ma
     for(unsigned i=0;i<2;++i){char raw_name[24]{},name[24]{};snprintf(raw_name,sizeof raw_name,"raw%u",i);snprintf(name,sizeof name,"assigned%u",i);larch3::object_handle raw{},out[4]{};
       REQUIRE(w.sample(raw_name,source[i],1979,12+i,raw,e));held.add(raw);const larch3::resident_fitch_request request{raw,name};larch3::resident_fitch_report report{};
       REQUIRE(w.fitch_trees(&request,1,out,report,e));assigned[i]=out[0];held.add(assigned[i]);const auto* g=w.graph_view(assigned[i],e);REQUIRE(g);
-      CHECK(wr::science(*g,context_tree(i),scratch,e,'h')&&fitch_test::base(*g,1,1)==int32_t(1+i));}
+      const auto* sampled=w.graph_view(raw,e);REQUIRE(sampled);uint64_t score{},ua{};
+      CHECK(wr::science(*sampled,context_tree(i),scratch,e,'h')&&fitch_test::exact(*sampled,*g,score,ua,e)&&score==2+i&&ua==1&&fitch_test::base(*g,1,1)==int32_t(1+i));}
     REQUIRE(fill(w,paths[1],held,e));const auto* ctree=w.graph_view(assigned[0],e);const auto* gtree=w.graph_view(assigned[1],e);REQUIRE(ctree&&gtree);fitch_test::frozen frozen_c{*ctree},frozen_g{*gtree};
     const auto current=main.current(),reserved=w.reserved_bytes();const larch3::automatic_clade_options selection{.iteration=1,.switch_after=1,.min_leaves=3,.max_leaves=3,.selection_seed=1979,.radius=2,.pair_cap=32};
     larch3::weighted_collect_options scoring{.parsimony_coefficient=1,.novelty_coefficient=-1,.delta_ceiling=0,.max_moves=1,.query_bytes=16*mib};scoring.scan_lanes=1;
