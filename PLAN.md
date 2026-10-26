@@ -2,11 +2,11 @@
 
 ## Current authorization — C139–148 / larch171–180
 
-Exactly ten new campaigns are authorized, **0/10 ACTIVE**, from verified clean
+Exactly ten new campaigns are authorized, **1/10 ACTIVE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
-owns selection/progress and per-campaign scope. Run1 C139/App171 is selected under [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md):
-authored dead structured controls and automatic-only baseline-LAST. No result
-is claimed; the remaining nine scopes are unselected.
+owns selection/progress and per-campaign scope. Run1 C139/App171 completed under
+[CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): authored dead structured controls and
+automatic-only baseline-LAST. The remaining nine scopes are unselected.
 Successors follow preceding verified results, with committed plans before code.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled
@@ -20,6 +20,23 @@ audit and **STOP after10; no eleventh**.
 
 Prior C136–138 / larch168–170 completed3/3. The completed authorization below
 retains its original history/stop boundary verbatim and is never recounted.
+
+## Run1 — larch171 — automatic baseline-LAST: complete
+
+App `31a95ac`/SCI `2e5066a`/ports `02f5c2d`+TEST `87aab39` move automatic
+baseline assignment/import after alternatives, preserving direct baseline-FIRST.
+Independent ALT-only14/19/14 then17/26/18, next19/31/20, mixed proper-UA and
+seed-only/late-ADD poison prefixes pass without new owners/options. FIRST
+production19TUs25.348s/141464KiB; FIRST runtime Release15 and NEW A/T2
+.520/1.398s pass. Original guard compile failure is retained; the narrow TEST
+repair fixes the refresh member and raw-control scratch-history expectation
+before any runtime. [App receipts](../ogi-phylo-results/campaign139-larch171.wxsus6/app-qualification-summary.txt) retain11 commands/zero warnings;
+no bad-draft runtime, production repair, passing replay or speedup claim.
+
+Actual [Run1 checkpoint](../ogi-phylo-results/campaign139-larch171.wxsus6/run1-completion-checkpoint.json)
+2026-10-26 20:57:37.877494 UTC counts **1/10 once**, four clean/native idle at
+shareddc8e14b/C8fdf0d2/App87aab39/libogi cd0b04f. The goal remains **ACTIVE**;
+the other nine scopes are unselected and prior campaigns are never recounted.
 
 ## Current authorization — C136–138 / larch168–170
 
