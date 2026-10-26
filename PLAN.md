@@ -1,5 +1,25 @@
 # ogi-phylo / larch3 development plan
 
+## Current authorization — C139–148 / larch171–180
+
+Exactly ten new campaigns are authorized, **0/10 ACTIVE**, from verified clean
+baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
+owns selection/progress and per-campaign scope. C139/App171 remain under
+read-only architecture/parity audit; no concrete first scope is selected.
+Successors follow preceding verified results, with committed plans before code.
+
+Preserve decoupled authored semantics/complex full-C coverage, practical compiled
+interfaces/live refinement and legitimate native mechanics. Preserve full non-ML
+larch2 priorities, no ML/NN, libogi/no hosted C++, focused evidence and deferred
+release/conformance qualification. Root owns max4 native jobs, normally C2+App2,
+and freezes shared inputs before App checks. Retain failures/affected-only
+retries, external receipts/local commits and measured build/RSS/owner feedback;
+no new proof-ledger or timing gate. Count actual clean/native-idle checkpoints,
+audit and **STOP after10; no eleventh**.
+
+Prior C136–138 / larch168–170 completed3/3. The completed authorization below
+retains its original history/stop boundary verbatim and is never recounted.
+
 ## Current authorization — C136–138 / larch168–170
 
 Exactly three NEW campaigns, **3/3 COMPLETE; implementation STOPPED**, verified clean baseline App462fd0a/

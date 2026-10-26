@@ -1,5 +1,14 @@
 # ogi-phylo campaign results
 
+C139–148 / larch171–180 is a new authorization, **0/10 ACTIVE**, from verified
+clean baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Initial read-only
+architecture/parity audits await root scope selection; no result is claimed.
+Derive each successor from preceding verified results and commit plans before
+code. Root coordinates max4 native jobs, normally C2+App2, with focused evidence
+and actual clean/native-idle counts. Complete exactly ten, audit/STOP; no eleventh.
+Prior C136–138 / larch168–170 completed3/3 and all evidence below is retained
+verbatim, never recounted. No new proof-ledger/full-conformance/timing gate.
+
 C136–138 / larch168–170 authorization is **3/3 COMPLETE; implementation STOPPED**,
 verified clean baseline shared546430f/C1ea3000/App462fd0a/libogi cd0b04f.
 Actual [final Run3 checkpoint](../ogi-phylo-results/campaign138-larch170.XftIPQ/run3-completion-checkpoint.json)
