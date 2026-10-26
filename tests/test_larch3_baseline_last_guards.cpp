@@ -48,7 +48,7 @@ void failed(const char* path,unsigned variant){const bool late=variant==0,genera
       cursor.progress.public_add_attempts==(late?5u:0u)&&main.current()==current&&w.reserved_bytes()==held&&w.object_count()==objects&&frozen.unchanged(*original));
     const auto& n=r.work.rounds;const auto& d=n.last.last;const auto& c=d.common;const auto& q=d.evaluation_waves;
     CHECK(n.initial.complete&&n.initial.preparation.minimum_mutations==5&&n.iterations[0].collector_entered&&!n.iterations[0].completed&&!n.completed_iterations&&!n.objective_observed&&
-      !n.baseline_added&&n.alternatives_added==(late?4u:0u)&&n.public_add_attempts==(late?5u:0u)&&n.last.attempted_stages==1&&!n.last.completed_stages&&!n.refresh_attempts&&
+      !n.baseline_added&&n.alternatives_added==(late?4u:0u)&&n.public_add_attempts==(late?5u:0u)&&n.last.attempted_stages==1&&!n.last.completed_stages&&!n.last.refresh_attempts&&
       n.reserved_bytes==(late?352*mib:generation?288*mib+4:352*mib+2)&&c.merge.graphs_added==(late?5u:1u)&&c.merge.add_calls==(late?6u:1u)&&c.merge.add_failures==uint64_t(late)&&
       c.merge.source_nodes==(late?51u:11u)&&c.merge.source_edges==(late?48u:12u)&&c.status.phase==(late?larch3::merger_phase::failed:larch3::merger_phase::ready));
     for(unsigned row=0;row<2;++row){const auto& scan=c.phase.jobs[row].search;const auto& b=c.baseline[row];
@@ -56,7 +56,8 @@ void failed(const char* path,unsigned variant){const bool late=variant==0,genera
         n.initial.rows[row].score==4&&!n.initial.rows[row].ua_score&&b.attempted==late&&b.verified==late&&!b.added&&b.add_attempted==bool(late&&!row));
       if(late)CHECK(b.status==sampling_job_status::succeeded&&b.score==4&&!b.ua_score&&b.nodes==10&&b.edges==9&&b.mutations==4&&
         b.problem==(!row?errc::resource_limit:errc::none)&&c.assigned[row].allocations);
-      else CHECK(!c.assigned[row].allocations&&!b.problem_offset&&b.problem==errc::none);
+      else CHECK(c.baseline_score_status[row]==sampling_job_status::succeeded&&c.baseline_score[row].score==4&&!c.baseline_score[row].ua_score&&
+        c.assigned[row].allocations&&!c.assigned[row].current_bytes&&!b.problem_offset&&b.problem==errc::none);
     }
     CHECK(c.baseline_batch.started==late&&c.baseline_batch.submitted==(late?2u:0u)&&c.baseline_batch.succeeded==(late?2u:0u)&&!c.baseline_batch.failed&&!c.baseline_batch.cancelled&&
       !c.baseline_added&&c.alternatives_added==(late?4u:0u)&&c.replay_batches_attempted==(query?0u:1u)&&c.replay_batches_verified==uint64_t(late)&&c.replay_batches_completed==uint64_t(late));
