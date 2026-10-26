@@ -7,8 +7,13 @@ Exactly five NEW campaigns, **0/5; goal ACTIVE**, baseline App76ddbad/shared
 owns progress. Prioritize actual non-ML larch2 optimizer behavior, batching,
 merge-back and parallelism gaps over cosmetic option proliferation. Compare
 current code with the reference and choose a bounded scientific workload before
-implementation; derive each successor from verified results. Initial audits are
-read-only, with no new code/check claims. Root max4 compilers, independent
+implementation; derive each successor from verified results. Run1 is committed
+in [CAMPAIGN-131.md](../ckit/CAMPAIGN-131.md): automatic ALL-local/uniform
+patience observes the minimum ORIGINAL fresh Fitch sample; minimum-record DP
+and other objective domains remain distinct. Existing five-leaf science pins
+two versus three stopping iterations. Implementation is underway, with no
+qualification result yet; evidence: campaign131-larch163.Hs44o2.
+Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
