@@ -230,13 +230,32 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
       batch.succeeded>w.succeeded || batch.failed>w.failed || batch.cancelled>w.cancelled) return false;
   if (all && (w.queries || w.evaluated || report->queries || report->evaluation_batches_attempted ||
       report->evaluation_batches_verified || report->evaluation_batches_completed)) return false;
+  bool context_matched{}, logical_matched{};
   for (size_t i=0;i<4;++i) {
     const auto& lane=w.last[i]; const auto& r=lane.replay; const auto& a=r.assignment; const auto& t=lane.term;
     if (all && (report->evaluated[i] || report->negative[i] || report->selected_count[i])) return false;
     if (i>=w.last_count) {
-      if (lane.initialized || r.eligible || r.begun || r.rolled_back || a.attempted || a.verified ||
+      if (lane.initialized || lane.row || lane.source_id || lane.generation || lane.rank || lane.native_pairs ||
+          r.eligible || r.begun || r.rolled_back || a.attempted || a.verified ||
           a.add_attempted || a.added || t.attempted || t.complete || t.negative) return false;
       continue;
+    }
+    if (count>1) {
+      uint64_t source_id{};
+      if (lane.row>=count || !checked_add(report->common.start,lane.row,source_id) || lane.source_id!=source_id ||
+          lane.generation>w.last_stage || lane.native_pairs>o.selection.pair_cap ||
+          lane.rank>=lane.native_pairs || r.selected.candidate_index>=lane.native_pairs ||
+          (report->shortlist_applied && lane.rank>=report->shortlist_limit)) return false;
+      if (i && (lane.row<w.last[i-1].row || (lane.row==w.last[i-1].row && lane.rank<=w.last[i-1].rank))) return false;
+      if (report->shortlist_applied && lane.rank &&
+          ((!i && w.attempted==1) || (i && lane.row>w.last[i-1].row))) return false;
+      if (lane.row==w.last_row && lane.source_id==w.last_source_id && lane.generation==w.last_generation) context_matched=true;
+      const auto& logical=report->evaluation_last.jobs[size_t(lane.row)];
+      const auto& selected=logical.selected;
+      if (lane.row==w.last_row && logical.eligible && report->evaluation_last.rank==lane.rank &&
+          selected.candidate_index==r.selected.candidate_index && selected.src==r.selected.src &&
+          selected.dst==r.selected.dst && selected.lca==r.selected.lca &&
+          selected.score==r.selected.score && selected.ua_score==r.selected.ua_score) logical_matched=true;
     }
     if (!r.eligible || unsigned(a.status)>unsigned(sampling_job_status::cancelled) ||
         (lane.initialized && !w.working.owners) || (r.begun && !lane.initialized) ||
@@ -248,6 +267,8 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
         (t.negative && !t.complete) || (t.complete && t.negative!=(t.cost<0)) ||
         (all && (t.attempted || t.complete || t.negative || t.parsimony_delta || t.cost || t.query.novel_partitions))) return false;
   }
+  if (count>1 && w.last_count && (!context_matched ||
+      (report->evaluation_last.jobs[size_t(w.last_row)].eligible && !logical_matched))) return false;
   return true;
 }
 bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {
@@ -293,6 +314,11 @@ bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
   if (!budget("working",w.working) || !budget("output",w.assigned)) return false;
   for (size_t i=0;i<w.last_count;++i) {
     const auto& l=w.last[i]; const auto& r=l.replay; const auto& a=r.assignment; const auto& t=l.term;
+    if (report.common.count>1 && fprintf(output,
+        " last_candidate_wave_lane%zu_row=%llu last_candidate_wave_lane%zu_source_id=%llu last_candidate_wave_lane%zu_generation=%llu last_candidate_wave_lane%zu_rank=%llu last_candidate_wave_lane%zu_native_pairs=%llu",
+        i,static_cast<unsigned long long>(l.row),i,static_cast<unsigned long long>(l.source_id),
+        i,static_cast<unsigned long long>(l.generation),i,static_cast<unsigned long long>(l.rank),
+        i,static_cast<unsigned long long>(l.native_pairs))<0) return false;
     const number fields[]{{"initialized",l.initialized},{"eligible",r.eligible},{"candidate_index",r.selected.candidate_index},
       {"src",r.selected.src},{"dst",r.selected.dst},{"lca",r.selected.lca},{"score",r.selected.score},{"ua_score",r.selected.ua_score},
       {"begun",r.begun},{"rolled_back",r.rolled_back},{"status",uint64_t(a.status)},{"attempted",a.attempted},

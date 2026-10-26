@@ -946,8 +946,8 @@ struct weighted_collect_options {
   uint64_t scan_lanes{1};
   // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
   // 2..4 supports weighted novelty evaluation at COUNT1..4, or canonical strict
-  // automatic ALL materialization at COUNT1. One lane bank is reused row by
-  // row; COUNT>1 wave evaluation is row-major, while B1 keeps its existing
+  // automatic ALL materialization at COUNT1. One lane bank packs the row-major
+  // candidate stream across row boundaries, while B1 keeps its existing
   // ordinal-major order. All rows finish cost evaluation before selected adds.
   // Fresh private WORK/OUTPUT lanes use the existing pool. Within each row,
   // queries/costs retain recipe order; selected replay retains batch rank order.
@@ -1003,6 +1003,10 @@ struct resident_parallel_generation_report {
 };
 struct resident_evaluation_lane_report {
   bool initialized{};
+  // Actual source and logical rank within the physical wave, never pool IDs.
+  // Captured journal bound stays valid after later-stage scans reset. The
+  // five provenance fields add160B per containing report, with no new owners.
+  uint64_t row{}, source_id{}, generation{}, rank{}, native_pairs{};
   // Native candidate_index is the scan journal index, never the worker slot.
   resident_collect_rank_job_report replay{};
   spr_metrics working{};
@@ -1018,7 +1022,7 @@ struct resident_parallel_evaluation_report {
   uint64_t generated{}, queries{}, evaluated{}, total_ns{};
   // Original logical source-row id, unchanged by refresh; generation is
   // separate, and the refreshed sample id remains in last_refresh.rows[].
-  // Every lane in this LAST wave borrows last_row's source and boundary.
+  // Scalars follow the LAST observed lane; each lane carries its own source.
   uint64_t last_source_id{}, last_stage{}, last_generation{}, last_count{}, last_row{};
   // One actual LAST joined batch and its lane observations. These are not
   // source rows. Successful siblings of a failed wave remain destroy-only.
@@ -1056,7 +1060,7 @@ struct resident_merger_auto_best_report {
   // per containing report copy. K does not multiply runtime owners or LIMITs.
   resident_weighted_recipe selected[4][weighted_move_capacity]{};
   resident_collect_rank_report evaluation_last{};
-  resident_weighted_term cost_last[4]{};
+  resident_weighted_term cost_last[4]{}; // LAST terms per row in the entered batch/wave.
   resident_spr_budget query[4]{}; // Retired QUERY histories; zero at node coefficient0.
   resident_parallel_scan_report parallel{}; // All zero when scan_lanes1.
   resident_parallel_verification_report verification{}; // All zero at default1.
