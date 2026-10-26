@@ -193,7 +193,7 @@ constexpr optimize_number_rule optimize_numbers[]{
   {8,1,4,"COUNT must be 1..4"},{9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},
   {10,1,__UINT64_MAX__,"TREE_BYTES must be positive"},{11,1,4,"ITERATIONS must be 1..4"},
   {12,1,4,"PATIENCE must be 1..4"},{3,1,64,"STAGES must be 1..64"},
-  {4,1,__UINT64_MAX__,"PAIR_CAP must be positive"},{5,1,4,"K must be 1..4"}
+  {4,1,__UINT64_MAX__,"PAIR_CAP must be positive"},{5,1,50,"K must be 1..50"}
 };
 constexpr optimize_number_rule optimize_all_k{5,0,0,"ALL K must be 0"};
 constexpr predicate budgeted_matches[]{

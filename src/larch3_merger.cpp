@@ -1234,7 +1234,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   if (!count || count > 4 || !copied.max_iterations || copied.max_iterations > 4 ||
       (!chunk && (!copied.patience || copied.patience > 4)) || !radii.max_stages || radii.max_stages > 64 ||
       selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
-      (!all_moves && (!scoring.max_moves || scoring.max_moves > 4)) || !copied.source_bytes || !copied.initial_tree_bytes ||
+      (!all_moves && (!scoring.max_moves || scoring.max_moves > weighted_move_capacity)) || !copied.source_bytes || !copied.initial_tree_bytes ||
       !scoring.scan_lanes || scoring.scan_lanes > 64 || (scoring.scan_lanes > 1 && !options_.score_bytes) ||
       !scoring.evaluation_lanes || scoring.evaluation_lanes > 4 ||
       (scoring.evaluation_lanes>1 && (count!=1 || (!all_moves && !scoring.novelty_coefficient) ||

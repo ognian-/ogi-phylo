@@ -159,6 +159,11 @@ bool wave_budget_valid(const resident_parallel_budget_totals& b,uint64_t lanes,u
 bool validate_optimizer_execution(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report* report) noexcept {
   const auto& s=o.radii.scoring;
+  if (o.move_policy==automatic_move_policy::weighted_best) {
+    if (!s.max_moves || s.max_moves>weighted_move_capacity) return false;
+    if (report) for (size_t i=0;i<4;++i)
+      if (report->selected_count[i]>s.max_moves) return false;
+  }
   if (o.explicit_scoring && (s.parsimony_coefficient<0 || s.novelty_coefficient<0 ||
       s.delta_ceiling!=-1 || s.all_scored || (s.novelty_coefficient && !s.query_bytes))) return false;
   if (!execution_visible(o)) return true;

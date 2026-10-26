@@ -934,11 +934,12 @@ struct resident_merger_auto_all_report {
   resident_spr_budget controller{}, extracted[4]{}, working[4]{}, assigned[4]{};
   resident_all_novelty_report novelty{};
 };
+inline constexpr uint64_t weighted_move_capacity=50;
 struct weighted_collect_options {
   int32_t parsimony_coefficient{1}, novelty_coefficient{};
   int64_t delta_ceiling{}; // Inclusive; ignored only when all_scored is true.
   bool all_scored{};
-  uint64_t max_moves{1}, query_bytes{uint64_t{128} << 20};
+  uint64_t max_moves{1}, query_bytes{uint64_t{128} << 20}; // Weighted K1..50; default1.
   // 1 preserves the serial scan. 2..64 use ONE auxiliary lane group, with
   // workspace working_bytes/score_bytes LIMITs per lane, reused across rows
   // and radii. MAIN still owns assignment, cost evaluation and merge replay.
@@ -1041,7 +1042,9 @@ struct resident_merger_auto_best_report {
   uint64_t evaluated[4]{}, negative[4]{}, selected_count[4]{}, queries{}, evaluation_ns{}, import_ns{};
   // Prefix selection is not consumable until evaluation_complete. Stable order
   // is (cost,src,dst,candidate_index), retaining duplicate directed occurrences.
-  resident_weighted_recipe selected[4][4]{};
+  // Bounded caller metadata: 14,400B total, 13,248B above the former K4 table
+  // per containing report copy. K does not multiply runtime owners or LIMITs.
+  resident_weighted_recipe selected[4][weighted_move_capacity]{};
   resident_collect_rank_report evaluation_last{};
   resident_weighted_term cost_last[4]{};
   resident_spr_budget query[4]{}; // Retired QUERY histories; zero at node coefficient0.

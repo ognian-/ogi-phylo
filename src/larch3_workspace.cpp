@@ -2222,8 +2222,8 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       weighted->operation.parsimony_coefficient != 1 || weighted->operation.novelty_coefficient ||
       weighted->operation.delta_ceiling != -1 || weighted->operation.all_scored || weighted->operation.max_moves))
     return fail(err,errc::invalid_graph,0,"automatic ALL requires canonical strict unweighted scoring and disabled novelty");
-  if (ranked && (operation.novelty.novelty_penalty || !ranked->operation.max_moves || ranked->operation.max_moves > 4))
-    return fail(err,errc::invalid_graph,0,"weighted best needs K1..4 and no simultaneous positive ALL policy");
+  if (ranked && (operation.novelty.novelty_penalty || !ranked->operation.max_moves || ranked->operation.max_moves > weighted_move_capacity))
+    return fail(err,errc::invalid_graph,0,"weighted best needs K1..50 and no simultaneous positive ALL policy");
   if (query_enabled && !query_limit)
     return fail(err,errc::resource_limit,0,weighted ? "weighted novelty requires a private QUERY limit"
                                                 : "positive novelty penalty requires a private QUERY limit");
