@@ -1,14 +1,16 @@
 # ogi-phylo campaign results
 
-Current C131–135 / larch163–167 authorization is **2/5 ACTIVE**, baseline
-App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Actual [Run2 checkpoint](../ogi-phylo-results/campaign132-larch164.yrz9sQ/run2-completion-checkpoint.json)
-2026-10-26 12:04:21.092217 UTC counts2/5 once, four clean/native idle at
-shared6013216/Cc48f5cf/App5127750/libogi cd0b04f. Same goal ACTIVE; three
-later scopes were unselected at that checkpoint. Run3 is now planned under
-[CAMPAIGN-133.md](../ckit/CAMPAIGN-133.md): authored expression activation and
-automatic weighted raw-score shortlisting, external campaign133-larch165.QZvsrr.
-No Run3 result claimed; two subsequent scopes remain unselected.
-Preceding campaigns remain completed history.
+Current C131–135 / larch163–167 authorization is **3/5 ACTIVE**, baseline
+App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Actual [Run3 checkpoint](../ogi-phylo-results/campaign133-larch165.QZvsrr/run3-completion-checkpoint.json)
+2026-10-26 13:07:58.243036 UTC counts3/5 once, four clean/native idle at
+sharedc16e685/C8334383/App5ded686/libogi cd0b04f. Same goal ACTIVE; two
+later scopes remain unselected. Earlier campaigns remain completed history.
+
+## Campaign165: automatic raw-score windows before novelty
+
+Source `9178558`/SCI `5ded686`/guards `6095971` keep raw topK at NC0 or3K at nonzero NC after complete scans/baseline agreement. Existing cap-sized journals retain original indices; automatic B1/B4 use shortlist ordinals, direct best/radii remain exhaustive. Finite NC−1 top3 excludes a better novelty winner: automatic12N15E4M versus direct13N16E4M. Large32-leaf work168→12 generation/query decisions retains exact42N169E7424M, metadata/weights/genomes/partitions/source-free roundtrip. Frozen query/all-row barriers, failure prefixes, saved/COUNT4/proper and copied LAST guards pass; native stable ties are explicit and reference ties unspecified.
+
+FIRST production19TUs26.178s/142468KiB; disjoint FIRST Release NEW2+OLD6 and NEW ASan/TSan2 3.307/9.300s pass, all12 commands0/zero warnings. Three old count/LAST ports retain raw scans, refresh/import histories and payloads; automatic-only private marker correction preceded freeze/native admission. [Receipts](../ogi-phylo-results/campaign133-larch165.QZvsrr/app-qualification-summary.txt) retain no native failure/repair/retry/replay. No new buffer/owner/LIMIT/option/binding, benchmark or identical reference tie-stream claim; broader coefficient and full non-ML parity boundaries remain.
 
 ## Campaign164: weighted K1..50 and bounded report metadata
 

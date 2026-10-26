@@ -2,7 +2,7 @@
 
 ## Current authorization — C131–135 / larch163–167
 
-Exactly five NEW campaigns, **2/5; goal ACTIVE**, baseline App76ddbad/shared
+Exactly five NEW campaigns, **3/5; goal ACTIVE**, baseline App76ddbad/shared
 6ffeeea/Caba3d82/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-five-campaign-continuation--c131135--larch163167)
 owns progress. Prioritize actual non-ML larch2 optimizer behavior, batching,
 merge-back and parallelism gaps over cosmetic option proliferation. Compare
@@ -12,16 +12,25 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
-## Campaign165 — reference weighted raw-score shortlist: planned
+## Campaign165 — reference weighted raw-score shortlist: complete
 
-The committed [Run3 contract](../ckit/CAMPAIGN-133.md) owns header/workspace/
-automatic-response changes: automatic weighted rounds keep K raw candidates
-at NC0 or3K at nonzero NC before materialization/novelty. Reuse cap-sized rank
-journals and original indices; stable native ties are explicit, reference ties
-unspecified. Direct exhaustive APIs, ALL/random/drift stay separate. Conditional
-LAST facts, finite-window science,168→12 work witness, prefix/owner/copied bounds
-and focused Release/new A/T checks; external campaign133-larch165.QZvsrr.
-Count2/5 ACTIVE, two later scopes unselected; no new owner or timing gate.
+Source `9178558`/SCI `5ded686`/guards `6095971` shortlist automatic weighted
+raw candidates to K (NC0) or3K (nonzero NC), using existing cap-sized journals.
+Outside-window novelty winner gives exact automatic12/15/4 versus exhaustive
+13/16/4;32-leaf work falls168→12 generation/query decisions with unchanged
+42N169E7424M. Original IDs versus ordinals, frozen queries, real prefixes,
+saved/COUNT4/proper/source-free owners and copied LAST guards pass. Direct
+best/radii stay exhaustive; stable native ties and reference tie/coefficient
+boundaries remain explicit.
+
+FIRST production19TUs26.178s/142468KiB; disjoint FIRST Release8 and NEW
+ASan/TSan2 3.307/9.300s pass, all12 commands0/zero warnings. A private automatic-
+only marker was corrected before native freeze; no native failure/repair/retry.
+[Receipts](../ogi-phylo-results/campaign133-larch165.QZvsrr/app-qualification-summary.txt) retain costs;
+no new owner/LIMIT, benchmark or full-parity claim. Actual [Run3 checkpoint](../ogi-phylo-results/campaign133-larch165.QZvsrr/run3-completion-checkpoint.json)
+2026-10-26 13:07:58.243036 UTC counts3/5 once, four clean/native idle at
+sharedc16e685/C8334383/App5ded686/libogi cd0b04f. Same goal ACTIVE; two
+later scopes remain unselected.
 
 ## Campaign164 — weighted K50 capacity: complete
 
