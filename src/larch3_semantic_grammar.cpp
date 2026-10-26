@@ -661,6 +661,14 @@ optimize_number_rule optimize_execution_numeric_rule(size_t number) noexcept {
   };
   return number<4 ? rules[number] : optimize_number_rule{};
 }
+optimize_number_rule optimize_scoring_numeric_rule(size_t number) noexcept {
+  static constexpr optimize_number_rule rules[]{
+    {1,0,uint64_t(__INT32_MAX__),"PC must be 0..2147483647"},
+    {2,0,uint64_t(__INT32_MAX__),"NC must be 0..2147483647"},
+    {3,0,__UINT64_MAX__,"QUERY exceeds uint64"}
+  };
+  return number<3 ? rules[number] : optimize_number_rule{};
+}
 ckit::grammar::semantic_description const& remaining_command_semantics() noexcept { return remaining_meaning; }
 
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept {

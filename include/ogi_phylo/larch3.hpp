@@ -1199,6 +1199,9 @@ struct automatic_round_options {
   // Owned begin otherwise chooses scan_lanes=workers. Opt-in preserves the
   // caller's configured scan lanes; continuation binds this choice and policy.
   bool explicit_scan_lanes{};
+  // Authored scoring provenance for copied policy responses. Script exposes
+  // nonnegative coefficients and strict delta-1; the native signed API is broader.
+  bool explicit_scoring{};
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};

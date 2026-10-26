@@ -502,6 +502,21 @@ bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
   if (begin > end || end > bytes.size) return fail(err, errc::malformed, 0, "invalid path literal span");
   return decode_path({bytes.data + size_t(begin), size_t(end - begin)}, destination, err, allow_dash);
 }
+bool apply_optimizer_scoring(const ckit::graph& graph,ckit::region_handle owner,uint64_t kind,
+    automatic_round_options& operation,error& err,size_t position) noexcept {
+  const auto policy=graph.fact(owner,grammar_detail::optimize_scoring_policy_key);
+  if (!policy.present) return true;
+  const auto& p=policy.value;
+  bool valid=p.words[0]==kind && p.words[1]<=uint64_t(__INT32_MAX__) && p.words[2]<=uint64_t(__INT32_MAX__) &&
+    (!p.words[2] || p.words[3]) && graph.fact(owner,grammar_detail::optimize_execution_policy_key).present;
+  for (size_t i=4;i<16;++i) valid=valid && !p.words[i];
+  if (operation.move_policy==automatic_move_policy::all_profitable) valid=valid && p.words[1]==1 && !p.words[2];
+  if (!valid) return fail(err,errc::malformed,position,"optimizer scoring policy refinement did not complete");
+  operation.explicit_scoring=true; auto& scoring=operation.radii.scoring;
+  scoring.parsimony_coefficient=int32_t(p.words[1]); scoring.novelty_coefficient=int32_t(p.words[2]);
+  scoring.delta_ceiling=-1; scoring.all_scored=false; scoring.query_bytes=p.words[3];
+  return true;
+}
 bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owner,uint64_t kind,
     size_t count,automatic_round_options& operation,error& err,size_t position) noexcept {
   const auto policy=graph.fact(owner,grammar_detail::optimize_execution_policy_key);
@@ -510,7 +525,8 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   bool valid=p.words[0]==kind && p.words[1]>=1 && p.words[1]<=64 && p.words[2]>=1 && p.words[2]<=4;
   for (size_t i=5;i<16;++i) valid=valid && !p.words[i];
   uint64_t bytes{};
-  if (p.words[2]>1) valid=valid && count==1 && operation.move_policy==automatic_move_policy::all_profitable &&
+  if (p.words[2]>1) valid=valid && count==1 &&
+    (operation.move_policy==automatic_move_policy::all_profitable || operation.radii.scoring.novelty_coefficient!=0) &&
     p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
   if (!valid) return fail(err,errc::malformed,position,"optimizer execution policy refinement did not complete");
   operation.explicit_scan_lanes=true; auto& scoring=operation.radii.scoring;
@@ -532,6 +548,18 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     for (const auto& expression:execution.expressions) {
       const raw_token_range range{expression.begin,expression.end}; uint64_t unused{};
       if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return false;
+    }
+    if (execution.scoring_range.present) {
+      grammar_detail::optimize_scoring_syntax scoring{};
+      const auto status=grammar_detail::recognize_optimize_scoring(context,execution.scoring_range,execution.inner.wrapper,scoring);
+      if (status!=ckit::grammar::status::matched) {
+        delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_scoring_signature()
+          : "optimizer scoring grammar configuration failure",scoring.problem); return false;
+      }
+      for (const auto& expression:scoring.expressions) {
+        const raw_token_range range{expression.begin,expression.end}; uint64_t unused{};
+        if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return false;
+      }
     }
     return true;
   };
@@ -1010,6 +1038,8 @@ struct optimize_semantic_input {
   ckit::region_handle predecessor{};
   ckit::fact_value execution{};
   bool execution_ready{};
+  ckit::fact_value scoring{};
+  bool scoring_ready{};
 };
 ckit::grammar::native_result prepare_object_command(ckit::context& context,
     void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
@@ -1230,7 +1260,7 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
     problem=diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  native.execution={}; native.execution_ready=false;
+  native.execution={}; native.execution_ready=false; native.scoring={}; native.scoring_ready=false;
   auto begin=next_meaningful(context,0,context.token_count());
   auto end=meaningful_end(context,begin,context.token_count());
   if (end>begin && punctuation(context,end-1,";")) end=meaningful_end(context,begin,end-1);
@@ -1266,7 +1296,7 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
     const auto use=range_source(context,range); policy.words[rule.word]=number;
     if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
     if (i==1 && number>1) {
-      if (rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable) {
+      if (rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable && !execution.scoring_range.present) {
         diagnostics.fail("B > 1 requires all_profitable",use); return failed();
       }
       if (kind==grammar_detail::merger_optimize_kind && command.words[8]!=1) {
@@ -1282,6 +1312,31 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
         diagnostics.fail("candidate wave LIMIT plan exceeds uint64",use); return failed();
       }
     }
+  }
+  if (execution.scoring_range.present) {
+    grammar_detail::optimize_scoring_syntax scoring{};
+    if (grammar_detail::recognize_optimize_scoring(context,execution.scoring_range,execution.inner.wrapper,scoring)!=ckit::grammar::status::matched) {
+      diagnostics.fail(grammar_detail::optimize_scoring_signature(),scoring.problem); return failed();
+    }
+    ckit::fact_value score{}; score.words[0]=kind;
+    for (size_t i=0;i<3;++i) {
+      const auto rule=grammar_detail::optimize_scoring_numeric_rule(i);
+      const raw_token_range range{scoring.expressions[i].begin,scoring.expressions[i].end}; uint64_t number{};
+      if (!numeric_expression{context,diagnostics,range,true,command.words[environment_word]}.read(number)) return failed();
+      const auto use=range_source(context,range); score.words[rule.word]=number;
+      if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+      if (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable &&
+          ((i==0 && number!=1) || (i==1 && number!=0))) {
+        diagnostics.fail("ALL requires PC1 and NC0",use); return failed();
+      }
+      if (i==1 && policy.words[2]>1 && rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable && !number) {
+        diagnostics.fail("NC must be positive when B > 1",use); return failed();
+      }
+      if (i==2 && score.words[2] && !number) {
+        diagnostics.fail("QUERY must be positive when NC > 0",use); return failed();
+      }
+    }
+    native.scoring=score; native.scoring_ready=true;
   }
   native.execution=policy; native.execution_ready=true; return native_result::ready;
 }
@@ -1368,6 +1423,9 @@ void resolve_optimize_session_command(ckit::context& context,ckit::delta& delta)
   if (status==ckit::grammar::status::matched && native.execution_ready &&
       !delta.emit(grammar_detail::optimize_execution_policy_key,native.execution,ckit::fact_domain::semantic))
     delta.fail("optimizer execution policy output limit",context.subject().source);
+  if (status==ckit::grammar::status::matched && native.scoring_ready &&
+      !delta.emit(grammar_detail::optimize_scoring_policy_key,native.scoring,ckit::fact_domain::semantic))
+    delta.fail("optimizer scoring policy output limit",context.subject().source);
   if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
       status!=ckit::grammar::status::native_error)
     delta.fail("optimizer session semantic grammar configuration failure",context.subject().source);
@@ -1459,6 +1517,9 @@ void resolve_optimize_drift_command(ckit::context& context,ckit::delta& delta) n
     if (native.predecessor.execution_ready &&
         !delta.emit(grammar_detail::optimize_execution_policy_key,native.predecessor.execution,ckit::fact_domain::semantic))
       delta.fail("optimizer execution policy output limit",context.subject().source);
+    if (native.predecessor.scoring_ready &&
+        !delta.emit(grammar_detail::optimize_scoring_policy_key,native.predecessor.scoring,ckit::fact_domain::semantic))
+      delta.fail("optimizer scoring policy output limit",context.subject().source);
   } else if (status!=ckit::grammar::status::blocked && status!=ckit::grammar::status::native_error)
     delta.fail("optimizer drift semantic grammar configuration failure",context.subject().source);
 }
@@ -1614,6 +1675,9 @@ void resolve_optimize_command(ckit::context& context,ckit::delta& delta) noexcep
   if (status==ckit::grammar::status::matched && native.execution_ready &&
       !delta.emit(grammar_detail::optimize_execution_policy_key,native.execution,ckit::fact_domain::semantic))
     delta.fail("optimizer execution policy output limit",context.subject().source);
+  if (status==ckit::grammar::status::matched && native.scoring_ready &&
+      !delta.emit(grammar_detail::optimize_scoring_policy_key,native.scoring,ckit::fact_domain::semantic))
+    delta.fail("optimizer scoring policy output limit",context.subject().source);
   if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
       status!=ckit::grammar::status::native_error)
     delta.fail("optimizer semantic grammar configuration failure",context.subject().source);
@@ -4227,7 +4291,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             operation.root_policy=mutation_record_root_policy::exclude_ua;
             operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
         }
-        if (!apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),1,operation,err,region.source.begin)) return failed();
+        if (!apply_optimizer_scoring(impl_->graph,region.handle,uint64_t(kind),operation,err,region.source.begin) ||
+            !apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),1,operation,err,region.source.begin)) return failed();
         if (drift_begin) {
           const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
           if (!policy.present || policy.value.words[0]!=uint64_t(kind) || policy.value.words[1]>1 || policy.value.words[2]>1 ||
@@ -4362,7 +4427,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           operation.root_policy=mutation_record_root_policy::exclude_ua;
           operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
       }
-      if (!apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),size_t(value.words[8]),operation,err,region.source.begin)) return failed();
+      if (!apply_optimizer_scoring(impl_->graph,region.handle,uint64_t(kind),operation,err,region.source.begin) ||
+          !apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),size_t(value.words[8]),operation,err,region.source.begin)) return failed();
       if (!workspace.collect_merger_auto_rounds(merger,value.words[7],size_t(value.words[8]),operation,report,err)) {
         if (report.public_add_attempts) ++impl_->committed;
         return failed();

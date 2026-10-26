@@ -41,6 +41,7 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
       x.source_bytes != y.source_bytes || x.initial_tree_bytes != y.initial_tree_bytes ||
       x.sampling_policy != y.sampling_policy || x.sampling_domain != y.sampling_domain || x.root_policy != y.root_policy ||
       x.move_policy != y.move_policy || x.explicit_scan_lanes != y.explicit_scan_lanes ||
+      x.explicit_scoring != y.explicit_scoring ||
       c.iteration != d.iteration || c.switch_after != d.switch_after || c.min_leaves != d.min_leaves ||
       c.max_leaves != d.max_leaves || c.selection_seed != d.selection_seed || c.radius != d.radius ||
       c.pair_cap != d.pair_cap || c.novelty.novelty_penalty != d.novelty.novelty_penalty ||
