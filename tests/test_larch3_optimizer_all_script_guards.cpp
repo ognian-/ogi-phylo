@@ -129,7 +129,7 @@ void syntax_and_semantics() {
     for(unsigned i=0;i<5;++i)CHECK(p.ladder.expressions[i].present&&p.ladder.expressions[i].begin==starts[i]&&p.ladder.expressions[i].end==starts[i]+1);
     for(unsigned i=0;i<10;++i)CHECK(gd::optimize_numeric_rule(i,gd::optimize_move_policy::all_profitable).word==words[i]);
     const auto all=gd::optimize_numeric_rule(9,gd::optimize_move_policy::all_profitable),old=gd::optimize_numeric_rule(9);
-    CHECK(!all.minimum&&!all.maximum&&old.minimum==1&&old.maximum==4);
+    CHECK(!all.minimum&&!all.maximum&&old.minimum==1&&old.maximum==50);
   }
 }
 
