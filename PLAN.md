@@ -2,24 +2,38 @@
 
 ## Current authorization — C126–130 / larch158–162
 
-Exactly FIVE NEW campaigns, **4/5; goal ACTIVE**, clean baseline Appfbb7369/
+Exactly FIVE NEW campaigns, **5/5 COMPLETE**, clean baseline Appfbb7369/
 shared d1e32c3/C9829eb9/libogi cd0b04f. The [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c126130--larch158162)
 owns progress. Prior ten campaigns remain complete history. Root max4 compilers,
 C2+App2; independent source/science review, focused checks, honest incremental
 costs/local commits and actual clean/native-idle counts. Derive each successor
 from verified results; complete exactly five then stop, no pushes or extra gate.
 
-## Campaign162 — scripted weighted scoring: planned, final campaign
+## Campaign162 — scripted weighted scoring: complete, final campaign
 
-The committed [final contract](../ckit/CAMPAIGN-130.md) admits optional
-scoring(PC,NC,QUERY) inside execution with same-owner facts, saved binding and
-conditional validated responses. Nonnegative signed32 magnitudes retain strict
-threshold-1/K bounds; weighted B2..4 requires NC>0 and ALL remains canonical.
-Fold base10/execution4/scoring3/drift6 after NOFOLD/name gates. Exact typed/script
-PC3/NC1 K4 star14/29/16 and PC0/NC1 rejection-only refresh14/19/15, source-free
-owners, numeric/copied-writer/EPIPE guards and focused Release/NEW A/T. Nine
-production paths; no workspace/kernel/pool change. External
-campaign130-larch162.67Km6H; count4/5 ACTIVE, then stop after five.
+Source `feee728`+`e3eaabf`, tests `17f8b2b`/`7d06e5f`, add nested
+scoring(PC,NC,QUERY), same-owner facts and saved explicit scoring. PC/NC are
+nonnegative signed32, threshold remains-1; weighted B2..4 requires NC>0.
+NOFOLD23/name/base10→execution4→scoring3→drift6 order, conditional prevalidated
+policy/signed LAST fields and old bytes remain. NC0 QUERY stays inactive.
+Pure six-candidate PC3/NC1 novelty2/cost-1 science retains K4 14N29E16M;
+saved PC0/NC1 zero-ALT candidates still refresh through TOTAL2 to14N19E15M.
+QUERY1 failure prefixes, binding/overflow/copied-writer/EPIPE and full16/source-
+free ownership checks pass; evaluation waves remain distinct from selected replay.
+
+FIRST production21TUs26.972s/142552KiB, Release9 and NEW ASan/TSan2 .384/.710s
+pass, all10 commands0 with zero warnings and no failure/repair/retry/passing
+replay/benchmark. [Receipts](../ogi-phylo-results/campaign130-larch162.67Km6H/app-qualification-summary.txt)
+retain incremental costs; actual changed production cone is eight files,
+resume-response stays unchanged. No workspace/kernel/pool change. Actual
+[final checkpoint](../ogi-phylo-results/campaign130-larch162.67Km6H/run5-completion-checkpoint.json)
+2026-10-26 10:03:40.618491 UTC counts5/5 once, four clean/native idle. Stop;
+no sixth campaign or further native work is selected.
+
+Full non-ML larch2 parity remains incomplete. Script access to broader native
+signed/threshold options, COUNT>1/random candidate waves and reference RNG/no-op/
+batching differences remain beyond this sequence. The earlier168-candidate
+single observations are bounded evidence, not a broad scaling or timing claim.
 
 ## Campaign161 — scripted execution policy: complete
 

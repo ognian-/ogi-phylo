@@ -1,6 +1,6 @@
 # ogi-phylo campaign results
 
-Current authorization C126–130 / larch158–162 is **4/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
+Authorization C126–130 / larch158–162 is **5/5 COMPLETE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted. Stop after five; no sixth campaign is selected.
 
 Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active.
 
@@ -8,7 +8,15 @@ Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-c
 
 [Run3 checkpoint](../ogi-phylo-results/campaign128-larch160.E2vlxI/run3-completion-checkpoint.json)2026-10-26 08:54:11.427841 UTC records four clean/native idle at shared6d13f11/Cabcf0af/Appeee0b13/libogi cd0b04f, counting3/5 once.
 
-[Run4 checkpoint](../ogi-phylo-results/campaign129-larch161.sGcPL8/run4-completion-checkpoint.json)2026-10-26 09:26:10.500545 UTC records four clean/native idle at sharedcfbfcce/C094d62e/App29c0daf/libogi cd0b04f, counting4/5 once. Final [Run5 contract](../ckit/CAMPAIGN-130.md) admits C130 block assertions and App162 scripted weighted scoring, external campaign130-larch162.67Km6H. No final result claimed; then stop at five.
+[Run4 checkpoint](../ogi-phylo-results/campaign129-larch161.sGcPL8/run4-completion-checkpoint.json)2026-10-26 09:26:10.500545 UTC records four clean/native idle at sharedcfbfcce/C094d62e/App29c0daf/libogi cd0b04f, counting4/5 once.
+
+The actual [final checkpoint](../ogi-phylo-results/campaign130-larch162.67Km6H/run5-completion-checkpoint.json)2026-10-26 10:03:40.618491 UTC records four clean/native idle at shared5ffe574/Cef0aead/App7d06e5f/libogi cd0b04f and counts5/5 once. All five campaigns are complete; implementation stops.
+
+## Campaign162: authored weighted execution scoring
+
+Source `feee728`+`e3eaabf`, tests `17f8b2b`/`7d06e5f`, add nested nonnegative signed32 PC/NC/QUERY policy, same-owner facts and saved explicit scoring. Main16 geometry and NOFOLD/name/base10→execution4→scoring3→drift6 order stay. Conditional copied responses validate flagged strict profiles before output; NC0 QUERY remains inactive, and old/unflagged native bytes remain. Six PC3/NC1 novelty2/cost-1 recipes retain exact K4 14N29E16M/physical64N58E; saved PC0/NC1 zero-ALT candidates still refresh through TOTAL2/PRE5→4 to14N19E15M. Real QUERY1 prefix, fixed binding/overflow/copied writers/EPIPE and full16/source-free retired owners pass.
+
+FIRST production21TUs26.972s/142552KiB, Release9 and NEW ASan/TSan2 .384/.710s pass, all10 commands0 with zero warnings, no failure/repair/retry/passing replay/benchmark. [Receipts](../ogi-phylo-results/campaign130-larch162.67Km6H/app-qualification-summary.txt) retain incremental costs and final hashes; eight production files changed, resume-response reused unchanged. No workspace/kernel/pool change. Full non-ML parity remains incomplete: script access to broader native signed/threshold policies, COUNT>1/random waves and reference RNG/no-op/batching differences remain. Earlier168-candidate single observations support only their bounded profiles. No sixth campaign or further native work is selected.
 
 ## Campaign161: authored execution and copied wave responses
 
