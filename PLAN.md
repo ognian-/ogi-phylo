@@ -12,6 +12,17 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
+## Campaign165 — reference weighted raw-score shortlist: planned
+
+The committed [Run3 contract](../ckit/CAMPAIGN-133.md) owns header/workspace/
+automatic-response changes: automatic weighted rounds keep K raw candidates
+at NC0 or3K at nonzero NC before materialization/novelty. Reuse cap-sized rank
+journals and original indices; stable native ties are explicit, reference ties
+unspecified. Direct exhaustive APIs, ALL/random/drift stay separate. Conditional
+LAST facts, finite-window science,168→12 work witness, prefix/owner/copied bounds
+and focused Release/new A/T checks; external campaign133-larch165.QZvsrr.
+Count2/5 ACTIVE, two later scopes unselected; no new owner or timing gate.
+
 ## Campaign164 — weighted K50 capacity: complete
 
 Source `89e4310`/SCI `1ecf4b0`/guards `ffe9a9e` support K1..50 with fixed
@@ -30,7 +41,7 @@ retain all12 commands/original failure, no production repair/passing replay or
 benchmark. Actual [Run2 checkpoint](../ogi-phylo-results/campaign132-larch164.yrz9sQ/run2-completion-checkpoint.json)
 2026-10-26 12:04:21.092217 UTC counts2/5 once, four clean/native idle at
 shared6013216/Cc48f5cf/App5127750/libogi cd0b04f. Same goal ACTIVE; three
-later scopes remain unselected.
+later scopes were unselected at this checkpoint.
 
 ## Campaign163 — original ALL-source patience objectives: complete
 
