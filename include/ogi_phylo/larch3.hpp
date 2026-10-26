@@ -944,9 +944,11 @@ struct weighted_collect_options {
   // and radii. MAIN still owns assignment, cost evaluation and merge replay.
   uint64_t scan_lanes{1};
   // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
-  // 2..4 requires COUNT1 and nonzero novelty. Only candidate evaluation uses
-  // fresh private WORK/OUTPUT lanes on the existing pool; queries/costs and
-  // selected replay/import retain their original order. Both caps must be
+  // 2..4 requires COUNT1: weighted novelty evaluation, or canonical strict
+  // automatic ALL materialization. Fresh private WORK/OUTPUT lanes use the
+  // existing pool. Weighted queries/costs and selected replay keep their order.
+  // ALL imports a wave in ordinal order only after generation/verification of
+  // the whole wave; a later add failure retains its real prefix. Both caps must be
   // positive. The aggregate plan reserves lanes*(WORK+OUTPUT), without sharing
   // either owner with MAIN, QUERY, a sibling lane or a source generation.
   uint64_t evaluation_lanes{1}, evaluation_work_bytes{}, evaluation_output_bytes{};
@@ -997,14 +999,18 @@ struct resident_parallel_generation_report {
 };
 struct resident_evaluation_lane_report {
   bool initialized{};
-  // Native candidate_index remains the recipe ordinal, not the worker slot.
+  // Native candidate_index is the scan journal index, never the worker slot.
   resident_collect_rank_job_report replay{};
   spr_metrics working{};
   resident_weighted_term term{};
 };
 struct resident_parallel_evaluation_report {
+  // completed follows ordered query/cost for weighted evaluation, or ordered
+  // imports for automatic ALL. verified is the full generation/rollback barrier.
   uint64_t lanes{}, lane_reserved_bytes{}, attempted{}, verified{}, completed{};
   uint64_t initialized_lanes{}, submitted{}, succeeded{}, failed{}, cancelled{};
+  // Automatic ALL reuses these materialization/owner facts with queries and
+  // evaluated zero and every lane term unattempted; no weighted recipes arise.
   uint64_t generated{}, queries{}, evaluated{}, total_ns{};
   // Original logical source-row id, unchanged by refresh; generation is
   // separate, and the refreshed sample id remains in last_refresh.rows[].
@@ -1018,7 +1024,7 @@ struct resident_parallel_evaluation_report {
 };
 struct resident_merger_auto_best_report {
   // Same selection/baseline/strict native scan/lifecycle/cumulative MERGE facts.
-  // common.last and replay_batches_* describe SELECTED imports only; native
+  // In weighted mode common.last/replay_batches_* describe SELECTED imports; native
   // strict ranked_moves are not weighted eligibility counts. phase.publication
   // is LAST actual assignment (possibly evaluation when nothing is selected).
   // MAIN histories include evaluation/replay and serial scans only. Auxiliary
@@ -1026,7 +1032,7 @@ struct resident_merger_auto_best_report {
   resident_merger_auto_all_report common{};
   weighted_collect_options operation{};
   bool evaluation_complete{}, captured{};
-  // At evaluation_lanes>1 these count actual wave calls. evaluation_last keeps
+  // For weighted evaluation at lanes>1 these count actual wave calls. evaluation_last keeps
   // the original source row/LAST recipe; its batch stays zero and the physical
   // batch/lanes are reported only in evaluation_waves below.
   uint64_t partition_prefix{}, evaluation_batches_attempted{}, evaluation_batches_verified{}, evaluation_batches_completed{};
@@ -1042,6 +1048,9 @@ struct resident_merger_auto_best_report {
   resident_parallel_scan_report parallel{}; // All zero when scan_lanes1.
   resident_parallel_verification_report verification{}; // All zero at default1.
   resident_parallel_generation_report generation{}; // All zero at G1.
+  // ALL uses this side report for materialization only. Its weighted counters
+  // above stay zero; common replay_batches count waves, and common.last.rank
+  // remains the logical replay ordinal with batch zero (physical batch here).
   resident_parallel_evaluation_report evaluation_waves{}; // All zero at B1.
 };
 namespace weighted_collect_detail {

@@ -2211,9 +2211,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   if (!scan_lanes || scan_lanes > 64 || (scan_lanes > 1 && !options_.score_bytes))
     return fail(err,errc::resource_limit,0,"weighted scans need lanes1..64 and a positive parallel SCORE limit");
   if (!evaluation_lanes || evaluation_lanes>4 || (evaluation_lanes>1 &&
-      (!ranked || count!=1 || !ranked->operation.novelty_coefficient ||
-       !ranked->operation.evaluation_work_bytes || !ranked->operation.evaluation_output_bytes)))
-    return fail(err,errc::resource_limit,0,"evaluation waves need COUNT1, lanes2..4, novelty and positive private WORK/OUTPUT limits");
+      (count!=1 || (!ranked && !all_moves) || (ranked && !ranked->operation.novelty_coefficient) ||
+       !weighted->operation.evaluation_work_bytes || !weighted->operation.evaluation_output_bytes)))
+    return fail(err,errc::resource_limit,0,"candidate waves need COUNT1, lanes2..4, weighted novelty or strict ALL and positive private limits");
   if (radii && (!radii->operation.max_stages || radii->operation.max_stages > 64 || operation.radius != 2))
     return fail(err,errc::resource_limit,0,"weighted radius ladder needs max stages1..64 and initial radius2");
   if (radii && radii->operation.refresh_whole && !radii->operation.refresh_source_bytes)
@@ -2269,7 +2269,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       !checked_mul(lane_limits,scan_lanes,lane_limits)))
     return fail(err,errc::overflow,0,"parallel scan lane LIMITs overflow");
   if (evaluation_lanes>1 &&
-      (!checked_add(ranked->operation.evaluation_work_bytes,ranked->operation.evaluation_output_bytes,evaluation_limits) ||
+      (!checked_add(weighted->operation.evaluation_work_bytes,weighted->operation.evaluation_output_bytes,evaluation_limits) ||
        !checked_mul(evaluation_limits,evaluation_lanes,evaluation_limits)))
     return fail(err,errc::overflow,0,"evaluation lane LIMITs overflow");
   if (!checked_add(options_.output_bytes,options_.working_bytes,per_row) ||
@@ -2333,7 +2333,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       weighted && verify_lanes>1 ? &weighted->verification : nullptr,
       weighted && generate_lanes>1 ? &weighted->generation : nullptr};
     graph initial_trees[4]{}, fragments[4]{}; const graph* sources[4]{}; bool proper[4]{};
-    evaluation_wave_group evaluation{controller,ranked};
+    evaluation_wave_group evaluation{controller,weighted};
     sampling_executor executor{};
     const auto initialize_executor = [&]() noexcept {
       const sampling_batch_options options{.memory=&controller,.workers=options_.workers,
@@ -3013,6 +3013,79 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         return !cancelled();
       };
       bool stage_has_candidates{};
+      const auto materialize_all_waves = [&]() noexcept {
+        auto& waves=radius_details->evaluation_waves;
+        const auto& native=collect_jobs[0].report;
+        uint64_t ordinal{};
+        while (ordinal<native.ranked_moves) {
+          radius_spr_rank recipes[4]{}; size_t size{}; const auto first=ordinal;
+          while (ordinal<native.ranked_moves && size<size_t(radius_details->operation.evaluation_lanes))
+            recipes[size++]=collect_jobs[0].ranks[size_t(ordinal++)];
+          stage_has_candidates=true;
+          if (cancelled()) return false;
+          all->last={}; ++all->replay_batches_attempted;
+          struct wave_cleanup {
+            evaluation_wave_group& owner;
+            ~wave_cleanup() { owner.retire(); }
+          } cleanup{*feedback->evaluation};
+          const bool generated=feedback->evaluation->run(executor,*sources[0],recipes,size,
+            collect_jobs[0].options,collect_jobs[0].algorithm,start,
+            radii ? feedback->radius_stage : 0,radii ? radii->source_generation[0] : 0,err);
+          report.publication=waves.last_batch;
+          report.cancelled=report.cancelled || waves.last_batch.cancelled!=0;
+          const auto observe = [&](size_t i) noexcept {
+            const auto& lane=waves.last[i];
+            feedback->rank=size_t(first+i); all->last={}; auto& last=all->last;
+            last.rank=first+i; last.eligible=1; last.jobs[0]=lane.replay;
+            last.source_current_bytes=feedback->source_current(count);
+            last.controller_current_bytes=controller.current();
+            auto& observed=report.jobs[0];
+            if (lane.initialized) {
+              const auto& job=feedback->evaluation->job(i);
+              observed.status=observed.publication_status=job.status;
+              observed.compact=job.compact; observed.reassignment=job.reassignment; observed.validation=job.validation;
+              observed.publication_ns=job.total_ns;
+            }
+            if (!lane.initialized || (lane.replay.problem!=errc::none &&
+                observed.publication_status==sampling_job_status::pending))
+              observed.status=observed.publication_status=sampling_job_status::failed;
+            observed.problem=lane.replay.problem; observed.problem_offset=lane.replay.problem_offset;
+          };
+          if (!generated) {
+            size_t failed{};
+            while (failed<size && waves.last[failed].replay.problem==errc::none) ++failed;
+            if (failed==size) {
+              failed=0;
+              while (failed+1<size && waves.last[failed].replay.assignment.verified) ++failed;
+            }
+            observe(failed);
+            // A generation-failed wave imports nothing, including successful
+            // siblings; earlier completed waves remain in the retained owner.
+            return false;
+          }
+          ++all->replay_batches_verified;
+          for (size_t i=0;i<size;++i) {
+            observe(i);
+            if (cancelled()) return false;
+            auto& replay=all->last.jobs[0]; auto& record=replay.assignment;
+            record.add_attempted=true;
+            if (radii) { ++radii->public_add_attempts; ++radii->stages[feedback->radius_stage].public_add_attempts; }
+            const auto started=clock_ns(); const auto& output=feedback->evaluation->output(i);
+            record.added=fragments && feedback->fragment_sink(0)
+              ? feedback->merger.add_fragment_contexts(output,err) : feedback->merger.add(output,err);
+            record.add_ns=clock_ns()-started;
+            if (!record.added) {
+              replay.problem=record.problem=err.code; replay.problem_offset=record.problem_offset=err.offset;
+              waves.last[i].replay=replay;
+              return false;
+            }
+            waves.last[i].replay=replay; feedback->added(false,0);
+          }
+          if (cancelled()) return false;
+          ++all->replay_batches_completed; ++waves.completed;
+        }
+        return !cancelled();
+      };
       const auto evaluate_waves = [&]() noexcept {
         auto& waves=weighted->evaluation_waves;
         const auto& native=collect_jobs[0].report;
@@ -3112,6 +3185,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           ~pass_timer() { if (total) *total = clock_ns()-start; }
         } observed_time{weighted ? (evaluating ? &weighted->evaluation_ns : &weighted->import_ns) : nullptr,
                         weighted ? clock_ns() : 0};
+        if (!weighted && feedback->evaluation) return materialize_all_waves();
         if (evaluating && feedback->evaluation) {
           if (!evaluate_waves()) return false;
           weighted->evaluation_complete=true;
