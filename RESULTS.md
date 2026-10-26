@@ -1,10 +1,29 @@
 # ogi-phylo campaign results
 
-Current authorization C126–130 / larch158–162 is **1/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
+Current authorization C126–130 / larch158–162 is **2/5 ACTIVE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted.
 
 Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active.
 
-Run2 App159 is planned in three native files: evaluation_lanes1 default, opt-in2..4 for COUNT1 weighted novelty only with explicit private WORK/OUTPUT caps, existing-pool generation followed by ordered serial query/cost and unchanged selected replay/import. Typed side wave observations and drained failure/refresh lifetimes remain explicit; ALL/random waves, new pool/kernel/syntax/response constructors are outside. External campaign127-larch159.R0qPg5; no implementation/check result claimed. Three later scopes remain unselected; a bounded168-candidate measurement is optional after compiler drain with no speed gate.
+[Run2 checkpoint](../ogi-phylo-results/campaign127-larch159.R0qPg5/run2-completion-checkpoint.json)2026-10-26 08:03:54.660884 UTC records four clean/native idle at shared011323c/C194d165/App1583ab1/libogi cd0b04f, counting2/5 once. The same goal remains active.
+
+Run3 is selected under the committed [contract](../ckit/CAMPAIGN-128.md): full current-integer sizeof(expr) and COUNT1 strict-ALL materialization waves. External campaign128-larch160.E2vlxI; no Run3 result claimed, two later scopes unselected.
+
+## Campaign159: COUNT1 weighted novelty evaluation waves
+
+Source `8807f3a`/tests `11be6fa`+TEST `1583ab1` add B2..4 explicit private lanes on the existing pool, preserving B1. Joined generation/rollback precedes ordered frozen-prefix cost and unchanged selected imports; side metrics/source LAST/saved caps remain explicit. Six-recipe4+2 waves retain K4 14N29E16M, refresh14N19E15M, proper fixed-UA13N22E/full16/source-free payloads. Exact232MiB versus184MiB B1 and joined OUTPUT1 baseline-prefix guards pass.
+
+Production19TUs26.922s/140456KiB passes. FIRST Release7/8 retains NEW2/old5; stale App158 old weighted_parallel expectations port narrowly, and failed-old-only retry.364s completes8. FIRST NEW ASan/TSan2 .569/1.581s pass. [Receipts](../ogi-phylo-results/campaign127-larch159.R0qPg5/app-qualification-summary.txt) retain all twelve commands/original failure; no production/NEW repair/passing replay.
+
+Root drained native work before one external helper TU and [four exclusive profiles](../ogi-phylo-results/campaign127-larch159.R0qPg5/evaluation168-summary.md). Each checks168 queries/K4 and byte-identical42N169E7424M output. API/evaluation exclude later publication/check/save; RSS is process peak. LIMIT reservations are896MiB B1/1088MiB B4.
+
+| Evaluation lanes | Workers | Evaluation ms | API ms | RSS KiB |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | 215.971 | 325.045 | 3956 |
+| 4 | 1 | 230.684 | 339.084 | 5236 |
+| 1 | 4 | 247.946 | 360.109 | 4252 |
+| 4 | 4 | 104.993 | 213.858 | 5172 |
+
+B4/P1 is slower; single observations impose no speed gate/broad scaling claim. One B4/P1 setup failed on an existing exclusive input path; distinct profile directories resolve it without code changes, and that failure remains. The canonical output-reference checker was corrected before compilation. ALL/random waves and full non-ML parity remain outside this feature.
 
 ## Campaign158: refresh after cost-rejected native candidates
 

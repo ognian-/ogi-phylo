@@ -2,38 +2,41 @@
 
 ## Current authorization — C126–130 / larch158–162
 
-Exactly FIVE NEW campaigns, **1/5; goal ACTIVE**, clean baseline Appfbb7369/
+Exactly FIVE NEW campaigns, **2/5; goal ACTIVE**, clean baseline Appfbb7369/
 shared d1e32c3/C9829eb9/libogi cd0b04f. The [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c126130--larch158162)
 owns progress. Prior ten campaigns remain complete history. Root max4 compilers,
 C2+App2; independent source/science review, focused checks, honest incremental
 costs/local commits and actual clean/native-idle counts. Derive each successor
 from verified results; complete exactly five then stop, no pushes or extra gate.
 
-## Campaign159 — COUNT1 weighted novelty evaluation waves: planned
+## Campaign160 — COUNT1 strict-ALL materialization waves: planned
 
-Selected from verified App158. Three native files: include/ogi_phylo/larch3.hpp,
-src/larch3_workspace.cpp and src/larch3_merger.cpp. evaluation_lanes defaults1
-and preserves the existing path/memory. Opt-in2..4 requires COUNT1 weighted
-evaluation with nonzero novelty and positive explicit evaluation_work_bytes/
-evaluation_output_bytes. Reserve B*(WORK+OUTPUT) privately. Each fresh lane WORK
-uses the immutable selected SOURCE's active-node IDs/proper UA; source sample/
-assignment/tie settings remain those of the original row. Existing executor
-run_working_fitch supplies compact/Fitch/verification on the same pool. Join the
-wave, then query/cost in recipe order before unchanged selected replay/import.
-Any evaluation failure leaves the baseline-only public prefix; all borrows,
-trial rollbacks and private owners drain before source refresh/replacement.
-Typed side wave/LAST metrics report actual lane/batch work separately from the
-source row. No ALL/random waves, new pool/kernel, syntax or response constructor
-change; native saved binding must retain the enabled policy/caps.
+The committed [Run3 contract](../ckit/CAMPAIGN-128.md) owns three native paths,
+whole-wave generation/verification before ordered ALL imports, no failed-wave
+imports, actual ADD-failure prefix/poison and retired speculative owners.
+Preserve B1/weighted/proper-UA/saved binding and truthful side counters.
+Focused Release/NEW A/T; external campaign128-larch160.E2vlxI. Count2/5 ACTIVE,
+two later scopes unselected; no implementation result claimed.
 
-Focus independent serial/wave candidate, novelty/cost/selection and exact payload
-equivalence, admission/exact caps, cancellation/failure cleanup and native saved
-continuation. Focused science and changed-path guards/controls, affected
-Release/NEW A/T, independent source/science review and concise
-costs. Optional bounded168-candidate measurement only after compiler drain; no
-timing win or speed gate. Root App2 within2+2; external campaign127-larch159.R0qPg5.
-Root commits before code; native follows source/test freeze+peer. Run1 remains
-1/5 and the same goal active; three later scopes unselected, no Run2 result yet.
+## Campaign159 — COUNT1 weighted novelty evaluation waves: complete
+
+Source `8807f3a`/tests `11be6fa`+TEST `1583ab1` add B2..4 private WORK/OUTPUT
+lanes on the existing pool; B1 ignores inactive caps. Joined generation/rollback
+precedes serial frozen-prefix cost and unchanged selected imports. Side physical
+wave metrics/source LAST/saved caps remain distinct. Exact K4 14/29/16,
+zero-ALT refresh14/19/15, proper fixed-UA13/22, source-free/full16 and232MiB/
+184MiB failure-prefix guards pass. No ALL/random waves or new kernel/pool/syntax.
+
+Production19TUs26.922s/140456KiB passes. FIRST Release7/8 retains NEW2/old5;
+one stale App158 old-test port/retry.364s completes8, preserving original failure.
+FIRST NEW ASan/TSan2 .569/1.581s pass; no production/NEW repair/passing replay.
+[Receipts](../ogi-phylo-results/campaign127-larch159.R0qPg5/app-qualification-summary.txt)
+retain incremental costs. Root's drained [four-profile observation](../ogi-phylo-results/campaign127-larch159.R0qPg5/evaluation168-summary.md)
+checks168 queries and byte-identical42/169/7424 outputs. B4/P4 evaluation/API
+104.993/213.858ms versus B1/P4 247.946/360.109ms; B4/P1 is slower. Added192MiB
+LIMITs are not RSS; one input-path collision/setup retry remains. Single
+observations impose no speed gate. Actual [Run2 checkpoint](../ogi-phylo-results/campaign127-larch159.R0qPg5/run2-completion-checkpoint.json)
+2026-10-26 08:03:54.660884 UTC counted2/5 once, four clean/native idle.
 
 ## Campaign158 — refresh on qualifying native candidates: complete
 
