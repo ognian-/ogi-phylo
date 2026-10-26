@@ -4,7 +4,10 @@ Current C131–135 / larch163–167 authorization is **4/5 ACTIVE**, baseline
 App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Actual [Run4 checkpoint](../ogi-phylo-results/campaign134-larch166.58j2fR/run4-completion-checkpoint.json)
 2026-10-26 14:27:23.791878 UTC counts4/5 once, four clean/native idle at
 sharedee6fd14/C986759c/Appc973d2e/libogi cd0b04f. Same goal ACTIVE; the
-final campaign awaits its committed scope.
+final campaign was unselected at that checkpoint. Run5 is now planned under
+[CAMPAIGN-135.md](../ckit/CAMPAIGN-135.md): scalar rvalue _Generic composition and authored
+exhaustive weighted scripts, external campaign135-larch167.4g1ndy. No final
+results claimed; finish at the actual5/5 checkpoint/audit, then STOP.
 Earlier campaigns remain completed history.
 
 ## Campaign166: native exhaustive weighted automatic workflow

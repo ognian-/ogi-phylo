@@ -12,6 +12,18 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
+## Campaign167 — authored exhaustive weighted scripts: planned, final campaign
+
+The committed [final contract](../ckit/CAMPAIGN-135.md) factors existing grammar
+families for ordinary/saved exhaustive_weighted, retaining whole-token selector
+precedence and old expression fallback. Explicit execution/scoring with NC>0
+select mode2 through unused auxiliary word5; existing native admission/binding/
+reporting/owners stay. Typed/script five-leaf8 evaluations/3 waves versus best5/2,
+exact14/19/15/four baselines, generic step/status and source-free workflow plus
+focused guards/Release/new A/T; external campaign135-larch167.4g1ndy. Freeze
+shared dependencies first. Count4/5 ACTIVE, no outcome claimed; actual final
+checkpoint/audit then STOP, no sixth campaign.
+
 ## Campaign166 — exhaustive weighted automatic mode: complete
 
 Source `ff64caf`/SCI `d9a5261`/guards `c973d2e` add native mode2: all eligible
@@ -29,7 +41,7 @@ commands0, zero warnings/failures/retries. No new pool/kernel/owner/LIMIT or
 benchmark/full-parity claim. Actual [Run4 checkpoint](../ogi-phylo-results/campaign134-larch166.58j2fR/run4-completion-checkpoint.json)
 2026-10-26 14:27:23.791878 UTC counts4/5 once, four clean/native idle at
 sharedee6fd14/C986759c/Appc973d2e/libogi cd0b04f. Same goal ACTIVE; the
-final campaign awaits its committed scope.
+final campaign was unselected at this checkpoint.
 
 ## Campaign165 — reference weighted raw-score shortlist: complete
 
