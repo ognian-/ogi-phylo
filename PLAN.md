@@ -2,7 +2,7 @@
 
 ## Current authorization — C136–138 / larch168–170
 
-Exactly three NEW campaigns, **1/3 ACTIVE**, verified clean baseline App462fd0a/
+Exactly three NEW campaigns, **2/3 ACTIVE**, verified clean baseline App462fd0a/
 shared546430f/C1ea3000/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-three-campaign-continuation--c136138--larch168170)
 owns progress; previous five are complete history and never recounted. The
 completed App168 source `b60704b`/SCI `74b4f86`/TEST `462c428` enable COUNT2..4
@@ -23,16 +23,34 @@ code uses libogi, with focused checks/build/RSS feedback, external evidence and
 local unpushed commits. No release/conformance/timing-win gate. Count three actual
 four-clean/native-idle checkpoints, audit then stop; no fourth campaign.
 
-## Campaign169 — packed cross-row weighted waves: planned
+## Campaign169 — packed cross-row weighted waves: complete
 
-The committed [Run2 contract](../ckit/CAMPAIGN-137.md) fills the same B-bank
-across row-major tails. Max4 stack descriptors preserve per-lane source/options/
-UA/recipe/provenance; scalar LAST follows actual observed lane. Generation/query
-barriers, selected imports, COUNT1/B1 and budgets stay. Three production paths,
-no new owner/option/grammar. Four two-candidate rows8jobs/two calls and mixed12/
-three-call14/28/15, proper-UA/failure/prewrite/owner checks; focused Release/new
-A/T, external campaign137-larch169.OorN75. Count1/3 ACTIVE, no result claimed;
-final scope follows verified Run2.
+App `16b5d91`/SCI `1e8c859`/guards `b86736a`/TEST `e966afb` pack the same
+B-bank across rows. Eight jobs/two calls retain17/26/18; mixed proper fixed-C/G
+boundaries pack3+3+2 and retain17/26/6. Per-lane captured native bounds preserve
+historical LAST, ordered costs/imports and drained failure prefixes. Production
+19TUs26.192s/141516KiB; composite Release8 and FIRST NEW A/T2 .357/1.015s pass.
+Only the donor checker format changes: literal raw payload plus exact assigned
+Fitch checks replace a MERGE-format matcher. [App receipts](../ogi-phylo-results/campaign137-larch169.OorN75/app-qualification-summary.txt)
+retain original/diagnostic failures and all14 commands, zero warnings, no
+production repair/shared rebuild/new owner or speed claim.
+
+Actual [Run2 checkpoint](../ogi-phylo-results/campaign137-larch169.OorN75/run2-completion-checkpoint.json)
+2026-10-26 17:48:15.014341 UTC counts2/3 once, four clean/native idle at
+shared34b3e35/Cc9e424a/Appe966afb/libogi cd0b04f. Same goal ACTIVE; one final
+campaign remains, then audit/stop. Prior five campaigns are never recounted.
+
+## Campaign170 — strict-ALL COUNT materialization waves: planned, final campaign
+
+The committed [Run3 contract](../ckit/CAMPAIGN-138.md) enables canonical ALL
+COUNT2..4/B2..4 using the existing mixed-source bank in profitable-ordinal/row
+order. Verify/rollback whole packets before ordered imports; generation failure
+imports none from that packet, ADD failure keeps its real prefix/poison.
+Captured bounds/provenance bind ALL common.last separately from weighted LAST;
+weighted terms stay0, COUNT1/B1 and saved begin COUNT1 remain. Five paths, no
+new options/owners; exact finite whole/proper/script/prefix checks and focused
+Release/new A/T. External campaign138-larch170.XftIPQ; no result claimed,
+count2/3 ACTIVE, then audit/stop after three; no fourth.
 
 ## Completed authorization — C131–135 / larch163–167
 

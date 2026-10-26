@@ -1,13 +1,35 @@
 # ogi-phylo campaign results
 
-C136–138 / larch168–170 authorization is **1/3 ACTIVE**, verified clean baseline
-shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Actual [Run1 checkpoint](../ogi-phylo-results/campaign136-larch168.4Haney/run1-completion-checkpoint.json)
-2026-10-26 16:53:36.911216 UTC counts1/3 once, four clean/native idle at
-shared6deb943/Cd2d774a/App462c428/libogi cd0b04f. Same goal ACTIVE; prior five
-campaigns remain completed history, never recounted.
-Run2 is planned under [CAMPAIGN-137.md](../ckit/CAMPAIGN-137.md): unified assignment execution
-and packed cross-row waves, external campaign137-larch169.OorN75. No Run2 result
-claimed; final scope follows verified work. Root C2+App2/shared freeze rules stay.
+C136–138 / larch168–170 authorization is **2/3 ACTIVE**, verified clean baseline
+shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Actual [Run2 checkpoint](../ogi-phylo-results/campaign137-larch169.OorN75/run2-completion-checkpoint.json)
+2026-10-26 17:48:15.014341 UTC counts2/3 once, four clean/native idle at
+shared34b3e35/Cc9e424a/Appe966afb/libogi cd0b04f. Same goal ACTIVE; one final
+campaign remains, then audit/stop. Prior five campaigns are never recounted.
+
+Final Run3 is planned under [CAMPAIGN-138.md](../ckit/CAMPAIGN-138.md): flat dead-tail semantics
+and strict-ALL COUNT waves, external campaign138-larch170.XftIPQ. No Run3 result
+claimed. Root C2+App2/shared freeze rules stay; stop after three, no fourth.
+
+## Campaign169: packed cross-row weighted candidate waves
+
+Source `16b5d91`/SCI `1e8c859`/guards `b86736a`/TEST `e966afb` pack row-major
+candidates into one B-bank. Descriptors retain each SOURCE/options/algorithm/UA
+and row/source/generation/rank/native-pair bound; all-row costs still precede
+rank-major selected imports. New provenance costs160B per containing report,
+with no new owner/LIMIT multiplier. Eight fiveleaf jobs/two B4 calls retain
+17N26E18M/history91N84E; proper C/G UA0/1 jobs pack3+3+2 and retain17N26E6M.
+Existing18-job tail2 and scripted12-job/three-call mixed LAST retain14/28/15.
+Joined OUTPUT1/QUERY1 baseline prefixes, copied provenance/native bounds,
+full16 slots/private closure/source-free save/reload pass.
+
+FIRST production19TUs26.192s/141516KiB; Release7/8 retains passing7. A donor
+matcher required MERGE mutation flags while Fitch emits reference flags. The
+TEST-only repair checks complete raw literals then exact independent assigned
+Fitch payload/score2/3-UA1; original and diagnostic failures remain. SCI-only
+retry.058s completes8, FIRST NEW A/T2 .357/1.015s pass. [Receipts](../ogi-phylo-results/campaign137-larch169.OorN75/app-qualification-summary.txt)
+retain14 commands, zero compiler warnings, unchanged shared hashes/no shared
+TUs and no production repair/passing replay/new owner/kernel/speed claim.
+COUNT1/B1 and ALL controls stay; full non-ML parity remains unfinished.
 
 ## Campaign168: COUNT row-local weighted evaluation waves
 
