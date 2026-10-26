@@ -4,7 +4,9 @@ C139–148 / larch171–180 is **2/10 ACTIVE**, from verified clean baseline
 shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md).
 Complete nonfallthrough-tail semantics and counted owned automatic begin passed
-focused qualification; the remaining eight scopes are unselected.
+focused qualification. Run3 is selected under [CAMPAIGN-141.md](../ckit/CAMPAIGN-141.md):
+uniform ordinary compounds and authored trailing COUNT begin, with no result
+claimed; seven later scopes remain unselected.
 Derive each from verified results, commit plans before code and retain focused
 independent evidence/original failures. Root max4 native jobs, normally C2+App2;
 count actual clean/native-idle checkpoints, finish exactly ten then audit/STOP.
