@@ -133,14 +133,137 @@ bool valid_label(const char* name) noexcept {
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
          const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
-         const all_fields* all=nullptr) noexcept {
+         const all_fields* all=nullptr,const automatic_round_options* execution=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
   return (!last||write_radius_scoring_last_fields(output,*last)) &&
     (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
-    (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) && fputc('\n',output)!=EOF;
+    (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) &&
+    (!execution||write_optimizer_execution_fields(output,*execution)) &&
+    (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) && fputc('\n',output)!=EOF;
 }
+}
+namespace {
+bool execution_visible(const automatic_round_options& o) noexcept {
+  return o.explicit_scan_lanes || o.radii.scoring.evaluation_lanes>1;
+}
+bool wave_budget_valid(const resident_parallel_budget_totals& b,uint64_t lanes,uint64_t cap) noexcept {
+  uint64_t limit{};
+  return (b.owners==0 || b.owners==lanes) && checked_mul(b.owners,cap,limit) &&
+    b.limit_bytes==limit && !b.current_bytes && b.peak_upper_bound_bytes<=limit &&
+    b.scratch_peak_upper_bound_bytes<=limit &&
+    (b.owners || (!b.allocations && !b.tracked_copy_bytes));
+}
+}
+bool validate_optimizer_execution(const automatic_round_options& o,uint64_t count,
+    const resident_merger_auto_best_report* report) noexcept {
+  const auto& s=o.radii.scoring;
+  if (!execution_visible(o)) return true;
+  if (!count || count>4 || !s.scan_lanes || s.scan_lanes>64 ||
+      !s.evaluation_lanes || s.evaluation_lanes>4) return false;
+  const bool all=o.move_policy==automatic_move_policy::all_profitable;
+  uint64_t per_lane{},reserved{};
+  if (s.evaluation_lanes>1 && (count!=1 || !s.evaluation_work_bytes || !s.evaluation_output_bytes ||
+      (!all && !s.novelty_coefficient) || !checked_add(s.evaluation_work_bytes,s.evaluation_output_bytes,per_lane) ||
+      !checked_mul(s.evaluation_lanes,per_lane,reserved))) return false;
+  if (!report) return true;
+  const auto& w=report->evaluation_waves; const auto& batch=w.last_batch;
+  if (s.evaluation_lanes==1 || !w.lanes) {
+    if (w.lanes || w.lane_reserved_bytes || w.attempted || w.verified || w.completed || w.initialized_lanes ||
+        w.submitted || w.succeeded || w.failed || w.cancelled || w.generated || w.queries || w.evaluated ||
+        w.total_ns || w.last_source_id || w.last_stage || w.last_generation || w.last_count ||
+        batch.started || batch.workers_requested || batch.workers_used || batch.submitted || batch.succeeded ||
+        batch.failed || batch.cancelled || batch.aggregate_reserved_bytes || batch.total_ns) return false;
+  } else if (w.lanes!=s.evaluation_lanes || w.lane_reserved_bytes!=reserved) return false;
+  if (!wave_budget_valid(w.working,w.lanes,s.evaluation_work_bytes) ||
+      !wave_budget_valid(w.assigned,w.lanes,s.evaluation_output_bytes) || w.working.owners!=w.assigned.owners ||
+      w.completed>w.verified || w.verified>w.attempted || w.last_count>w.lanes ||
+      bool(w.last_count)!=bool(w.attempted) || (w.last_count &&
+        (w.last_stage>=o.radii.max_stages || w.last_generation>w.last_stage))) return false;
+  uint64_t capacity{},finished{},last_finished{},successful{};
+  if (!checked_mul(w.attempted,w.lanes,capacity) || w.initialized_lanes>capacity ||
+      w.submitted>w.initialized_lanes || !checked_add(w.succeeded,w.failed,successful) || successful>w.submitted ||
+      !checked_add(successful,w.cancelled,finished) || finished>w.initialized_lanes ||
+      w.generated>w.succeeded || w.queries>w.generated || w.evaluated>w.queries ||
+      batch.workers_requested>64 || batch.workers_used>batch.workers_requested || batch.workers_used>w.last_count ||
+      batch.submitted>w.last_count || !checked_add(batch.succeeded,batch.failed,last_finished) ||
+      last_finished>batch.submitted || !checked_add(last_finished,batch.cancelled,last_finished) ||
+      last_finished>w.last_count || (batch.started && (!batch.workers_used || last_finished!=w.last_count)) ||
+      (!batch.started && (batch.submitted || last_finished)) || batch.submitted>w.submitted ||
+      batch.succeeded>w.succeeded || batch.failed>w.failed || batch.cancelled>w.cancelled) return false;
+  if (all && (w.queries || w.evaluated || report->queries || report->evaluation_batches_attempted ||
+      report->evaluation_batches_verified || report->evaluation_batches_completed)) return false;
+  for (size_t i=0;i<4;++i) {
+    const auto& lane=w.last[i]; const auto& r=lane.replay; const auto& a=r.assignment; const auto& t=lane.term;
+    if (all && (report->evaluated[i] || report->negative[i] || report->selected_count[i])) return false;
+    if (i>=w.last_count) {
+      if (lane.initialized || r.eligible || r.begun || r.rolled_back || a.attempted || a.verified ||
+          a.add_attempted || a.added || t.attempted || t.complete || t.negative) return false;
+      continue;
+    }
+    if (!r.eligible || unsigned(a.status)>unsigned(sampling_job_status::cancelled) ||
+        (lane.initialized && !w.working.owners) || (r.begun && !lane.initialized) ||
+        (r.rolled_back && !r.begun) || (a.attempted && !r.begun) ||
+        (a.verified && (!a.attempted || a.status!=sampling_job_status::succeeded ||
+          a.score!=r.selected.score || a.ua_score!=r.selected.ua_score)) ||
+        (a.add_attempted && (!all || !a.verified || !r.rolled_back)) || (a.added && !a.add_attempted) ||
+        (t.attempted && (!a.verified || !r.rolled_back)) || (t.complete && !t.attempted) ||
+        (t.negative && !t.complete) || (t.complete && t.negative!=(t.cost<0)) ||
+        (all && (t.attempted || t.complete || t.negative || t.parsimony_delta || t.cost || t.query.novel_partitions))) return false;
+  }
+  return true;
+}
+bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {
+  if (!execution_visible(o)) return true;
+  const auto& s=o.radii.scoring;
+  return fprintf(output," explicit_scan_lanes=%u",unsigned(o.explicit_scan_lanes))>=0 &&
+    (!include_scan || fprintf(output," scan_lanes=%llu",static_cast<unsigned long long>(s.scan_lanes))>=0) &&
+    fprintf(output," evaluation_lanes=%llu evaluation_work_limit_bytes=%llu evaluation_output_limit_bytes=%llu",
+      static_cast<unsigned long long>(s.evaluation_lanes),static_cast<unsigned long long>(s.evaluation_work_bytes),
+      static_cast<unsigned long long>(s.evaluation_output_bytes))>=0;
+}
+bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
+    const resident_merger_auto_best_report& report) noexcept {
+  if (!execution_visible(o) || o.radii.scoring.evaluation_lanes==1) return true;
+  const auto& w=report.evaluation_waves; const auto& b=w.last_batch;
+  const number fields[]{
+    {"lanes",w.lanes},{"reserved_bytes",w.lane_reserved_bytes},{"attempted",w.attempted},{"verified",w.verified},
+    {"completed",w.completed},{"initialized_lanes",w.initialized_lanes},{"submitted",w.submitted},
+    {"succeeded",w.succeeded},{"failed",w.failed},{"cancelled",w.cancelled},{"generated",w.generated},
+    {"queries",w.queries},{"evaluated",w.evaluated},{"total_ns",w.total_ns},{"source_id",w.last_source_id},
+    {"stage",w.last_stage},{"generation",w.last_generation},{"count",w.last_count},
+    {"batch_started",b.started},{"batch_workers_requested",b.workers_requested},{"batch_workers_used",b.workers_used},
+    {"batch_submitted",b.submitted},{"batch_succeeded",b.succeeded},{"batch_failed",b.failed},{"batch_cancelled",b.cancelled},
+    {"batch_reserved_bytes",b.aggregate_reserved_bytes},{"batch_total_ns",b.total_ns}
+  };
+  for (const auto& field:fields)
+    if (fprintf(output," last_candidate_wave_%s=%llu",field.name,static_cast<unsigned long long>(field.value))<0) return false;
+  const auto budget=[&](const char* name,const resident_parallel_budget_totals& p) noexcept {
+    const number fields[]{{"owners",p.owners},{"limit_bytes",p.limit_bytes},{"current_bytes",p.current_bytes},
+      {"peak_upper_bound_bytes",p.peak_upper_bound_bytes},{"scratch_peak_upper_bound_bytes",p.scratch_peak_upper_bound_bytes},
+      {"allocations",p.allocations},{"tracked_copy_bytes",p.tracked_copy_bytes}};
+    for (const auto& field:fields)
+      if (fprintf(output," last_candidate_wave_%s_%s=%llu",name,field.name,static_cast<unsigned long long>(field.value))<0) return false;
+    return true;
+  };
+  if (!budget("working",w.working) || !budget("output",w.assigned)) return false;
+  for (size_t i=0;i<w.last_count;++i) {
+    const auto& l=w.last[i]; const auto& r=l.replay; const auto& a=r.assignment; const auto& t=l.term;
+    const number fields[]{{"initialized",l.initialized},{"eligible",r.eligible},{"candidate_index",r.selected.candidate_index},
+      {"src",r.selected.src},{"dst",r.selected.dst},{"lca",r.selected.lca},{"score",r.selected.score},{"ua_score",r.selected.ua_score},
+      {"begun",r.begun},{"rolled_back",r.rolled_back},{"status",uint64_t(a.status)},{"attempted",a.attempted},
+      {"verified",a.verified},{"assigned_score",a.score},{"assigned_ua_score",a.ua_score},
+      {"add_attempted",a.add_attempted},{"added",a.added},{"problem",uint64_t(r.problem)},{"problem_offset",r.problem_offset},
+      {"assignment_problem",uint64_t(a.problem)},{"assignment_problem_offset",a.problem_offset},
+      {"term_attempted",t.attempted},{"term_complete",t.complete},{"term_negative",t.negative},
+      {"novel_partitions",t.query.novel_partitions}};
+    for (const auto& field:fields)
+      if (fprintf(output," last_candidate_wave_lane%zu_%s=%llu",i,field.name,static_cast<unsigned long long>(field.value))<0) return false;
+    if (fprintf(output," last_candidate_wave_lane%zu_parsimony_delta=%lld last_candidate_wave_lane%zu_cost=%lld",i,
+      static_cast<long long>(t.parsimony_delta),i,static_cast<long long>(t.cost))<0) return false;
+  }
+  return true;
 }
 namespace {
 bool radius_scoring_fields(FILE* output,const char* prefix,
@@ -233,7 +356,8 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
   const bool all_moves=o.move_policy==automatic_move_policy::all_profitable;
   all_fields summary_all{}, policy_all{};
   // LAST native factory counts, never whole-run sums or weighted recipes.
-  if (!valid_moves(o) || (all_moves && !prepare_all_fields(ladder.last.common,size_t(r.count),false,summary_all))) return false;
+  if (!valid_moves(o) || !validate_optimizer_execution(o,r.count,&ladder.last) ||
+      (all_moves && !prepare_all_fields(ladder.last.common,size_t(r.count),false,summary_all))) return false;
   const ua_fields policy_ua{};
   const bool rf_enabled=rf_mode(o.sampling_domain);
   if (!output || !valid_label(builder) || !r.count || r.count>4 || !o.max_iterations || o.max_iterations>4 ||
@@ -279,7 +403,7 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
   const ua_fields summary_ua{&r.initial.preparation,&refresh.preparation};
   if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary),&ladder.last,
            weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr,
-           all_moves?&summary_all:nullptr)) return false;
+           all_moves?&summary_all:nullptr,&o)) return false;
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
     const number fields[]{

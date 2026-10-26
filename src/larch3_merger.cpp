@@ -40,7 +40,7 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
   if (a.total_iterations != b.total_iterations || x.sample_seed != y.sample_seed || x.patience != y.patience ||
       x.source_bytes != y.source_bytes || x.initial_tree_bytes != y.initial_tree_bytes ||
       x.sampling_policy != y.sampling_policy || x.sampling_domain != y.sampling_domain || x.root_policy != y.root_policy ||
-      x.move_policy != y.move_policy ||
+      x.move_policy != y.move_policy || x.explicit_scan_lanes != y.explicit_scan_lanes ||
       c.iteration != d.iteration || c.switch_after != d.switch_after || c.min_leaves != d.min_leaves ||
       c.max_leaves != d.max_leaves || c.selection_seed != d.selection_seed || c.radius != d.radius ||
       c.pair_cap != d.pair_cap || c.novelty.novelty_penalty != d.novelty.novelty_penalty ||
@@ -788,7 +788,7 @@ bool workspace::begin_merger_automatic(merger_handle handle, uint64_t start,
     return fail(err,errc::invalid_graph,0,"automatic report overlaps its retained merger");
   auto copied = operation;
   copied.rounds.max_iterations = 1;
-  copied.rounds.radii.scoring.scan_lanes = options_.workers;
+  if (!copied.rounds.explicit_scan_lanes) copied.rounds.radii.scoring.scan_lanes = options_.workers;
   automatic_run_state candidate{};
   const bool succeeded = collect_merger_auto_chunk(handle,start,1,copied,candidate,report,err);
   // Cheap failure preserves the old cursor; admitted failure installs its real

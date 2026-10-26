@@ -7,6 +7,7 @@ namespace ogi_phylo { struct working_fitch_index_metrics; }
 namespace ogi_phylo::larch3 {
 struct resident_merger_auto_rounds_report;
 struct resident_merger_auto_best_report;
+struct automatic_round_options;
 struct resident_merger_random_rounds_report;
 struct resident_merger_random_chunk_report;
 struct resident_merger_random_status_report;
@@ -25,6 +26,13 @@ bool write_walk_scoring_fields(FILE*,const char* index_prefix,
 // LAST normal factory only: logical rows plus ONE distinct parallel budget
 // group. No duplicated parallel.last cache metrics or SUM of copied LAST rows.
 bool write_radius_scoring_last_fields(FILE*,const resident_merger_auto_best_report&) noexcept;
+// Validate copied execution policy/LAST work before writing any response row.
+bool validate_optimizer_execution(const automatic_round_options&,uint64_t count,
+    const resident_merger_auto_best_report* last=nullptr) noexcept;
+bool write_optimizer_execution_fields(FILE*,const automatic_round_options&,
+    bool include_scan=true) noexcept;
+bool write_candidate_wave_fields(FILE*,const automatic_round_options&,
+    const resident_merger_auto_best_report&) noexcept;
 // Copied whole-call summary and attempted iteration traces. Initial/refresh/
 // stage rows belong ONLY to the LAST iteration; they are not whole-call SUMs.
 // Rows=2+attempted_iterations+active_initial+active_refresh+(LAST stage?1:0),

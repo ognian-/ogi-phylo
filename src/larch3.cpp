@@ -502,9 +502,39 @@ bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
   if (begin > end || end > bytes.size) return fail(err, errc::malformed, 0, "invalid path literal span");
   return decode_path({bytes.data + size_t(begin), size_t(end - begin)}, destination, err, allow_dash);
 }
+bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owner,uint64_t kind,
+    size_t count,automatic_round_options& operation,error& err,size_t position) noexcept {
+  const auto policy=graph.fact(owner,grammar_detail::optimize_execution_policy_key);
+  if (!policy.present) return true;
+  const auto& p=policy.value;
+  bool valid=p.words[0]==kind && p.words[1]>=1 && p.words[1]<=64 && p.words[2]>=1 && p.words[2]<=4;
+  for (size_t i=5;i<16;++i) valid=valid && !p.words[i];
+  uint64_t bytes{};
+  if (p.words[2]>1) valid=valid && count==1 && operation.move_policy==automatic_move_policy::all_profitable &&
+    p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
+  if (!valid) return fail(err,errc::malformed,position,"optimizer execution policy refinement did not complete");
+  operation.explicit_scan_lanes=true; auto& scoring=operation.radii.scoring;
+  scoring.scan_lanes=p.words[1]; scoring.evaluation_lanes=p.words[2];
+  scoring.evaluation_work_bytes=p.words[3]; scoring.evaluation_output_bytes=p.words[4];
+  return true;
+}
 void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexcept {
   semantic_diagnostics diagnostics{};
   forward_diagnostics forward{diagnostics, delta};
+  const auto execution_syntax = [&](const grammar_detail::optimize_rounds_syntax& rounds) noexcept {
+    if (!rounds.execution_range.present) return true;
+    grammar_detail::optimize_execution_syntax execution{};
+    const auto status=grammar_detail::recognize_optimize_execution(context,rounds.execution_range,rounds.inner.wrapper,execution);
+    if (status!=ckit::grammar::status::matched) {
+      delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_execution_signature()
+        : "optimizer execution grammar configuration failure",execution.problem); return false;
+    }
+    for (const auto& expression:execution.expressions) {
+      const raw_token_range range{expression.begin,expression.end}; uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return false;
+    }
+    return true;
+  };
   // Syntax is refined per shared coarse grammarlet, never by a private
   // whole-stream parser. The semantic rule observes this fact separately.
   const auto begin = next_meaningful(context, 0, context.token_count());
@@ -625,6 +655,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
           : "optimizer rounds grammar configuration failure",rounds.problem); return;
       }
       for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
+      if (!execution_syntax(rounds)) return;
       syntax.words[13]=uint64_t(sampling.mode) |
         (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable ? grammar_detail::optimize_move_policy_bit : 0);
       if (drift_begin) {
@@ -685,6 +716,7 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
         : "optimizer rounds grammar configuration failure",rounds.problem); return;
     }
     for (size_t i=0;i<5;++i) if (!capture_number(rounds.expressions[i],5+i)) return;
+    if (!execution_syntax(rounds)) return;
     const auto origin=context.subject().source.begin;
     syntax.words[1]=context.token_at(optimizer.name.begin).source.begin-origin;
     syntax.words[2]=context.token_at(optimizer.name.end-1).source.end-origin;
@@ -974,6 +1006,11 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   delta.fail("unknown command (try help)",verb_token.source);
 }
 struct predecessor_semantic_input { ckit::region_handle predecessor{}; };
+struct optimize_semantic_input {
+  ckit::region_handle predecessor{};
+  ckit::fact_value execution{};
+  bool execution_ready{};
+};
 ckit::grammar::native_result prepare_object_command(ckit::context& context,
     void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
     ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
@@ -1185,6 +1222,69 @@ void resolve_prepared_subdags_command(ckit::context& context,ckit::delta& delta)
       status!=ckit::grammar::status::native_error)
     delta.fail("prepared subdag semantic grammar configuration failure",context.subject().source);
 }
+ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
+    optimize_semantic_input& native,const ckit::fact_value& command,ckit::diagnostic& problem) noexcept {
+  using native_result=ckit::grammar::native_result;
+  semantic_diagnostics diagnostics{};
+  const auto failed=[&]() noexcept {
+    problem=diagnostics.problem;
+    return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
+  };
+  native.execution={}; native.execution_ready=false;
+  auto begin=next_meaningful(context,0,context.token_count());
+  auto end=meaningful_end(context,begin,context.token_count());
+  if (end>begin && punctuation(context,end-1,";")) end=meaningful_end(context,begin,end-1);
+  ckit::grammar::token_range range{}; ckit::grammarlet_handle parent{}; uint64_t kind{};
+  if (command.words[0]==grammar_detail::merger_optimize_kind) {
+    grammar_detail::optimize_command_syntax syntax{};
+    if (grammar_detail::recognize_optimize_command(context,begin,end,syntax)!=ckit::grammar::status::matched) {
+      diagnostics.fail("invalid optimizer execution original range",context.subject().source); return failed();
+    }
+    range=syntax.rounds_range; parent=syntax.outer.wrapper; kind=grammar_detail::merger_optimize_kind;
+  } else {
+    grammar_detail::optimize_session_command_syntax syntax{};
+    if (grammar_detail::recognize_optimize_session_command(context,begin,end,syntax)!=ckit::grammar::status::matched ||
+        (syntax.kind!=grammar_detail::merger_optimize_begin_kind && syntax.kind!=grammar_detail::merger_optimize_drift_begin_kind)) {
+      diagnostics.fail("invalid optimizer execution original range",context.subject().source); return failed();
+    }
+    range=syntax.rounds_range; parent=syntax.outer.wrapper; kind=syntax.kind;
+  }
+  grammar_detail::optimize_rounds_syntax rounds{};
+  if (grammar_detail::recognize_optimize_rounds(context,range,parent,rounds)!=ckit::grammar::status::matched) {
+    diagnostics.fail("invalid optimizer execution rounds range",context.subject().source); return failed();
+  }
+  if (!rounds.execution_range.present) return native_result::ready;
+  grammar_detail::optimize_execution_syntax execution{};
+  if (grammar_detail::recognize_optimize_execution(context,rounds.execution_range,rounds.inner.wrapper,execution)!=ckit::grammar::status::matched) {
+    diagnostics.fail(grammar_detail::optimize_execution_signature(),execution.problem); return failed();
+  }
+  ckit::fact_value policy{}; policy.words[0]=kind;
+  for (size_t i=0;i<4;++i) {
+    const auto rule=grammar_detail::optimize_execution_numeric_rule(i);
+    const raw_token_range range{execution.expressions[i].begin,execution.expressions[i].end}; uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,command.words[environment_word]}.read(number)) return failed();
+    const auto use=range_source(context,range); policy.words[rule.word]=number;
+    if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+    if (i==1 && number>1) {
+      if (rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable) {
+        diagnostics.fail("B > 1 requires all_profitable",use); return failed();
+      }
+      if (kind==grammar_detail::merger_optimize_kind && command.words[8]!=1) {
+        diagnostics.fail("candidate waves require COUNT1",use); return failed();
+      }
+    }
+    if (i>=2 && policy.words[2]>1 && !number) {
+      diagnostics.fail(i==2 ? "WORK must be positive when B > 1" : "OUTPUT must be positive when B > 1",use); return failed();
+    }
+    if (i==3 && policy.words[2]>1) {
+      uint64_t bytes{};
+      if (!checked_add(policy.words[3],number,bytes) || !checked_mul(bytes,policy.words[2],bytes)) {
+        diagnostics.fail("candidate wave LIMIT plan exceeds uint64",use); return failed();
+      }
+    }
+  }
+  native.execution=policy; native.execution_ready=true; return native_result::ready;
+}
 ckit::grammar::native_result prepare_optimize_session_command(ckit::context& context,
     void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
     ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
@@ -1204,7 +1304,8 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
                                                         : kind!=grammar_detail::merger_optimize_status_kind)) {
     diagnostics.fail("invalid optimizer session native grammar binding",context.subject().source); return failed();
   }
-  const auto predecessor=static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  auto& native=*static_cast<optimize_semantic_input*>(opaque);
+  const auto predecessor=native.predecessor;
   const auto environment=!predecessor ? 0 : command_kind(inputs[1].words[0])==command_kind::constant
     ? pack_owner(predecessor) : inputs[1].words[environment_word];
   value.words[environment_word]=environment;
@@ -1251,10 +1352,10 @@ ckit::grammar::native_result prepare_optimize_session_command(ckit::context& con
       diagnostics.fail("MIN/MAX must be 0/0 or 2 <= MIN <= MAX",use); return failed();
     }
   }
-  return native_result::ready;
+  return begin ? prepare_optimizer_execution(context,native,value,problem) : native_result::ready;
 }
 void resolve_optimize_session_command(ckit::context& context,ckit::delta& delta) noexcept {
-  predecessor_semantic_input native{}; bool located{};
+  optimize_semantic_input native{}; bool located{};
   for (size_t i=0;i<context.owner().region_count();++i) {
     const auto owner=context.owner().region(i).handle;
     if (owner==context.subject().handle) { located=true; break; }
@@ -1264,12 +1365,15 @@ void resolve_optimize_session_command(ckit::context& context,ckit::delta& delta)
   const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_optimize_session_command,&native,3};
   const auto status=ckit::grammar::apply(grammar_detail::optimize_session_command_semantics(),bindings,context,delta);
+  if (status==ckit::grammar::status::matched && native.execution_ready &&
+      !delta.emit(grammar_detail::optimize_execution_policy_key,native.execution,ckit::fact_domain::semantic))
+    delta.fail("optimizer execution policy output limit",context.subject().source);
   if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
       status!=ckit::grammar::status::native_error)
     delta.fail("optimizer session semantic grammar configuration failure",context.subject().source);
 }
 struct optimize_drift_semantic_input {
-  predecessor_semantic_input predecessor{};
+  optimize_semantic_input predecessor{};
   ckit::fact_value policy{};
   bool ready{};
 };
@@ -1352,6 +1456,9 @@ void resolve_optimize_drift_command(ckit::context& context,ckit::delta& delta) n
   if (status==ckit::grammar::status::matched) {
     if (!native.ready || !delta.emit(grammar_detail::optimize_drift_policy_key,native.policy,ckit::fact_domain::semantic))
       delta.fail("optimizer drift policy output limit",context.subject().source);
+    if (native.predecessor.execution_ready &&
+        !delta.emit(grammar_detail::optimize_execution_policy_key,native.predecessor.execution,ckit::fact_domain::semantic))
+      delta.fail("optimizer execution policy output limit",context.subject().source);
   } else if (status!=ckit::grammar::status::blocked && status!=ckit::grammar::status::native_error)
     delta.fail("optimizer drift semantic grammar configuration failure",context.subject().source);
 }
@@ -1440,7 +1547,8 @@ ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
       value.words[list_name_count_word]!=1) {
     diagnostics.fail("invalid optimizer native grammar binding",context.subject().source); return failed();
   }
-  const auto predecessor=static_cast<predecessor_semantic_input*>(opaque)->predecessor;
+  auto& native=*static_cast<optimize_semantic_input*>(opaque);
+  const auto predecessor=native.predecessor;
   const auto environment=!predecessor ? 0 : command_kind(inputs[1].words[0])==command_kind::constant
     ? pack_owner(predecessor) : inputs[1].words[environment_word];
   value.words[environment_word]=environment;
@@ -1490,10 +1598,10 @@ ckit::grammar::native_result prepare_optimize_command(ckit::context& context,
       }
     }
   }
-  return native_result::ready;
+  return prepare_optimizer_execution(context,native,value,problem);
 }
 void resolve_optimize_command(ckit::context& context,ckit::delta& delta) noexcept {
-  predecessor_semantic_input native{}; bool located{};
+  optimize_semantic_input native{}; bool located{};
   for (size_t i=0;i<context.owner().region_count();++i) {
     const auto owner=context.owner().region(i).handle;
     if (owner==context.subject().handle) { located=true; break; }
@@ -1503,6 +1611,9 @@ void resolve_optimize_command(ckit::context& context,ckit::delta& delta) noexcep
   const ckit::grammar::input_binding inputs[]{{context.subject().handle,true},{native.predecessor,bool(native.predecessor)}};
   const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_optimize_command,&native,1};
   const auto status=ckit::grammar::apply(grammar_detail::optimize_command_semantics(),bindings,context,delta);
+  if (status==ckit::grammar::status::matched && native.execution_ready &&
+      !delta.emit(grammar_detail::optimize_execution_policy_key,native.execution,ckit::fact_domain::semantic))
+    delta.fail("optimizer execution policy output limit",context.subject().source);
   if (status!=ckit::grammar::status::matched && status!=ckit::grammar::status::blocked &&
       status!=ckit::grammar::status::native_error)
     delta.fail("optimizer semantic grammar configuration failure",context.subject().source);
@@ -4116,6 +4227,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             operation.root_policy=mutation_record_root_policy::exclude_ua;
             operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
         }
+        if (!apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),1,operation,err,region.source.begin)) return failed();
         if (drift_begin) {
           const auto policy=impl_->graph.fact(region.handle,grammar_detail::optimize_drift_policy_key);
           if (!policy.present || policy.value.words[0]!=uint64_t(kind) || policy.value.words[1]>1 || policy.value.words[2]>1 ||
@@ -4250,6 +4362,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           operation.root_policy=mutation_record_root_policy::exclude_ua;
           operation.sampling_policy=minimum_sampling_policy::full_minimum_trees; break;
       }
+      if (!apply_optimizer_execution(impl_->graph,region.handle,uint64_t(kind),size_t(value.words[8]),operation,err,region.source.begin)) return failed();
       if (!workspace.collect_merger_auto_rounds(merger,value.words[7],size_t(value.words[8]),operation,report,err)) {
         if (report.public_add_attempts) ++impl_->committed;
         return failed();

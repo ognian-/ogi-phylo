@@ -1196,6 +1196,9 @@ struct automatic_round_options {
   // Source sampling objectives, clade selection, radius refresh and resume are
   // independent. Weighted recipe/evaluation observations remain zero in ALL.
   automatic_move_policy move_policy{automatic_move_policy::weighted_best};
+  // Owned begin otherwise chooses scan_lanes=workers. Opt-in preserves the
+  // caller's configured scan lanes; continuation binds this choice and policy.
+  bool explicit_scan_lanes{};
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};

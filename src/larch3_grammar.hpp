@@ -8,6 +8,9 @@ inline constexpr uint64_t syntax_key = 0x6c61726368330001ULL;
 inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
 // ONE copied policy fact on the same drift-begin owner; no retained profile.
 inline constexpr uint64_t optimize_drift_policy_key = 0x6c61726368330003ULL;
+// Optional copied execution policy on the SAME command owner. Words0..4 are
+// command kind, scan lanes, candidate lanes, private WORK cap, private OUTPUT cap.
+inline constexpr uint64_t optimize_execution_policy_key = 0x6c61726368330004ULL;
 inline constexpr uint64_t load_kind = 1, stats_kind = 2, drop_kind = 12,
                                  save_kind = 14, validate_kind = 19;
 inline constexpr uint64_t fitch_kind = 15, merge_kind = 16, merge_prepared_kind = 47;
@@ -144,6 +147,12 @@ struct optimize_rounds_syntax {
   original_arguments inner{};
   optimize_move_policy move_policy{};
   ckit::grammar::token_range expressions[5]{};
+  ckit::grammar::token_range execution_range{};
+  ckit::span problem{};
+};
+struct optimize_execution_syntax {
+  original_arguments inner{};
+  ckit::grammar::token_range expressions[4]{};
   ckit::span problem{};
 };
 struct optimize_number_rule {
@@ -157,12 +166,16 @@ ckit::grammar::status recognize_optimize_sampling(ckit::context&, ckit::grammar:
     ckit::grammarlet_handle expected_parent, optimize_sampling_syntax&) noexcept;
 ckit::grammar::status recognize_optimize_rounds(ckit::context&, ckit::grammar::token_range,
     ckit::grammarlet_handle expected_parent, optimize_rounds_syntax&) noexcept;
+ckit::grammar::status recognize_optimize_execution(ckit::context&, ckit::grammar::token_range,
+    ckit::grammarlet_handle expected_parent, optimize_execution_syntax&) noexcept;
 const char* optimize_command_signature() noexcept;
 const char* optimize_sampling_signature() noexcept;
 const char* optimize_rounds_signature() noexcept;
+const char* optimize_execution_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_command_semantics() noexcept;
 optimize_number_rule optimize_numeric_rule(size_t source_order,
     optimize_move_policy = optimize_move_policy::weighted_best) noexcept;
+optimize_number_rule optimize_execution_numeric_rule(size_t source_order) noexcept;
 // Dedicated reference-random outer strategy. Its nine original expressions
 // occupy words6/7/8/9/10/11/12/3/4; word13 is an EXACT source mode, with no move bit.
 struct optimize_random_command_syntax {

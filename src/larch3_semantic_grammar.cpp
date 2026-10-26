@@ -654,6 +654,13 @@ optimize_number_rule optimize_numeric_rule(size_t number,optimize_move_policy po
   if (number==9 && policy==optimize_move_policy::all_profitable) return optimize_all_k;
   return number<10 ? optimize_numbers[number] : optimize_number_rule{};
 }
+optimize_number_rule optimize_execution_numeric_rule(size_t number) noexcept {
+  static constexpr optimize_number_rule rules[]{
+    {1,1,64,"SCAN must be 1..64"}, {2,1,4,"B must be 1..4"},
+    {3,0,__UINT64_MAX__,"WORK exceeds uint64"}, {4,0,__UINT64_MAX__,"OUTPUT exceeds uint64"}
+  };
+  return number<4 ? rules[number] : optimize_number_rule{};
+}
 ckit::grammar::semantic_description const& remaining_command_semantics() noexcept { return remaining_meaning; }
 
 ckit::grammar::semantic_description const& expression_command_semantics() noexcept {
