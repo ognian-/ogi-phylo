@@ -72,7 +72,7 @@ void patience(const char* path,storage_backend backing,uint32_t workers,bool old
           r.after.terminal==(done==2)&&r.after.patience_triggered==(done==2)&&!r.after.iteration_limit_reached&&r.run_completed==(done==2));}
       const auto& c=old_driver?old:r.work.rounds;const auto rows=old_driver?3:1;for(uint64_t i=0;i<rows;++i){const auto global=old_driver?i:done;const auto& t=c.iterations[i];
         CHECK(t.iteration==global&&t.start==12+2*global&&t.selection_iteration==7+global&&t.completed&&t.observed_pre_iteration_objective==(global?2u:5u)&&
-          t.initial_sampled_mutations[0]==(global?2u:5u)&&t.initial_score[0]==(global?2u:4u)&&t.idle_iterations==uint64_t(global==2)&&t.public_add_attempts==(global?2u:4u)&&t.refresh_completed==uint64_t(!global));}
+          t.initial_sampled_mutations[0]==(global?2u:5u)&&t.initial_score[0]==(global?2u:4u)&&t.idle_iterations==uint64_t(global==2)&&t.public_add_attempts==(global?2u:4u)&&t.refresh_completed==1);}
       done+=rows;CHECK(c.merge.graphs_added==1+4+2*(done-1)&&c.merge.source_nodes==11+10*(4+2*(done-1))&&c.merge.source_edges==12+9*(4+2*(done-1))&&
         c.status.nodes==19&&c.status.edges==31&&!c.initial.rows[0].sampling.rng_draws&&!c.initial_source.current_bytes&&!c.initial_trees[0].current_bytes&&!c.last.last.common.controller.current_bytes);
     }while(done<3);state={};const auto* output=owned(w,merger,held,e);REQUIRE(output);

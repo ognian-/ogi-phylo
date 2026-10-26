@@ -122,22 +122,28 @@ void successful_generation_accounting(const char* base,const char* source){
     REQUIRE(w.publish_merger_prepared("owned",h.merger,out,p,e)&&w.retire_merger(h.merger,retired,e));const auto* g=w.graph_view(out,e);REQUIRE(g);
     CHECK(validate_semantics(*g,{.memory=&scratch},e));
   }CHECK(!main.current()&&!scratch.current());}
-void tiny_source_prefix(const char* base,const char* source){
+void tiny_source_prefix(const char* base,const char* source,bool rejected_cost=false){
   memory_budget main{64*mib},scratch{16*mib};error e{};
   {larch3::workspace w{main,options()};inputs h{};REQUIRE(setup(w,base,source,h,e));
     const auto* donor=w.graph_view(h.tree,e);REQUIRE(donor);fitch_test::frozen original{*donor};
     const auto current=main.current(),held=w.reserved_bytes();const larch3::object_handle trees[]{h.tree,h.tree};report_type r{};
-    CHECK(!w.collect_merger_auto_radii(h.merger,trees,2,12,selection(),operation(3,true,1),r,e)&&e.code==errc::resource_limit&&
+    auto op=operation(3,true,1);if(rejected_cost){op.scoring.parsimony_coefficient=0;op.scoring.delta_ceiling=-1;}
+    const uint64_t alternatives=rejected_cost?0:2;
+    CHECK(!w.collect_merger_auto_radii(h.merger,trees,2,12,selection(),op,r,e)&&e.code==errc::resource_limit&&
       r.attempted_stages==1&&r.completed_stages==1&&r.stages[0].completed&&!r.stages[1].attempted&&
-      r.baseline_added==2&&r.alternatives_added==2&&r.public_add_attempts==4&&r.refresh_attempts==1&&!r.refresh_completed&&
+      r.baseline_added==2&&r.alternatives_added==alternatives&&r.public_add_attempts==2+alternatives&&r.refresh_attempts==1&&!r.refresh_completed&&
       r.last_refresh.attempted&&!r.last_refresh.complete&&r.last_refresh.snapshot.attempted&&!r.last_refresh.snapshot.complete&&
       !r.last_refresh.preparation.prepared&&!r.last_refresh.sampling.submitted&&!r.last_refresh.assignment.started&&
       !r.last_refresh.control.started&&r.refresh_source.limit_bytes==1&&r.last.common.status.phase==larch3::merger_phase::ready&&
-      r.last.common.merge.graphs_added==5&&r.last.common.merge.add_calls==5&&main.current()==current&&w.reserved_bytes()==held&&original.unchanged(*donor));released(r);
+      r.last.common.merge.graphs_added==3+alternatives&&r.last.common.merge.add_calls==3+alternatives&&main.current()==current&&w.reserved_bytes()==held&&original.unchanged(*donor));released(r);
+    if(rejected_cost){CHECK(r.stages[0].evaluated==4&&!r.stages[0].negative&&!r.stages[0].selected&&r.last.evaluation_complete);
+      for(unsigned i=0;i<2;++i)CHECK(r.last.evaluated[i]==2&&!r.last.negative[i]&&!r.last.selected_count[i]&&
+        !r.last.query[i].limit_bytes&&!r.last.query[i].allocations);}
     for(unsigned i=0;i<2;++i)CHECK(!r.source_generation[i]&&!r.temporary_initializations[i]&&!r.private_whole_source[i]);
     REQUIRE(w.drop_graph(h.tree,e));larch3::object_handle out{};larch3::resident_merger_prepared_publish_report p{};larch3::resident_merger_retire_report retired{};
     REQUIRE(w.publish_merger_prepared("prefix",h.merger,out,p,e)&&w.retire_merger(h.merger,retired,e));const auto* g=w.graph_view(out,e);REQUIRE(g);
-    CHECK(collect_test::science(*g,2,1)&&validate_semantics(*g,{.memory=&scratch},e));
+    CHECK((rejected_cost?all_collect_test::science(*g,all_collect_test::prefix(0)):collect_test::science(*g,2,1))&&
+      validate_semantics(*g,{.memory=&scratch},e));
   }CHECK(!main.current()&&!scratch.current());}
 void native_poison_after_refresh(const char* base,const char* source){
   auto o=options();o.max_nodes=17;memory_budget main{64*mib},scratch{16*mib};error e{};
@@ -170,7 +176,7 @@ int main(){
     if(!(i?collect_test::selected_tree(g,{.memory=&memory},e):collect_test::emit(g,{.memory=&memory},e))||!save_native(g,i?tree:base,writer,e))return 1;}
   admission_and_stop(base,tree);for(unsigned i=0;i<4;++i)skipped_paths(base,tree,i);
   held_limits(base,tree,false);held_limits(base,tree,true);successful_generation_accounting(base,tree);
-  tiny_source_prefix(base,tree);native_poison_after_refresh(base,tree);
+  tiny_source_prefix(base,tree);tiny_source_prefix(base,tree,true);native_poison_after_refresh(base,tree);
   CHECK(!unlink(base)&&!unlink(tree)&&!rmdir(directory));
   if(!failures)printf("weighted refresh guards pass: skipped0/SOURCE held+1B/aliases/full16/stop/generation vs budget/prefix poison/source-free; caller=%zu bytes\n",sizeof(report_type));
   return failures?1:0;
