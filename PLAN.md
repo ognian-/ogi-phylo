@@ -4,9 +4,13 @@
 
 Exactly three NEW campaigns, **0/3 ACTIVE**, verified clean baseline App462fd0a/
 shared546430f/C1ea3000/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-three-campaign-continuation--c136138--larch168170)
-owns progress; previous five are complete history and never recounted. App168's
-actual non-ML reference/workflow frontier is under read-only audit; no concrete
-implementation or result claimed yet. Choose the next two from verified results.
+owns progress; previous five are complete history and never recounted. The
+committed [Run1 contract](../ckit/CAMPAIGN-136.md) plans COUNT2..4 weighted waves
+through one row-local B-bank, frozen all-row evaluation before imports and honest
+row LAST/copied bounds. COUNT1/B1/replay remain; ALL B>1 stays COUNT1. Five paths,
+no new pool/kernel/grammar/fact; saved begin remains COUNT1. Mixed-row B1/B4,
+proper-UA/script/payload/owner and focused Release/new A/T checks; external
+campaign136-larch168.4Haney. No result claimed; later scopes follow verified work.
 Preserve merge/optimizer/sampling priorities, independent scientific/owner oracles
 and normal performance work; ML/NN stays excluded and full non-ML parity unfinished.
 Root C/shared2+App2; freeze shared dependencies before App qualification. Shipped

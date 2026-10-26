@@ -1,9 +1,10 @@
 # ogi-phylo campaign results
 
 New C136–138 / larch168–170 authorization is **0/3 ACTIVE**, verified clean
-baseline shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Run1's concrete scope
-is under read-only audit; Runs2–3 derive from verified predecessors. No new
-implementation/qualification result is claimed. The previous five campaigns
+baseline shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Run1 is planned under
+[CAMPAIGN-136.md](../ckit/CAMPAIGN-136.md): authored Generic lvalue delegation and COUNT
+row-local weighted waves, external campaign136-larch168.4Haney. Runs2–3 derive
+from verified predecessors; no new qualification/result is claimed. The previous five campaigns
 below remain complete history and are never recounted. Root C/shared2+App2;
 shared freezes precede App qualification, then count actual clean/native-idle
 checkpoints, finish exactly three and audit/stop. Full C/non-ML parity remain
