@@ -2,17 +2,18 @@
 
 ## Current authorization — C139–148 / larch171–180
 
-Exactly ten new campaigns are authorized, **3/10 ACTIVE**, from verified clean
+Exactly ten new campaigns are authorized, **4/10 ACTIVE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
 owns selection/progress and per-campaign scope. Run1 C139/App171 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): authored dead structured controls and
 automatic-only baseline-LAST. Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md):
 complete nonfallthrough-tail semantics and counted owned automatic begin.
 Run3 completed under [CAMPAIGN-141.md](../ckit/CAMPAIGN-141.md): uniform ordinary
-compound scopes and authored trailing COUNT begin. Run4 is selected under
+compound scopes and authored trailing COUNT begin. Run4 completed under
 [CAMPAIGN-142.md](../ckit/CAMPAIGN-142.md): nested file-scope preprocessing and
-authored counted drift begin. Six later scopes remain unselected; no Run4
-result is claimed.
+authored counted drift begin. Run5 is selected under [CAMPAIGN-143.md](../ckit/CAMPAIGN-143.md):
+grouped scalar declarators and parallel structural ALL preparation. Five later
+scopes remain unselected; no Run5 result is claimed.
 Successors follow preceding verified results, with committed plans before code.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled
@@ -26,6 +27,26 @@ audit and **STOP after10; no eleventh**.
 
 Prior C136–138 / larch168–170 completed3/3. The completed authorization below
 retains its original history/stop boundary verbatim and is never recounted.
+
+## Run4 — larch174 — authored counted drift: complete
+
+App `ea2d412`/SCI `3beffde`/guards `f6749d6` author counted drift begin using
+40/34-atom families and source-last COUNT after drift6. Actual COUNT4 checkpoints
+match pure keyed trajectories: BASE8+checkpoint8,17graphs102N85E→10/15/3,
+duplicates76/70, full-UA1/no escape and P1 stop at next2<TOTAL3. FIRST production
+3TUs11.496s/142624KiB, Release8 and NEW A/T2 .489/1.402s pass.
+[App receipts](../ogi-phylo-results/campaign142-larch174.eHWFha/app-qualification-summary.txt) retain ten commands/all0/zero warnings;
+the old COUNT4→5 exclusion port preceded native. No failure, production repair,
+shared rebuild or passing replay; source-free owners and staged effects pass.
+
+Actual [Run4 checkpoint](../ogi-phylo-results/campaign142-larch174.eHWFha/run4-completion-checkpoint.json)
+2026-10-26 22:39:37.247101 UTC counts **4/10 once**, four clean/native idle at
+shared2cf73b9/Cc689c88/App3beffde/libogi cd0b04f. The goal remains **ACTIVE**;
+prior results and original failures are retained without recounting.
+
+FILE-scope/four-group/three-arm and claimed-ELIF eager-syntax boundaries remain;
+this is not full preprocessing conformance. Historical C oracle debt and malformed
+copied-report COUNT correspondence stay explicit. No timing or memory win is claimed.
 
 ## Run3 — larch173 — authored counted begin: complete
 

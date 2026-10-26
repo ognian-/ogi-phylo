@@ -1,18 +1,40 @@
 # ogi-phylo campaign results
 
-C139–148 / larch171–180 is **3/10 ACTIVE**, from verified clean baseline
+C139–148 / larch171–180 is **4/10 ACTIVE**, from verified clean baseline
 shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md).
 Complete nonfallthrough-tail semantics and counted owned automatic begin passed
 focused qualification. Run3 completed under [CAMPAIGN-141.md](../ckit/CAMPAIGN-141.md):
 uniform ordinary compounds and authored trailing COUNT begin passed focused
-qualification. Run4 is selected under [CAMPAIGN-142.md](../ckit/CAMPAIGN-142.md): nested
-file-scope preprocessing and authored counted drift begin, with no result claimed;
-six later scopes remain unselected.
+qualification. Run4 completed under [CAMPAIGN-142.md](../ckit/CAMPAIGN-142.md): nested
+file-scope preprocessing and authored counted drift begin passed focused checks;
+Run5 is selected under [CAMPAIGN-143.md](../ckit/CAMPAIGN-143.md): grouped scalar declarators
+and parallel structural ALL preparation, with no result claimed. Five later scopes
+remain unselected.
 Derive each from verified results, commit plans before code and retain focused
 independent evidence/original failures. Root max4 native jobs, normally C2+App2;
 count actual clean/native-idle checkpoints, finish exactly ten then audit/STOP.
 Prior completed authorizations below are unchanged history, never recounted.
+
+## Run4 — C142 / larch174: complete
+
+App `ea2d412`/SCI `3beffde`/guards `f6749d6` author counted drift begin using
+40/34-atom families and source-last COUNT after drift6. Actual COUNT4 checkpoints
+match pure keyed trajectories: BASE8+checkpoint8,17graphs102N85E→10/15/3,
+duplicates76/70, full-UA1/no escape and P1 stop at next2<TOTAL3. FIRST production
+3TUs11.496s/142624KiB, Release8 and NEW A/T2 .489/1.402s pass.
+[App receipts](../ogi-phylo-results/campaign142-larch174.eHWFha/app-qualification-summary.txt) retain ten commands/all0/zero warnings;
+the old COUNT4→5 exclusion port preceded native. No failure, production repair,
+shared rebuild or passing replay; source-free owners and staged effects pass.
+
+Actual [Run4 checkpoint](../ogi-phylo-results/campaign142-larch174.eHWFha/run4-completion-checkpoint.json)
+2026-10-26 22:39:37.247101 UTC counts **4/10 once**, four clean/native idle at
+shared2cf73b9/Cc689c88/App3beffde/libogi cd0b04f. The goal remains **ACTIVE**;
+prior results and original failures are retained without recounting.
+
+FILE-scope/four-group/three-arm and claimed-ELIF eager-syntax boundaries remain;
+this is not full preprocessing conformance. Historical C oracle debt and malformed
+copied-report COUNT correspondence stay explicit. No timing or memory win is claimed.
 
 ## Run3 — C141 / larch173: complete
 
