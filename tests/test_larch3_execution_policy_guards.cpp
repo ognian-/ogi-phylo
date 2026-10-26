@@ -119,7 +119,7 @@ void sticky(larch3::command_frontend& f,larch3::workspace& w,memory_budget& main
   CHECK(!f.dispatch(w,nullptr,d,e)&&d.committed_commands==committed&&same(memory,observe(main)));REQUIRE(w.inspect_merger_automatic(h,after,e));unchanged(before,after);}
 void copied_responses(const char* path){memory_budget main{64*mib};error e{};
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));auto p=run();p.rounds.radii.scoring.evaluation_output_bytes=1;chunk r{};
-    CHECK(!w.begin_merger_automatic(h,12,p,r,e)&&r.admitted&&e.code==errc::resource_limit&&r.work.rounds.baseline_added==1&&!r.work.rounds.alternatives_added);
+    CHECK(!w.begin_merger_automatic(h,12,p,r,e)&&r.admitted&&e.code==errc::resource_limit&&!r.work.rounds.baseline_added&&!r.work.rounds.alternatives_added);
     const auto& waves=r.work.rounds.last.last.evaluation_waves;REQUIRE(waves.attempted==1&&waves.last_count==2&&waves.failed==2&&!waves.generated);
     char bytes[65536]{};FILE* file=tmpfile();REQUIRE(file);
     CHECK(larch3::write_merger_optimize_chunk_response(file,"copied",true,r)&&read(file,bytes,sizeof bytes)&&
@@ -169,7 +169,7 @@ void admitted_and_epipe(const char* path,bool output_failure){memory_budget main
     if(sink){fclose(sink);signal(SIGPIPE,previous);}status s{};REQUIRE(w.inspect_merger_automatic(h,s,e));
     CHECK(s.initialized&&s.ready&&s.usable&&!s.stale&&s.state.operation.rounds.explicit_scan_lanes&&s.state.operation.rounds.radii.scoring.scan_lanes==1&&
       s.state.operation.rounds.radii.scoring.evaluation_lanes==2&&s.state.operation.rounds.radii.scoring.evaluation_work_bytes==4*mib&&
-      s.state.operation.rounds.radii.scoring.evaluation_output_bytes==(output_failure?1:16*mib)&&s.state.progress.attempted_iterations==1&&s.state.progress.public_add_attempts==1&&
+      s.state.operation.rounds.radii.scoring.evaluation_output_bytes==(output_failure?1:16*mib)&&s.state.progress.attempted_iterations==1&&s.state.progress.public_add_attempts==uint64_t(!output_failure)&&
       s.state.progress.next_iteration==uint64_t(!output_failure)&&s.state.progress.failed==output_failure&&s.state.progress.terminal==output_failure);
     sticky(f,w,main,h,1,e);
   }CHECK(!main.current()&&!parse.current());}

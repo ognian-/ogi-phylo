@@ -43,15 +43,15 @@ void copied_provenance(const rounds& r,bool complete){FILE* f=tmpfile();REQUIRE(
 void packed(const char* path,unsigned variant){const bool success=variant==0,generation_failure=variant==1;memory_budget main{64*mib},scratch{16*mib};error e{};
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));const auto current=main.current(),held=w.reserved_bytes(),objects=w.object_count();const auto p=operation(variant);rounds r{};
     CHECK(w.collect_merger_auto_rounds(h,12,2,p,r,e)==success&&r.attempted&&r.completed==success&&r.attempted_iterations==1&&r.completed_iterations==uint64_t(success)&&
-      r.objective_observed==success&&r.baseline_added==2&&r.alternatives_added==(success?2u:0u)&&r.public_add_attempts==(success?4u:2u)&&
+      r.objective_observed==success&&r.baseline_added==(success?2u:0u)&&r.alternatives_added==(success?2u:0u)&&r.public_add_attempts==(success?4u:0u)&&
       main.current()==current&&w.reserved_bytes()==held&&w.object_count()==objects);if(!success)CHECK(e.code==errc::resource_limit);
     const auto& d=r.last.last;const auto& c=d.common;const auto& q=d.evaluation_waves;const auto jobs=success?6u:4u;
     CHECK(d.shortlist_applied&&d.shortlist_limit==3&&d.evaluation_complete==success&&d.queries==(success?6u:generation_failure?0u:1u)&&
       d.evaluation_batches_attempted==(success?2u:1u)&&d.evaluation_batches_verified==(success?2u:generation_failure?0u:1u)&&d.evaluation_batches_completed==(success?2u:0u)&&
-      c.status.phase==larch3::merger_phase::ready&&c.merge.graphs_added==(success?5u:3u)&&c.merge.add_calls==(success?5u:3u)&&!c.merge.add_failures&&
-      c.baseline_added==2&&c.alternatives_added==(success?2u:0u)&&c.replay_batches_attempted==uint64_t(success)&&c.replay_batches_completed==uint64_t(success));
+      c.status.phase==larch3::merger_phase::ready&&c.merge.graphs_added==(success?5u:1u)&&c.merge.add_calls==(success?5u:1u)&&!c.merge.add_failures&&
+      c.baseline_added==(success?2u:0u)&&c.alternatives_added==(success?2u:0u)&&c.replay_batches_attempted==uint64_t(success)&&c.replay_batches_completed==uint64_t(success));
     for(unsigned row=0;row<2;++row){CHECK(d.eligible_candidates[row]==6&&d.shortlisted_candidates[row]==3&&d.evaluated[row]==(success?3u:0u)&&d.negative[row]==(success?3u:0u)&&d.selected_count[row]==uint64_t(success)&&
-      c.baseline[row].verified&&c.baseline[row].added&&c.phase.jobs[row].search.pairs==56&&c.phase.jobs[row].search.scored_pairs==56&&
+      c.baseline[row].verified==success&&c.baseline[row].added==success&&c.phase.jobs[row].search.pairs==56&&c.phase.jobs[row].search.scored_pairs==56&&
       !r.initial_trees[row].current_bytes&&!c.working[row].current_bytes&&!c.assigned[row].current_bytes&&!c.extracted[row].current_bytes&&!d.query[row].current_bytes);
       if(success)CHECK(d.selected[row][0].move.candidate_index==16&&d.selected[row][0].cost==-1&&d.selected[row][0].novel_partitions==2);}
     CHECK(q.lanes==4&&q.lane_reserved_bytes==4*(p.radii.scoring.evaluation_work_bytes+p.radii.scoring.evaluation_output_bytes)&&q.working.owners==4&&q.assigned.owners==4&&

@@ -71,7 +71,7 @@ void fifth_add_failure(const char* path){auto o=options();o.max_nodes=14;memory_
   {larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));larch3::object_handle prior{};larch3::resident_merger_prepared_publish_report published{};
     REQUIRE(w.publish_merger_prepared("prior",h,prior,published,e));const auto* old=w.graph_view(prior,e);REQUIRE(old);fitch_test::frozen frozen{*old};const auto current=main.current(),reserved=w.reserved_bytes();chunk r{};
     CHECK(!w.begin_merger_automatic(h,12,run(),r,e)&&r.admitted&&!r.completed&&e.code==errc::resource_limit&&r.after.failed&&r.after.terminal&&!r.after.next_iteration&&
-      !r.after.completed_iterations&&r.after.attempted_iterations==1&&!r.after.objective_observed&&r.after.public_add_attempts==6&&
+      !r.after.completed_iterations&&r.after.attempted_iterations==1&&!r.after.objective_observed&&r.after.public_add_attempts==5&&
       main.current()==current&&w.reserved_bytes()==reserved&&frozen.unchanged(*old));
     const auto& d=r.work.rounds.last.last;const auto& c=d.common;const auto& q=d.evaluation_waves;
     CHECK(d.evaluation_complete&&d.evaluated[0]==6&&d.negative[0]==6&&d.selected_count[0]==6&&d.queries==6&&d.evaluation_batches_attempted==2&&
@@ -80,8 +80,8 @@ void fifth_add_failure(const char* path){auto o=options();o.max_nodes=14;memory_
     constexpr uint64_t index[]{16,23,32,39,48,55},src[]{4,5,6,7,8,9},dst[]{5,4,7,6,9,8};
     for(unsigned i=0;i<6;++i){const auto& x=d.selected[0][i];CHECK(x.move.candidate_index==index[i]&&x.move.src==src[i]&&x.move.dst==dst[i]&&x.move.score==5&&!x.move.ua_score&&
       x.parsimony_delta==-1&&x.novel_partitions==2&&x.cost==-1);}
-    CHECK(c.baseline_added==1&&c.alternatives_added==4&&c.replay_batches_attempted==5&&c.replay_batches_verified==5&&c.replay_batches_completed==4&&
-      c.merge.graphs_added==6&&c.merge.add_calls==7&&c.merge.add_failures==1&&c.status.phase==larch3::merger_phase::failed&&c.last.rank==4&&c.last.eligible==1&&!c.last.added&&
+    CHECK(!c.baseline_added&&c.alternatives_added==4&&c.replay_batches_attempted==5&&c.replay_batches_verified==5&&c.replay_batches_completed==4&&
+      c.merge.graphs_added==5&&c.merge.add_calls==6&&c.merge.add_failures==1&&c.status.phase==larch3::merger_phase::failed&&c.last.rank==4&&c.last.eligible==1&&!c.last.added&&
       c.last.jobs[0].selected.candidate_index==48&&c.last.jobs[0].assignment.verified&&c.last.jobs[0].assignment.add_attempted&&!c.last.jobs[0].assignment.added&&
       c.last.jobs[0].assignment.problem==errc::resource_limit&&c.last.jobs[0].rolled_back&&!c.last.jobs[1].eligible);
     for(unsigned i=0;i<2;++i)CHECK(q.last[i].replay.assignment.verified&&!q.last[i].replay.assignment.add_attempted&&q.last[i].term.complete&&q.last[i].term.cost==-1);

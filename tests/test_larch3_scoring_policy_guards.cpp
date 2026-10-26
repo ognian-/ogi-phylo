@@ -105,7 +105,7 @@ void sticky(larch3::command_frontend& f,larch3::workspace& w,memory_budget& main
   REQUIRE(w.inspect_merger_automatic(h,after,e));unchanged(before,after);}
 void copied_responses(const char* path){memory_budget main{64*mib};error e{};
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));chunk r{};
-    CHECK(!w.begin_merger_automatic(h,12,run(1),r,e)&&r.admitted&&e.code==errc::resource_limit&&r.work.rounds.baseline_added==1&&!r.work.rounds.alternatives_added);
+    CHECK(!w.begin_merger_automatic(h,12,run(1),r,e)&&r.admitted&&e.code==errc::resource_limit&&!r.work.rounds.baseline_added&&!r.work.rounds.alternatives_added);
     const auto& q=r.work.rounds.last.last.evaluation_waves;REQUIRE(q.generated==2&&q.verified==1&&!q.completed&&q.queries==1&&!q.evaluated&&
       q.last[0].term.attempted&&!q.last[0].term.complete&&!q.last[1].term.attempted&&!q.working.current_bytes&&!q.assigned.current_bytes);
     char bytes[65536]{};FILE* file=tmpfile();REQUIRE(file);CHECK(larch3::write_merger_optimize_chunk_response(file,"copied",true,r)&&read(file,bytes,sizeof bytes)&&
@@ -136,11 +136,12 @@ void failure_and_epipe(const char* path,bool query_failure){memory_budget main{6
     CHECK(!f.dispatch(w,sink,d,e)&&d.committed_commands==1&&e.code==(query_failure?errc::resource_limit:errc::io)&&main.current()==current&&w.reserved_bytes()==reserved&&w.graph_view(held,e));
     if(sink){fclose(sink);signal(SIGPIPE,previous);}status s{};REQUIRE(w.inspect_merger_automatic(h,s,e));const auto& n=s.state.operation.rounds;const auto& p=s.state.progress;
     CHECK(s.initialized&&s.ready&&s.usable&&!s.stale&&n.explicit_scoring&&n.radii.scoring.parsimony_coefficient==3&&n.radii.scoring.novelty_coefficient==1&&
-      n.radii.scoring.query_bytes==(query_failure?1:16*mib)&&n.radii.scoring.delta_ceiling==-1&&p.public_add_attempts==1&&p.attempted_iterations==1&&
+      n.radii.scoring.query_bytes==(query_failure?1:16*mib)&&n.radii.scoring.delta_ceiling==-1&&p.public_add_attempts==uint64_t(!query_failure)&&p.attempted_iterations==1&&
       p.next_iteration==uint64_t(!query_failure)&&p.failed==query_failure&&p.terminal==query_failure);sticky(f,w,main,h,e);
     if(query_failure){larch3::object_handle prefix{};larch3::resident_merger_prepared_publish_report published{};larch3::resident_merger_retire_report retired{};
       REQUIRE(w.drop_graph(held,e)&&w.publish_merger_prepared("prefix",h,prefix,published,e)&&w.retire_merger(h,retired,e));const auto* g=w.graph_view(prefix,e);REQUIRE(g);
-      CHECK(!retired.released.current_bytes&&ac::science(*g,ac::prefix(0))&&validate_semantics(*g,{.memory=&scratch},e));}
+      ac::projection seed{};for(auto edge:ac::base)seed.add(edge);seed.finish();
+      CHECK(!retired.released.current_bytes&&ac::science(*g,seed)&&validate_semantics(*g,{.memory=&scratch},e));}
   }CHECK(!main.current()&&!parse.current()&&!scratch.current());}
 } // namespace
 int main(){authored_ranges();numeric_order();char directory[]="/tmp/ogi-scoring-guards-XXXXXX";if(!mkdtemp(directory))return 1;char paths[2][512]{};

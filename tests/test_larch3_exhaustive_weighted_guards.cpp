@@ -71,11 +71,11 @@ void copied_reports(const chunk& r){FILE* file=tmpfile();REQUIRE(file);char byte
 void full_wave_query_failure(const char* path){memory_budget main{64*mib},scratch{16*mib};error e{};
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));const auto current=main.current(),held=w.reserved_bytes();chunk r{};
     CHECK(!w.begin_merger_automatic(h,12,run(4,1),r,e)&&r.admitted&&!r.completed&&e.code==errc::resource_limit&&r.after.failed&&r.after.terminal&&!r.after.next_iteration&&
-      !r.after.completed_iterations&&r.after.attempted_iterations==1&&!r.after.objective_observed&&r.after.public_add_attempts==1&&main.current()==current&&w.reserved_bytes()==held);
+      !r.after.completed_iterations&&r.after.attempted_iterations==1&&!r.after.objective_observed&&!r.after.public_add_attempts&&main.current()==current&&w.reserved_bytes()==held);
     const auto& d=r.work.rounds.last.last;const auto& c=d.common;const auto& q=d.evaluation_waves;no_shortlist(d);
     CHECK(!d.evaluation_complete&&!d.evaluated[0]&&!d.negative[0]&&!d.selected_count[0]&&d.queries==1&&d.evaluation_batches_attempted==1&&d.evaluation_batches_verified==1&&
-      !d.evaluation_batches_completed&&c.phase.jobs[0].search.pairs==56&&c.phase.jobs[0].search.scored_pairs==56&&c.baseline_added==1&&!c.alternatives_added&&
-      !c.replay_batches_attempted&&!c.last.eligible&&c.merge.graphs_added==2&&c.merge.add_calls==2&&!c.merge.add_failures&&c.status.phase==larch3::merger_phase::ready);
+      !d.evaluation_batches_completed&&c.phase.jobs[0].search.pairs==56&&c.phase.jobs[0].search.scored_pairs==56&&!c.baseline_added&&!c.alternatives_added&&
+      !c.replay_batches_attempted&&!c.last.eligible&&c.merge.graphs_added==1&&c.merge.add_calls==1&&!c.merge.add_failures&&c.status.phase==larch3::merger_phase::ready);
     CHECK(q.lanes==4&&q.attempted==1&&q.verified==1&&!q.completed&&q.generated==4&&q.queries==1&&!q.evaluated&&q.initialized_lanes==4&&q.submitted==4&&q.succeeded==4&&
       !q.failed&&!q.cancelled&&q.last_count==4&&q.last_source_id==12&&!q.last_stage&&!q.last_generation&&q.last_batch.started&&q.last_batch.submitted==4&&q.last_batch.succeeded==4&&
       q.working.owners==4&&q.assigned.owners==4&&q.working.limit_bytes==16*mib&&q.assigned.limit_bytes==64*mib);

@@ -72,11 +72,11 @@ void joined_query_failure(const char* path){memory_budget main{64*mib},scratch{1
     p.source_bytes=p.initial_tree_bytes=16*mib;p.selection=selection();p.radii.max_stages=1;p.radii.scoring=scoring(4,1);p.move_policy=larch3::automatic_move_policy::exhaustive_weighted;
     const auto current=main.current(),held=w.reserved_bytes();rounds r{};
     CHECK(!w.collect_merger_auto_rounds(h,12,4,p,r,e)&&e.code==errc::resource_limit&&r.attempted&&!r.completed&&r.attempted_iterations==1&&!r.completed_iterations&&
-      !r.objective_observed&&r.baseline_added==4&&!r.alternatives_added&&r.public_add_attempts==4&&main.current()==current&&w.reserved_bytes()==held&&!w.object_count());
+      !r.objective_observed&&!r.baseline_added&&!r.alternatives_added&&!r.public_add_attempts&&main.current()==current&&w.reserved_bytes()==held&&!w.object_count());
     const auto& d=r.last.last;const auto& c=d.common;const auto& q=d.evaluation_waves;
     CHECK(!d.evaluation_complete&&!d.shortlist_applied&&d.queries==1&&d.evaluation_batches_attempted==1&&d.evaluation_batches_verified==1&&!d.evaluation_batches_completed&&
-      c.baseline_added==4&&!c.alternatives_added&&!c.replay_batches_attempted&&!c.last.eligible&&c.merge.graphs_added==5&&c.merge.add_calls==5&&!c.merge.add_failures&&c.status.phase==larch3::merger_phase::ready);
-    for(unsigned row=0;row<4;++row)CHECK(!d.evaluated[row]&&!d.negative[row]&&!d.selected_count[row]&&c.baseline[row].verified&&c.baseline[row].added&&
+      !c.baseline_added&&!c.alternatives_added&&!c.replay_batches_attempted&&!c.last.eligible&&c.merge.graphs_added==1&&c.merge.add_calls==1&&!c.merge.add_failures&&c.status.phase==larch3::merger_phase::ready);
+    for(unsigned row=0;row<4;++row)CHECK(!d.evaluated[row]&&!d.negative[row]&&!d.selected_count[row]&&!c.baseline[row].attempted&&!c.baseline[row].added&&
       !r.initial_trees[row].current_bytes&&c.phase.jobs[row].search.pairs==56&&c.phase.jobs[row].search.scored_pairs==56);
     CHECK(q.lanes==4&&q.working.owners==4&&q.assigned.owners==4&&q.lane_reserved_bytes==96*mib&&q.attempted==1&&q.verified==1&&!q.completed&&
       q.generated==4&&q.queries==1&&!q.evaluated&&q.initialized_lanes==4&&q.submitted==4&&q.succeeded==4&&!q.failed&&!q.cancelled&&

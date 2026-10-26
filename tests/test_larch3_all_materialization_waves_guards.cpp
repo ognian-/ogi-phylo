@@ -96,11 +96,11 @@ void failed_prefix(const char* path,bool add_failure){
     chunk r{};const auto current=main.current(),reserved=w.reserved_bytes();
     CHECK(!w.begin_merger_automatic(h,12,p,r,e)&&r.admitted&&e.code==errc::resource_limit&&!r.completed&&r.after.failed&&r.after.terminal&&
       !r.after.next_iteration&&!r.after.completed_iterations&&r.after.attempted_iterations==1&&!r.after.objective_observed&&
-      r.after.public_add_attempts==uint64_t(add_failure?6:1)&&main.current()==current&&w.reserved_bytes()==reserved&&frozen.unchanged(*original));
+      r.after.public_add_attempts==uint64_t(add_failure?5:0)&&main.current()==current&&w.reserved_bytes()==reserved&&frozen.unchanged(*original));
     const auto& d=r.work.rounds.last.last;const auto& c=d.common;const auto& q=d.evaluation_waves;const uint64_t count=add_failure?2:4,first=add_failure?4:0;
-    CHECK(c.baseline_added==1&&c.alternatives_added==uint64_t(add_failure?4:0)&&c.replay_batches_attempted==uint64_t(add_failure?2:1)&&
+    CHECK(!c.baseline_added&&c.alternatives_added==uint64_t(add_failure?4:0)&&c.replay_batches_attempted==uint64_t(add_failure?2:1)&&
       c.replay_batches_verified==uint64_t(add_failure?2:0)&&c.replay_batches_completed==uint64_t(add_failure?1:0)&&
-      c.merge.graphs_added==uint64_t(add_failure?6:2)&&c.merge.add_calls==uint64_t(add_failure?7:2)&&c.merge.add_failures==uint64_t(add_failure)&&
+      c.merge.graphs_added==uint64_t(add_failure?5:1)&&c.merge.add_calls==uint64_t(add_failure?6:1)&&c.merge.add_failures==uint64_t(add_failure)&&
       c.status.phase==(add_failure?larch3::merger_phase::failed:larch3::merger_phase::ready));
     CHECK(q.attempted==uint64_t(add_failure?2:1)&&q.verified==uint64_t(add_failure?2:0)&&q.completed==uint64_t(add_failure?1:0)&&
       q.generated==uint64_t(add_failure?6:0)&&q.initialized_lanes==uint64_t(add_failure?6:4)&&q.submitted==uint64_t(add_failure?6:4)&&
@@ -118,7 +118,7 @@ void failed_prefix(const char* path,bool add_failure){
     CHECK(c.last.jobs[0].selected.candidate_index==indices[first]&&c.last.jobs[0].assignment.add_attempted==add_failure&&!c.last.jobs[0].assignment.added&&
       !c.last.jobs[1].eligible&&!c.baseline[1].attempted);
     budgets(r,4,add_failure?16*mib:1);status s{};REQUIRE(w.inspect_merger_automatic(h,s,e));CHECK(s.initialized&&!s.stale&&s.usable==!add_failure&&
-      s.state.progress.public_add_attempts==uint64_t(add_failure?6:1)&&s.state.progress.mutation_revision==s.current_revision);
+      s.state.progress.public_add_attempts==uint64_t(add_failure?5:0)&&s.state.progress.mutation_revision==s.current_revision);
     if(add_failure){cheap(w,main,h,policy(),1,errc::invalid_graph);larch3::object_handle denied{};larch3::resident_merger_publish_report no_publication{};
       CHECK(!w.publish_merger("poisoned",h,denied,no_publication,e)&&!denied.owner);}
     else{larch3::object_handle prefix{};larch3::resident_merger_prepared_publish_report prefix_report{};REQUIRE(w.publish_merger_prepared("prefix",h,prefix,prefix_report,e));

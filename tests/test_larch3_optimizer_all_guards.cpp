@@ -285,8 +285,8 @@ void scan_prefix_and_restart(const char* path, uint32_t workers, bool later) {
       !r.work.rounds.objective_observed && !r.work.rounds.completed_iterations &&
       r.work.rounds.initial.complete && r.work.rounds.iterations[0].collector_entered &&
       r.work.rounds.last.completed_stages==uint64_t(later) && r.work.rounds.last.attempted_stages==1+uint64_t(later) &&
-      r.work.rounds.baseline_added==1+uint64_t(later) && r.work.rounds.alternatives_added==(later?2u:0u) &&
-      r.work.public_add_attempts==(later?4u:1u) &&
+      r.work.rounds.baseline_added==uint64_t(later) && r.work.rounds.alternatives_added==(later?2u:0u) &&
+      r.work.public_add_attempts==(later?3u:0u) &&
       !r.work.rounds.last.last.common.replay_batches_attempted &&
       r.work.rounds.status.phase==larch3::merger_phase::ready && frozen.unchanged(*old) &&
       main.current()==live && w.reserved_bytes()==held); unweighted(r);
@@ -301,13 +301,14 @@ void scan_prefix_and_restart(const char* path, uint32_t workers, bool later) {
       details.parallel.succeeded==workers*uint64_t(later) && !details.parallel.failed && !details.parallel.cancelled &&
       !details.parallel.last_batch.started && !details.parallel.last_batch.submitted && !details.parallel.last_batch.succeeded &&
       !details.parallel.last_batch.failed && !details.parallel.last_batch.cancelled && details.parallel.last.scan.incomplete);
-    const auto wanted=later?r2_prefix():ac::prefix(0);
-    CHECK(wanted.nodes==(later?17u:14u) && wanted.count==(later?26u:19u) && wanted.mutations==(later?18u:15u));
+    auto wanted=later?r2_prefix():ac::projection{};
+    if(!later){for(auto edge:ac::base)wanted.add(edge);wanted.finish();}
+    CHECK(wanted.nodes==(later?17u:11u) && wanted.count==(later?26u:12u) && wanted.mutations==(later?18u:11u));
     larch3::object_handle prefix{}; REQUIRE(w.publish_merger_prepared("prefix",h,prefix,pub,e));
     const auto* g=w.graph_view(prefix,e); REQUIRE(g); CHECK(ac::science(*g,wanted)); fitch_test::frozen accepted{*g};
     // A failed scan leaves READY. A new run samples its durable CURRENT prefix.
     p=operation(); REQUIRE(w.begin_merger_automatic(h,30,p,r,e));
-    CHECK(r.after.next_iteration==1 && !r.after.failed && r.work.rounds.initial.preparation.minimum_mutations==(later?3u:4u));
+    CHECK(r.after.next_iteration==1 && !r.after.failed && r.work.rounds.initial.preparation.minimum_mutations==(later?3u:5u));
     unweighted(r); CHECK(frozen.unchanged(*old) && accepted.unchanged(*g));
     larch3::resident_merger_retire_report retired{}; REQUIRE(w.retire_merger(h,retired,e));
     CHECK(frozen.unchanged(*old) && accepted.unchanged(*g) && validate_semantics(*g,{.memory=&scratch},e));
@@ -344,17 +345,18 @@ void native_poison(const char* path, uint32_t workers) {
     REQUIRE(w.publish_merger_prepared("prior",h,prior,pub,e)); const auto* old=w.graph_view(prior,e); REQUIRE(old);
     fitch_test::frozen frozen{*old}; auto p=operation(); chunk r{};
     CHECK(!w.begin_merger_automatic(h,12,p,r,e) && r.admitted && !r.completed && r.after.failed && r.after.terminal &&
-      !r.after.next_iteration && !r.after.objective_observed && r.work.rounds.baseline_added==1 &&
-      !r.work.rounds.alternatives_added && r.work.public_add_attempts==2 &&
-      r.work.rounds.status.phase==larch3::merger_phase::failed && r.work.rounds.merge.graphs_added==2 &&
-      r.work.rounds.merge.add_calls==3 && r.work.rounds.merge.add_failures==1);
+      !r.after.next_iteration && !r.after.objective_observed && !r.work.rounds.baseline_added &&
+      r.work.rounds.alternatives_added==2 && r.work.public_add_attempts==3 &&
+      r.work.rounds.status.phase==larch3::merger_phase::failed && r.work.rounds.merge.graphs_added==3 &&
+      r.work.rounds.merge.add_calls==4 && r.work.rounds.merge.add_failures==1);
     const auto& c=r.work.rounds.last.last.common; const auto& row=c.last.jobs[0];
     CHECK(c.phase.search.started && c.phase.search.submitted==workers && c.phase.search.succeeded==workers &&
       !c.phase.search.failed && !c.phase.search.cancelled && c.phase.jobs[0].search_status==sampling_job_status::succeeded &&
       c.phase.jobs[0].search.complete && !c.phase.jobs[0].search.incomplete && c.phase.jobs[0].search.ranked_moves==2 &&
-      c.replay_batches_attempted==1 && c.replay_batches_verified==1 && !c.replay_batches_completed &&
-      !c.last.rank && !c.last.added && row.begun && row.rolled_back && row.selected.candidate_index==6 &&
-      row.assignment.verified && row.assignment.add_attempted && !row.assignment.added && frozen.unchanged(*old)); unweighted(r);
+      c.replay_batches_attempted==2 && c.replay_batches_verified==2 && c.replay_batches_completed==2 &&
+      c.last.rank==1 && c.last.added==1 && row.begun && row.rolled_back && row.selected.candidate_index==15 &&
+      row.assignment.verified && row.assignment.add_attempted && row.assignment.added &&
+      c.baseline[0].verified && c.baseline[0].add_attempted && !c.baseline[0].added && c.baseline[0].problem==errc::resource_limit && frozen.unchanged(*old)); unweighted(r);
     status before{},after{}; REQUIRE(w.inspect_merger_automatic(h,before,e)); const saved cursor{before.state};
     const auto memory=observe(main);
     CHECK(!w.begin_merger_automatic(h,12,p,r,e) && !r.admitted && same(memory,observe(main)));

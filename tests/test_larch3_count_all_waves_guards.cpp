@@ -54,16 +54,16 @@ void materialize(const char* path,unsigned variant){const bool success=variant==
     REQUIRE(w.publish_merger_prepared("prior",h,prior,published,e));const auto* original=w.graph_view(prior,e);REQUIRE(original);fitch_test::frozen frozen{*original};
     const auto current=main.current(),held=w.reserved_bytes(),objects=w.object_count();const auto p=operation(generation_failure);rounds r{};
     CHECK(w.collect_merger_auto_rounds(h,12,count,p,r,e)==success&&r.attempted&&r.completed==success&&r.attempted_iterations==1&&r.completed_iterations==uint64_t(success)&&
-      r.objective_observed==success&&r.baseline_added==count&&r.alternatives_added==(success?18u:add_failure?8u:0u)&&r.public_add_attempts==(success?21u:add_failure?11u:2u)&&
+      r.objective_observed==success&&r.baseline_added==(success?count:0u)&&r.alternatives_added==(success?18u:add_failure?8u:0u)&&r.public_add_attempts==(success?21u:add_failure?9u:0u)&&
       held==112*mib&&r.reserved_bytes==(success?408*mib:generation_failure?288*mib+4:352*mib)&&main.current()==current&&w.reserved_bytes()==held&&w.object_count()==objects&&frozen.unchanged(*original));
     if(!success)CHECK(e.code==errc::resource_limit);const auto& d=r.last.last;const auto& c=d.common;const auto& q=d.evaluation_waves;
-    CHECK(c.baseline_added==count&&c.alternatives_added==r.alternatives_added&&c.merge.graphs_added==(success?22u:add_failure?11u:3u)&&c.merge.add_calls==(success?22u:add_failure?12u:3u)&&
-      c.merge.add_failures==uint64_t(add_failure)&&c.merge.source_nodes==(success?238u:add_failure?118u:30u)&&c.merge.source_edges==(success?216u:add_failure?107u:27u)&&
+    CHECK(c.baseline_added==(success?count:0u)&&c.alternatives_added==r.alternatives_added&&c.merge.graphs_added==(success?22u:add_failure?9u:1u)&&c.merge.add_calls==(success?22u:add_failure?10u:1u)&&
+      c.merge.add_failures==uint64_t(add_failure)&&c.merge.source_nodes==(success?238u:add_failure?98u:10u)&&c.merge.source_edges==(success?216u:add_failure?89u:9u)&&
       c.status.phase==(add_failure?larch3::merger_phase::failed:larch3::merger_phase::ready)&&c.replay_batches_attempted==(success?5u:generation_failure?1u:3u)&&
       c.replay_batches_verified==(success?5u:generation_failure?0u:3u)&&c.replay_batches_completed==(success?5u:add_failure?2u:0u)&&!c.last.batch.started&&
       c.last.rank==(success?5u:add_failure?4u:0u)&&c.last.eligible==(success?3u:1u)&&c.last.added==(success?3u:0u)&&
       c.last.jobs[0].eligible&&c.last.jobs[1].eligible==success&&c.last.jobs[2].eligible==success);
-    for(unsigned row=0;row<count;++row)CHECK(c.baseline[row].verified&&c.baseline[row].added&&c.phase.jobs[row].search.pairs==56&&c.phase.jobs[row].search.scored_pairs==56&&c.phase.jobs[row].search.ranked_moves==6);
+    for(unsigned row=0;row<count;++row)CHECK(c.baseline[row].verified==success&&c.baseline[row].added==success&&c.phase.jobs[row].search.pairs==56&&c.phase.jobs[row].search.scored_pairs==56&&c.phase.jobs[row].search.ranked_moves==6);
     const uint64_t jobs=success?18:generation_failure?4:12,last_count=success?2:4;
     CHECK(q.lanes==4&&q.lane_reserved_bytes==4*(8*mib+p.radii.scoring.evaluation_output_bytes)&&q.working.owners==4&&q.assigned.owners==4&&q.working.limit_bytes==32*mib&&
       q.assigned.limit_bytes==4*p.radii.scoring.evaluation_output_bytes&&q.attempted==c.replay_batches_attempted&&q.verified==c.replay_batches_verified&&q.completed==c.replay_batches_completed&&
