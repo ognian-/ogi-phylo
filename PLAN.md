@@ -2,7 +2,7 @@
 
 ## Current authorization — C139–148 / larch171–180
 
-Exactly ten new campaigns are authorized, **4/10 ACTIVE**, from verified clean
+Exactly ten new campaigns are authorized, **5/10 ACTIVE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
 owns selection/progress and per-campaign scope. Run1 C139/App171 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): authored dead structured controls and
@@ -11,9 +11,11 @@ complete nonfallthrough-tail semantics and counted owned automatic begin.
 Run3 completed under [CAMPAIGN-141.md](../ckit/CAMPAIGN-141.md): uniform ordinary
 compound scopes and authored trailing COUNT begin. Run4 completed under
 [CAMPAIGN-142.md](../ckit/CAMPAIGN-142.md): nested file-scope preprocessing and
-authored counted drift begin. Run5 is selected under [CAMPAIGN-143.md](../ckit/CAMPAIGN-143.md):
-grouped scalar declarators and parallel structural ALL preparation. Five later
-scopes remain unselected; no Run5 result is claimed.
+authored counted drift begin. Run5 completed under [CAMPAIGN-143.md](../ckit/CAMPAIGN-143.md):
+grouped scalar declarators and parallel structural ALL preparation passed focused
+qualification. Run6 is selected under [CAMPAIGN-144.md](../ckit/CAMPAIGN-144.md):
+real bounded switch and weighted selected materialization/preparation on the same
+lane bank. Four later scopes remain unselected; no Run6 result is claimed.
 Successors follow preceding verified results, with committed plans before code.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled
@@ -27,6 +29,29 @@ audit and **STOP after10; no eleventh**.
 
 Prior C136–138 / larch168–170 completed3/3. The completed authorization below
 retains its original history/stop boundary verbatim and is never recounted.
+
+## Run5 — C143 / larch175: complete
+
+App `50ce063`/SCI `fa36f1f`/guards `18f13e6` reuse retired WORK slots for
+parallel STRUCTURAL ALL preparation, then ordered prepared whole/proper imports.
+The same four WORK/OUTPUT histories retire once; CT17/26/18, fixed-UA proper
+20/43/26, generation-before-prep and actual ADD-prefix/poison controls pass.
+FIRST production26TUs (five shared)28.767s/142988KiB, Release8 and NEW A/T2
+.577/1.670s pass. [App receipts](../ogi-phylo-results/campaign143-larch175.W0cAGX/app-qualification-summary.txt)
+retain ten commands/all0/zero warnings and no workload retries.
+
+Four exclusive [ALL168 observations](../ogi-phylo-results/campaign143-larch175.W0cAGX/preparation168-summary.txt)
+pass the same202/2889/125184 literal and170-graph physical history. API ms for
+B1/P1, B4/P1, B1/P4, B4/P4 are317.397,353.095,344.493,218.188; B4 records42
+generation and42 structural-preparation packets. These are single observations,
+not a scaling claim; no natural prep-only cap was proven. The original optional
+wrapper exit127 preceded the compiler; its measurement-tool-only repair is retained.
+
+Actual [Run5 checkpoint](../ogi-phylo-results/campaign143-larch175.W0cAGX/run5-completion-checkpoint.json)
+2026-10-26 23:07:51.293494 UTC counts **5/10 once**, four clean/native idle at
+sharede989d0d/C63c3512/App18f13e6/libogi cd0b04f. The goal remains **ACTIVE**.
+Historical C oracle debt, bounded preprocessing and malformed copied-COUNT limits
+remain; full C/non-ML parity and universal timing/memory improvement are not claimed.
 
 ## Run4 — larch174 — authored counted drift: complete
 
