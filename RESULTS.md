@@ -1,14 +1,50 @@
 # ogi-phylo campaign results
 
-C136–138 / larch168–170 authorization is **2/3 ACTIVE**, verified clean baseline
-shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Actual [Run2 checkpoint](../ogi-phylo-results/campaign137-larch169.OorN75/run2-completion-checkpoint.json)
-2026-10-26 17:48:15.014341 UTC counts2/3 once, four clean/native idle at
-shared34b3e35/Cc9e424a/Appe966afb/libogi cd0b04f. Same goal ACTIVE; one final
-campaign remains, then audit/stop. Prior five campaigns are never recounted.
+C136–138 / larch168–170 authorization is **3/3 COMPLETE; implementation STOPPED**,
+verified clean baseline shared546430f/C1ea3000/App462fd0a/libogi cd0b04f.
+Actual [final Run3 checkpoint](../ogi-phylo-results/campaign138-larch170.XftIPQ/run3-completion-checkpoint.json)
+2026-10-26 18:36:21.328031 UTC records3/3 complete, four clean/native idle at
+sharedb9adb85/C6635fc3/App167728a/libogi cd0b04f. Implementation is **STOPPED**
+after exactly three campaigns; no fourth is selected or authorized. Prior five
+campaigns remain completed history and are never recounted.
 
-Final Run3 is planned under [CAMPAIGN-138.md](../ckit/CAMPAIGN-138.md): flat dead-tail semantics
-and strict-ALL COUNT waves, external campaign138-larch170.XftIPQ. No Run3 result
-claimed. Root C2+App2/shared freeze rules stay; stop after three, no fourth.
+Across these three campaigns, C shares authored Generic target/read policy,
+unifies ordinary assignment execution and derives flat dead-tail activation
+from completion facts. Larch3 extends weighted COUNT waves, packs cross-row
+work and materializes strict ALL in ordinal/row packets with exact retained
+prefixes. Independent MIR/live/payload/owner evidence supports these bounded
+changes. Fewer calls are measured work counts, not a wall-time speedup result.
+
+## Campaign170: strict-ALL COUNT packet materialization
+
+Source `1a6c52e`/SCI `36a6c13`/guards `167728a` extend canonical ALL to
+COUNT2..4/B2..4 using the same bank, preserving profitable-ordinal/row order.
+Whole packets join/verify/rollback before ordered ADDs. Failed generation adds
+none from that packet; ADD failure retains its actual prefix/poison. Logical
+LAST carries the latest ordinal row prefix across packets, separately from
+physical LAST and weighted row-major facts; ALL weighted terms stay0.
+
+COUNT2 four directed alternatives use one B4 packet versus two B1 calls,
+retaining17N26E18M/reverse edge-weight minimum1. Actual ragged COUNT4 script
+imports18 alternatives/five packets: independent18N53E29M root-family union,
+physical23graphs/265N250E and duplicates225N197E. COUNT3 carried LAST, exact
+one-bank408MiB, joined OUTPUT1 baseline prefix and cap14 eight-ALT/failed-ADD
+poison prefix pass with full16/source-free/retired owners. Sixteen copied-report
+mutations and three narrow COUNT ports retain staged no-output admission.
+
+FIRST production19TUs26.021s/141696KiB, FIRST Release8 and NEW A/T2
+.486/1.405s pass. [App receipts](../ogi-phylo-results/campaign138-larch170.XftIPQ/app-qualification-summary.txt) retain10 commands
+all0, zero warnings/failures/retries and one frozen shared epoch/no shared TUs.
+Pre-native copied-state fixes preceded production. No new owner/options/kernel
+or passing replay; call packing is demonstrated, wall-time speedup is not.
+
+Remaining recommendations, without selecting another campaign: extend
+authored C composition/semantic rules into dead structured control and full
+declarator/pointer/aggregate/call coverage, retaining native lookup/storage/SSA
+mechanics. Resolve historical oracle debt separately. For larch3, pursue actual
+non-ML reference workflows and broader workload/scaling evidence; tie/RNG/
+no-op/baseline-order differences still limit parity. ML/NN stays excluded;
+full C, full non-ML parity and production/release qualification are not claimed.
 
 ## Campaign169: packed cross-row weighted candidate waves
 
