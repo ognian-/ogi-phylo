@@ -164,6 +164,25 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
     if (report) for (size_t i=0;i<4;++i)
       if (report->selected_count[i]>s.max_moves) return false;
   }
+  if (report) {
+    uint64_t limit{};
+    if (report->shortlist_applied && (o.move_policy!=automatic_move_policy::weighted_best || !count || count>4 ||
+        !checked_mul(s.max_moves,s.novelty_coefficient ? 3 : 1,limit) || report->shortlist_limit!=limit)) return false;
+    if (!report->shortlist_applied && report->shortlist_limit) return false;
+    for (size_t i=0;i<4;++i) {
+      const auto eligible=report->eligible_candidates[i],kept=report->shortlisted_candidates[i];
+      if (!report->shortlist_applied) { if (eligible || kept) return false; continue; }
+      const auto& native=report->common.phase.jobs[i].search;
+      if ((i>=count && (eligible || kept)) || eligible>native.scored_pairs ||
+          kept!=(eligible<limit ? eligible : limit) || report->evaluated[i]>kept ||
+          report->negative[i]>report->evaluated[i] || report->selected_count[i]>report->negative[i] ||
+          (report->evaluation_complete && report->evaluated[i]!=kept)) return false;
+      const auto& last=report->evaluation_last.jobs[i];
+      if (last.eligible && (report->evaluation_last.rank>=kept || last.selected.candidate_index>=native.pairs)) return false;
+      for (size_t k=0;k<report->selected_count[i];++k)
+        if (report->selected[i][k].move.candidate_index>=native.pairs) return false;
+    }
+  }
   if (o.explicit_scoring && (s.parsimony_coefficient<0 || s.novelty_coefficient<0 ||
       s.delta_ceiling!=-1 || s.all_scored || (s.novelty_coefficient && !s.query_bytes))) return false;
   if (!execution_visible(o)) return true;
@@ -328,6 +347,14 @@ bool write_radius_scoring_last_fields(FILE* output,const resident_merger_auto_be
   const auto& phase=report.common.phase;
   if(!output||ferror(output)||phase.count>4)return false;
   static const char* prefixes[]{"last_row0_","last_row1_","last_row2_","last_row3_"};
+  if (report.shortlist_applied) {
+    if (fprintf(output," last_shortlist_applied=1 last_shortlist_limit=%llu",
+        static_cast<unsigned long long>(report.shortlist_limit))<0) return false;
+    for (size_t i=0;i<phase.count;++i)
+      if (fprintf(output," %seligible_candidates=%llu %sshortlisted_candidates=%llu",prefixes[i],
+          static_cast<unsigned long long>(report.eligible_candidates[i]),prefixes[i],
+          static_cast<unsigned long long>(report.shortlisted_candidates[i]))<0) return false;
+  }
   bool observed{};
   for(size_t i=0;i<phase.count;++i){
     const auto& row=phase.jobs[i];const auto& index=row.search.index;

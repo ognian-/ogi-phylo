@@ -1040,6 +1040,12 @@ struct resident_merger_auto_best_report {
   // evaluated/negative count completed cost decisions, including prefixes on
   // failure. verified counts fresh ALL-row TOTAL+UA before later query/cost.
   uint64_t evaluated[4]{}, negative[4]{}, selected_count[4]{}, queries{}, evaluation_ns{}, import_ns{};
+  // Automatic CURRENT rounds only: before generation/query, retain raw-score
+  // top K (node coefficient0) or3K (nonzero). Native ties use src/dst/pair index.
+  // The existing private pair-cap rank journal holds these recipes. Direct
+  // assigned-TREE best/radii APIs remain exhaustive and leave these facts zero.
+  bool shortlist_applied{};
+  uint64_t shortlist_limit{}, eligible_candidates[4]{}, shortlisted_candidates[4]{};
   // Prefix selection is not consumable until evaluation_complete. Stable order
   // is (cost,src,dst,candidate_index), retaining duplicate directed occurrences.
   // Bounded caller metadata: 14,400B total, 13,248B above the former K4 table
@@ -2301,7 +2307,10 @@ class workspace {
   // sampling, and the selected weight/RF objective for their domains.
   // Fixed sample IDs occupy I*S*COUNT; selection.iteration
   // advances from its copied base. No registry slots, drift or continuation
-  // across sources. Options may alias the previous report.operation.
+  // across sources. Weighted best shortlists each complete scan by raw score:
+  // K before generation at node coefficient0, otherwise3K before novelty/cost.
+  // Stable native ties are (score,src,dst,candidate_index); reference raw-score
+  // ties are unspecified. Options may alias the previous report.operation.
   bool collect_merger_auto_rounds(merger_handle, uint64_t start, size_t count,
                                    const automatic_round_options&,
                                    resident_merger_auto_rounds_report&, error&) noexcept;

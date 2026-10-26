@@ -39,6 +39,10 @@ bool weighted_less(const resident_weighted_recipe& a,const resident_weighted_rec
   return a.cost != b.cost ? a.cost < b.cost : a.move.src != b.move.src ? a.move.src < b.move.src
     : a.move.dst != b.move.dst ? a.move.dst < b.move.dst : a.move.candidate_index < b.move.candidate_index;
 }
+bool raw_score_less(const radius_spr_rank& a,const radius_spr_rank& b) noexcept {
+  return a.score != b.score ? a.score < b.score : a.src != b.src ? a.src < b.src
+    : a.dst != b.dst ? a.dst < b.dst : a.candidate_index < b.candidate_index;
+}
 bool selected_depth(const graph& source, memory_budget& controller, uint64_t& maximum, error& err) noexcept {
   buffer<uint64_t> depths{controller,true};
   if (source.nodes.size() > __SIZE_MAX__ || !depths.resize(size_t(source.nodes.size()),err)) return false;
@@ -691,6 +695,7 @@ struct workspace::feedback_step {
   memory_budget* novelty_memory{};
   merge_partition_view novelty_view{};
   resident_merger_auto_best_report* weighted{};
+  bool shortlist{}; // CURRENT rounds only; direct assigned-TREE APIs stay exhaustive.
   parallel_scan_group* parallel{};
   evaluation_wave_group* evaluation{};
   fitch_verification_group* verification{};
@@ -2419,6 +2424,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
         nullptr,nullptr,reservation};
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = ranked;
+      step.shortlist = rounds && ranked;
       if (scan_lanes > 1) step.parallel = &parallel;
       if (evaluation_lanes>1) step.evaluation = &evaluation;
       if (phase_lanes > 1) step.verification = &verification;
@@ -3089,10 +3095,14 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       const auto evaluate_waves = [&]() noexcept {
         auto& waves=weighted->evaluation_waves;
         const auto& native=collect_jobs[0].report;
+        const auto available=weighted->shortlist_applied ? weighted->shortlisted_candidates[0] : native.pairs;
         uint64_t cursor{};
-        while (cursor<native.pairs) {
-          radius_spr_rank recipes[4]{}; size_t size{};
-          while (cursor<native.pairs && size<size_t(weighted->operation.evaluation_lanes)) {
+        while (cursor<available) {
+          radius_spr_rank recipes[4]{}; size_t size{}; const auto first=cursor;
+          while (cursor<available && size<size_t(weighted->operation.evaluation_lanes)) {
+            if (weighted->shortlist_applied) {
+              recipes[size++]=collect_jobs[0].ranks[size_t(cursor++)]; continue;
+            }
             const auto index=cursor++; const auto& candidate=collect_jobs[0].candidates[size_t(index)];
             if (!candidate.scored || !weighted_domain(native.baseline_score,candidate.score,weighted->operation)) continue;
             recipes[size++]={index,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
@@ -3114,7 +3124,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           report.cancelled=report.cancelled || waves.last_batch.cancelled!=0;
           const auto observe = [&](size_t i) noexcept {
             const auto& lane=waves.last[i]; const auto& job=feedback->evaluation->job(i);
-            feedback->rank=size_t(lane.replay.selected.candidate_index);
+            feedback->rank=size_t(weighted->shortlist_applied ? first+i : lane.replay.selected.candidate_index);
             weighted->evaluation_last={}; auto& last=weighted->evaluation_last;
             last.rank=feedback->rank; last.eligible=1; last.jobs[0]=lane.replay;
             last.source_current_bytes=feedback->source_current(count);
@@ -3131,7 +3141,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             if (waves.last[failed].initialized) observe(failed);
             else {
               weighted->evaluation_last={}; auto& last=weighted->evaluation_last;
-              last.rank=recipes[failed].candidate_index; last.eligible=1; last.jobs[0]=waves.last[failed].replay;
+              last.rank=weighted->shortlist_applied ? first+failed : recipes[failed].candidate_index;
+              last.eligible=1; last.jobs[0]=waves.last[failed].replay;
               report.jobs[0].status=report.jobs[0].publication_status=sampling_job_status::failed;
               report.jobs[0].problem=err.code; report.jobs[0].problem_offset=err.offset;
             }
@@ -3195,17 +3206,20 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         if (all) {
           replay_count = 0;
           for (size_t i = 0; i < count; ++i)
-            if (const auto available = weighted ? (evaluating ? collect_jobs[i].report.pairs : weighted->selected_count[i])
+            if (const auto available = weighted ? (evaluating ? (weighted->shortlist_applied
+                  ? weighted->shortlisted_candidates[i] : collect_jobs[i].report.pairs) : weighted->selected_count[i])
                                                 : collect_jobs[i].report.ranked_moves; available > replay_count)
               replay_count = available;
         }
         for (size_t rank_index = 0; rank_index < size_t(replay_count); ++rank_index) {
           if (evaluating) {
             bool any{};
-            for (size_t i = 0; i < count; ++i) if (rank_index < collect_jobs[i].report.pairs) {
-              const auto& candidate = collect_jobs[i].candidates[rank_index];
-              any = any || (candidate.scored && weighted_domain(collect_jobs[i].report.baseline_score,candidate.score,weighted->operation));
-            }
+            for (size_t i = 0; i < count; ++i)
+              if (weighted->shortlist_applied) any = any || rank_index<weighted->shortlisted_candidates[i];
+              else if (rank_index < collect_jobs[i].report.pairs) {
+                const auto& candidate = collect_jobs[i].candidates[rank_index];
+                any = any || (candidate.scored && weighted_domain(collect_jobs[i].report.baseline_score,candidate.score,weighted->operation));
+              }
             if (!any) continue; // LAST means actual entered evaluation batch.
           }
           feedback->rank = rank_index;
@@ -3217,10 +3231,15 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             auto& observed = rank.jobs[i];
             if (weighted) {
               if (evaluating) {
-                if (rank_index >= collect_jobs[i].report.pairs) continue;
-                const auto& candidate = collect_jobs[i].candidates[rank_index];
-                if (!candidate.scored || !weighted_domain(collect_jobs[i].report.baseline_score,candidate.score,weighted->operation)) continue;
-                observed.selected = {rank_index,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
+                if (weighted->shortlist_applied) {
+                  if (rank_index>=weighted->shortlisted_candidates[i]) continue;
+                  observed.selected=collect_jobs[i].ranks[rank_index];
+                } else {
+                  if (rank_index >= collect_jobs[i].report.pairs) continue;
+                  const auto& candidate = collect_jobs[i].candidates[rank_index];
+                  if (!candidate.scored || !weighted_domain(collect_jobs[i].report.baseline_score,candidate.score,weighted->operation)) continue;
+                  observed.selected = {rank_index,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
+                }
               } else {
                 if (rank_index >= weighted->selected_count[i]) continue;
                 observed.selected = weighted->selected[i][rank_index].move;
@@ -3465,6 +3484,30 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               feedback->assignment(true,i).ua_score != native.baseline_ua_score)
             return fail(err,errc::invalid_graph,i,"assigned feedback baseline disagrees with independent initial score");
         }
+        if (feedback->shortlist && weighted) {
+          uint64_t limit{}, eligible[4]{}, kept[4]{};
+          if (!checked_mul(weighted->operation.max_moves,weighted->operation.novelty_coefficient ? 3 : 1,limit))
+            return fail(err,errc::overflow,0,"automatic weighted shortlist limit overflows");
+          for (size_t j=0;j<active_count;++j) {
+            const auto i=rows[j]; auto& job=collect_jobs[i];
+            for (uint64_t index=0;index<job.report.pairs;++index) {
+              if (cancelled()) return false;
+              const auto& candidate=job.candidates[size_t(index)];
+              if (!candidate.scored || !weighted_domain(job.report.baseline_score,candidate.score,weighted->operation)) continue;
+              ++eligible[i];
+              const radius_spr_rank recipe{index,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
+              size_t at{}; while (at<kept[i] && !raw_score_less(recipe,job.ranks[at])) ++at;
+              if (at>=limit) continue;
+              if (kept[i]<limit) ++kept[i];
+              for (size_t k=size_t(kept[i])-1;k>at;--k) job.ranks[k]=job.ranks[k-1];
+              job.ranks[at]=recipe;
+            }
+          }
+          weighted->shortlist_applied=true; weighted->shortlist_limit=limit;
+          for (size_t i=0;i<count;++i) {
+            weighted->eligible_candidates[i]=eligible[i]; weighted->shortlisted_candidates[i]=kept[i];
+          }
+        }
         return replay_ranks();
       };
       const auto refresh_whole = [&](uint64_t next_radius) noexcept {
@@ -3613,6 +3656,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           details.evaluation_complete = details.captured = false; details.partition_prefix = 0;
           details.evaluation_batches_attempted = details.evaluation_batches_verified = details.evaluation_batches_completed = 0;
           details.queries = details.evaluation_ns = details.import_ns = 0; details.evaluation_last = {};
+          details.shortlist_applied=false; details.shortlist_limit=0;
           auto& common = *feedback->automatic;
           common.baseline_added = common.alternatives_added = 0;
           common.whole_baselines_added = common.fragment_baselines_added = common.whole_alternatives_added = common.fragment_alternatives_added = 0;
@@ -3625,6 +3669,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             trace.active[i] = active[i]; trace.initial_node_slots[i] = working[i]->node_slots();
             trace.source_generation[i] = radii->source_generation[i];
             details.evaluated[i] = details.negative[i] = details.selected_count[i] = 0;
+            details.eligible_candidates[i]=details.shortlisted_candidates[i]=0;
             details.cost_last[i] = {}; for (auto& recipe : details.selected[i]) recipe = {};
             common.baseline[i] = {}; common.alternatives_added_per_row[i] = 0;
             collect_jobs[i].operation.radius = current_radius;
