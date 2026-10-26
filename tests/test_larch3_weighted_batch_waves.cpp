@@ -100,8 +100,9 @@ void ragged(const char* path,const char* directory,unsigned profile,uint64_t& se
       if(lanes==1){serial_reservation=n.reserved_bytes;CHECK(!d.evaluation_waves.lanes&&d.evaluation_last.rank==55&&d.evaluation_last.jobs[2].selected.candidate_index==55);}
       else{const auto& b=d.evaluation_waves;CHECK(n.reserved_bytes==serial_reservation+80*mib&&b.lanes==4&&b.lane_reserved_bytes==80*mib&&b.attempted==5&&b.verified==5&&b.completed==5&&
           b.initialized_lanes==18&&b.submitted==18&&b.generated==18&&b.queries==18&&b.evaluated==18&&b.working.owners==4&&b.assigned.owners==4&&
-          b.last_row==3&&b.last_source_id==15&&!b.last_generation&&!b.last_stage&&b.last_count==4&&d.evaluation_last.rank==53&&d.evaluation_last.jobs[3].selected.candidate_index==53);
-        constexpr uint64_t ids[]{27,35,45,53};for(unsigned i=0;i<4;++i)CHECK(b.last[i].replay.selected.candidate_index==ids[i]&&b.last[i].replay.selected.score==4&&b.last[i].term.cost==-1);
+          b.last_row==3&&b.last_source_id==15&&!b.last_generation&&!b.last_stage&&b.last_count==2&&d.evaluation_last.rank==53&&d.evaluation_last.jobs[3].selected.candidate_index==53);
+        constexpr uint64_t ids[]{45,53};for(unsigned i=0;i<2;++i)CHECK(b.last[i].row==3&&b.last[i].source_id==15&&!b.last[i].generation&&b.last[i].rank==ids[i]&&b.last[i].native_pairs==68&&
+          b.last[i].replay.selected.candidate_index==ids[i]&&b.last[i].replay.selected.score==4&&b.last[i].term.cost==-1);
         for(unsigned i=0;i<3;++i)CHECK(!d.cost_last[i].attempted);CHECK(d.cost_last[3].complete&&d.cost_last[3].cost==-1);}
       closed(d,4);
     }else{larch3::command_frontend f{parse};FILE* output=tmpfile();REQUIRE(output&&submit(f,w,
@@ -112,8 +113,12 @@ void ragged(const char* path,const char* directory,unsigned profile,uint64_t& se
         number(line,"cumulative_graphs_added",9)&&number(line,"cumulative_source_nodes",102)&&number(line,"cumulative_source_edges",101)&&number(line,"last_candidate_wave_row",3)&&
         number(line,"last_shortlist_applied",1)&&number(line,"last_shortlist_limit",3)&&number(line,"last_row3_eligible_candidates",4)&&number(line,"last_row3_shortlisted_candidates",3)&&
         number(line,"last_candidate_wave_source_id",15)&&number(line,"last_candidate_wave_generated",12)&&number(line,"last_candidate_wave_queries",12)&&number(line,"last_candidate_wave_evaluated",12)&&
-        number(line,"last_candidate_wave_completed",4)&&number(line,"last_candidate_wave_count",3)&&number(line,"last_candidate_wave_lane2_candidate_index",45)&&number(line,"last_candidate_wave_working_owners",4)&&number(line,"last_candidate_wave_output_owners",4)&&
-        number(line,"last_candidate_wave_working_current_bytes",0)&&number(line,"last_candidate_wave_output_current_bytes",0));fclose(output);}
+        number(line,"last_candidate_wave_completed",3)&&number(line,"last_candidate_wave_count",4)&&number(line,"last_candidate_wave_lane3_candidate_index",45)&&number(line,"last_candidate_wave_working_owners",4)&&number(line,"last_candidate_wave_output_owners",4)&&
+        number(line,"last_candidate_wave_working_current_bytes",0)&&number(line,"last_candidate_wave_output_current_bytes",0));
+      constexpr uint64_t rows[]{2,3,3,3},ids[]{32,27,35,45},ranks[]{2,0,1,2};for(unsigned i=0;i<4;++i){char key[128]{};
+        const auto field=[&](const char* suffix,uint64_t value){snprintf(key,sizeof key,"last_candidate_wave_lane%u_%s",i,suffix);return number(line,key,value);};
+        CHECK(field("row",rows[i])&&field("source_id",12+rows[i])&&field("generation",0)&&field("rank",ranks[i])&&field("native_pairs",i?68:56)&&
+          field("candidate_index",ids[i])&&field("score",i?4:5));}fclose(output);}
     CHECK(main.current()==current&&w.reserved_bytes()==reserved&&w.object_count()==16&&unchanged(frozen,*source));publish(w,h,held,directory,literal(true),e);
   }CHECK(!main.current()&&!parse.current()&&!scratch.current());}
 void proper(const char* const paths[4],const char* directory){memory_budget main{64*mib},scratch{16*mib};error e{};
@@ -143,4 +148,4 @@ int main(){literals();char directory[]="/tmp/ogi-weighted-batch-waves-XXXXXX";if
   for(unsigned i=0;i<4;++i){snprintf(paths[i],sizeof paths[i],"%s/source%u.pb",directory,i);names[i]=paths[i];memory_budget memory{32*mib},writer{8*mib};graph g{};error e{};
     const auto model=i==0?literal():i==1?wb::proper_base(1):i==2?wb::proper_base(2):wb::proper_source();if(!fc::emit(model,g,{.memory=&memory},e)||!save_native(g,paths[i],writer,e))return 1;}
   uint64_t serial_reservation{};ragged(paths[0],directory,0,serial_reservation);ragged(paths[0],directory,1,serial_reservation);ragged(paths[0],directory,2,serial_reservation);proper(names,directory);
-  for(auto path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("weighted COUNT4 row-local waves preserve ragged sources, frozen costs, ordered imports and one bank; COUNT2 proper C boundaries remain exact");return failures?1:0;}
+  for(auto path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("weighted COUNT4 waves preserve ragged sources, frozen costs, ordered imports and one bank; COUNT2 proper C boundaries remain exact");return failures?1:0;}
