@@ -46,8 +46,11 @@ void one_bank_reservation(const char* path,bool enough){auto o=options();o.aggre
       c.replay_batches_attempted==1&&c.replay_batches_verified==1&&c.replay_batches_completed==1&&c.last.rank==0&&c.last.eligible==2&&c.last.added==2&&
       c.status.nodes==12&&c.status.edges==19&&c.merge.graphs_added==5&&c.merge.add_calls==5&&!c.merge.add_failures&&c.merge.source_nodes==52&&c.merge.source_edges==47);
     for(unsigned row=0;row<2;++row){CHECK(r.evaluated[row]==6&&r.negative[row]==6&&r.selected_count[row]==1&&r.selected[row][0].move.candidate_index==16&&
-      r.selected[row][0].novel_partitions==2&&r.selected[row][0].cost==-1&&r.cost_last[row].complete&&r.cost_last[row].cost==-1&&
+      r.selected[row][0].novel_partitions==2&&r.selected[row][0].cost==-1&&
       c.last.jobs[row].eligible&&c.last.jobs[row].assignment.added&&c.last.jobs[row].rolled_back&&r.query[row].limit_bytes==16*mib);}
+    CHECK(!r.cost_last[0].attempted&&!r.cost_last[0].complete&&!r.cost_last[0].negative&&!r.cost_last[0].parsimony_delta&&!r.cost_last[0].cost&&!r.cost_last[0].query.attempted&&
+      r.cost_last[1].attempted&&r.cost_last[1].complete&&r.cost_last[1].negative&&r.cost_last[1].parsimony_delta==-1&&r.cost_last[1].cost==-1&&
+      r.cost_last[1].query.attempted&&r.cost_last[1].query.complete&&r.cost_last[1].query.novel_partitions==2);
     CHECK(q.lanes==2&&q.lane_reserved_bytes==48*mib&&q.working.owners==2&&q.assigned.owners==2&&q.working.limit_bytes==16*mib&&q.assigned.limit_bytes==32*mib&&
       q.attempted==6&&q.verified==6&&q.completed==6&&q.generated==12&&q.queries==12&&q.evaluated==12&&q.initialized_lanes==12&&q.submitted==12&&q.succeeded==12&&!q.failed&&!q.cancelled&&
       q.last_row==1&&q.last_source_id==13&&!q.last_stage&&!q.last_generation&&q.last_count==2&&q.last[0].replay.selected.candidate_index==48&&q.last[1].replay.selected.candidate_index==55&&
