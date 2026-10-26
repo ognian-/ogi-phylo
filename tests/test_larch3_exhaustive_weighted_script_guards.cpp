@@ -120,7 +120,8 @@ void dispatch_failures(const char* path,unsigned variant){memory_budget main{64*
     REQUIRE(w.inspect_merger_automatic(h,after,e));if(!variant){unchanged(before,after);CHECK(same(memory,observe(main)));}
     else{CHECK(after.initialized&&after.ready&&after.usable&&!after.stale&&after.state.operation.rounds.move_policy==mode::exhaustive_weighted&&
       after.state.progress.next_iteration==uint64_t(variant==2)&&after.state.progress.failed==bool(variant==1)&&after.state.progress.terminal==bool(variant==1)&&
-      after.state.progress.public_add_attempts==uint64_t(variant==2)&&after.status.merger.graphs_added==2);}
+      after.state.progress.attempted_iterations==1&&after.state.progress.completed_iterations==uint64_t(variant==2)&&
+      after.state.progress.public_add_attempts==uint64_t(variant==2)&&after.status.nodes==6&&after.status.edges==5);}
     sticky(f,w,main,h,variant!=0,e);
   }CHECK(!main.current()&&!parse.current());}
 } // namespace
