@@ -1,16 +1,39 @@
 # ogi-phylo campaign results
 
-C139–148 / larch171–180 is **2/10 ACTIVE**, from verified clean baseline
+C139–148 / larch171–180 is **3/10 ACTIVE**, from verified clean baseline
 shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md).
 Complete nonfallthrough-tail semantics and counted owned automatic begin passed
-focused qualification. Run3 is selected under [CAMPAIGN-141.md](../ckit/CAMPAIGN-141.md):
-uniform ordinary compounds and authored trailing COUNT begin, with no result
-claimed; seven later scopes remain unselected.
+focused qualification. Run3 completed under [CAMPAIGN-141.md](../ckit/CAMPAIGN-141.md):
+uniform ordinary compounds and authored trailing COUNT begin passed focused
+qualification. Run4 is selected under [CAMPAIGN-142.md](../ckit/CAMPAIGN-142.md): nested
+file-scope preprocessing and authored counted drift begin, with no result claimed;
+six later scopes remain unselected.
 Derive each from verified results, commit plans before code and retain focused
 independent evidence/original failures. Root max4 native jobs, normally C2+App2;
 count actual clean/native-idle checkpoints, finish exactly ten then audit/STOP.
 Prior completed authorizations below are unchanged history, never recounted.
+
+## Run3 — C141 / larch173: complete
+
+App `1471c06`/SCI `cb6e168`/guards `4f7cad3` author optional normal-begin
+COUNT1..4 in56 atoms/seven captures, preserving one NAME through syntax/meaning
+and folding COUNT last. Actual const COUNT4 begin/step/status matches native/
+pure19/31/20/history25graphs251N228E; quiet TOTAL10/P0 and source-free owners pass.
+FIRST production3TUs12.072s/141608KiB, Release8 and NEW A/T2 .779/2.374s pass.
+[App receipts](../ogi-phylo-results/campaign141-larch173.kDwwWe/app-qualification-summary.txt) retain ten commands/all0/zero warnings.
+The single ATTEMPTS literal correction isolates a guard before native; it is not
+a failed epoch. No production repair, retry, shared rebuild or passing replay.
+
+Actual [Run3 checkpoint](../ogi-phylo-results/campaign141-larch173.kDwwWe/run3-completion-checkpoint.json)
+2026-10-26 22:04:25.123498 UTC counts **3/10 once**, four clean/native idle at
+shared2f666f6/C65938f5/App4f7cad3/libogi cd0b04f. The goal remains **ACTIVE**;
+prior campaigns and their original failed epochs are never recounted or erased.
+
+Run3 retains scopes3/control/AST bounds and historical BIG-origin/missing-RHS
+debt. Normal scripted begin now supports COUNT1..4; drift begin remains COUNT1.
+Malformed copied-report COUNT correspondence remains deferred. Full C/non-ML
+parity, exhaustive copied-state validation and wall-time speedup are not claimed.
 
 ## Run2 — C140 / larch172: complete
 
