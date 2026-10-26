@@ -1,6 +1,18 @@
 # ogi-phylo / larch3 development plan
 
-## Current authorization — C126–130 / larch158–162
+## Current authorization — C131–135 / larch163–167
+
+Exactly five NEW campaigns, **0/5; goal ACTIVE**, baseline App76ddbad/shared
+6ffeeea/Caba3d82/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-five-campaign-continuation--c131135--larch163167)
+owns progress. Prioritize actual non-ML larch2 optimizer behavior, batching,
+merge-back and parallelism gaps over cosmetic option proliferation. Compare
+current code with the reference and choose a bounded scientific workload before
+implementation; derive each successor from verified results. Initial audits are
+read-only, with no new code/check claims. Root max4 compilers, independent
+science/source review, focused checks/local commits and external evidence;
+count actual clean/native-idle checkpoints, complete exactly five then stop.
+
+## Completed authorization — C126–130 / larch158–162
 
 Exactly FIVE NEW campaigns, **5/5 COMPLETE**, clean baseline Appfbb7369/
 shared d1e32c3/C9829eb9/libogi cd0b04f. The [shared ledger](../ckit/PLAN.md#current-five-campaign-continuation--c126130--larch158162)

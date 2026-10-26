@@ -1,5 +1,10 @@
 # ogi-phylo campaign results
 
+Current C131–135 / larch163–167 authorization is **0/5 ACTIVE**, baseline
+App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Source/reference audits are
+selecting the first optimizer behavior scope. No new implementation or checks
+are claimed; the preceding five campaigns remain completed history.
+
 Authorization C126–130 / larch158–162 is **5/5 COMPLETE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted. Stop after five; no sixth campaign is selected.
 
 Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-completion-checkpoint.json)2026-10-26 05:54:26.139373 UTC records all four clean/native idle at sharedc511701/Cfd9f5be/Appf9cccfe/libogi cd0b04f and counts1/5 once. The same goal remains active.
