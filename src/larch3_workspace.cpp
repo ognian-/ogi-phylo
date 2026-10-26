@@ -2265,7 +2265,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   if (!scan_lanes || scan_lanes > 64 || (scan_lanes > 1 && !options_.score_bytes))
     return fail(err,errc::resource_limit,0,"weighted scans need lanes1..64 and a positive parallel SCORE limit");
   if (!evaluation_lanes || evaluation_lanes>4 || (evaluation_lanes>1 &&
-      ((!ranked && !all_moves) || (ranked && !ranked->operation.novelty_coefficient) ||
+      ((!ranked && !all_moves) ||
        !weighted->operation.evaluation_work_bytes || !weighted->operation.evaluation_output_bytes)))
     return fail(err,errc::resource_limit,0,"candidate waves need weighted or strict ALL COUNT1..4, lanes2..4 and positive private limits");
   if (radii && (!radii->operation.max_stages || radii->operation.max_stages > 64 || operation.radius != 2))
@@ -3290,6 +3290,53 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         }
         return !cancelled();
       };
+      const auto evaluate_native_costs = [&]() noexcept {
+        // Native scans and independent baseline TOTAL/UA controls succeeded
+        // before this pass. Only selected outputs need a fresh assignment.
+        weighted->evaluation_last={};
+        for (auto& term:weighted->cost_last) term={};
+        for (size_t row=0;row<count;++row) {
+          if (radii && !feedback->active_rows[row]) continue;
+          const auto& native=collect_jobs[row].report;
+          const auto available=weighted->shortlist_applied ? weighted->shortlisted_candidates[row] : native.pairs;
+          for (uint64_t rank=0;rank<available;++rank) {
+            radius_spr_rank recipe{};
+            if (weighted->shortlist_applied) recipe=collect_jobs[row].ranks[size_t(rank)];
+            else {
+              const auto& candidate=collect_jobs[row].candidates[size_t(rank)];
+              if (!candidate.scored || !weighted_domain(native.baseline_score,candidate.score,weighted->operation)) continue;
+              recipe={rank,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
+            }
+            stage_has_candidates=true;
+            if (cancelled()) return false;
+            ++weighted->native_cost_attempted;
+            auto& last=weighted->native_cost_last; last={};
+            last.row=row; last.source_id=start+row; last.stage=radii ? feedback->radius_stage : 0;
+            last.generation=radii ? radii->source_generation[row] : 0;
+            last.rank=rank; last.native_pairs=native.pairs;
+            last.baseline_score=native.baseline_score; last.baseline_ua_score=native.baseline_ua_score; last.recipe=recipe;
+            auto& term=last.term; term.attempted=true;
+            if (!weighted_collect_detail::cost(native.baseline_score,recipe.score,0,
+                  weighted->operation.parsimony_coefficient,0,term.parsimony_delta,term.cost,err)) {
+              err.offset=row; last.problem=err.code; last.problem_offset=err.offset;
+              weighted->cost_last[row]=term; report.jobs[row].problem=err.code; report.jobs[row].problem_offset=err.offset;
+              return false;
+            }
+            term.complete=true; term.negative=term.cost<0; weighted->cost_last[row]=term;
+            ++weighted->native_cost_completed; ++weighted->evaluated[row];
+            if (!term.negative) continue;
+            ++weighted->negative[row];
+            const resident_weighted_recipe selected{recipe,term.parsimony_delta,term.cost,0};
+            auto& length=weighted->selected_count[row]; const auto capacity=weighted->operation.max_moves;
+            size_t at{}; while (at<length && !weighted_less(selected,weighted->selected[row][at])) ++at;
+            if (at==capacity) continue;
+            if (length<capacity) ++length;
+            for (size_t k=size_t(length)-1;k>at;--k) weighted->selected[row][k]=weighted->selected[row][k-1];
+            weighted->selected[row][at]=selected;
+          }
+        }
+        return !cancelled();
+      };
       const auto replay_ranks = [&]() noexcept {
         // ALL complete scans precede this loop. Each rank is reconstructed
         // against its unchanged baseline, never against a preceding rank.
@@ -3303,7 +3350,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                         weighted ? clock_ns() : 0};
         if (!weighted && feedback->evaluation) return materialize_import_waves(false);
         if (evaluating && feedback->evaluation) {
-          if (!evaluate_waves()) return false;
+          const bool evaluated=weighted->operation.novelty_coefficient ? evaluate_waves() : evaluate_native_costs();
+          if (!evaluated) return false;
           weighted->evaluation_complete=true;
           continue;
         }

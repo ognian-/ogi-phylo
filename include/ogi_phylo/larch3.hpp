@@ -945,7 +945,7 @@ struct weighted_collect_options {
   // and radii. Coordinator queries and ordered imports remain serial.
   uint64_t scan_lanes{1};
   // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
-  // 2..4 supports weighted novelty evaluation or canonical strict automatic ALL
+  // 2..4 supports weighted evaluation/selected imports or strict automatic ALL
   // materialization at COUNT1..4. One bank packs weighted row-major candidates;
   // ALL retains profitable-ordinal/row order. B1 keeps its existing order.
   // All rows finish weighted cost evaluation before selected adds.
@@ -967,6 +967,15 @@ struct resident_weighted_term {
   bool attempted{}, complete{}, negative{};
   int64_t parsimony_delta{}, cost{};
   merge_partition_novelty_report query{};
+};
+struct resident_native_cost_last {
+  // One actual NC0 cost call on an already scored immutable-source recipe.
+  // Captured bounds/baseline survive later empty stages; no Fitch/query work.
+  uint64_t row{}, source_id{}, stage{}, generation{}, rank{}, native_pairs{};
+  uint64_t baseline_score{}, baseline_ua_score{};
+  radius_spr_rank recipe{};
+  resident_weighted_term term{};
+  errc problem{errc::none}; uint64_t problem_offset{};
 };
 struct resident_parallel_budget_totals {
   uint64_t owners{}, limit_bytes{}, current_bytes{};
@@ -1063,6 +1072,10 @@ struct resident_merger_auto_best_report {
   // evaluated/negative count completed cost decisions, including prefixes on
   // failure. verified counts fresh ALL-row TOTAL+UA before later query/cost.
   uint64_t evaluated[4]{}, negative[4]{}, selected_count[4]{}, queries{}, evaluation_ns{}, import_ns{};
+  // NC0 B>1 only: SUM actual cost calls/completions over the factory, plus
+  // their separate LAST. Evaluation Fitch/batch/query facts remain unentered.
+  uint64_t native_cost_attempted{}, native_cost_completed{};
+  resident_native_cost_last native_cost_last{};
   // Automatic weighted_best CURRENT rounds only: before generation/query, retain raw-score
   // top K (node coefficient0) or3K (nonzero). Native ties use src/dst/pair index.
   // The existing private pair-cap rank journal holds these recipes. Direct

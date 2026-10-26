@@ -170,6 +170,55 @@ bool preparation_lane_empty(const resident_evaluation_lane_report& lane) noexcep
     !f.attempted && !f.local_staged && !f.attached && !f.source_nodes && !f.source_edges && !f.boundary_entries &&
     !f.total_ns && f.problem==errc::none;
 }
+bool empty_native_query(const merge_partition_novelty_report& q) noexcept {
+  return !q.attempted && !q.complete && !q.partition_prefix && !q.leaves && !q.unknown_leaves && !q.inner_nodes &&
+    !q.existing_partitions && !q.novel_partitions && !q.query_branches && !q.memo_bytes && !q.lookup_roots &&
+    !q.lookup_branches && !q.lookup_memo_hits && !q.lookup_index_probes && !q.lookup_missing_branches &&
+    !q.total_ns && q.problem==errc::none && !q.problem_offset;
+}
+bool empty_native_cost(const resident_native_cost_last& n) noexcept {
+  const auto& r=n.recipe; const auto& t=n.term;
+  return !n.row && !n.source_id && !n.stage && !n.generation && !n.rank && !n.native_pairs &&
+    !n.baseline_score && !n.baseline_ua_score && r.candidate_index==spr_no_id && r.src==spr_no_id &&
+    r.dst==spr_no_id && r.lca==spr_no_id && !r.score && !r.ua_score && !t.attempted && !t.complete &&
+    !t.negative && !t.parsimony_delta && !t.cost && empty_native_query(t.query) && n.problem==errc::none && !n.problem_offset;
+}
+bool validate_native_cost(const automatic_round_options& o,uint64_t count,
+    const resident_merger_auto_best_report& report) noexcept {
+  const auto& s=o.radii.scoring; const auto& n=report.native_cost_last; const auto& t=n.term; const auto& r=n.recipe;
+  const auto attempted=report.native_cost_attempted,completed=report.native_cost_completed;
+  const bool native=o.move_policy==automatic_move_policy::weighted_best && s.evaluation_lanes>1 && !s.novelty_coefficient;
+  if (!native) return !attempted && !completed && empty_native_cost(n);
+  const auto& w=report.evaluation_waves;
+  if (completed>attempted || attempted-completed>1 || report.queries || report.captured || report.partition_prefix ||
+      report.evaluation_batches_attempted || report.evaluation_batches_verified || report.evaluation_batches_completed ||
+      report.evaluation_last.eligible || report.evaluation_last.added || report.evaluation_last.rank ||
+      w.attempted || w.verified || w.completed || w.initialized_lanes || w.submitted || w.succeeded || w.failed || w.cancelled ||
+      w.generated || w.queries || w.evaluated || w.last_count) return false;
+  uint64_t stage_completed{};
+  for (size_t i=0;i<4;++i) {
+    const auto& last=report.evaluation_last.jobs[i]; const auto& q=report.query[i]; const auto& term=report.cost_last[i];
+    if (last.eligible || last.begun || last.rolled_back || last.assignment.attempted || last.assignment.verified ||
+        last.assignment.add_attempted || last.assignment.added || q.limit_bytes || q.current_bytes || q.peak_bytes ||
+        q.scratch_peak_bytes || q.allocations || q.tracked_copy_bytes || !empty_native_query(term.query) ||
+        (term.complete && (!term.attempted || term.negative!=(term.cost<0))) ||
+        !checked_add(stage_completed,report.evaluated[i],stage_completed)) return false;
+  }
+  if (stage_completed>completed) return false;
+  if (!attempted) return !completed && empty_native_cost(n);
+  uint64_t capacity{},source_id{};
+  if (!count || count>4 || !checked_mul(count,o.selection.pair_cap,capacity) ||
+      !checked_mul(capacity,o.radii.max_stages,capacity) || attempted>capacity || !t.attempted ||
+      n.row>=count || !checked_add(report.common.start,n.row,source_id) || n.source_id!=source_id ||
+      n.stage>=o.radii.max_stages || n.generation>n.stage || !n.native_pairs || n.native_pairs>o.selection.pair_cap ||
+      n.rank>=n.native_pairs || r.candidate_index>=n.native_pairs || r.src==spr_no_id || r.dst==spr_no_id || r.lca==spr_no_id ||
+      n.baseline_ua_score>n.baseline_score || r.ua_score>r.score || !empty_native_query(t.query)) return false;
+  int64_t delta{},cost{}; error problem{};
+  const bool calculated=weighted_collect_detail::cost(n.baseline_score,r.score,0,s.parsimony_coefficient,0,delta,cost,problem);
+  if (t.complete) return calculated && attempted==completed && n.problem==errc::none && !n.problem_offset &&
+    t.parsimony_delta==delta && t.cost==cost && t.negative==(cost<0);
+  return !calculated && attempted-completed==1 && n.problem==problem.code && !t.negative && !t.parsimony_delta && !t.cost;
+}
 bool validate_candidate_wave(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report& report,const resident_parallel_evaluation_report& w,
     uint64_t reserved,bool selected) noexcept {
@@ -371,13 +420,13 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
   }
   if (o.explicit_scoring && (s.parsimony_coefficient<0 || s.novelty_coefficient<0 ||
       s.delta_ceiling!=-1 || s.all_scored || (s.novelty_coefficient && !s.query_bytes))) return false;
+  if (report && !validate_native_cost(o,count,*report)) return false;
   if (!execution_visible(o)) return true;
   if (!count || count>4 || !s.scan_lanes || s.scan_lanes>64 ||
       !s.evaluation_lanes || s.evaluation_lanes>4) return false;
-  const bool all=o.move_policy==automatic_move_policy::all_profitable;
   uint64_t per_lane{},reserved{};
   if (s.evaluation_lanes>1 && (!s.evaluation_work_bytes || !s.evaluation_output_bytes ||
-      (!all && !s.novelty_coefficient) || !checked_add(s.evaluation_work_bytes,s.evaluation_output_bytes,per_lane) ||
+      !checked_add(s.evaluation_work_bytes,s.evaluation_output_bytes,per_lane) ||
       !checked_mul(s.evaluation_lanes,per_lane,reserved))) return false;
   if (!report) return true;
   return validate_candidate_wave(o,count,*report,report->evaluation_waves,reserved,false) &&
@@ -401,6 +450,22 @@ bool write_optimizer_execution_fields(FILE* output,const automatic_round_options
 bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
     const resident_merger_auto_best_report& report) noexcept {
   if (!execution_visible(o) || o.radii.scoring.evaluation_lanes==1) return true;
+  if (o.move_policy==automatic_move_policy::weighted_best && !o.radii.scoring.novelty_coefficient) {
+    if (fprintf(output," last_native_cost_attempted=%llu last_native_cost_completed=%llu",
+          static_cast<unsigned long long>(report.native_cost_attempted),static_cast<unsigned long long>(report.native_cost_completed))<0) return false;
+    const auto& n=report.native_cost_last; const auto& t=n.term; const auto& r=n.recipe;
+    if (t.attempted) {
+      const number fields[]{{"row",n.row},{"source_id",n.source_id},{"stage",n.stage},{"generation",n.generation},
+        {"rank",n.rank},{"native_pairs",n.native_pairs},{"baseline_score",n.baseline_score},{"baseline_ua_score",n.baseline_ua_score},
+        {"candidate_index",r.candidate_index},{"src",r.src},{"dst",r.dst},{"lca",r.lca},{"score",r.score},{"ua_score",r.ua_score},
+        {"complete",t.complete},{"negative",t.negative},{"query_attempted",t.query.attempted},{"novel_partitions",t.query.novel_partitions},
+        {"problem",uint64_t(n.problem)},{"problem_offset",n.problem_offset}};
+      for (const auto& field:fields)
+        if (fprintf(output," last_native_cost_%s=%llu",field.name,static_cast<unsigned long long>(field.value))<0) return false;
+      if (fprintf(output," last_native_cost_parsimony_delta=%lld last_native_cost_cost=%lld",
+            static_cast<long long>(t.parsimony_delta),static_cast<long long>(t.cost))<0) return false;
+    }
+  }
   const auto& w=report.evaluation_waves; const auto& b=w.last_batch;
   if (report.common.count>1 && fprintf(output," last_candidate_wave_row=%llu",
       static_cast<unsigned long long>(w.last_row))<0) return false;

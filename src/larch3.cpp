@@ -531,7 +531,6 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   for (size_t i=6;i<16;++i) valid=valid && !p.words[i];
   uint64_t bytes{};
   if (p.words[2]>1) valid=valid && count>=1 && count<=4 &&
-    (operation.move_policy==automatic_move_policy::all_profitable || operation.radii.scoring.novelty_coefficient!=0) &&
     p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
   if (!valid) return fail(err,errc::malformed,position,"optimizer execution policy refinement did not complete");
   if (exhaustive) operation.move_policy=automatic_move_policy::exhaustive_weighted;
@@ -1318,11 +1317,6 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
     if (!numeric_expression{context,diagnostics,range,true,command.words[environment_word]}.read(number)) return failed();
     const auto use=range_source(context,range); policy.words[rule.word]=number;
     if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
-    if (i==1 && number>1) {
-      if (rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable && !execution.scoring_range.present) {
-        diagnostics.fail("B > 1 requires all_profitable",use); return failed();
-      }
-    }
     if (i>=2 && policy.words[2]>1 && !number) {
       diagnostics.fail(i==2 ? "WORK must be positive when B > 1" : "OUTPUT must be positive when B > 1",use); return failed();
     }
@@ -1354,9 +1348,6 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       }
       if (i==1 && exhaustive && !number) {
         diagnostics.fail("NC must be positive for exhaustive_weighted",use); return failed();
-      }
-      if (i==1 && policy.words[2]>1 && rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable && !number) {
-        diagnostics.fail("NC must be positive when B > 1",use); return failed();
       }
       if (i==2 && score.words[2] && !number) {
         diagnostics.fail("QUERY must be positive when NC > 0",use); return failed();
