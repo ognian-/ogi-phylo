@@ -2,7 +2,7 @@
 
 ## Current authorization — C131–135 / larch163–167
 
-Exactly five NEW campaigns, **4/5; goal ACTIVE**, baseline App76ddbad/shared
+Exactly five campaigns, **5/5 COMPLETE; implementation STOPPED**, baseline App76ddbad/shared
 6ffeeea/Caba3d82/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-five-campaign-continuation--c131135--larch163167)
 owns progress. Prioritize actual non-ML larch2 optimizer behavior, batching,
 merge-back and parallelism gaps over cosmetic option proliferation. Compare
@@ -12,17 +12,31 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
-## Campaign167 — authored exhaustive weighted scripts: planned, final campaign
+## Campaign167 — authored exhaustive weighted scripts: complete, final campaign
 
-The committed [final contract](../ckit/CAMPAIGN-135.md) factors existing grammar
-families for ordinary/saved exhaustive_weighted, retaining whole-token selector
-precedence and old expression fallback. Explicit execution/scoring with NC>0
-select mode2 through unused auxiliary word5; existing native admission/binding/
-reporting/owners stay. Typed/script five-leaf8 evaluations/3 waves versus best5/2,
-exact14/19/15/four baselines, generic step/status and source-free workflow plus
-focused guards/Release/new A/T; external campaign135-larch167.4g1ndy. Freeze
-shared dependencies first. Count4/5 ACTIVE, no outcome claimed; actual final
-checkpoint/audit then STOP, no sixth campaign.
+Source `91fd628`+help `1d08d0d`, SCI `1490cc4`/TEST `8269f31` factor32 family
+atoms versus56 for ordinary/saved mode2. Captures/whole-token precedence/generic
+fallback and same-owner auxiliary facts retain old modes. Typed/script two-
+iteration and begin/step/status8-cost/3-wave versus best5/2 retain exact14/19/15,
+four baseline occurrences, source-free publication/retirement/save/reload.
+
+FIRST production8TUs12.810s/142340KiB passes; original guard compile failure
+references a nonexistent budget field. Public6N5E/attempted/completed TEST repair
+completes the incomplete build; FIRST runtime Release8 and NEW A/T2 1.021/3.089s
+pass,11 commands retained with one compile failure/zero warnings. [Receipts](../ogi-phylo-results/campaign135-larch167.4g1ndy/app-qualification-summary.txt)
+prove one final shared epoch throughout; no runtime retry/source repair/passing
+replay. Run4's original WIP sanitizer caveat stays in that historical receipt.
+The actual [final checkpoint](../ogi-phylo-results/campaign135-larch167.4g1ndy/run5-completion-checkpoint.json)
+2026-10-26 15:26:03.219086 UTC records five campaigns complete, four clean/
+native idle at shared2ff49a3/C9e0901e/App8269f31/libogi cd0b04f. Implementation
+is STOPPED after exactly5/5; no sixth campaign. Root's final documentation/history
+audit closes the existing goal.
+
+The five campaigns correct ALL-source objectives, expand weightedK50, implement
+reference raw windows and exhaustive weighted native/script workflows. Native
+kernels/owners remain; tie/RNG/no-op/baseline-order, broader policies and COUNT/
+random batching gaps still preclude full non-ML parity. ML/NN remains excluded;
+no broad scaling or full-parity claim.
 
 ## Campaign166 — exhaustive weighted automatic mode: complete
 

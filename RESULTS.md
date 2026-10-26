@@ -1,14 +1,26 @@
 # ogi-phylo campaign results
 
-Current C131–135 / larch163–167 authorization is **4/5 ACTIVE**, baseline
-App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Actual [Run4 checkpoint](../ogi-phylo-results/campaign134-larch166.58j2fR/run4-completion-checkpoint.json)
-2026-10-26 14:27:23.791878 UTC counts4/5 once, four clean/native idle at
-sharedee6fd14/C986759c/Appc973d2e/libogi cd0b04f. Same goal ACTIVE; the
-final campaign was unselected at that checkpoint. Run5 is now planned under
-[CAMPAIGN-135.md](../ckit/CAMPAIGN-135.md): scalar rvalue _Generic composition and authored
-exhaustive weighted scripts, external campaign135-larch167.4g1ndy. No final
-results claimed; finish at the actual5/5 checkpoint/audit, then STOP.
-Earlier campaigns remain completed history.
+C131–135 / larch163–167 authorization is **5/5 COMPLETE**, baseline
+App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. The actual [final checkpoint](../ogi-phylo-results/campaign135-larch167.4g1ndy/run5-completion-checkpoint.json)
+2026-10-26 15:26:03.219086 UTC records five campaigns complete, four clean/
+native idle at shared2ff49a3/C9e0901e/App8269f31/libogi cd0b04f. Implementation
+is STOPPED after exactly5/5; no sixth campaign. Root's final documentation/history
+audit closes the existing goal.
+
+Across the five campaigns, C moved assertion shape/value, pending type and
+activation policy into authored execution plans, then composed real assertion
+syntax and bounded scalar _Generic. Larch3 corrected ALL-source patience,
+expanded weighted K50, added reference raw shortlists and exhaustive weighted
+native/script workflows. These are working semantic/scientific changes, with
+independent MIR/live/payload evidence; full C and non-ML/NN parity remain targets.
+
+## Campaign167: authored ordinary and saved exhaustive weighted workflows
+
+Source `91fd628`+help `1d08d0d`, SCI `1490cc4`/TEST `8269f31` factor32 authored family atoms versus56 copied atoms. Whole-token selector priority/generic fallback, original captures and same-owner execution word5 apply mode2 after explicit positive-NC scoring, retaining native admission/binding/owners/kernels/geometry. Typed/script ordinaryI2 and saved begin/step/status retain8 costs/3 waves versus best5/2, LAST native22/30 costs2/3, objective5→4, zero ALTs/four baselines and literal14N19E15M. Script publication/retirement/save/reload, full16 slots/source-free payload and noallocating status pass.
+
+FIRST production8TUs12.810s/142340KiB passes. Original Release build fails on a guard's nonexistent budget.graphs_added; exact TEST8269f31 uses public6N5E/attempted/completed counts while retaining state/prefix/held/sticky checks. Incomplete build completion retains objects; FIRST runtime Release8 and NEW A/T2 1.021/3.089s pass. [Receipts](../ogi-phylo-results/campaign135-larch167.4g1ndy/app-qualification-summary.txt) retain11 commands/one compile failure, zero warnings/runtime retries/no production repair. Shared2ff49a3 bytes are verified before/after every profile; Run4's earlier WIP sanitizer-epoch caveat remains historical and is not overwritten.
+
+The five campaigns correct ALL-source patience, enable weightedK50, add reference raw K/3K and exhaustive weighted native/script workflows with exact scientific/owner evidence. Full non-ML parity remains unfinished: broader coefficients, reference tie/RNG/no-op/baseline-order and COUNT/random batching boundaries persist; ML/NN stays excluded. No new owner/pool/kernel/LIMIT geometry, broad performance/parity claim or sixth campaign. Implementation STOPPED.
 
 ## Campaign166: native exhaustive weighted automatic workflow
 
