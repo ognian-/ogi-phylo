@@ -12,6 +12,16 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
+## Campaign164 — weighted K50 capacity: planned
+
+The committed [Run2 contract](../ckit/CAMPAIGN-132.md) owns five production paths
+for weighted K1..50, fixed selected[4][50] metadata and streamed ordered replay.
+Extra13,248B per containing report is explicit, with no new K owners; defaults/
+ALL K0/lane/COUNT bounds stay. Ordinary script and native saved K50 are covered;
+saved script remains implicitK1. Exact K4 versus K6/K50, order/prefix/owner/
+copied-writer guards and focused Release/NEW A/T; external
+campaign132-larch164.yrz9sQ. Count1/5 ACTIVE, three later scopes unselected.
+
 ## Campaign163 — original ALL-source patience objectives: complete
 
 Source `00f33dc`/tests `116fdb1`+TEST `1c22e94` observe minimum ORIGINAL
@@ -29,7 +39,7 @@ FIRST NEW ASan/TSan1 .772/2.326s pass. [Receipts](../ogi-phylo-results/campaign1
 retain all12 commands/original failure; no production repair/passing replay or
 benchmark. Actual [Run1 checkpoint](../ogi-phylo-results/campaign131-larch163.Hs44o2/run1-completion-checkpoint.json)
 2026-10-26 11:30:51.000488 UTC counts1/5 once, four clean/native idle. Same
-goal ACTIVE; later scopes await committed selection. Non-ML parity is unfinished.
+goal ACTIVE; non-ML parity is unfinished.
 
 ## Completed authorization — C126–130 / larch158–162
 

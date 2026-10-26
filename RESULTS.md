@@ -3,8 +3,10 @@
 Current C131–135 / larch163–167 authorization is **1/5 ACTIVE**, baseline
 App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. The actual [Run1 checkpoint](../ogi-phylo-results/campaign131-larch163.Hs44o2/run1-completion-checkpoint.json)
 2026-10-26 11:30:51.000488 UTC records four clean/native idle at
-sharedf2224a3/C72a2d25/App1c22e94/libogi cd0b04f and counts1/5 once. Later scopes
-await committed selection; preceding campaigns remain completed history.
+sharedf2224a3/C72a2d25/App1c22e94/libogi cd0b04f and counts1/5 once. Run2 weighted
+K50 is planned under [CAMPAIGN-132.md](../ckit/CAMPAIGN-132.md), external
+campaign132-larch164.yrz9sQ; no result claimed, three later scopes unselected.
+Preceding campaigns remain completed history.
 
 ## Campaign163: original fresh ALL-source patience objectives
 
