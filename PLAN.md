@@ -12,6 +12,17 @@ Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
 
+## Campaign166 — exhaustive weighted automatic mode: planned
+
+The committed [Run4 contract](../ckit/CAMPAIGN-134.md) adds native mode2 for
+all-moves plus nonzero NC: exhaustively evaluate frozen novelty/cost, then retain
+weighted K1..50. Raw-shortlist mode and canonical ALL/K0 stay distinct. Reuse
+waves, COUNT rows, owners, import prefixes, refresh and saved controllers; emit
+mode2 and validate copied profiles before bytes, including B1. No new selector/
+pool/kernel/geometry. Outside-window winner,168 exhaustive decisions, B1/B4/
+saved-proper/payload/owner and focused Release/new A/T checks; external
+campaign134-larch166.58j2fR. Count3/5 ACTIVE, final scope unselected.
+
 ## Campaign165 — reference weighted raw-score shortlist: complete
 
 Source `9178558`/SCI `5ded686`/guards `6095971` shortlist automatic weighted
@@ -30,7 +41,7 @@ only marker was corrected before native freeze; no native failure/repair/retry.
 no new owner/LIMIT, benchmark or full-parity claim. Actual [Run3 checkpoint](../ogi-phylo-results/campaign133-larch165.QZvsrr/run3-completion-checkpoint.json)
 2026-10-26 13:07:58.243036 UTC counts3/5 once, four clean/native idle at
 sharedc16e685/C8334383/App5ded686/libogi cd0b04f. Same goal ACTIVE; two
-later scopes remain unselected.
+later scopes were unselected at this checkpoint.
 
 ## Campaign164 — weighted K50 capacity: complete
 
