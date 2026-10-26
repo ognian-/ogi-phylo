@@ -278,6 +278,7 @@ constexpr atom rounds_keyword{atom_kind::literal,{"rounds",6}};
 constexpr atom execution_keyword{atom_kind::literal,{"execution",9}};
 constexpr atom scoring_keyword{atom_kind::literal,{"scoring",7}};
 constexpr atom all_profitable_moves{atom_kind::literal,{"all_profitable",14}};
+constexpr atom exhaustive_weighted_moves{atom_kind::literal,{"exhaustive_weighted",19}};
 constexpr atom minimum_mode{atom_kind::literal,{"minimum",7}};
 constexpr atom minimum_uniform_mode{atom_kind::literal,{"minimum_uniform",15}};
 constexpr atom all_local_mode{atom_kind::literal,{"all_local",9}};
@@ -354,17 +355,25 @@ constexpr production optimize_sampling_modes[]{
   {11,0,&minimum_ua_free_mode,1},{12,0,&minimum_ua_free_uniform_mode,1}
 };
 constexpr syntax_description optimize_sampling_mode_syntax{optimize_sampling_modes,12,true};
-constexpr atom optimize_rounds[]{rounds_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
-constexpr atom optimize_all_rounds[]{rounds_keyword,opening,all_profitable_moves,comma,
-  re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
-constexpr atom optimize_execution_rounds[]{rounds_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
-constexpr atom optimize_all_execution_rounds[]{rounds_keyword,opening,all_profitable_moves,comma,
-  re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
-constexpr production optimize_rounds_alternatives[]{
-  {1,0,optimize_rounds,12},{2,0,optimize_all_rounds,14},
-  {3,0,optimize_execution_rounds,14},{4,0,optimize_all_execution_rounds,16}
+constexpr production optimize_move_selectors[]{
+  {1,0,&all_profitable_moves,1},{2,0,&exhaustive_weighted_moves,1}
 };
-constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,4,true};
+constexpr syntax_description optimize_move_selector{optimize_move_selectors,2,false};
+constexpr atom optimize_rounds_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4};
+constexpr atom optimize_execution_tuple[]{re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5};
+constexpr production optimize_rounds_tuples[]{
+  {1,0,optimize_rounds_tuple,9},{2,0,optimize_execution_tuple,11}
+};
+constexpr syntax_description optimize_rounds_families[]{
+  optimize_move_selector,{optimize_rounds_tuples,2,false}
+};
+constexpr atom rounds_selector{atom_kind::family,{}, {},0,6},rounds_tuple{atom_kind::family,{}, {},1,0};
+constexpr atom optimize_rounds[]{rounds_keyword,opening,rounds_tuple,closing};
+constexpr atom optimize_selected_rounds[]{rounds_keyword,opening,rounds_selector,comma,rounds_tuple,closing};
+constexpr production optimize_rounds_alternatives[]{
+  {1,0,optimize_rounds,4},{2,0,optimize_selected_rounds,6}
+};
+constexpr syntax_description optimize_rounds_inner{optimize_rounds_alternatives,2,true};
 constexpr atom execution_shape[]{execution_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
 constexpr atom scored_execution_shape[]{execution_keyword,opening,re0,comma,re1,comma,re2,comma,re3,comma,re4,closing};
 constexpr production optimize_execution_alternatives[]{{1,0,execution_shape,10},{2,0,scored_execution_shape,12}};
@@ -1289,7 +1298,7 @@ const char* optimize_session_command_signature(uint64_t kind) noexcept {
     : "expected merger_optimize_status(M)";
 }
 const char* optimize_session_rounds_signature() noexcept {
-  return "expected rounds([all_profitable,]TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES[,execution(...)])";
+  return "expected rounds([all_profitable|exhaustive_weighted,]TOTAL,PATIENCE,STAGES,PAIR_CAP,MAX_LEAVES[,execution(...)])";
 }
 ckit::grammar::status recognize_optimize_sampling(ckit::context& context,
     token_range range, ckit::grammarlet_handle expected_parent, optimize_sampling_syntax& output) noexcept {
@@ -1335,33 +1344,40 @@ ckit::grammar::status recognize_optimize_rounds(ckit::context& context,
   const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
   argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
   const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
-  const auto matched=match(optimize_rounds_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  const auto matched=match(optimize_rounds_inner,stream,0,stream.count,matches,
+    {argument_role,&input,2,optimize_rounds_families,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  // At six arguments the explicit ALL selector also fits the generic numeric
-  // capture of an execution-enabled weighted form. The authored literal wins;
-  // its numeric ranges still receive the ordinary NO-FOLD checks afterwards.
-  if (matches.count==2 && matches.matches[0].id==2 && matches.matches[1].id==3) {
-    if (arguments.ranges[0].end!=arguments.ranges[0].begin+1) matches.matches[0]=matches.matches[1];
-    matches.count=1;
+  // A complete one-token selector wins over the generic six-argument tuple.
+  // Multi-token first expressions retain the generic execution-form fallback.
+  const syntax_match* chosen{};
+  for (size_t i=0;i<matches.count;++i) {
+    const auto& candidate=matches.matches[i];
+    if (candidate.id<1 || candidate.id>2) return status::invalid;
+    if (candidate.id==2) {
+      if (arguments.ranges[0].end!=arguments.ranges[0].begin+1) continue;
+      if (chosen && chosen->id==2) return status::invalid;
+      chosen=&candidate;
+    } else if (!chosen) chosen=&candidate;
   }
-  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>4) return status::invalid;
+  if (!chosen) return status::native_error;
   optimize_rounds_syntax prepared{}; prepared.inner=arguments;
-  const bool all_moves=matches.matches[0].id==2 || matches.matches[0].id==4;
-  const bool execution=matches.matches[0].id>=3;
-  if (all_moves && arguments.ranges[0].end!=arguments.ranges[0].begin+1) return status::native_error;
-  prepared.move_policy=all_moves ? optimize_move_policy::all_profitable : optimize_move_policy::weighted_best;
-  const size_t first=all_moves ? 4 : 2;
-  for (size_t i=0;i<5;++i) {
-    const auto& capture=matches.matches[0].captures[i];
-    if (!capture.present || capture.begin!=first+2*i || capture.end!=capture.begin+1) return status::invalid;
-    prepared.expressions[i]=arguments.ranges[i+size_t(all_moves)];
+  const bool selected=chosen->id==2; const size_t offset=selected ? 1 : 0;
+  if (arguments.count!=5+offset && arguments.count!=6+offset) return status::invalid;
+  const bool execution=arguments.count==6+offset; const size_t first=selected ? 4 : 2;
+  const auto& tuple=chosen->captures[0];
+  if (!tuple.present || tuple.begin!=first || tuple.end!=first+(execution ? 11 : 9)) return status::invalid;
+  if (selected) {
+    const auto& selector=chosen->captures[6]; syntax_matches policy{};
+    if (!selector.present || selector.begin!=2 || selector.end!=3 ||
+        match(optimize_move_selector,stream,selector.begin,selector.end,policy)!=status::matched ||
+        policy.count!=1 || policy.matches[0].id<1 || policy.matches[0].id>2) return status::invalid;
+    prepared.move_policy=policy.matches[0].id==1 ? optimize_move_policy::all_profitable : optimize_move_policy::exhaustive_weighted;
   }
-  if (execution) {
-    const auto& capture=matches.matches[0].captures[5];
-    if (!capture.present || capture.begin!=first+10 || capture.end!=capture.begin+1) return status::invalid;
-    prepared.execution_range=arguments.ranges[5+size_t(all_moves)];
-  }
+  // Family child captures are scoped. The validated tuple's original argument
+  // ranges carry the numeric roles and optional execution wrapper to callers.
+  for (size_t i=0;i<5;++i) prepared.expressions[i]=arguments.ranges[offset+i];
+  if (execution) prepared.execution_range=arguments.ranges[5+offset];
   output=prepared; return status::matched;
 }
 ckit::grammar::status recognize_optimize_execution(ckit::context& context,
@@ -1462,7 +1478,7 @@ const char* optimize_drift_signature() noexcept {
 }
 const char* optimize_command_signature() noexcept { return "expected merger_optimize(M,S,I,N,sampling(...),rounds(...))"; }
 const char* optimize_sampling_signature() noexcept { return "expected sampling(MODE,SOURCE_BYTES,TREE_BYTES)"; }
-const char* optimize_rounds_signature() noexcept { return "expected rounds([all_profitable,]ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K[,execution(...)])"; }
+const char* optimize_rounds_signature() noexcept { return "expected rounds([all_profitable|exhaustive_weighted,]ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K[,execution(...)])"; }
 
 ckit::grammar::status recognize_budgeted_command(ckit::context& context,
     size_t begin, size_t end, budgeted_command_syntax& output) noexcept {

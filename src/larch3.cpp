@@ -523,12 +523,16 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   if (!policy.present) return true;
   const auto& p=policy.value;
   bool valid=p.words[0]==kind && p.words[1]>=1 && p.words[1]<=64 && p.words[2]>=1 && p.words[2]<=4;
-  for (size_t i=5;i<16;++i) valid=valid && !p.words[i];
+  const bool exhaustive=p.words[5]==uint64_t(automatic_move_policy::exhaustive_weighted);
+  valid=valid && (!p.words[5] || (exhaustive && operation.move_policy==automatic_move_policy::weighted_best &&
+    operation.explicit_scoring && operation.radii.scoring.novelty_coefficient>0));
+  for (size_t i=6;i<16;++i) valid=valid && !p.words[i];
   uint64_t bytes{};
   if (p.words[2]>1) valid=valid && count==1 &&
     (operation.move_policy==automatic_move_policy::all_profitable || operation.radii.scoring.novelty_coefficient!=0) &&
     p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
   if (!valid) return fail(err,errc::malformed,position,"optimizer execution policy refinement did not complete");
+  if (exhaustive) operation.move_policy=automatic_move_policy::exhaustive_weighted;
   operation.explicit_scan_lanes=true; auto& scoring=operation.radii.scoring;
   scoring.scan_lanes=p.words[1]; scoring.evaluation_lanes=p.words[2];
   scoring.evaluation_work_bytes=p.words[3]; scoring.evaluation_output_bytes=p.words[4];
@@ -1283,12 +1287,19 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
   if (grammar_detail::recognize_optimize_rounds(context,range,parent,rounds)!=ckit::grammar::status::matched) {
     diagnostics.fail("invalid optimizer execution rounds range",context.subject().source); return failed();
   }
-  if (!rounds.execution_range.present) return native_result::ready;
+  const bool exhaustive=rounds.move_policy==grammar_detail::optimize_move_policy::exhaustive_weighted;
+  if (!rounds.execution_range.present) {
+    if (exhaustive) {
+      diagnostics.fail("exhaustive_weighted requires execution and scoring",rounds.problem); return failed();
+    }
+    return native_result::ready;
+  }
   grammar_detail::optimize_execution_syntax execution{};
   if (grammar_detail::recognize_optimize_execution(context,rounds.execution_range,rounds.inner.wrapper,execution)!=ckit::grammar::status::matched) {
     diagnostics.fail(grammar_detail::optimize_execution_signature(),execution.problem); return failed();
   }
   ckit::fact_value policy{}; policy.words[0]=kind;
+  if (exhaustive) policy.words[5]=uint64_t(automatic_move_policy::exhaustive_weighted);
   for (size_t i=0;i<4;++i) {
     const auto rule=grammar_detail::optimize_execution_numeric_rule(i);
     const raw_token_range range{execution.expressions[i].begin,execution.expressions[i].end}; uint64_t number{};
@@ -1313,6 +1324,9 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       }
     }
   }
+  if (exhaustive && !execution.scoring_range.present) {
+    diagnostics.fail("exhaustive_weighted requires scoring",execution.problem); return failed();
+  }
   if (execution.scoring_range.present) {
     grammar_detail::optimize_scoring_syntax scoring{};
     if (grammar_detail::recognize_optimize_scoring(context,execution.scoring_range,execution.inner.wrapper,scoring)!=ckit::grammar::status::matched) {
@@ -1328,6 +1342,9 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       if (rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable &&
           ((i==0 && number!=1) || (i==1 && number!=0))) {
         diagnostics.fail("ALL requires PC1 and NC0",use); return failed();
+      }
+      if (i==1 && exhaustive && !number) {
+        diagnostics.fail("NC must be positive for exhaustive_weighted",use); return failed();
       }
       if (i==1 && policy.words[2]>1 && rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable && !number) {
         diagnostics.fail("NC must be positive when B > 1",use); return failed();

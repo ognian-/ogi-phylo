@@ -121,9 +121,11 @@ enum class optimize_sampling_mode : uint64_t {
   rf_minsum, rf_minsum_uniform, rf_maxsum, rf_maxsum_uniform,
   minimum_ua_free, minimum_ua_free_uniform
 };
-enum class optimize_move_policy : uint64_t { weighted_best, all_profitable };
+enum class optimize_move_policy : uint64_t { weighted_best, all_profitable, exhaustive_weighted };
 // Orthogonal source/move choices share one existing fact word. All other bits
 // remain part of the exact sampling-ID match and cannot become extra policies.
+// exhaustive_weighted instead uses word5 of the same-owner execution fact;
+// it requires that authored execution/scoring policy and adds no main-fact bit.
 inline constexpr uint64_t optimize_move_policy_bit = uint64_t{1} << 32;
 inline constexpr uint64_t optimize_sampling_match_mask = ~optimize_move_policy_bit;
 constexpr optimize_sampling_mode optimize_sampling_value(uint64_t value) noexcept {
