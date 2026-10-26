@@ -9,11 +9,17 @@ C2+App2; independent source/science review, focused checks, honest incremental
 costs/local commits and actual clean/native-idle counts. Derive each successor
 from verified results; complete exactly five then stop, no pushes or extra gate.
 
-## Campaign162 — final scope pending
+## Campaign162 — scripted weighted scoring: planned, final campaign
 
-The committed [final contract](../ckit/CAMPAIGN-130.md) admits C130; App162
-will be committed before its source work. External campaign130-larch162.67Km6H;
-count4/5 ACTIVE, no App162 result claimed. Stop after the fifth campaign.
+The committed [final contract](../ckit/CAMPAIGN-130.md) admits optional
+scoring(PC,NC,QUERY) inside execution with same-owner facts, saved binding and
+conditional validated responses. Nonnegative signed32 magnitudes retain strict
+threshold-1/K bounds; weighted B2..4 requires NC>0 and ALL remains canonical.
+Fold base10/execution4/scoring3/drift6 after NOFOLD/name gates. Exact typed/script
+PC3/NC1 K4 star14/29/16 and PC0/NC1 rejection-only refresh14/19/15, source-free
+owners, numeric/copied-writer/EPIPE guards and focused Release/NEW A/T. Nine
+production paths; no workspace/kernel/pool change. External
+campaign130-larch162.67Km6H; count4/5 ACTIVE, then stop after five.
 
 ## Campaign161 — scripted execution policy: complete
 

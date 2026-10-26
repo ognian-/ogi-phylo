@@ -8,7 +8,7 @@ Actual [Run1 checkpoint](../ogi-phylo-results/campaign126-larch158.UR6pcJ/run1-c
 
 [Run3 checkpoint](../ogi-phylo-results/campaign128-larch160.E2vlxI/run3-completion-checkpoint.json)2026-10-26 08:54:11.427841 UTC records four clean/native idle at shared6d13f11/Cabcf0af/Appeee0b13/libogi cd0b04f, counting3/5 once.
 
-[Run4 checkpoint](../ogi-phylo-results/campaign129-larch161.sGcPL8/run4-completion-checkpoint.json)2026-10-26 09:26:10.500545 UTC records four clean/native idle at sharedcfbfcce/C094d62e/App29c0daf/libogi cd0b04f, counting4/5 once. Final [Run5 contract](../ckit/CAMPAIGN-130.md) admits C130; App162 remains pending, external campaign130-larch162.67Km6H.
+[Run4 checkpoint](../ogi-phylo-results/campaign129-larch161.sGcPL8/run4-completion-checkpoint.json)2026-10-26 09:26:10.500545 UTC records four clean/native idle at sharedcfbfcce/C094d62e/App29c0daf/libogi cd0b04f, counting4/5 once. Final [Run5 contract](../ckit/CAMPAIGN-130.md) admits C130 block assertions and App162 scripted weighted scoring, external campaign130-larch162.67Km6H. No final result claimed; then stop at five.
 
 ## Campaign161: authored execution and copied wave responses
 
