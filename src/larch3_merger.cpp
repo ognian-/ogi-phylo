@@ -1243,7 +1243,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       (!all_moves && (!scoring.max_moves || scoring.max_moves > weighted_move_capacity)) || !copied.source_bytes || !copied.initial_tree_bytes ||
       !scoring.scan_lanes || scoring.scan_lanes > 64 || (scoring.scan_lanes > 1 && !options_.score_bytes) ||
       !scoring.evaluation_lanes || scoring.evaluation_lanes > 4 ||
-      (scoring.evaluation_lanes>1 && (count!=1 || (!all_moves && !scoring.novelty_coefficient) ||
+      (scoring.evaluation_lanes>1 && ((all_moves && count!=1) || (!all_moves && !scoring.novelty_coefficient) ||
         !scoring.evaluation_work_bytes || !scoring.evaluation_output_bytes)) ||
       (radii.refresh_whole && !radii.refresh_source_bytes) || (scoring.novelty_coefficient && !scoring.query_bytes)) {
     fail(err,errc::resource_limit,0,chunk

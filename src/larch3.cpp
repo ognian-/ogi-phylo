@@ -528,8 +528,8 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
     operation.explicit_scoring && operation.radii.scoring.novelty_coefficient>0));
   for (size_t i=6;i<16;++i) valid=valid && !p.words[i];
   uint64_t bytes{};
-  if (p.words[2]>1) valid=valid && count==1 &&
-    (operation.move_policy==automatic_move_policy::all_profitable || operation.radii.scoring.novelty_coefficient!=0) &&
+  if (p.words[2]>1) valid=valid && count>=1 && count<=4 &&
+    (operation.move_policy==automatic_move_policy::all_profitable ? count==1 : operation.radii.scoring.novelty_coefficient!=0) &&
     p.words[3] && p.words[4] && checked_add(p.words[3],p.words[4],bytes) && checked_mul(bytes,p.words[2],bytes);
   if (!valid) return fail(err,errc::malformed,position,"optimizer execution policy refinement did not complete");
   if (exhaustive) operation.move_policy=automatic_move_policy::exhaustive_weighted;
@@ -1310,7 +1310,8 @@ ckit::grammar::native_result prepare_optimizer_execution(ckit::context& context,
       if (rounds.move_policy!=grammar_detail::optimize_move_policy::all_profitable && !execution.scoring_range.present) {
         diagnostics.fail("B > 1 requires all_profitable",use); return failed();
       }
-      if (kind==grammar_detail::merger_optimize_kind && command.words[8]!=1) {
+      if (kind==grammar_detail::merger_optimize_kind && command.words[8]!=1 &&
+          rounds.move_policy==grammar_detail::optimize_move_policy::all_profitable) {
         diagnostics.fail("candidate waves require COUNT1",use); return failed();
       }
     }

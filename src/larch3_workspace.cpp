@@ -551,9 +551,9 @@ class evaluation_wave_group {
   const working_fitch_job& job(size_t i) const noexcept { return lanes_[i].job; }
   bool run(sampling_executor& executor,const graph& source,const radius_spr_rank* recipes,size_t size,
       const load_options& settings,const fitch_options& algorithm,uint64_t source_id,
-      uint64_t stage,uint64_t generation,error& err) noexcept {
+      uint64_t row,uint64_t stage,uint64_t generation,error& err) noexcept {
     retire(); const auto began=clock_ns(); ++report_->attempted;
-    report_->last_source_id=source_id; report_->last_stage=stage; report_->last_generation=generation;
+    report_->last_source_id=source_id; report_->last_row=row; report_->last_stage=stage; report_->last_generation=generation;
     report_->last_count=size; report_->last_batch={};
     for (auto& observed:report_->last) observed={};
     for (size_t i=0;i<size;++i) {
@@ -2216,9 +2216,9 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
   if (!scan_lanes || scan_lanes > 64 || (scan_lanes > 1 && !options_.score_bytes))
     return fail(err,errc::resource_limit,0,"weighted scans need lanes1..64 and a positive parallel SCORE limit");
   if (!evaluation_lanes || evaluation_lanes>4 || (evaluation_lanes>1 &&
-      (count!=1 || (!ranked && !all_moves) || (ranked && !ranked->operation.novelty_coefficient) ||
+      ((!ranked && count!=1) || (!ranked && !all_moves) || (ranked && !ranked->operation.novelty_coefficient) ||
        !weighted->operation.evaluation_work_bytes || !weighted->operation.evaluation_output_bytes)))
-    return fail(err,errc::resource_limit,0,"candidate waves need COUNT1, lanes2..4, weighted novelty or strict ALL and positive private limits");
+    return fail(err,errc::resource_limit,0,"candidate waves need weighted COUNT1..4 or strict ALL COUNT1, lanes2..4 and positive private limits");
   if (radii && (!radii->operation.max_stages || radii->operation.max_stages > 64 || operation.radius != 2))
     return fail(err,errc::resource_limit,0,"weighted radius ladder needs max stages1..64 and initial radius2");
   if (radii && radii->operation.refresh_whole && !radii->operation.refresh_source_bytes)
@@ -3039,7 +3039,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           } cleanup{*feedback->evaluation};
           const bool generated=feedback->evaluation->run(executor,*sources[0],recipes,size,
             collect_jobs[0].options,collect_jobs[0].algorithm,start,
-            radii ? feedback->radius_stage : 0,radii ? radii->source_generation[0] : 0,err);
+            0,radii ? feedback->radius_stage : 0,radii ? radii->source_generation[0] : 0,err);
           report.publication=waves.last_batch;
           report.cancelled=report.cancelled || waves.last_batch.cancelled!=0;
           const auto observe = [&](size_t i) noexcept {
@@ -3097,16 +3097,18 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       };
       const auto evaluate_waves = [&]() noexcept {
         auto& waves=weighted->evaluation_waves;
-        const auto& native=collect_jobs[0].report;
-        const auto available=weighted->shortlist_applied ? weighted->shortlisted_candidates[0] : native.pairs;
+        for (size_t row=0;row<count;++row) {
+        if (radii && !feedback->active_rows[row]) continue;
+        const auto& native=collect_jobs[row].report;
+        const auto available=weighted->shortlist_applied ? weighted->shortlisted_candidates[row] : native.pairs;
         uint64_t cursor{};
         while (cursor<available) {
           radius_spr_rank recipes[4]{}; size_t size{}; const auto first=cursor;
           while (cursor<available && size<size_t(weighted->operation.evaluation_lanes)) {
             if (weighted->shortlist_applied) {
-              recipes[size++]=collect_jobs[0].ranks[size_t(cursor++)]; continue;
+              recipes[size++]=collect_jobs[row].ranks[size_t(cursor++)]; continue;
             }
-            const auto index=cursor++; const auto& candidate=collect_jobs[0].candidates[size_t(index)];
+            const auto index=cursor++; const auto& candidate=collect_jobs[row].candidates[size_t(index)];
             if (!candidate.scored || !weighted_domain(native.baseline_score,candidate.score,weighted->operation)) continue;
             recipes[size++]={index,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
           }
@@ -3114,26 +3116,26 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           // The App158 refresh witness precedes assignment and cost filtering.
           stage_has_candidates=true;
           if (cancelled()) return false;
-          weighted->evaluation_last={}; weighted->cost_last[0]={};
+          weighted->evaluation_last={}; for (auto& term:weighted->cost_last) term={};
           ++weighted->evaluation_batches_attempted;
           struct wave_cleanup {
             evaluation_wave_group& owner;
             ~wave_cleanup() { owner.retire(); }
           } cleanup{*feedback->evaluation};
-          const bool generated=feedback->evaluation->run(executor,*sources[0],recipes,size,
-            collect_jobs[0].options,collect_jobs[0].algorithm,start,
-            radii ? feedback->radius_stage : 0,radii ? radii->source_generation[0] : 0,err);
+          const bool generated=feedback->evaluation->run(executor,*sources[row],recipes,size,
+            collect_jobs[row].options,collect_jobs[row].algorithm,start+row,
+            row,radii ? feedback->radius_stage : 0,radii ? radii->source_generation[row] : 0,err);
           report.publication=waves.last_batch;
           report.cancelled=report.cancelled || waves.last_batch.cancelled!=0;
           const auto observe = [&](size_t i) noexcept {
             const auto& lane=waves.last[i]; const auto& job=feedback->evaluation->job(i);
             feedback->rank=size_t(weighted->shortlist_applied ? first+i : lane.replay.selected.candidate_index);
             weighted->evaluation_last={}; auto& last=weighted->evaluation_last;
-            last.rank=feedback->rank; last.eligible=1; last.jobs[0]=lane.replay;
+            last.rank=feedback->rank; last.eligible=1; last.jobs[row]=lane.replay;
             last.source_current_bytes=feedback->source_current(count);
             last.controller_current_bytes=controller.current();
             // Physical batch facts belong to waves, not a fake source row.
-            auto& observed=report.jobs[0]; observed.status=observed.publication_status=job.status;
+            auto& observed=report.jobs[row]; observed.status=observed.publication_status=job.status;
             observed.problem=lane.replay.problem; observed.problem_offset=lane.replay.problem_offset;
             observed.compact=job.compact; observed.reassignment=job.reassignment; observed.validation=job.validation;
             observed.publication_ns=job.total_ns;
@@ -3145,9 +3147,9 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             else {
               weighted->evaluation_last={}; auto& last=weighted->evaluation_last;
               last.rank=weighted->shortlist_applied ? first+failed : recipes[failed].candidate_index;
-              last.eligible=1; last.jobs[0]=waves.last[failed].replay;
-              report.jobs[0].status=report.jobs[0].publication_status=sampling_job_status::failed;
-              report.jobs[0].problem=err.code; report.jobs[0].problem_offset=err.offset;
+              last.eligible=1; last.jobs[row]=waves.last[failed].replay;
+              report.jobs[row].status=report.jobs[row].publication_status=sampling_job_status::failed;
+              report.jobs[row].problem=err.code; report.jobs[row].problem_offset=err.offset;
             }
             return false;
           }
@@ -3157,35 +3159,36 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             observe(i); auto& lane=waves.last[i]; auto& term=lane.term;
             term.attempted=true;
             const auto failed = [&]() noexcept {
-              auto& last=weighted->evaluation_last.jobs[0];
+              auto& last=weighted->evaluation_last.jobs[row];
               last.problem=last.assignment.problem=lane.replay.problem=lane.replay.assignment.problem=err.code;
               last.problem_offset=last.assignment.problem_offset=lane.replay.problem_offset=
                 lane.replay.assignment.problem_offset=err.offset;
-              weighted->cost_last[0]=term;
-              report.jobs[0].problem=err.code; report.jobs[0].problem_offset=err.offset;
+              weighted->cost_last[row]=term;
+              report.jobs[row].problem=err.code; report.jobs[row].problem_offset=err.offset;
               return false;
             };
             if (cancelled()) return failed();
             ++weighted->queries; ++waves.queries;
             if (!feedback->merger.count_novel_tree_partitions(feedback->novelty_view,feedback->evaluation->output(i),
-                  feedback->novelty_memory[0],term.query,err)) return failed();
+                  feedback->novelty_memory[row],term.query,err)) return failed();
             if (!weighted_collect_detail::cost(native.baseline_score,recipes[i].score,term.query.novel_partitions,
                   weighted->operation.parsimony_coefficient,weighted->operation.novelty_coefficient,
-                  term.parsimony_delta,term.cost,err)) { err.offset=0; return failed(); }
-            term.complete=true; term.negative=term.cost<0; weighted->cost_last[0]=term;
-            ++weighted->evaluated[0]; ++waves.evaluated;
+                  term.parsimony_delta,term.cost,err)) { err.offset=row; return failed(); }
+            term.complete=true; term.negative=term.cost<0; weighted->cost_last[row]=term;
+            ++weighted->evaluated[row]; ++waves.evaluated;
             if (!term.negative) continue;
-            ++weighted->negative[0];
+            ++weighted->negative[row];
             const resident_weighted_recipe recipe{recipes[i],term.parsimony_delta,term.cost,term.query.novel_partitions};
-            auto& selected=weighted->selected_count[0]; const auto capacity=weighted->operation.max_moves;
-            size_t at{}; while (at<selected && !weighted_less(recipe,weighted->selected[0][at])) ++at;
+            auto& selected=weighted->selected_count[row]; const auto capacity=weighted->operation.max_moves;
+            size_t at{}; while (at<selected && !weighted_less(recipe,weighted->selected[row][at])) ++at;
             if (at==capacity) continue;
             if (selected<capacity) ++selected;
-            for (size_t k=size_t(selected)-1;k>at;--k) weighted->selected[0][k]=weighted->selected[0][k-1];
-            weighted->selected[0][at]=recipe;
+            for (size_t k=size_t(selected)-1;k>at;--k) weighted->selected[row][k]=weighted->selected[row][k-1];
+            weighted->selected[row][at]=recipe;
           }
           ++weighted->evaluation_batches_completed; ++waves.completed;
         }
+        } // One shared B-bank retires every wave before the next logical row.
         return !cancelled();
       };
       const auto replay_ranks = [&]() noexcept {

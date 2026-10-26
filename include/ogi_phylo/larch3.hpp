@@ -945,9 +945,12 @@ struct weighted_collect_options {
   // and radii. MAIN still owns assignment, cost evaluation and merge replay.
   uint64_t scan_lanes{1};
   // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
-  // 2..4 requires COUNT1: weighted novelty evaluation, or canonical strict
-  // automatic ALL materialization. Fresh private WORK/OUTPUT lanes use the
-  // existing pool. Weighted queries/costs and selected replay keep their order.
+  // 2..4 supports weighted novelty evaluation at COUNT1..4, or canonical strict
+  // automatic ALL materialization at COUNT1. One lane bank is reused row by
+  // row; COUNT>1 wave evaluation is row-major, while B1 keeps its existing
+  // ordinal-major order. All rows finish cost evaluation before selected adds.
+  // Fresh private WORK/OUTPUT lanes use the existing pool. Within each row,
+  // queries/costs retain recipe order; selected replay retains batch rank order.
   // ALL imports a wave in ordinal order only after generation/verification of
   // the whole wave; a later add failure retains its real prefix. Both caps must be
   // positive. The aggregate plan reserves lanes*(WORK+OUTPUT), without sharing
@@ -1015,7 +1018,8 @@ struct resident_parallel_evaluation_report {
   uint64_t generated{}, queries{}, evaluated{}, total_ns{};
   // Original logical source-row id, unchanged by refresh; generation is
   // separate, and the refreshed sample id remains in last_refresh.rows[].
-  uint64_t last_source_id{}, last_stage{}, last_generation{}, last_count{};
+  // Every lane in this LAST wave borrows last_row's source and boundary.
+  uint64_t last_source_id{}, last_stage{}, last_generation{}, last_count{}, last_row{};
   // One actual LAST joined batch and its lane observations. These are not
   // source rows. Successful siblings of a failed wave remain destroy-only.
   sampling_spr_batch_metrics last_batch{};
