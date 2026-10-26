@@ -84,10 +84,10 @@ bool number(const char* line,const char* key,uint64_t expected){char needle[128]
 void progress(const char* line,tree_sampling_domain domain,uint64_t next){const bool terminal=next==stop(domain);CHECK(number(line,"initialized",1)&&number(line,"next_iteration",next)&&
   number(line,"total_iterations",4)&&number(line,"terminal",terminal)&&number(line,"failed",0)&&number(line,"objective_observed",1)&&number(line,"best_objective",objective(domain,next-1))&&
   number(line,"idle_iterations",terminal)&&number(line,"patience",1)&&number(line,"patience_triggered",terminal)&&number(line,"iteration_limit_reached",0)&&number(line,"public_add_attempts",next));}
-void inspect(larch3::workspace& w,larch3::merger_handle h,memory_budget& main,tree_sampling_domain domain,uint64_t next,error& e){const auto current=main.current(),allocations=main.allocation_count(),copies=main.tracked_copy_bytes(),reserved=w.reserved_bytes();
+void inspect(larch3::workspace& w,larch3::merger_handle h,memory_budget& main,tree_sampling_domain domain,uint64_t next,bool scripted,error& e){const auto current=main.current(),allocations=main.allocation_count(),copies=main.tracked_copy_bytes(),reserved=w.reserved_bytes();
   larch3::resident_merger_optimize_status_report s{};REQUIRE(w.inspect_merger_automatic(h,s,e));const auto& p=s.state.operation;const auto& a=s.state.progress;
   CHECK(s.initialized&&!s.stale&&s.ready&&s.usable&&s.current_revision==a.mutation_revision&&s.state.start==12&&s.state.count==1&&p.total_iterations==4&&p.rounds.sampling_domain==domain&&
-    p.rounds.radii.scoring.parsimony_coefficient==0&&p.rounds.radii.scoring.novelty_coefficient==1&&p.rounds.radii.scoring.query_bytes==16*mib&&p.rounds.radii.scoring.delta_ceiling==-1&&!p.rounds.radii.refresh_whole&&
+    p.rounds.radii.scoring.parsimony_coefficient==0&&p.rounds.radii.scoring.novelty_coefficient==1&&p.rounds.radii.scoring.query_bytes==16*mib&&p.rounds.radii.scoring.delta_ceiling==-1&&p.rounds.radii.refresh_whole==scripted&&
     a.next_iteration==next&&a.terminal==(next==stop(domain))&&!a.failed&&a.objective_observed&&a.best_observed_objective==objective(domain,next-1)&&
     a.idle_iterations==uint64_t(a.terminal)&&a.public_add_attempts==next&&a.patience_triggered==a.terminal&&!a.iteration_limit_reached&&
     current==main.current()&&allocations==main.allocation_count()&&copies==main.tracked_copy_bytes()&&reserved==w.reserved_bytes());}
@@ -111,7 +111,7 @@ void saved_pair(const char* path,const char* directory,tree_sampling_domain doma
           REQUIRE(find(output,"optimizer_iteration",line));CHECK(number(line,"iteration",i)&&number(line,"start",12+i)&&number(line,"pre_objective",objective(domain,i))&&
             number(line,"best_objective",objective(domain,i))&&number(line,"idle_iterations",i+1==stop(domain)));fclose(output);
           output=tmpfile();REQUIRE(output&&submit(f,w,"merger_optimize_status(builder);",output,e,0));REQUIRE(find(output,"optimizer_progress",line));progress(line,domain,i+1);fclose(output);}
-        inspect(w,h,main,domain,i+1,e);CHECK(main.current()==current&&w.reserved_bytes()==reserved&&w.object_count()==16&&unchanged(frozen,*source));}
+        inspect(w,h,main,domain,i+1,scripted,e);CHECK(main.current()==current&&w.reserved_bytes()==reserved&&w.object_count()==16&&unchanged(frozen,*source));}
       source_free(w,h,held,directory,stop(domain),e);
     }CHECK(!main.current()&&!parse.current());}}
 // Emit only the already frozen first-alternative union, with its literal
