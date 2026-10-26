@@ -1,10 +1,16 @@
 # ogi-phylo campaign results
 
-Current C131–135 / larch163–167 authorization is **0/5 ACTIVE**, baseline
-App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. Run1's automatic ALL-source
-patience correction is committed as a plan and implementation is underway;
-no qualification result is claimed. The preceding five campaigns remain
-completed history.
+Current C131–135 / larch163–167 authorization is **1/5 ACTIVE**, baseline
+App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. The actual [Run1 checkpoint](../ogi-phylo-results/campaign131-larch163.Hs44o2/run1-completion-checkpoint.json)
+2026-10-26 11:30:51.000488 UTC records four clean/native idle at
+sharedf2224a3/C72a2d25/App1c22e94/libogi cd0b04f and counts1/5 once. Later scopes
+await committed selection; preceding campaigns remain completed history.
+
+## Campaign163: original fresh ALL-source patience objectives
+
+Source `00f33dc`/tests `116fdb1`+TEST `1c22e94` reduce ORIGINAL fresh Fitch rows for ALL-local/uniform after a fully successful iteration. Independent stored5/8 worlds assign4; native/script ALL4,4 stops2 while minimum-record DP5,4,4 stops3. COUNT4 raw4,8,3,8/fresh4,4,3,4 chooses row2 objective3 rather than first-row4 or sum15. Exact14N19E15M and17N26E18M/source-free/full16/history/status checks pass; proper/refresh/post-import/RF/weight/UA-free and failure-observation boundaries remain distinct.
+
+FIRST production19TUs25.491s/142396KiB has zero warnings. FIRST Release5/6 retains old5; SCI inspect incorrectly assumes native refreshfalse also applies to script. Three TEST lines check nativefalse/scripttrue under S1, preserving configurations and actual zero-refresh/objective/payload oracles. SCI-only retry.187s completes6; FIRST NEW ASan/TSan1 .772/2.326s pass. [Receipts](../ogi-phylo-results/campaign131-larch163.Hs44o2/app-qualification-summary.txt) retain all12 commands/original failure; no production repair/passing replay/benchmark. Shared semantic object compilation is dependency work, not an App semantic-engine workload claim. Full non-ML parity remains unfinished.
 
 Authorization C126–130 / larch158–162 is **5/5 COMPLETE**, starting clean at shared d1e32c3/C9829eb9/Appfbb7369/libogi cd0b04f. Prior C116–125/larch148–157 remains10/10 complete history; no campaign is recounted. Stop after five; no sixth campaign is selected.
 

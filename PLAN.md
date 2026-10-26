@@ -2,20 +2,34 @@
 
 ## Current authorization — C131–135 / larch163–167
 
-Exactly five NEW campaigns, **0/5; goal ACTIVE**, baseline App76ddbad/shared
+Exactly five NEW campaigns, **1/5; goal ACTIVE**, baseline App76ddbad/shared
 6ffeeea/Caba3d82/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-five-campaign-continuation--c131135--larch163167)
 owns progress. Prioritize actual non-ML larch2 optimizer behavior, batching,
 merge-back and parallelism gaps over cosmetic option proliferation. Compare
 current code with the reference and choose a bounded scientific workload before
-implementation; derive each successor from verified results. Run1 is committed
-in [CAMPAIGN-131.md](../ckit/CAMPAIGN-131.md): automatic ALL-local/uniform
-patience observes the minimum ORIGINAL fresh Fitch sample; minimum-record DP
-and other objective domains remain distinct. Existing five-leaf science pins
-two versus three stopping iterations. Implementation is underway, with no
-qualification result yet; evidence: campaign131-larch163.Hs44o2.
+implementation; derive each successor from verified results.
 Root max4 compilers, independent
 science/source review, focused checks/local commits and external evidence;
 count actual clean/native-idle checkpoints, complete exactly five then stop.
+
+## Campaign163 — original ALL-source patience objectives: complete
+
+Source `00f33dc`/tests `116fdb1`+TEST `1c22e94` observe minimum ORIGINAL
+fresh Fitch only after a successful normal iteration for ALL-local/uniform.
+Stored5/8 worlds assign4; ALL4,4 stops2 while MIN rawDP5,4,4 stops3. Native/
+script saved controls, COUNT4 raw4,8,3,8 versus fresh4,4,3,4/minrow2=3,
+exact14/19/15 and17/26/18, full16/source-free owners and failure gates pass.
+Proper/refresh/post-import scores and RF/weight/UA-free domains stay distinct.
+
+FIRST production19TUs25.491s/142396KiB has zero warnings. FIRST Release5/6
+retains old5; SCI saved-policy checks incorrectly expect refreshfalse for script.
+Three TEST lines assert nativefalse/scripttrue under S1 without changing either
+configuration or actual zero-refresh science. SCI-only retry.187s completes6;
+FIRST NEW ASan/TSan1 .772/2.326s pass. [Receipts](../ogi-phylo-results/campaign131-larch163.Hs44o2/app-qualification-summary.txt)
+retain all12 commands/original failure; no production repair/passing replay or
+benchmark. Actual [Run1 checkpoint](../ogi-phylo-results/campaign131-larch163.Hs44o2/run1-completion-checkpoint.json)
+2026-10-26 11:30:51.000488 UTC counts1/5 once, four clean/native idle. Same
+goal ACTIVE; later scopes await committed selection. Non-ML parity is unfinished.
 
 ## Completed authorization — C126–130 / larch158–162
 
