@@ -4,8 +4,9 @@
 
 Exactly ten new campaigns are authorized, **0/10 ACTIVE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
-owns selection/progress and per-campaign scope. C139/App171 remain under
-read-only architecture/parity audit; no concrete first scope is selected.
+owns selection/progress and per-campaign scope. Run1 C139/App171 is selected under [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md):
+authored dead structured controls and automatic-only baseline-LAST. No result
+is claimed; the remaining nine scopes are unselected.
 Successors follow preceding verified results, with committed plans before code.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled

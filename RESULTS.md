@@ -1,8 +1,9 @@
 # ogi-phylo campaign results
 
 C139–148 / larch171–180 is a new authorization, **0/10 ACTIVE**, from verified
-clean baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Initial read-only
-architecture/parity audits await root scope selection; no result is claimed.
+clean baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 is planned under
+[CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): dead structured controls and automatic-only
+baseline-LAST. No result is claimed; the other nine scopes are unselected.
 Derive each successor from preceding verified results and commit plans before
 code. Root coordinates max4 native jobs, normally C2+App2, with focused evidence
 and actual clean/native-idle counts. Complete exactly ten, audit/STOP; no eleventh.
