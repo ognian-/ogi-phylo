@@ -110,7 +110,7 @@ void wave_fields(const char* line,const larch3::resident_parallel_evaluation_rep
 void native_star(const larch3::resident_merger_auto_rounds_report& n){const auto& d=n.last.last;const auto& c=d.common;const auto& w=d.evaluation_waves;
   CHECK(n.completed&&n.operation.explicit_scoring&&n.operation.radii.scoring.parsimony_coefficient==3&&n.operation.radii.scoring.novelty_coefficient==1&&n.baseline_added==1&&n.alternatives_added==4&&
     n.status.nodes==14&&n.status.edges==29&&n.merge.graphs_added==6&&n.merge.source_nodes==64&&n.merge.source_edges==58&&d.evaluated[0]==6&&d.negative[0]==6&&d.selected_count[0]==4&&
-    d.queries==6&&d.evaluation_batches_completed==2&&c.replay_batches_completed==4&&w.generated==6&&w.queries==6&&w.evaluated==6&&w.last_count==2);
+    d.queries==6&&d.evaluation_batches_completed==2&&c.replay_batches_completed==1&&w.generated==6&&w.queries==6&&w.evaluated==6&&w.last_count==2);
   for(unsigned i=0;i<4;++i){const auto& s=d.selected[0][i];CHECK(s.move.candidate_index==indices[i]&&s.move.src==sources[i]&&s.move.dst==destinations[i]&&s.move.score==5&&!s.move.ua_score&&
     s.parsimony_delta==-1&&s.novel_partitions==2&&s.cost==-1);}
   for(unsigned i=0;i<2;++i)CHECK(w.last[i].term.complete&&w.last[i].term.negative&&w.last[i].term.cost==-1&&w.last[i].term.query.novel_partitions==2);
@@ -130,7 +130,7 @@ void star_pair(const char* path,const char* directory){memory_budget typed{64*mi
     REQUIRE(submit(f,w,"const unit=1048576;merger_optimize(builder,1900+79,3*4,1,sampling(minimum_uniform,32*unit,32*unit),rounds(1,4,1,8*8,4,execution(2-1,2+2,4*unit,16*unit,scoring(1+2,2-1,(8+8)*unit))));",output,e));
     char line[16384]{};REQUIRE(find(output,"merger_optimize",0,line));policy_fields(line,3);wave_fields(line,native.last.last.evaluation_waves);
     CHECK(number(line,"baseline_added",1)&&number(line,"alternatives_added",4)&&number(line,"cumulative_graphs_added",6)&&number(line,"cumulative_source_nodes",64)&&number(line,"cumulative_source_edges",58)&&
-      !value(line,"last_all_profitable_pairs"));REQUIRE(find(output,"merger_optimize_stage",0,line));CHECK(number(line,"evaluated",6)&&number(line,"negative",6)&&number(line,"selected",4)&&number(line,"evaluation_batches",2)&&number(line,"import_batches",4));fclose(output);
+      !value(line,"last_all_profitable_pairs"));REQUIRE(find(output,"merger_optimize_stage",0,line));CHECK(number(line,"evaluated",6)&&number(line,"negative",6)&&number(line,"selected",4)&&number(line,"evaluation_batches",2)&&number(line,"import_batches",1));fclose(output);
     CHECK(script.current()==current&&w.reserved_bytes()==reserved&&w.object_count()==16&&unchanged(frozen,*source));source_free(w,h,held,&f,directory,&expected,nullptr,e);
   }CHECK(!script.current()&&!parse.current());}
 void native_saved(const larch3::resident_merger_auto_chunk_report& r,uint64_t i){const auto& n=r.work.rounds;const auto& d=n.last.last;const auto& w=d.evaluation_waves;

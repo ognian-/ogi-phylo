@@ -69,12 +69,12 @@ void closed(const larch3::resident_merger_auto_rounds_report& n,uint64_t count){
   CHECK(!n.initial_source.current_bytes&&!n.last.refresh_source.current_bytes&&!c.controller.current_bytes&&!d.parallel.working.current_bytes&&!d.parallel.scoring.current_bytes&&
     !d.evaluation_waves.working.current_bytes&&!d.evaluation_waves.assigned.current_bytes&&!n.refresh_completed);
   for(uint64_t i=0;i<count;++i)CHECK(!n.initial_trees[i].current_bytes&&!c.working[i].current_bytes&&!c.assigned[i].current_bytes&&!c.extracted[i].current_bytes&&!d.query[i].current_bytes);}
-void first(const larch3::resident_merger_auto_rounds_report& n,uint64_t k,unsigned lanes,uint64_t count){const uint64_t selected=k<6?k:6;const auto& d=n.last.last;const auto& c=d.common;
+void first(const larch3::resident_merger_auto_rounds_report& n,uint64_t k,unsigned lanes,uint64_t count){const uint64_t selected=k<6?k:6,calls=lanes==1?selected:(selected*count+lanes-1)/lanes;const auto& d=n.last.last;const auto& c=d.common;
   CHECK(n.completed&&n.completed_iterations==1&&n.observed_pre_iteration_objective==6&&n.best_observed_objective==6&&!n.idle_iterations&&n.baseline_added==count&&
     n.alternatives_added==selected*count&&n.public_add_attempts==(1+selected)*count&&n.status.nodes==(selected==4?14u:16u)&&n.status.edges==(selected==4?29u:39u)&&
     d.operation.max_moves==k&&d.evaluation_complete&&d.queries==6*count&&d.evaluation_batches_attempted==(lanes==1?6u:2u)&&
     d.evaluation_batches_verified==d.evaluation_batches_attempted&&d.evaluation_batches_completed==d.evaluation_batches_attempted&&
-    c.replay_batches_attempted==selected&&c.replay_batches_verified==selected&&c.replay_batches_completed==selected&&c.last.rank==selected-1);
+    c.replay_batches_attempted==calls&&c.replay_batches_verified==calls&&c.replay_batches_completed==calls&&c.last.rank==selected-1);
   for(uint64_t row=0;row<count;++row){CHECK(n.initial.rows[row].id==12+row&&n.initial.rows[row].score==6&&d.evaluated[row]==6&&d.negative[row]==6&&d.selected_count[row]==selected);
     for(uint64_t i=0;i<selected;++i){const auto& r=d.selected[row][i];CHECK(r.move.candidate_index==indices[i]&&r.move.src==sources[i]&&r.move.dst==destinations[i]&&
         r.move.score==5&&!r.move.ua_score&&r.parsimony_delta==-1&&r.novel_partitions==2&&r.cost==-1);}
@@ -113,7 +113,7 @@ void script(const char* path,const char* directory){memory_budget main{64*mib},p
     char line[16384]{};REQUIRE(find(output,"merger_optimize",line));CHECK(number(line,"max_moves",50)&&number(line,"baseline_added",1)&&number(line,"alternatives_added",6)&&number(line,"public_add_attempts",7)&&
       number(line,"cumulative_graphs_added",8)&&number(line,"cumulative_source_nodes",86)&&number(line,"cumulative_source_edges",78)&&number(line,"parsimony_coefficient",3)&&number(line,"novelty_coefficient",1)&&
       number(line,"last_candidate_wave_initialized_lanes",6)&&number(line,"last_candidate_wave_generated",6)&&number(line,"last_candidate_wave_working_owners",4)&&number(line,"last_candidate_wave_output_owners",4));
-    REQUIRE(find(output,"merger_optimize_stage",line));CHECK(number(line,"evaluated",6)&&number(line,"negative",6)&&number(line,"selected",6)&&number(line,"evaluation_batches",2)&&number(line,"import_batches",6));fclose(output);
+    REQUIRE(find(output,"merger_optimize_stage",line));CHECK(number(line,"evaluated",6)&&number(line,"negative",6)&&number(line,"selected",6)&&number(line,"evaluation_batches",2)&&number(line,"import_batches",2));fclose(output);
     CHECK(main.current()==current&&w.reserved_bytes()==reserved&&w.object_count()==16&&unchanged(frozen,*source));source_free(w,h,held,directory,3,e);
   }CHECK(!main.current()&&!parse.current());}
 void saved(const char* path,const char* directory,uint64_t same_lane_reservation){memory_budget main{64*mib};error e{};

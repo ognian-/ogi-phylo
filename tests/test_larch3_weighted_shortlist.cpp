@@ -151,7 +151,7 @@ void large(const char* path,const char* directory,bool direct){memory_budget mai
         number(line,"last_candidate_wave_generated",12)&&number(line,"last_candidate_wave_queries",12)&&number(line,"last_candidate_wave_evaluated",12)&&
         number(line,"last_candidate_wave_completed",3)&&number(line,"last_candidate_wave_initialized_lanes",12)&&number(line,"last_candidate_wave_working_owners",4)&&number(line,"last_candidate_wave_output_owners",4)&&
         number(line,"last_candidate_wave_working_current_bytes",0)&&number(line,"last_candidate_wave_output_current_bytes",0));
-      REQUIRE(find(output,"merger_optimize_stage",line));CHECK(number(line,"evaluated",12)&&number(line,"negative",12)&&number(line,"selected",4)&&number(line,"evaluation_batches",3)&&number(line,"import_batches",4));fclose(output);}
+      REQUIRE(find(output,"merger_optimize_stage",line));CHECK(number(line,"evaluated",12)&&number(line,"negative",12)&&number(line,"selected",4)&&number(line,"evaluation_batches",3)&&number(line,"import_batches",1));fclose(output);}
     CHECK(main.current()==current&&w.reserved_bytes()==reserved&&w.object_count()==16&&unchanged(frozen,*source));publish(w,h,held,directory,true,false,e);
   }CHECK(!main.current()&&!parse.current());}
 } // namespace

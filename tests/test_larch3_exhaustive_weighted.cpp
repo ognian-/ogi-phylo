@@ -147,7 +147,7 @@ void saved(const char* path,const char* directory){memory_budget main{256*mib};e
       d.evaluation_complete&&d.evaluated[0]==168&&d.negative[0]==168&&d.queries==168&&d.selected_count[0]==4&&d.evaluation_batches_completed==42&&
       d.evaluation_waves.generated==168&&d.evaluation_waves.queries==168&&d.evaluation_waves.evaluated==168&&d.evaluation_waves.attempted==42&&d.evaluation_waves.completed==42&&
       d.evaluation_waves.initialized_lanes==168&&d.evaluation_waves.working.owners==4&&d.evaluation_waves.assigned.owners==4&&
-      c.phase.jobs[0].search.pairs==992&&c.phase.jobs[0].search.profitable_pairs==168&&c.baseline_added==1&&c.alternatives_added==4&&c.replay_batches_completed==4&&
+      c.phase.jobs[0].search.pairs==992&&c.phase.jobs[0].search.profitable_pairs==168&&c.baseline_added==1&&c.alternatives_added==4&&c.replay_batches_completed==1&&
       c.status.nodes==42&&c.status.edges==169&&c.merge.graphs_added==6&&c.merge.source_nodes==208&&c.merge.source_edges==202&&c.merge.duplicate_nodes==161&&c.merge.duplicate_edges==33&&
       !initial.initial_source.current_bytes&&!initial.initial_trees[0].current_bytes);
     for(unsigned i=0;i<4;++i){const auto& r=d.selected[0][i];CHECK(r.move.candidate_index==256+i&&r.move.src==10&&r.move.dst==11+i&&r.move.score==1472&&!r.move.ua_score&&

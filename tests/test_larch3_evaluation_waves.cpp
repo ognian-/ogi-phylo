@@ -97,14 +97,14 @@ void wave(const larch3::resident_merger_auto_best_report& r,unsigned lanes,uint6
 void stars(const char* path,const char* directory,unsigned lanes,unsigned workers){memory_budget main{64*mib};error e{};
   {const auto o=options(workers);larch3::workspace w{main,o};inventory held{};larch3::merger_handle h{};REQUIRE(open(w,path,h,held,e));const auto* source=w.graph_view(held.h[0],e);REQUIRE(source);
     fitch_test::frozen frozen{*source};const auto current=main.current(),reserved=w.reserved_bytes();const auto p=normal(lanes);larch3::resident_merger_auto_rounds_report n{};
-    REQUIRE(w.collect_merger_auto_rounds(h,12,1,p,n,e));const auto& r=n.last.last;const auto& c=r.common;const uint64_t calls=lanes==1?6u:2u;
+    REQUIRE(w.collect_merger_auto_rounds(h,12,1,p,n,e));const auto& r=n.last.last;const auto& c=r.common;const uint64_t calls=lanes==1?6u:2u,imports=lanes==1?4u:1u;
     CHECK(n.completed&&n.completed_iterations==1&&n.baseline_added==1&&n.alternatives_added==4&&n.public_add_attempts==5&&n.status.nodes==14&&n.status.edges==29&&
       n.reserved_bytes==reserved+o.controller_bytes+p.source_bytes+p.initial_tree_bytes+o.working_bytes+2*o.output_bytes+16*mib+(lanes>1?lanes*20*mib:0)&&
       n.initial.preparation.minimum_mutations==6&&n.initial.preparation.minimum_trees==1&&n.initial.rows[0].score==6&&!n.initial.rows[0].ua_score&&
       r.evaluation_complete&&r.captured&&r.partition_prefix&&r.evaluated[0]==6&&r.negative[0]==6&&r.selected_count[0]==4&&r.queries==6&&
       r.evaluation_batches_attempted==calls&&r.evaluation_batches_verified==calls&&r.evaluation_batches_completed==calls&&
       c.phase.jobs[0].search.pairs==56&&c.phase.jobs[0].search.scored_pairs==56&&c.phase.jobs[0].search.query_count==57&&
-      c.baseline_added==1&&c.alternatives_added==4&&c.replay_batches_attempted==4&&c.replay_batches_verified==4&&c.replay_batches_completed==4);
+      c.baseline_added==1&&c.alternatives_added==4&&c.replay_batches_attempted==imports&&c.replay_batches_verified==imports&&c.replay_batches_completed==imports);
     for(unsigned k=0;k<4;++k){const auto& selected=r.selected[0][k];CHECK(selected.move.candidate_index==indices[k]&&selected.move.src==sources[k]&&selected.move.dst==destinations[k]&&
       selected.move.score==5&&!selected.move.ua_score&&selected.parsimony_delta==-1&&selected.cost==-3&&selected.novel_partitions==2);}
     CHECK(r.cost_last[0].complete&&r.cost_last[0].query.novel_partitions==2&&r.cost_last[0].parsimony_delta==-1&&r.cost_last[0].cost==-3&&
@@ -113,7 +113,7 @@ void stars(const char* path,const char* directory,unsigned lanes,unsigned worker
     wave(r,lanes,6,2,2,12,0,0);if(lanes>1)for(unsigned i=0;i<2;++i){const auto& last=r.evaluation_waves.last[i];CHECK(last.replay.selected.candidate_index==indices[4+i]&&
       last.replay.selected.src==sources[4+i]&&last.replay.selected.dst==destinations[4+i]&&last.replay.assignment.nodes==11&&last.replay.assignment.edges==10&&
       last.replay.assignment.score==5&&!last.replay.assignment.ua_score&&last.term.query.novel_partitions==2&&last.term.cost==-3&&last.working.node_slots==11&&last.working.edge_slots==12);}
-    const auto trials=lanes==1?66u:60u;CHECK(c.phase.jobs[0].working.trial_started==trials&&c.phase.jobs[0].working.trial_rolled_back==trials&&!c.phase.jobs[0].working.trial_committed&&
+    const auto trials=lanes==1?66u:56u;CHECK(c.phase.jobs[0].working.trial_started==trials&&c.phase.jobs[0].working.trial_rolled_back==trials&&!c.phase.jobs[0].working.trial_committed&&
       c.phase.jobs[0].working.node_slots==10+trials&&c.phase.jobs[0].working.edge_slots==9+3*trials&&!n.initial_source.current_bytes&&!n.initial_trees[0].current_bytes&&
       w.object_count()==16&&main.current()==current&&w.reserved_bytes()==reserved&&unchanged(frozen,*source));
     history(n.merge,6,64,58,45,29);closed(r);const auto expected=star(2);source_free(w,h,held,directory,&expected,nullptr,6,64,58,45,29,e);
