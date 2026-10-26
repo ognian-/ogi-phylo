@@ -2,21 +2,37 @@
 
 ## Current authorization — C136–138 / larch168–170
 
-Exactly three NEW campaigns, **0/3 ACTIVE**, verified clean baseline App462fd0a/
+Exactly three NEW campaigns, **1/3 ACTIVE**, verified clean baseline App462fd0a/
 shared546430f/C1ea3000/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-three-campaign-continuation--c136138--larch168170)
 owns progress; previous five are complete history and never recounted. The
-committed [Run1 contract](../ckit/CAMPAIGN-136.md) plans COUNT2..4 weighted waves
-through one row-local B-bank, frozen all-row evaluation before imports and honest
-row LAST/copied bounds. COUNT1/B1/replay remain; ALL B>1 stays COUNT1. Five paths,
-no new pool/kernel/grammar/fact; saved begin remains COUNT1. Mixed-row B1/B4,
-proper-UA/script/payload/owner and focused Release/new A/T checks; external
-campaign136-larch168.4Haney. No result claimed; later scopes follow verified work.
+completed App168 source `b60704b`/SCI `74b4f86`/TEST `462c428` enable COUNT2..4
+weighted waves with one row-local B-bank. Ragged18 costs/five waves retain14/28/15;
+script12/four waves, proper-UA, budgets/owners/source-free payload pass. FIRST
+production19TUs25.995s/141552KiB; Release7/8 retains passing7, final-row cost-LAST
+TEST repair/guard-only retry.050s completes8. FIRST NEW A/T2 .648/1.989s pass;
+[receipts](../ogi-phylo-results/campaign136-larch168.4Haney/app-qualification-summary.txt) retain12 commands/original
+failure. No shared rebuild/new pool/kernel/owner; COUNT1/B1/replay remain and
+ALL B>1/saved begin still COUNT1. Actual [Run1 checkpoint](../ogi-phylo-results/campaign136-larch168.4Haney/run1-completion-checkpoint.json)
+2026-10-26 16:53:36.911216 UTC counts1/3 once, four clean/native idle at
+shared6deb943/Cd2d774a/App462c428/libogi cd0b04f. Same goal ACTIVE; prior five
+campaigns remain completed history, never recounted.
 Preserve merge/optimizer/sampling priorities, independent scientific/owner oracles
 and normal performance work; ML/NN stays excluded and full non-ML parity unfinished.
 Root C/shared2+App2; freeze shared dependencies before App qualification. Shipped
 code uses libogi, with focused checks/build/RSS feedback, external evidence and
 local unpushed commits. No release/conformance/timing-win gate. Count three actual
 four-clean/native-idle checkpoints, audit then stop; no fourth campaign.
+
+## Campaign169 — packed cross-row weighted waves: planned
+
+The committed [Run2 contract](../ckit/CAMPAIGN-137.md) fills the same B-bank
+across row-major tails. Max4 stack descriptors preserve per-lane source/options/
+UA/recipe/provenance; scalar LAST follows actual observed lane. Generation/query
+barriers, selected imports, COUNT1/B1 and budgets stay. Three production paths,
+no new owner/option/grammar. Four two-candidate rows8jobs/two calls and mixed12/
+three-call14/28/15, proper-UA/failure/prewrite/owner checks; focused Release/new
+A/T, external campaign137-larch169.OorN75. Count1/3 ACTIVE, no result claimed;
+final scope follows verified Run2.
 
 ## Completed authorization — C131–135 / larch163–167
 

@@ -1,14 +1,19 @@
 # ogi-phylo campaign results
 
-New C136–138 / larch168–170 authorization is **0/3 ACTIVE**, verified clean
-baseline shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Run1 is planned under
-[CAMPAIGN-136.md](../ckit/CAMPAIGN-136.md): authored Generic lvalue delegation and COUNT
-row-local weighted waves, external campaign136-larch168.4Haney. Runs2–3 derive
-from verified predecessors; no new qualification/result is claimed. The previous five campaigns
-below remain complete history and are never recounted. Root C/shared2+App2;
-shared freezes precede App qualification, then count actual clean/native-idle
-checkpoints, finish exactly three and audit/stop. Full C/non-ML parity remain
-targets, ML/NN excluded; no fourth campaign or release/timing gate.
+C136–138 / larch168–170 authorization is **1/3 ACTIVE**, verified clean baseline
+shared546430f/C1ea3000/App462fd0a/libogi cd0b04f. Actual [Run1 checkpoint](../ogi-phylo-results/campaign136-larch168.4Haney/run1-completion-checkpoint.json)
+2026-10-26 16:53:36.911216 UTC counts1/3 once, four clean/native idle at
+shared6deb943/Cd2d774a/App462c428/libogi cd0b04f. Same goal ACTIVE; prior five
+campaigns remain completed history, never recounted.
+Run2 is planned under [CAMPAIGN-137.md](../ckit/CAMPAIGN-137.md): unified assignment execution
+and packed cross-row waves, external campaign137-larch169.OorN75. No Run2 result
+claimed; final scope follows verified work. Root C2+App2/shared freeze rules stay.
+
+## Campaign168: COUNT row-local weighted evaluation waves
+
+Source `b60704b`/SCI `74b4f86`/TEST `462c428` reuse one B-sized WORK/OUTPUT bank row by row for COUNT2..4 weighted best/exhaustive. All rows query the frozen prefix before imports; COUNT1/B1/replay retain behavior, ALL B>1/saved begin stay COUNT1. Mixed pair/pair/star/pair scores5/5/6/5 give18 evaluations/five B4 calls and exact14N28E15M/history102N101E/graphs9. Default-best script12/four calls, proper fixed-C13/22, exact288MiB admission, later-prefix failures and full source-free owners pass.
+
+FIRST production19TUs25.995s/141552KiB/zero warnings; Release7/8 retains passing7. Guard cumulative-row cost-LAST assumption ports to only final row1 complete, with all cumulative/history/payload checks retained. Failed-guard-only retry.050s completes8; FIRST NEW A/T2 .648/1.989s pass. [Receipts](../ogi-phylo-results/campaign136-larch168.4Haney/app-qualification-summary.txt) retain12 commands/original failure and pre-native common-count consistency correction; shared bytes unchanged/no rebuild. No new owner/pool/kernel, COUNT reference-parity or speed claim.
 
 C131–135 / larch163–167 authorization is **5/5 COMPLETE**, baseline
 App76ddbad/shared6ffeeea/Caba3d82/libogi cd0b04f. The actual [final checkpoint](../ogi-phylo-results/campaign135-larch167.4g1ndy/run5-completion-checkpoint.json)
