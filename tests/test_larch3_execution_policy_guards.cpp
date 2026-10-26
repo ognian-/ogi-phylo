@@ -2,6 +2,7 @@
 #include "../src/larch3_grammar.hpp"
 #include "../src/larch3_automatic_response.hpp"
 #include "../src/larch3_resume_response.hpp"
+#include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <signal.h>
 #include <stdio.h>
