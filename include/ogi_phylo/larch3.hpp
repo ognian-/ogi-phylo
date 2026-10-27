@@ -1309,8 +1309,9 @@ struct resident_merger_auto_rounds_report {
   // Natural signed RF values. Only patience uses the reference double conversion.
   int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
 };
-// One total pair budget; independent native-valid non-noop alternatives from
-// one frozen CURRENT tree include ties/worse/duplicates, before baseline LAST.
+// One total pair budget; independent native-valid regrafts (including binary
+// siblings) from one frozen CURRENT tree include ties/worse/duplicates, before
+// baseline LAST.
 struct random_round_options {
   uint64_t sample_seed{1979}, move_seed{2718}, max_iterations{1}, patience{1};
   uint64_t max_alternatives{10}, total_attempts{100};
