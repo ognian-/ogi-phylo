@@ -2,7 +2,7 @@
 
 ## Current authorization — C139–148 / larch171–180
 
-Exactly ten new campaigns are authorized, **7/10 ACTIVE**, from verified clean
+Exactly ten new campaigns are authorized, **8/10 ACTIVE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
 owns selection/progress and per-campaign scope. Run1 C139/App171 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): authored dead structured controls and
@@ -17,10 +17,12 @@ qualification. Run6 completed under [CAMPAIGN-144.md](../ckit/CAMPAIGN-144.md):
 real bounded switch and same-bank weighted selected preparation passed focused
 qualification. Run7 completed under [CAMPAIGN-145.md](../ckit/CAMPAIGN-145.md):
 bounded direct value calls/shared MIR modules and NC0 native-score cost selection
-passed focused qualification after the retained C repairs. Run8 is selected under
-[CAMPAIGN-146.md](../ckit/CAMPAIGN-146.md): producer refresh with C coordinator adoption, and
-NC0 B1/default native-cost selection. Two later scopes remain unselected;
-no Run8 result is claimed.
+passed focused qualification after the retained C repairs. Run8 completed under
+[CAMPAIGN-146.md](../ckit/CAMPAIGN-146.md): producer refresh/C coordinator adoption and NC0
+B1/default native-cost selection passed focused checks. Run9 is selected under
+[CAMPAIGN-147.md](../ckit/CAMPAIGN-147.md): TYPE-dependent statement choice before scope
+publication, and endpoint fanout K1..50. One final scope remains unselected;
+no Run9 result is claimed.
 Successors follow preceding verified results, with committed plans before code.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled
@@ -34,6 +36,28 @@ audit and **STOP after10; no eleventh**.
 
 Prior C136–138 / larch168–170 completed3/3. The completed authorization below
 retains its original history/stop boundary verbatim and is never recounted.
+
+## Run8 — C146 / larch178: complete
+
+App `d97a021`/final tests `731791e` extend genuine NC0 native-cost selection
+to B1/default while selected outputs remain fresh and serial. STAR MAIN68→62,
+actual bare-default CT MAIN14→13 with17/26/18/edge7, proper COUNT2 and saved PC0
+refresh/owner histories pass. FIRST production27TUs (six shared)30.431s/143132KiB;
+composite Release13 retains FIRST11 plus failed2-only retry .178s; FIRST NEW
+../ogi-phylo-results/campaign146-larch178.4UDc7D/T2 .512/1.400s pass. [App receipts](../ogi-phylo-results/campaign146-larch178.4UDc7D/app-qualification-summary.txt)
+retain twelve commands/zero warnings and the original two-test failure. Test-only
+repairs set the intended whole MAX/explicit SCAN1 profiles and current automatic
+K1 decision counts, preserving independent raw-domain/payload/history checks.
+No producer change or passing11 replay. Native fields remain visible on implicit
+B1 reports without fake evaluation waves/banks; signed-PC/reference differences
+remain explicit. Optional external K50 timing was deferred.
+
+Actual [Run8 checkpoint](../ogi-phylo-results/campaign146-larch178.4UDc7D/run8-completion-checkpoint.json)
+2026-10-27 01:51:17.149885 UTC counts **8/10 once**, four clean/native idle at
+sharedac25fea/C174104a/App731791e/libogi cd0b04f. The goal remains **ACTIVE**;
+Run9 is selected, one final scope remains unselected. Historical failures and
+bounded C/copied-COUNT/parity limits remain; no universal speedup, full C/non-ML
+parity or release qualification is claimed. Finish exactly ten then audit/STOP.
 
 ## Run7 — C145 / larch177: complete
 
