@@ -1419,11 +1419,17 @@ enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
 // Final-only producers retain aggregate/LAST observations and a dynamic step
 // journal. Checkpoint producers retain their separate four-level report bound.
 inline constexpr uint64_t final_walk_step_capacity = 64;
+// B1 retains serial replay. B2..4 uses explicit per-lane limits for selected
+// final fanout assignment/preparation; the endpoint scan remains serial.
+struct fanout_materialization_options {
+  uint64_t lanes{1}, work_bytes{}, output_bytes{};
+};
 struct automatic_drift_options {
   bool enabled{}, every_step{};
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
   radius_spr_walk_options walk{}; // Final steps1..64; every_step checkpoints1..4.
   radius_spr_collect_options fanout{}; // Strict ranked only, K1..50; inactive in walk_only.
+  fanout_materialization_options materialization{}; // B2..4: COUNT1, final-only.
   uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
   fanout_radius_policy fanout_radius{fanout_radius_policy::fixed}; // Ignored disabled.
   // Walk-only verifies and discards its private baseline, then imports only
@@ -1488,6 +1494,8 @@ struct resident_merger_auto_drift_report {
   bool attempt_limit_reached[4]{}; // All configured attempts completed without escape.
   resident_auto_drift_row last[4]{}; // LAST actual drift batch, original logical rows.
   resident_current_objective_report objective{}; // LAST real post-drift probe.
+  // ONE actual LAST selected fanout phase; no per-attempt bank/report copies.
+  resident_parallel_evaluation_report fanout_materialization_waves{};
 };
 struct automatic_run_options {
   automatic_round_options rounds{}; // max_iterations is this call's chunk cap1..4.
@@ -1598,6 +1606,7 @@ struct resident_walk_fanout_job_report {
 struct resident_walk_fanout_report {
   // Strict-profitable only; configured radius is ignored for endpoint_depth.
   radius_spr_collect_options operation{};
+  fanout_materialization_options materialization{};
   fanout_radius_policy radius_policy{fanout_radius_policy::fixed};
   bool attempted{}, completed{}, cancelled{};
   // ranked_moves sums published per-row ranks, even if a sibling scan fails;
@@ -1607,8 +1616,12 @@ struct resident_walk_fanout_report {
   uint64_t source_current_bytes{}, controller_current_bytes{};
   resident_walk_fanout_job_report jobs[4]{};
   // Copied metadata only: 46*sizeof(resident_collect_rank_report) more than
-  // the former K4 report. Replay still reuses the same COUNT WORK/OUTPUT owners.
+  // the former K4 table. B1 reuses COUNT WORK/OUTPUT; B2..4 records actual
+  // per-rank observations here, with physical batches only in the side report.
   resident_collect_rank_report rank[radius_spr_rank_capacity]{};
+  // Logical recipes preserve evolved WORK IDs. Physical dense coordinates are
+  // private lane inputs. Histories describe this one bank, not parallel SCAN.
+  resident_parallel_evaluation_report materialization_waves{};
 };
 struct resident_merger_walk_fanout_report {
   // ONE lifecycle/source/minimum/baseline/endpoint observation. completed and
@@ -1847,7 +1860,8 @@ class workspace {
                     size_t count, const radius_spr_walk_options&, const radius_spr_collect_options&,
                     fanout_radius_policy, minimum_sampling_policy,
                     resident_merger_walk_fanout_report&, error&,
-                    mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
+                    mutation_record_root_policy = mutation_record_root_policy::include_ua,
+                    const fanout_materialization_options& = {}) noexcept;
   bool walk_merger_fanout_impl(merger_handle, uint64_t sample_seed, uint64_t start,
                     size_t count, const radius_spr_walk_options&, const radius_spr_collect_options&,
                     fanout_radius_policy, minimum_sampling_policy,
@@ -2467,6 +2481,18 @@ class workspace {
   bool walk_merger_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
                     size_t count, const radius_spr_walk_options&,
                     const radius_spr_collect_options&, fanout_radius_policy,
+                    resident_merger_walk_fanout_report&, error&) noexcept;
+  // Selected generation/preparation only: B2..4, COUNT1/final-only, checked
+  // B*(WORK+OUTPUT) reservation. SOURCE owns the verified baseline/endpoint
+  // until every packet retires. Options may alias copied report fields.
+  bool walk_merger_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&, const fanout_materialization_options&,
+                    resident_merger_walk_fanout_report&, error&) noexcept;
+  bool walk_merger_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&, fanout_radius_policy,
+                    const fanout_materialization_options&,
                     resident_merger_walk_fanout_report&, error&) noexcept;
   // Retain every accepted checkpoint, then strict fanout from the SAME final
   // working owners. Both options are copied before resetting the report.

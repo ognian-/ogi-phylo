@@ -497,6 +497,9 @@ struct evaluation_wave_recipe {
   fitch_options algorithm{};
   radius_spr_rank move{};
   uint64_t row{}, source_id{}, generation{}, rank{}, native_pairs{}, selected_count{};
+  // Compact endpoint SOURCE coordinates differ from logical evolved WORK IDs.
+  // Ordinary recipes leave these sentinels and retain their original inputs.
+  uint64_t physical_src{__UINT64_MAX__}, physical_dst{__UINT64_MAX__};
 };
 class evaluation_wave_group {
   struct lane {
@@ -510,7 +513,7 @@ class evaluation_wave_group {
     lane(uint64_t work,uint64_t assigned) noexcept : working_memory{work},assigned_memory{assigned} {}
   };
   memory_budget& controller_;
-  const weighted_collect_options* options_{};
+  uint64_t work_bytes_{}, output_bytes_{};
   resident_parallel_evaluation_report* report_{};
   resident_parallel_evaluation_report* history_{};
   lane* lanes_{};
@@ -521,16 +524,24 @@ class evaluation_wave_group {
     lanes_=static_cast<lane*>(controller_.allocate(count_*sizeof(lane),err));
     if (!lanes_) return false;
     for (;constructed_<count_;++constructed_)
-      ::new(static_cast<void*>(lanes_+constructed_)) lane{options_->evaluation_work_bytes,options_->evaluation_output_bytes};
+      ::new(static_cast<void*>(lanes_+constructed_)) lane{work_bytes_,output_bytes_};
     return true;
   }
  public:
   evaluation_wave_group(memory_budget& controller,resident_merger_auto_best_report* weighted) noexcept
     : controller_{controller} {
     if (!weighted || weighted->operation.evaluation_lanes==1) return;
-    options_=&weighted->operation; report_=history_=&weighted->evaluation_waves;
-    count_=size_t(options_->evaluation_lanes); report_->lanes=count_;
-    report_->lane_reserved_bytes=uint64_t(count_)*(options_->evaluation_work_bytes+options_->evaluation_output_bytes);
+    const auto& options=weighted->operation; report_=history_=&weighted->evaluation_waves;
+    work_bytes_=options.evaluation_work_bytes; output_bytes_=options.evaluation_output_bytes;
+    count_=size_t(options.evaluation_lanes); report_->lanes=count_;
+    report_->lane_reserved_bytes=uint64_t(count_)*(work_bytes_+output_bytes_);
+  }
+  evaluation_wave_group(memory_budget& controller,const fanout_materialization_options& options,
+      resident_parallel_evaluation_report* report) noexcept : controller_{controller} {
+    if (!report || options.lanes==1) return;
+    report_=history_=report; count_=size_t(options.lanes);
+    work_bytes_=options.work_bytes; output_bytes_=options.output_bytes;
+    report_->lanes=count_; report_->lane_reserved_bytes=uint64_t(count_)*(work_bytes_+output_bytes_);
   }
   void retire() noexcept {
     for (size_t i=0;i<used_;++i) {
@@ -621,7 +632,9 @@ class evaluation_wave_group {
         if (!observed.initialized) { observed.replay.problem=err.code; observed.replay.problem_offset=err.offset; return false; }
         ++report_->initialized_lanes;
         spr_result move{}; const auto started=clock_ns();
-        observed.replay.begun=value.working.begin_trial(recipe.move.src,recipe.move.dst,move,value.token,err);
+        const auto src=recipe.physical_src==__UINT64_MAX__ ? recipe.move.src : recipe.physical_src;
+        const auto dst=recipe.physical_dst==__UINT64_MAX__ ? recipe.move.dst : recipe.physical_dst;
+        observed.replay.begun=value.working.begin_trial(src,dst,move,value.token,err);
         observed.replay.begin_ns=clock_ns()-started; value.pending=observed.replay.begun;
         if (!value.pending) { observed.replay.problem=err.code; observed.replay.problem_offset=err.offset; return false; }
         auto& job=value.job; job={};
@@ -1643,6 +1656,10 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
   if (fanout && !valid_radius_scoring(fanout->operation.scoring))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
+  const auto materialization=fanout ? fanout->materialization : fanout_materialization_options{};
+  if (!materialization.lanes || materialization.lanes>4 ||
+      (materialization.lanes>1 && (count!=1 || checkpoints || !materialization.work_bytes || !materialization.output_bytes)))
+    return fail(err,errc::resource_limit,0,"fanout materialization needs lanes1..4; parallel requires COUNT1/final and positive WORK/OUTPUT limits");
   const bool indexed = walking ? options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
       (fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors)
     : options_.radius_scoring == working_fitch_scoring::affected_ancestors;
@@ -1686,14 +1703,18 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       !options_.max_search_nodes || !options_.max_search_leaves || !options_.tile_sites)
     return fail(err, errc::resource_limit, 0, "invalid retained collection worker/graph/private budget plan");
   workspace_snapshot inventory{}; if (!list_objects(inventory, err)) return false;
-  uint64_t per_job{}, private_limits{}, reservation{};
+  uint64_t per_job{}, private_limits{}, reservation{}, materialization_limits{};
   // inventory ALREADY includes the retained MERGE, and all public graphs/runs.
   if (!checked_add(options_.working_bytes, options_.output_bytes, per_job) ||
       (indexed && !checked_add(per_job,options_.score_bytes,per_job)) ||
       !checked_mul(count, per_job, private_limits) ||
       !checked_add(inventory.reserved_bytes, options_.output_bytes, reservation) ||
       !checked_add(reservation, options_.controller_bytes, reservation) ||
-      !checked_add(reservation, private_limits, reservation))
+      !checked_add(reservation, private_limits, reservation) ||
+      (materialization.lanes>1 &&
+        (!checked_add(materialization.work_bytes,materialization.output_bytes,materialization_limits) ||
+         !checked_mul(materialization_limits,materialization.lanes,materialization_limits) ||
+         !checked_add(reservation,materialization_limits,reservation))))
     return fail(err, errc::overflow, 0, "retained collection aggregate reservation overflows");
   report.reserved_bytes = reservation;
   if (reservation > options_.aggregate_bytes)
@@ -1736,7 +1757,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       if (!report.initial.validated || cancelled()) return false;
       const sampling_batch_options batch_options{.memory=&controller, .workers=options_.workers,
         .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
-      const bool ready = executor.initialize(count, batch_options, err);
+      const auto capacity=materialization.lanes>count ? size_t(materialization.lanes) : count;
+      const bool ready = executor.initialize(capacity, batch_options, err);
       if (all) all->phase.runtime = executor.metrics();
       else if (checkpoints) checkpoints->phase.runtime = executor.metrics();
       else if (walk) walk->phase.runtime = executor.metrics();
@@ -2528,6 +2550,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                               resident_walk_phase_report* walk) noexcept {
   auto* checkpoints = feedback ? feedback->checkpoints : nullptr;
   auto* fanout = feedback ? feedback->fanout : nullptr;
+  const bool parallel_fanout=fanout && fanout->materialization.lanes>1;
   auto* all = feedback ? feedback->all : nullptr;
   auto* weighted = feedback ? feedback->weighted : nullptr;
   auto* radii = feedback ? feedback->radii : nullptr;
@@ -2699,7 +2722,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   radius_score_rows scoring_rows{count,indexed_serial?options_.score_bytes:0};
   auto& working_memory = feedback ? feedback->working : local_working;
   memory_budget* output_memory[4]{}; working_tree* working[4]{};
-  graph* projections[4]{}; graph* values[4]{};
+  graph* projections[4]{}; graph* values[4]{}; graph* fanout_sources[4]{};
   retained_spr_job search_jobs[4]{};
   radius_spr_job best_jobs[4]{};
   radius_spr_descent_job descent_jobs[4]{};
@@ -2715,6 +2738,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     buffer<radius_spr_report> local_epochs{controller, true};
     buffer<radius_spr_rank> local_ranks{controller, true};
     buffer<radius_spr_walk_step> local_steps{controller, true};
+    evaluation_wave_group fanout_bank{controller,fanout ? fanout->materialization : fanout_materialization_options{},
+      parallel_fanout ? &fanout->materialization_waves : nullptr};
     auto& candidates = feedback ? feedback->candidates : local_candidates;
     auto& epochs = feedback ? feedback->epochs : local_epochs;
     auto& ranks = feedback ? feedback->ranks : local_ranks;
@@ -3042,6 +3067,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         return !feedback || !cancelled();
       };
       const auto ingest = [&](bool baseline) noexcept {
+        if (parallel_fanout && !feedback->ranking)
+          for (auto& job:publication_jobs) job={}; // Verified OUTPUT owns its payload.
         // ALL verified and ALL rank tokens resolved before irreversible ordered
         // PRIVATE ingestion. Owned outputs outlive their projection queries.
         for (size_t i = 0; i < count; ++i) {
@@ -3068,7 +3095,11 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           record.add_ns = clock_ns() - started;
           if (!record.added) { record.problem = err.code; record.problem_offset = err.offset; return false; }
           feedback->added(baseline, i);
-          values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
+          if (parallel_fanout && !feedback->ranking) {
+            fanout_sources[i]=values[i]; values[i]=nullptr;
+          } else {
+            values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
+          }
           projections[i]->~graph(); memory_->deallocate(projections[i]); projections[i] = nullptr;
         }
         // Deferred records have drained; clear pointers before budget reuse.
@@ -3594,7 +3625,80 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             return fail(err, errc::invalid_graph, i, "fanout baseline disagrees with the walked endpoint");
         }
         feedback->ranking = true;
-        fanout->completed = replay_ranks();
+        fanout->completed = [&]() noexcept {
+          if (!parallel_fanout) return replay_ranks();
+          const auto* source=fanout_sources[0];
+          if (!source || !source->finalized)
+            return fail(err,errc::invalid_graph,0,"parallel fanout has no verified endpoint SOURCE");
+          // Compact snapshots enumerate increasing WORK IDs and Fitch retains
+          // that source_id metadata. Translate only selected endpoints, without
+          // a tombstone-sized inverse map or another candidate enumeration.
+          const auto physical = [&](uint64_t id,uint64_t& out) noexcept {
+            size_t low{},high=size_t(source->nodes.size());
+            while (low<high) {
+              const auto middle=low+(high-low)/2; const auto original=source->nodes[middle].source_id;
+              if (original<0 || uint64_t(original)<id) low=middle+1; else high=middle;
+            }
+            if (low==source->nodes.size() || source->nodes[low].source_id<0 ||
+                uint64_t(source->nodes[low].source_id)!=id)
+              return fail(err,errc::invalid_graph,id,"fanout selected WORK coordinate is absent from endpoint SOURCE");
+            out=low; return true;
+          };
+          auto& waves=fanout->materialization_waves;
+          const auto available=collect_jobs[0].report.ranked_moves;
+          for (uint64_t first=0;first<available;) {
+            evaluation_wave_recipe recipes[4]{}; size_t size{};
+            while (first<available && size<size_t(fanout->materialization.lanes)) {
+              auto& recipe=recipes[size++]; const auto rank=first++;
+              recipe={source,collect_jobs[0].options,collect_jobs[0].algorithm,collect_jobs[0].ranks[rank],
+                0,start,0,rank,collect_jobs[0].report.pairs,available};
+              if (!physical(recipe.move.src,recipe.physical_src) || !physical(recipe.move.dst,recipe.physical_dst)) return false;
+            }
+            if (cancelled()) return false;
+            struct cleanup { evaluation_wave_group& bank; ~cleanup() { bank.retire(); } } cleanup{fanout_bank};
+            const auto observe = [&]() noexcept {
+              for (size_t i=0;i<size;++i) {
+                const auto& lane=waves.last[i]; auto& rank=fanout->rank[size_t(lane.rank)];
+                rank.rank=lane.rank; rank.eligible=1; rank.jobs[0]=lane.replay;
+                rank.source_current_bytes=source->memory->current(); rank.controller_current_bytes=controller.current();
+              }
+            };
+            const bool generated=fanout_bank.run(executor,recipes,size,0,err);
+            report.cancelled=report.cancelled || waves.last_batch.cancelled!=0;
+            observe();
+            if (!generated) return false;
+            bool proper[4]{}; // This retained producer has complete TREE sources.
+            const bool prepared=fanout_bank.prepare(executor,recipes,proper,size,err);
+            report.cancelled=report.cancelled || waves.last_preparation_batch.cancelled!=0;
+            if (!prepared) {
+              size_t failed{};
+              while (failed<size && waves.last[failed].preparation_status!=merge_preparation_status::failed) ++failed;
+              if (failed==size) {
+                failed=0;
+                while (failed+1<size && waves.last[failed].preparation_status==merge_preparation_status::succeeded) ++failed;
+              }
+              auto& lane=waves.last[failed];
+              lane.replay.problem=lane.preparation.problem!=errc::none ? lane.preparation.problem : err.code;
+              lane.replay.problem_offset=lane.preparation.problem!=errc::none ? lane.preparation.problem_offset : err.offset;
+              observe(); return false;
+            }
+            for (size_t i=0;i<size;++i) {
+              if (cancelled()) return false;
+              auto& lane=waves.last[i]; auto& replay=lane.replay; auto& record=replay.assignment;
+              feedback->rank=size_t(lane.rank);
+              record.add_attempted=true; const auto began=clock_ns();
+              record.added=feedback->merger.add_prepared(fanout_bank.preparation(i),lane.prepared_add,err);
+              record.add_ns=clock_ns()-began;
+              if (!record.added) {
+                replay.problem=record.problem=err.code; replay.problem_offset=record.problem_offset=err.offset;
+                observe(); return false;
+              }
+              feedback->added(false,0); observe();
+            }
+            ++waves.completed;
+          }
+          return !cancelled();
+        }();
         fanout->cancelled = fanout->cancelled || report.cancelled;
         return fanout->completed;
       };
@@ -4018,6 +4122,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       if (feedback) for (size_t i = 0; i < count; ++i)
         if (walk ? walk_jobs[i].report.accepted_steps : descent_jobs[i].report.committed_epochs)
           ++feedback->descent->endpoint_eligible;
+      if (parallel_fanout) for (size_t i=0;i<count;++i)
+        if (walk_jobs[i].report.accepted_steps && fanout_sources[i]) {
+          // End the baseline borrow before assigning a replacement endpoint
+          // into the same ASSIGNED budget. Zero-step rows keep their SOURCE.
+          fanout_sources[i]->~graph(); memory_->deallocate(fanout_sources[i]); fanout_sources[i]=nullptr;
+        }
       if (!assign(false)) return false;
       if (cancelled()) return false;
       if (feedback) {
@@ -4062,6 +4172,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
     }
     report.jobs[i].working_budget = spr_budget(working_memory[i]);
     if (values[i]) { values[i]->~graph(); memory_->deallocate(values[i]); }
+    if (fanout_sources[i]) { fanout_sources[i]->~graph(); memory_->deallocate(fanout_sources[i]); }
     if (output_memory[i]) {
       report.jobs[i].output_budget = spr_budget(*output_memory[i]);
       if (!feedback) { output_memory[i]->~memory_budget(); memory_->deallocate(output_memory[i]); }

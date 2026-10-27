@@ -1,5 +1,6 @@
 #include "larch3_resume_response.hpp"
 #include "larch3_automatic_response.hpp"
+#include "larch3_fanout_response.hpp"
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/sampling.hpp>
 
@@ -21,7 +22,17 @@ bool valid_moves(const automatic_round_options& operation) noexcept {
 bool valid_drift_mode(const automatic_drift_options& policy) noexcept {
   if (!policy.enabled) return true;
   return (policy.mode==automatic_drift_mode::walk_fanout || policy.mode==automatic_drift_mode::walk_only) &&
-    policy.walk.max_steps && policy.walk.max_steps<=(policy.every_step ? 4 : final_walk_step_capacity);
+    policy.walk.max_steps && policy.walk.max_steps<=(policy.every_step ? 4 : final_walk_step_capacity) &&
+    (policy.mode==automatic_drift_mode::walk_only ||
+      (validate_fanout_materialization_options(policy.materialization,1) &&
+       (policy.materialization.lanes==1||!policy.every_step)));
+}
+bool materialization_active(const automatic_drift_options& p) noexcept {
+  return p.enabled&&p.mode==automatic_drift_mode::walk_fanout&&p.materialization.lanes>1;
+}
+bool materialization_count(const automatic_drift_options& p,uint64_t count) noexcept {
+  return !p.enabled||p.mode==automatic_drift_mode::walk_only||
+    validate_fanout_materialization_options(p.materialization,count);
 }
 bool prepare_all_fields(const resident_merger_auto_all_report& report,size_t count,
                         bool include_max,all_fields& fields) noexcept {
@@ -151,7 +162,7 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
          const resident_merger_auto_chunk_report* drift=nullptr,
          const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
          const all_fields* all=nullptr,const automatic_round_options* execution=nullptr,
-         bool include_scan=true) noexcept {
+         bool include_scan=true,const automatic_drift_options* drift_policy=nullptr) noexcept {
   if (fprintf(output,"%s %s",tag,builder)<0) return false;
   for (size_t i=0;i<count;++i)
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
@@ -163,11 +174,16 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
     // copy. Do not manufacture a budget or sum aliases across attempts.
     for(size_t i=0;i<drift->count;++i)
       if(!write_walk_scoring_fields(output,prefixes[i],&drift->work.last[i].last.scan.index,nullptr))return false;
+    const auto& p=drift->operation.drift;
+    if(materialization_active(p)&&!write_fanout_materialization_fields(output,p.materialization,
+        drift->work.fanout_materialization_waves))return false;
   }
   return (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
     (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) &&
     (!execution||write_optimizer_execution_fields(output,*execution,include_scan)) &&
-    (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) && fputc('\n',output)!=EOF;
+    (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) &&
+    (!drift_policy||!materialization_active(*drift_policy)||
+      write_fanout_materialization_options(output,drift_policy->materialization)) && fputc('\n',output)!=EOF;
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
@@ -190,7 +206,7 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
     operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr,
     rf_mode(operation.rounds.sampling_domain)?&rf:nullptr,
     operation.rounds.root_policy==mutation_record_root_policy::exclude_ua?&ua:nullptr,
-    operation.rounds.move_policy==automatic_move_policy::all_profitable?&all:nullptr,&operation.rounds,false);
+    operation.rounds.move_policy==automatic_move_policy::all_profitable?&all:nullptr,&operation.rounds,false,&operation.drift);
 }
 struct drift_totals {
   uint64_t attempted{},completed{},escapes{},resumed{};
@@ -201,7 +217,9 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
   const auto& work=r.work;
   const auto& operation=r.operation.drift;
   const bool walk_only=operation.mode==automatic_drift_mode::walk_only;
-  if (!valid_drift_mode(operation)) return false;
+  if (!valid_drift_mode(operation)||!materialization_count(operation,r.count)) return false;
+  if(!walk_only&&!validate_fanout_materialization_report(operation.materialization,operation.fanout,
+      work.fanout_materialization_waves))return false;
   if (walk_only) for (size_t i=0;i<r.count;++i) {
     const auto& row=work.last[i];
     if (row.fanout_ranked || row.fanout_added || row.fanout_status!=sampling_job_status::pending ||
@@ -250,8 +268,9 @@ bool policy(FILE* output,const char* builder,const automatic_drift_options& p) n
     if (fprintf(output," %s=%llu",fields[i].name,static_cast<unsigned long long>(fields[i].value))<0) return false;
   if (walk_only && fprintf(output," drift_mode=%u baseline_emitted=0 fanout_enabled=0",
       unsigned(automatic_drift_mode::walk_only))<0) return false;
-  return fprintf(output," initial_temperature=%.17g cooling_rate=%.17g\n",
-    p.walk.initial_temperature,p.walk.cooling_rate)>=0;
+  return fprintf(output," initial_temperature=%.17g cooling_rate=%.17g",
+    p.walk.initial_temperature,p.walk.cooling_rate)>=0 &&
+    (!materialization_active(p)||write_fanout_materialization_options(output,p.materialization))&&fputc('\n',output)!=EOF;
 }
 bool drift_summary(FILE* output,const char* builder,const resident_merger_auto_chunk_report& r,
                    const drift_totals& totals) noexcept {
@@ -314,6 +333,7 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   const bool all_moves=r.operation.rounds.move_policy==automatic_move_policy::all_profitable;
   all_fields summary_all{}, policy_all{};
   if (!valid_moves(r.operation.rounds) || !valid_drift_mode(r.operation.drift) ||
+      !materialization_count(r.operation.drift,r.count) ||
       !validate_optimizer_execution(r.operation.rounds,r.count,&work.last.last) ||
       (all_moves && !prepare_all_fields(work.last.last.common,size_t(r.count),true,summary_all))) return false;
   const bool weight_mode=r.operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight;
@@ -388,12 +408,14 @@ bool write_merger_optimize_status_response(FILE* output,const char* builder,
   const bool ua_mode=r.initialized && r.state.operation.rounds.root_policy==mutation_record_root_policy::exclude_ua;
   if (r.initialized && (!validate_optimizer_execution(r.state.operation.rounds,r.state.count) ||
                        !valid_moves(r.state.operation.rounds) ||
-                       !valid_drift_mode(r.state.operation.drift))) return false;
+                       !valid_drift_mode(r.state.operation.drift)||
+                       !materialization_count(r.state.operation.drift,r.state.count))) return false;
   if (r.initialized && ((r.state.operation.rounds.root_policy!=mutation_record_root_policy::include_ua && !ua_mode) ||
       (ua_mode && r.state.operation.rounds.sampling_domain!=tree_sampling_domain::minimum_records))) return false;
   const ua_fields ua{};
   if (!row(output,"merger_optimize_status",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
-           nullptr,nullptr,ua_mode?&ua:nullptr,nullptr,r.initialized?&r.state.operation.rounds:nullptr)) return false;
+           nullptr,nullptr,ua_mode?&ua:nullptr,nullptr,r.initialized?&r.state.operation.rounds:nullptr,
+           true,r.initialized?&r.state.operation.drift:nullptr)) return false;
   if (r.initialized && !progress(output,builder,r.state.operation,r.state.progress)) return false;
   if (r.initialized && r.state.operation.drift.enabled && !policy(output,builder,r.state.operation.drift)) return false;
   return !ferror(output);
