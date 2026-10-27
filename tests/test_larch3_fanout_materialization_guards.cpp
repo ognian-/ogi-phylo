@@ -130,9 +130,9 @@ void binding(const char* path){memory_budget main{64*mib};error e{};
     CHECK(before.state.operation.drift.materialization.lanes==4&&!r.work.attempted_drifts);
     for(unsigned i=0;i<3;++i){auto state=before.state;auto& m=state.operation.drift.materialization;if(i==0)m.lanes=3;if(i==1)++m.work_bytes;if(i==2)++m.output_bytes;const saved old{state};
       CHECK(!w.collect_merger_auto_chunk(h,12,1,p,state,r,e)&&!r.admitted&&e.code==errc::invalid_graph&&old.matches(state)&&main.current()==current&&main.allocation_count()==allocations&&main.tracked_copy_bytes()==copies);}
-    auto invalid=p;invalid.drift.every_step=true;CHECK(!w.begin_merger_automatic(h,12,invalid,r,e)&&!r.admitted&&e.code==errc::resource_limit&&main.current()==current&&main.allocation_count()==allocations);
+    auto invalid=p;invalid.drift.every_step=true;invalid.drift.walk.max_steps=5;CHECK(!w.begin_merger_automatic(h,12,invalid,r,e)&&!r.admitted&&e.code==errc::resource_limit&&main.current()==current&&main.allocation_count()==allocations);
     REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(owned.matches(after.state));FILE* f=tmpfile();REQUIRE(f);CHECK(larch3::write_merger_optimize_status_response(f,"copied",after));fclose(f);
-    for(unsigned i=0;i<2;++i){auto bad=after;if(i==0)bad.state.operation.drift.materialization.lanes=5;if(i==1)bad.state.operation.drift.every_step=true;
+    for(unsigned i=0;i<2;++i){auto bad=after;if(i==0)bad.state.operation.drift.materialization.lanes=5;if(i==1){bad.state.operation.drift.every_step=true;bad.state.operation.drift.walk.max_steps=5;}
       f=tmpfile();REQUIRE(f);CHECK(!larch3::write_merger_optimize_status_response(f,"copied",bad)&&ftell(f)==0);fclose(f);}
     p.drift.mode=larch3::automatic_drift_mode::walk_only;p.drift.materialization={255,__UINT64_MAX__,__UINT64_MAX__};
     REQUIRE(w.begin_merger_automatic(h,30,p,r,e)&&w.inspect_merger_automatic(h,after,e));CHECK(!r.work.attempted_drifts&&after.state.operation.drift.materialization.lanes==255);
