@@ -86,8 +86,9 @@ void refresh(const char* path,storage_backend storage,unsigned workers){
       refreshed.snapshot.edges==26&&refreshed.preparation.minimum_mutations==3&&!refreshed.preparation.count_payload_bytes&&row.id==2&&row.generation==1&&
       row.sampling.selected_mutations==4&&row.sampling.rng_draws==1&&row.score==4&&!row.ua_score&&row.old_depth==4&&row.new_depth==4&&row.new_bound==8);
     const uint64_t pairs[]{20,32},valid[]{12,24},allowed[]{12,20},negative[]{2,6};
+    CHECK(first.evaluated==allowed[0]&&second.evaluated==allowed[1]&&first.negative==negative[0]&&second.negative==negative[1]);
     for(unsigned s=0;s<2;++s){const auto& t=ladder.stages[s];CHECK(t.completed&&t.radius==(uint64_t{2}<<s)&&t.pairs==pairs[s]&&t.scored_pairs==valid[s]&&
-      t.evaluated==allowed[s]&&t.negative==negative[s]&&t.selected==1&&t.source_generation[0]==s&&t.baseline_added==1&&t.alternatives_added==1);}
+      t.evaluated==1&&t.negative==1&&t.selected==1&&t.source_generation[0]==s&&t.baseline_added==1&&t.alternatives_added==1);}
     CHECK(ladder.last.selected[0][0].move.candidate_index==12&&ladder.last.selected[0][0].move.src==4&&ladder.last.selected[0][0].move.dst==9&&
       r.public_add_attempts==4&&r.baseline_added==2&&r.alternatives_added==2&&r.merge.graphs_added==5&&r.merge.source_nodes==51&&r.merge.source_edges==48&&
       r.merge.duplicate_nodes==28&&r.merge.duplicate_edges==17&&!r.merge.add_failures&&ladder.retired_work[0].node_slots==23&&
