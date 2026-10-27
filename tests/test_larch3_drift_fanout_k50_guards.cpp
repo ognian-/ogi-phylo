@@ -26,12 +26,13 @@ bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,error& 
   return w.load("source",path,g,e)&&w.begin_merger("builder",g,h,r,e)&&w.drop_graph(g,e);}
 void cheap(const char* path){memory_budget main{64*mib};error e{};
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));larch3::merger_stats before{},after{};REQUIRE(w.inspect_merger(h,before,e));
-    for(unsigned i=0;i<4;++i){auto a=walk();auto b=collect();size_t count=1;if(i==0)b.max_moves=0;if(i==1)b.max_moves=51;if(i==2)count=5;if(i==3)a.max_steps=5;
+    for(unsigned i=0;i<4;++i){auto a=walk();auto b=collect();size_t count=1;if(i==0)b.max_moves=0;if(i==1)b.max_moves=51;if(i==2)count=5;if(i==3)a.max_steps=65;
       const auto current=main.current(),allocations=main.allocation_count(),copies=main.tracked_copy_bytes(),held=w.reserved_bytes();larch3::resident_merger_walk_fanout_report r{};
       CHECK(!w.walk_merger_fanout(h,1979,16,count,a,b,r,e)&&!r.common.initial.attempted&&!r.fanout.attempted&&e.code==errc::resource_limit&&
         main.current()==current&&main.allocation_count()==allocations&&main.tracked_copy_bytes()==copies&&w.reserved_bytes()==held);
       FILE* f=tmpfile();REQUIRE(f);CHECK(!larch3::write_merger_walk_fanout_response(f,"copied",r)&&ftell(f)==0);fclose(f);
-      larch3::resident_merger_walk_checkpoints_fanout_report c{};CHECK(!w.walk_merger_checkpoints_fanout(h,1979,16,count,a,b,c,e)&&!c.common.initial.attempted&&!c.fanout.attempted&&
+      auto checkpoint_walk=a;if(i==3)checkpoint_walk.max_steps=5;
+      larch3::resident_merger_walk_checkpoints_fanout_report c{};CHECK(!w.walk_merger_checkpoints_fanout(h,1979,16,count,checkpoint_walk,b,c,e)&&!c.common.initial.attempted&&!c.fanout.attempted&&
         main.current()==current&&main.allocation_count()==allocations&&main.tracked_copy_bytes()==copies&&w.reserved_bytes()==held);
       f=tmpfile();REQUIRE(f);CHECK(!larch3::write_merger_walk_checkpoints_fanout_response(f,"copied",c)&&ftell(f)==0);fclose(f);}
     larch3::resident_merger_collect_report classic{};CHECK(!w.collect_merger(h,1979,16,1,2,128,5,classic,e)&&!classic.initial.attempted&&e.code==errc::resource_limit);

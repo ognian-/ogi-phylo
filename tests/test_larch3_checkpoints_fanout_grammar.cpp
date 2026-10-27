@@ -94,7 +94,7 @@ void groups_and_ranges(){
   CHECK(meaning.input_count==2&&meaning.count==1&&meaning.clauses[0].native_action==3&&meaning.output_key==l::command_key);
   const uint8_t words[]{6,7,8,9,10,11,12,3,4,13};
   const l::budgeted_guard guards[]{l::budgeted_guard::none,l::budgeted_guard::none,l::budgeted_guard::none,
-    l::budgeted_guard::count,l::budgeted_guard::radius,l::budgeted_guard::cap,l::budgeted_guard::steps,
+    l::budgeted_guard::count,l::budgeted_guard::radius,l::budgeted_guard::cap,l::budgeted_guard::checkpoint_steps,
     l::budgeted_guard::none,l::budgeted_guard::none,l::budgeted_guard::moves};
   for(size_t i=0;i<10;++i){const auto r=l::budgeted_numeric_rule(52,i);CHECK(r.word==words[i]&&r.guard==guards[i]);}
   constexpr fixture::mode wrongs[]{fixture::mode::ancestor,fixture::mode::top_level};

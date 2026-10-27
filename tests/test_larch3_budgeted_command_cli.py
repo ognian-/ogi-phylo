@@ -295,7 +295,7 @@ class BudgetedCommandCli(unittest.TestCase):
                 ('merger_walk_budgeted(m,1,2,18446744073709551615,2,missing,64,budget(1,1,1));','START + COUNT - 1 exceeds uint64 range'),
                 ('merger_walk_budgeted(m,1,2,0,1,0,missing,budget(1,1,1));','RADIUS must be positive'),
                 ('merger_walk_budgeted(m,1,2,0,1,3,0,budget(missing,1,1));','PAIR_CAP must be positive'),
-                ('merger_walk_budgeted(m,1,2,0,1,3,64,budget(0,missing,1));','MAX_STEPS must be 1..4'),
+                ('merger_walk_budgeted(m,1,2,0,1,3,64,budget(0,missing,1));','MAX_STEPS must be 1..64'),
                 ('merger_walk_budgeted('+'m'*64+',0-1,2,0,1,3,64,budget(1,1,1));','object name exceeds 63 bytes'),
                 ('const path="x"; merger_walk_budgeted(m,1,2,0,1,3,64,budget(1,1,path));','requires a uint64 constant'),
                 ('merger_walk_budgeted(m,1,2,0,1,3,64,budget(1,missing,1));','unknown constant name'),

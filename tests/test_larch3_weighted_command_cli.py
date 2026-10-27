@@ -354,7 +354,7 @@ class WeightedCommandCli(unittest.TestCase):
                 (f'{TAG}(m,1,2,0,0,missing,64,anneal(1,1,1,1443,0));','COUNT must be 1..4'),
                 (f'{TAG}(m,1,2,18446744073709551615,2,missing,64,anneal(1,1,1,1443,0));','START + COUNT - 1 exceeds uint64 range'),
                 (f'{TAG}(m,1,2,0,1,0,missing,anneal(1,1,1,1443,0));','RADIUS must be positive'),
-                (f'{TAG}(m,1,2,0,1,3,64,anneal(0,missing,1,1443,0));','MAX_STEPS must be 1..4'),
+                (f'{TAG}(m,1,2,0,1,3,64,anneal(0,missing,1,1443,0));','MAX_STEPS must be 1..64'),
                 (f'{TAG}(m,1,2,0,1,3,64,anneal(1,1,1,1443,1000001));','COOL_PPM must be 0..1000000'),
                 (f'{TAG}(m,1,2,0,1,3,64,anneal(1,1,1,18446744073709551615+1,1000001));','uint64 addition overflow'),
                 (f'{TAG}({"m"*64},0-1,2,0,1,3,64,anneal(1,1,1,1443,0));','object name exceeds 63 bytes'),

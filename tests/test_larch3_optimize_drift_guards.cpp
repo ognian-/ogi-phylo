@@ -47,7 +47,7 @@ void numeric_priority(){memory_budget main{64*mib},parse{16*mib};error e{};
     c={};c.policy[1]="0-1";c.policy[2]="18446744073709551615+1";reject(c,"subtraction underflow");
     c={};c.base[0]="BASE_MISSING";c.policy[0]="POLICY_MISSING";reject(c,"unknown constant name");CHECK(rejected_offset==uint64_t(strstr(source,"BASE_MISSING")-source));
     c={};c.mode="all_local";c.policy[3]="0*(18446744073709551615+1)";reject(c,"automatic drift requires minimum or minimum_uniform");c.mode="all_uniform";reject(c,"automatic drift requires minimum or minimum_uniform");
-    struct bad{unsigned slot;const char* value;const char* message;};const bad cases[]{{0,"0","STEPS must"},{0,"5","STEPS must"},{1,"0-1","subtraction underflow"},
+    struct bad{unsigned slot;const char* value;const char* message;};const bad cases[]{{0,"0","STEPS must"},{0,"65","STEPS must"},{1,"0-1","subtraction underflow"},
       {2,"0-1","subtraction underflow"},{3,"1000.5",nullptr},{4,"1000001","COOL_PPM must"},{5,"0","ATTEMPTS must"},{5,"5","ATTEMPTS must"}};
     for(const auto& b:cases){c={};c.policy[b.slot]=b.value;reject(c,b.message);}c={};c.select="random";reject(c,nullptr);c={};c.emit="stages";reject(c,nullptr);
     c={};c.policy[5]="4";c.base[1]="18446744073709551597";reject(c,"START + TOTAL * (STAGES + ATTEMPTS)");c.base[1]="18446744073709551596";command(source,sizeof source,c);CHECK(ready(f,source,e));

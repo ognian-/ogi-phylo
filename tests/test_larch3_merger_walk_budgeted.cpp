@@ -383,7 +383,7 @@ void cheap_guards(const char* path) {
     struct bad { uint64_t start; size_t count; radius_spr_walk_options o; };
     const bad cases[]{{0,0,{3,64,1,2718,1,1}},{0,5,{3,64,1,2718,1,1}},
       {0,1,{0,64,1,2718,1,1}},{0,1,{3,0,1,2718,1,1}},{0,1,{3,64,0,2718,1,1}},
-      {0,1,{3,64,5,2718,1,1}},{__UINT64_MAX__,2,{3,64,1,2718,1,1}},{0,1,{3,__UINT64_MAX__,1,2718,1,1}}};
+      {0,1,{3,64,65,2718,1,1}},{__UINT64_MAX__,2,{3,64,1,2718,1,1}},{0,1,{3,__UINT64_MAX__,1,2718,1,1}}};
     for (const auto& c:cases) {
       const auto saved=observe(main); const auto held=w.reserved_bytes(); larch3::resident_merger_walk_report r{};
       CHECK(!w.walk_merger(h,1979,c.start,c.count,c.o,r,err) && !r.attempted && !r.initial.attempted &&
