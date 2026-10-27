@@ -2,7 +2,7 @@
 
 ## Current authorization — C139–148 / larch171–180
 
-Exactly ten new campaigns are authorized, **9/10 ACTIVE**, from verified clean
+The ten authorized campaigns are **10/10 COMPLETE**, from verified clean
 baseline shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c139148--larch171180)
 owns selection/progress and per-campaign scope. Run1 C139/App171 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md): authored dead structured controls and
@@ -21,10 +21,12 @@ passed focused qualification after the retained C repairs. Run8 completed under
 [CAMPAIGN-146.md](../ckit/CAMPAIGN-146.md): producer refresh/C coordinator adoption and NC0
 B1/default native-cost selection passed focused checks. Run9 completed under
 [CAMPAIGN-147.md](../ckit/CAMPAIGN-147.md): TYPE-dependent statement choice and endpoint
-fanout K1..50 passed focused checks. Final Run10 is selected under
-[CAMPAIGN-148.md](../ckit/CAMPAIGN-148.md): bounded void/unit calls and final-only walks1..64.
-No later scope is authorized; no Run10 result is claimed.
-Successors follow preceding verified results, with committed plans before code.
+fanout K1..50 passed focused checks. Final Run10 completed under
+[CAMPAIGN-148.md](../ckit/CAMPAIGN-148.md): bounded void/unit calls and final-only walks1..64
+passed focused qualification. All ten campaigns are complete; implementation is
+**STOPPED**. The ten-campaign authorization is complete; final root audit/status
+closure is recorded separately. No eleventh campaign or successor work is selected.
+Each scope followed verified results and a committed plan before code; no successor is selected.
 
 Preserve decoupled authored semantics/complex full-C coverage, practical compiled
 interfaces/live refinement and legitimate native mechanics. Preserve full non-ML
@@ -37,6 +39,29 @@ audit and **STOP after10; no eleventh**.
 
 Prior C136–138 / larch168–170 completed3/3. The completed authorization below
 retains its original history/stop boundary verbatim and is never recounted.
+
+## Run10 — C148 / larch180: complete
+
+App `c39273f`/SCI `84fb0b0`/guards `401fa34` support final-only walks1..64
+through typed/authored/saved paths and checked dynamic journals. Checkpoint,
+COUNT and attempt bounds4 and fanoutK50 stay independent; owners, IDs/RNG and
+aggregate/LAST report layout remain. The genuine fifth neutral step gives8/10/2
+versus6/5/1 at four, preserving UA1/full score1. Saved normal PRE0 is separate
+from drift ENTRY/POST1; no escape or biological gain is claimed. The64-step guard
+executes real commits, with source-free/copied-report/once-only effects retained.
+FIRST production21TUs27.398s/142704KiB, Release15 and NEW ASan/TSan2 .482/1.323s
+pass. [App receipts](../ogi-phylo-results/campaign148-larch180.13goo3fs/app-final-summary.md) retain ten commands/all0/zero warnings and no
+failure, repair, retry or passing replay. Actual includes/linking have no shared
+MIR dependency, with zero shared TUs rebuilt. Full non-ML larch2 parity remains
+unfinished, ML/NN excluded; no universal speedup or release claim is made.
+
+The actual [tenth checkpoint](../ogi-phylo-results/campaign148-larch180.13goo3fs/run10-completion-checkpoint.json)
+2026-10-27 03:08:09.091216 UTC counts **10/10 once**, all four clean/native idle at
+shared5ed7c3b/C61ea9a9/App401fa34/libogi cd0b04f, with ancestry verified.
+Campaign implementation and native work are **STOPPED**. The ten-campaign
+authorization is complete; final root audit/status closure is recorded separately.
+Earlier genuine failures remain intact below. No further code,
+native work, eleventh campaign or successor selection is authorized here.
 
 ## Run9 — C147 / larch179: complete
 
