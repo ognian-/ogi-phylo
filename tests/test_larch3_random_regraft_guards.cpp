@@ -28,7 +28,8 @@ struct frozen_work{spr_node nodes[16]{};spr_edge edges[32]{};uint64_t n{},e{},ro
     for(uint64_t i=0;i<n;++i)if(memcmp(nodes+i,&w.node_at(i),sizeof(spr_node)))return false;for(uint64_t i=0;i<e;++i)if(memcmp(edges+i,&w.edge_at(i),sizeof(spr_edge)))return false;
     for(uint64_t i=n;i<w.node_slots();++i)if(w.node_at(i).active)return false;for(uint64_t i=e;i<w.edge_slots();++i)if(w.edge_at(i).active)return false;return true;}};
 void transaction(){memory_budget source_memory{16*mib},work_memory{16*mib};graph source{};error e{};REQUIRE(fc::emit(nested(),source,options(&source_memory),e));fitch_test::frozen original{source};
-  {working_tree w{};REQUIRE(w.initialize(source,options(&work_memory),e));frozen_work before{w};spr_result out{.src=777,.dst=888};const saved old{out};spr_trial_token token{};
+  auto working_options=options(&work_memory);working_options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
+  {working_tree w{};REQUIRE(w.initialize(source,working_options,e));frozen_work before{w};spr_result out{.src=777,.dst=888};const saved old{out};spr_trial_token token{};
     CHECK(!w.apply(3,4,out,e)&&e.code==errc::invalid_graph&&e.offset==4&&old.matches(out)&&before.same(w));
     CHECK(!w.begin_trial(3,4,out,token,e)&&!w.trial_pending()&&old.matches(out)&&before.same(w));
     const uint64_t bad[][2]{{3,2},{0,3},{3,0},{3,3},{2,3},{1,5}};for(const auto& p:bad)CHECK(!w.apply_regraft(p[0],p[1],out,e)&&e.code==errc::invalid_graph&&old.matches(out)&&before.same(w));
@@ -45,7 +46,7 @@ void transaction(){memory_budget source_memory{16*mib},work_memory{16*mib};graph
     frozen_work gapped{w};REQUIRE(w.begin_trial(3,5,out,token,e));const auto metrics=w.metrics;const saved pending_out{out};
     CHECK(!w.apply_regraft(4,3,out,e)&&pending_out.matches(out)&&!memcmp(&metrics,&w.metrics,sizeof metrics));REQUIRE(w.rollback_trial(token,e));CHECK(gapped.same(w));
   }CHECK(!work_memory.current()&&original.unchanged(source));
-  {working_tree w{};REQUIRE(w.initialize(source,options(&work_memory),e));spr_result out{};REQUIRE(w.apply_regraft(2,5,out,e)&&w.validate(e));
+  {working_tree w{};REQUIRE(w.initialize(source,working_options,e));spr_result out{};REQUIRE(w.apply_regraft(2,5,out,e)&&w.validate(e));
     CHECK(out.old_parent==1&&out.old_destination_parent==1&&out.bridge_child==5&&out.new_parent==6&&w.tree_root()==6&&!w.node_at(1).active&&out.new_count==3&&out.removed_count==3&&
       w.node_at(6).genome.id==source.nodes[0].genome.id&&w.node_at(6).genome.count==source.nodes[0].genome.count&&w.edge_at(out.new_edges[0]).parent==0&&w.edge_at(out.new_edges[0]).weight==1&&
       w.edge_at(3).weight==2&&w.edge_at(4).weight==3&&w.boundary().genome.id==source.nodes[0].genome.id);
@@ -72,7 +73,7 @@ larch3::workspace_options workspace_options(){larch3::workspace_options o{};o.st
 void saved_effects(const char* path){memory_budget main{64*mib},parse{16*mib};error e{};
   {larch3::workspace w{main,workspace_options()};larch3::object_handle input{},held{};larch3::merger_handle h{};larch3::resident_merger_begin_report begin{};larch3::resident_merger_prepared_publish_report publication{};
     REQUIRE(w.load("source",path,input,e)&&w.begin_merger("builder",input,h,begin,e)&&w.drop_graph(input,e)&&w.publish_merger_prepared("held",h,held,publication,e));const auto* prior=w.graph_view(held,e);REQUIRE(prior);fitch_test::frozen frozen{*prior};
-    larch3::random_run_options p{};p.total_iterations=3;p.rounds.source_bytes=p.rounds.tree_bytes=16*mib;p.rounds.max_alternatives=1;p.rounds.total_attempts=100;larch3::resident_merger_random_chunk_report r{};
+    larch3::random_run_options p{};p.total_iterations=3;p.rounds.move_seed=1979;p.rounds.source_bytes=p.rounds.tree_bytes=16*mib;p.rounds.max_alternatives=1;p.rounds.total_attempts=100;larch3::resident_merger_random_chunk_report r{};
     REQUIRE(w.begin_merger_random(h,12,p,r,e));const auto& a=r.work.last.alternatives[0];CHECK(r.after.next_iteration==1&&r.after.generated==1&&r.after.rejected_pairs==4&&r.after.public_add_attempts==2&&r.after.rng_draws==10&&
       a.generated&&a.added&&a.attempt==5&&a.src==3&&a.dst==2&&a.metrics.move.removed_count==3&&a.metrics.move.new_count==3&&a.metrics.reassignment.source_score==2&&a.metrics.reassignment.score==1&&a.metrics.reassignment.ua_score==1);
     FILE* file=tmpfile();REQUIRE(file);CHECK(larch3::write_merger_random_chunk_response(file,"copy",true,r));fclose(file);
