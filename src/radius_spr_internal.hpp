@@ -6,6 +6,20 @@
 namespace ogi_phylo { struct radius_spr_walk_job; struct radius_spr_walk_step; }
 
 namespace ogi_phylo::radius_spr_detail {
+struct lateral_pair { uint64_t src{}, dst{}, lca{}; };
+// Constant-size cursor over one restored baseline. Trial appends never enter
+// its latched source bound, and every advance follows a complete rollback.
+class lateral_cursor {
+  const working_tree& tree_;
+  const uint64_t bound_, root_, radius_;
+  uint64_t source_next_{}, src_{spr_no_id}, lca_{spr_no_id}, previous_{spr_no_id}, ascent_{};
+  uint64_t sibling_{spr_no_id}, destination_{spr_no_id}, subtree_{spr_no_id}, depth_{}, remaining_{};
+  uint64_t parent(uint64_t) const noexcept;
+  void advance_subtree() noexcept;
+ public:
+  lateral_cursor(const working_tree&,uint64_t radius) noexcept;
+  bool next(lateral_pair&) noexcept;
+};
 // Private compiled seam: same complete scan as radius-best, no winner replay.
 bool run_scan(radius_spr_job&, ogi::stop_token) noexcept;
 // Validated coordinator/range calls only. Enumeration uses the restored
@@ -14,9 +28,11 @@ bool run_scan(radius_spr_job&, ogi::stop_token) noexcept;
 bool query_baseline(radius_spr_job&, ogi::stop_token,
                     working_fitch_detail::scan_index* = nullptr) noexcept;
 bool enumerate_pairs(radius_spr_job&, ogi::stop_token,const working_tree* logical=nullptr) noexcept;
+bool count_pairs(radius_spr_job&, ogi::stop_token,const working_tree* logical=nullptr) noexcept;
 bool score_range(radius_spr_job&, uint64_t begin, uint64_t end, ogi::stop_token,
                  const working_fitch_detail::scan_index::query_lane* = nullptr,
-                 const graph* logical_coordinates=nullptr,bool reuse_scratch=false) noexcept;
+                 const graph* logical_coordinates=nullptr,bool reuse_scratch=false,
+                 uint64_t candidate_base=0) noexcept;
 // Replay one already-scored witness on the EXACT restored scan baseline. This
 // concrete tail is shared by strict-best and random walk; it never rescores or
 // assigns any best_* meaning to the choice. Every pending failure is resolved.
@@ -54,10 +70,19 @@ bool check_parallel(const radius_spr_parallel_job&, const sampling_spr_batch_met
                     const error& output, bool& output_safe,
                     memory_budget*, uint64_t aggregate,
                     uint64_t& admission, error&) noexcept;
+bool check_ranked_packets(const radius_spr_ranked_packet_job&,const sampling_spr_batch_metrics&,
+                         const error&,bool& output_safe,memory_budget*,uint64_t aggregate,
+                         uint64_t& admission,error&) noexcept;
 bool initialize_parallel_lane(radius_spr_parallel_job&, size_t, error&) noexcept;
 bool prepare_parallel(radius_spr_parallel_job&, ogi::stop_token, error&,
                       working_fitch_detail::scan_index* = nullptr) noexcept;
+bool prepare_ranked_packets(radius_spr_ranked_packet_job&,ogi::stop_token,error&,
+                            working_fitch_detail::scan_index* = nullptr) noexcept;
 bool score_parallel_lane(radius_spr_parallel_job&, size_t, ogi::stop_token,
-                         const working_fitch_detail::scan_index::query_lane* = nullptr) noexcept;
+                         const working_fitch_detail::scan_index::query_lane* = nullptr,
+                         uint64_t candidate_base=0) noexcept;
 bool finish_parallel(radius_spr_parallel_job&, bool succeeded, ogi::stop_token, error&) noexcept;
+bool accumulate_parallel(radius_spr_parallel_job&,error&) noexcept;
+void rank_candidate(const radius_spr_candidate&,uint64_t ordinal,uint64_t baseline,
+                    uint64_t limit,radius_spr_rank* chosen,uint64_t& selected) noexcept;
 }

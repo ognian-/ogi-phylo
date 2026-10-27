@@ -245,12 +245,13 @@ ogi::task<void, job_traits> run_radius_spr_collect_job(radius_spr_collect_job* j
   (void)ogi_phylo::run_radius_spr_collect(*job, token);
 }
 ogi::task<void, job_traits> run_radius_spr_parallel_job(radius_spr_parallel_job* job,
-    size_t lane,const working_fitch_detail::scan_index::query_lane* binding,ogi::stop_token token) {
+    size_t lane,const working_fitch_detail::scan_index::query_lane* binding,ogi::stop_token token,
+    uint64_t candidate_base=0) {
   if (co_await ogi::cancel_point{}) {
     job->lanes[lane].status = sampling_job_status::cancelled;
     job->lanes[lane].report.cancelled = true; co_return;
   }
-  (void)radius_spr_collect_detail::score_parallel_lane(*job,lane,token,binding);
+  (void)radius_spr_collect_detail::score_parallel_lane(*job,lane,token,binding,candidate_base);
 }
 ogi::task<void, job_traits> run_radius_spr_walk_job(radius_spr_walk_job* job, ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
@@ -2133,6 +2134,153 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
     job.status = scan.cancelled && !metrics.failed ? sampling_job_status::cancelled : sampling_job_status::failed;
   }
   return completed;
+}
+
+bool sampling_executor::run_radius_spr_ranked_packets(radius_spr_ranked_packet_job& packet_job,
+    sampling_spr_batch_metrics& metrics,error& err) noexcept {
+  if(!impl_||!impl_->ready)return false;
+  auto& state=*impl_;auto& job=packet_job.scan;uint64_t admission{};bool error_safe{};error problem{};
+  if(!radius_spr_collect_detail::check_ranked_packets(packet_job,metrics,err,error_safe,
+      state.options.memory,state.options.aggregate_owned_bytes,admission,problem)){
+    if(error_safe)err=problem;
+    return false;
+  }
+  if(job.lane_count>state.capacity)
+    return fail(err,errc::invalid_graph,job.id,"ranked packet executor capacity exceeded");
+  const auto started=clock_ns();err={};metrics={};
+  metrics.workers_requested=state.options.workers;metrics.aggregate_reserved_bytes=admission;
+  uint64_t allocations[64]{},copies[64]{},query_peaks[64]{};
+  for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
+    allocations[i]=lane.working_memory->allocation_count()+lane.memory->allocation_count();
+    copies[i]=lane.working_memory->tracked_copy_bytes()+lane.memory->tracked_copy_bytes();
+    lane.begin=lane.end=lane.initialize_ns=lane.allocation_delta=lane.copy_delta=0;
+    lane.initialized=false;lane.status=sampling_job_status::pending;lane.problem={};lane.report={};
+  }
+  job.report={};job.problem={};job.status=sampling_job_status::running;packet_job.packets={};
+  for(uint64_t i=0;i<job.max_moves;++i)job.ranks[i]={};
+  auto& report=job.report;auto& scan=report.scan;auto& packets=packet_job.packets;
+  report.trial_history=job.trial_history;report.reserved_bytes=admission;
+  report.source_current_bytes=job.source->memory->current();
+  report.controller_current_bytes=state.options.memory->current();scan.attempted=true;
+  const bool indexed=job.operation.scoring==working_fitch_scoring::affected_ancestors;
+  working_fitch_detail::scan_index shared_index{*job.lanes[0].memory};
+  working_fitch_detail::scan_index::query_lane bindings[64]{};
+  radius_spr_rank chosen[radius_spr_rank_capacity]{};uint64_t selected{};
+  const auto stopped=[&]() noexcept {
+    if(!state.options.cancellation.stop_requested())return false;
+    scan.cancelled=true;
+    fail(err,errc::unsupported,job.id,"ranked packet scan cancelled at a coordinator boundary");
+    return true;
+  };
+  const bool succeeded=[&]() noexcept {
+    if(stopped()||!radius_spr_collect_detail::initialize_parallel_lane(job,0,err)||stopped()||
+       !radius_spr_collect_detail::prepare_ranked_packets(packet_job,state.options.cancellation,err,
+         indexed?&shared_index:nullptr))return false;
+    const auto active=scan.pairs<job.lane_count?size_t(scan.pairs):job.lane_count;
+    const auto width=job.candidate_capacity<active?job.candidate_capacity:active;
+    for(size_t i=1;i<width;++i)
+      if(stopped()||!radius_spr_collect_detail::initialize_parallel_lane(job,i,err))return false;
+    if(indexed)for(size_t i=0;i<width;++i){
+      if(stopped())return false;
+      auto& lane=job.lanes[i];
+      if(!shared_index.bind_lane(*lane.working,*lane.memory,bindings[i],err)){
+        lane.status=sampling_job_status::failed;lane.problem=err;return false;
+      }
+    }
+    radius_spr_detail::lateral_cursor cursor{job.logical_work?*job.logical_work:*job.lanes[0].working,
+                                            job.operation.radius};
+    uint64_t begin{};
+    while(begin<scan.pairs){
+      if(stopped())return false;
+      ++packets.attempted_packets;packets.last_begin=packets.last_end=begin;packets.last_batch={};
+      report.active_lanes=0;
+      for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
+        lane.begin=lane.end=0;lane.status=sampling_job_status::pending;lane.problem={};lane.report={};
+      }
+      for(size_t i=0;i<job.candidate_capacity;++i)job.candidates[i]={};
+      const uint64_t remaining=scan.pairs-begin;
+      const uint64_t size=remaining<job.candidate_capacity?remaining:job.candidate_capacity;
+      for(uint64_t i=0;i<size;++i){
+        if(stopped())return false;
+        radius_spr_detail::lateral_pair pair{};
+        if(!cursor.next(pair))return fail(err,errc::invalid_graph,begin+i,"ranked packet cursor ended before counted neighborhood");
+        auto& candidate=job.candidates[size_t(i)];candidate.src=pair.src;candidate.dst=pair.dst;candidate.lca=pair.lca;
+        ++packets.last_end;
+        if(i+1>packets.peak_packet_pairs)packets.peak_packet_pairs=i+1;
+      }
+      const auto count=size<job.lane_count?size_t(size):job.lane_count;
+      report.active_lanes=count;uint64_t offset{};
+      for(size_t i=0;i<count;++i){auto& lane=job.lanes[i];lane.begin=begin+offset;
+        offset+=size/count+uint64_t(i<size%count);lane.end=begin+offset;
+      }
+      if(stopped())return false;
+      auto reservation=state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
+      const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+        state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+      if(!reservation||!region)return fail(err,errc::resource_limit,job.id,"ranked packet scope reservation failed");
+      auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
+      if(!scope)return fail(err,errc::resource_limit,job.id,"ranked packet scope preparation failed");
+      auto& batch=packets.last_batch;batch.workers_requested=state.options.workers;
+      batch.workers_used=count<state.options.workers?uint32_t(count):state.options.workers;
+      batch.aggregate_reserved_bytes=admission;batch.started=metrics.started=true;
+      if(batch.workers_used>metrics.workers_used)metrics.workers_used=batch.workers_used;
+      const auto began=clock_ns();error admission_problem{};
+      {
+        ogi::stop_callback cancel{state.options.cancellation,[owner=&*scope]() noexcept{(void)owner->request_cancel();}};
+        for(size_t i=0;i<count;++i){const auto* binding=indexed?bindings+i:nullptr;
+          const auto submitted=scope->try_spawn([owner=&job,i,binding,base=begin,token=state.options.cancellation](){
+            return run_radius_spr_parallel_job(owner,i,binding,token,base);
+          });
+          if(!submitted){admission_problem={errc::resource_limit,begin,"ranked packet admission failed or cancelled"};
+            (void)scope->request_cancel();break;}
+          ++batch.submitted;
+        }
+        scope->join();
+      }
+      while(state.pool->drain_destroy(state.capacity)){}
+      batch.total_ns=clock_ns()-began;metrics.total_ns=add(metrics.total_ns,batch.total_ns);
+      scan.scan_ns=add(scan.scan_ns,batch.total_ns);size_t earliest=count;
+      for(size_t i=0;i<count;++i){auto& lane=job.lanes[i];
+        if(lane.status==sampling_job_status::pending)lane.status=sampling_job_status::cancelled;
+        if(lane.status==sampling_job_status::succeeded)++batch.succeeded;
+        else if(lane.status==sampling_job_status::failed){++batch.failed;if(earliest==count)earliest=i;}
+        else{++batch.cancelled;scan.cancelled=true;}
+        if(lane.report.index.query_workspace_bytes>query_peaks[i])query_peaks[i]=lane.report.index.query_workspace_bytes;
+      }
+      metrics.submitted=add(metrics.submitted,batch.submitted);metrics.succeeded=add(metrics.succeeded,batch.succeeded);
+      metrics.failed=add(metrics.failed,batch.failed);metrics.cancelled=add(metrics.cancelled,batch.cancelled);
+      if(!radius_spr_collect_detail::accumulate_parallel(job,err))return false;
+      if(earliest!=count){err=job.lanes[earliest].problem;return false;}
+      if(admission_problem.code!=errc::none){err=admission_problem;return false;}
+      if(batch.cancelled)return fail(err,errc::unsupported,job.id,"ranked packet batch cancelled");
+      const auto ranking=clock_ns();
+      for(uint64_t i=0;i<size;++i){
+        if(stopped()){scan.rank_ns=add(scan.rank_ns,clock_ns()-ranking);return false;}
+        radius_spr_collect_detail::rank_candidate(job.candidates[size_t(i)],begin+i,scan.baseline_score,
+                                                 job.max_moves,chosen,selected);
+      }
+      scan.rank_ns=add(scan.rank_ns,clock_ns()-ranking);++packets.completed_packets;begin+=size;
+    }
+    radius_spr_detail::lateral_pair extra{};
+    if(cursor.next(extra))return fail(err,errc::invalid_graph,scan.pairs,"ranked packet cursor exceeded counted neighborhood");
+    return true;
+  }();
+  if(indexed){uint64_t workspace{};for(size_t i=0;i<job.lane_count;++i)workspace=add(workspace,query_peaks[i]);
+    scan.index.query_workspace_bytes=workspace;const auto envelope=add(shared_index.retained_payload_bytes(),workspace);
+    if(envelope>scan.index.workspace_bytes)scan.index.workspace_bytes=envelope;
+  }
+  for(size_t i=0;i<job.lane_count;++i)bindings[i]={};
+  shared_index.release();
+  const bool complete=succeeded&&!stopped();
+  if(complete){for(uint64_t i=0;i<selected;++i)job.ranks[i]=chosen[i];
+    scan.ranked_moves=selected;scan.complete=true;job.status=sampling_job_status::succeeded;
+  }else{job.problem=err;job.status=scan.cancelled&&!metrics.failed?sampling_job_status::cancelled:sampling_job_status::failed;}
+  for(size_t i=0;i<job.lane_count;++i){auto& lane=job.lanes[i];
+    lane.allocation_delta=lane.working_memory->allocation_count()+lane.memory->allocation_count()-allocations[i];
+    lane.copy_delta=lane.working_memory->tracked_copy_bytes()+lane.memory->tracked_copy_bytes()-copies[i];
+    scan.allocation_delta=add(scan.allocation_delta,lane.allocation_delta);scan.copy_delta=add(scan.copy_delta,lane.copy_delta);
+  }
+  scan.total_ns=clock_ns()-started;return complete;
 }
 
 namespace {

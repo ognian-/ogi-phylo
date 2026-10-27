@@ -358,22 +358,23 @@ bool mapped_domain(const graph& source,const working_tree& logical,error& err) n
   return !order || fail(err,errc::invalid_graph,logical.root(),"mapped radius SPR SOURCE fixed UA differs");
 }
 }
-bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& job,
+namespace {
+bool check_parallel(const radius_spr_parallel_job& job,const void* record,uint64_t record_bytes,bool packets,
     const sampling_spr_batch_metrics& batch, const error& output, bool& output_safe,
     memory_budget* controller, uint64_t aggregate, uint64_t& admission, error& err) noexcept {
   const auto aligned = [](const void* p, size_t alignment) noexcept {
     return p && reinterpret_cast<uintptr_t>(p)%alignment == 0;
   };
   output_safe = false;
-  if (overlap(&output,sizeof(output),&job,sizeof(job))) return fail(err,errc::invalid_graph,job.id,"parallel radius SPR error overlaps job");
+  if (overlap(&output,sizeof(output),record,record_bytes)) return fail(err,errc::invalid_graph,job.id,"parallel radius SPR error overlaps job");
   uint64_t lane_bytes{}, candidates{}, ranks{}, combined{};
   if (!checked_mul(job.lane_count,sizeof(radius_spr_parallel_lane),lane_bytes) ||
       !checked_mul(job.candidate_capacity,sizeof(radius_spr_candidate),candidates) ||
       !checked_mul(job.rank_capacity,sizeof(radius_spr_rank),ranks) ||
       !checked_add(lane_bytes,candidates,combined) || !checked_add(combined,ranks,combined) || combined > __SIZE_MAX__)
     return fail(err,errc::overflow,job.id,"parallel radius SPR caller spans overflow");
-  const void* known[]{&job,job.lanes,job.candidates,job.ranks,job.source,controller,&batch,&output,job.logical_work};
-  const uint64_t sizes[]{sizeof(job),lane_bytes,candidates,ranks,sizeof(graph),sizeof(memory_budget),sizeof(batch),sizeof(output),
+  const void* known[]{record,job.lanes,job.candidates,job.ranks,job.source,controller,&batch,&output,job.logical_work};
+  const uint64_t sizes[]{record_bytes,lane_bytes,candidates,ranks,sizeof(graph),sizeof(memory_budget),sizeof(batch),sizeof(output),
     job.logical_work ? sizeof(working_tree) : 0};
   constexpr size_t roles=sizeof(known)/sizeof(*known);
   for (size_t a = 0; a < 7; ++a)
@@ -510,11 +511,14 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
     return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR scoring policy");
   if(job.trial_history!=spr_trial_history::retain_history && job.trial_history!=spr_trial_history::reuse_scratch)
     return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR trial history policy");
+  if(packets && (job.mode!=radius_spr_collect_mode::ranked ||
+      job.trial_history!=spr_trial_history::reuse_scratch || !job.candidate_capacity))
+    return fail(err,errc::invalid_graph,job.id,"ranked packets need a positive packet span and explicit scratch reuse");
   const bool all = job.mode == radius_spr_collect_mode::all_profitable;
   if ((job.mode != radius_spr_collect_mode::ranked && !all) ||
       !job.operation.radius || !job.operation.pair_cap ||
       (all ? job.max_moves != 0 : !job.max_moves || job.max_moves > radius_spr_rank_capacity) ||
-      job.candidate_capacity < job.operation.pair_cap ||
+      (!packets && job.candidate_capacity < job.operation.pair_cap) ||
       job.rank_capacity < (all ? job.operation.pair_cap : job.max_moves) ||
       job.options.memory || !job.options.workers || job.options.workers > 256 || !job.algorithm.tile_sites ||
       (job.options.storage != storage_backend::chain && job.options.storage != storage_backend::cdra) ||
@@ -547,6 +551,17 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   }
   return admission <= aggregate || fail(err,errc::resource_limit,job.id,"parallel radius SPR aggregate reservation exceeded");
 }
+} // namespace
+bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& job,
+    const sampling_spr_batch_metrics& batch,const error& output,bool& output_safe,
+    memory_budget* controller,uint64_t aggregate,uint64_t& admission,error& err) noexcept {
+  return ::ogi_phylo::check_parallel(job,&job,sizeof(job),false,batch,output,output_safe,controller,aggregate,admission,err);
+}
+bool radius_spr_collect_detail::check_ranked_packets(const radius_spr_ranked_packet_job& job,
+    const sampling_spr_batch_metrics& batch,const error& output,bool& output_safe,
+    memory_budget* controller,uint64_t aggregate,uint64_t& admission,error& err) noexcept {
+  return ::ogi_phylo::check_parallel(job.scan,&job,sizeof(job),true,batch,output,output_safe,controller,aggregate,admission,err);
+}
 
 namespace {
 radius_spr_job parallel_scan(radius_spr_parallel_job& job, size_t index) noexcept {
@@ -571,8 +586,9 @@ bool radius_spr_collect_detail::initialize_parallel_lane(radius_spr_parallel_job
   if (!lane.initialized) { lane.status = sampling_job_status::failed; lane.problem = err; return false; }
   ++job.report.initialized_lanes; return true;
 }
-bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
-    ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index) noexcept {
+namespace {
+bool prepare_parallel(radius_spr_parallel_job& job,ogi::stop_token stop,error& err,
+    working_fitch_detail::scan_index* index,bool packets,bool& enumerated) noexcept {
   auto scan = parallel_scan(job,0);
   const bool baseline = radius_spr_detail::query_baseline(scan,stop,index);
   bool agreed=baseline;
@@ -582,8 +598,9 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
     fail(scan.problem,errc::invalid_graph,job.id,"mapped radius SPR SOURCE baseline disagrees with logical TOTAL/UA");
   }
   if (agreed) {
-    const bool enumerated = radius_spr_detail::enumerate_pairs(scan,stop,job.logical_work);
-    job.report.journal_complete = enumerated;
+    enumerated=packets ? radius_spr_detail::count_pairs(scan,stop,job.logical_work)
+                       : radius_spr_detail::enumerate_pairs(scan,stop,job.logical_work);
+    job.report.journal_complete=enumerated&&!packets;
   }
   copy_scan(job.report.scan,scan.report); job.report.enumeration_ns = scan.report.scan_ns;
   job.report.scan.scan_ns = 0; // Joined range wall only; enumeration is separate.
@@ -594,7 +611,8 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
     job.report.scan.initial_edge_slots=job.logical_work->edge_slots();
   }
   // The global record intentionally has no aggregate stable-ID inventories.
-  if (!agreed || !job.report.journal_complete) { err = scan.problem; return false; }
+  if (!agreed || !enumerated) { err = scan.problem; return false; }
+  if(packets)return true;
   const auto pairs = scan.report.pairs;
   const auto active = pairs < job.lane_count ? size_t(pairs) : job.lane_count;
   job.report.active_lanes = active;
@@ -605,22 +623,38 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
   }
   return true;
 }
+} // namespace
+bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
+    ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index) noexcept {
+  bool enumerated{};return ::ogi_phylo::prepare_parallel(job,stop,err,index,false,enumerated);
+}
+bool radius_spr_collect_detail::prepare_ranked_packets(radius_spr_ranked_packet_job& job,
+    ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index) noexcept {
+  const bool ready=::ogi_phylo::prepare_parallel(job.scan,stop,err,index,true,job.packets.enumeration_complete);
+  if(!job.scan.logical_work){job.scan.report.scan.initial_node_slots=job.scan.source->nodes.size();
+    job.scan.report.scan.initial_edge_slots=job.scan.source->edges.size();}
+  return ready;
+}
 bool radius_spr_collect_detail::score_parallel_lane(radius_spr_parallel_job& job,
-    size_t i,ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* binding) noexcept {
+    size_t i,ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* binding,
+    uint64_t candidate_base) noexcept {
   auto scan = parallel_scan(job,i); auto& lane = job.lanes[i];
   const bool scored = radius_spr_detail::score_range(scan,lane.begin,lane.end,stop,binding,
-    job.logical_work ? job.source : nullptr,job.trial_history==spr_trial_history::reuse_scratch);
+    job.logical_work ? job.source : nullptr,job.trial_history==spr_trial_history::reuse_scratch,candidate_base);
   lane.status = scan.status; lane.problem = scan.problem; lane.report = scan.report;
   return scored;
 }
-bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bool succeeded,
-    ogi::stop_token stop, error& err) noexcept {
+bool radius_spr_collect_detail::accumulate_parallel(radius_spr_parallel_job& job,error& err) noexcept {
   auto& out = job.report.scan;
   for (size_t i = 0; i < job.lane_count; ++i) {
     const auto& scan = job.lanes[i].report;
-    out.invalid_pairs += scan.invalid_pairs; out.scored_pairs += scan.scored_pairs;
-    out.profitable_pairs += scan.improving; out.ties += scan.ties; out.worse += scan.worse;
-    out.query_count += scan.query_count; out.query_ns += scan.query_ns;
+    if(!checked_add(out.invalid_pairs,scan.invalid_pairs,out.invalid_pairs)||
+       !checked_add(out.scored_pairs,scan.scored_pairs,out.scored_pairs)||
+       !checked_add(out.profitable_pairs,scan.improving,out.profitable_pairs)||
+       !checked_add(out.ties,scan.ties,out.ties)||!checked_add(out.worse,scan.worse,out.worse)||
+       !checked_add(out.query_count,scan.query_count,out.query_count))
+      return fail(err,errc::overflow,job.id,"parallel radius SPR accumulated counts overflow");
+    out.query_ns += scan.query_ns;
     out.cancelled = out.cancelled || scan.cancelled;
     if (job.operation.scoring == working_fitch_scoring::affected_ancestors) {
       auto& global = out.index; const auto& local = scan.index;
@@ -633,6 +667,22 @@ bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bo
         return fail(err,errc::overflow,job.id,"parallel indexed Fitch query work overflows");
     }
   }
+  return true;
+}
+void radius_spr_collect_detail::rank_candidate(const radius_spr_candidate& candidate,uint64_t ordinal,
+    uint64_t baseline,uint64_t limit,radius_spr_rank* chosen,uint64_t& selected) noexcept {
+  if(!candidate.scored||candidate.score>=baseline)return;
+  const radius_spr_rank move{ordinal,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
+  uint64_t at{};while(at<selected&&!less(move,chosen[at]))++at;
+  if(at==limit)return;
+  if(selected<limit)++selected;
+  for(auto j=selected-1;j>at;--j)chosen[j]=chosen[j-1];
+  chosen[at]=move;
+}
+bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bool succeeded,
+    ogi::stop_token stop, error& err) noexcept {
+  if(!accumulate_parallel(job,err))return false;
+  auto& out=job.report.scan;
   if (job.mode == radius_spr_collect_mode::all_profitable) {
     // The existing executor clears max_moves entries up front. ALL has K0,
     // so reset its complete span here on EVERY accepted runtime return.
@@ -654,15 +704,7 @@ bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bo
       out.cancelled = true; out.rank_ns = clock_ns()-began;
       return fail(err,errc::unsupported,job.id,"parallel radius SPR cancelled before rank publication");
     }
-    const auto& candidate = job.candidates[i];
-    if (!candidate.scored || candidate.score >= out.baseline_score) continue;
-    const radius_spr_rank move{i,candidate.src,candidate.dst,candidate.lca,candidate.score,candidate.ua_score};
-    uint64_t at{};
-    while (at < selected && !less(move,chosen[at])) ++at;
-    if (at == job.max_moves) continue;
-    if (selected < job.max_moves) ++selected;
-    for (auto j = selected-1; j > at; --j) chosen[j] = chosen[j-1];
-    chosen[at] = move;
+    rank_candidate(job.candidates[i],i,out.baseline_score,job.max_moves,chosen,selected);
   }
   out.rank_ns = clock_ns()-began;
   if (stop.stop_requested()) {

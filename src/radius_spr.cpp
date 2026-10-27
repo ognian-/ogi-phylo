@@ -66,60 +66,8 @@ bool preflight(const radius_spr_job& job, error& err) noexcept {
   return true;
 }
 
-struct lateral_pair { uint64_t src{}, dst{}, lca{}; };
-// This cursor is private to one synchronous baseline epoch. It is advanced
-// ONLY before a trial or after its exact rollback. Appended trial IDs never
-// enter the source scan; links used below are restored original links.
-class lateral_cursor {
-  const working_tree& tree_;
-  const uint64_t bound_, root_, radius_;
-  uint64_t source_next_{}, src_{spr_no_id}, lca_{spr_no_id}, previous_{spr_no_id}, ascent_{};
-  uint64_t sibling_{spr_no_id}, destination_{spr_no_id}, subtree_{spr_no_id}, depth_{}, remaining_{};
-  uint64_t parent(uint64_t node) const noexcept {
-    return tree_.edge_at(tree_.node_at(node).parent_edge).parent;
-  }
-  void advance_subtree() noexcept {
-    if (depth_ < remaining_ && tree_.node_at(destination_).first_child != spr_no_id) {
-      destination_ = tree_.edge_at(tree_.node_at(destination_).first_child).child;
-      ++depth_; return;
-    }
-    while (destination_ != subtree_) {
-      const auto& edge = tree_.edge_at(tree_.node_at(destination_).parent_edge);
-      if (edge.next != spr_no_id) { destination_ = tree_.edge_at(edge.next).child; return; }
-      destination_ = edge.parent; --depth_;
-    }
-    destination_ = spr_no_id;
-  }
- public:
-  lateral_cursor(const working_tree& tree, uint64_t radius) noexcept
-    : tree_{tree}, bound_{tree.node_slots()}, root_{tree.tree_root()}, radius_{radius} {}
-  bool next(lateral_pair& out) noexcept {
-    for (;;) {
-      if (destination_ != spr_no_id) {
-        out = {src_, destination_, lca_};
-        advance_subtree(); return true;
-      }
-      if (sibling_ != spr_no_id) {
-        const auto& edge = tree_.edge_at(sibling_); sibling_ = edge.next;
-        if (edge.child == previous_) continue;
-        subtree_ = destination_ = edge.child; depth_ = 0; remaining_ = radius_ - ascent_;
-        continue;
-      }
-      if (src_ != spr_no_id && lca_ != root_ && ascent_ < radius_) {
-        previous_ = lca_; lca_ = parent(lca_); ++ascent_;
-        sibling_ = tree_.node_at(lca_).first_child; continue;
-      }
-      src_ = spr_no_id;
-      while (source_next_ < bound_) {
-        const auto candidate = source_next_++;
-        if (!tree_.node_at(candidate).active || candidate == tree_.root() || candidate == root_) continue;
-        src_ = candidate; previous_ = src_; lca_ = parent(src_); ascent_ = 1;
-        sibling_ = tree_.node_at(lca_).first_child; break;
-      }
-      if (src_ == spr_no_id) return false;
-    }
-  }
-};
+using radius_spr_detail::lateral_pair;
+using radius_spr_detail::lateral_cursor;
 struct phase_timer {
   uint64_t& elapsed;
   uint64_t start{clock_ns()};
@@ -159,6 +107,49 @@ bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua,
   return okay;
 }
 } // namespace
+
+radius_spr_detail::lateral_cursor::lateral_cursor(const working_tree& tree,uint64_t radius) noexcept
+  :tree_{tree},bound_{tree.node_slots()},root_{tree.tree_root()},radius_{radius} {}
+uint64_t radius_spr_detail::lateral_cursor::parent(uint64_t node) const noexcept {
+  return tree_.edge_at(tree_.node_at(node).parent_edge).parent;
+}
+void radius_spr_detail::lateral_cursor::advance_subtree() noexcept {
+  if (depth_ < remaining_ && tree_.node_at(destination_).first_child != spr_no_id) {
+    destination_ = tree_.edge_at(tree_.node_at(destination_).first_child).child;
+    ++depth_; return;
+  }
+  while (destination_ != subtree_) {
+    const auto& edge = tree_.edge_at(tree_.node_at(destination_).parent_edge);
+    if (edge.next != spr_no_id) { destination_ = tree_.edge_at(edge.next).child; return; }
+    destination_ = edge.parent; --depth_;
+  }
+  destination_ = spr_no_id;
+}
+bool radius_spr_detail::lateral_cursor::next(lateral_pair& out) noexcept {
+  for (;;) {
+    if (destination_ != spr_no_id) {
+      out = {src_, destination_, lca_}; advance_subtree(); return true;
+    }
+    if (sibling_ != spr_no_id) {
+      const auto& edge = tree_.edge_at(sibling_); sibling_ = edge.next;
+      if (edge.child == previous_) continue;
+      subtree_ = destination_ = edge.child; depth_ = 0; remaining_ = radius_ - ascent_;
+      continue;
+    }
+    if (src_ != spr_no_id && lca_ != root_ && ascent_ < radius_) {
+      previous_ = lca_; lca_ = parent(lca_); ++ascent_;
+      sibling_ = tree_.node_at(lca_).first_child; continue;
+    }
+    src_ = spr_no_id;
+    while (source_next_ < bound_) {
+      const auto candidate = source_next_++;
+      if (!tree_.node_at(candidate).active || candidate == tree_.root() || candidate == root_) continue;
+      src_ = candidate; previous_ = src_; lca_ = parent(src_); ascent_ = 1;
+      sibling_ = tree_.node_at(lca_).first_child; break;
+    }
+    if (src_ == spr_no_id) return false;
+  }
+}
 
 bool radius_spr_detail::replay(working_tree& working, uint64_t src, uint64_t dst, uint64_t id,
                                replay_result& out, error& problem, ogi::stop_token stop) noexcept {
@@ -392,8 +383,8 @@ bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop
   job.report.baseline_scored = true;
   return true;
 }
-bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token stop,
-    const working_tree* logical) noexcept {
+namespace {
+bool enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical,bool store) noexcept {
   phase_timer timed{job.report.scan_ns};
   lateral_cursor cursor{logical ? *logical : *job.working,job.operation.radius}; lateral_pair pair{};
   for (;;) {
@@ -407,13 +398,21 @@ bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token sto
       return fail(job.problem,errc::resource_limit,job.report.pairs,
                   "parallel radius SPR pair cap leaves an incomplete neighborhood");
     }
-    auto& record = job.candidates[job.report.pairs++];
-    record.src = pair.src; record.dst = pair.dst; record.lca = pair.lca;
+    if(store){auto& record=job.candidates[job.report.pairs];
+      record.src=pair.src;record.dst=pair.dst;record.lca=pair.lca;}
+    ++job.report.pairs;
   }
+}
+} // namespace
+bool radius_spr_detail::enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical) noexcept {
+  return ::ogi_phylo::enumerate_pairs(job,stop,logical,true);
+}
+bool radius_spr_detail::count_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical) noexcept {
+  return ::ogi_phylo::enumerate_pairs(job,stop,logical,false);
 }
 bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_t end,
     ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* lane,
-    const graph* logical_coordinates,bool reuse_scratch) noexcept {
+    const graph* logical_coordinates,bool reuse_scratch,uint64_t candidate_base) noexcept {
   const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
   if ((indexed && !lane) || (!indexed &&
       (job.operation.scoring != working_fitch_scoring::full_tree || lane))) {
@@ -437,7 +436,7 @@ bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_
         return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled before candidate");
       }
       ++report.pairs;
-      if (!score_pair(job,job.candidates[i],i,stop,nullptr,lane,logical_coordinates,reuse_scratch)) return false;
+      if (!score_pair(job,job.candidates[size_t(i-candidate_base)],i,stop,nullptr,lane,logical_coordinates,reuse_scratch)) return false;
     }
     report.complete = true; return true;
   }();

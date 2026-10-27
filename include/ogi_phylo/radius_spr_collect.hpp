@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/radius_spr.hpp>
+#include <ogi_phylo/sampling_spr.hpp>
 
 namespace ogi_phylo {
 
@@ -156,6 +157,30 @@ struct radius_spr_parallel_job {
   // borrows end before reclamation. A failed begin can retain an unpublished
   // partial tail and stops its range. Logical CAP journals/ranks are unchanged.
   spr_trial_history trial_history{spr_trial_history::retain_history};
+};
+
+struct radius_spr_ranked_packet_report {
+  bool enumeration_complete{};
+  uint64_t attempted_packets{}, completed_packets{}, last_begin{}, last_end{}, peak_packet_pairs{};
+  sampling_spr_batch_metrics last_batch{};
+};
+// Explicit strict ranked collection with bounded caller storage. scan contains
+// the existing source/logical-coordinate, lane, K and scoring configuration.
+// Its candidate span is a reusable packet, independent of operation.pair_cap;
+// mode must be ranked and trial_history must explicitly be reuse_scratch.
+// A complete CAP+lookahead counting pass precedes packet writes/worker tasks.
+// Each joined packet is reduced locally in (score,src,dst) order using GLOBAL
+// candidate ordinals. No rank prefix is consumable before complete success.
+// scan.report.scan contains global counted/scored work; journal_complete stays
+// false because no full journal exists. Lanes and candidates hold actual LAST
+// packet observations; initialized WORK and the shared cache persist between
+// packets. Unused LAST lanes can remain initialized with empty range reports.
+// Every query/cache borrow ends before return, while caller WORK still borrows
+// source until destroyed. Failure keeps genuine partial trial tails and no ranks.
+// Existing full-journal APIs and their default storage/policies are unchanged.
+struct radius_spr_ranked_packet_job {
+  radius_spr_parallel_job scan{};
+  radius_spr_ranked_packet_report packets{};
 };
 
 namespace radius_spr_collect_detail {

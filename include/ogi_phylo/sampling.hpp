@@ -451,6 +451,7 @@ struct radius_spr_job;
 struct radius_spr_descent_job;
 struct radius_spr_collect_job;
 struct radius_spr_parallel_job;
+struct radius_spr_ranked_packet_job;
 struct radius_spr_walk_trajectory_metrics;
 struct radius_spr_walk_job;
 struct scored_spr_job;
@@ -568,6 +569,12 @@ class sampling_executor {
   // executor) returns false with error untouched; later errors are diagnosed.
   bool run_radius_spr_parallel(radius_spr_parallel_job&,
                               sampling_spr_batch_metrics&, error&) noexcept;
+  // Coordinator-only strict topK with a reusable packet independent of CAP.
+  // Same owner/alias admission and pool; count fence before dispatch, one
+  // baseline/cache, joined packet scopes and all-or-nothing rank publication.
+  // Metrics sum packet tasks/wall time and retain peak workers/reservation.
+  bool run_radius_spr_ranked_packets(radius_spr_ranked_packet_job&,
+                                    sampling_spr_batch_metrics&, error&) noexcept;
   // Evolving complete-neighborhood nonworsening walks on distinct owners;
   // every accepted trajectory joins/drains before caller endpoint publication.
   bool run_radius_spr_walk(radius_spr_walk_job*, size_t count,
