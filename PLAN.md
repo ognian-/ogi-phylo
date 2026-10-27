@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **4/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run4 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign167-larch199.7wbjIsD3/run4-completion-checkpoint.json),
-2026-10-27 21:38:28.502497 UTC: shared 3049d44 / C bf00956 / App c4ff88fe /
-libogi cd0b04f. Root verified 110 frozen entries, Run3 ancestry, four clean
-trees and native idle. Run5 is selected before code; five later scopes remain
-unselected. Plans 164–167 and all prior outcomes/failures are preserved.
+The authorization is **5/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run5 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign168-larch200.Fnie3mLR/run5-completion-checkpoint.json),
+2026-10-27 22:08:52.620377 UTC: shared 545d368 / C 4ec43b6 / App d13f5512 /
+libogi cd0b04f. Root verified 100 frozen entries, Run4 ancestry, four clean
+trees and native idle. Run6 is selected before code; four later scopes remain
+unselected. Plans 164–168 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
 source and fixtures remain allowed. The native budget is restored to C2 plus
@@ -16,25 +16,49 @@ App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-168](../ckit/CAMPAIGN-168.md) records the
+owns campaign progress; [CAMPAIGN-169](../ckit/CAMPAIGN-169.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run5 — C168 / larch200: selected before code
+## Run6 — C169 / larch201: selected before code
 
-App200 introduces an explicit native retained uniform packet WALK. Fork WORK
-once with stable IDs, inactive slots, active inventory, ordering, canonical
-root boundary and anchor provenance, borrowing only the original frozen
-SOURCE. At the next step's start, replay the prior accepted move after old
-cache/filter/query borrows retire; never add fallible promotion after the
-terminal MAIN commit. Validate and budget actual WORK geometry, including
-DAG/proper-boundary inputs, and retain real MAIN/LAST prefixes on failure.
-Reuse existing packet execution/chooser/scheduler and source filtering.
-Baseline Fitch caches still rebuild per step; refresh metrics stay zero,
-fork/promotion work is separate and resident adoption waits. No native Run5
-outcome is claimed.
+App201 adopts retained native WALK automatically for existing positive-P
+resident/saved policy, preserving P0 full/weighted behavior and authored
+options. Keep mandatory baseline Fitch assignment and ordered ADD. After ADD,
+retire positive-P intermediate OUTPUT and walk from MAIN with its immutable
+SOURCE. At endpoint SCAN entry, including zero-commit rows, build one compact
+MAIN snapshot in existing ASSIGNED and hold it through fresh dense scan/GEN/
+PREP drain. Reports distinguish stable WALK geometry, endpoint dense geometry,
+fork/promotion work and refresh0; checkpoint calls fork per segment with no
+cross-call cache claim. Native caches still rebuild. No native Run6 outcome
+is claimed.
 
-[CAMPAIGN-168](../ckit/CAMPAIGN-168.md) owns exact scope. Evidence belongs in
-`../ogi-phylo-results/campaign168-larch200.Fnie3mLR`.
+[CAMPAIGN-169](../ckit/CAMPAIGN-169.md) owns exact scope. Evidence belongs in
+`../ogi-phylo-results/campaign169-larch201.jd5vBhcd`.
+
+## Run5 — C168 / larch200: complete
+
+App200 qualifies the native retained uniform packet WALK: private WORK lanes
+fork stable topology/inactive inventory/order/boundary/provenance once and
+borrow only the original frozen SOURCE. At the next step, after old cache/
+filter/query borrows end, they replay the previous MAIN move; terminal commits
+have no fallible promotion. Sourcecf0647a stays frozen. Baseline Fitch caches
+and source filters still rebuild each step; resident adoption is not included.
+[App receipt](../ogi-phylo-results/campaign168-larch200.Fnie3mLR/app-final-summary.md):
+composite Release20, FIRST production and NEW ASan/TSan2 each pass. A direct
+include omission first failed the guard compile; TEST21e7d49b continues the
+unfinished graph retaining11 objects. FIRST runtime passed19/20; TESTd13f5512
+corrects the proper fixture's oracle to one commit/two scans/terminal noeligible,
+with only failed SCI rerun. Both review misses/original failures remain.
+
+Independent evolved STAR/tombstone, TREE-from-DAG and proper-UA controls match
+fresh scores/choices/RNG, fixed boundary, pointer stability and detached
+payload. Four lanes fork once, one next-step cohort promotes four lanes and
+refresh fields remain zero. A direct promotion-allocation failure is source-
+audited, not runtime-injected. Production took80.844s/159592KiB/47-TU fanout.
+Thirteen commands total177.999s/129 TU attempts(one failed), zero shared TUs and
+nine inherited warnings. App j4 after C drained is returned to C2/App2.
+Stable history may exceed compact geometry; no universal performance win,
+benchmark or larch2 comparison is claimed.
 
 ## Run4 — C167 / larch199: complete
 
