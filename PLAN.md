@@ -2,15 +2,15 @@
 
 ## Current five-campaign authorization — C159–163 / larch191–195
 
-The authorization is **3/5 ACTIVE** from baseline shared 7652847 / C f36bfcf /
-App c6c77c8 / libogi cd0b04f. Run3 completed at the
-[actual checkpoint](../ogi-phylo-results/campaign161-larch193.ACYcQLlo/run3-completion-checkpoint.json),
-2026-10-27 17:32:05.829965 UTC: shared 035eced / C 624d394 / App 3cc9e17 /
-libogi cd0b04f. Root verified 72 frozen entries, Run2 ancestry, four clean trees
-and native idle. Run4 is selected under [CAMPAIGN-162.md](../ckit/CAMPAIGN-162.md);
-the final Run5 remains unselected. Complete five campaigns and the final
-audit, then STOP; no sixth. Earlier results, precode plans and failed epochs
-remain unchanged and are never recounted.
+The authorization is **4/5 ACTIVE** from baseline shared 7652847 / C f36bfcf /
+App c6c77c8 / libogi cd0b04f. Run4 completed at the
+[actual checkpoint](../ogi-phylo-results/campaign162-larch194.ZwhfFJlL/run4-completion-checkpoint.json),
+2026-10-27 18:28:51.718196 UTC: shared 9f47eb6 / C c136006 / App 776e422 /
+libogi cd0b04f. Root verified 83 frozen entries, Run3 ancestry, four clean trees
+and native idle. The final Run5 is selected under
+[CAMPAIGN-163.md](../ckit/CAMPAIGN-163.md). Complete that campaign and the final audit,
+then STOP; no sixth or successor scope. Earlier results, precode plans and
+failed epochs remain unchanged and are never recounted.
 
 Advance authored C syntax/semantic rules and concrete larch2 execution parity
 through small compiled interfaces. Reduce demonstrated coupling while watching
@@ -22,15 +22,37 @@ retry affected work only, without a compulsory timing or biological win.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c159163--larch191195) owns selection/progress.
 
-## Run4 — selected, unqualified
+## Run5 — selected, unqualified
 
-App194 selects explicit parallel scorer scratch-history reclamation beside
-default retention. A token-checked rollback may pop only that trial's scratch
-tail and reuse retained chunks; sequence identity advances while baseline
-addresses and caches stay stable. Partial failed-begin tails remain honest.
-Existing journal CAP and native ownership bounds remain.
+App195 selects automatic reuse_scratch in existing resident B2..4 WALK/SCAN
+helpers. Existing native reports carry the policy through direct, checkpoint
+and saved LAST validation/wire. GEN/PREP, B1 and native defaults retain their
+paths. No new option, layout, LIMIT, bank or native source change is selected.
 
-See [CAMPAIGN-162.md](../ckit/CAMPAIGN-162.md). These precode commits precede implementation.
+See [CAMPAIGN-163.md](../ckit/CAMPAIGN-163.md). These precode commits precede implementation.
+
+## Run4 — C162 / larch194: complete
+
+App194 adds explicit parallel scorer reuse_scratch beside retained history,
+with token-checked undo followed by only that trial's tail reclamation. Trial
+sequence advances, chunks and baseline addresses remain, and failed begin keeps
+its honest partial tail. Full CAP journals and default behavior remain.
+[App receipt](../ogi-phylo-results/campaign162-larch194.ZwhfFJlL/app-final-summary.md): FIRST runtime Release 12 and
+NEW ASan/TSan 2 pass. The original guard test build failed on a missing direct
+metrics include; TEST-only 73a86e0 fixes it without source/oracle changes or a
+prior runtime epoch. Production took 97.456 s / 154,548 KiB for 56 TUs from
+storage-header fanout. Normal eleven commands total 203.385 s, 147 attempted /
+146 completed TUs; all seventeen measured commands total 208.889 s, 148 attempted /
+147 completed TUs, zero shared TUs and eleven inherited warning lines.
+
+The optional first workload failed 56 UA assertions. Independent four-state DP
+proved A/A ties require UA64; optional-only TEST 776e422 corrects that oracle,
+retaining the original failure and default results. After its one-TU rebuild,
+four root-exclusive corrected runs pass: retain29.466/29.324 ms versus
+reuse27.427/28.342 ms. Index storage18048→2240 B and summed SCORE peaks60608→44800 B;
+the same pool reservation, 8985 allocations and zero tracked copies remain.
+These bounded observations make no general timing claim. Native parallel job
+grows 8 B; report/tree/token layouts remain. No normal or production replay.
 
 ## Run3 — C161 / larch193: complete
 
