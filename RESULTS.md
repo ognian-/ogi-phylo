@@ -2,41 +2,55 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The newly authorized series is **0/10 ACTIVE** from clean baseline shared
-fc4305a / C dd23132 / App d527536 / libogi cd0b04f. Only Run1 is selected;
-the next nine scopes remain unselected and will follow actual results. The
-completed five-campaign series and all older history are preserved below and
-are never recounted. No new completion checkpoint or native result is claimed.
+The authorization is **1/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run1 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign164-larch196.GUT1lm1T/run1-completion-checkpoint.json),
+2026-10-27 20:18:43.752018 UTC: shared 5bd9b6f / C 51112c9 / App fa5d198 /
+libogi cd0b04f. Root verified 75 frozen entries, baseline ancestry, four clean
+trees and native idle. Run2 is selected before code; the remaining eight scopes
+are unselected. Plan164 and all prior histories, including failures, remain.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
-source and fixtures remain allowed. Full C and non-ML larch2 parity remain
-the targets; release qualification is deferred.
+source and fixtures remain allowed. Root's native budget is restored to C2
+plus App2, with profiles serial per lane and authors non-native. Full C and
+non-ML larch2 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-164](../ckit/CAMPAIGN-164.md) records the
-selected scope and finite validation.
+owns campaign progress; [CAMPAIGN-165](../ckit/CAMPAIGN-165.md) records the
+selected precode scope. Later scopes follow actual results.
 
-## Run1 — C164 / larch196: selected before code
+## Run2 — C165 / larch197: selected before code
 
-App196 adds the native strict-better ranked packet collector in six existing
-radius/sampling paths. A P-sized candidate span is independent of pair CAP;
-K1..50 ranks publish only after all packets succeed. Baseline-once and full
-CAP/lookahead enumeration precede candidate writes/tasks. Reuse the same pool,
-index and explicit scratch policy, join before packet reuse, and preserve
-global candidate/logical coordinates. Report packet totals and one physical
-LAST honestly; no retained CAP journal or graph/MAIN/RNG effect is claimed.
-Existing full-journal APIs, layouts and defaults remain.
+App197 selects six existing sampling/radius paths for the native bounded
+uniform packet trajectory. Reuse one concrete scheduler/baseline/index/cache
+mechanism across the complete scientific pass and selected-ordinal lookup.
+Keep uniform chooser/RNG, commits-only MAIN, scorer scratch reuse and the
+genuine replay/refresh tail. P is independent of CAP. Logical scans describe
+the first pass; separate metrics report extra lookup work and one physical LAST.
+Post-draw lookup failure retains the draw without a MAIN commit/spend. No
+terminal fallible refresh, weighted/default API change or timing win is claimed.
+STAR2 / P5 retains choices 28/61, grafts 10/11 and full payload while performing
+124 logical plus 93 lookup queries. Tiny fixed-C three-step controls retain
+choices 3/1/5. No native Run2 outcome is claimed. Evidence belongs in
+`../ogi-phylo-results/campaign165-larch197.7X9yRh9K`.
 
-The finite P5/K4 control has 28 raw pairs, 20 valid, eight invalid, baseline
-4/UA0 and ranks [10,8,9,18], with 21 queries and six packets. CAP27 fences
-before scoring tasks. Test ownership, mapping, failure/rank publication and
-source-free output without a timing requirement or larch2 comparison run.
-Independent qualification owns affected production and finite Release/ASan/TSan
-profiles. Evidence belongs in
-`../ogi-phylo-results/campaign164-larch196.GUT1lm1T`.
+## Run1 — C164 / larch196: complete
 
-No new native results are available yet. Record actual epochs and affected
-retries here after qualification; precode intent is not an outcome.
+App196 qualifies the strict-better ranked packet collector with one baseline,
+a full CAP/lookahead fence, joined P-sized scoring and global deterministic
+ranks published only after complete success. The finite P5 / K4 control has
+28 raw pairs / 20 valid / eight invalid, ranks [10,8,9,18], 21 queries and six
+packets; LAST remains physical, without claiming a retained full journal.
+[App receipt](../ogi-phylo-results/campaign164-larch196.GUT1lm1T/app-final-summary.md):
+FIRST production passes; FIRST Release passes 11/12. The sole new guard had
+baseline UA 0 where independent Fitch proves TOTAL 2 / UA 1. TEST-only fa5d198
+changes that assertion; the failed guard alone and FIRST NEW ASan/TSan 2 then
+pass. Source 0b8e631 and other oracles remain. No production/passing runtime
+replay occurred. Production took 59.860 s / 156,548 KiB for 38 TUs;
+twelve commands total 130.275 s / 93 TUs, zero shared TUs and seven inherited
+warnings, without new warnings or sanitizer diagnostics. New job/report sizes
+are 792/112 B; old 680/400 remain. P5 candidate storage 480 B versus CAP28
+storage 2688 B is a declared-size comparison, not an RSS or speed claim.
 
 The completed five-campaign authorization below is retained verbatim as
 history. Its completion and STOP statements apply to that earlier series.
