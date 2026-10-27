@@ -2,22 +2,48 @@
 
 ## Current five-campaign authorization — C149–153 / larch181–185
 
-The new authorization is **0/5 ACTIVE**, from verified clean baseline
-shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. The
-[shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c149153--larch181185)
-owns the five checkpoints and adaptive selection. Run1 is selected under
-[CAMPAIGN-149.md](../ckit/CAMPAIGN-149.md): parallel selected fanout generation/preparation, paired with explicit C void casts/private typed fact schemas.
-No Run1 qualification is claimed. Later four scopes remain unselected and will
-follow preceding verified results. Finish exactly five actual reviewed
-four-clean/native-idle checkpoints and the final audit, then **STOP; no sixth**.
+The authorization is **1/5 ACTIVE**, from verified clean baseline
+shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run1 completed under
+[CAMPAIGN-149.md](../ckit/CAMPAIGN-149.md): explicit C void casts/private typed facts
+and parallel selected fanout GEN/PREP. Run2 is selected under
+[CAMPAIGN-150.md](../ckit/CAMPAIGN-150.md): true file prototypes/forward calls and mapped
+parallel endpoint SCAN. No Run2 result is claimed. Later three scopes follow
+preceding verified results and actual source/reference gaps; they remain
+unselected. Count only reviewed four-clean/native-idle checkpoints, finish
+exactly five campaigns and final audit, then **STOP; no sixth**.
+The completed ten and all earlier history below are unchanged and never recounted.
 
-Preserve decoupled authored semantics and full-C coverage, full non-ML larch2
-priorities with ML/NN excluded, libogi/no hosted C++ and practical build/RSS/
-ownership feedback. Root owns max4 native jobs, normally C/shared2+App2, and shared
-dependency/exclusive-run coordination. Use focused independent evidence, retain
-original failures and affected-only retries, external receipts and local commits;
-no new proof-ledger, forced timing/biology win or release/conformance gate.
-Prior completed authorizations below are unchanged history and never recounted.
+Preserve decoupled authored full-C grammar, small compiled interfaces/live
+dependencies and practical build/RSS/fanout/ownership feedback. Larch3 retains
+full non-ML larch2 parity in merge/optimizer/sampling/analysis/I/O order; ML/NN
+remains excluded. Shipped code uses libogi, not hosted C++. Release/conformance
+qualification is deferred. Root admits max4 native jobs, normally C/shared2+App2,
+and coordinates shared freezes/exclusive drains. Retain failures, retry affected
+work only, keep receipts external and commits local; no new proof-ledger or
+forced timing/biology gate.
+
+The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c149153--larch181185) owns selection/progress.
+
+## Run1 — C149 / larch181: complete
+
+Counted once at the [actual checkpoint](../ogi-phylo-results/campaign149-larch181.lyx_4le5/run1-completion-checkpoint.json),
+2026-10-27 06:35:42.722691 UTC: shared5b6523f/Cc09cc73/App4efb939/libogi
+cd0b04f, four clean/native idle and ancestry verified. Progress **1/5 ACTIVE**.
+
+App181 source `bf87945`/SCI `4efb939`/guards `f34c269` parallelizes
+selected GEN/PREP in opt-in COUNT1/final B2..4, reusing verified baseline/endpoint
+SOURCE and one bank; SCAN remains serial. Six ranks use real4+2 packets
+(exact20/56/30); graft old66 maps privately to dense10 (18/38/20), and a
+zero-accepted WALK reuses baseline SOURCE. Ordered ADD failures, copied prewrite,
+saved generic step/status, once-only effects and source-free owners pass. The
+new runtime path covers complete TREEs; no new nonempty-UA/proper-clade fanout
+claim. B4 reserves80MiB; caller metadata grows9144B/direct and9168B/automatic
+chunk, not a reservation or measured RSS charge.
+
+[App receipt](../ogi-phylo-results/campaign149-larch181.lyx_4le5/app-final-summary.md):
+FIRST production19TUs27.218s/142208KiB, Release8/.998s and NEW ASan/TSan2
+.947/2.497s pass. All ten commands exit0, zero warnings/failures/retries/shared
+TUs. No timing-win or full non-ML parity/release claim.
 
 ## Completed authorizations — unchanged history
 
