@@ -1,5 +1,43 @@
 # ogi-phylo / larch3 development plan
 
+## Current ten-campaign authorization — C164–173 / larch196–205
+
+The newly authorized series is **0/10 ACTIVE** from clean baseline shared
+fc4305a / C dd23132 / App d527536 / libogi cd0b04f. Only Run1 is selected;
+the next nine scopes remain unselected and will follow actual results. The
+completed five-campaign series and all older history are preserved below and
+are never recounted. No new completion checkpoint or native result is claimed.
+
+**No larch2 comparison runs are permitted in this batch.** Read-only reference
+source and fixtures remain allowed. Full C and non-ML larch2 parity remain
+the targets; release qualification is deferred.
+
+The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
+owns campaign progress; [CAMPAIGN-164](../ckit/CAMPAIGN-164.md) records the
+selected scope and finite validation.
+
+## Run1 — C164 / larch196: selected before code
+
+App196 adds the native strict-better ranked packet collector in six existing
+radius/sampling paths. A P-sized candidate span is independent of pair CAP;
+K1..50 ranks publish only after all packets succeed. Baseline-once and full
+CAP/lookahead enumeration precede candidate writes/tasks. Reuse the same pool,
+index and explicit scratch policy, join before packet reuse, and preserve
+global candidate/logical coordinates. Report packet totals and one physical
+LAST honestly; no retained CAP journal or graph/MAIN/RNG effect is claimed.
+Existing full-journal APIs, layouts and defaults remain.
+
+The finite P5/K4 control has 28 raw pairs, 20 valid, eight invalid, baseline
+4/UA0 and ranks [10,8,9,18], with 21 queries and six packets. CAP27 fences
+before scoring tasks. Test ownership, mapping, failure/rank publication and
+source-free output without a timing requirement or larch2 comparison run.
+Independent qualification owns affected production and finite Release/ASan/TSan
+profiles. Evidence belongs in
+`../ogi-phylo-results/campaign164-larch196.GUT1lm1T`.
+
+The completed five-campaign authorization below is retained verbatim as
+history. Its completion and STOP statements apply to that earlier series.
+
 ## Current five-campaign authorization — C159–163 / larch191–195
 
 The authorization is **5/5 COMPLETE** from baseline shared 7652847 / C f36bfcf /
