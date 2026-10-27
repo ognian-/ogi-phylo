@@ -1622,9 +1622,6 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
       const auto use=range_source(context,range); policy.words[rule.word]=number;
       if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
       if (!i && !drift_fanout_plan(value,policy,1,diagnostics,use)) return failed();
-      if (i==1 && number>1 && drift.emission!=grammar_detail::optimize_drift_emission::final) {
-        diagnostics.fail("parallel fanout requires final emission",use); return failed();
-      }
       if (i>=2 && policy.words[11]>1 && !number) {
         diagnostics.fail(i==2 ? "fanout WORK must be positive when B > 1" : "fanout OUTPUT must be positive when B > 1",use); return failed();
       }
@@ -5300,7 +5297,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS[,fanout(K,B,WORK,OUTPUT)])[,COUNT]);\n"
         "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, final STEPS1..64/checkpoints STEPS1..4, ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
-        "  Optional fanout uses K1..50 and B1..4; B2..4 requires final, COUNT1..4 and positive per-lane WORK/OUTPUT limits. Omitted fanout stays K1/B1; radius follows endpoint depth.\n"
+        "  Optional fanout uses K1..50 and B1..4; B2..4 requires COUNT1..4 and positive per-lane WORK/OUTPUT limits, for final or checkpoint emission. Omitted fanout stays K1/B1; radius follows endpoint depth.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"

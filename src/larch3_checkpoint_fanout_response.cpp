@@ -27,12 +27,16 @@ bool bounded_fanout(uint64_t count,const resident_walk_fanout_report& fanout) no
   }
   return ranked==fanout.ranked_moves && added==fanout.alternatives_added;
 }
-bool row(FILE* output, const char* builder, const number* fields, size_t count) noexcept {
+bool row(FILE* output, const char* builder, const number* fields, size_t count,
+         const resident_walk_fanout_report& fanout) noexcept {
   if (fprintf(output, "merger_walk_checkpoints_fanout %s", builder) < 0) return false;
   for (size_t i = 0; i < count; ++i)
     if (fprintf(output, " %s=%llu", fields[i].name,
                 static_cast<unsigned long long>(fields[i].value)) < 0) return false;
-  return fputc('\n', output) != EOF;
+  return write_parallel_checkpoint_fields(output,fanout.materialization,fanout.checkpoint_walk)&&
+    write_fanout_parallel_scan_fields(output,fanout.materialization,fanout.parallel_scan)&&
+    write_fanout_materialization_fields(output,fanout.materialization,fanout.materialization_waves)&&
+    fputc('\n', output) != EOF;
 }
 }
 
@@ -42,7 +46,12 @@ bool write_merger_walk_checkpoints_fanout_response(FILE* output, const char* bui
   if (!output || !builder || !*builder || !common.count || common.count > 4 ||
       !common.operation.max_steps || common.operation.max_steps > 4 ||
       common.attempted_levels > 4 || common.completed_levels > 4 ||
-      !bounded_fanout(common.count,fanout)) return false;
+      !bounded_fanout(common.count,fanout) ||
+      !validate_parallel_checkpoint_report(fanout.materialization,common.operation,fanout.checkpoint_walk,
+        common.start,common.count,&common) ||
+      !validate_fanout_parallel_scan(fanout.materialization,fanout.operation,fanout.parallel_scan,&fanout,common.count) ||
+      !validate_fanout_materialization_report(fanout.materialization,fanout.operation,
+        fanout.materialization_waves,&fanout,common.count)) return false;
   size_t name_size{};
   while (builder[name_size]) if (++name_size > 63) return false;
   const auto& before = common.before; const auto& after = common.status;
@@ -79,7 +88,7 @@ bool write_merger_walk_checkpoints_fanout_response(FILE* output, const char* bui
     {"fanout_total_ns",fanout.total_ns},{"factory_total_ns",common.phase.total_ns}
   };
   static_assert(sizeof(summary) / sizeof(*summary) == 60);
-  if (!row(output,builder,summary,60) ||
+  if (!row(output,builder,summary,60,fanout) ||
       !write_merger_walk_checkpoints_body(output,builder,common,true)) return false;
   uint64_t ids[4]{};
   for (size_t i = 0; i < common.count; ++i) ids[i] = common.final[i].id;

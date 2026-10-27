@@ -1753,8 +1753,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
   const auto materialization=fanout ? fanout->materialization : fanout_materialization_options{};
   if (!materialization.lanes || materialization.lanes>4 ||
-      (materialization.lanes>1 && (checkpoints || !materialization.work_bytes || !materialization.output_bytes)))
-    return fail(err,errc::resource_limit,0,"fanout materialization needs lanes1..4; parallel requires COUNT1..4/final and positive WORK/OUTPUT limits");
+      (materialization.lanes>1 && (!materialization.work_bytes || !materialization.output_bytes)))
+    return fail(err,errc::resource_limit,0,"fanout materialization needs lanes1..4; parallel requires COUNT1..4 and positive WORK/OUTPUT limits");
   const bool indexed = walking ? (materialization.lanes==1 && options_.radius_scoring == working_fitch_scoring::affected_ancestors) ||
       (fanout && materialization.lanes==1 && fanout->operation.scoring == working_fitch_scoring::affected_ancestors)
     : options_.radius_scoring == working_fitch_scoring::affected_ancestors;
@@ -4255,8 +4255,37 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           level.search_controller_current_bytes = controller.current();
           walk->search_source_current_bytes = level.search_source_current_bytes;
           walk->search_controller_current_bytes = level.search_controller_current_bytes;
-          const bool searched = executor.run_radius_spr_walk(packed, active_count, level.search, err);
-          level.joined = level.search.started; level.successful = searched;
+          const bool searched = [&]() noexcept {
+            if (!parallel_fanout) return executor.run_radius_spr_walk(packed,active_count,level.search,err);
+            auto& phase=fanout->checkpoint_walk;phase.attempted=true;phase.count=count;
+            auto& execution=phase.level[k];execution.attempted=true;execution.active_rows=active_count;
+            ++phase.attempted_levels;
+            for(size_t j=0;j<active_count;++j){const auto row=rows[j];auto& job=packed[j];
+              auto& observed=execution.rows[row];observed.attempted=true;++execution.attempted_rows;
+              if(!fanout_sources[row]){job.status=sampling_job_status::failed;
+                fail(err,errc::invalid_graph,row,"parallel checkpoint has no verified CURRENT SOURCE");job.problem=err;return false;}
+              const auto& baseline=feedback->assignment(true,row);
+              const auto score=job.continuation.initialized ? job.continuation.score : baseline.score;
+              const auto ua=job.continuation.initialized ? job.continuation.ua_score : baseline.ua_score;
+              resident_parallel_walk_report current{};
+              const bool complete=fanout_bank.walk(executor,*fanout_sources[row],job,score,ua,
+                ranks.data()+row*size_t(max_moves),size_t(max_moves),current,err);
+              observed.completed=complete;observed.execution=current.execution;
+              // No outer COUNT batch exists. Every submitted inner task has
+              // joined before this coordinator call returns, including errors.
+              level.joined=level.joined||current.execution.submitted!=0;
+              if(current.execution.scan_calls){phase.last_level=k;phase.last_row=row;phase.source_id=current.source_id;
+                phase.last_scan=current.last_scan;
+                for(size_t lane=0;lane<4;++lane)phase.lanes[lane]=current.lanes[lane];}
+              sum_walk_execution(execution.execution,current.execution);
+              sum_walk_execution(phase.execution,current.execution);
+              if(!complete)return false;
+              ++execution.completed_rows;
+            }
+            execution.completed=true;++phase.completed_levels;return true;
+          }();
+          if(!parallel_fanout)level.joined=level.search.started;
+          level.successful=searched;
           report.search = level.search; report.cancelled = level.search.cancelled != 0;
           // The joined records hold no live coroutine/query frames. Copy all
           // actual private prefixes BEFORE the all-row success/import barrier.
@@ -4278,6 +4307,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             row.ended = job.status == sampling_job_status::succeeded &&
                         (job.report.no_eligible || job.report.worsening_budget_exhausted);
             final.stopped = row.ended;
+            report.cancelled=report.cancelled||job.status==sampling_job_status::cancelled;
           }
           if (!searched || cancelled()) return false;
           for (size_t j = 0; j < active_count; ++j) {
@@ -4293,6 +4323,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             }
           }
           if (level.eligible) {
+            // The one-step coordinator drained and retired the bank. Retire
+            // only committed rows' prior CURRENT before reusing ASSIGNED.
+            if(parallel_fanout)for(size_t i=0;i<count;++i)
+              if(level.jobs[i].eligible&&fanout_sources[i]){
+                fanout_sources[i]->~graph();memory_->deallocate(fanout_sources[i]);fanout_sources[i]=nullptr;
+              }
             if (!assign(false)) return false;
             level.verified = true;
             if (cancelled() || !ingest(false)) return false;
@@ -4300,6 +4336,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           level.completed = true; ++checkpoints->completed_levels;
         }
         if (cancelled()) return false;
+        if(parallel_fanout)fanout->checkpoint_walk.completed=true;
         // Every committed endpoint was already imported at its level. Do NOT
         // assign/import a final endpoint again before the same-owner fanout.
         return !fanout || run_fanout();

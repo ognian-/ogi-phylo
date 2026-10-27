@@ -12,6 +12,8 @@ struct resident_parallel_evaluation_report;
 struct resident_fanout_scan_report;
 struct resident_parallel_walk_report;
 struct resident_walk_phase_report;
+struct resident_parallel_checkpoint_report;
+struct resident_merger_walk_checkpoints_report;
 
 // Private copied-value seams shared by direct and saved final fanout writers.
 // A historical automatic LAST is self-contained; logical is used only when the
@@ -36,6 +38,12 @@ bool validate_parallel_walk_report(const fanout_materialization_options&,
     ogi::magic::uint64_t count=1) noexcept;
 bool write_parallel_walk_fields(FILE*,const fanout_materialization_options&,
     const resident_parallel_walk_report&) noexcept;
+bool validate_parallel_checkpoint_report(const fanout_materialization_options&,
+    const radius_spr_walk_options&,const resident_parallel_checkpoint_report&,
+    ogi::magic::uint64_t start,ogi::magic::uint64_t count,
+    const resident_merger_walk_checkpoints_report* logical=nullptr) noexcept;
+bool write_parallel_checkpoint_fields(FILE*,const fanout_materialization_options&,
+    const resident_parallel_checkpoint_report&) noexcept;
 
 // Copied-report-only formatting. Rows: summary, COUNT walk, COUNT scan, then
 // each configured rank and COUNT moves: 1+2*COUNT+K*(1+COUNT), at most259.

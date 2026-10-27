@@ -1291,9 +1291,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     }
     const bool with_fanout = policy.mode == automatic_drift_mode::walk_fanout;
     if (with_fanout && (!policy.materialization.lanes || policy.materialization.lanes>4 ||
-        (policy.materialization.lanes>1 && (policy.every_step ||
-          !policy.materialization.work_bytes || !policy.materialization.output_bytes)))) {
-      fail(err,errc::resource_limit,0,"parallel fanout materialization requires COUNT1..4/final and positive WORK/OUTPUT limits");
+        (policy.materialization.lanes>1 &&
+          (!policy.materialization.work_bytes || !policy.materialization.output_bytes)))) {
+      fail(err,errc::resource_limit,0,"parallel fanout materialization requires COUNT1..4 and positive WORK/OUTPUT limits");
       return finish(false);
     }
     if (!policy.max_attempts || policy.max_attempts > 4) {
@@ -1670,7 +1670,7 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     resident_merger_walk_checkpoints_fanout_report work{};
     if (with_fanout) {
       walked = walk_merger_fanout_impl(handle,policy.sample_seed,start,count,policy.walk,policy.fanout,
-        policy.fanout_radius,trace.sampling_policy,work,err,trace.root_policy);
+        policy.fanout_radius,trace.sampling_policy,work,err,trace.root_policy,policy.materialization);
     } else {
       auto& common = work.common;
       common.operation = policy.walk; common.sample_seed = policy.sample_seed; common.start = start; common.count = count;
@@ -1705,7 +1705,15 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
       row.final_rng_state = final.rng_state; row.worsening_spent = final.worsening_spent;
       row.checkpoint_added = final.checkpoint_added;
     }
-    if (with_fanout) observe_drift_fanout(work.fanout,count,report.last,trace);
+    if (with_fanout) {
+      observe_drift_fanout(work.fanout,count,report.last,trace);
+      report.checkpoint_parallel=work.fanout.checkpoint_walk;
+      report.fanout_materialization_waves=work.fanout.materialization_waves;
+      report.fanout_parallel_scan=work.fanout.parallel_scan;
+      const auto& waves=report.fanout_materialization_waves;
+      trace.temporary_allocations+=waves.working.allocations+waves.assigned.allocations;
+      trace.temporary_tracked_copy_bytes+=waves.working.tracked_copy_bytes+waves.assigned.tracked_copy_bytes;
+    }
     account(common.source_budget); account(common.controller);
     for (size_t i = 0; i < count; ++i) {
       account(common.working[i]); account(common.assigned[i]);
@@ -2004,20 +2012,36 @@ bool workspace::walk_merger_fanout_impl(merger_handle handle, uint64_t sample_se
                             const radius_spr_collect_options& collection, fanout_radius_policy policy,
                             minimum_sampling_policy sampling_policy,
                             resident_merger_walk_checkpoints_fanout_report& report, error& err,
-                            mutation_record_root_policy root_policy) noexcept {
+                            mutation_record_root_policy root_policy,
+                            const fanout_materialization_options& materialization) noexcept {
   if (!valid_fanout_radius_policy(policy))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout radius policy");
   if (!valid_radius_scoring(collection.scoring))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
   if (!valid_minimum_sampling_policy(sampling_policy))
     return fail(err,errc::invalid_graph,0,"invalid minimum sampling policy");
-  const auto copied = operation; const auto collect = collection;
+  const auto copied = operation; const auto collect = collection; const auto execution=materialization;
   report = {}; auto& common = report.common;
   common.operation = copied; report.fanout.operation = collect; report.fanout.radius_policy = policy;
+  report.fanout.materialization=execution;
   common.sample_seed = sample_seed; common.start = start; common.count = count;
   return produce_merger_impl(handle, sample_seed, copied.move_seed, start, count, copied.radius, copied.pair_cap,
     copied.max_steps, radius_spr_collect_acceptance::nonworsening, nullptr, nullptr, err, &common, &report.fanout,
     nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,sampling_policy,root_policy);
+}
+bool workspace::walk_merger_checkpoints_fanout(merger_handle handle,uint64_t sample_seed,uint64_t start,
+    size_t count,const radius_spr_walk_options& walk,const radius_spr_collect_options& collect,
+    const fanout_materialization_options& materialization,
+    resident_merger_walk_checkpoints_fanout_report& report,error& err) noexcept {
+  return walk_merger_checkpoints_fanout(handle,sample_seed,start,count,walk,collect,
+    fanout_radius_policy::fixed,materialization,report,err);
+}
+bool workspace::walk_merger_checkpoints_fanout(merger_handle handle,uint64_t sample_seed,uint64_t start,
+    size_t count,const radius_spr_walk_options& walk,const radius_spr_collect_options& collect,
+    fanout_radius_policy policy,const fanout_materialization_options& materialization,
+    resident_merger_walk_checkpoints_fanout_report& report,error& err) noexcept {
+  return walk_merger_fanout_impl(handle,sample_seed,start,count,walk,collect,policy,
+    minimum_sampling_policy::local_edges,report,err,mutation_record_root_policy::include_ua,materialization);
 }
 bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, uint64_t move_seed,
                                      uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,

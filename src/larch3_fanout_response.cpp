@@ -437,6 +437,57 @@ bool validate_parallel_walk_report(const fanout_materialization_options& o,
   }
   return true;
 }
+bool validate_parallel_checkpoint_report(const fanout_materialization_options& o,
+    const radius_spr_walk_options& operation,const resident_parallel_checkpoint_report& r,
+    uint64_t start,uint64_t count,const resident_merger_walk_checkpoints_report* logical) noexcept {
+  if(!validate_fanout_materialization_options(o,count)||!operation.radius||!operation.pair_cap||
+     !operation.max_steps||operation.max_steps>4||r.count>4||r.attempted_levels>operation.max_steps||
+     r.completed_levels>r.attempted_levels||r.attempted_levels-r.completed_levels>1||
+     (r.attempted&&(o.lanes==1||r.count!=count||!r.attempted_levels))||
+     (!r.attempted&&(r.completed||r.count||r.attempted_levels||r.completed_levels))||
+     (r.completed&&r.completed_levels!=r.attempted_levels))return false;
+  radius_spr_walk_trajectory_metrics total{};uint64_t last_level{},last_row{};
+  for(size_t k=0;k<4;++k){const auto& level=r.level[k];
+    if(level.attempted!=(k<r.attempted_levels)||level.completed!=(k<r.completed_levels)||
+       level.active_rows>count||level.attempted_rows>level.active_rows||
+       level.completed_rows>level.attempted_rows||level.attempted_rows-level.completed_rows>1||
+       (level.attempted&&(!level.active_rows||!level.attempted_rows))||
+       (!level.attempted&&(level.active_rows||level.attempted_rows||level.completed_rows))||
+       (level.completed&&level.completed_rows!=level.active_rows))return false;
+    radius_spr_walk_trajectory_metrics sum{};uint64_t attempted{},completed{};
+    for(size_t row=0;row<4;++row){const auto& v=level.rows[row];
+      if((row>=count&&(v.attempted||v.completed))||(v.completed&&!v.attempted)||
+         (!v.attempted&&!walk_execution_empty(v.execution))||
+         !walk_execution_valid(v.execution,1,o.lanes,v.completed)||!add_walk_execution(sum,v.execution))return false;
+      attempted+=v.attempted;completed+=v.completed;
+      if(v.execution.scan_calls){last_level=k;last_row=row;}
+      if(logical&&o.lanes>1){const auto& source=logical->level[k];const auto& native=source.jobs[row].segment;
+        if(!batch_empty(source.search)||(v.attempted&&!source.jobs[row].active)||
+           (native.attempted&&!v.attempted)||(v.completed&&source.jobs[row].status!=sampling_job_status::succeeded))return false;
+      }
+    }
+    if(attempted!=level.attempted_rows||completed!=level.completed_rows||
+       !same_walk_execution(sum,level.execution)||!add_walk_execution(total,sum))return false;
+    if(logical&&o.lanes>1&&level.attempted&&
+       (!logical->level[k].attempted||logical->level[k].active_rows!=level.active_rows||
+        logical->level[k].successful!=level.completed))return false;
+  }
+  if(!same_walk_execution(total,r.execution))return false;
+  const bool scanned=total.scan_calls!=0;uint64_t source_id{};
+  if(scanned){
+    if(r.last_level!=last_level||r.last_row!=last_row||
+       !checked_add(start,last_row,source_id)||r.source_id!=source_id)return false;
+  }else if(r.last_level||r.last_row||r.source_id)return false;
+  radius_spr_collect_options collect{operation.radius,operation.pair_cap,1};
+  if(!parallel_scan_valid(o,collect,scanned,scanned?r.source_id:0,r.last_scan,r.lanes,nullptr,nullptr))return false;
+  if(logical&&scanned){const auto& last=logical->level[r.last_level].jobs[r.last_row].segment.last.scan;
+    const auto& native=r.last_scan.scan;
+    if(last.pairs!=native.pairs||last.scored_pairs!=native.scored_pairs||last.invalid_pairs!=native.invalid_pairs||
+       last.query_count!=native.query_count||last.baseline_scored!=native.baseline_scored||
+       last.baseline_score!=native.baseline_score||last.baseline_ua_score!=native.baseline_ua_score)return false;
+  }
+  return true;
+}
 
 namespace {
 bool parallel_scan_fields(FILE* output,const char* prefix,const fanout_materialization_options& o,
@@ -514,6 +565,41 @@ bool write_parallel_walk_fields(FILE* output,const fanout_materialization_option
   }
   return parallel_scan_fields(output,"walk_parallel_scan_",o,e.scan_calls!=0,e.scan_calls?r.source_id:0,
     r.last_scan,r.lanes,nullptr);
+}
+bool write_parallel_checkpoint_fields(FILE* output,const fanout_materialization_options& o,
+    const resident_parallel_checkpoint_report& r) noexcept {
+  if(o.lanes==1)return true;
+  const auto execution=[&](const char* prefix,const radius_spr_walk_trajectory_metrics& e) noexcept {
+    const number fields[]{{"scan_calls",e.scan_calls},{"submitted",e.submitted},{"succeeded",e.succeeded},
+      {"failed",e.failed},{"cancelled",e.cancelled},{"workers_requested",e.workers_requested},
+      {"workers_used",e.workers_used},{"reserved_bytes",e.aggregate_reserved_bytes},
+      {"scan_ns",e.scan_ns},{"total_ns",e.total_ns}};
+    for(const auto& f:fields)if(fprintf(output," %s%s=%llu",prefix,f.name,
+        static_cast<unsigned long long>(f.value))<0)return false;
+    return true;
+  };
+  const number fields[]{{"attempted",r.attempted},{"completed",r.completed},{"count",r.count},
+    {"attempted_levels",r.attempted_levels},{"completed_levels",r.completed_levels},
+    {"last_level",r.last_level},{"last_row",r.last_row},{"source_id",r.source_id},{"lanes",o.lanes}};
+  for(const auto& f:fields)if(fprintf(output," checkpoint_parallel_%s=%llu",f.name,
+      static_cast<unsigned long long>(f.value))<0)return false;
+  if(!execution("checkpoint_parallel_",r.execution))return false;
+  for(size_t k=0;k<r.attempted_levels;++k){const auto& level=r.level[k];
+    const number fields[]{{"attempted",level.attempted},{"completed",level.completed},
+      {"active_rows",level.active_rows},{"attempted_rows",level.attempted_rows},{"completed_rows",level.completed_rows}};
+    for(const auto& f:fields)if(fprintf(output," checkpoint_parallel_level%zu_%s=%llu",k,f.name,
+        static_cast<unsigned long long>(f.value))<0)return false;
+    char prefix[80]{};snprintf(prefix,sizeof(prefix),"checkpoint_parallel_level%zu_",k);
+    if(!execution(prefix,level.execution))return false;
+    for(size_t row=0;row<r.count;++row){const auto& v=level.rows[row];
+      if(fprintf(output," checkpoint_parallel_level%zu_row%zu_attempted=%u checkpoint_parallel_level%zu_row%zu_completed=%u",
+          k,row,unsigned(v.attempted),k,row,unsigned(v.completed))<0)return false;
+      snprintf(prefix,sizeof(prefix),"checkpoint_parallel_level%zu_row%zu_",k,row);
+      if(!execution(prefix,v.execution))return false;
+    }
+  }
+  return parallel_scan_fields(output,"checkpoint_parallel_scan_",o,r.execution.scan_calls!=0,
+    r.execution.scan_calls?r.source_id:0,r.last_scan,r.lanes,nullptr);
 }
 
 bool write_merger_walk_fanout_response(FILE* output, const char* builder,

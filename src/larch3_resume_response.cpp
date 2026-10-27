@@ -24,8 +24,7 @@ bool valid_drift_mode(const automatic_drift_options& policy) noexcept {
   return (policy.mode==automatic_drift_mode::walk_fanout || policy.mode==automatic_drift_mode::walk_only) &&
     policy.walk.max_steps && policy.walk.max_steps<=(policy.every_step ? 4 : final_walk_step_capacity) &&
     (policy.mode==automatic_drift_mode::walk_only ||
-      (validate_fanout_materialization_options(policy.materialization,1) &&
-       (policy.materialization.lanes==1||!policy.every_step)));
+      validate_fanout_materialization_options(policy.materialization,1));
 }
 bool materialization_active(const automatic_drift_options& p) noexcept {
   return p.enabled&&p.mode==automatic_drift_mode::walk_fanout&&p.materialization.lanes>1;
@@ -179,8 +178,10 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
         drift->work.fanout_materialization_waves))return false;
     if(materialization_active(p)&&!write_fanout_parallel_scan_fields(output,p.materialization,
         drift->work.fanout_parallel_scan))return false;
-    if(materialization_active(p)&&!write_parallel_walk_fields(output,p.materialization,
+    if(materialization_active(p)&&!p.every_step&&!write_parallel_walk_fields(output,p.materialization,
         drift->work.walk_parallel))return false;
+    if(materialization_active(p)&&p.every_step&&!write_parallel_checkpoint_fields(output,p.materialization,
+        drift->work.checkpoint_parallel))return false;
   }
   return (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
     (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) &&
@@ -227,11 +228,17 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
       work.fanout_materialization_waves,nullptr,r.count,selected))return false;
   if(!walk_only&&!validate_fanout_parallel_scan(operation.materialization,operation.fanout,
       work.fanout_parallel_scan,nullptr,r.count))return false;
-  if(!walk_only&&!validate_parallel_walk_report(operation.materialization,operation.walk,
+  if(!walk_only&&!operation.every_step&&!validate_parallel_walk_report(operation.materialization,operation.walk,
       work.walk_parallel,work.last[0].id,nullptr,r.count))return false;
+  if(!walk_only&&operation.every_step&&!validate_parallel_checkpoint_report(operation.materialization,operation.walk,
+      work.checkpoint_parallel,work.last[0].id,r.count))return false;
   if(!walk_only&&operation.materialization.lanes>1){
-    for(size_t row=0;row<r.count;++row)if(work.last[row].last.attempted&&
-        !work.walk_parallel.rows[row].attempted)return false;
+    for(size_t row=0;row<r.count;++row)if(work.last[row].last.attempted){
+      bool attempted=work.walk_parallel.rows[row].attempted;
+      if(operation.every_step){attempted=false;
+        for(const auto& level:work.checkpoint_parallel.level)attempted=attempted||level.rows[row].attempted;}
+      if(!attempted)return false;
+    }
     if(work.fanout_parallel_scan.attempted&&
        work.fanout_parallel_scan.source_id!=work.last[work.fanout_parallel_scan.last_row].id)return false;
     for(size_t lane=0;lane<work.fanout_materialization_waves.last_count;++lane){const auto& l=work.fanout_materialization_waves.last[lane];

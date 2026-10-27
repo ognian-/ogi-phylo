@@ -1448,7 +1448,7 @@ enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
 // Final-only producers retain aggregate/LAST observations and a dynamic step
 // journal. Checkpoint producers retain their separate four-level report bound.
 inline constexpr uint64_t final_walk_step_capacity = 64;
-// B1 retains serial scanning/replay. Final COUNT1..4/B2..4 uses one explicit bank
+// B1 retains serial scanning/replay. COUNT1..4/B2..4 uses one explicit bank
 // for coordinator WALK, endpoint SCAN, then selected assignment/preparation.
 // OUTPUT serves as SCORE during WALK/SCAN and is empty before assignment reuse.
 struct fanout_materialization_options {
@@ -1511,6 +1511,24 @@ struct resident_parallel_walk_report {
   // with its real row if a later row never starts a physical scan.
   resident_parallel_walk_row_report rows[4]{};
 };
+struct resident_parallel_checkpoint_level_report {
+  // Native search only: completion does not claim checkpoint ADD succeeded.
+  bool attempted{}, completed{};
+  uint64_t active_rows{}, attempted_rows{}, completed_rows{};
+  radius_spr_walk_trajectory_metrics execution{};
+  resident_parallel_walk_row_report rows[4]{};
+};
+struct resident_parallel_checkpoint_report {
+  bool attempted{}, completed{};
+  uint64_t count{}, attempted_levels{}, completed_levels{};
+  radius_spr_walk_trajectory_metrics execution{};
+  resident_parallel_checkpoint_level_report level[4]{};
+  // ONE real physical LAST. Levels/rows above contain scalar execution SUMs;
+  // bank owner histories remain solely in materialization_waves.
+  uint64_t last_level{}, last_row{}, source_id{};
+  radius_spr_parallel_report last_scan{};
+  resident_fanout_scan_lane_report lanes[4]{};
+};
 struct resident_auto_drift_row {
   uint64_t id{};
   sampling_job_status status{sampling_job_status::pending};
@@ -1566,6 +1584,7 @@ struct resident_merger_auto_drift_report {
   resident_parallel_evaluation_report fanout_materialization_waves{};
   resident_fanout_scan_report fanout_parallel_scan{};
   resident_parallel_walk_report walk_parallel{}; // ONE actual LAST, not per-attempt copies.
+  resident_parallel_checkpoint_report checkpoint_parallel{};
 };
 struct automatic_run_options {
   automatic_round_options rounds{}; // max_iterations is this call's chunk cap1..4.
@@ -1694,6 +1713,7 @@ struct resident_walk_fanout_report {
   // private lane inputs. Histories describe this one bank, not parallel SCAN.
   resident_parallel_evaluation_report materialization_waves{};
   resident_fanout_scan_report parallel_scan{};
+  resident_parallel_checkpoint_report checkpoint_walk{};
 };
 struct resident_merger_walk_fanout_report {
   // ONE lifecycle/source/minimum/baseline/endpoint observation. completed and
@@ -1715,8 +1735,9 @@ struct resident_walk_checkpoint_job_report {
 };
 struct resident_walk_checkpoint_level_report {
   uint64_t index{}, active_rows{}, eligible{}, added{}, total_ns{};
-  // joined/successful describe the native segment batch. verified describes
-  // actual fresh checkpoint assignment; it stays false on an empty level.
+  // joined records a drained submitted native scope; successful covers all
+  // active row segments. B2..4 has no outer COUNT batch in search. verified
+  // describes fresh checkpoint assignment and stays false on an empty level.
   bool attempted{}, joined{}, successful{}, verified{}, completed{};
   sampling_spr_batch_metrics search{}, assignment{};
   uint64_t search_source_current_bytes{}, search_controller_current_bytes{};
@@ -1939,7 +1960,8 @@ class workspace {
                     size_t count, const radius_spr_walk_options&, const radius_spr_collect_options&,
                     fanout_radius_policy, minimum_sampling_policy,
                     resident_merger_walk_checkpoints_fanout_report&, error&,
-                    mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
+                    mutation_record_root_policy = mutation_record_root_policy::include_ua,
+                    const fanout_materialization_options& = {}) noexcept;
   bool produce_merger_trees_impl(merge_dag&, uint64_t sample_seed, uint64_t move_seed,
                                   uint64_t start, size_t count, uint64_t radius, uint64_t pair_cap,
                                   uint64_t bound, radius_spr_collect_acceptance,
@@ -2555,7 +2577,7 @@ class workspace {
                     size_t count, const radius_spr_walk_options&,
                     const radius_spr_collect_options&, fanout_radius_policy,
                     resident_merger_walk_fanout_report&, error&) noexcept;
-  // Parallel final fanout: B2..4, COUNT1/final-only, checked
+  // Parallel final fanout: B2..4, COUNT1..4, checked
   // B*(WORK+OUTPUT) reservation. SOURCE owns the verified baseline/endpoint
   // until every packet retires. Options may alias copied report fields.
   bool walk_merger_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
@@ -2576,6 +2598,15 @@ class workspace {
   bool walk_merger_checkpoints_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
                     size_t count, const radius_spr_walk_options&,
                     const radius_spr_collect_options&, fanout_radius_policy,
+                    resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
+  bool walk_merger_checkpoints_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&, const fanout_materialization_options&,
+                    resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
+  bool walk_merger_checkpoints_fanout(merger_handle, uint64_t sample_seed, uint64_t start,
+                    size_t count, const radius_spr_walk_options&,
+                    const radius_spr_collect_options&, fanout_radius_policy,
+                    const fanout_materialization_options&,
                     resident_merger_walk_checkpoints_fanout_report&, error&) noexcept;
   // Successful WAITING leaves result/name unchanged and allocates no output.
   // READY reconciliation can persist even if later output work fails. Each
