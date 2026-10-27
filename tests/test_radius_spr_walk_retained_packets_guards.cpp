@@ -1,4 +1,5 @@
 #include "final_context_fixture.hpp"
+#include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/radius_spr_walk.hpp>
 #include <ogi_phylo/sampling_spr.hpp>
 #include <stdio.h>
