@@ -1,5 +1,29 @@
 # ogi-phylo / larch3 development plan
 
+## Current five-campaign authorization — C154–158 / larch186–190
+
+The new authorization is **0/5 ACTIVE**, from verified clean baseline
+shared11f6ce4/C9f8b611/Appc118aff/libogi cd0b04f. Run1 is selected under
+[CAMPAIGN-154.md](../ckit/CAMPAIGN-154.md): FILE function linkage with typed
+namespace/artifact handoffs, and parallel random attempt generation/preparation.
+No result or checkpoint is claimed. The later four scopes remain unselected,
+derived from preceding verified results. Count actual reviewed four-clean/native-
+idle checkpoints; finish exactly five campaigns and final audit, then STOP.
+No sixth is selected. Completed authorizations below are unchanged history and
+are never recounted.
+
+Prioritize decoupled authored full-C semantics and small compiled interfaces
+that reduce demonstrated implementation/integration friction. Keep practical
+build time, RSS, rebuild fanout and owner costs visible. Larch3 targets full
+non-ML larch2 parity; ML/NN remains excluded. Shipped code uses libogi. Root
+admits max4 native jobs, normally C/shared2+App2; authors run no native. Use
+focused independent source/test evidence, retain failures and retry affected
+work only. No new registry/VM/proof ledger, release gate or forced timing win.
+
+The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c154158--larch186190) owns selection/progress.
+
+## Completed authorizations — unchanged history
+
 ## Current five-campaign authorization — C149–153 / larch181–185
 
 The five-campaign authorization is **5/5 COMPLETE**, from verified clean

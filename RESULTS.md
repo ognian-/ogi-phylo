@@ -1,5 +1,17 @@
 # ogi-phylo campaign results
 
+The new authorization is **0/5 ACTIVE**, from verified clean baseline
+shared11f6ce4/C9f8b611/Appc118aff/libogi cd0b04f. Run1 is selected under
+[CAMPAIGN-154.md](../ckit/CAMPAIGN-154.md): FILE function linkage with typed
+namespace/artifact handoffs, and parallel random attempt generation/preparation.
+No result or checkpoint is claimed. The later four scopes remain unselected,
+derived from preceding verified results. Count actual reviewed four-clean/native-
+idle checkpoints; finish exactly five campaigns and final audit, then STOP.
+No sixth is selected. Completed authorizations below are unchanged history and
+are never recounted.
+
+## Completed authorizations — unchanged history
+
 The five-campaign authorization is **5/5 COMPLETE**, from verified clean
 baseline shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Final Run5 completed
 under [CAMPAIGN-153.md](../ckit/CAMPAIGN-153.md): file-scope static assertions and
