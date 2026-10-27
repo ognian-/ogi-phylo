@@ -18,6 +18,8 @@ template<class T>struct saved{unsigned char bytes[sizeof(T)]{};explicit saved(co
 load_options options(memory_budget* memory=nullptr){return {.memory=memory,.storage=storage_backend::cdra,.genomes=genome_mode::shared,.force_hash_collisions=true,.workers=1,.max_nodes=64,.max_edges=256};}
 fc::model original(){fc::model m{};m.nodes=6;m.state[0][0]=m.state[3][0]=m.state[4][0]=1;m.name[3]='c';m.name[4]='a';m.name[5]='b';
   fc::add(m,0,1,0,-0.0f);fc::add(m,1,2,0,2);fc::add(m,1,3,1,3);fc::add(m,2,4,0,4);fc::add(m,2,5,1,5);return m;}
+// Ordinary native files have no UA-genome field; only this App companion uses reference UA.
+fc::model app_source(){auto m=original();m.state[0][0]=0;return m;}
 struct fixture{memory_budget base_memory{16*mib},logical_memory{16*mib},projection_memory{16*mib},source_memory{16*mib};graph base{},projection{},source{};working_tree logical{};
   bool initialize(error& e){if(!fc::emit(original(),base,options(&base_memory),e))return false;auto o=options(&logical_memory);o.root_boundary={&base.genome_storage,base.nodes[base.root].genome};spr_result move{};
     if(!logical.initialize(base,o,e,{64})||!logical.apply(4,3,move,e)||!logical.snapshot(projection,options(&projection_memory),e))return false;
@@ -82,6 +84,8 @@ void copied_ranges(const char* path){memory_budget main{64*mib};error e{};
     larch3::workspace w{main,o};larch3::object_handle input{};larch3::merger_handle h{};larch3::resident_merger_begin_report begin{};
     REQUIRE(w.load("source",path,input,e)&&w.begin_merger("builder",input,h,begin,e)&&w.drop_graph(input,e));larch3::resident_merger_walk_fanout_report r{};
     REQUIRE(w.walk_merger_fanout(h,1979,16,1,{2,32,1,1979,0,0},{2,32,2},{4,4*mib,16*mib},r,e));const auto& scan=r.fanout.parallel_scan;const auto& n=scan.native;
+    const auto& walk=r.common.phase.jobs[0].search;
+    CHECK(walk.initial_score==2&&walk.initial_ua_score==1&&walk.score==1&&!walk.ua_score&&walk.accepted_steps==1&&walk.profitable_commits==1&&walk.last.chosen_index==2&&walk.last.src==3&&walk.last.dst==4);
     CHECK(r.common.completed&&r.common.baseline_added==1&&r.common.endpoint_added==1&&scan.attempted&&scan.source_id==16&&n.journal_complete&&n.scan.complete&&n.scan.baseline_score==1&&!n.scan.baseline_ua_score&&
       n.scan.initial_nodes==6&&n.scan.initial_node_slots>6&&!n.scan.node_slots&&!n.scan.edge_slots&&n.active_lanes==4&&n.initialized_lanes==4&&scan.batch.started&&scan.batch.submitted==4&&scan.batch.succeeded==4&&scan.batch.workers_used==4&&
       !r.fanout.ranked_moves&&!r.fanout.alternatives_added&&!r.fanout.materialization_waves.attempted&&r.fanout.materialization_waves.working.owners==4&&!r.fanout.materialization_waves.working.current_bytes&&!r.fanout.materialization_waves.assigned.current_bytes);
@@ -96,5 +100,5 @@ void copied_ranges(const char* path){memory_budget main{64*mib};error e{};
   }CHECK(!main.current());}
 } // namespace
 int main(){fixed_ua_and_join();binding_rejections();char directory[]="/tmp/ogi-fanout-scan-guards-XXXXXX";if(!mkdtemp(directory))return 1;char path[512]{};snprintf(path,sizeof path,"%s/source.pb",directory);
-  {memory_budget memory{16*mib},writer{8*mib};graph g{};error e{};if(!fc::emit(original(),g,options(&memory),e)||!save_native(g,path,writer,e))return 1;}
+  {memory_budget memory{16*mib},writer{8*mib};graph g{};error e{};if(!fc::emit(app_source(),g,options(&memory),e)||!save_native(g,path,writer,e))return 1;}
   copied_ranges(path);CHECK(!unlink(path)&&!rmdir(directory));if(!failures)puts("mapped fanout scan guards pass");return failures?1:0;}
