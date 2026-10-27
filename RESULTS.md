@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **6/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run6 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign169-larch201.jd5vBhcd/run6-completion-checkpoint.json),
-2026-10-27 22:33:44.634336 UTC: shared c3b80b95 / C 2944382 / App c99d9e85 /
-libogi cd0b04f. Root verified 116 frozen entries, Run5 ancestry, four clean
-trees and native idle. Run7 is selected before code; three later scopes remain
-unselected. Plans 164–169 and all prior outcomes/failures are preserved.
+The authorization is **7/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run7 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign170-larch202.00SSDNzn/run7-completion-checkpoint.json),
+2026-10-27 23:06:38.713960 UTC: shared fea779e / C ed7591d / App b7d905a /
+libogi cd0b04f. Root verified 140 frozen entries, Run6 ancestry, four clean
+trees and native idle. Run8 is selected before code; two later scopes remain
+unselected. Plans 164–170 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
 source and fixtures remain allowed. The native budget is restored to C2 plus
@@ -16,24 +16,49 @@ App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-170](../ckit/CAMPAIGN-170.md) records the
+owns campaign progress; [CAMPAIGN-171](../ckit/CAMPAIGN-171.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run7 — C170 / larch202: selected before code
+## Run8 — C171 / larch203: selected before code
 
-App202 adds an explicit native incremental affected-ancestor index policy;
-rebuild remains default and resident behavior stays unchanged. Reserve stable
-rows/step slack once, retain one index across next-step replay, and recompute
-only dirty masks/costs/parents through existing arithmetic. Before private
-lane0 commit, validate expected TOTAL/UA; failure invalidates the cache and
-rolls back that pending move. Later-lane failure drains the private cohort,
-retaining earlier MAIN/LAST. Source filters still rebuild; report actual build,
-reuse, promotion and dirty work separately from baseline observations. No full
-matrix copy, new owner/framework or native Run7 outcome is claimed.
+App203 automatically chooses incremental caching only for existing positive P
+with affected_ancestors scoring; P0/full_tree retain rebuild and the explicit
+native rebuild control remains. Capture actual scoring/cache selection and
+lean build/reuse/promotion/preparation/dirty-work metrics in existing copied
+reports with strict SUM/MAX and geometry rules. Do not infer policy from LAST
+prepared state or historical workspace options. Preserve OUTPUT retirement,
+late endpoint bridge, root/pointers/order/resume. Frontloaded row/site
+reservation can cost more admission capacity and must fail honestly, without
+fallback. Checkpoint segments build independently with no cross-call cache
+claim. A four-move condensed witness exercises append, repeated row reuse and
+strict improvement. No native Run8 outcome is claimed.
 
-[CAMPAIGN-170](../ckit/CAMPAIGN-170.md) owns exact scope and the shared grammar
-freeze required before App builds. Evidence belongs in
-`../ogi-phylo-results/campaign170-larch202.00SSDNzn`.
+[CAMPAIGN-171](../ckit/CAMPAIGN-171.md) owns exact scope. Evidence belongs in
+`../ogi-phylo-results/campaign171-larch203.O45Nlcws`.
+
+## Run7 — C170 / larch202: complete
+
+App202 qualifies an explicit native incremental affected-ancestor policy,
+leaving rebuild/default resident behavior unchanged. One index reserves rows
+and step slack before fill, then maintains dirty masks/costs and changed
+parents during pending lane0 replay. Suppressed rows reuse storage; checked
+TOTAL/UA precedes private commit, failure invalidates/rolls back, and index
+retires before WORK. Source filters still rebuild.
+[App receipt](../ogi-phylo-results/campaign170-larch202.00SSDNzn/app-final-summary.md):
+source b7d905a9, SCI11c0aad6 and guardsfb57e377 pass FIRST production,
+Release24 and NEW ASan/TSan2 each, with no failures, repairs or replays.
+Fresh/rebuild/incremental STAR, DAG and proper-UA cases preserve scores,
+choices/RNG, pointers and detached payload. Two-scan cases build once instead
+of twice, observe the next baseline with zero DP and promote three dirty mask
+cells. Public mid-promotion allocation failure stays source-audited; a private
+wrong-TOTAL test proves index invalidation without claiming public failure.
+Repeated promotion after row reuse is the next useful witness.
+
+Production took64.613s/159692KiB/46 TUs. Ten commands total133.609s/
+114 compile attempts(including5 shared) and seven inherited warnings; no new
+warning site. All App builds used App2; C later borrowed j4 only after App
+drained and returned to C2. No benchmark, larch2 comparison or universal
+speed/memory win is claimed.
 
 ## Run6 — C169 / larch201: complete
 
