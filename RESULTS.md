@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **3/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run3 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign166-larch198.WxQ8FNCn/run3-completion-checkpoint.json),
-2026-10-27 21:18:15.815363 UTC: shared e4d8c92 / C c0c2fe9 / App b1ba28e /
-libogi cd0b04f. Root verified 82 frozen entries, Run2 ancestry, four clean
-trees and native idle. Run4 is selected before code; six later scopes remain
-unselected. Plans 164–166 and all prior outcomes/failures are preserved.
+The authorization is **4/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run4 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign167-larch199.7wbjIsD3/run4-completion-checkpoint.json),
+2026-10-27 21:38:28.502497 UTC: shared 3049d44 / C bf00956 / App c4ff88fe /
+libogi cd0b04f. Root verified 110 frozen entries, Run3 ancestry, four clean
+trees and native idle. Run5 is selected before code; five later scopes remain
+unselected. Plans 164–167 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
 source and fixtures remain allowed. The native budget is restored to C2 plus
@@ -16,24 +16,50 @@ App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-167](../ckit/CAMPAIGN-167.md) records the
+owns campaign progress; [CAMPAIGN-168](../ckit/CAMPAIGN-168.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run4 — C167 / larch199: selected before code
+## Run5 — C168 / larch200: selected before code
 
-App199 adopts the qualified native packet/source-policy capabilities in
-resident and saved fanout. Preserve the existing four-argument form and add
-optional scan(P,SOURCES); P0 keeps full scans, positive P uses bounded uniform
-WALK plus strict ranked endpoint scans in B2..4. Explicit source condensation
-works in both modes. All coarse/history, preflight, retained-wrapper and real
-SPR planners must reserve P candidate entries without a hidden CAP fallback.
-Bind saved operation equality/checkpoint/resume, typed/REPL/CLI options and
-honest global versus physical LAST/lookup reports. MAIN pointer, root,
-sampling, merge order/prefix and budget semantics remain. No native Run4
+App200 introduces an explicit native retained uniform packet WALK. Fork WORK
+once with stable IDs, inactive slots, active inventory, ordering, canonical
+root boundary and anchor provenance, borrowing only the original frozen
+SOURCE. At the next step's start, replay the prior accepted move after old
+cache/filter/query borrows retire; never add fallible promotion after the
+terminal MAIN commit. Validate and budget actual WORK geometry, including
+DAG/proper-boundary inputs, and retain real MAIN/LAST prefixes on failure.
+Reuse existing packet execution/chooser/scheduler and source filtering.
+Baseline Fitch caches still rebuild per step; refresh metrics stay zero,
+fork/promotion work is separate and resident adoption waits. No native Run5
 outcome is claimed.
 
-[CAMPAIGN-167](../ckit/CAMPAIGN-167.md) owns exact scope. Evidence belongs in
-`../ogi-phylo-results/campaign167-larch199.7wbjIsD3`.
+[CAMPAIGN-168](../ckit/CAMPAIGN-168.md) owns exact scope. Evidence belongs in
+`../ogi-phylo-results/campaign168-larch200.Fnie3mLR`.
+
+## Run4 — C167 / larch199: complete
+
+App199 exposes resident/saved fanout scan(P,SOURCES), retaining the existing
+four-argument P0/all_nodes default. Full and bounded B2..4 scans share existing
+bank/owners; all four planners reserve P independently of CAP. AUX fields,
+saved equality and checkpoint/resume bind options. Reports separate logical
+complete-neighborhood work, extra lookup and physical LAST prefixes.
+[App receipt](../ogi-phylo-results/campaign167-larch199.7wbjIsD3/app-final-summary.md):
+source cace601 plus b19c15e, SCI b8e0df7 plus c4ff88fe and guards 8d47adb are
+qualified. Composite Release 18, FIRST production/actual CLI and NEW
+ASan/TSan 2 each pass. FIRST Release passed 16/18: SOURCE repair restores the
+K literal diagnostic anchor; TEST repair finalizes raw load_native output
+before validation. Both initial author/qualifier review misses and original
+failures remain. Only the affected source/SCI TUs and failed two tests reran;
+the other16 results and production/CLI runtime were retained.
+
+Independent eight-leaf full/P5 and condensed checkpoint controls pin ranks,
+RNG/choices, payload and saved two-chunk resume. CAP1 failures retain real
+prefixes; P3 with logical CAP1,000,000 succeeds under the existing16MiB budget,
+a tiny-neighborhood planning witness rather than a million-pair benchmark.
+Production took 18.439 s / 145,052 KiB with21-TU fanout. Thirteen commands total
+94.923 s / 85 TUs, zero shared TUs/warnings. The App j4 loan after C drained
+is returned to C2/App2. Native SPR/shared ckit remain unchanged; per-commit
+CURRENT/WORK/cache reconstruction is the next implementation frontier.
 
 ## Run3 — C166 / larch198: complete
 
