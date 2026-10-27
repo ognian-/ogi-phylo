@@ -2320,13 +2320,21 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
             if(!l.generated){report.cancelled=report.cancelled||j.status==scored_spr_status::cancelled;
               if(a.status==scored_spr_status::pending)a.status=scored_spr_status::failed;
               err=j.status==scored_spr_status::pending?generation:j.problem;
-              if(err.code==errc::none)fail(err,errc::unsupported,l.proposal.attempt,"random candidate cancelled before generation");return false;}
+              if(err.code==errc::none){
+                fail(err,errc::unsupported,l.proposal.attempt,"random candidate cancelled before generation");
+              }
+              return false;
+            }
             a.generated=true;++report.generated;a.score=l.score;a.ua_score=l.ua_score;
             if(a.score<original.score)++report.better;else if(a.score==original.score)++report.ties;else ++report.worse;
             if(l.preparation_status!=merge_preparation_status::succeeded){a.problem=l.preparation.problem;a.problem_offset=l.preparation.problem_offset;
               report.cancelled=report.cancelled||l.preparation_status==merge_preparation_status::cancelled;
               err={};if(l.preparation.problem!=errc::none)err={l.preparation.problem,l.preparation.problem_offset,"random structural preparation failed"};
-              if(err.code==errc::none)fail(err,errc::unsupported,l.proposal.attempt,"random preparation cancelled before import");return false;}
+              if(err.code==errc::none){
+                fail(err,errc::unsupported,l.proposal.attempt,"random preparation cancelled before import");
+              }
+              return false;
+            }
             if(stopped())return false;
             a.add_attempted=l.add_attempted=true;++report.public_add_attempts;
             const auto add_started=clock_ns();a.added=merger.add_prepared(lanes.prepared[i],l.prepared_add,err);a.add_ns=clock_ns()-add_started;l.added=a.added;
