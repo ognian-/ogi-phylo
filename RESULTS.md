@@ -1,5 +1,16 @@
 # ogi-phylo campaign results
 
+C149–153 / larch181–185 is **0/5 ACTIVE**, from verified clean baseline
+shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run1 is selected under
+[CAMPAIGN-149.md](../ckit/CAMPAIGN-149.md): explicit C void discard casts/private typed fact schemas
+and parallel selected fanout generation/preparation. No result is claimed.
+Later four scopes derive from preceding verified checkpoints and remain
+unselected. Exactly five campaigns plus final audit, then **STOP; no sixth**.
+The previous ten completed10/10; their full text and earlier history below are
+preserved verbatim and never recounted.
+
+## Completed authorizations — unchanged history
+
 C139–148 / larch171–180 is **10/10 COMPLETE**, from verified clean baseline
 shared1dd0e68/C50dbfb5/Appdc1d471/libogi cd0b04f. Run1 completed under
 [CAMPAIGN-139.md](../ckit/CAMPAIGN-139.md); Run2 completed under [CAMPAIGN-140.md](../ckit/CAMPAIGN-140.md).

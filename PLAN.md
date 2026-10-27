@@ -1,5 +1,26 @@
 # ogi-phylo / larch3 development plan
 
+## Current five-campaign authorization — C149–153 / larch181–185
+
+The new authorization is **0/5 ACTIVE**, from verified clean baseline
+shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. The
+[shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c149153--larch181185)
+owns the five checkpoints and adaptive selection. Run1 is selected under
+[CAMPAIGN-149.md](../ckit/CAMPAIGN-149.md): parallel selected fanout generation/preparation, paired with explicit C void casts/private typed fact schemas.
+No Run1 qualification is claimed. Later four scopes remain unselected and will
+follow preceding verified results. Finish exactly five actual reviewed
+four-clean/native-idle checkpoints and the final audit, then **STOP; no sixth**.
+
+Preserve decoupled authored semantics and full-C coverage, full non-ML larch2
+priorities with ML/NN excluded, libogi/no hosted C++ and practical build/RSS/
+ownership feedback. Root owns max4 native jobs, normally C/shared2+App2, and shared
+dependency/exclusive-run coordination. Use focused independent evidence, retain
+original failures and affected-only retries, external receipts and local commits;
+no new proof-ledger, forced timing/biology win or release/conformance gate.
+Prior completed authorizations below are unchanged history and never recounted.
+
+## Completed authorizations — unchanged history
+
 ## Current authorization — C139–148 / larch171–180
 
 The ten authorized campaigns are **10/10 COMPLETE**, from verified clean
