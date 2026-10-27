@@ -414,12 +414,17 @@ constexpr atom drift_shape[]{drift_keyword,opening,drift_literal,comma,drift_lit
   re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
 constexpr atom drift_walk_shape[]{drift_keyword,opening,drift_walk_only,comma,drift_literal,comma,drift_literal,comma,
   re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,closing};
+constexpr atom drift_fanout_shape[]{drift_keyword,opening,drift_literal,comma,drift_literal,comma,
+  re0,comma,re1,comma,re2,comma,re3,comma,re4,comma,re5,comma,re6,closing};
 constexpr production optimize_drift_alternatives[]{
-  {1,0,drift_shape,18},{2,0,drift_walk_shape,20}
+  {1,0,drift_shape,18},{2,0,drift_walk_shape,20},{3,0,drift_fanout_shape,20}
 };
-// Shared wrappers and closed policy literals use42 atoms across descriptions;
-// no description exceeds38. The original six numeric captures stay unchanged.
-constexpr syntax_description optimize_drift_inner{optimize_drift_alternatives,2,true};
+// The outer58 atoms/captures7 stay bounded; the old six roles keep their indices.
+constexpr syntax_description optimize_drift_inner{optimize_drift_alternatives,3,true};
+constexpr atom drift_fanout_keyword{atom_kind::literal,{"fanout",6}};
+constexpr atom drift_fanout_policy[]{drift_fanout_keyword,opening,re0,comma,re1,comma,re2,comma,re3,closing};
+constexpr production optimize_drift_fanout_alternatives[]{{1,0,drift_fanout_policy,10}};
+constexpr syntax_description optimize_drift_fanout_inner{optimize_drift_fanout_alternatives,1,true};
 constexpr production optimize_drift_selections[]{{1,0,&drift_uniform,1},{2,0,&drift_weighted,1}};
 constexpr syntax_description optimize_drift_selection_syntax{optimize_drift_selections,2,true};
 constexpr production optimize_drift_emissions[]{{1,0,&drift_final,1},{2,0,&drift_checkpoints,1}};
@@ -1477,17 +1482,31 @@ ckit::grammar::status recognize_optimize_drift(ckit::context& context,
   const auto matched=match(optimize_drift_inner,stream,0,stream.count,matches,{argument_role,&input,2});
   if (matched==status::invalid || matched==status::exhausted) return matched;
   if (matched!=status::matched) return status::native_error;
-  if (matches.count!=1 || matches.matches[0].id<1 || matches.matches[0].id>2) return status::invalid;
-  const bool walk_only=matches.matches[0].id==2;
+  const syntax_match* chosen{};
+  for (size_t i=0;i<matches.count;++i) {
+    const auto& candidate=matches.matches[i];
+    if (candidate.id<1 || candidate.id>3) return status::invalid;
+    // The closed literal walk_only shape has priority over the generic ninth
+    // role, just as a closed rounds selector wins its numeric tuple fallback.
+    if (candidate.id==2) { if (chosen && chosen->id==2) return status::invalid; chosen=&candidate; }
+    else if (!chosen) chosen=&candidate;
+  }
+  if (!chosen) return status::invalid;
+  const bool walk_only=chosen->id==2;
   const size_t policies=walk_only ? 3 : 2;
   // Literal policies consume WHOLE original arguments, never a token prefix.
   for (size_t i=0;i<policies;++i) if (arguments.ranges[i].end!=arguments.ranges[i].begin+1) return status::native_error;
   optimize_drift_syntax prepared{}; prepared.inner=arguments;
   prepared.mode=walk_only ? optimize_drift_mode::walk_only : optimize_drift_mode::walk_fanout;
   for (size_t i=0;i<6;++i) {
-    const auto& capture=matches.matches[0].captures[i];
+    const auto& capture=chosen->captures[i];
     if (!capture.present || capture.begin!=2+2*policies+2*i || capture.end!=capture.begin+1) return status::invalid;
     prepared.expressions[i]=arguments.ranges[i+policies];
+  }
+  if (chosen->id==3) {
+    const auto& capture=chosen->captures[6];
+    if (!capture.present || capture.begin!=18 || capture.end!=19) return status::invalid;
+    prepared.fanout_range=arguments.ranges[8];
   }
   const size_t first=walk_only ? 4 : 2;
   for (size_t i=0;i<2;++i) {
@@ -1503,8 +1522,33 @@ ckit::grammar::status recognize_optimize_drift(ckit::context& context,
   output=prepared; return status::matched;
 }
 const char* optimize_drift_signature() noexcept {
-  return "expected drift([walk_only,]uniform|weighted,final|checkpoints,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)";
+  return "expected drift([walk_only,]uniform|weighted,final|checkpoints,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS[,fanout(K,B,WORK,OUTPUT)]) (fanout excludes walk_only)";
 }
+ckit::grammar::status recognize_optimize_drift_fanout(ckit::context& context,token_range range,
+    ckit::grammarlet_handle expected_parent,optimize_drift_fanout_syntax& output) noexcept {
+  output={}; output.problem=context.subject().source;
+  if (!range.present || range.begin>=range.end || range.end>context.token_count() || !expected_parent)
+    return status::native_error;
+  output.problem={context.token_at(range.begin).source.begin,context.token_at(range.end-1).source.end};
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,range.begin,range.end,expected_parent,arguments);
+  if (composed!=status::matched) { output.problem=arguments.problem; return composed; }
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,range.begin,wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token}; syntax_matches matches{};
+  const auto matched=match(optimize_drift_fanout_inner,stream,0,stream.count,matches,{argument_role,&input,2});
+  if (matched==status::invalid || matched==status::exhausted) return matched;
+  if (matched!=status::matched) return status::native_error;
+  if (matches.count!=1 || matches.matches[0].id!=1 || arguments.count!=4) return status::invalid;
+  optimize_drift_fanout_syntax prepared{}; prepared.inner=arguments;
+  for (size_t i=0;i<4;++i) {
+    const auto& capture=matches.matches[0].captures[i];
+    if (!capture.present || capture.begin!=2+2*i || capture.end!=capture.begin+1) return status::invalid;
+    prepared.expressions[i]=arguments.ranges[i];
+  }
+  output=prepared; return status::matched;
+}
+const char* optimize_drift_fanout_signature() noexcept { return "expected fanout(K,B,WORK,OUTPUT)"; }
 const char* optimize_command_signature() noexcept { return "expected merger_optimize(M,S,I,N,sampling(...),rounds(...))"; }
 const char* optimize_sampling_signature() noexcept { return "expected sampling(MODE,SOURCE_BYTES,TREE_BYTES)"; }
 const char* optimize_rounds_signature() noexcept { return "expected rounds([all_profitable|exhaustive_weighted,]ITERATIONS,PATIENCE,STAGES,PAIR_CAP,K[,execution(...)])"; }

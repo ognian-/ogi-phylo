@@ -710,6 +710,18 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
           const auto capture=drift.expressions[i]; const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
           if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
         }
+        if (drift.fanout_range.present) {
+          grammar_detail::optimize_drift_fanout_syntax fanout{};
+          status=grammar_detail::recognize_optimize_drift_fanout(context,drift.fanout_range,drift.inner.wrapper,fanout);
+          if (status!=ckit::grammar::status::matched) {
+            delta.fail(status==ckit::grammar::status::native_error ? grammar_detail::optimize_drift_fanout_signature()
+              : "optimizer drift fanout grammar configuration failure",fanout.problem); return;
+          }
+          for (const auto& capture:fanout.expressions) {
+            const raw_token_range range{capture.begin,capture.end}; uint64_t unused{};
+            if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+          }
+        }
         if (session.drift_range.begin>__UINT32_MAX__ || session.drift_range.end>__UINT32_MAX__) {
           delta.fail("drift token range exceeds uint32",drift.problem); return;
         }
@@ -1510,6 +1522,32 @@ struct optimize_drift_semantic_input {
   ckit::fact_value policy{};
   bool ready{};
 };
+bool drift_fanout_plan(const ckit::fact_value& command,const ckit::fact_value& policy,uint64_t count,
+    semantic_diagnostics& diagnostics,ckit::span use) noexcept {
+  uint64_t slots{},edges{},cells{},candidates{},steps{},ranks{},bytes{};
+  if (!checked_add(command.words[4],1,slots) || !checked_mul(slots,policy.words[3],slots) ||
+      !checked_add(slots,command.words[4],slots) || !checked_add(slots,policy.words[10],slots) ||
+      !checked_mul(slots,4,edges) || edges>uint64_t(__INT64_MAX__) || slots>__SIZE_MAX__/(2*sizeof(uint64_t)) ||
+      !checked_mul(count,command.words[4],cells) || !checked_mul(cells,sizeof(radius_spr_candidate),candidates) ||
+      !checked_mul(count,policy.words[3],cells) || !checked_mul(cells,sizeof(radius_spr_walk_step),steps) ||
+      !checked_mul(count,policy.words[10],cells) || !checked_mul(cells,sizeof(radius_spr_rank),ranks) ||
+      !checked_add(candidates,steps,bytes) || !checked_add(bytes,ranks,bytes) ||
+      (policy.words[2]==uint64_t(grammar_detail::optimize_drift_emission::checkpoints) &&
+        !checked_add(bytes,4*sizeof(resident_walk_checkpoint_level_report),bytes)) || bytes>__SIZE_MAX__) {
+    diagnostics.fail("drift fanout K history/journal plan exceeds supported range",use); return false;
+  }
+  const auto normal_k=grammar_detail::optimize_move_value(command.words[13])==grammar_detail::optimize_move_policy::all_profitable
+    ? command.words[4] : 1;
+  uint64_t normal{},drifting{},maximum{};
+  const auto endpoint_count=policy.words[2]==uint64_t(grammar_detail::optimize_drift_emission::checkpoints) ? policy.words[3] : 1;
+  if (!checked_add(normal_k,1,normal) || !checked_mul(normal,command.words[3],normal) ||
+      !checked_add(endpoint_count,policy.words[10],drifting) || !checked_add(drifting,1,drifting) ||
+      !checked_mul(drifting,policy.words[8],drifting) || !checked_add(normal,drifting,maximum) ||
+      !checked_mul(maximum,count,maximum)) {
+    diagnostics.fail("drift fanout progress plan exceeds uint64",use); return false;
+  }
+  return true;
+}
 ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& context,
     void* opaque,uint16_t action,const ckit::fact_value* inputs,size_t count,
     ckit::fact_value& value,ckit::diagnostic& problem) noexcept {
@@ -1572,17 +1610,47 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
       !checked_mul(slots,4,edges) || edges>uint64_t(__INT64_MAX__) || slots>__SIZE_MAX__/(2*sizeof(uint64_t))) {
     diagnostics.fail("drift walk/fanout history exceeds supported range",anchors[5]); return failed();
   }
+  if (drift.fanout_range.present) {
+    grammar_detail::optimize_drift_fanout_syntax fanout{};
+    if (grammar_detail::recognize_optimize_drift_fanout(context,drift.fanout_range,drift.inner.wrapper,fanout)!=ckit::grammar::status::matched) {
+      diagnostics.fail(grammar_detail::optimize_drift_fanout_signature(),fanout.problem); return failed();
+    }
+    for (size_t i=0;i<4;++i) {
+      const auto rule=grammar_detail::optimize_drift_fanout_numeric_rule(i);
+      const raw_token_range range{fanout.expressions[i].begin,fanout.expressions[i].end}; uint64_t number{};
+      if (!numeric_expression{context,diagnostics,range,true,value.words[environment_word]}.read(number)) return failed();
+      const auto use=range_source(context,range); policy.words[rule.word]=number;
+      if (number<rule.minimum || number>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+      if (!i && !drift_fanout_plan(value,policy,1,diagnostics,use)) return failed();
+      if (i==1 && number>1 && drift.emission!=grammar_detail::optimize_drift_emission::final) {
+        diagnostics.fail("parallel fanout requires final emission",use); return failed();
+      }
+      if (i>=2 && policy.words[11]>1 && !number) {
+        diagnostics.fail(i==2 ? "fanout WORK must be positive when B > 1" : "fanout OUTPUT must be positive when B > 1",use); return failed();
+      }
+      if (i==3 && policy.words[11]>1) {
+        uint64_t bytes{};
+        if (!checked_add(policy.words[12],number,bytes) || !checked_mul(bytes,policy.words[11],bytes)) {
+          diagnostics.fail("fanout lane LIMIT plan exceeds uint64",use); return failed();
+        }
+      }
+    }
+  }
   if (session.count_range.present) {
     const auto rule=grammar_detail::optimize_session_count_numeric_rule();
     const raw_token_range number{session.count_range.begin,session.count_range.end}; uint64_t folded{};
     if (!numeric_expression{context,diagnostics,number,true,value.words[environment_word]}.read(folded)) return failed();
     const auto use=range_source(context,number);
     if (folded<rule.minimum || folded>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
+    if (policy.words[11]>1 && folded!=1) {
+      diagnostics.fail("parallel fanout requires COUNT1",use); return failed();
+    }
     if (!checked_mul(value.words[11],window,identities) || !checked_mul(identities,folded,identities) ||
         !checked_add(value.words[7],identities-1,last_id)) {
       diagnostics.fail("START + TOTAL * (STAGES + ATTEMPTS) * COUNT - 1 exceeds uint64",use); return failed();
     }
     value.words[rule.word]=folded;
+    if (policy.words[10] && !drift_fanout_plan(value,policy,folded,diagnostics,use)) return failed();
   }
   native.policy=policy; native.ready=true; return native_result::ready;
 }
@@ -4391,7 +4459,20 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
               policy.value.words[9]>1) {
             fail(err,errc::malformed,region.source.begin,"optimizer drift policy refinement did not complete"); return failed();
           }
-          const auto& p=policy.value; auto& drift=run.drift;
+          const auto& p=policy.value;
+          bool valid_fanout=!p.words[14] && !p.words[15]; uint64_t fanout_bytes{};
+          if (!p.words[10]) valid_fanout=valid_fanout && !p.words[11] && !p.words[12] && !p.words[13];
+          else {
+            valid_fanout=valid_fanout && p.words[9]==uint64_t(grammar_detail::optimize_drift_mode::walk_fanout) &&
+              p.words[10]<=radius_spr_rank_capacity && p.words[11]>=1 && p.words[11]<=4;
+            if (p.words[11]>1) valid_fanout=valid_fanout && count==1 &&
+              p.words[2]==uint64_t(grammar_detail::optimize_drift_emission::final) && p.words[12] && p.words[13] &&
+              checked_add(p.words[12],p.words[13],fanout_bytes) && checked_mul(fanout_bytes,p.words[11],fanout_bytes);
+          }
+          if (!valid_fanout) {
+            fail(err,errc::malformed,region.source.begin,"optimizer drift fanout policy refinement did not complete"); return failed();
+          }
+          auto& drift=run.drift;
           drift.enabled=true; drift.every_step=p.words[2]==uint64_t(grammar_detail::optimize_drift_emission::checkpoints);
           drift.mode=p.words[9]==uint64_t(grammar_detail::optimize_drift_mode::walk_only)
             ? automatic_drift_mode::walk_only : automatic_drift_mode::walk_fanout;
@@ -4402,7 +4483,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             ? radius_spr_walk_selection::random_weighted : radius_spr_walk_selection::random_uniform;
           drift.walk.initial_temperature=double(p.words[6])/1000.0;
           drift.walk.cooling_rate=double(p.words[7])/1000000.0;
-          drift.fanout.pair_cap=value.words[4]; drift.fanout.max_moves=1;
+          drift.fanout.pair_cap=value.words[4]; drift.fanout.max_moves=p.words[10] ? p.words[10] : 1;
+          if (p.words[10]) drift.materialization={p.words[11],p.words[12],p.words[13]};
           drift.fanout_radius=fanout_radius_policy::endpoint_depth;
         }
         succeeded=workspace.begin_merger_automatic(merger,value.words[7],size_t(count),run,report,err);
@@ -5218,9 +5300,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
         "  Saved automatic PATIENCE0 disables early stopping and configured drift; best/idle observations continue through TOTAL. One-shot PATIENCE remains1..4.\n"
         "  COUNT1..4 (default1); weighted K1..50 (default1) or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
-        "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)[,COUNT]);\n"
+        "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS[,fanout(K,B,WORK,OUTPUT)])[,COUNT]);\n"
         "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, final STEPS1..64/checkpoints STEPS1..4, ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
+        "  Optional fanout uses K1..50 and B1..4; B2..4 requires final, COUNT1 and positive per-lane WORK/OUTPUT limits. Omitted fanout stays K1/B1; radius follows endpoint depth.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"

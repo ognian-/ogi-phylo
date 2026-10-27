@@ -169,6 +169,10 @@ constexpr optimize_number_rule optimize_drift_numbers[]{
   {6,0,__UINT64_MAX__,nullptr},{7,0,1000000,"COOL_PPM must be 0..1000000"},{8,1,4,"ATTEMPTS must be 1..4"}
 };
 constexpr optimize_number_rule optimize_checkpoint_steps{3,1,4,"STEPS must be 1..4"};
+constexpr optimize_number_rule optimize_drift_fanout_numbers[]{
+  {10,1,50,"fanout K must be 1..50"},{11,1,4,"fanout B must be 1..4"},
+  {12,0,__UINT64_MAX__,nullptr},{13,0,__UINT64_MAX__,nullptr}
+};
 constexpr optimize_number_rule optimize_session_numbers[]{
   {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},
   {8,0,__UINT64_MAX__,nullptr},{9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},
@@ -653,6 +657,9 @@ const ckit::grammar::semantic_description& optimize_drift_command_semantics() no
 optimize_number_rule optimize_drift_numeric_rule(size_t number,optimize_drift_emission emission) noexcept {
   if (!number && emission==optimize_drift_emission::checkpoints) return optimize_checkpoint_steps;
   return number<6 ? optimize_drift_numbers[number] : optimize_number_rule{};
+}
+optimize_number_rule optimize_drift_fanout_numeric_rule(size_t number) noexcept {
+  return number<4 ? optimize_drift_fanout_numbers[number] : optimize_number_rule{};
 }
 
 optimize_number_rule optimize_session_numeric_rule(size_t number) noexcept {
