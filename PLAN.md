@@ -2,15 +2,14 @@
 
 ## Current five-campaign authorization — C149–153 / larch181–185
 
-The authorization is **3/5 ACTIVE**, from verified clean baseline
-shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run3 completed under
-[CAMPAIGN-151.md](../ckit/CAMPAIGN-151.md): two-argument calls/prototype scopes
-and saved ordinary K1..50. Run4 is selected under
+The authorization is **4/5 ACTIVE**, from verified clean baseline
+shared86d349f/C3e956c8/App20aafeb/libogi cd0b04f. Run4 completed under
 [CAMPAIGN-152.md](../ckit/CAMPAIGN-152.md): void-expression composition and
-saved drift fanout materialization. No Run4 result is claimed. One final scope
-remains unselected, derived from the preceding verified result. Count reviewed
+saved drift fanout materialization. The final Run5 is selected under
+[CAMPAIGN-153.md](../ckit/CAMPAIGN-153.md): file-scope static assertions and
+random binary sibling regrafts. No Run5 result is claimed. Count reviewed
 four-clean/native-idle checkpoints, finish exactly five campaigns and final audit,
-then **STOP; no sixth**. Earlier outcomes/history remain unchanged.
+then **STOP; no sixth or successor selected**. Earlier outcomes/history remain unchanged.
 
 Preserve decoupled authored full-C grammar, small compiled interfaces/live
 dependencies and practical build/RSS/fanout/ownership feedback. Larch3 retains
@@ -22,6 +21,27 @@ work only, keep receipts external and commits local; no new proof-ledger or
 forced timing/biology gate.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c149153--larch181185) owns selection/progress.
+
+## Run4 — C152 / larch184: complete
+
+Counted once at the [actual checkpoint](../ogi-phylo-results/campaign152-larch184.C8OwsDMW/run4-completion-checkpoint.json),
+2026-10-27 08:36:50.741873 UTC: sharedd558f6e/C973b6cd/App1b0c9b2/libogi
+cd0b04f, four clean/native idle, ancestry and62 frozen entries verified.
+**4/5 ACTIVE**.
+
+App184 source `26425f1`/SCI `f318b18`/guards `1b0c9b2` exposes optional
+saved drift fanout(K,B,WORK,OUTPUT), retaining endpoint-depth radius and closed
+walk_only priority. Same-owner words10..13 use existing COUNT1/final B2..4
+SCAN→GEN→PREP bank and ordered ADD; no owner/quota/report/native-algorithm
+change. Actual native/authored begin→step/status pins20/56/30, eleven graph
+occurrences/122N111E, real4-worker SCAN and six GEN/PREP jobs in4+2 packets.
+Entry/post/best/resume and source-free copied payloads remain independently checked.
+[Receipt](../ogi-phylo-results/campaign152-larch184.C8OwsDMW/app-final-summary.md):
+FIRST production3TUs12.621s/144152KiB, Release10/.993s and NEW ASan/TSan2
+.750/1.982s pass. All ten commands exit0, zero warnings/failures/retries/shared
+TUs; no old ports or passing replay. Omitted K1/B1, final/COUNT/cap exclusions,
+cursor binding, copied prewrite and once-only EPIPE/partial ADD prefixes pass.
+No timing-win, biological-gain or full non-ML parity/release claim.
 
 ## Run3 — C151 / larch183: complete
 
