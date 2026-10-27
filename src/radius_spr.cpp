@@ -199,7 +199,7 @@ namespace {
 bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t index,
                 ogi::stop_token stop, working_fitch_detail::scan_index* baseline = nullptr,
                 const working_fitch_detail::scan_index::query_lane* lane = nullptr,
-                const graph* logical_coordinates = nullptr) noexcept {
+                const graph* logical_coordinates = nullptr,bool reuse_scratch=false) noexcept {
   auto& report = job.report; auto& working = *job.working;
   const auto stopped = [&]() noexcept {
     if (!stop.stop_requested()) return false;
@@ -209,7 +209,8 @@ bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t inde
   };
   const auto rollback = [&](const spr_trial_token& token, radius_spr_candidate* record) noexcept {
     const auto start = clock_ns(); error failed{};
-    const bool okay = working.rollback_trial(token, failed);
+    const bool okay = reuse_scratch ? working.rollback_scratch_trial(token,failed)
+                                    : working.rollback_trial(token, failed);
     if (record) {
       record->rollback_ns += clock_ns() - start;
       record->node_slots = working.node_slots(); record->edge_slots = working.edge_slots();
@@ -412,7 +413,7 @@ bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token sto
 }
 bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_t end,
     ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* lane,
-    const graph* logical_coordinates) noexcept {
+    const graph* logical_coordinates,bool reuse_scratch) noexcept {
   const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
   if ((indexed && !lane) || (!indexed &&
       (job.operation.scoring != working_fitch_scoring::full_tree || lane))) {
@@ -436,7 +437,7 @@ bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_
         return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled before candidate");
       }
       ++report.pairs;
-      if (!score_pair(job,job.candidates[i],i,stop,nullptr,lane,logical_coordinates)) return false;
+      if (!score_pair(job,job.candidates[i],i,stop,nullptr,lane,logical_coordinates,reuse_scratch)) return false;
     }
     report.complete = true; return true;
   }();

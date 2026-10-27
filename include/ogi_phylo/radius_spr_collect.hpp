@@ -96,6 +96,7 @@ struct radius_spr_parallel_report {
   // or the larger baseline-build bound. It is not an observed budget peak.
   radius_spr_collect_report scan{};
   bool journal_complete{};
+  spr_trial_history trial_history{spr_trial_history::retain_history};
   uint64_t initialized_lanes{}, active_lanes{}, initialize_ns{}, enumeration_ns{};
   uint64_t source_current_bytes{}, controller_current_bytes{}, reserved_bytes{};
 };
@@ -149,6 +150,12 @@ struct radius_spr_parallel_job {
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
   radius_spr_parallel_report report{};
+  // Explicit private scoring policy. Reuse keeps at most one trial graft and
+  // four edges beyond the fresh baseline. Successful rollback records contain
+  // that baseline's actual slot counts; transient graft IDs repeat. Query/cache
+  // borrows end before reclamation. A failed begin can retain an unpublished
+  // partial tail and stops its range. Logical CAP journals/ranks are unchanged.
+  spr_trial_history trial_history{spr_trial_history::retain_history};
 };
 
 namespace radius_spr_collect_detail {

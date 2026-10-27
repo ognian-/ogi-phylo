@@ -508,6 +508,8 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   if (job.operation.scoring != working_fitch_scoring::full_tree &&
       job.operation.scoring != working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR scoring policy");
+  if(job.trial_history!=spr_trial_history::retain_history && job.trial_history!=spr_trial_history::reuse_scratch)
+    return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR trial history policy");
   const bool all = job.mode == radius_spr_collect_mode::all_profitable;
   if ((job.mode != radius_spr_collect_mode::ranked && !all) ||
       !job.operation.radius || !job.operation.pair_cap ||
@@ -520,7 +522,8 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
       (job.leaf_access != working_fitch_leaf_access::point && job.leaf_access != working_fitch_leaf_access::stream) ||
       job.status != sampling_job_status::pending)
     return fail(err,errc::invalid_graph,job.id,"parallel radius SPR needs a TREE, fresh lanes and complete spans");
-  const auto chunk = job.operation.pair_cap/job.lane_count + uint64_t(job.operation.pair_cap%job.lane_count != 0);
+  const auto chunk = job.trial_history==spr_trial_history::reuse_scratch ? uint64_t{1} :
+    job.operation.pair_cap/job.lane_count + uint64_t(job.operation.pair_cap%job.lane_count != 0);
   uint64_t node_bound{}, edge_bound{}, edges{};
   if (!checked_mul(chunk,4,edges) || !checked_add(source.nodes.size(),chunk,node_bound) ||
       !checked_add(source.edges.size(),edges,edge_bound) || node_bound > uint64_t(__INT64_MAX__) ||
@@ -560,7 +563,8 @@ radius_spr_job parallel_scan(radius_spr_parallel_job& job, size_t index) noexcep
 bool radius_spr_collect_detail::initialize_parallel_lane(radius_spr_parallel_job& job,
     size_t i, error& err) noexcept {
   auto& lane = job.lanes[i]; auto options = job.options; options.memory = lane.working_memory;
-  const auto chunk = job.operation.pair_cap/job.lane_count + uint64_t(job.operation.pair_cap%job.lane_count != 0);
+  const auto chunk = job.trial_history==spr_trial_history::reuse_scratch ? uint64_t{1} :
+    job.operation.pair_cap/job.lane_count + uint64_t(job.operation.pair_cap%job.lane_count != 0);
   const auto began = clock_ns();
   lane.initialized = lane.working->initialize(*job.source,options,err,{chunk});
   lane.initialize_ns = clock_ns()-began; job.report.initialize_ns += lane.initialize_ns;
@@ -605,7 +609,7 @@ bool radius_spr_collect_detail::score_parallel_lane(radius_spr_parallel_job& job
     size_t i,ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* binding) noexcept {
   auto scan = parallel_scan(job,i); auto& lane = job.lanes[i];
   const bool scored = radius_spr_detail::score_range(scan,lane.begin,lane.end,stop,binding,
-    job.logical_work ? job.source : nullptr);
+    job.logical_work ? job.source : nullptr,job.trial_history==spr_trial_history::reuse_scratch);
   lane.status = scan.status; lane.problem = scan.problem; lane.report = scan.report;
   return scored;
 }

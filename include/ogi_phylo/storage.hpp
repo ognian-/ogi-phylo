@@ -82,9 +82,9 @@ template<class T> class table {
   const T& operator[](uint64_t i) const noexcept { return values_.at(size_t(i)); }
 };
 
-// Append-only stable records. The descriptor array may move, but published
-// records never do. A handle is the monotonically assigned element index and
-// remains valid until the owner is destroyed. Deliberately no erase or reuse.
+// Stable records in retained chunks. The descriptor array may move, but
+// surviving records never do. Push appends the next element index; explicit
+// pop_back expires only the removed tail and permits its index to be reused.
 template<class T, size_t ChunkElements = 1024> class append_table {
   static_assert(ogi::is_trivially_copyable_v<T>);
   static_assert(ChunkElements > 0);
@@ -109,7 +109,7 @@ template<class T, size_t ChunkElements = 1024> class append_table {
   bool push(const T& value, uint64_t& index, error& err) noexcept {
     if (!pool_) return fail(err, errc::invalid_graph, 0, "uninitialized append table");
     if (size_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "append handle overflow");
-    if (size_ % ChunkElements == 0) {
+    if (size_ % ChunkElements == 0 && size_ / ChunkElements == chunks_.size()) {
       uint64_t bytes{}, request{};
       constexpr auto padding = alignof(T) > storage_pool::minimum_alignment ? alignof(T) - 1 : 0;
       if (!checked_mul(ChunkElements, sizeof(T), bytes) || !checked_add(bytes, padding, request))
@@ -128,6 +128,9 @@ template<class T, size_t ChunkElements = 1024> class append_table {
     return true;
   }
   uint64_t size() const noexcept { return size_; }
+  // Logical tail removal retains allocated blocks for the next push. Earlier
+  // record addresses stay fixed; references to the removed record expire.
+  bool pop_back() noexcept { if (!size_) return false; --size_; return true; }
   T& operator[](uint64_t i) noexcept { return chunks_[size_t(i / ChunkElements)].data[size_t(i % ChunkElements)]; }
   const T& operator[](uint64_t i) const noexcept { return chunks_[size_t(i / ChunkElements)].data[size_t(i % ChunkElements)]; }
 };

@@ -2029,6 +2029,7 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
   metrics.aggregate_reserved_bytes = admission;
   job.report = {}; job.problem = {}; job.status = sampling_job_status::running;
   auto& report = job.report; auto& scan = report.scan;
+  report.trial_history=job.trial_history;
   const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
   working_fitch_detail::scan_index shared_index{*job.lanes[0].memory};
   working_fitch_detail::scan_index::query_lane bindings[64]{};

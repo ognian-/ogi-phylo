@@ -5,6 +5,7 @@
 namespace ogi_phylo {
 
 inline constexpr uint64_t spr_no_id = __UINT64_MAX__;
+enum class spr_trial_history : uint8_t { retain_history = 0, reuse_scratch = 1 };
 struct spr_node {
   uint64_t source_node{spr_no_id};
   uint64_t parent_edge{spr_no_id}, first_child{spr_no_id}, last_child{spr_no_id}, child_count{};
@@ -77,7 +78,8 @@ struct spr_anchor_provenance {
 
 // A copyable capability for one live owner's single outstanding trial. Copies
 // do not own or resolve it. The owner must outlive every use; no destructor
-// action, ID recycling, or implicit commit occurs. A resolved token is stale.
+// action or implicit commit occurs. A resolved token is stale, including after
+// explicit scratch rollback reuses the discarded trial's physical IDs.
 class spr_trial_token {
   friend class working_tree;
   const working_tree* owner_{};
@@ -177,6 +179,13 @@ class working_tree {
   // records, metrics or the current pending trial. A copied live token works.
   bool commit_trial(const spr_trial_token&, error&) noexcept;
   bool rollback_trial(const spr_trial_token&, error&) noexcept;
+  // Explicit scoring scratch resolution. First restore ordinary rollback's
+  // exact baseline, then remove only this trial's appended graft/edge/index
+  // tails. Their IDs may be reused; all tentative-node/edge borrows must have
+  // ended before this call. Earlier record addresses and IDs stay fixed.
+  // Allocated chunks are retained; token sequences never rewind. Failed begin
+  // staging has no live token and can retain its actual unpublished tail.
+  bool rollback_scratch_trial(const spr_trial_token&, error&) noexcept;
   // Draw ordered pairs from active IDs and reject invalid pairs. This
   // reproducible bounded rejection sampler is not a scored SPR search. State
   // advances for rejected proposals too; exhaustion does not change topology.

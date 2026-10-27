@@ -16,7 +16,7 @@ bool query_baseline(radius_spr_job&, ogi::stop_token,
 bool enumerate_pairs(radius_spr_job&, ogi::stop_token,const working_tree* logical=nullptr) noexcept;
 bool score_range(radius_spr_job&, uint64_t begin, uint64_t end, ogi::stop_token,
                  const working_fitch_detail::scan_index::query_lane* = nullptr,
-                 const graph* logical_coordinates=nullptr) noexcept;
+                 const graph* logical_coordinates=nullptr,bool reuse_scratch=false) noexcept;
 // Replay one already-scored witness on the EXACT restored scan baseline. This
 // concrete tail is shared by strict-best and random walk; it never rescores or
 // assigns any best_* meaning to the choice. Every pending failure is resolved.

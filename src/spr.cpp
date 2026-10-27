@@ -674,6 +674,23 @@ bool working_tree::rollback_trial(const spr_trial_token& token, error& err) noex
   add(metrics.trial_rolled_back); impl_->refresh(metrics);
   add(metrics.trial_rollback_ns,clock_ns()-start); err = {}; return true;
 }
+bool working_tree::rollback_scratch_trial(const spr_trial_token& token,error& err) noexcept {
+  if (!usable() || !impl_->trial_pending || token.owner_ != this ||
+      token.sequence_ != impl_->trial_sequence)
+    return fail(err,errc::invalid_graph,0,"SPR trial token is foreign or stale");
+  auto& m=*impl_;const auto move=m.trial.move;
+  if ((move.new_count!=3 && move.new_count!=4) || m.nodes.size()!=move.new_parent+1 ||
+      m.edges.size()!=move.new_edges[0]+move.new_count || m.active_positions.size()!=m.nodes.size() ||
+      !m.active_ids.size() || m.active_ids[m.active_ids.size()-1]!=move.new_parent ||
+      m.active_positions[size_t(move.new_parent)]!=m.active_ids.size()-1)
+    return fail(err,errc::invalid_graph,0,"SPR scratch trial is not the current append tail");
+  const auto start=clock_ns();
+  m.undo_trial();
+  (void)m.active_positions.pop();(void)m.nodes.pop_back();
+  for(uint32_t i=0;i<move.new_count;++i)(void)m.edges.pop_back();
+  m.trial_pending=false;add(metrics.trial_rolled_back);m.refresh(metrics);
+  add(metrics.trial_rollback_ns,clock_ns()-start);err={};return true;
+}
 
 bool working_tree::random_step(uint64_t& state, uint64_t max_attempts, spr_result& out, error& err) noexcept {
   if (trial_pending()) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
