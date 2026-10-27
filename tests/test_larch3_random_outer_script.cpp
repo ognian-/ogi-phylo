@@ -15,19 +15,19 @@ void check(bool v,int line){if(!v){fprintf(stderr,"random script science asserti
 #define CHECK(v) check(bool(v),__LINE__)
 #define REQUIRE(v) do{if(!(v)){check(false,__LINE__);return;}}while(false)
 byte_view text(const char* s){return {reinterpret_cast<const uint8_t*>(s),strlen(s)};}
-constexpr uint64_t attempts[]{2,3,7,8,11,16,21,30,32,37},sources[]{6,6,9,7,7,7,9,4,8,8},destinations[]{9,8,5,2,4,2,6,9,2,1},
-  scores[]{4,4,4,4,3,4,4,2,5,5},ua_scores[]{0,0,0,0,0,0,0,0,1,1};
-// Literal independent App153 stream. Each alternative applies to a fresh copy
+constexpr uint64_t attempts[]{2,3,7,8,10,11,15,16,18,21},sources[]{6,6,9,7,6,7,8,7,8,9},destinations[]{9,8,5,2,7,4,9,2,9,6},
+  scores[]{4,4,4,4,4,3,4,4,4,4},ua_scores[10]{};
+// Literal independent random-regraft stream. Each alternative applies to a fresh copy
 // of the assigned parent tree; topology/genome/partition/weight union is pure.
 bool expected(bool alternatives,cp::union_model& out){out=rt::base();const auto baseline=rf::initial();
-  if(alternatives)for(unsigned n=0;n<10;++n){auto changed=baseline;if(!changed.tree.valid(sources[n],destinations[n]))return false;
-    changed.tree.apply(sources[n],destinations[n]);uint64_t score{},ua{};int32_t assigned[wt::capacity][3]{};
+  if(alternatives)for(unsigned n=0;n<10;++n){auto changed=baseline;if(!rt::random_apply(changed.tree,sources[n],destinations[n]))return false;
+    uint64_t score{},ua{};int32_t assigned[wt::capacity][3]{};
     if(!changed.tree.score(score,ua,assigned)||score!=scores[n]||ua!=ua_scores[n]||!rt::add_named(out,changed))return false;}
-  if(alternatives&&(out.nodes!=32||out.edges!=61||out.mutations()!=36))return false;
-  return rt::add_named(out,baseline)&&out.nodes==(alternatives?33u:14u)&&out.edges==(alternatives?64u:19u)&&out.mutations()==(alternatives?37u:15u);}
+  if(alternatives&&(out.nodes!=25||out.edges!=45||out.mutations()!=27))return false;
+  return rt::add_named(out,baseline)&&out.nodes==(alternatives?25u:14u)&&out.edges==(alternatives?45u:19u)&&out.mutations()==(alternatives?27u:15u);}
 void literals(){cp::union_model all{},baseline{};REQUIRE(expected(true,all)&&expected(false,baseline));
   CHECK(all.inputs==12&&all.source_nodes==121&&all.source_edges==111&&baseline.inputs==2&&baseline.source_nodes==21&&baseline.source_edges==21&&
-    sources[3]==sources[5]&&destinations[3]==destinations[5]);
+    sources[3]==sources[7]&&destinations[3]==destinations[7]);
   // The two stored DE worlds cost5/8. Snapshot genome order puts AAA first;
   // source seed1975/id12 draws the even value below, independently selecting5.
   ac::projection raw{};for(auto a:ac::base)raw.add(a);raw.finish();uint64_t worlds{},costs[16]{};
@@ -35,7 +35,7 @@ void literals(){cp::union_model all{},baseline{};REQUIRE(expected(true,all)&&exp
   CHECK(ac::world_scores(raw,0,costs,worlds)&&worlds==2&&costs[0]==5&&costs[1]==8&&draw==4845963460270374814ULL&&!(draw%2));}
 struct inventory{larch3::object_handle held[16]{};unsigned size{};};
 larch3::workspace_options options(unsigned workers,bool poison=false){auto o=larch3_test::options(workers==1?storage_backend::chain:storage_backend::cdra,workers);
-  o.aggregate_bytes=2048*mib;if(poison)o.max_nodes=32;return o;}
+  o.aggregate_bytes=2048*mib;if(poison)o.max_nodes=24;return o;}
 bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,inventory& held,error& e,unsigned count=16){larch3::object_handle input{};larch3::resident_merger_begin_report begin{};
   if(!w.load("input",path,input,e)||!w.begin_merger("builder",input,h,begin,e)||!w.drop_graph(input,e))return false;
   for(unsigned n=0;n<count;++n){char name[32]{};snprintf(name,sizeof name,"held%u",n);if(!w.load(name,path,held.held[n],e))return false;++held.size;}return w.object_count()==count;}
@@ -60,12 +60,12 @@ void history(const merge_metrics& m,const cp::union_model& out){CHECK(m.graphs_a
   m.source_nodes==out.source_nodes&&m.source_edges==out.source_edges&&m.duplicate_nodes==out.source_nodes-out.inputs-(out.nodes-1)&&m.duplicate_edges==out.source_edges-out.edges);}
 void native(const larch3::resident_merger_random_rounds_report& r,bool alternatives,bool counted,bool all,const cp::union_model& out){const auto& last=r.last;const auto& prep=last.initial.preparation;
   CHECK(r.admitted&&r.attempted&&r.completed&&!r.cancelled&&r.completed_iterations==1&&r.attempted_iterations==1&&r.iteration_limit_reached&&!r.patience_triggered&&
-    r.attempted_pairs==(alternatives?37u:1u)&&r.rejected_pairs==(alternatives?27u:1u)&&r.generated==(alternatives?10u:0u)&&r.alternatives_added==r.generated&&
+    r.attempted_pairs==(alternatives?21u:1u)&&r.rejected_pairs==(alternatives?11u:1u)&&r.generated==(alternatives?10u:0u)&&r.alternatives_added==r.generated&&
     r.baseline_added==1&&r.public_add_attempts==r.generated+1&&r.observed_pre_iteration_objective==(all?4u:5u)&&r.best_observed_objective==(all?4u:5u)&&
     r.iterations[0].initial_sampled_mutations==5&&r.iterations[0].initial_score==4&&!r.iterations[0].initial_ua_score&&r.iterations[0].sample_id==12&&
     prep.minimum_mutations==5&&prep.minimum_trees==uint64_t(counted)&&prep.count_scope==(counted?tree_count_scope::minimum:tree_count_scope::none)&&
     last.initial.rows[0].sampling.rng_draws==uint64_t(all)&&last.initial.rows[0].sampling.choice_groups==uint64_t(all)&&
-    last.better==(alternatives?2u:0u)&&last.ties==(alternatives?6u:0u)&&last.worse==(alternatives?2u:0u)&&last.baseline.verified&&last.baseline.added&&
+    last.better==(alternatives?1u:0u)&&last.ties==(alternatives?9u:0u)&&!last.worse&&last.baseline.verified&&last.baseline.added&&
     !last.source.current_bytes&&!last.tree.current_bytes&&!last.working.current_bytes&&!last.assigned.current_bytes&&!last.controller.current_bytes);
   for(unsigned i=0;alternatives&&i<10;++i){const auto& a=last.alternatives[i];CHECK(a.id==13+i&&a.ordinal==i&&a.attempt==attempts[i]&&a.src==sources[i]&&a.dst==destinations[i]&&
     a.score==scores[i]&&a.ua_score==ua_scores[i]&&a.generated&&a.add_attempted&&a.added&&a.status==scored_spr_status::scored);}
@@ -141,12 +141,12 @@ void failed_prefix(const char* path,const char* directory){memory_budget typed_m
     larch3::object_handle prior{};larch3::resident_merger_prepared_publish_report pub{};REQUIRE(w.publish_merger_prepared("prior",h,prior,pub,e));
     const auto* original=w.graph_view(prior,e);REQUIRE(original);fitch_test::frozen frozen{*original};const auto current=typed_memory.current(),reserved=w.reserved_bytes();
     CHECK(!w.collect_merger_random_rounds(h,12,policy(true,false,false),result,e)&&e.code==errc::resource_limit&&result.admitted&&!result.completed&&
-      result.attempted_iterations==1&&!result.completed_iterations&&!result.objective_observed&&result.attempted_pairs==37&&result.rejected_pairs==27&&
-      result.generated==10&&result.alternatives_added==10&&!result.baseline_added&&result.public_add_attempts==11&&result.last.baseline.verified&&
-      result.last.baseline.add_attempted&&!result.last.baseline.added&&result.merge.graphs_added==11&&result.merge.add_calls==12&&result.merge.add_failures==1&&
-      result.status.phase==larch3::merger_phase::failed&&result.status.nodes<=32&&!result.last.source.current_bytes&&!result.last.tree.current_bytes&&
+      result.attempted_iterations==1&&!result.completed_iterations&&!result.objective_observed&&result.attempted_pairs==11&&result.rejected_pairs==5&&
+      result.generated==6&&result.alternatives_added==5&&!result.baseline_added&&result.public_add_attempts==6&&result.last.baseline.verified&&
+      !result.last.baseline.add_attempted&&!result.last.baseline.added&&result.merge.graphs_added==6&&result.merge.add_calls==7&&result.merge.add_failures==1&&
+      result.status.phase==larch3::merger_phase::failed&&result.status.nodes<=24&&!result.last.source.current_bytes&&!result.last.tree.current_bytes&&
       !result.last.working.current_bytes&&!result.last.assigned.current_bytes&&!result.last.controller.current_bytes);
-    for(unsigned n=0;n<10;++n){const auto& a=result.last.alternatives[n];CHECK(a.generated&&a.added&&a.id==13+n&&a.attempt==attempts[n]&&
+    for(unsigned n=0;n<6;++n){const auto& a=result.last.alternatives[n];CHECK(a.generated&&a.added==bool(n<5)&&a.id==13+n&&a.attempt==attempts[n]&&
       a.src==sources[n]&&a.dst==destinations[n]&&a.score==scores[n]&&a.ua_score==ua_scores[n]);}
     CHECK(unchanged(frozen,*original)&&w.object_count()==16&&typed_memory.current()==current&&w.reserved_bytes()==reserved);preserve_prior(w,h,held,prior,directory,e);
   }CHECK(!typed_memory.current());
@@ -159,7 +159,7 @@ void failed_prefix(const char* path,const char* directory){memory_budget typed_m
     larch3::dispatch_result d{};REQUIRE(f.begin(text(commands),e)&&f.refine(1,e)==larch3::parse_status::ready);
     CHECK(!f.dispatch(w,output,d,e)&&e.code==errc::resource_limit&&d.committed_commands==1);CHECK(!fflush(output)&&!fseek(output,0,SEEK_END)&&!ftell(output));fclose(output);
     larch3::merger_stats status{};REQUIRE(w.inspect_merger(h,status,e));larch3::object_handle still_held{};
-    CHECK(status.phase==larch3::merger_phase::failed&&status.nodes<=32&&status.problem==result.status.problem&&w.lookup("held0",still_held,e)&&
+    CHECK(status.phase==larch3::merger_phase::failed&&status.nodes<=24&&status.problem==result.status.problem&&w.lookup("held0",still_held,e)&&
       unchanged(frozen,*original)&&w.object_count()==16&&script_memory.current()==current&&w.reserved_bytes()==reserved);
     preserve_prior(w,h,held,prior,directory,e);
   }CHECK(!script_memory.current()&&!parse.current());}
@@ -167,4 +167,4 @@ void failed_prefix(const char* path,const char* directory){memory_budget typed_m
 int main(){literals();char directory[]="/tmp/ogi-random-script-XXXXXX";if(!mkdtemp(directory))return 1;char path[512]{};snprintf(path,sizeof path,"%s/source.pb",directory);
   {memory_budget memory{32*mib},writer{8*mib};graph source{};error e{};if(!ac::ct::emit(source,{.memory=&memory},e)||!save_native(source,path,writer,e))return 1;}
   paired(path,directory,1,true);paired(path,directory,4,true,true);paired(path,directory,1,false);paired(path,directory,1,false,false,true);failed_prefix(path,directory);
-  CHECK(!unlink(path)&&!rmdir(directory));if(!failures)puts("script random outer typed/literal payloads, selected source objectives, native baseline-last failure and source-free ownership pass");return failures?1:0;}
+  CHECK(!unlink(path)&&!rmdir(directory));if(!failures)puts("script random outer typed/literal payloads, selected source objectives, ordered ADD failure and source-free ownership pass");return failures?1:0;}

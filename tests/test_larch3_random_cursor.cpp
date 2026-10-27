@@ -25,21 +25,23 @@ rf::named_tree named(const fc::model& source){rf::named_tree out{};auto& m=out.t
     out.names[n]=source.name[n];for(unsigned s=0;s<3;++s)m.nodes[n].bases[s]=source.state[n][s];}
   for(uint64_t e=0;e<source.edges;++e){const auto& a=source.arcs[e];m.edges[e]={a.parent,a.child,a.weight,true};m.nodes[a.child].parent=a.parent;
     m.nodes[a.child].incoming=e;m.nodes[a.parent].children[m.nodes[a.parent].degree++]=a.child;}return out;}
-struct quiet_truth{uint64_t initial{},final[10]{},last_initial[10]{},src[10]{},dst[10]{},draws[10]{};
+struct quiet_truth{uint64_t initial{},final[10]{},last_initial[10]{},src[10]{},dst[10]{},draws[10]{},pairs[10]{};
+  uint64_t total(uint64_t next)const{uint64_t n{};for(uint64_t i=0;i<next;++i)n+=pairs[i];return n;}
   bool initialize(){const auto m=named(quiet_source());initial=keyed(1979,12);uint64_t state=initial;
-    for(unsigned i=0;i<10;++i)for(unsigned n=0;n<100;++n){last_initial[i]=state;src[i]=1+draw(state,3,draws[i]);dst[i]=draw(state,4,draws[i]);
-      if(m.tree.valid(src[i],dst[i]))return false;final[i]=state;}return true;}
+    for(unsigned i=0;i<10;++i){unsigned accepted{};for(unsigned n=0;n<100&&accepted<10;++n){last_initial[i]=state;src[i]=1+draw(state,3,draws[i]);dst[i]=draw(state,4,draws[i]);
+      ++pairs[i];if(rt::random_valid(m.tree,src[i],dst[i]))++accepted;final[i]=state;}if(accepted!=10)return false;}return true;}
 };
-cp::union_model quiet_expected(uint64_t iterations){cp::union_model out{};const auto m=named(quiet_source());
-  for(uint64_t i=0;i<=iterations;++i)if(!rt::add_named(out,m))return {};return out;}
-constexpr uint64_t attempts[2][10]{{2,3,7,8,11,16,21,30,32,37},{1,3,4,6,7,8,10,11,13,14}},
-  sources[2][10]{{6,6,9,7,7,7,9,4,8,8},{5,2,5,7,2,4,9,8,5,7}},destinations[2][10]{{9,8,5,2,4,2,6,9,2,1},{6,7,2,1,5,1,5,5,9,8}},
-  scores[2][10]{{4,4,4,4,3,4,4,2,5,5},{3,3,2,3,2,2,4,4,4,3}},ua_scores[2][10]{{0,0,0,0,0,0,0,0,1,1},{0,0,0,0,0,0,0,0,0,0}};
+cp::union_model quiet_expected(uint64_t iterations){cp::union_model out{};auto m=named(quiet_source());if(!rt::add_named(out,m))return {};
+  for(uint64_t i=0;i<iterations;++i){for(unsigned n=0;n<10;++n){auto alt=m;if(!rt::random_apply(alt.tree,2,3)||!rt::add_named(out,alt))return {};}
+    if(!rt::add_named(out,m))return {};m.tree.edges[1].weight=m.tree.edges[2].weight=1;}return out;}
+constexpr uint64_t attempts[2][10]{{2,3,7,8,10,11,15,16,18,21},{9,11,12,16,17,19,20,22,23,24}},
+  sources[2][10]{{6,6,9,7,6,7,8,7,8,9},{5,8,7,8,5,2,5,6,2,4}},destinations[2][10]{{9,8,5,2,7,4,9,2,9,6},{9,2,6,1,6,7,2,1,5,1}},
+  scores[2][10]{{4,4,4,4,4,3,4,4,4,4},{4,3,3,3,4,4,3,4,3,3}},ua_scores[2][10]{};
 rf::named_tree second_tree(){rf::named_tree out{};auto& m=out.tree;m.slots=m.count=m.source_nodes=10;m.edge_slots=9;
-  constexpr uint64_t parent[]{0,1,1,3,3,4,4,6,6};constexpr float weight[]{-0.0f,2,1,6,1,1,8,1,1};
-  constexpr uint8_t names[]{0,0,'a',0,0,'c',0,'d','b','e'};
+  constexpr uint64_t parent[]{0,1,1,3,3,4,4,7,7};constexpr float weight[]{-0.0f,2,3,1,1,1,1,8,9};
+  constexpr uint8_t names[]{0,0,'a',0,0,'c','b',0,'d','e'};
   for(uint64_t n=0;n<10;++n){m.active[n]=n;m.nodes[n].active=true;m.nodes[n].kind=!n?node_kind::ua:names[n]?node_kind::leaf:node_kind::inner;out.names[n]=names[n];}
-  m.nodes[4].bases[1]=m.nodes[7].bases[1]=1;constexpr unsigned colored[]{6,8,9};for(auto n:colored)m.nodes[n].bases[0]=m.nodes[n].bases[1]=1;
+  m.nodes[8].bases[1]=1;constexpr unsigned colored[]{4,6,7,9};for(auto n:colored)m.nodes[n].bases[0]=m.nodes[n].bases[1]=1;
   for(uint64_t e=0;e<9;++e){const auto n=e+1;m.edges[e]={parent[e],n,weight[e],true};m.nodes[n].parent=parent[e];m.nodes[n].incoming=e;
     m.nodes[parent[e]].children[m.nodes[parent[e]].degree++]=n;}return out;}
 bool embedded(const cp::union_model& source,const rf::named_tree& tree){cp::union_model want{};if(!rt::add_named(want,tree))return false;uint64_t map[64]{};
@@ -57,19 +59,19 @@ bool minimum(const cp::union_model& p,uint64_t& score,uint64_t& worlds){uint64_t
     if(complete){ready[n]=true;costs[n]=total;counts[n]=product;}}
   if(!ready[root])return false;score=costs[root];worlds=counts[root];return true;}
 bool positive_expected(unsigned iterations,cp::union_model& out){if(!iterations||iterations>2)return false;out=rt::base();for(unsigned i=0;i<iterations;++i){const auto base=i?second_tree():rf::initial();
-    if(i){uint64_t score{},worlds{};if(!embedded(out,base)||!minimum(out,score,worlds)||score!=2||worlds!=1)return false;}
-    for(unsigned n=0;n<10;++n){auto changed=base;if(!changed.tree.valid(sources[i][n],destinations[i][n]))return false;changed.tree.apply(sources[i][n],destinations[i][n]);
+    if(i){uint64_t score{},worlds{};if(!embedded(out,base)||!minimum(out,score,worlds)||score!=3||worlds!=1)return false;}
+    for(unsigned n=0;n<10;++n){auto changed=base;if(!rt::random_apply(changed.tree,sources[i][n],destinations[i][n]))return false;
       uint64_t score{},ua{};int32_t assigned[wt::capacity][3]{};if(!changed.tree.score(score,ua,assigned)||score!=scores[i][n]||ua!=ua_scores[i][n]||!rt::add_named(out,changed))return false;}
     if(!rt::add_named(out,base))return false;}return true;}
 void literals(){static_assert(larch3::random_run_options{}.total_iterations==10&&larch3::random_run_options{}.rounds.patience==0);
-  quiet_truth truth{};REQUIRE(truth.initialize());constexpr uint64_t finals[]{5926468856880534041ULL,8737924809075176294ULL,14134047198841053ULL,17364380769020037670ULL,
-    1635433550289957105ULL,2854085337785553765ULL,10603343285570269283ULL,13043306231679897543ULL,14619713731867985080ULL,13236259255321922314ULL};
-  CHECK(truth.initial==15525607012204094028ULL);for(unsigned i=0;i<10;++i)CHECK(truth.final[i]==finals[i]&&truth.draws[i]==200);
-  // Bound3 rejects only raw0; invertible nonzero xorshift and odd multiply
-  // never produce0. Bound4 rejects none: exactly2000 real draws for1000 pairs.
-  const auto quiet=quiet_expected(10);CHECK(quiet.nodes==4&&quiet.edges==3&&quiet.mutations()==1&&quiet.inputs==11&&quiet.source_nodes==44&&quiet.source_edges==33);
-  cp::union_model first{},all{};REQUIRE(positive_expected(1,first)&&positive_expected(2,all));CHECK(first.nodes==33&&first.edges==64&&first.mutations()==37&&
-    all.nodes==48&&all.edges==102&&all.mutations()==55&&all.inputs==23&&all.source_nodes==231&&all.source_edges==210);}
+  quiet_truth truth{};REQUIRE(truth.initialize());constexpr uint64_t finals[]{5516841673101089582ULL,6894486072655769542ULL,16626734196817641411ULL,13944456629706632134ULL,
+    4616319079944411423ULL,11030546309922643314ULL,3917701013077259802ULL,18388457350350388026ULL,17714961090650387346ULL,13765646740078806686ULL},pairs[]{64,39,65,36,70,48,53,53,46,37};
+  CHECK(truth.initial==15525607012204094028ULL);for(unsigned i=0;i<10;++i)CHECK(truth.final[i]==finals[i]&&truth.pairs[i]==pairs[i]&&truth.draws[i]==2*pairs[i]);
+  // Bound3 rejects only raw0; nonzero xorshift and odd multiply never produce0.
+  // Bound4 rejects none, so511 proposal pairs consume exactly1022 draws.
+  const auto quiet=quiet_expected(10);CHECK(quiet.nodes==4&&quiet.edges==3&&quiet.mutations()==1&&quiet.inputs==111&&quiet.source_nodes==444&&quiet.source_edges==333);
+  cp::union_model first{},all{};REQUIRE(positive_expected(1,first)&&positive_expected(2,all));CHECK(first.nodes==25&&first.edges==45&&first.mutations()==27&&
+    all.nodes==40&&all.edges==82&&all.mutations()==42&&all.inputs==23&&all.source_nodes==231&&all.source_edges==210);}
 struct inventory{larch3::object_handle held[16]{};};
 larch3::workspace_options options(unsigned workers){auto p=larch3_test::options(workers==1?storage_backend::chain:storage_backend::cdra,workers);p.aggregate_bytes=2048*mib;return p;}
 bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,inventory& held,error& e){larch3::object_handle source{};larch3::resident_merger_begin_report b{};
@@ -108,32 +110,32 @@ void quiet_chunk(const larch3::resident_merger_random_chunk_report& r,const quie
   CHECK(r.admitted&&r.completed&&!r.cancelled&&r.problem==errc::none&&!r.problem_offset&&r.start==12&&r.first_iteration==first&&r.before.next_iteration==first&&
     r.resumed_previous==bool(first)&&r.run_completed==terminal&&r.chunk_limit_reached==!terminal&&r.operation.total_iterations==p.total_iterations&&
     r.operation.rounds.patience==p.rounds.patience&&r.caller_report_bytes==sizeof r&&a.initialized&&!a.failed&&a.terminal==terminal&&a.objective_observed&&
-    a.next_iteration==next&&a.attempted_iterations==next&&a.completed_iterations==next&&a.attempted_pairs==100*next&&a.rejected_pairs==100*next&&!a.generated&&
-    !a.alternatives_added&&a.baseline_added==next&&a.public_add_attempts==next&&a.initial_rng_state==truth.initial&&a.final_rng_state==truth.final[next-1]&&
-    a.rng_draws==200*next&&a.observed_pre_iteration_objective==1&&a.best_observed_objective==1&&a.idle_iterations==next-1&&
+    a.next_iteration==next&&a.attempted_iterations==next&&a.completed_iterations==next&&a.attempted_pairs==truth.total(next)&&a.rejected_pairs==truth.total(next)-10*next&&a.generated==10*next&&
+    a.alternatives_added==10*next&&a.baseline_added==next&&a.public_add_attempts==11*next&&a.initial_rng_state==truth.initial&&a.final_rng_state==truth.final[next-1]&&
+    a.rng_draws==2*truth.total(next)&&a.observed_pre_iteration_objective==1&&a.best_observed_objective==1&&a.idle_iterations==next-1&&
     a.patience_triggered==patience&&a.iteration_limit_reached==(next==p.total_iterations)&&w.admitted&&w.completed&&!w.cancelled&&
-    w.start==12&&w.count==1&&w.completed_iterations==count&&w.attempted_iterations==count&&w.attempted_pairs==100*count&&w.rejected_pairs==100*count&&!w.generated&&
-    !w.alternatives_added&&w.baseline_added==count&&w.public_add_attempts==count&&w.initial_rng_state==(first?truth.final[first-1]:truth.initial)&&
-    w.final_rng_state==truth.final[next-1]&&w.rng_draws==200*count);
+    w.start==12&&w.count==1&&w.completed_iterations==count&&w.attempted_iterations==count&&w.attempted_pairs==truth.total(next)-truth.total(first)&&w.rejected_pairs==w.attempted_pairs-10*count&&w.generated==10*count&&
+    w.alternatives_added==10*count&&w.baseline_added==count&&w.public_add_attempts==11*count&&w.initial_rng_state==(first?truth.final[first-1]:truth.initial)&&
+    w.final_rng_state==truth.final[next-1]&&w.rng_draws==2*(truth.total(next)-truth.total(first)));
   for(uint64_t i=0;i<count;++i){const auto global=first+i;const auto& t=w.iterations[i];CHECK(t.iteration==global&&t.sample_id==12+11*global&&t.attempted&&t.prepared&&
     t.completed&&!t.cancelled&&t.objective_observed&&t.initial_sampled_mutations==1&&t.initial_score==1&&t.initial_ua_score==1&&t.observed_pre_iteration_objective==1&&
-    t.best_observed_objective==1&&t.idle_iterations==global&&t.attempted_pairs==100&&t.rejected_pairs==100&&!t.generated&&!t.better&&!t.ties&&!t.worse&&
-    !t.alternatives_added&&t.baseline_added==1&&t.public_add_attempts==1&&t.initial_rng_state==(global?truth.final[global-1]:truth.initial)&&
-    t.final_rng_state==truth.final[global]&&t.rng_draws==200);}
-  const auto& last=w.last;const auto index=next-1;CHECK(last.completed&&last.prepared&&!last.source_too_small&&!last.alternative_limit_reached&&last.attempt_limit_reached&&
-    last.sample_id==12+11*index&&last.attempted_pairs==100&&last.rejected_pairs==100&&!last.generated&&last.baseline_added==1&&last.baseline.verified&&last.baseline.added&&
-    last.last_proposal.attempt==100&&last.last_proposal.src==truth.src[index]&&last.last_proposal.dst==truth.dst[index]&&last.last_proposal.status==scored_spr_status::exhausted&&
+    t.best_observed_objective==1&&t.idle_iterations==global&&t.attempted_pairs==truth.pairs[global]&&t.rejected_pairs==truth.pairs[global]-10&&t.generated==10&&!t.better&&t.ties==10&&!t.worse&&
+    t.alternatives_added==10&&t.baseline_added==1&&t.public_add_attempts==11&&t.initial_rng_state==(global?truth.final[global-1]:truth.initial)&&
+    t.final_rng_state==truth.final[global]&&t.rng_draws==2*truth.pairs[global]);}
+  const auto& last=w.last;const auto index=next-1;CHECK(last.completed&&last.prepared&&!last.source_too_small&&last.alternative_limit_reached&&!last.attempt_limit_reached&&
+    last.sample_id==12+11*index&&last.attempted_pairs==truth.pairs[index]&&last.rejected_pairs==truth.pairs[index]-10&&last.generated==10&&last.baseline_added==1&&last.baseline.verified&&last.baseline.added&&
+    last.last_proposal.attempt==truth.pairs[index]&&last.last_proposal.src==truth.src[index]&&last.last_proposal.dst==truth.dst[index]&&last.last_proposal.status==scored_spr_status::scored&&
     last.last_proposal.initial_rng_state==truth.last_initial[index]&&last.last_proposal.final_rng_state==truth.final[index]&&last.last_proposal.rng_draws==2&&
     last.initial.snapshot.nodes==4&&last.initial.snapshot.edges==3&&last.initial.snapshot.mutations==1&&last.initial.preparation.minimum_mutations==1&&
     last.initial.rows[0].id==12+11*index&&last.initial.rows[0].sampling.selected_mutations==1&&last.initial.rows[0].score==1&&last.initial.rows[0].ua_score==1&&
-    !last.assigned.peak_bytes&&last.working.peak_bytes&&last.tree.peak_bytes);retired(last);const auto out=quiet_expected(next);history(w.merge,out);
+    last.assigned.peak_bytes&&last.working.peak_bytes&&last.tree.peak_bytes);retired(last);const auto out=quiet_expected(next);history(w.merge,out);
   CHECK(w.status.nodes==4&&w.status.edges==3);}
 void quiet_owned(const char* path,const char* directory){quiet_truth truth{};REQUIRE(truth.initialize());memory_budget main{64*mib};error e{};
   {larch3::workspace w{main,options(1)};larch3::merger_handle h{};inventory held{};REQUIRE(open(w,path,h,held,e));const auto* original=w.graph_view(held.held[0],e);REQUIRE(original);
     fitch_test::frozen frozen{*original};const auto current=main.current(),reserved=w.reserved_bytes();const auto p=policy();larch3::resident_merger_random_chunk_report r{};
     REQUIRE(w.begin_merger_random(h,12,p,r,e));quiet_chunk(r,truth,0,1,p);status(w,h,main,p,r.after,e);const uint64_t caps[]{4,4,1};uint64_t first=1;
     for(auto cap:caps){REQUIRE(w.step_merger_random(h,cap,r,e));quiet_chunk(r,truth,first,cap,p);status(w,h,main,p,r.after,e);first+=cap;}
-    CHECK(first==10&&r.after.terminal&&r.after.iteration_limit_reached&&!r.after.patience_triggered&&r.after.rng_draws==2000&&r.after.baseline_added==10&&
+    CHECK(first==10&&r.after.terminal&&r.after.iteration_limit_reached&&!r.after.patience_triggered&&r.after.rng_draws==1022&&r.after.baseline_added==10&&
       unchanged(frozen,*original)&&w.object_count()==16&&main.current()==current&&w.reserved_bytes()==reserved);
     source_free(w,h,held,directory,quiet_expected(10),e);
   }CHECK(!main.current());}
@@ -146,18 +148,18 @@ void quiet_external(const char* path,const char* directory){quiet_truth truth{};
     REQUIRE(w.collect_merger_random_chunk(h,12,p,state,last,e));quiet_chunk(last,truth,4,3,p);
     CHECK(state.merger.owner==&w&&state.merger.generation==h.generation&&state.start==12&&state.operation.rounds.patience==6&&state.operation.total_iterations==10&&
       state.progress.next_iteration==7&&state.progress.terminal&&state.progress.patience_triggered&&!state.progress.iteration_limit_reached&&state.progress.idle_iterations==6&&
-      state.progress.rng_draws==1400&&state.progress.final_rng_state==truth.final[6]&&state.progress.public_add_attempts==7&&unchanged(frozen,*original)&&
+      state.progress.rng_draws==750&&state.progress.final_rng_state==truth.final[6]&&state.progress.public_add_attempts==77&&unchanged(frozen,*original)&&
       w.object_count()==16&&main.current()==current&&w.reserved_bytes()==reserved);
     source_free(w,h,held,directory,quiet_expected(7),e);
   }CHECK(!main.current());}
 void positive_work(const larch3::resident_merger_random_rounds_report& r,unsigned iteration,bool single){const auto& last=r.last;const auto& t=r.iterations[single?0:iteration];
-  constexpr uint64_t pairs[]{37,14},draws[]{74,28},rng[]{1643547954991872441ULL,4215261765260101728ULL},pre[]{5,2},fitch[]{4,2};
+  constexpr uint64_t pairs[]{21,24},draws[]{42,48},rng[]{11330314386948589888ULL,2940876657738626175ULL},pre[]{5,3},fitch[]{4,3};
   CHECK(r.admitted&&r.completed&&!r.cancelled&&r.start==12&&r.count==1&&t.iteration==iteration&&t.sample_id==12+11*iteration&&t.attempted&&t.prepared&&t.completed&&
     t.objective_observed&&t.observed_pre_iteration_objective==pre[iteration]&&t.best_observed_objective==pre[iteration]&&!t.idle_iterations&&
     t.initial_sampled_mutations==pre[iteration]&&t.initial_score==fitch[iteration]&&!t.initial_ua_score&&t.attempted_pairs==pairs[iteration]&&
     t.rejected_pairs==pairs[iteration]-10&&t.generated==10&&t.alternatives_added==10&&t.baseline_added==1&&t.public_add_attempts==11&&
     t.initial_rng_state==(iteration?rng[0]:keyed(1979,12))&&t.final_rng_state==rng[iteration]&&t.rng_draws==draws[iteration]&&
-    t.better==(iteration?0u:2u)&&t.ties==(iteration?3u:6u)&&t.worse==(iteration?7u:2u));
+    t.better==(iteration?0u:1u)&&t.ties==(iteration?6u:9u)&&t.worse==(iteration?4u:0u));
   if(single)CHECK(r.completed_iterations==1&&r.attempted_iterations==1&&r.attempted_pairs==pairs[iteration]&&r.rejected_pairs==pairs[iteration]-10&&r.generated==10&&
     r.baseline_added==1&&r.alternatives_added==10&&r.public_add_attempts==11&&r.initial_rng_state==(iteration?rng[0]:keyed(1979,12))&&r.final_rng_state==rng[iteration]&&r.rng_draws==draws[iteration]);
   if(single||iteration==1){CHECK(last.sample_id==12+11*iteration&&last.prepared&&last.completed&&last.generated==10&&last.alternatives_added==10&&last.baseline_added==1&&
@@ -174,8 +176,8 @@ void positive(const char* path,const char* directory){cp::union_model out{};REQU
   {larch3::workspace w{one_memory,options(4)};larch3::merger_handle h{};inventory held{};REQUIRE(open(w,path,h,held,e));const auto* original=w.graph_view(held.held[0],e);REQUIRE(original);
     fitch_test::frozen frozen{*original};const auto current=one_memory.current(),reserved=w.reserved_bytes();auto p=policy(2,4,true).rounds;p.max_iterations=2;
     REQUIRE(w.collect_merger_random_rounds(h,12,p,one,e));positive_work(one,0,false);positive_work(one,1,false);
-    CHECK(one.completed_iterations==2&&one.attempted_pairs==51&&one.rejected_pairs==31&&one.generated==20&&one.alternatives_added==20&&one.baseline_added==2&&
-      one.public_add_attempts==22&&one.rng_draws==102&&one.final_rng_state==4215261765260101728ULL&&one.observed_pre_iteration_objective==2&&one.best_observed_objective==2&&
+    CHECK(one.completed_iterations==2&&one.attempted_pairs==45&&one.rejected_pairs==25&&one.generated==20&&one.alternatives_added==20&&one.baseline_added==2&&
+      one.public_add_attempts==22&&one.rng_draws==90&&one.final_rng_state==2940876657738626175ULL&&one.observed_pre_iteration_objective==3&&one.best_observed_objective==3&&
       unchanged(frozen,*original)&&w.object_count()==16&&one_memory.current()==current&&w.reserved_bytes()==reserved);history(one.merge,out);source_free(w,h,held,directory,out,e);
   }CHECK(!one_memory.current());
   {larch3::workspace w{chunk_memory,options(4)};larch3::merger_handle h{};inventory held{};REQUIRE(open(w,path,h,held,e));const auto* original=w.graph_view(held.held[0],e);REQUIRE(original);
@@ -183,15 +185,15 @@ void positive(const char* path,const char* directory){cp::union_model out{};REQU
     larch3::resident_merger_random_chunk_report first{},last{};REQUIRE(w.begin_merger_random(h,12,p,first,e));positive_work(first.work,0,true);status(w,h,chunk_memory,p,first.after,e);
     cp::union_model prefix{};REQUIRE(positive_expected(1,prefix));history(first.work.merge,prefix);
     CHECK(first.completed&&!first.run_completed&&first.chunk_limit_reached&&!first.resumed_previous&&first.first_iteration==0&&first.after.next_iteration==1&&
-      !first.after.terminal&&first.after.generated==10&&first.after.public_add_attempts==11&&first.after.best_observed_objective==5&&first.after.rng_draws==74&&
-      first.work.status.nodes==33&&first.work.status.edges==64);
+      !first.after.terminal&&first.after.generated==10&&first.after.public_add_attempts==11&&first.after.best_observed_objective==5&&first.after.rng_draws==42&&
+      first.work.status.nodes==25&&first.work.status.edges==45);
     REQUIRE(w.step_merger_random(h,1,last,e));positive_work(last.work,1,true);status(w,h,chunk_memory,p,last.after,e);history(last.work.merge,out);
     const auto& a=last.after;CHECK(last.completed&&last.run_completed&&!last.chunk_limit_reached&&last.resumed_previous&&last.first_iteration==1&&last.before.next_iteration==1&&
       a.next_iteration==2&&a.terminal&&!a.failed&&a.iteration_limit_reached&&!a.patience_triggered&&a.completed_iterations==2&&a.attempted_iterations==2&&
       a.attempted_pairs==one.attempted_pairs&&a.rejected_pairs==one.rejected_pairs&&a.generated==one.generated&&a.alternatives_added==one.alternatives_added&&
       a.baseline_added==one.baseline_added&&a.public_add_attempts==one.public_add_attempts&&a.initial_rng_state==one.initial_rng_state&&a.final_rng_state==one.final_rng_state&&
-      a.rng_draws==one.rng_draws&&a.observed_pre_iteration_objective==2&&a.best_observed_objective==2&&!a.idle_iterations&&
-      last.work.status.nodes==48&&last.work.status.edges==102&&unchanged(frozen,*original)&&w.object_count()==16&&chunk_memory.current()==current&&w.reserved_bytes()==reserved);
+      a.rng_draws==one.rng_draws&&a.observed_pre_iteration_objective==3&&a.best_observed_objective==3&&!a.idle_iterations&&
+      last.work.status.nodes==40&&last.work.status.edges==82&&unchanged(frozen,*original)&&w.object_count()==16&&chunk_memory.current()==current&&w.reserved_bytes()==reserved);
     source_free(w,h,held,directory,out,e);
   }CHECK(!chunk_memory.current());}
 } // namespace
@@ -199,4 +201,4 @@ int main(){literals();char directory[]="/tmp/ogi-random-cursor-XXXXXX";if(!mkdte
   for(unsigned i=0;i<2;++i){snprintf(paths[i],sizeof paths[i],"%s/source%u.pb",directory,i);memory_budget memory{32*mib},writer{8*mib};graph source{};error e{};
     const bool emitted=i?ac::ct::emit(source,{.memory=&memory},e):fc::emit(quiet_source(),source,{.memory=&memory},e);if(!emitted||!save_native(source,paths[i],writer,e))return 1;}
   quiet_owned(paths[0],directory);quiet_external(paths[0],directory);positive(paths[1],directory);
-  for(const auto* path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("native random cursor continuous2000 draws/P0, cross-chunkP6, exact enriched48/102/55 continuation and owned source-free payload pass");return failures?1:0;}
+  for(const auto* path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));if(!failures)puts("native random cursor continuous1022 draws/P0, cross-chunkP6, exact enriched40/82/42 continuation and owned source-free payload pass");return failures?1:0;}

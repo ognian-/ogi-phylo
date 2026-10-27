@@ -6,6 +6,23 @@ namespace repeated_drift_test {
 using namespace ogi_phylo;
 namespace dt=automatic_rounds_drift_test;namespace rf=weighted_refresh_test;
 namespace wt=radius_walk_test;namespace cp=checkpoint_test;namespace ac=all_collect_test;
+// Random proposals alone admit a binary sibling regraft. The default pure
+// SPR model remains a nonnoop oracle for every collector/walk test.
+inline bool binary_sibling(const wt::model& m,uint64_t src,uint64_t dst){
+  return src<m.slots&&dst<m.slots&&src!=dst&&m.nodes[src].active&&m.nodes[dst].active&&src!=m.root&&dst!=m.root&&
+    m.nodes[src].parent==m.nodes[dst].parent&&m.nodes[src].parent!=wt::none&&m.nodes[m.nodes[src].parent].degree==2;
+}
+inline bool random_valid(const wt::model& m,uint64_t src,uint64_t dst){return m.valid(src,dst)||binary_sibling(m,src,dst);}
+inline bool random_apply(wt::model& m,uint64_t src,uint64_t dst){
+  if(!binary_sibling(m,src,dst)){if(!m.valid(src,dst))return false;m.apply(src,dst);return true;}
+  if(m.slots==wt::capacity||m.edge_slots>4*wt::capacity-3)return false;
+  const auto parent=m.nodes[src].parent,grand=m.nodes[parent].parent,graft=m.slots++;
+  m.edges[m.nodes[src].incoming].active=m.edges[m.nodes[dst].incoming].active=m.edges[m.nodes[parent].incoming].active=false;
+  m.remove(grand,parent);m.nodes[parent].active=false;uint64_t at{};while(at<m.count&&m.active[at]!=parent)++at;if(at==m.count)return false;
+  m.active[at]=m.active[--m.count];m.nodes[graft]={};m.nodes[graft].active=true;m.nodes[graft].kind=node_kind::inner;
+  for(unsigned site=0;site<3;++site)m.nodes[graft].bases[site]=m.nodes[grand].bases[site];
+  m.active[m.count++]=graft;m.add(grand,graft);m.add(graft,dst);m.add(graft,src);return true;
+}
 inline cp::union_model base(){cp::union_model out{};out.nodes=11;out.edges=12;out.inputs=1;out.source_nodes=11;out.source_edges=12;
   for(uint64_t n=0;n<11;++n){auto& r=out.roles[n];r.kind=!n?node_kind::ua:ac::roles[n].name?node_kind::leaf:node_kind::inner;
     r.name=ac::roles[n].name;r.leaves=ac::mask(n);for(unsigned s=0;s<3;++s)r.bases[s]=ac::roles[n].states[s];

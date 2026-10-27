@@ -81,8 +81,8 @@ struct oracle{cp::union_model output{};iteration rows[4]{};uint64_t initial_rng{
       for(uint64_t n=0;n<base.tree.count;++n)if(base.tree.nodes[n].kind==node_kind::leaf)sources[count++]=n;
       for(uint64_t at=0;count>=2&&base.tree.count>=4&&at<p.total_attempts&&r.generated<p.max_alternatives;++at){
         r.last_initial_rng=rng;const auto before=r.draws;r.last_src=sources[draw(rng,count,r.draws)];r.last_dst=draw(rng,base.tree.count,r.draws);
-        r.last_draws=r.draws-before;++r.attempts;r.last_valid=base.tree.valid(r.last_src,r.last_dst);if(!r.last_valid)continue;
-        auto changed=base;changed.tree.apply(r.last_src,r.last_dst);auto& a=r.alternatives[r.generated];a.attempt=r.attempts;a.src=r.last_src;a.dst=r.last_dst;a.rng=rng;
+        r.last_draws=r.draws-before;++r.attempts;r.last_valid=rt::random_valid(base.tree,r.last_src,r.last_dst);if(!r.last_valid)continue;
+        auto changed=base;if(!rt::random_apply(changed.tree,r.last_src,r.last_dst))return false;auto& a=r.alternatives[r.generated];a.attempt=r.attempts;a.src=r.last_src;a.dst=r.last_dst;a.rng=rng;
         if(!changed.tree.score(a.score,a.ua,assigned)||!rt::add_named(output,changed))return false;
         a.nodes=output.nodes;a.edges=output.edges;a.mutations=output.mutations();++r.generated;
         if(a.score<r.score)++r.better;else if(a.score==r.score)++r.ties;else ++r.worse;}
@@ -94,22 +94,23 @@ larch3::random_round_options policy(uint64_t iterations=1,uint64_t patience=1,ui
   p.sample_seed=p.move_seed=1979;p.max_iterations=iterations;p.patience=patience;p.total_attempts=attempts;p.source_bytes=p.tree_bytes=32*mib;return p;}
 void literals(){oracle one{},two{},tiny{},empty{},budget{};REQUIRE(one.initialize(fixture::five,12,policy())&&two.initialize(fixture::five,12,policy(2,4))&&
   tiny.initialize(fixture::tiny,12,policy())&&empty.initialize(fixture::empty,12,policy(4,1))&&budget.initialize(fixture::five,12,policy(1,1,1)));
-  constexpr uint64_t attempt[]{2,3,7,8,11,16,21,30,32,37},src[]{6,6,9,7,7,7,9,4,8,8},dst[]{9,8,5,2,4,2,6,9,2,1},score[]{4,4,4,4,3,4,4,2,5,5},ua[]{0,0,0,0,0,0,0,0,1,1};
-  constexpr uint64_t nodes[]{14,17,17,21,24,24,24,26,30,32},edges[]{19,26,26,35,42,42,42,47,56,61},mutations[]{15,19,19,23,26,26,26,28,33,36};
+  constexpr uint64_t attempt[]{2,3,7,8,10,11,15,16,18,21},src[]{6,6,9,7,6,7,8,7,8,9},dst[]{9,8,5,2,7,4,9,2,9,6},score[]{4,4,4,4,4,3,4,4,4,4},ua[10]{};
+  constexpr uint64_t nodes[]{14,17,17,21,22,25,25,25,25,25},edges[]{19,26,26,35,38,45,45,45,45,45},mutations[]{15,19,19,23,24,27,27,27,27,27};
   const auto& r=one.rows[0];for(unsigned i=0;i<10;++i){const auto& a=r.alternatives[i];CHECK(a.attempt==attempt[i]&&a.src==src[i]&&a.dst==dst[i]&&a.score==score[i]&&a.ua==ua[i]&&
     a.nodes==nodes[i]&&a.edges==edges[i]&&a.mutations==mutations[i]);}
-  CHECK(one.initial_rng==15525607012204094028ULL&&one.final_rng==1643547954991872441ULL&&r.attempts==37&&r.draws==74&&r.better==2&&r.ties==6&&r.worse==2&&
-    r.pre==5&&r.sampled==5&&r.score==4&&!r.ua&&one.output.nodes==33&&one.output.edges==64&&one.output.mutations()==37&&one.output.inputs==12&&
+  CHECK(one.initial_rng==15525607012204094028ULL&&one.final_rng==11330314386948589888ULL&&r.attempts==21&&r.draws==42&&r.better==1&&r.ties==9&&!r.worse&&
+    r.pre==5&&r.sampled==5&&r.score==4&&!r.ua&&one.output.nodes==25&&one.output.edges==45&&one.output.mutations()==27&&one.output.inputs==12&&
     one.output.source_nodes==121&&one.output.source_edges==111);
-  // ALT ordinal5 repeats ordinal3 and still contributes physical input history.
-  CHECK(src[3]==src[5]&&dst[3]==dst[5]&&nodes[3]<nodes[5]&&nodes[4]==nodes[5]&&r.alternatives[9].nodes+1==one.output.nodes&&r.alternatives[9].edges+3==one.output.edges);
-  constexpr uint64_t second_attempt[]{1,3,4,6,7,8,10,11,13,14},second_src[]{5,2,5,7,2,4,9,8,5,7},second_dst[]{6,7,2,1,5,1,5,5,9,8},second_score[]{3,3,2,3,2,2,4,4,4,3};
+  // ALT ordinal7 repeats ordinal3. Regraft ordinal4 already introduces the
+  // fresh baseline roles, but BASE-LAST remains another physical occurrence.
+  CHECK(src[3]==src[7]&&dst[3]==dst[7]&&nodes[3]<nodes[7]&&nodes[6]==nodes[7]&&r.alternatives[9].nodes==one.output.nodes&&r.alternatives[9].edges==one.output.edges);
+  constexpr uint64_t second_attempt[]{9,11,12,16,17,19,20,22,23,24},second_src[]{5,8,7,8,5,2,5,6,2,4},second_dst[]{9,2,6,1,6,7,2,1,5,1},second_score[]{4,3,3,3,4,4,3,4,3,3};
   const auto& s=two.rows[1];for(unsigned i=0;i<10;++i)CHECK(s.alternatives[i].attempt==second_attempt[i]&&s.alternatives[i].src==second_src[i]&&
     s.alternatives[i].dst==second_dst[i]&&s.alternatives[i].score==second_score[i]);
-  CHECK(s.id==23&&s.pre==2&&s.worlds==1&&s.score==2&&s.attempts==14&&s.draws==28&&s.better==0&&s.ties==3&&s.worse==7&&two.attempts==51&&two.generated==20&&
-    two.draws==102&&two.final_rng==4215261765260101728ULL&&!two.patience&&tiny.rows[0].attempts==44&&tiny.rows[0].ties==10&&tiny.final_rng==17762635399466798335ULL&&
-    tiny.output.nodes==10&&tiny.output.edges==15&&tiny.output.mutations()==3&&empty.iterations==2&&empty.patience&&empty.attempts==200&&!empty.generated&&
-    empty.rows[0].final_rng==5926468856880534041ULL&&empty.output.nodes==4&&empty.output.edges==3&&empty.output.mutations()==1&&
+  CHECK(s.id==23&&s.pre==3&&s.worlds==1&&s.score==3&&s.attempts==24&&s.draws==48&&s.better==0&&s.ties==6&&s.worse==4&&two.attempts==45&&two.generated==20&&
+    two.draws==90&&two.final_rng==2940876657738626175ULL&&!two.patience&&tiny.rows[0].attempts==27&&tiny.rows[0].ties==10&&tiny.final_rng==1433925701495150951ULL&&
+    tiny.output.nodes==10&&tiny.output.edges==15&&tiny.output.mutations()==3&&empty.iterations==2&&empty.patience&&empty.attempts==103&&empty.generated==20&&
+    empty.rows[0].final_rng==5516841673101089582ULL&&empty.output.nodes==4&&empty.output.edges==3&&empty.output.mutations()==1&&
     budget.attempts==1&&!budget.generated&&budget.output.nodes==14&&budget.output.edges==19&&budget.output.mutations()==15);
   auto exclude=policy();exclude.root_policy=mutation_record_root_policy::exclude_ua;oracle ua_free{};REQUIRE(ua_free.initialize(fixture::tiny,12,exclude));
   CHECK(ua_free.rows[0].pre==0&&ua_free.rows[0].sampled==1&&ua_free.rows[0].score==1&&ua_free.rows[0].ua==1&&ua_free.rows[0].ties==10);
