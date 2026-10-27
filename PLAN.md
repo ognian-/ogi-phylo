@@ -2,15 +2,15 @@
 
 ## Current five-campaign authorization — C159–163 / larch191–195
 
-The authorization is **1/5 ACTIVE** from the completed clean baseline
-shared 7652847 / C f36bfcf / App c6c77c8 / libogi cd0b04f. Run1 completed at the
-[actual checkpoint](../ogi-phylo-results/campaign159-larch191.D54NtcD4/run1-completion-checkpoint.json),
-2026-10-27 16:19:53.875840 UTC: shared 6a4c34b / C c50b888 / App 30aff12 /
-libogi cd0b04f. Root verified 73 frozen entries, baseline ancestry, four clean
-trees and native idle. Run2 is selected under [CAMPAIGN-160.md](../ckit/CAMPAIGN-160.md);
-three later scopes remain unselected. Complete exactly five new campaigns and
-the final audit, then STOP; no sixth. Earlier completed series, precode plans
-and failed epochs remain unchanged and are never recounted.
+The authorization is **2/5 ACTIVE** from baseline shared 7652847 / C f36bfcf /
+App c6c77c8 / libogi cd0b04f. Run2 completed at the
+[actual checkpoint](../ogi-phylo-results/campaign160-larch192.K6Edx6pS/run2-completion-checkpoint.json),
+2026-10-27 17:05:19.525133 UTC: shared 8814861 / C 08f42c3 / App c4a677d /
+libogi cd0b04f. Root verified 72 frozen entries, Run1 ancestry, four clean trees
+and native idle. Run3 is selected under [CAMPAIGN-161.md](../ckit/CAMPAIGN-161.md);
+two later scopes remain unselected. Complete five campaigns and the final
+audit, then STOP; no sixth. Earlier results, precode plans and failed epochs
+remain unchanged and are never recounted.
 
 Advance authored C syntax/semantic rules and concrete larch2 execution parity
 through small compiled interfaces. Reduce demonstrated coupling while watching
@@ -22,16 +22,30 @@ retry affected work only, without a compulsory timing or biological win.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c159163--larch191195) owns selection/progress.
 
-## Run2 — selected, unqualified
+## Run3 — selected, unqualified
 
-App192 selects an explicit native coordinator commits-only MAIN history mode.
-Mapped scoring and journal selection remain; only accepted replay mutates MAIN,
-so inactive trial tombstones are omitted. Default all-trials and serial behavior
-remain. STAR two-step choices, RNG and canonical payload must agree while
-MAIN slots and remapping shrink honestly; graft IDs are mode-specific.
-See the committed plan.
+App193 selects resident commits-only adoption for existing parallel B2..4
+WALK_FANOUT. Remove discarded-trial MAIN planning and unused fanout padding,
+retain actual mode/graft coordinates and copied report facts, and keep B1,
+default native and walk_only paths. No new option, grammar, bank or owner.
 
-See [CAMPAIGN-160.md](../ckit/CAMPAIGN-160.md). These precode commits precede implementation.
+See [CAMPAIGN-161.md](../ckit/CAMPAIGN-161.md). These precode commits precede implementation.
+
+## Run2 — C160 / larch192: complete
+
+App192 adds explicit coordinator-only commits_only MAIN history beside default
+all_trials. Mapped journals, choices, RNG and genuine replay remain; discarded
+MAIN trials disappear. STAR slots134/393→12/15 and remap536→88 B, with honest
+mode-specific graft IDs. Continuation binds the mode; serial/free/batch reject
+it before mutation. [App receipt](../ogi-phylo-results/campaign160-larch192.K6Edx6pS/app-final-summary.md): all FIRST
+production, Release 10 and NEW ASan/TSan 2 pass, without failures or retries.
+Production took 63.390 s / 154,312 KiB for 46 TUs including six shared;
+ten commands total 130.186 s / 98 TUs and seven inherited warnings, without
+new warnings or runtime diagnostics. Job/continuation grow 8 B each; existing
+step/report layouts remain. Four root-exclusive interleaved 992-pair runs give
+44.979/44.528 ms all_trials versus 30.892/30.297 ms commits_only, with identical
+fresh payloads and no timing threshold. MAIN1027/3012 with 992 rollbacks becomes
+35/36 with zero. These bounded observations make no general timing claim.
 
 ## Run1 — C159 / larch191: complete
 
