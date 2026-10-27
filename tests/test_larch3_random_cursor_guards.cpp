@@ -97,7 +97,7 @@ void full_windows_and_binding(const char* path) {
     REQUIRE(w.collect_merger_random_chunk(h,12,p,cursor,r,e));
     CHECK(r.resumed_previous&&r.first_iteration==1&&r.work.attempted_iterations==4&&r.work.completed_iterations==4&&
       r.before.final_rng_state==prior.final_rng_state&&r.work.initial_rng_state==prior.final_rng_state&&
-      r.after.next_iteration==5&&r.after.attempted_pairs==5&&r.after.public_add_attempts==5&&r.after.rng_draws==10&&
+      r.after.next_iteration==5&&r.after.attempted_pairs==5&&r.after.rejected_pairs==4&&r.after.generated==1&&r.after.alternatives_added==1&&r.after.public_add_attempts==6&&r.after.rng_draws==10&&
       r.after.initial_rng_state==prior.initial_rng_state&&r.after.final_rng_state==r.work.final_rng_state&&r.chunk_limit_reached&&!r.run_completed);
     retired(r);
     // Even duplicate imports advance the native revision; an external one-shot invalidates the binding.
@@ -191,7 +191,7 @@ void cancelled_replacement(const char* path,bool random_first) {
   CHECK(!main.current());
 }
 void terminal_prefix(const char* path,bool poison) {
-  auto o=options();if(poison)o.max_nodes=32;memory_budget main{64*mib};error e{};
+  auto o=options();if(poison)o.max_nodes=24;memory_budget main{64*mib};error e{};
   {
     larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));auto p=normal();p.total_iterations=6;chunk r{};
     if(poison) { p.rounds.max_alternatives=10;p.rounds.total_attempts=100; }
@@ -199,10 +199,11 @@ void terminal_prefix(const char* path,bool poison) {
     CHECK(w.begin_merger_random(h,12,p,r,e)==!poison&&r.admitted&&r.after.initialized&&r.after.terminal&&r.after.failed==poison);
     status before{},after{};REQUIRE(w.inspect_merger_random(h,before,e));const saved cursor{before.state};
     if(poison)CHECK(r.after.attempted_iterations==1&&!r.after.completed_iterations&&!r.after.next_iteration&&
-      r.after.attempted_pairs==37&&r.after.rejected_pairs==27&&r.after.generated==10&&r.after.alternatives_added==10&&
-      !r.after.baseline_added&&r.after.public_add_attempts==11&&r.after.rng_draws==74&&
-      r.after.initial_rng_state==15525607012204094028ULL&&r.after.final_rng_state==1643547954991872441ULL&&
-      r.work.last.baseline.add_attempted&&!r.work.last.baseline.added&&before.status.phase==larch3::merger_phase::failed&&!before.usable);
+      r.after.attempted_pairs==11&&r.after.rejected_pairs==5&&r.after.generated==6&&r.after.alternatives_added==5&&
+      !r.after.baseline_added&&r.after.public_add_attempts==6&&r.after.rng_draws==22&&
+      r.after.initial_rng_state==15525607012204094028ULL&&r.after.final_rng_state==10170139018515497426ULL&&
+      !r.work.last.baseline.add_attempted&&!r.work.last.baseline.added&&r.work.last.alternatives[5].generated&&r.work.last.alternatives[5].add_attempted&&!r.work.last.alternatives[5].added&&
+      before.status.phase==larch3::merger_phase::failed&&!before.usable);
     else CHECK(r.run_completed&&r.after.iteration_limit_reached&&r.after.next_iteration==1&&r.after.completed_iterations==1&&
       !r.after.patience_triggered&&r.after.public_add_attempts==1);
     CHECK(before.initialized&&!before.stale&&before.state.progress.mutation_revision==before.current_revision);retired(r);

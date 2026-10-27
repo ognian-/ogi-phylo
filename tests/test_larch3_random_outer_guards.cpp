@@ -71,16 +71,18 @@ void invalid_plans(const char* path) {
   }
   CHECK(!main.current());
 }
-void zero_valid(const report& r,uint64_t expected) {
+void sibling_alternatives(const report& r,uint64_t expected) {
   const auto& x=r.last;
+  const auto one=r.operation.max_alternatives==1;const uint64_t count=one?1:10,pairs=one?5:64;
   CHECK(r.count==1&&r.caller_report_bytes==sizeof(r)&&r.admitted&&r.attempted&&r.completed&&r.completed_iterations==1&&r.attempted_iterations==1&&
-    r.attempted_pairs==100&&r.rejected_pairs==100&&!r.generated&&!r.alternatives_added&&r.baseline_added==1&&r.public_add_attempts==1&&
-    r.initial_rng_state==15525607012204094028ULL&&r.final_rng_state==5926468856880534041ULL&&r.rng_draws==200&&
-    r.reserved_bytes==expected&&x.completed&&x.prepared&&!x.source_too_small&&x.attempt_limit_reached&&!x.alternative_limit_reached&&
-    x.attempted_pairs==100&&x.rejected_pairs==100&&!x.generated&&!x.alternatives_added&&x.baseline_added==1&&
+    r.attempted_pairs==pairs&&r.rejected_pairs==pairs-count&&r.generated==count&&r.alternatives_added==count&&r.baseline_added==1&&r.public_add_attempts==count+1&&
+    r.initial_rng_state==15525607012204094028ULL&&r.final_rng_state==(one?3180121072283806342ULL:5516841673101089582ULL)&&r.rng_draws==2*pairs&&
+    r.reserved_bytes==expected&&x.completed&&x.prepared&&!x.source_too_small&&!x.attempt_limit_reached&&x.alternative_limit_reached&&
+    x.attempted_pairs==pairs&&x.rejected_pairs==pairs-count&&x.generated==count&&x.alternatives_added==count&&x.baseline_added==1&&
     x.baseline.add_attempted&&x.baseline.added&&x.initial.complete&&x.initial.preparation.minimum_mutations==1&&
-    !x.assigned.allocations&&!x.assigned.peak_bytes&&!x.verification.scoring.allocations&&!x.generation.scoring.allocations);
-  for(const auto& a:x.alternatives)CHECK(!a.generated&&!a.add_attempted&&!a.added);
+    x.assigned.allocations&&x.assigned.peak_bytes&&!x.verification.scoring.allocations&&!x.generation.scoring.allocations);
+  constexpr uint64_t attempts[]{5,12,29,38,40,44,52,55,58,64};
+  for(unsigned i=0;i<10;++i){const auto& a=x.alternatives[i];if(i<count)CHECK(a.generated&&a.add_attempted&&a.added&&a.attempt==attempts[i]&&a.metrics.move.removed_count==3&&a.metrics.move.new_count==3);else CHECK(!a.generated&&!a.add_attempted&&!a.added);}
   retired(r);
 }
 void streamed_admission(const char* path,unsigned variant) {
@@ -92,12 +94,14 @@ void streamed_admission(const char* path,unsigned variant) {
     larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));larch3::object_handle held[16]{};
     if(variant==2)for(unsigned i=0;i<16;++i) { char name[24]{};snprintf(name,sizeof name,"held%u",i);REQUIRE(w.load(name,path,held[i],e)); }
     report r{};const auto memory=observe(main);const auto limits=w.reserved_bytes();
-    CHECK(reservation(limits,o,p)==expected&&w.collect_merger_random_rounds(h,12,p,r,e)==(variant!=0)&&r.reserved_bytes==expected);
+    CHECK(reservation(limits,o,p)==expected&&w.collect_merger_random_rounds(h,12,p,r,e)==(variant==1||variant==2)&&r.reserved_bytes==expected);
     if(!variant)CHECK(!r.admitted&&e.code==errc::resource_limit&&!r.last.initial.snapshot.attempted&&!r.public_add_attempts&&same(memory,observe(main)));
-    else { zero_valid(r,expected);CHECK(main.current()==memory.current&&w.reserved_bytes()==limits&&
+    else if(variant!=3) { sibling_alternatives(r,expected);CHECK(main.current()==memory.current&&w.reserved_bytes()==limits&&
         w.object_count()==uint64_t(variant==2?16:0)&&r.last.assigned.limit_bytes==o.output_bytes&&
         r.last.source.limit_bytes==16*mib&&r.last.tree.limit_bytes==16*mib&&r.last.working.limit_bytes==8*mib); }
-    if(variant==1) { REQUIRE(w.collect_merger_random_rounds(r.before.handle,r.start,r.operation,r,e));zero_valid(r,expected);CHECK(r.merge.graphs_added==3); }
+    else CHECK(r.admitted&&!r.completed&&r.problem==errc::resource_limit&&r.attempted_pairs==5&&r.rejected_pairs==4&&!r.generated&&!r.baseline_added&&!r.public_add_attempts&&
+      r.last.alternatives[0].attempt==5&&r.last.alternatives[0].metrics.accepted==1&&r.merge.graphs_added==1&&r.status.phase==larch3::merger_phase::ready&&main.current()==memory.current&&w.reserved_bytes()==limits);
+    if(variant==1) { REQUIRE(w.collect_merger_random_rounds(r.before.handle,r.start,r.operation,r,e));sibling_alternatives(r,expected);CHECK(r.merge.graphs_added==5); }
     retired(r);
   }
   CHECK(!main.current());
@@ -110,13 +114,14 @@ void continuous_window(const char* path) {
     auto p=normal();p.max_iterations=p.patience=4;report r{};const auto start=__UINT64_MAX__-43;
     REQUIRE(w.collect_merger_random_rounds(h,start,p,r,e));
     CHECK(r.admitted&&r.completed&&r.iteration_limit_reached&&!r.patience_triggered&&r.completed_iterations==4&&
-      r.attempted_pairs==400&&r.rejected_pairs==400&&!r.generated&&!r.alternatives_added&&r.baseline_added==4&&r.public_add_attempts==4&&
-      r.rng_draws==800&&r.reserved_bytes==168*mib&&r.objective_observed&&r.best_observed_objective==1&&r.idle_iterations==3&&
-      r.merge.graphs_added==5&&r.merge.add_calls==5&&!r.merge.add_failures&&r.merge.source_nodes==20&&r.merge.source_edges==15&&!w.object_count());
+      r.attempted_pairs==257&&r.rejected_pairs==217&&r.generated==40&&r.alternatives_added==40&&r.baseline_added==4&&r.public_add_attempts==44&&
+      r.rng_draws==514&&r.reserved_bytes==168*mib&&r.objective_observed&&r.best_observed_objective==1&&r.idle_iterations==3&&
+      r.merge.graphs_added==45&&r.merge.add_calls==45&&!r.merge.add_failures&&r.merge.source_nodes==180&&r.merge.source_edges==135&&!w.object_count());
+    constexpr uint64_t pairs[]{62,82,50,63},states[]{3657696881602910475ULL,9926801758029309642ULL,2808201875205552594ULL,1781291489523744902ULL};
     for(unsigned i=0;i<4;++i) { const auto& t=r.iterations[i];
       CHECK(t.attempted&&t.prepared&&t.completed&&t.objective_observed&&t.iteration==i&&t.sample_id==start+11*i&&
-        t.attempted_pairs==100&&t.rejected_pairs==100&&!t.generated&&!t.alternatives_added&&t.baseline_added==1&&t.public_add_attempts==1&&
-        t.rng_draws==200&&t.initial_rng_state==(i?r.iterations[i-1].final_rng_state:r.initial_rng_state)&&
+        t.attempted_pairs==pairs[i]&&t.rejected_pairs==pairs[i]-10&&t.generated==10&&t.alternatives_added==10&&t.baseline_added==1&&t.public_add_attempts==11&&
+        t.rng_draws==2*pairs[i]&&t.final_rng_state==states[i]&&t.initial_rng_state==(i?r.iterations[i-1].final_rng_state:r.initial_rng_state)&&
         t.observed_pre_iteration_objective==1&&t.best_observed_objective==1&&t.idle_iterations==i);
     }
     CHECK(r.iterations[3].sample_id==__UINT64_MAX__-10&&r.last.sample_id==r.iterations[3].sample_id&&
@@ -147,22 +152,23 @@ void first_output_failure(const char* path) {
   CHECK(!main.current());
 }
 
-void baseline_last_poison(const char* path) {
-  auto o=options();o.max_nodes=32;memory_budget main{64*mib};error e{};
+void alternative_poison(const char* path) {
+  auto o=options();o.max_nodes=24;memory_budget main{64*mib};error e{};
   {
     larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));
     larch3::object_handle prior{};larch3::resident_merger_prepared_publish_report pub{};
     REQUIRE(w.publish_merger_prepared("prior",h,prior,pub,e));const auto* old=w.graph_view(prior,e);REQUIRE(old);
     fitch_test::frozen frozen{*old};auto p=normal();report r{};const auto live=main.current(),held=w.reserved_bytes();
     CHECK(!w.collect_merger_random_rounds(h,12,p,r,e)&&r.admitted&&!r.completed&&r.attempted_iterations==1&&!r.completed_iterations&&
-      r.attempted_pairs==37&&r.rejected_pairs==27&&r.generated==10&&r.alternatives_added==10&&!r.baseline_added&&r.public_add_attempts==11&&
-      !r.objective_observed&&r.last.alternative_limit_reached&&!r.last.attempt_limit_reached&&
-      r.last.baseline.verified&&r.last.baseline.add_attempted&&!r.last.baseline.added&&
-      r.merge.graphs_added==11&&r.merge.add_calls==12&&r.merge.add_failures==1&&r.status.phase==larch3::merger_phase::failed&&
-      r.status.nodes<=32&&main.current()==live&&w.reserved_bytes()==held&&frozen.unchanged(*old));
-    for(unsigned i=0;i<10;++i) { const auto& a=r.last.alternatives[i];
+      r.attempted_pairs==11&&r.rejected_pairs==5&&r.generated==6&&r.alternatives_added==5&&!r.baseline_added&&r.public_add_attempts==6&&
+      !r.objective_observed&&!r.last.alternative_limit_reached&&!r.last.attempt_limit_reached&&
+      r.last.baseline.verified&&!r.last.baseline.add_attempted&&!r.last.baseline.added&&
+      r.merge.graphs_added==6&&r.merge.add_calls==7&&r.merge.add_failures==1&&r.merge.source_nodes==61&&r.merge.source_edges==57&&r.status.phase==larch3::merger_phase::failed&&
+      r.status.nodes<=24&&main.current()==live&&w.reserved_bytes()==held&&frozen.unchanged(*old));
+    for(unsigned i=0;i<5;++i) { const auto& a=r.last.alternatives[i];
       CHECK(a.generated&&a.add_attempted&&a.added&&a.status==scored_spr_status::scored&&a.id==13+i&&a.ordinal==i);
     }
+    const auto& failed=r.last.alternatives[5];CHECK(failed.generated&&failed.add_attempted&&!failed.added&&failed.attempt==11&&failed.src==7&&failed.dst==4&&failed.status==scored_spr_status::scored);
     retired(r);const auto failure=r.status;
     cheap(w,main,h,12,p,r,e);CHECK(r.problem==errc::invalid_graph&&r.status.problem==failure.problem&&r.status.phase==larch3::merger_phase::failed);
     larch3::resident_merger_retire_report retired_owner{};REQUIRE(w.retire_merger(h,retired_owner,e));CHECK(frozen.unchanged(*old));
@@ -178,7 +184,7 @@ int main() {
     if(!(i?ac::ct::emit(g,{.memory=&source},e):fc::emit(two_leaf(),g,{.memory=&source},e))||!save_native(g,paths[i],writer,e))return 1;
   }
   invalid_plans(paths[0]);for(unsigned variant=0;variant<4;++variant)streamed_admission(paths[0],variant);
-  continuous_window(paths[0]);first_output_failure(paths[1]);baseline_last_poison(paths[1]);
+  continuous_window(paths[0]);first_output_failure(paths[1]);alternative_poison(paths[1]);
   for(auto path:paths)CHECK(!unlink(path));CHECK(!rmdir(directory));
   if(!failures)puts("random outer guards pass: one global pair cap, streamed LIMITs/retirement, full ID windows, no public slots, and alternatives-before-baseline failure prefixes");
   return failures?1:0;

@@ -302,7 +302,7 @@ void sticky(larch3::command_frontend& f,larch3::workspace& w,memory_budget& main
   REQUIRE(w.inspect_merger_automatic(h,b,e));unchanged(a,b);
 }
 void dispatch_failures(const char* path,unsigned variant) {
-  auto o=options();if(variant==1)o.output_bytes=1;if(variant==2)o.max_nodes=32;
+  auto o=options();if(variant==1)o.output_bytes=1;if(variant==2)o.max_nodes=24;
   memory_budget main{64*mib},parse{16*mib};error e{};
   {
     larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));
@@ -318,7 +318,7 @@ void dispatch_failures(const char* path,unsigned variant) {
     if(!variant)CHECK(strstr(e.message,"random-round LIMIT plan overflows")&&same(memory,observe(main)));
     fclose(file);REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(cursor.matches(after.state)&&w.graph_view(held,e)&&frozen.unchanged(*graph));
     if(variant!=2)unchanged(before,after);
-    else CHECK(after.status.phase==larch3::merger_phase::failed&&!after.usable&&after.status.nodes<=32);
+    else CHECK(after.status.phase==larch3::merger_phase::failed&&!after.usable&&after.status.nodes<=24);
     sticky(f,w,main,h,variant==2,e);
     if(variant==2) {
       const auto retiring=observe(main);larch3::resident_merger_retire_report retired{};REQUIRE(w.retire_merger(h,retired,e));

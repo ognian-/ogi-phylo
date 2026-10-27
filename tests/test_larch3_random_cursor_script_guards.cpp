@@ -200,7 +200,7 @@ void route_and_preserve(const char* path) {
   CHECK(!main.current()&&!parse.current());
 }
 void admitted_failure(const char* path,bool poison) {
-  auto o=options();if(poison)o.max_nodes=32;memory_budget main{64*mib},parse{16*mib};error e{};
+  auto o=options();if(poison)o.max_nodes=24;memory_budget main{64*mib},parse{16*mib};error e{};
   {
     larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));larch3::object_handle held{};REQUIRE(w.load("held",path,held,e));
     larch3::command_frontend f{parse};larch3::dispatch_result d{};
@@ -218,8 +218,8 @@ void admitted_failure(const char* path,bool poison) {
     status s{};larch3::resident_merger_optimize_status_report automatic{};
     REQUIRE(w.inspect_merger_random(h,s,e)&&w.inspect_merger_automatic(h,automatic,e));
     CHECK(s.initialized&&!s.stale&&!automatic.initialized&&s.state.progress.failed&&s.state.progress.terminal&&!s.state.progress.next_iteration&&
-      s.state.progress.attempted_iterations==1&&!s.state.progress.completed_iterations&&s.state.progress.public_add_attempts==uint64_t(poison?11:0));
-    if(poison)CHECK(s.state.progress.rng_draws==74&&s.status.phase==larch3::merger_phase::failed&&!s.usable);
+      s.state.progress.attempted_iterations==1&&!s.state.progress.completed_iterations&&s.state.progress.public_add_attempts==uint64_t(poison?6:0));
+    if(poison)CHECK(s.state.progress.rng_draws==22&&s.state.progress.generated==6&&s.state.progress.alternatives_added==5&&!s.state.progress.baseline_added&&s.status.phase==larch3::merger_phase::failed&&!s.usable);
     else CHECK(!s.state.progress.rng_draws&&s.ready&&s.usable);
     sticky(f,w,main,h,1,e);REQUIRE(ready(f,"merger_optimize_status(builder);",e));FILE* file=tmpfile();REQUIRE(file);char bytes[8192]{};
     CHECK(f.dispatch(w,file,d,e)&&!d.committed_commands&&read(file,bytes,sizeof bytes)&&
