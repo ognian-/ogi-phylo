@@ -2247,7 +2247,8 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
         scored_spr_job job{}; job.id=sample_id+1+report.generated;
         job.incumbent=&baseline; job.snapshot=&snapshot; job.output=&output;
         job.options={.snapshot=work_options,.output=output_options,.algorithm=algorithm,
-          .seed=move_state,.max_attempts=1,.prescribed=&pair,.prescribed_count=1};
+          .seed=move_state,.max_attempts=1,.prescribed=&pair,.prescribed_count=1,
+          .allow_binary_sibling_regraft=true};
         job.proposals=&native_proposal; job.proposal_capacity=1;
         const bool scored=score_spr_candidate(job,err,options_.cancellation);
         proposal.status=job.status; proposal.problem=job.problem.code; proposal.problem_offset=job.problem.offset;

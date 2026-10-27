@@ -26,6 +26,10 @@ struct scored_spr_options {
   // 1..max_attempts pairs; RNG state stays unchanged. Null means keyed random.
   const scored_spr_pair* prescribed{};
   size_t prescribed_count{};
+  // Random optimization also materializes binary-sibling regrafts, even when
+  // topology is unchanged. Each accepted proposal still gets a fresh snapshot,
+  // Fitch assignment and verification. Default scoring rejects these no-ops.
+  bool allow_binary_sibling_regraft{};
 };
 struct scored_spr_metrics {
   uint64_t initial_state{}, final_state{}, attempted{}, rejected{}, accepted{};

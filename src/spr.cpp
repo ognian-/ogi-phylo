@@ -540,7 +540,7 @@ bool working_tree::initialize(const anchor_handle& handle, const load_options& o
 }
 
 bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
-                              spr_trial_token* token, error& err) noexcept {
+                              spr_trial_token* token, bool allow_siblings, error& err) noexcept {
   if (!usable()) return fail(err, errc::invalid_graph, 0, "SPR owner is uninitialized");
   if (impl_->trial_pending) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
   if (token && impl_->trial_sequence == __UINT64_MAX__)
@@ -559,7 +559,8 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
   const auto source_edge = m.nodes[src].parent_edge, destination_edge = m.nodes[dst].parent_edge;
   const auto old_parent = m.edges[source_edge].parent, destination_parent = m.edges[destination_edge].parent;
   const bool suppress = m.nodes[old_parent].child_count == 2;
-  if (suppress && (dst == old_parent || destination_parent == old_parent))
+  const bool siblings = suppress && destination_parent == old_parent;
+  if (suppress && (dst == old_parent || (siblings && !allow_siblings)))
     return rejected("SPR binary sibling/removed-parent move is a topology no-op", dst);
   uint64_t current = dst, walked = 0;
   while (current != m.root) {
@@ -572,7 +573,7 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
   if ((!suppress && m.live_nodes >= m.options.max_nodes) || (!suppress && m.live_edges >= m.options.max_edges)) {
     fail(err, errc::resource_limit, 0, "SPR live graph limit exceeded"); return failed_allocation();
   }
-  const uint64_t added_edges = suppress ? 4 : 3;
+  const uint64_t added_edges = suppress && !siblings ? 4 : 3;
   if (m.nodes.size() >= uint64_t(__INT64_MAX__) || m.edges.size() > uint64_t(__INT64_MAX__) - added_edges) {
     fail(err, errc::overflow, 0, "SPR stable ID space exhausted"); return failed_allocation();
   }
@@ -589,7 +590,10 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
     result.removed_edges[result.removed_count++] = parent_edge;
     result.removed_edges[result.removed_count++] = sibling_edge;
   }
-  result.removed_edges[result.removed_count++] = destination_edge;
+  // For siblings the destination edge is already the removed sibling edge.
+  // Suppression and regrafting replace the parent directly, without a bridge.
+  if (!siblings) result.removed_edges[result.removed_count++] = destination_edge;
+  const auto regraft_parent = siblings ? grandparent : destination_parent;
   // Every fallible allocation happens before touching published adjacency.
   if (m.active_positions.size() == m.active_positions.capacity()) {
     const auto size = m.active_positions.size();
@@ -603,7 +607,7 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
     if (!m.active_ids.reserve(size ? size*2 : 16,err)) return failed_allocation();
     add(metrics.inventory_growths); add(metrics.inventory_copied_bytes,size*sizeof(uint64_t));
   }
-  const spr_node graft{.genome = m.nodes[destination_parent].genome, .kind = node_kind::inner};
+  const spr_node graft{.genome = m.nodes[regraft_parent].genome, .kind = node_kind::inner};
   if (!m.nodes.push(graft, result.new_parent, err)) return failed_allocation();
   (void)m.active_positions.push(none,err); // Reserved above; cannot allocate/fail.
   auto stage_edge = [&](uint64_t parent, uint64_t child) {
@@ -611,8 +615,8 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
     if (!m.edges.push({.parent = parent, .child = child, .weight = 1.0f}, id, err)) return false;
     result.new_edges[result.new_count++] = id; return true;
   };
-  if ((suppress && !stage_edge(grandparent, result.bridge_child)) ||
-      !stage_edge(destination_parent, result.new_parent) || !stage_edge(result.new_parent, dst) ||
+  if ((suppress && !siblings && !stage_edge(grandparent, result.bridge_child)) ||
+      !stage_edge(regraft_parent, result.new_parent) || !stage_edge(result.new_parent, dst) ||
       !stage_edge(result.new_parent, src)) return failed_allocation();
   if (token && !m.prepare_trial(result,err)) return failed_allocation();
   for (uint32_t i = 0; i < result.removed_count; ++i) m.unlink(result.removed_edges[i]);
@@ -636,14 +640,18 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
 }
 
 bool working_tree::apply(uint64_t src, uint64_t dst, spr_result& out, error& err) noexcept {
-  return apply_impl(src,dst,out,nullptr,err);
+  return apply_impl(src,dst,out,nullptr,false,err);
+}
+
+bool working_tree::apply_regraft(uint64_t src, uint64_t dst, spr_result& out, error& err) noexcept {
+  return apply_impl(src,dst,out,nullptr,true,err);
 }
 
 bool working_tree::begin_trial(uint64_t src, uint64_t dst, spr_result& out,
                                spr_trial_token& token, error& err) noexcept {
   if (trial_pending()) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
   snapshot_timer elapsed{metrics.trial_begin_ns};
-  return apply_impl(src,dst,out,&token,err);
+  return apply_impl(src,dst,out,&token,false,err);
 }
 
 bool working_tree::trial_pending() const noexcept { return usable() && impl_->trial_pending; }

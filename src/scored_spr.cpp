@@ -161,7 +161,10 @@ bool score_spr_candidate(scored_spr_job& job, error& err,
         ++job.metrics.attempted;
         spr_result result{};
         error proposal_error{};
-        if (owner.apply(record.src, record.dst, result, proposal_error)) {
+        const bool applied = options.allow_binary_sibling_regraft
+          ? owner.apply_regraft(record.src,record.dst,result,proposal_error)
+          : owner.apply(record.src,record.dst,result,proposal_error);
+        if (applied) {
           record.accepted = true;
           ++job.metrics.accepted;
           job.metrics.move = result;

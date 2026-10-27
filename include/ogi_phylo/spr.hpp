@@ -96,7 +96,7 @@ class spr_trial_token {
 class working_tree {
   memory_budget* memory_{};
   spr_impl* impl_{};
-  bool apply_impl(uint64_t, uint64_t, spr_result&, spr_trial_token*, error&) noexcept;
+  bool apply_impl(uint64_t, uint64_t, spr_result&, spr_trial_token*, bool, error&) noexcept;
  public:
   mutable spr_metrics metrics{};
   working_tree() noexcept = default;
@@ -154,6 +154,12 @@ class working_tree {
   // slot. Invalid/budget failures leave active topology and out unchanged; a
   // budget failure can retain inactive unpublished slots/capacity. Retry is safe.
   bool apply(uint64_t src, uint64_t destination_child, spr_result& out, error&) noexcept;
+  // Committed regraft for random proposals. Also accepts binary siblings:
+  // replace their parent with one new graft under its grandparent, preserving
+  // topology while giving all three replacement edges unit weights. The graft
+  // inherits its actual regraft parent's genome. Removed-parent destinations
+  // remain invalid; ordinary apply/trials keep rejecting topology no-ops.
+  bool apply_regraft(uint64_t src, uint64_t destination_child, spr_result& out, error&) noexcept;
   // Publish one reversible tentative topology. All fallible staging precedes
   // publication; failure leaves out/token and active topology unchanged, but
   // may retain unpublished stable slots. Queries (including validate, score,
