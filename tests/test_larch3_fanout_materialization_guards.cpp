@@ -47,12 +47,15 @@ void scan_barrier(const char* path){memory_budget main{64*mib},scratch{16*mib};e
     CHECK(!w.walk_merger_fanout(h,1979,16,1,r.common.operation,r.fanout.operation,r.fanout.materialization,r,e)&&e.code==errc::resource_limit&&
       r.common.operation.pair_cap==128&&r.fanout.operation.pair_cap==67&&r.fanout.materialization.lanes==(which==2?1u:4u)&&main.current()==current&&w.reserved_bytes()==held);
     const auto& c=r.common;const auto& waves=r.fanout.materialization_waves;
-    CHECK(!waves.attempted&&!waves.generated&&!waves.last_count&&!waves.last_batch.started&&!waves.preparation_attempted&&!waves.working.owners&&!waves.assigned.owners);
+    CHECK(!waves.attempted&&!waves.generated&&!waves.last_count&&!waves.last_batch.started&&!waves.preparation_attempted&&waves.working.owners==uint64_t(which==1?4:0)&&waves.assigned.owners==waves.working.owners);
     if(!which){CHECK(!c.initial.attempted&&!r.fanout.attempted&&main.allocation_count()==allocations&&main.tracked_copy_bytes()==copies);continue;}
     CHECK(c.reserved_bytes==(which==2?152u:232u)*mib&&c.initial.complete&&c.baseline_added==1&&c.endpoint_added==1&&c.status.phase==larch3::merger_phase::ready&&
       c.merge.graphs_added==3&&c.merge.add_calls==3&&!c.merge.add_failures&&c.merge.source_nodes==31&&c.merge.source_edges==28&&c.merge.duplicate_nodes==17&&c.merge.duplicate_edges==9&&
       r.fanout.attempted&&!r.fanout.completed&&!r.fanout.ranked_moves&&!r.fanout.alternatives_added&&r.fanout.jobs[0].search.incomplete&&r.fanout.jobs[0].search.pairs==67&&
-      r.fanout.search.submitted==1&&r.fanout.search.failed==1&&r.fanout.search.workers_used==1&&!c.source_budget.current_bytes&&!c.controller.current_bytes&&!c.working[0].current_bytes&&!c.assigned[0].current_bytes);
+      r.fanout.jobs[0].status==sampling_job_status::failed&&r.fanout.search.submitted==uint64_t(which==2)&&r.fanout.search.failed==uint64_t(which==2)&&r.fanout.search.workers_used==uint64_t(which==2)&&
+      !c.source_budget.current_bytes&&!c.controller.current_bytes&&!c.working[0].current_bytes&&!c.assigned[0].current_bytes);
+    if(which==1)CHECK(r.fanout.parallel_scan.attempted&&r.fanout.parallel_scan.native.scan.baseline_scored&&r.fanout.parallel_scan.native.scan.incomplete&&
+      !r.fanout.parallel_scan.native.journal_complete&&r.fanout.parallel_scan.native.initialized_lanes==1&&!r.fanout.parallel_scan.batch.started);
     for(const auto& rank:r.fanout.rank)CHECK(!rank.eligible&&!rank.added&&!rank.batch.started&&!rank.jobs[0].assignment.attempted);
     FILE* f=tmpfile();REQUIRE(f);CHECK(larch3::write_merger_walk_fanout_response(f,"copied",r));fclose(f);
     larch3::object_handle out{};larch3::resident_merger_prepared_publish_report published{};larch3::resident_merger_retire_report retired{};
@@ -68,17 +71,17 @@ void copied(const larch3::resident_merger_walk_fanout_report& r){FILE* f=tmpfile
     if(i==4)s.last[1].rank=6;if(i==5)s.last[1].replay.selected.candidate_index=68;if(i==6)s.last[1].preparation.prepared=false;
     if(i==7)s.last[1].prepared_add.attempted=true;if(i==8)s.last[2].initialized=true;if(i==9)s.queries=1;
     f=tmpfile();REQUIRE(f);CHECK(!larch3::write_merger_walk_fanout_response(f,"copied",bad)&&ftell(f)==0);fclose(f);}}
-void generation_failure(const char* path){memory_budget main{64*mib},scratch{16*mib};error e{};
+void scan_baseline_failure(const char* path){memory_budget main{64*mib},scratch{16*mib};error e{};
   {larch3::workspace w{main,options()};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));const auto current=main.current(),held=w.reserved_bytes();auto m=material();m.output_bytes=1;
     larch3::resident_merger_walk_fanout_report r{};CHECK(!w.walk_merger_fanout(h,1979,16,1,walk(),collect(),m,r,e)&&e.code==errc::resource_limit&&r.common.attempted&&!r.common.completed&&main.current()==current&&w.reserved_bytes()==held);
     const auto& c=r.common;const auto& b=r.fanout;const auto& s=b.materialization_waves;
     CHECK(c.reserved_bytes==168*mib+4&&c.baseline_added==1&&c.endpoint_added==1&&c.status.phase==larch3::merger_phase::ready&&c.merge.graphs_added==3&&c.merge.add_calls==3&&!c.merge.add_failures&&
-      c.merge.source_nodes==31&&c.merge.source_edges==28&&b.jobs[0].search.complete&&b.ranked_moves==6&&!b.alternatives_added&&s.lanes==4&&s.lane_reserved_bytes==16*mib+4&&
-      s.attempted==1&&!s.verified&&!s.completed&&s.initialized_lanes==4&&!s.generated&&s.submitted==4&&!s.succeeded&&s.failed==4&&!s.cancelled&&s.last_count==4&&
-      s.last_batch.started&&s.last_batch.workers_used==4&&s.last_batch.submitted==4&&s.last_batch.failed==4&&!s.preparation_attempted&&!s.preparation_submitted&&!s.last_preparation_batch.started);
-    constexpr uint64_t indices[]{16,24,35,45};for(unsigned i=0;i<4;++i){const auto& lane=s.last[i];const auto& a=lane.replay.assignment;
-      CHECK(lane.initialized&&lane.rank==i&&lane.replay.selected.candidate_index==indices[i]&&lane.replay.begun&&lane.replay.rolled_back&&a.attempted&&!a.verified&&a.status==sampling_job_status::failed&&
-        !a.add_attempted&&!a.added&&!lane.preparation.attempted&&!lane.prepared_add.attempted&&!b.rank[i].added);}
+      c.merge.source_nodes==31&&c.merge.source_edges==28&&!b.jobs[0].search.complete&&!b.ranked_moves&&!b.alternatives_added&&s.lanes==4&&s.lane_reserved_bytes==16*mib+4&&
+      !s.attempted&&!s.verified&&!s.completed&&!s.initialized_lanes&&!s.generated&&!s.submitted&&!s.succeeded&&!s.failed&&!s.cancelled&&!s.last_count&&
+      !s.last_batch.started&&!s.preparation_attempted&&!s.preparation_submitted&&!s.last_preparation_batch.started&&b.parallel_scan.attempted&&b.parallel_scan.source_id==16&&
+      b.parallel_scan.native.scan.attempted&&!b.parallel_scan.native.scan.baseline_scored&&b.parallel_scan.native.initialized_lanes==1&&!b.parallel_scan.native.journal_complete&&!b.parallel_scan.batch.started&&!b.parallel_scan.batch.submitted);
+    for(const auto& lane:s.last)CHECK(!lane.initialized&&!lane.replay.eligible&&!lane.replay.assignment.attempted&&!lane.preparation.attempted&&!lane.prepared_add.attempted);
+    for(const auto& rank:b.rank)CHECK(!rank.eligible&&!rank.added&&!rank.jobs[0].assignment.attempted);
     CHECK(s.working.owners==4&&s.working.limit_bytes==16*mib&&!s.working.current_bytes&&s.assigned.owners==4&&s.assigned.limit_bytes==4&&!s.assigned.current_bytes&&
       !c.source_budget.current_bytes&&!c.controller.current_bytes&&!c.working[0].current_bytes&&!c.assigned[0].current_bytes);
     FILE* f=tmpfile();REQUIRE(f);CHECK(larch3::write_merger_walk_fanout_response(f,"copied",r));fclose(f);
@@ -95,7 +98,8 @@ void late_add(const char* path){memory_budget main{64*mib},scratch{16*mib};error
     const auto& c=r.common;const auto& b=r.fanout;const auto& s=b.materialization_waves;
     CHECK(c.reserved_bytes==248*mib&&c.baseline_added==1&&c.endpoint_added==1&&c.merge.graphs_added==7&&c.merge.add_calls==8&&c.merge.add_failures==1&&
       c.merge.source_nodes==78&&c.merge.source_edges==71&&c.status.phase==larch3::merger_phase::failed&&b.attempted&&!b.completed&&b.ranked_moves==6&&b.alternatives_added==4&&
-      b.jobs[0].search.complete&&b.jobs[0].search.pairs==68&&b.jobs[0].search.scored_pairs==66&&b.search.submitted==1&&b.search.succeeded==1&&b.search.workers_used==1);
+      b.jobs[0].search.complete&&b.jobs[0].search.pairs==68&&b.jobs[0].search.scored_pairs==66&&b.search.submitted==4&&b.search.succeeded==4&&b.search.workers_used==4&&
+      b.parallel_scan.attempted&&b.parallel_scan.native.journal_complete&&b.parallel_scan.native.initialized_lanes==4&&b.parallel_scan.native.scan.invalid_pairs==2);
     CHECK(s.lanes==4&&s.lane_reserved_bytes==80*mib&&s.attempted==2&&s.verified==2&&s.completed==1&&s.initialized_lanes==6&&s.generated==6&&s.submitted==6&&s.succeeded==6&&!s.failed&&!s.cancelled&&
       s.last_count==2&&!s.last_row&&s.last_source_id==16&&!s.last_stage&&!s.last_generation&&s.last_batch.started&&s.last_batch.submitted==2&&s.last_batch.succeeded==2&&s.last_batch.workers_used==2&&
       s.preparation_attempted==2&&s.preparation_completed==2&&s.preparation_submitted==6&&s.preparation_succeeded==6&&!s.preparation_failed&&!s.preparation_cancelled&&
@@ -150,4 +154,4 @@ void once(const char* path){memory_budget main{64*mib},parse{16*mib};error e{};
 } // namespace
 int main(){char directory[]="/tmp/ogi-fanout-materialization-guards-XXXXXX";if(!mkdtemp(directory))return 1;char path[512]{};snprintf(path,sizeof path,"%s/star.pb",directory);
   {memory_budget memory{32*mib},writer{8*mib};graph g{};error e{};if(!fc::emit(literal(),g,{.memory=&memory},e)||!save_native(g,path,writer,e))return 1;}
-  cheap(path);scan_barrier(path);generation_failure(path);late_add(path);binding(path);once(path);CHECK(!unlink(path)&&!rmdir(directory));if(!failures)puts("selected fanout materialization guards pass");return failures?1:0;}
+  cheap(path);scan_barrier(path);scan_baseline_failure(path);late_add(path);binding(path);once(path);CHECK(!unlink(path)&&!rmdir(directory));if(!failures)puts("selected fanout materialization guards pass");return failures?1:0;}
