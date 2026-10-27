@@ -528,6 +528,15 @@ void sum_walk_packets(resident_walk_packet_metrics& a,const resident_walk_packet
   sum(a.lookup_scored_pairs,b.lookup_scored_pairs);sum(a.lookup_queries,b.lookup_queries);
   sum(a.lookup_ns,b.lookup_ns);sum(a.physical_queries,b.physical_queries);
 }
+resident_walk_cohort_metrics cohort_metrics(const radius_spr_walk_retained_packet_metrics& r) noexcept {
+  return {r.forks_attempted,r.forks_completed,r.fork_ns,r.promotions_attempted,r.promotions_completed,r.promoted_lanes,r.promotion_ns};
+}
+void sum_walk_cohort(resident_walk_cohort_metrics& a,const resident_walk_cohort_metrics& b) noexcept {
+  const auto sum=[](uint64_t& x,uint64_t y){if(!add(x,y))x=__UINT64_MAX__;};
+  sum(a.forks_attempted,b.forks_attempted);sum(a.forks_completed,b.forks_completed);sum(a.fork_ns,b.fork_ns);
+  sum(a.promotions_attempted,b.promotions_attempted);sum(a.promotions_completed,b.promotions_completed);
+  sum(a.promoted_lanes,b.promoted_lanes);sum(a.promotion_ns,b.promotion_ns);
+}
 void sum_spr_batch(sampling_spr_batch_metrics& total,const sampling_spr_batch_metrics& value) noexcept {
   const auto sum=[](uint64_t& a,uint64_t b){if(!add(a,b))a=__UINT64_MAX__;};
   total.started=total.started||value.started;
@@ -609,10 +618,11 @@ class evaluation_wave_group {
   const graph& output(size_t i) const noexcept { return lanes_[i].output; }
   const merge_preparation& preparation(size_t i) const noexcept { return lanes_[i].preparation; }
   const working_fitch_job& job(size_t i) const noexcept { return lanes_[i].job; }
-  bool walk(sampling_executor& executor,graph& source,radius_spr_walk_job& target,
+  bool walk(sampling_executor& executor,graph* current,radius_spr_walk_job& target,
       uint64_t score,uint64_t ua,radius_spr_rank* ranks,size_t rank_capacity,
       resident_parallel_walk_report& observed,error& err) noexcept {
     retire(); observed.attempted=true; observed.source_id=target.id;
+    if(scan_options_.packet_pairs)target.options.root_boundary=target.working->boundary();
     observed.main_history=target.main_history=radius_spr_walk_main_history::commits_only;
     if(!initialize(err)){target.status=sampling_job_status::failed;target.problem=err;return false;}
     used_=count_;radius_spr_parallel_lane lanes[4]{};
@@ -624,21 +634,23 @@ class evaluation_wave_group {
       ~restore_score(){job.memory=memory;job.options.memory=option;}} restore{target,target.memory,target.options.memory};
     target.memory=&lanes_[0].assigned_memory;target.options.memory=target.memory;
     radius_spr_ranked_packet_job packet{};auto& scan=packet.scan;
-    scan.id=target.id;scan.source=&source;scan.logical_work=target.working;
+    scan.id=target.id;scan.source=scan_options_.packet_pairs?target.working->source():current;scan.logical_work=target.working;
     scan.source_policy=scan_options_.source_policy;
     scan.trial_history=spr_trial_history::reuse_scratch;
     scan.logical_score=score;scan.logical_ua_score=ua;scan.options=target.options;scan.options.memory=nullptr;
-    scan.options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
+    scan.options.root_boundary=scan_options_.packet_pairs?target.working->boundary():
+      root_genome_boundary{&current->genome_storage,current->nodes[current->root].genome};
     scan.algorithm=target.algorithm;scan.operation={target.operation.radius,target.operation.pair_cap,target.scoring};
     scan.leaf_access=target.leaf_access;scan.lanes=lanes;scan.lane_count=count_;
     scan.candidates=target.candidates;scan.candidate_capacity=target.candidate_capacity;
     scan.ranks=ranks;scan.rank_capacity=rank_capacity;
-    auto refresh=target.options;refresh.memory=source.memory;refresh.root_boundary={};
-    if(scan_options_.packet_pairs){radius_spr_walk_uniform_packet_metrics execution{};
-      observed.completed=executor.run_radius_spr_walk_uniform_packets(target,packet,source,refresh,execution,err);
-      observed.execution=execution.trajectory;observed.packets=packet_metrics(execution,target.report.query_count);
+    if(scan_options_.packet_pairs){radius_spr_walk_retained_packet_metrics retained{};
+      observed.completed=executor.run_radius_spr_walk_retained_uniform_packets(target,packet,retained,err);
+      const auto& execution=retained.execution;observed.execution=execution.trajectory;
+      observed.packets=packet_metrics(execution,target.report.query_count);observed.cohort=cohort_metrics(retained);
       observed.last_packets=packet.packets;observed.last_lookup=execution.last_lookup;
-    }else observed.completed=executor.run_radius_spr_walk_trajectory(target,scan,source,refresh,observed.execution,err);
+    }else{auto refresh=target.options;refresh.memory=current->memory;refresh.root_boundary={};
+      observed.completed=executor.run_radius_spr_walk_trajectory(target,scan,*current,refresh,observed.execution,err);}
     observed.last_scan=scan.report;
     for(size_t i=0;i<count_;++i){const auto& lane=lanes[i];auto& out=observed.lanes[i];
       out.begin=lane.begin;out.end=lane.end;out.initialize_ns=lane.initialize_ns;
@@ -2805,6 +2817,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto* checkpoints = feedback ? feedback->checkpoints : nullptr;
   auto* fanout = feedback ? feedback->fanout : nullptr;
   const bool parallel_fanout=fanout && fanout->materialization.lanes>1;
+  const bool retained_packets=parallel_fanout&&fanout->materialization.packet_pairs;
   const bool commits_only=walk&&parallel_fanout;
   auto* all = feedback ? feedback->all : nullptr;
   auto* weighted = feedback ? feedback->weighted : nullptr;
@@ -3038,6 +3051,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               auto& job = walk_jobs[i];
               job.id = start + i; job.working = working[i]; job.memory = scoring_rows.scratch(i,output_memory[i],indexed_walk);
               job.options = options; job.options.memory = job.memory; job.algorithm = algorithm;
+              if(retained_packets)job.options.root_boundary=working[i]->boundary();
               job.operation = walk->operation;
               job.scoring = options_.radius_scoring;
               if (checkpoints) { job.operation.max_steps = 1; job.continuation.enabled = true; }
@@ -3353,7 +3367,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           record.add_ns = clock_ns() - started;
           if (!record.added) { record.problem = err.code; record.problem_offset = err.offset; return false; }
           feedback->added(baseline, i);
-          if (parallel_fanout && !feedback->ranking) {
+          if (parallel_fanout && !feedback->ranking&&!retained_packets) {
             fanout_sources[i]=values[i]; values[i]=nullptr;
           } else {
             values[i]->~graph(); memory_->deallocate(values[i]); values[i] = nullptr;
@@ -3830,6 +3844,25 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         // collector never resamples or changes their trajectory RNG/spending.
         resident_sample_timer fanout_elapsed{fanout->total_ns};
         fanout->attempted = true;
+        if(retained_packets){auto& preparation=fanout->parallel_scan.source_preparation;
+          for(size_t row=0;row<count;++row){
+            ++preparation.attempted;const auto began=clock_ns();
+            const auto allocations=output_memory[row]->allocation_count(),copies=output_memory[row]->tracked_copy_bytes();
+            compact_snapshot_metrics compact{};
+            auto* allocation=memory_->allocate(sizeof(graph),err);
+            bool ready{};
+            if(allocation){fanout_sources[row]=::new(allocation)graph{};
+              auto options=walk_jobs[row].options;options.memory=output_memory[row];options.root_boundary={};
+              ready=snapshot_working_tree_compact(*working[row],*fanout_sources[row],options,compact,err);}
+            preparation.total_ns+=clock_ns()-began;
+            preparation.allocations+=output_memory[row]->allocation_count()-allocations;
+            preparation.copy_bytes+=output_memory[row]->tracked_copy_bytes()-copies;
+            if(compact.remap_bytes>preparation.remap_bytes)preparation.remap_bytes=compact.remap_bytes;
+            if(!ready){auto& observed=fanout->jobs[row];observed.id=walk_jobs[row].id;
+              observed.status=sampling_job_status::failed;observed.problem=err.code;observed.problem_offset=err.offset;return false;}
+            ++preparation.completed;
+          }
+        }
         // Establish every row's actual scan radius before submitting ANY
         // collector. The explicit pair cap still bounds journals/history.
         for (size_t i = 0; i < count; ++i) {
@@ -4304,15 +4337,15 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
             ++phase.attempted_levels;
             for(size_t j=0;j<active_count;++j){const auto row=rows[j];auto& job=packed[j];
               auto& observed=execution.rows[row];observed.attempted=true;++execution.attempted_rows;
-              if(!fanout_sources[row]){job.status=sampling_job_status::failed;
+              if(!retained_packets&&!fanout_sources[row]){job.status=sampling_job_status::failed;
                 fail(err,errc::invalid_graph,row,"parallel checkpoint has no verified CURRENT SOURCE");job.problem=err;return false;}
               const auto& baseline=feedback->assignment(true,row);
               const auto score=job.continuation.initialized ? job.continuation.score : baseline.score;
               const auto ua=job.continuation.initialized ? job.continuation.ua_score : baseline.ua_score;
               resident_parallel_walk_report current{};
-              const bool complete=fanout_bank.walk(executor,*fanout_sources[row],job,score,ua,
+              const bool complete=fanout_bank.walk(executor,fanout_sources[row],job,score,ua,
                 ranks.data()+row*size_t(max_moves),size_t(max_moves),current,err);
-              observed.completed=complete;observed.execution=current.execution;observed.packets=current.packets;
+              observed.completed=complete;observed.execution=current.execution;observed.packets=current.packets;observed.cohort=current.cohort;
               // No outer COUNT batch exists. Every submitted inner task has
               // joined before this coordinator call returns, including errors.
               level.joined=level.joined||current.execution.submitted!=0;
@@ -4323,6 +4356,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
               sum_walk_execution(execution.execution,current.execution);
               sum_walk_execution(phase.execution,current.execution);
               sum_walk_packets(execution.packets,current.packets);sum_walk_packets(phase.packets,current.packets);
+              sum_walk_cohort(execution.cohort,current.cohort);sum_walk_cohort(phase.cohort,current.cohort);
               if(!complete)return false;
               ++execution.completed_rows;
             }
@@ -4398,12 +4432,12 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         for(size_t row=0;row<count;++row){auto& job=walk_jobs[row];auto& observed=phase.rows[row];
           observed.attempted=true;++phase.attempted_rows;
           if(!phase.execution.scan_calls){phase.source_id=job.id;phase.last_row=row;}
-          if(!fanout_sources[row]){job.status=sampling_job_status::failed;
+          if(!retained_packets&&!fanout_sources[row]){job.status=sampling_job_status::failed;
             fail(err,errc::invalid_graph,row,"parallel WALK has no verified CURRENT SOURCE");job.problem=err;return false;}
           const auto& baseline=feedback->assignment(true,row);resident_parallel_walk_report current{};
-          const bool complete=fanout_bank.walk(executor,*fanout_sources[row],job,baseline.score,baseline.ua_score,
+          const bool complete=fanout_bank.walk(executor,fanout_sources[row],job,baseline.score,baseline.ua_score,
             ranks.data()+row*size_t(max_moves),size_t(max_moves),current,err);
-          observed.completed=complete;observed.execution=current.execution;observed.packets=current.packets;
+          observed.completed=complete;observed.execution=current.execution;observed.packets=current.packets;observed.cohort=current.cohort;
           // A later preparation failure must not relabel an earlier physical
           // LAST. Only one scan/lanes copy survives the complete row prefix.
           if(current.execution.scan_calls||!phase.execution.scan_calls){
@@ -4413,6 +4447,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           }
           sum_walk_execution(phase.execution,current.execution);
           sum_walk_packets(phase.packets,current.packets);
+          sum_walk_cohort(phase.cohort,current.cohort);
           if(!complete)return false;
           ++phase.completed_rows;
         }
