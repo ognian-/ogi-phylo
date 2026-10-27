@@ -598,6 +598,7 @@ class evaluation_wave_group {
       uint64_t score,uint64_t ua,radius_spr_rank* ranks,size_t rank_capacity,
       resident_parallel_walk_report& observed,error& err) noexcept {
     retire(); observed.attempted=true; observed.source_id=target.id;
+    observed.main_history=target.main_history=radius_spr_walk_main_history::commits_only;
     if(!initialize(err)){target.status=sampling_job_status::failed;target.problem=err;return false;}
     used_=count_;radius_spr_parallel_lane lanes[4]{};
     for(size_t i=0;i<count_;++i){lanes[i].working=&lanes_[i].working;
@@ -1752,6 +1753,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   if (fanout && !valid_radius_scoring(fanout->operation.scoring))
     return fail(err,errc::invalid_graph,0,"invalid endpoint fanout scoring policy");
   const auto materialization=fanout ? fanout->materialization : fanout_materialization_options{};
+  const bool parallel_walk=walking&&materialization.lanes>1;
   if (!materialization.lanes || materialization.lanes>4 ||
       (materialization.lanes>1 && (!materialization.work_bytes || !materialization.output_bytes)))
     return fail(err,errc::resource_limit,0,"fanout materialization needs lanes1..4; parallel requires COUNT1..4 and positive WORK/OUTPUT limits");
@@ -1765,14 +1767,15 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
     return fail(err, errc::resource_limit, 0, "endpoint fanout needs positive radius/pair cap and max moves1..50");
   if (walking && !validate_radius_spr_walk_selection(checkpoints ? checkpoints->operation : walk->operation, err))
     return false;
-  uint64_t last_id{}, slots{}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
+  uint64_t last_id{}, slots{1}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
   uint64_t fanout_slots{}, fanout_ranks{}, fanout_bytes{};
   const auto replay_capacity = all ? pair_cap : bound;
   const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
   const uint64_t result_size = walking ? sizeof(radius_spr_walk_step) : sizeof(radius_spr_rank);
-  if (!checked_add(start, count - 1, last_id) || !checked_add(pair_cap, walking ? 1 : replay_capacity, slots) ||
+  if (!checked_add(start, count - 1, last_id) ||
+      (!parallel_walk&&!checked_add(pair_cap, walking ? 1 : replay_capacity, slots)) ||
       (walking && !checked_mul(slots, bound, slots)) ||
-      (fanout && (!checked_add(fanout->operation.pair_cap, fanout->operation.max_moves, fanout_slots) ||
+      (fanout && !parallel_walk && (!checked_add(fanout->operation.pair_cap, fanout->operation.max_moves, fanout_slots) ||
                   !checked_add(slots, fanout_slots, slots))) ||
       !checked_mul(slots, 4, edges) || slots > uint64_t(__INT64_MAX__) || edges > uint64_t(__INT64_MAX__) ||
       slots > __SIZE_MAX__ / (2 * sizeof(uint64_t)) ||
@@ -2769,6 +2772,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   auto* checkpoints = feedback ? feedback->checkpoints : nullptr;
   auto* fanout = feedback ? feedback->fanout : nullptr;
   const bool parallel_fanout=fanout && fanout->materialization.lanes>1;
+  const bool commits_only=walk&&parallel_fanout;
   auto* all = feedback ? feedback->all : nullptr;
   auto* weighted = feedback ? feedback->weighted : nullptr;
   auto* radii = feedback ? feedback->radii : nullptr;
@@ -2818,12 +2822,13 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       return fail(err, errc::resource_limit, 0, descent
         ? "SPR descent needs positive radius, pair cap and max epochs"
         : "radius SPR needs positive radius and pair cap");
-    if (!checked_add(pair_cap, collect ? max_moves : 1, additional_slots) ||
+    if(commits_only)additional_slots=1;
+    if ((!commits_only&&!checked_add(pair_cap, collect ? max_moves : 1, additional_slots)) ||
         (weighted && !checked_add(additional_slots,weighted->operation.max_moves,additional_slots)) ||
         (radii && !checked_mul(additional_slots,radii->operation.max_stages,additional_slots)) ||
         !checked_mul(additional_slots, max_epochs, additional_slots) ||
         (walk && !checked_mul(additional_slots, max_steps, additional_slots)) ||
-        (fanout && (!checked_add(fanout->operation.pair_cap, max_moves, fanout_slots) ||
+        (fanout && !commits_only && (!checked_add(fanout->operation.pair_cap, max_moves, fanout_slots) ||
                     !checked_add(additional_slots, fanout_slots, additional_slots))) ||
         !checked_mul(additional_slots, 4, planned_edges) ||
         !checked_mul(count, candidate_cap, journal_count) ||
@@ -4258,6 +4263,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
           const bool searched = [&]() noexcept {
             if (!parallel_fanout) return executor.run_radius_spr_walk(packed,active_count,level.search,err);
             auto& phase=fanout->checkpoint_walk;phase.attempted=true;phase.count=count;
+            phase.main_history=radius_spr_walk_main_history::commits_only;
             auto& execution=phase.level[k];execution.attempted=true;execution.active_rows=active_count;
             ++phase.attempted_levels;
             for(size_t j=0;j<active_count;++j){const auto row=rows[j];auto& job=packed[j];
@@ -4350,6 +4356,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
       const bool searched = walk ? [&]() noexcept {
         if(!parallel_fanout)return executor.run_radius_spr_walk(walk_jobs,count,report.search,err);
         auto& phase=walk->parallel_walk;phase.attempted=true;phase.count=count;
+        phase.main_history=radius_spr_walk_main_history::commits_only;
         for(size_t row=0;row<count;++row){auto& job=walk_jobs[row];auto& observed=phase.rows[row];
           observed.attempted=true;++phase.attempted_rows;
           if(!phase.execution.scan_calls){phase.source_id=job.id;phase.last_row=row;}

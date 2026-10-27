@@ -1319,13 +1319,14 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       fail(err,errc::invalid_graph,0,"automatic drift fanout requires strict ranked collection"); return finish(false);
     }
     if (!validate_radius_spr_walk_selection(walk,err)) return finish(false);
-    uint64_t extra{}, combined{}, slots{}, edge_slots{}, journals{}, step_bytes{}, fanout_bytes{};
+    const bool parallel_walk=with_fanout&&policy.materialization.lanes>1;
+    uint64_t extra{}, combined{}, slots{1}, edge_slots{}, journals{}, step_bytes{}, fanout_bytes{};
     const auto cap = with_fanout && fanout.pair_cap > walk.pair_cap ? fanout.pair_cap : walk.pair_cap;
     if (!checked_add(start,identities,drift_start) || !checked_mul(total,count,extra) ||
         !checked_mul(extra,policy.max_attempts,extra) ||
         !checked_add(identities,extra,combined) || !checked_add(start,combined-1,last_id) ||
-        !checked_add(walk.pair_cap,1,slots) || !checked_mul(slots,walk.max_steps,slots) ||
-        (with_fanout && (!checked_add(slots,fanout.pair_cap,slots) || !checked_add(slots,fanout.max_moves,slots))) ||
+        (!parallel_walk&&!checked_add(walk.pair_cap,1,slots)) || !checked_mul(slots,walk.max_steps,slots) ||
+        (with_fanout && !parallel_walk && (!checked_add(slots,fanout.pair_cap,slots) || !checked_add(slots,fanout.max_moves,slots))) ||
         !checked_mul(slots,4,edge_slots) || edge_slots > uint64_t(__INT64_MAX__) || slots > __SIZE_MAX__/(2*sizeof(uint64_t)) ||
         !checked_mul(count,cap,journals) || !checked_mul(journals,sizeof(radius_spr_candidate),bytes) ||
         !checked_mul(count,walk.max_steps,journals) || !checked_mul(journals,sizeof(radius_spr_walk_step),step_bytes) ||

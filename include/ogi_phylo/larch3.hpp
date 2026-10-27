@@ -1451,6 +1451,8 @@ inline constexpr uint64_t final_walk_step_capacity = 64;
 // B1 retains serial scanning/replay. COUNT1..4/B2..4 uses one explicit bank
 // for coordinator WALK, endpoint SCAN, then selected assignment/preparation.
 // OUTPUT serves as SCORE during WALK/SCAN and is empty before assignment reuse.
+// B2..4 WALK uses commits-only MAIN history: original IDs/addresses stay fixed,
+// but new graft coordinates are actual replay IDs, not B1 trial tombstones.
 struct fanout_materialization_options {
   uint64_t lanes{1}, work_bytes{}, output_bytes{};
 };
@@ -1502,7 +1504,9 @@ struct resident_parallel_walk_row_report {
 // Bank WORK/OUTPUT histories remain only in materialization_waves and include
 // WALK/SCAN/GEN/PREP once. Logical MAIN history stays in the normal WALK row.
 struct resident_parallel_walk_report {
-  bool attempted{}, completed{}; uint64_t source_id{};
+  bool attempted{}, completed{};
+  radius_spr_walk_main_history main_history{radius_spr_walk_main_history::all_trials};
+  uint64_t source_id{};
   radius_spr_walk_trajectory_metrics execution{};
   radius_spr_parallel_report last_scan{};
   resident_fanout_scan_lane_report lanes[4]{};
@@ -1520,6 +1524,7 @@ struct resident_parallel_checkpoint_level_report {
 };
 struct resident_parallel_checkpoint_report {
   bool attempted{}, completed{};
+  radius_spr_walk_main_history main_history{radius_spr_walk_main_history::all_trials};
   uint64_t count{}, attempted_levels{}, completed_levels{};
   radius_spr_walk_trajectory_metrics execution{};
   resident_parallel_checkpoint_level_report level[4]{};

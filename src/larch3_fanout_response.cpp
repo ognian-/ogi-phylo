@@ -369,6 +369,10 @@ bool walk_execution_empty(const radius_spr_walk_trajectory_metrics& e) noexcept 
     !e.submitted&&!e.succeeded&&!e.failed&&!e.cancelled&&!e.aggregate_reserved_bytes&&!e.scan_ns&&!e.refresh_ns&&
     !e.total_ns&&!e.refresh_allocations&&!e.refresh_copy_bytes&&!e.refresh_remap_bytes;
 }
+bool commits_only_history(const radius_spr_walk_step& s) noexcept {
+  return !s.attempted||(s.main_history==radius_spr_walk_main_history::commits_only&&
+    !s.history_attempted&&!s.history_completed&&!s.history_ns&&!s.history_complete);
+}
 bool walk_execution_valid(const radius_spr_walk_trajectory_metrics& e,uint64_t steps,uint64_t lanes,bool complete) noexcept {
   uint64_t tasks{},finished{};
   return e.scan_calls<=steps&&e.refresh_attempted<steps&&e.refresh_completed<=e.refresh_attempted&&
@@ -409,8 +413,9 @@ bool validate_parallel_walk_report(const fanout_materialization_options& o,
   if(!validate_fanout_materialization_options(o,count)||!operation.radius||!operation.pair_cap||
      !operation.max_steps||operation.max_steps>final_walk_step_capacity||r.count>4||r.last_row>=count||
      r.attempted_rows>count||r.completed_rows>r.attempted_rows||r.attempted_rows-r.completed_rows>1)return false;
-  if((!r.attempted&&(r.completed||r.source_id||r.count||r.attempted_rows||r.completed_rows||r.last_row))||
-     (r.attempted&&(o.lanes==1||r.count!=count||!r.attempted_rows||
+  if((!r.attempted&&(r.completed||r.source_id||r.count||r.attempted_rows||r.completed_rows||r.last_row||
+       r.main_history!=radius_spr_walk_main_history::all_trials))||
+     (r.attempted&&(o.lanes==1||r.main_history!=radius_spr_walk_main_history::commits_only||r.count!=count||!r.attempted_rows||
        r.completed!=(r.completed_rows==count)||r.last_row>=r.attempted_rows)))return false;
   radius_spr_walk_trajectory_metrics total{};uint64_t last_row{},source_id{};
   for(size_t row=0;row<4;++row){const auto& v=r.rows[row];const auto& e=v.execution;
@@ -419,7 +424,7 @@ bool validate_parallel_walk_report(const fanout_materialization_options& o,
        !add_walk_execution(total,e))return false;
     if(e.scan_calls)last_row=row;
     if(logical&&o.lanes>1&&row<count){const auto& native=logical->jobs[row].search;
-      if((native.attempted&&!v.attempted)||e.scan_calls>native.attempted_steps||native.attempted_steps-e.scan_calls>1||
+      if(!commits_only_history(native.last)||(native.attempted&&!v.attempted)||e.scan_calls>native.attempted_steps||native.attempted_steps-e.scan_calls>1||
          (v.completed&&(!native.attempted||!native.last.completed))||
          ((native.step_limit_reached||native.no_eligible||native.worsening_budget_exhausted)&&!v.completed))return false;
     }
@@ -443,8 +448,9 @@ bool validate_parallel_checkpoint_report(const fanout_materialization_options& o
   if(!validate_fanout_materialization_options(o,count)||!operation.radius||!operation.pair_cap||
      !operation.max_steps||operation.max_steps>4||r.count>4||r.attempted_levels>operation.max_steps||
      r.completed_levels>r.attempted_levels||r.attempted_levels-r.completed_levels>1||
-     (r.attempted&&(o.lanes==1||r.count!=count||!r.attempted_levels))||
-     (!r.attempted&&(r.completed||r.count||r.attempted_levels||r.completed_levels))||
+     (r.attempted&&(o.lanes==1||r.main_history!=radius_spr_walk_main_history::commits_only||r.count!=count||!r.attempted_levels))||
+     (!r.attempted&&(r.completed||r.count||r.attempted_levels||r.completed_levels||
+       r.main_history!=radius_spr_walk_main_history::all_trials))||
      (r.completed&&r.completed_levels!=r.attempted_levels))return false;
   radius_spr_walk_trajectory_metrics total{};uint64_t last_level{},last_row{};
   for(size_t k=0;k<4;++k){const auto& level=r.level[k];
@@ -462,7 +468,7 @@ bool validate_parallel_checkpoint_report(const fanout_materialization_options& o
       attempted+=v.attempted;completed+=v.completed;
       if(v.execution.scan_calls){last_level=k;last_row=row;}
       if(logical&&o.lanes>1){const auto& source=logical->level[k];const auto& native=source.jobs[row].segment;
-        if(!batch_empty(source.search)||(v.attempted&&!source.jobs[row].active)||
+        if(!batch_empty(source.search)||!commits_only_history(native.last)||(v.attempted&&!source.jobs[row].active)||
            (native.attempted&&!v.attempted)||(v.completed&&source.jobs[row].status!=sampling_job_status::succeeded))return false;
       }
     }
@@ -547,6 +553,7 @@ bool write_parallel_walk_fields(FILE* output,const fanout_materialization_option
   if(o.lanes==1)return true;
   const auto& e=r.execution;
   const number fields[]{{"attempted",r.attempted},{"completed",r.completed},{"source_id",r.source_id},{"lanes",o.lanes},
+    {"main_history",uint64_t(r.main_history)},
     {"count",r.count},{"attempted_rows",r.attempted_rows},{"completed_rows",r.completed_rows},{"last_row",r.last_row},
     {"scan_calls",e.scan_calls},{"refresh_attempted",e.refresh_attempted},{"refresh_completed",e.refresh_completed},
     {"workers_requested",e.workers_requested},{"workers_used",e.workers_used},{"submitted",e.submitted},
@@ -579,6 +586,7 @@ bool write_parallel_checkpoint_fields(FILE* output,const fanout_materialization_
     return true;
   };
   const number fields[]{{"attempted",r.attempted},{"completed",r.completed},{"count",r.count},
+    {"main_history",uint64_t(r.main_history)},
     {"attempted_levels",r.attempted_levels},{"completed_levels",r.completed_levels},
     {"last_level",r.last_level},{"last_row",r.last_row},{"source_id",r.source_id},{"lanes",o.lanes}};
   for(const auto& f:fields)if(fprintf(output," checkpoint_parallel_%s=%llu",f.name,

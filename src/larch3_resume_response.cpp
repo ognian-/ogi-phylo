@@ -234,6 +234,9 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
       work.checkpoint_parallel,work.last[0].id,r.count))return false;
   if(!walk_only&&operation.materialization.lanes>1){
     for(size_t row=0;row<r.count;++row)if(work.last[row].last.attempted){
+      const auto& last=work.last[row].last;
+      if(last.main_history!=radius_spr_walk_main_history::commits_only||last.history_attempted||
+         last.history_completed||last.history_ns||last.history_complete)return false;
       bool attempted=work.walk_parallel.rows[row].attempted;
       if(operation.every_step){attempted=false;
         for(const auto& level:work.checkpoint_parallel.level)attempted=attempted||level.rows[row].attempted;}
