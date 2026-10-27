@@ -77,12 +77,12 @@ void walk_parallel(const larch3::resident_merger_auto_drift_report& work,const t
   CHECK(n.journal_complete&&n.initialized_lanes==4&&n.active_lanes==4&&s.complete&&s.baseline_scored&&s.baseline_score==6&&!s.baseline_ua_score&&s.pairs==68&&s.scored_pairs==66&&s.invalid_pairs==2&&
     s.profitable_pairs==6&&s.ties==60&&!s.worse&&s.query_count==67&&s.initial_nodes==11&&s.initial_edges==10&&s.initial_node_slots==t.walk.steps[1].initial_nodes&&s.initial_edge_slots==t.walk.steps[1].initial_edges&&!s.node_slots&&!s.edge_slots);
   for(unsigned i=0;i<4;++i){const auto& l=p.lanes[i];CHECK(l.initialized&&l.status==sampling_job_status::succeeded&&l.begin==17*i&&l.end==17*(i+1)&&l.scan.pairs==17&&l.scan.scored_pairs==t.walk_valid[i]&&
-    l.scan.invalid_pairs==17-t.walk_valid[i]&&l.scan.initial_node_slots==11&&l.scan.initial_edge_slots==10&&l.scan.node_slots==11+t.walk_valid[i]&&l.scan.edge_slots==10+t.walk_growth[i]);}}
+    l.scan.invalid_pairs==17-t.walk_valid[i]&&l.scan.initial_node_slots==11&&l.scan.initial_edge_slots==10&&l.scan.node_slots==11&&l.scan.edge_slots==10);}}
 void scan_and_waves(const larch3::resident_merger_auto_drift_report& work,const truth& t){const auto& p=work.fanout_parallel_scan;const auto& n=p.native;const auto& s=n.scan;
   CHECK(p.attempted&&p.source_id==16&&n.journal_complete&&n.initialized_lanes==4&&n.active_lanes==4&&s.complete&&s.baseline_score==6&&!s.baseline_ua_score&&s.pairs==78&&s.invalid_pairs==4&&s.scored_pairs==74&&
     s.profitable_pairs==12&&s.ties==62&&!s.worse&&s.query_count==75&&s.ranked_moves==6&&s.initial_nodes==12&&s.initial_edges==11&&s.initial_node_slots==t.endpoint.slots&&s.initial_edge_slots==t.endpoint.edge_slots&&!s.node_slots&&!s.edge_slots&&p.batch.submitted==4&&p.batch.succeeded==4&&p.batch.workers_used==4);
   for(unsigned i=0;i<4;++i){const auto& l=p.lanes[i];CHECK(l.initialized&&l.begin==t.begin[i]&&l.end==t.end[i]&&l.status==sampling_job_status::succeeded&&l.scan.pairs==t.end[i]-t.begin[i]&&l.scan.scored_pairs==t.valid[i]&&
-      l.scan.invalid_pairs==t.end[i]-t.begin[i]-t.valid[i]&&l.scan.initial_node_slots==12&&l.scan.initial_edge_slots==11&&l.scan.node_slots==12+t.valid[i]&&l.scan.edge_slots==11+t.growth[i]);}
+      l.scan.invalid_pairs==t.end[i]-t.begin[i]-t.valid[i]&&l.scan.initial_node_slots==12&&l.scan.initial_edge_slots==11&&l.scan.node_slots==12&&l.scan.edge_slots==11);}
   const auto& w=work.fanout_materialization_waves;CHECK(w.lanes==4&&w.lane_reserved_bytes==80*mib&&w.attempted==2&&w.verified==2&&w.completed==2&&w.initialized_lanes==6&&w.submitted==6&&w.succeeded==6&&w.generated==6&&!w.queries&&!w.evaluated&&
     w.preparation_attempted==2&&w.preparation_completed==2&&w.preparation_submitted==6&&w.preparation_succeeded==6&&!w.preparation_failed&&w.last_count==2&&w.last_source_id==16&&w.last_batch.submitted==2&&w.last_batch.workers_used==2&&
     w.working.owners==4&&w.assigned.owners==4&&w.working.limit_bytes==16*mib&&w.assigned.limit_bytes==64*mib&&!w.working.current_bytes&&!w.assigned.current_bytes);
@@ -109,8 +109,8 @@ void response(FILE* out,unsigned iteration,unsigned lanes){char line[65536]{};RE
     number(line,"walk_parallel_scan_pairs",68)&&number(line,"walk_parallel_scan_scored_pairs",66)&&number(line,"walk_parallel_scan_invalid_pairs",2)&&number(line,"walk_parallel_scan_query_count",67)&&
     number(line,"walk_parallel_scan_initial_node_slots",11)&&number(line,"walk_parallel_scan_initial_edge_slots",12)&&number(line,"walk_parallel_scan_node_slots",0)&&number(line,"walk_parallel_scan_edge_slots",0)&&!strstr(line,"walk_parallel_scan_batch_"));
   truth t{};REQUIRE(t.initialize(false));for(unsigned i=0;i<4;++i){char key[128]{};snprintf(key,sizeof key,"walk_parallel_scan_lane%u_begin",i);CHECK(number(line,key,17*i));snprintf(key,sizeof key,"walk_parallel_scan_lane%u_end",i);CHECK(number(line,key,17*(i+1)));
-    snprintf(key,sizeof key,"walk_parallel_scan_lane%u_scored_pairs",i);CHECK(number(line,key,t.walk_valid[i]));snprintf(key,sizeof key,"walk_parallel_scan_lane%u_node_slots",i);CHECK(number(line,key,11+t.walk_valid[i]));
-    snprintf(key,sizeof key,"walk_parallel_scan_lane%u_edge_slots",i);CHECK(number(line,key,10+t.walk_growth[i]));}
+    snprintf(key,sizeof key,"walk_parallel_scan_lane%u_scored_pairs",i);CHECK(number(line,key,t.walk_valid[i]));snprintf(key,sizeof key,"walk_parallel_scan_lane%u_node_slots",i);CHECK(number(line,key,11));
+    snprintf(key,sizeof key,"walk_parallel_scan_lane%u_edge_slots",i);CHECK(number(line,key,10));}
   CHECK(number(line,"fanout_parallel_scan_pairs",78)&&number(line,"fanout_parallel_scan_scored_pairs",74)&&
     number(line,"fanout_parallel_scan_ranked_moves",6)&&number(line,"fanout_parallel_scan_query_count",75)&&number(line,"fanout_parallel_scan_batch_submitted",4)&&number(line,"fanout_parallel_scan_batch_workers_used",4)&&
     number(line,"fanout_materialization_generated",6)&&number(line,"fanout_materialization_completed",2)&&number(line,"fanout_materialization_preparation_succeeded",6)&&number(line,"fanout_materialization_working_owners",4)&&

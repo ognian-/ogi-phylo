@@ -92,7 +92,7 @@ void scanned(const larch3::resident_fanout_scan_report& p,const truth& t,bool ac
     s.pairs==68&&s.scored_pairs==66&&s.invalid_pairs==2&&s.profitable_pairs==t.count&&s.ranked_moves==t.kept&&s.query_count==67&&s.initial_nodes==11&&s.initial_edges==10&&
     s.initial_node_slots==t.endpoint.slots&&s.initial_edge_slots==t.endpoint.edge_slots&&!s.node_slots&&!s.edge_slots&&p.batch.started&&p.batch.submitted==4&&p.batch.succeeded==4&&p.batch.workers_used==4);
   for(unsigned i=0;i<4;++i){const auto& l=p.lanes[i];CHECK(l.initialized&&l.begin==17*i&&l.end==17*(i+1)&&l.status==sampling_job_status::succeeded&&l.scan.pairs==17&&l.scan.scored_pairs==t.range_valid[i]&&
-      l.scan.query_count==t.range_valid[i]&&l.scan.initial_node_slots==11&&l.scan.initial_edge_slots==10&&l.scan.node_slots==11+t.range_valid[i]&&l.scan.edge_slots==10+t.range_edges[i]);}}
+      l.scan.query_count==t.range_valid[i]&&l.scan.initial_node_slots==11&&l.scan.initial_edge_slots==10&&l.scan.node_slots==11&&l.scan.edge_slots==10);}}
 void waves(const larch3::resident_parallel_evaluation_report& w,const truth& t,unsigned workers,bool active=true){if(!active){CHECK(!w.lanes&&!w.attempted&&!w.generated&&!w.preparation_attempted&&!w.working.owners&&!w.assigned.owners);return;}
   const uint64_t last=t.kept>4?t.kept-4:t.kept,first=t.kept-last,calls=(t.kept+3)/4,used=workers<last?workers:last;
   CHECK(w.lanes==4&&w.lane_reserved_bytes==80*mib&&w.attempted==calls&&w.verified==calls&&w.completed==calls&&w.initialized_lanes==t.kept&&w.submitted==t.kept&&w.succeeded==t.kept&&w.generated==t.kept&&

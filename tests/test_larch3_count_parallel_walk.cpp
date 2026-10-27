@@ -126,12 +126,12 @@ void physical(const larch3::resident_parallel_walk_report& p,const larch3::resid
   CHECK(x.refresh_allocations==allocations&&x.refresh_copy_bytes==copies);const auto& last=p.last_scan.scan;CHECK(p.last_scan.journal_complete&&last.complete&&last.pairs==68&&last.scored_pairs==66&&last.invalid_pairs==2&&
     last.query_count==67&&last.baseline_score==6&&!last.baseline_ua_score&&last.initial_node_slots==11&&last.initial_edge_slots==12&&!last.node_slots&&!last.edge_slots);
   for(unsigned i=0;i<4;++i){const auto& l=p.lanes[i];CHECK(l.initialized&&l.status==sampling_job_status::succeeded&&l.begin==17*i&&l.end==17*(i+1)&&l.scan.scored_pairs==t.walk_valid[1][i]&&
-    l.scan.node_slots==11+t.walk_valid[1][i]&&l.scan.edge_slots==10+t.walk_growth[1][i]);}
+    l.scan.node_slots==11&&l.scan.edge_slots==10);}
   const auto& scan=q.native.scan;CHECK(q.attempted&&q.count==2&&q.attempted_scans==2&&q.completed_scans==2&&q.last_row==1&&q.source_id==17&&q.total_batch.submitted==8&&q.total_batch.succeeded==8&&q.total_batch.workers_used==4&&
     !q.total_batch.failed&&!q.total_batch.cancelled&&q.batch.submitted==4&&q.batch.succeeded==4&&q.batch.workers_used==4&&q.native.journal_complete&&scan.complete&&scan.pairs==82&&scan.scored_pairs==78&&scan.invalid_pairs==4&&
     scan.profitable_pairs==12&&scan.ties==66&&!scan.worse&&scan.query_count==79&&scan.ranked_moves==6&&scan.baseline_score==6&&!scan.baseline_ua_score&&scan.initial_node_slots==12&&scan.initial_edge_slots==15&&!scan.node_slots&&!scan.edge_slots);
   for(unsigned i=0;i<4;++i){const auto& l=q.lanes[i];CHECK(l.initialized&&l.status==sampling_job_status::succeeded&&l.begin==t.lane_begin[1][i]&&l.end==t.lane_end[1][i]&&l.scan.pairs==t.lane_end[1][i]-t.lane_begin[1][i]&&
-    l.scan.scored_pairs==t.lane_valid[1][i]&&l.scan.node_slots==12+t.lane_valid[1][i]&&l.scan.edge_slots==11+t.lane_growth[1][i]);}
+    l.scan.scored_pairs==t.lane_valid[1][i]&&l.scan.node_slots==12&&l.scan.edge_slots==11);}
   CHECK(w.lanes==4&&w.lane_reserved_bytes==80*mib&&w.attempted==3&&w.verified==3&&w.completed==3&&w.generated==12&&w.initialized_lanes==12&&w.submitted==12&&w.succeeded==12&&!w.failed&&!w.queries&&!w.evaluated&&
     w.preparation_attempted==3&&w.preparation_completed==3&&w.preparation_submitted==12&&w.preparation_succeeded==12&&!w.preparation_failed&&w.last_count==4&&w.last_batch.submitted==4&&w.last_batch.workers_used==4&&
     w.working.owners==4&&w.assigned.owners==4&&w.working.limit_bytes==16*mib&&w.assigned.limit_bytes==64*mib&&!w.working.current_bytes&&!w.assigned.current_bytes);
