@@ -2,37 +2,54 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **1/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run1 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign164-larch196.GUT1lm1T/run1-completion-checkpoint.json),
-2026-10-27 20:18:43.752018 UTC: shared 5bd9b6f / C 51112c9 / App fa5d198 /
-libogi cd0b04f. Root verified 75 frozen entries, baseline ancestry, four clean
-trees and native idle. Run2 is selected before code; the remaining eight scopes
-are unselected. Plan164 and all prior histories, including failures, remain.
+The authorization is **2/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run2 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign165-larch197.7X9yRh9K/run2-completion-checkpoint.json),
+2026-10-27 20:54:11.466390 UTC: shared f9adee0 / C b29e4f3 / App 16bdfd3 /
+libogi cd0b04f. Root verified 76 frozen entries, Run1 ancestry, four clean
+trees and native idle. Run3 is selected before code; seven later scopes remain
+unselected. Plans 164/165 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
-source and fixtures remain allowed. Root's native budget is restored to C2
-plus App2, with profiles serial per lane and authors non-native. Full C and
-non-ML larch2 parity remain the targets; release qualification is deferred.
+source and fixtures remain allowed. The native budget is restored to C2 plus
+App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
+parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-165](../ckit/CAMPAIGN-165.md) records the
+owns campaign progress; [CAMPAIGN-166](../ckit/CAMPAIGN-166.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run2 — C165 / larch197: selected before code
+## Run3 — C166 / larch198: selected before code
 
-App197 selects six existing sampling/radius paths for the native bounded
-uniform packet trajectory. Reuse one concrete scheduler/baseline/index/cache
-mechanism across the complete scientific pass and selected-ordinal lookup.
-Keep uniform chooser/RNG, commits-only MAIN, scorer scratch reuse and the
-genuine replay/refresh tail. P is independent of CAP. Logical scans describe
-the first pass; separate metrics report extra lookup work and one physical LAST.
-Post-draw lookup failure retains the draw without a MAIN commit/spend. No
-terminal fallible refresh, weighted/default API change or timing win is claimed.
-STAR2 / P5 retains choices 28/61, grafts 10/11 and full payload while performing
-124 logical plus 93 lookup queries. Tiny fixed-C three-step controls retain
-choices 3/1/5. No native Run2 outcome is claimed. Evidence belongs in
-`../ogi-phylo-results/campaign165-larch197.7X9yRh9K`.
+App198 selects eight existing radius/sampling paths for explicit native
+identical_sibling_leaves source policy, default all_nodes. Prepare leaf
+descriptors under existing SCORE after baseline binding and before CAP fencing;
+exact same-parent/genome equality keeps the first ordered sibling. One immutable
+filter serves full/ranked/uniform passes, retires before replay/CURRENT
+destruction and rebuilds on CURRENT change. Destinations, topology, degree,
+names and payloads remain; opt-in multiplicity/denominator/RNG choices can
+change. Continuations capture policy and reject warm mismatch before writes.
+The finite STAR control reduces 32→4 sources and 992→124 valid pairs, with
+strict 168→21 and ties 824→103. No resident adoption, new pool/owner, native
+Run3 outcome or larch2 comparison is claimed. Evidence belongs in
+`../ogi-phylo-results/campaign166-larch198.WxQ8FNCn`.
+
+## Run2 — C165 / larch197: complete
+
+App197 shares the concrete packet scheduler/baseline/cache with ranked
+collection and the existing uniform chooser/budget/replay tail. Tiny/STAR
+controls retain choices, RNG and payload; logical queries 15/124 stay separate
+from lookup queries 9/93 (physical 24/217). LAST is the actual joined lookup
+packet and its suffix. [App receipt](../ogi-phylo-results/campaign165-larch197.7X9yRh9K/app-final-summary.md):
+FIRST Release 12 and NEW ASan/TSan 2 all pass without test/runtime repair.
+FIRST production fails on a moved packet method's stale local admission name
+(7.663 s / 110,776 KiB). SOURCE-only 16bdfd3 uses constructor-captured
+report.reserved_bytes; continuation takes 26.169 s / 158,020 KiB and reuses the
+five completed TUs, without full production replay. Source abb3713 / 16bdfd3,
+SCI 75e4e43 and guard 2a8139d stay frozen. Eleven commands total 83.626 s /
+93 compile attempts (one failed), zero shared TUs and seven inherited warnings.
+Root-loaned j4 builds are absolute costs; the loan is returned to C2/App2.
+Metrics are separate; no sizeof probe, benchmark or larch2 comparison ran.
 
 ## Run1 — C164 / larch196: complete
 
