@@ -18,7 +18,8 @@ class scan_index {
                 bool include_cache,working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
  public:
   // Private lexical borrow bound BEFORE dispatch; workers access only their
-  // own topology and scratch, plus immutable shared index arrays.
+  // own exact baseline topology (fresh or forked, including inactive slots)
+  // and scratch, plus immutable shared index arrays.
   class query_lane {
     friend class scan_index;
     const scan_index* index_{};

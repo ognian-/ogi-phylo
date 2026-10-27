@@ -361,7 +361,7 @@ bool mapped_domain(const graph& source,const working_tree& logical,error& err) n
 namespace {
 bool check_parallel(const radius_spr_parallel_job& job,const void* record,uint64_t record_bytes,bool packets,
     const sampling_spr_batch_metrics& batch, const error& output, bool& output_safe,
-    memory_budget* controller, uint64_t aggregate, uint64_t& admission, error& err) noexcept {
+    memory_budget* controller, uint64_t aggregate, uint64_t& admission, error& err,bool retained=false) noexcept {
   const auto aligned = [](const void* p, size_t alignment) noexcept {
     return p && reinterpret_cast<uintptr_t>(p)%alignment == 0;
   };
@@ -505,7 +505,18 @@ bool check_parallel(const radius_spr_parallel_job& job,const void* record,uint64
   // Only now is a diagnostic write proven disjoint from all known roles.
   // Earlier malformed geometry/aliases return without touching public error.
   output_safe = true;
-  if (job.logical_work && !mapped_domain(source,*job.logical_work,err)) return false;
+  if(retained){
+    if(!job.logical_work||job.logical_work->source()!=job.source)
+      return fail(err,errc::invalid_graph,job.id,"retained SPR needs MAIN's original frozen source");
+    const auto boundary=job.logical_work->boundary();
+    if(!boundary.storage||boundary.storage!=&source.genome_storage)
+      return fail(err,errc::invalid_graph,job.id,"retained SPR boundary has no frozen source store");
+    if(job.options.root_boundary.storage){int order{};
+      if(!source.genome_storage.compare(job.options.root_boundary.genome,boundary.genome,order,err))return false;
+      if(order)return fail(err,errc::invalid_graph,job.id,"retained SPR boundary differs from MAIN");}
+    if(job.logical_work->live_node_count()>job.options.max_nodes||job.logical_work->live_edge_count()>job.options.max_edges)
+      return fail(err,errc::resource_limit,job.id,"retained SPR WORK exceeds live topology limits");
+  }else if (job.logical_work && !mapped_domain(source,*job.logical_work,err)) return false;
   if (job.operation.scoring != working_fitch_scoring::full_tree &&
       job.operation.scoring != working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR scoring policy");
@@ -532,8 +543,10 @@ bool check_parallel(const radius_spr_parallel_job& job,const void* record,uint64
   const auto chunk = job.trial_history==spr_trial_history::reuse_scratch ? uint64_t{1} :
     job.operation.pair_cap/job.lane_count + uint64_t(job.operation.pair_cap%job.lane_count != 0);
   uint64_t node_bound{}, edge_bound{}, edges{};
-  if (!checked_mul(chunk,4,edges) || !checked_add(source.nodes.size(),chunk,node_bound) ||
-      !checked_add(source.edges.size(),edges,edge_bound) || node_bound > uint64_t(__INT64_MAX__) ||
+  const auto base_nodes=retained?job.logical_work->node_slots():source.nodes.size();
+  const auto base_edges=retained?job.logical_work->edge_slots():source.edges.size();
+  if (!checked_mul(chunk,4,edges) || !checked_add(base_nodes,chunk,node_bound) ||
+      !checked_add(base_edges,edges,edge_bound) || node_bound > uint64_t(__INT64_MAX__) ||
       edge_bound > uint64_t(__INT64_MAX__) || node_bound > __SIZE_MAX__/sizeof(spr_node) ||
       node_bound > __SIZE_MAX__/(2*sizeof(uint64_t)) || edge_bound > __SIZE_MAX__/sizeof(spr_edge))
     return fail(err,errc::overflow,job.id,"parallel radius SPR lane history plan overflows");
@@ -562,8 +575,8 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
 }
 bool radius_spr_collect_detail::check_ranked_packets(const radius_spr_ranked_packet_job& job,
     const sampling_spr_batch_metrics& batch,const error& output,bool& output_safe,
-    memory_budget* controller,uint64_t aggregate,uint64_t& admission,error& err) noexcept {
-  return ::ogi_phylo::check_parallel(job.scan,&job,sizeof(job),true,batch,output,output_safe,controller,aggregate,admission,err);
+    memory_budget* controller,uint64_t aggregate,uint64_t& admission,error& err,bool retained) noexcept {
+  return ::ogi_phylo::check_parallel(job.scan,&job,sizeof(job),true,batch,output,output_safe,controller,aggregate,admission,err,retained);
 }
 
 namespace {
@@ -592,7 +605,7 @@ bool radius_spr_collect_detail::initialize_parallel_lane(radius_spr_parallel_job
 namespace {
 bool prepare_parallel(radius_spr_parallel_job& job,ogi::stop_token stop,error& err,
     working_fitch_detail::scan_index* index,bool packets,bool& enumerated,
-    radius_spr_detail::source_filter* filter) noexcept {
+    radius_spr_detail::source_filter* filter,bool retained=false) noexcept {
   auto scan = parallel_scan(job,0);
   const bool baseline = radius_spr_detail::query_baseline(scan,stop,index);
   bool agreed=baseline;
@@ -601,7 +614,7 @@ bool prepare_parallel(radius_spr_parallel_job& job,ogi::stop_token stop,error& e
     agreed=false;
     fail(scan.problem,errc::invalid_graph,job.id,"mapped radius SPR SOURCE baseline disagrees with logical TOTAL/UA");
   }
-  if(agreed&&filter&&!filter->prepare(job,job.report.sources,stop,scan.problem)){
+  if(agreed&&filter&&!filter->prepare(job,job.report.sources,stop,scan.problem,retained)){
     agreed=false;scan.report.cancelled=stop.stop_requested();
   }
   if(agreed&&!filter&&job.source_policy!=radius_spr_source_policy::all_nodes){
@@ -615,8 +628,8 @@ bool prepare_parallel(radius_spr_parallel_job& job,ogi::stop_token stop,error& e
   }
   copy_scan(job.report.scan,scan.report); job.report.enumeration_ns = scan.report.scan_ns;
   job.report.scan.scan_ns = 0; // Joined range wall only; enumeration is separate.
-  job.report.scan.initial_nodes = job.report.scan.live_nodes = job.source->nodes.size();
-  job.report.scan.initial_edges = job.report.scan.live_edges = job.source->edges.size();
+  job.report.scan.initial_nodes = job.report.scan.live_nodes = job.lanes[0].working->live_node_count();
+  job.report.scan.initial_edges = job.report.scan.live_edges = job.lanes[0].working->live_edge_count();
   if (job.logical_work) {
     job.report.scan.initial_node_slots=job.logical_work->node_slots();
     job.report.scan.initial_edge_slots=job.logical_work->edge_slots();
@@ -642,18 +655,18 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
 }
 bool radius_spr_collect_detail::prepare_ranked_packets(radius_spr_ranked_packet_job& job,
     ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index,
-    radius_spr_detail::source_filter* filter) noexcept {
-  const bool ready=::ogi_phylo::prepare_parallel(job.scan,stop,err,index,true,job.packets.enumeration_complete,filter);
+    radius_spr_detail::source_filter* filter,bool retained) noexcept {
+  const bool ready=::ogi_phylo::prepare_parallel(job.scan,stop,err,index,true,job.packets.enumeration_complete,filter,retained);
   if(!job.scan.logical_work){job.scan.report.scan.initial_node_slots=job.scan.source->nodes.size();
     job.scan.report.scan.initial_edge_slots=job.scan.source->edges.size();}
   return ready;
 }
 bool radius_spr_collect_detail::score_parallel_lane(radius_spr_parallel_job& job,
     size_t i,ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* binding,
-    uint64_t candidate_base) noexcept {
+    uint64_t candidate_base,bool retained) noexcept {
   auto scan = parallel_scan(job,i); auto& lane = job.lanes[i];
   const bool scored = radius_spr_detail::score_range(scan,lane.begin,lane.end,stop,binding,
-    job.logical_work ? job.source : nullptr,job.trial_history==spr_trial_history::reuse_scratch,candidate_base);
+    job.logical_work&&!retained ? job.source : nullptr,job.trial_history==spr_trial_history::reuse_scratch,candidate_base);
   lane.status = scan.status; lane.problem = scan.problem; lane.report = scan.report;
   return scored;
 }

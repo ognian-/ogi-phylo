@@ -91,6 +91,17 @@ struct radius_spr_walk_uniform_packet_metrics {
   uint64_t lookup_pairs{},lookup_scored_pairs{},lookup_queries{},lookup_ns{},physical_queries{};
   bool last_lookup{};
 };
+// No compact CURRENT snapshots. Each private WORK forks once and survives
+// joined scans; caches/filters rebuild per step and retire before MAIN replay.
+// A later promotion failure keeps the earlier committed MAIN and physical LAST.
+struct radius_spr_walk_retained_packet_metrics {
+  radius_spr_walk_uniform_packet_metrics execution{};
+  uint64_t forks_attempted{},forks_completed{},fork_ns{};
+  uint64_t promotions_attempted{},promotions_completed{},promoted_lanes{},promotion_ns{};
+  uint64_t last_promotion_lane{spr_no_id};
+  bool promotion_failed{};
+  uint64_t failure_live_nodes{},failure_live_edges{},failure_node_slots{},failure_edge_slots{};
+};
 // Optional caller-owned progress, embedded in one job; no additional owner or
 // journal. Saved pointers are binding comparisons, never dereferenced. Once
 // initialized, preserve these fields between calls; explicitly reset the value

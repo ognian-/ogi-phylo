@@ -454,6 +454,7 @@ struct radius_spr_parallel_job;
 struct radius_spr_ranked_packet_job;
 struct radius_spr_walk_trajectory_metrics;
 struct radius_spr_walk_uniform_packet_metrics;
+struct radius_spr_walk_retained_packet_metrics;
 struct radius_spr_walk_job;
 struct scored_spr_job;
 struct scored_spr_batch_metrics;
@@ -584,6 +585,15 @@ class sampling_executor {
   // preserves RNG and observes one failed step without committing MAIN.
   bool run_radius_spr_walk_uniform_packets(radius_spr_walk_job&,radius_spr_ranked_packet_job&,
     graph& current,const load_options& refresh,radius_spr_walk_uniform_packet_metrics&,error&) noexcept;
+  // Explicit same-ID WORK cohort. scan.source is MAIN's original frozen
+  // graph (possibly a DAG), logical_work is MAIN and logical TOTAL/UA are its
+  // checked entry scores. Each advertised private lane forks MAIN once after
+  // the first baseline/CAP fence. Joined restored lanes promote the preceding
+  // MAIN move only at the next step's start. No CURRENT or refresh owner exists.
+  // Caches/filters still rebuild per step. All private WORK retire on return;
+  // failed promotion retains the real MAIN prefix and previous physical LAST.
+  bool run_radius_spr_walk_retained_uniform_packets(radius_spr_walk_job&,radius_spr_ranked_packet_job&,
+    radius_spr_walk_retained_packet_metrics&,error&) noexcept;
   // Evolving complete-neighborhood nonworsening walks on distinct owners;
   // every accepted trajectory joins/drains before caller endpoint publication.
   bool run_radius_spr_walk(radius_spr_walk_job*, size_t count,

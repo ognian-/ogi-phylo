@@ -393,10 +393,9 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
       !tree.usable() || tree.trial_pending() || tree.source()!=source_ || tree_->source()!=source_ ||
       !source_->finalized || &scratch==tree.memory() || &scratch==source_->memory || !scratch.limit())
     return fail(err,errc::invalid_graph,0,"scan Fitch lane needs a restored baseline and private SCORE");
-  // Binding is for the fresh immutable-TREE parallel domain only. An evolved
-  // WORK can share source() while holding a different topology/stable history.
-  if (tree_->node_slots()!=source_->nodes.size() || tree_->edge_slots()!=source_->edges.size() ||
-      tree.node_slots()!=tree_->node_slots() || tree.edge_slots()!=tree_->edge_slots() ||
+  // Exact restored topology, including inactive history, is the binding.
+  // Forked WORK can borrow a DAG or a proper-clade boundary from that SOURCE.
+  if (tree.node_slots()!=tree_->node_slots() || tree.edge_slots()!=tree_->edge_slots() ||
       tree.live_node_count()!=order_.size() || tree.live_edge_count()+1!=order_.size() || tree.root()!=tree_->root())
     return fail(err,errc::invalid_graph,0,"scan Fitch lane is not the same fresh runtime-ID baseline");
   const auto left=tree.boundary(),right=tree_->boundary();
@@ -404,14 +403,14 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
     return fail(err,errc::invalid_graph,0,"scan Fitch lane fixed boundary differs");
   for (uint64_t id=0;id<tree.node_slots();++id) {
     const auto& a=tree.node_at(id); const auto& b=tree_->node_at(id);
-    if (!a.active || !b.active || a.source_node!=id || b.source_node!=id ||
+    if (a.active!=b.active || a.source_node!=b.source_node ||
         a.parent_edge!=b.parent_edge || a.first_child!=b.first_child || a.last_child!=b.last_child ||
         a.child_count!=b.child_count || a.genome.id!=b.genome.id || a.genome.count!=b.genome.count || a.kind!=b.kind)
       return fail(err,errc::invalid_graph,id,"scan Fitch lane node differs from prepared baseline");
   }
   for (uint64_t id=0;id<tree.edge_slots();++id) {
     const auto& a=tree.edge_at(id); const auto& b=tree_->edge_at(id);
-    if (!a.active || !b.active || a.parent!=b.parent || a.child!=b.child || a.previous!=b.previous ||
+    if (a.active!=b.active || a.parent!=b.parent || a.child!=b.child || a.previous!=b.previous ||
         a.next!=b.next || memcmp(&a.weight,&b.weight,sizeof(a.weight)))
       return fail(err,errc::invalid_graph,id,"scan Fitch lane edge differs from prepared baseline");
   }

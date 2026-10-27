@@ -110,7 +110,7 @@ bool query(radius_spr_job& job, uint64_t& score, uint64_t& ua,
 } // namespace
 
 bool radius_spr_detail::source_filter::prepare(const radius_spr_parallel_job& job,
-    radius_spr_source_metrics& metrics,ogi::stop_token stop,error& err) noexcept {
+    radius_spr_source_metrics& metrics,ogi::stop_token stop,error& err,bool retained) noexcept {
   metrics={};
   if(job.source_policy==radius_spr_source_policy::all_nodes)return true;
   const auto started=clock_ns();
@@ -119,31 +119,37 @@ bool radius_spr_detail::source_filter::prepare(const radius_spr_parallel_job& jo
   const auto cancelled=[&]() noexcept {
     return fail(err,errc::unsupported,job.id,"SPR source condensation cancelled");
   };
-  // Caller has initialized lane0 and proved a TREE. SOURCE is compact even
-  // when logical MAIN retains old slots; no slot-sized bitmap is allocated.
+  // Fresh SOURCE is compact. Retained mode uses restored MAIN topology and
+  // the same frozen genome store; no slot-sized bitmap is allocated.
   const auto& source=*job.source;
-  const auto& ua=source.nodes[source.root];
-  const auto real_root=source.edges[source.outgoing[ua.outgoing_begin]].child;
-  for(uint64_t i=0;i<source.nodes.size();++i){
+  const auto* work=retained?job.logical_work:nullptr;
+  const auto root=work?work->root():source.root;
+  const auto real_root=work?work->tree_root():source.edges[source.outgoing[source.nodes[source.root].outgoing_begin]].child;
+  const auto bound=work?work->node_slots():source.nodes.size();
+  const auto genome=[&](uint64_t id) noexcept {return work?work->node_at(id).genome:source.nodes[id].genome;};
+  for(uint64_t i=0;i<bound;++i){
     if(stop.stop_requested())return cancelled();
-    if(i!=source.root&&i!=real_root&&!source.nodes[i].outgoing_count)++metrics.leaf_sources;
+    if(i!=root&&i!=real_root&&(work?work->node_at(i).active&&!work->node_at(i).child_count:!source.nodes[i].outgoing_count))++metrics.leaf_sources;
   }
   if(metrics.leaf_sources>__SIZE_MAX__)
     return fail(err,errc::overflow,job.id,"SPR source descriptor count overflow");
   if(!leaves_.resize(size_t(metrics.leaf_sources),err))return false;
   metrics.workspace_bytes=uint64_t(leaves_.capacity())*sizeof(leaf);
   size_t position{};
-  for(uint64_t parent=0;parent<source.nodes.size();++parent){
-    const auto& p=source.nodes[parent];
-    for(uint64_t order=0;order<p.outgoing_count;++order){
+  for(uint64_t parent=0;parent<bound;++parent){
+    if(work&&!work->node_at(parent).active)continue;
+    const auto count=work?work->node_at(parent).child_count:source.nodes[parent].outgoing_count;
+    auto edge=work?work->node_at(parent).first_child:spr_no_id;
+    for(uint64_t order=0;order<count;++order){
       if(stop.stop_requested())return cancelled();
-      const auto dense=source.edges[source.outgoing[p.outgoing_begin+order]].child;
-      const auto& n=source.nodes[dense];
-      if(dense==source.root||dense==real_root||n.outgoing_count)continue;
+      const auto dense=work?work->edge_at(edge).child:source.edges[source.outgoing[source.nodes[parent].outgoing_begin+order]].child;
+      if(work)edge=work->edge_at(edge).next;
+      if(dense==root||dense==real_root||(work?work->node_at(dense).child_count:source.nodes[dense].outgoing_count))continue;
+      const auto handle=genome(dense);
       int compared{};
-      if(!source.genome_storage.compare(n.genome,n.genome,compared,err))return false;
-      leaves_[position++]={job.logical_work?uint64_t(n.source_id):dense,parent,order,
-        source.genome_storage.fingerprint(n.genome),dense,false};
+      if(!source.genome_storage.compare(handle,handle,compared,err))return false;
+      leaves_[position++]={work?dense:job.logical_work?uint64_t(source.nodes[dense].source_id):dense,parent,order,
+        source.genome_storage.fingerprint(handle),dense,false};
     }
   }
   error comparison_problem{};
@@ -152,7 +158,7 @@ bool radius_spr_detail::source_filter::prepare(const radius_spr_parallel_job& jo
     if(a.fingerprint!=b.fingerprint)return a.fingerprint<b.fingerprint;
     int order{};
     // Every handle was checked before sorting; SOURCE remains immutable.
-    if(!source.genome_storage.compare(source.nodes[a.dense].genome,source.nodes[b.dense].genome,
+    if(!source.genome_storage.compare(genome(a.dense),genome(b.dense),
         order,comparison_problem))return a.order<b.order;
     return order?order<0:a.order<b.order;
   });
@@ -161,7 +167,7 @@ bool radius_spr_detail::source_filter::prepare(const radius_spr_parallel_job& jo
   for(size_t i=0;i<leaves_.size();++i){auto& current=leaves_[i];
     if(stop.stop_requested())return cancelled();
     if(i&&leaves_[i-1].parent==current.parent&&source.genome_storage.exact_equal(
-        source.nodes[leaves_[i-1].dense].genome,source.nodes[current.dense].genome)){
+        genome(leaves_[i-1].dense),genome(current.dense))){
       current.condensed=true;++metrics.condensed_sources;
     }
   }

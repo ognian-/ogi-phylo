@@ -246,12 +246,12 @@ ogi::task<void, job_traits> run_radius_spr_collect_job(radius_spr_collect_job* j
 }
 ogi::task<void, job_traits> run_radius_spr_parallel_job(radius_spr_parallel_job* job,
     size_t lane,const working_fitch_detail::scan_index::query_lane* binding,ogi::stop_token token,
-    uint64_t candidate_base=0) {
+    uint64_t candidate_base=0,bool retained=false) {
   if (co_await ogi::cancel_point{}) {
     job->lanes[lane].status = sampling_job_status::cancelled;
     job->lanes[lane].report.cancelled = true; co_return;
   }
-  (void)radius_spr_collect_detail::score_parallel_lane(*job,lane,token,binding,candidate_base);
+  (void)radius_spr_collect_detail::score_parallel_lane(*job,lane,token,binding,candidate_base,retained);
 }
 ogi::task<void, job_traits> run_radius_spr_walk_job(radius_spr_walk_job* job, ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
@@ -2154,6 +2154,8 @@ class packet_execution {
   radius_spr_ranked_packet_report& packets;
   const uint64_t started{clock_ns()};
   const bool indexed;
+  radius_spr_walk_retained_packet_metrics* retained_{};
+  uint64_t fork_slots_{};
   uint64_t allocations[64]{},copies[64]{},query_peaks[64]{};
   working_fitch_detail::scan_index shared_index;
   radius_spr_detail::source_filter sources;
@@ -2167,9 +2169,11 @@ class packet_execution {
   radius_spr_candidate witness{};
   bool found{};
   packet_execution(sampling_executor_impl& owner,radius_spr_ranked_packet_job& value,
-      sampling_spr_batch_metrics& batch,error& problem,uint64_t admission) noexcept
+      sampling_spr_batch_metrics& batch,error& problem,uint64_t admission,
+      radius_spr_walk_retained_packet_metrics* retained=nullptr,uint64_t fork_slots=0) noexcept
     :state{owner},packet_job{value},job{value.scan},metrics{batch},err{problem},report{job.report},
      scan{report.scan},packets{value.packets},indexed{job.operation.scoring==working_fitch_scoring::affected_ancestors},
+     retained_{retained},fork_slots_{fork_slots},
      shared_index{*job.lanes[0].memory},sources{*job.lanes[0].memory} {
     err={};metrics={};
     metrics.workers_requested=state.options.workers;metrics.aggregate_reserved_bytes=admission;
@@ -2192,14 +2196,27 @@ class packet_execution {
     fail(err,errc::unsupported,job.id,"ranked packet scan cancelled at a coordinator boundary");
     return true;
   }
+  bool initialize_lane(size_t i) noexcept {
+    if(!retained_)return radius_spr_collect_detail::initialize_parallel_lane(job,i,err);
+    auto& lane=job.lanes[i];
+    if(!lane.working->usable()){
+      ++retained_->forks_attempted;auto options=job.options;options.memory=lane.working_memory;
+      const auto began=clock_ns();lane.initialized=lane.working->initialize(*job.logical_work,options,err,{fork_slots_});
+      lane.initialize_ns=clock_ns()-began;retained_->fork_ns=add(retained_->fork_ns,lane.initialize_ns);
+      report.initialize_ns=add(report.initialize_ns,lane.initialize_ns);
+      if(!lane.initialized){lane.status=sampling_job_status::failed;lane.problem=err;return false;}
+      ++retained_->forks_completed;
+    }else lane.initialized=true;
+    ++report.initialized_lanes;return true;
+  }
   bool prepare() noexcept {
-    if(stopped()||!radius_spr_collect_detail::initialize_parallel_lane(job,0,err)||stopped()||
+    if(stopped()||!initialize_lane(0)||stopped()||
        !radius_spr_collect_detail::prepare_ranked_packets(packet_job,state.options.cancellation,err,
-         indexed?&shared_index:nullptr,&sources))return false;
+         indexed?&shared_index:nullptr,&sources,retained_!=nullptr))return false;
     const auto active=scan.pairs<job.lane_count?size_t(scan.pairs):job.lane_count;
     const auto width=job.candidate_capacity<active?job.candidate_capacity:active;
-    for(size_t i=1;i<width;++i)
-      if(stopped()||!radius_spr_collect_detail::initialize_parallel_lane(job,i,err))return false;
+    for(size_t i=1;i<(retained_?job.lane_count:width);++i)
+      if(stopped()||!initialize_lane(i))return false;
     if(indexed)for(size_t i=0;i<width;++i){
       if(stopped())return false;
       auto& lane=job.lanes[i];
@@ -2257,8 +2274,8 @@ class packet_execution {
       {
         ogi::stop_callback cancel{state.options.cancellation,[owner=&*scope]() noexcept{(void)owner->request_cancel();}};
         for(size_t i=0;i<count;++i){const auto* binding=indexed?bindings+i:nullptr;
-          const auto submitted=scope->try_spawn([owner=&job,i,binding,base=begin,token=state.options.cancellation](){
-            return run_radius_spr_parallel_job(owner,i,binding,token,base);
+          const auto submitted=scope->try_spawn([owner=&job,i,binding,base=begin,token=state.options.cancellation,direct=retained_!=nullptr](){
+            return run_radius_spr_parallel_job(owner,i,binding,token,base,direct);
           });
           if(!submitted){admission_problem={errc::resource_limit,begin,"ranked packet admission failed or cancelled"};
             (void)scope->request_cancel();break;}
@@ -2352,7 +2369,8 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
     sampling_spr_batch_metrics& metrics,error& err,const sampling_batch_options& options,
     size_t capacity,uint64_t& admission,const graph* current=nullptr,
     const load_options* refresh=nullptr,radius_spr_walk_trajectory_metrics* trajectory=nullptr,
-    radius_spr_ranked_packet_job* packet=nullptr,radius_spr_walk_uniform_packet_metrics* uniform=nullptr) noexcept {
+    radius_spr_ranked_packet_job* packet=nullptr,radius_spr_walk_uniform_packet_metrics* uniform=nullptr,
+    radius_spr_walk_retained_packet_metrics* retained=nullptr) noexcept {
   // Reject raw role collisions before either family's validator interprets owners.
   struct region{const void* data;uint64_t bytes;};
   const auto fits=[](region r){const auto p=reinterpret_cast<uintptr_t>(r.data);return r.data&&r.bytes<=__UINTPTR_MAX__-p;};
@@ -2363,8 +2381,8 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
   // This is a coordinate binding, never another owner to interpret. Prove it
   // before either subordinate validator can dereference a supplied pointer.
   if(parallel.logical_work!=walk.working)return false;
-  const region extra[]{{uniform?static_cast<void*>(uniform):static_cast<void*>(trajectory),
-    uniform?sizeof(*uniform):trajectory?sizeof(*trajectory):0},{refresh,refresh?sizeof(*refresh):0},
+  const region extra[]{{retained?static_cast<void*>(retained):uniform?static_cast<void*>(uniform):static_cast<void*>(trajectory),
+    retained?sizeof(*retained):uniform?sizeof(*uniform):trajectory?sizeof(*trajectory):0},{refresh,refresh?sizeof(*refresh):0},
     {packet?&packet->packets:nullptr,packet?sizeof(packet->packets):0}};
   uint64_t wc{},ws{},pc{},pl{},pr{};
   if(!walk.working||!walk.memory||!walk.candidates||!walk.steps||!parallel.source||!parallel.lanes||!parallel.candidates||!parallel.ranks||
@@ -2392,6 +2410,7 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
   if(current&&(reinterpret_cast<uintptr_t>(refresh)%alignof(load_options)||
       reinterpret_cast<uintptr_t>(trajectory)%alignof(radius_spr_walk_trajectory_metrics)))return false;
   if(uniform&&reinterpret_cast<uintptr_t>(uniform)%alignof(radius_spr_walk_uniform_packet_metrics))return false;
+  if(retained&&reinterpret_cast<uintptr_t>(retained)%alignof(radius_spr_walk_retained_packet_metrics))return false;
   if(reinterpret_cast<uintptr_t>(walk.working)%alignof(working_tree)||reinterpret_cast<uintptr_t>(walk.memory)%alignof(memory_budget)||
      reinterpret_cast<uintptr_t>(parallel.source)%alignof(graph)||reinterpret_cast<uintptr_t>(parallel.lanes)%alignof(radius_spr_parallel_lane))return false;
   // Prove cross-family raw worker roles before interpreting the MAIN owner.
@@ -2436,14 +2455,14 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
     err=problem;return false;}
   const bool parallel_valid=packet
     ?radius_spr_collect_detail::check_ranked_packets(*packet,metrics,err,output_safe,options.memory,
-       options.aggregate_owned_bytes,parallel_admission,problem)
+       options.aggregate_owned_bytes,parallel_admission,problem,retained!=nullptr)
     :radius_spr_collect_detail::check_parallel(parallel,metrics,err,output_safe,options.memory,
        options.aggregate_owned_bytes,parallel_admission,problem);
   if(!parallel_valid){if(output_safe)err=problem;return false;}
   if(walk.continuation.enabled&&walk.continuation.initialized&&
      walk.continuation.source_policy!=parallel.source_policy)
     return fail(err,errc::invalid_graph,walk.id,"parallel WALK source policy differs from its continuation");
-  if((!current&&walk.operation.max_steps!=1)||parallel.status!=sampling_job_status::pending||
+  if((!current&&!retained&&walk.operation.max_steps!=1)||parallel.status!=sampling_job_status::pending||
      parallel.logical_work!=walk.working||parallel.id!=walk.id||parallel.candidates!=walk.candidates||
      parallel.candidate_capacity!=walk.candidate_capacity||parallel.operation.radius!=walk.operation.radius||
      parallel.operation.pair_cap!=walk.operation.pair_cap||parallel.operation.scoring!=walk.scoring||
@@ -2453,6 +2472,15 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
      parallel.algorithm.emission!=walk.algorithm.emission||parallel.algorithm.max_journal_entries!=walk.algorithm.max_journal_entries)
     return fail(err,errc::invalid_graph,walk.id,current?
       "parallel WALK needs matching complete CURRENT scans":"parallel WALK needs one matching complete CURRENT scan");
+  if(retained){uint64_t slots{},nodes{},edges{},tail{};
+    if(current||refresh||!packet||!uniform||uniform!=&retained->execution||parallel.source!=walk.working->source())
+      return fail(err,errc::invalid_graph,walk.id,"retained WALK needs its original source and packet output");
+    if(!checked_add(walk.operation.max_steps,1,slots)||!checked_mul(slots,4,tail)||
+       !checked_add(walk.working->node_slots(),slots,nodes)||!checked_add(walk.working->edge_slots(),tail,edges)||
+       nodes>uint64_t(__INT64_MAX__)||edges>uint64_t(__INT64_MAX__)||
+       nodes>__SIZE_MAX__/sizeof(spr_node)||nodes>__SIZE_MAX__/(2*sizeof(uint64_t))||edges>__SIZE_MAX__/sizeof(spr_edge))
+      return fail(err,errc::overflow,walk.id,"retained WALK cohort stable history overflows");
+  }
   if(walk.continuation.enabled&&walk.continuation.initialized&&walk.continuation.score_known&&
      (parallel.logical_score!=walk.continuation.score||parallel.logical_ua_score!=walk.continuation.ua_score))
     return fail(err,errc::invalid_graph,walk.id,"parallel WALK baseline differs from its continuation");
@@ -2629,14 +2657,46 @@ bool sampling_executor::run_radius_spr_walk_trajectory(radius_spr_walk_job& walk
   return true;
 }
 
-bool sampling_executor::run_radius_spr_walk_uniform_packets(radius_spr_walk_job& walk,
-    radius_spr_ranked_packet_job& packets,graph& current,const load_options& refresh_options,
-    radius_spr_walk_uniform_packet_metrics& summary,error& err) noexcept {
-  if(!impl_||!impl_->ready)return false;
-  auto& state=*impl_;auto& parallel=packets.scan;sampling_spr_batch_metrics batch{};uint64_t admission{};
+namespace {
+bool same_spr_move(const spr_result& a,const spr_result& b) noexcept {
+  if(a.src!=b.src||a.dst!=b.dst||a.old_parent!=b.old_parent||a.old_destination_parent!=b.old_destination_parent||
+     a.new_parent!=b.new_parent||a.bridge_child!=b.bridge_child||a.suppressed!=b.suppressed||
+     a.removed_count!=b.removed_count||a.new_count!=b.new_count)return false;
+  for(uint32_t i=0;i<a.removed_count;++i)if(a.removed_edges[i]!=b.removed_edges[i])return false;
+  for(uint32_t i=0;i<a.new_count;++i)if(a.new_edges[i]!=b.new_edges[i])return false;
+  return true;
+}
+bool promote_walk_cohort(radius_spr_parallel_job& parallel,const spr_result& prior,
+    radius_spr_walk_retained_packet_metrics& metrics,ogi::stop_token stop,error& err) noexcept {
+  ++metrics.promotions_attempted;const auto began=clock_ns();
+  struct elapsed{radius_spr_walk_retained_packet_metrics& m;uint64_t began;
+    ~elapsed(){m.promotion_ns=add(m.promotion_ns,clock_ns()-began);}} timed{metrics,began};
+  for(size_t i=0;i<parallel.lane_count;++i){auto& work=*parallel.lanes[i].working;metrics.last_promotion_lane=i;
+    const auto failed=[&]() noexcept {
+      metrics.promotion_failed=true;metrics.failure_live_nodes=work.live_node_count();metrics.failure_live_edges=work.live_edge_count();
+      metrics.failure_node_slots=work.node_slots();metrics.failure_edge_slots=work.edge_slots();return false;
+    };
+    if(stop.stop_requested()){fail(err,errc::unsupported,i,"retained WALK cancelled before cohort promotion");return failed();}
+    spr_result move{};spr_trial_token token{};
+    if(!work.begin_trial(prior.src,prior.dst,move,token,err))return failed();
+    if(!same_spr_move(move,prior)){error unused{};(void)work.rollback_scratch_trial(token,unused);
+      fail(err,errc::invalid_graph,i,"retained WALK cohort replay differs from MAIN");return failed();}
+    if(!work.commit_trial(token,err)){const auto original=err;error unused{};
+      (void)work.rollback_trial(token,unused);err=original;return failed();}
+    ++metrics.promoted_lanes;
+  }
+  ++metrics.promotions_completed;return true;
+}
+bool uniform_packet_walk(sampling_executor_impl& state,radius_spr_walk_job& walk,
+    radius_spr_ranked_packet_job& packets,graph* current,const load_options* refresh_options,
+    radius_spr_walk_uniform_packet_metrics& summary,error& err,
+    radius_spr_walk_retained_packet_metrics* retained=nullptr) noexcept {
+  auto& parallel=packets.scan;sampling_spr_batch_metrics batch{};uint64_t admission{};
   if(!check_parallel_walk(walk,parallel,batch,err,state.options,state.capacity,admission,
-      &current,&refresh_options,&summary.trajectory,&packets,&summary))return false;
-  const auto refresh=refresh_options;const auto started=clock_ns();err={};summary={};
+      current,refresh_options,&summary.trajectory,&packets,&summary,retained))return false;
+  const auto refresh=refresh_options?*refresh_options:load_options{};const auto started=clock_ns();err={};
+  if(retained)*retained={};
+  summary={};
   auto& execution=summary.trajectory;execution.workers_requested=state.options.workers;
   execution.aggregate_reserved_bytes=admission;
   struct elapsed{radius_spr_walk_uniform_packet_metrics& out;radius_spr_walk_job& job;uint64_t began;
@@ -2648,14 +2708,23 @@ bool sampling_executor::run_radius_spr_walk_uniform_packets(radius_spr_walk_job&
   struct lanes{radius_spr_parallel_job& job;~lanes(){retire_walk_lanes(job);}} cleanup{parallel};
   for(uint64_t i=0;i<walk.operation.max_steps;++i){auto& step=walk.steps[i];
     radius_spr_walk_detail::begin_step(walk,step);const auto step_started=clock_ns();
-    if(i&&!refresh_walk_current(walk,parallel,current,refresh,execution,step,step_started,
-        state.options.cancellation,err))return false;
+    if(i){
+      if(retained){
+        if(!promote_walk_cohort(parallel,walk.steps[i-1].move,*retained,state.options.cancellation,err)){
+          walk.problem=err;walk.status=state.options.cancellation.stop_requested()?sampling_job_status::cancelled:sampling_job_status::failed;
+          step.cancelled=walk.status==sampling_job_status::cancelled;
+          (void)radius_spr_walk_detail::consume_choice(walk,step,false,step_started,state.options.cancellation);return false;
+        }
+        parallel.logical_score=walk.report.score;parallel.logical_ua_score=walk.report.ua_score;
+      }else if(!refresh_walk_current(walk,parallel,*current,refresh,execution,step,step_started,
+          state.options.cancellation,err))return false;
+    }
     ++execution.scan_calls;summary.last_lookup=false;const auto scan_started=clock_ns();
     const auto allocations=walk.memory->allocation_count()+walk.working->memory()->allocation_count();
     const auto copies=walk.memory->tracked_copy_bytes()+walk.working->memory()->tracked_copy_bytes();
     bool ready{};
     {
-      packet_execution phase{state,packets,batch,err,admission};
+      packet_execution phase{state,packets,batch,err,admission,retained,retained?walk.operation.max_steps+1:0};
       ready=phase.prepare()&&phase.run(packet_reduction::count_eligible,walk.operation.accept_threshold);
       phase.observe();copy_walk_scan(step.scan,parallel.report.scan);
       step.scan.initial_nodes=step.scan.live_nodes=walk.working->live_node_count();
@@ -2691,9 +2760,9 @@ bool sampling_executor::run_radius_spr_walk_uniform_packets(radius_spr_walk_job&
       }
       phase.close();
     }
-    // All physical observations are copied. End WORK's CURRENT borrows before
-    // the shared tail can perform the real MAIN commit.
-    retire_walk_lanes(parallel);
+    // Cache/filter/query borrows ended. Compact mode also drops CURRENT's
+    // WORK borrowers; retained forks borrow only the immutable original base.
+    if(!retained)retire_walk_lanes(parallel);
     if(!ready&&err.code==errc::none)err=walk.problem;
     parallel.status=ready?sampling_job_status::succeeded:
       (parallel.report.scan.cancelled||step.cancelled)&&!batch.failed?sampling_job_status::cancelled:sampling_job_status::failed;
@@ -2712,6 +2781,16 @@ bool sampling_executor::run_radius_spr_walk_uniform_packets(radius_spr_walk_job&
     if(i+1==walk.operation.max_steps){walk.report.step_limit_reached=true;walk.status=sampling_job_status::succeeded;return true;}
   }
   return true;
+}
+} // namespace
+bool sampling_executor::run_radius_spr_walk_uniform_packets(radius_spr_walk_job& walk,
+    radius_spr_ranked_packet_job& packets,graph& current,const load_options& refresh,
+    radius_spr_walk_uniform_packet_metrics& summary,error& err) noexcept {
+  return impl_&&impl_->ready&&uniform_packet_walk(*impl_,walk,packets,&current,&refresh,summary,err);
+}
+bool sampling_executor::run_radius_spr_walk_retained_uniform_packets(radius_spr_walk_job& walk,
+    radius_spr_ranked_packet_job& packets,radius_spr_walk_retained_packet_metrics& summary,error& err) noexcept {
+  return impl_&&impl_->ready&&uniform_packet_walk(*impl_,walk,packets,nullptr,nullptr,summary.execution,err,&summary);
 }
 
 bool sampling_executor::run_radius_spr_walk(radius_spr_walk_job* jobs, size_t count,

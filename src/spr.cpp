@@ -356,6 +356,45 @@ bool working_tree::initialize(const graph& base, const load_options& options, er
   return true;
 }
 
+bool working_tree::initialize(const working_tree& source,const load_options& options,error& err,
+    const spr_capacity_plan& plan) noexcept {
+  if(impl_||this==&source||!source.usable()||source.trial_pending()||!options.memory||
+     options.memory==source.memory()||options.memory==source.source()->memory||!options.workers||options.workers>256||
+     (options.storage!=storage_backend::chain&&options.storage!=storage_backend::cdra)||
+     (options.genomes!=genome_mode::copied&&options.genomes!=genome_mode::shared))
+    return fail(err,errc::invalid_graph,0,"SPR fork needs a fresh independent owner and restored WORK");
+  const auto& original=*source.impl_;const auto inherited=source.boundary();uint64_t capacity{};
+  if(!checked_add(source.node_slots(),plan.additional_node_slots,capacity)||capacity>uint64_t(__INT64_MAX__)||
+     capacity>__SIZE_MAX__/(2*sizeof(uint64_t)))return fail(err,errc::overflow,0,"SPR fork stable index capacity overflows");
+  if(source.live_node_count()>options.max_nodes||source.live_edge_count()>options.max_edges)
+    return fail(err,errc::resource_limit,0,"SPR fork exceeds live topology limits");
+  if(!options.root_boundary.storage){
+    if(options.root_boundary.genome.id||options.root_boundary.genome.count)
+      return fail(err,errc::invalid_graph,0,"SPR fork boundary handle needs its store");
+  }else{int order{};if(!options.root_boundary.storage->compare(options.root_boundary.genome,
+      *inherited.storage,inherited.genome,order,err))return false;
+    if(order)return fail(err,errc::invalid_graph,0,"SPR fork cannot reseed its fixed boundary");}
+  memory_=options.memory;auto* allocation=memory_->allocate(sizeof(spr_impl),err);if(!allocation)return false;
+  impl_=::new(allocation)spr_impl{original.base,options};auto& m=*impl_;
+  m.root=original.root;m.frozen_boundary=inherited;m.options.root_boundary=inherited;
+  m.anchored=original.anchored;m.anchor=original.anchor;
+  if(!m.pool.initialize(*memory_,options.storage,err)||!m.nodes.initialize(m.pool,*memory_,err)||
+     !m.edges.initialize(m.pool,*memory_,err)||!m.active_ids.reserve(size_t(capacity),err)||
+     !m.active_positions.reserve(size_t(capacity),err)||!m.active_ids.resize(original.active_ids.size(),err)||
+     !m.active_positions.resize(original.active_positions.size(),err))return false;
+  for(uint64_t i=0;i<original.nodes.size();++i){uint64_t id{};if(!m.nodes.push(original.nodes[i],id,err))return false;}
+  for(uint64_t i=0;i<original.edges.size();++i){uint64_t id{};if(!m.edges.push(original.edges[i],id,err))return false;}
+  for(size_t i=0;i<original.active_ids.size();++i)m.active_ids[i]=original.active_ids[i];
+  for(size_t i=0;i<original.active_positions.size();++i)m.active_positions[i]=original.active_positions[i];
+  memory_->note_copy(original.nodes.size()*sizeof(spr_node)+original.edges.size()*sizeof(spr_edge)+
+    (original.active_ids.size()+original.active_positions.size())*sizeof(uint64_t));
+  m.live_nodes=original.live_nodes;m.live_edges=original.live_edges;m.okay=true;
+  // Validate the COPY: source WORK metrics, budgets and records stay untouched.
+  if(!validate(err)){m.okay=false;return false;}
+  metrics.initial_nodes=m.live_nodes;metrics.initial_edges=m.live_edges;
+  metrics.planned_additional_node_slots=plan.additional_node_slots;m.refresh(metrics);return true;
+}
+
 bool working_tree::initialize(const sampled_tree_view& view, const load_options& options, error& err,
                               const spr_capacity_plan& plan) noexcept {
   if (impl_ || !options.memory || !options.workers || options.workers > 256 ||

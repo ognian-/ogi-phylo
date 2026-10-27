@@ -112,6 +112,10 @@ class working_tree {
   // An explicit load_options boundary is checked once; snapshots derive it
   // from the frozen base UA and retain the original reference coordinates.
   bool initialize(const graph&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
+  // Independent topology fork, including inactive stable slots and live-ID
+  // draw order. Borrows only the same frozen graph/genomes and fixed boundary;
+  // the source WORK may retire immediately. No pending trial/token is copied.
+  bool initialize(const working_tree&, const load_options&, error&, const spr_capacity_plan& = {}) noexcept;
   // Copy only the selected mutable topology, borrowing payloads/genomes from
   // the view's frozen source. The view, sampler and selection budget need not
   // survive this call; the source and its budget must outlive this owner.

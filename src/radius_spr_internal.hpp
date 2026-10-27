@@ -14,7 +14,7 @@ class source_filter {
   buffer<leaf> leaves_;
  public:
   explicit source_filter(memory_budget& memory) noexcept : leaves_{memory,true} {}
-  bool prepare(const radius_spr_parallel_job&,radius_spr_source_metrics&,ogi::stop_token,error&) noexcept;
+  bool prepare(const radius_spr_parallel_job&,radius_spr_source_metrics&,ogi::stop_token,error&,bool retained=false) noexcept;
   bool excluded(uint64_t id,size_t& position) const noexcept;
   void release() noexcept { leaves_=buffer<leaf>{}; }
 };
@@ -91,17 +91,17 @@ bool check_parallel(const radius_spr_parallel_job&, const sampling_spr_batch_met
                     uint64_t& admission, error&) noexcept;
 bool check_ranked_packets(const radius_spr_ranked_packet_job&,const sampling_spr_batch_metrics&,
                          const error&,bool& output_safe,memory_budget*,uint64_t aggregate,
-                         uint64_t& admission,error&) noexcept;
+                         uint64_t& admission,error&,bool retained=false) noexcept;
 bool initialize_parallel_lane(radius_spr_parallel_job&, size_t, error&) noexcept;
 bool prepare_parallel(radius_spr_parallel_job&, ogi::stop_token, error&,
                       working_fitch_detail::scan_index* = nullptr,
                       radius_spr_detail::source_filter* = nullptr) noexcept;
 bool prepare_ranked_packets(radius_spr_ranked_packet_job&,ogi::stop_token,error&,
                             working_fitch_detail::scan_index* = nullptr,
-                            radius_spr_detail::source_filter* = nullptr) noexcept;
+                            radius_spr_detail::source_filter* = nullptr,bool retained=false) noexcept;
 bool score_parallel_lane(radius_spr_parallel_job&, size_t, ogi::stop_token,
                          const working_fitch_detail::scan_index::query_lane* = nullptr,
-                         uint64_t candidate_base=0) noexcept;
+                         uint64_t candidate_base=0,bool retained=false) noexcept;
 bool finish_parallel(radius_spr_parallel_job&, bool succeeded, ogi::stop_token, error&) noexcept;
 bool accumulate_parallel(radius_spr_parallel_job&,error&) noexcept;
 void rank_candidate(const radius_spr_candidate&,uint64_t ordinal,uint64_t baseline,
