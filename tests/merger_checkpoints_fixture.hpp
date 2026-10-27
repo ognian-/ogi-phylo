@@ -25,7 +25,7 @@ struct step {
   bool blocked{};
 };
 inline bool advance(wt::model& m,uint64_t& rng,uint64_t& spent,
-                    const radius_spr_walk_options& o,step& out) {
+                    const radius_spr_walk_options& o,step& out,bool keep_history=true) {
   out={};auto& x=out.scan;x.initial_rng=rng;x.initial_nodes=m.slots;x.initial_edges=m.edge_slots;
   int32_t assigned[wt::capacity][3]{};
   if(!m.score(x.baseline,x.ua,assigned))return false;
@@ -35,7 +35,7 @@ inline bool advance(wt::model& m,uint64_t& rng,uint64_t& spent,
   uint64_t eligible[wt::pair_capacity]{};
   for(uint64_t i=0;i<x.count;++i){const auto& p=x.pairs[i];
     if(!p.valid){++x.invalid;continue;}
-    const auto before=m;m.apply(p.src,p.dst);const auto n=m.slots,e=m.edge_slots;
+    const auto before=m;if(keep_history)m.apply(p.src,p.dst);const auto n=m.slots,e=m.edge_slots;
     m=before;m.slots=n;m.edge_slots=e;++x.scored;
     if(p.score<x.baseline)++x.improving;else if(p.score==x.baseline)++x.ties;else ++x.worse;
     if(p.score<=x.baseline||p.score-x.baseline<=o.accept_threshold)eligible[x.eligible++]=i;

@@ -51,10 +51,10 @@ struct truth{wt::model endpoint{};cp::step step{};radius_spr_rank ranks[50]{};ui
       radius_spr_rank r{.candidate_index=i,.src=p.src,.dst=p.dst,.lca=p.lca,.score=p.score,.ua_score=p.ua};uint64_t at=count++;
       while(at){const auto& a=ranks[at-1];if(a.score<r.score||(a.score==r.score&&(a.src<r.src||(a.src==r.src&&a.dst<r.dst))))break;ranks[at]=a;--at;}ranks[at]=r;}
     for(uint64_t k=0;k<kept;++k){auto m=endpoint;m.apply(ranks[k].src,ranks[k].dst);nodes[k]=m.count;edges[k]=m.count-1;}return true;}
-  bool initialize(bool mapped){endpoint=initial();id=mapped?24:16;kept=mapped?3:6;uint64_t rng=wt::keyed(1979,id),spent{};
-    return cp::advance(endpoint,rng,spent,{2,128,1,1979,0,0},step)&&step.scan.committed&&!spent&&collect();}
-  bool blocked(){endpoint=initial(true);id=1;kept=4;uint64_t rng=wt::keyed(1979,id),spent{};
-    return cp::advance(endpoint,rng,spent,{2,128,1,1979,1,0},step)&&step.blocked&&!step.scan.committed&&!spent&&collect();}};
+  bool initialize(bool mapped,bool keep_history=true){endpoint=initial();id=mapped?24:16;kept=mapped?3:6;uint64_t rng=wt::keyed(1979,id),spent{};
+    return cp::advance(endpoint,rng,spent,{2,128,1,1979,0,0},step,keep_history)&&step.scan.committed&&!spent&&collect();}
+  bool blocked(bool keep_history=true){endpoint=initial(true);id=1;kept=4;uint64_t rng=wt::keyed(1979,id),spent{};
+    return cp::advance(endpoint,rng,spent,{2,128,1,1979,1,0},step,keep_history)&&step.blocked&&!step.scan.committed&&!spent&&collect();}};
 void literals(){constexpr uint64_t ids[]{16,24,35,45,50,58},src[]{4,5,6,7,8,9},dst[]{5,4,7,6,9,8};
   for(unsigned family=0;family<2;++family){truth t{};REQUIRE(t.initialize(family));const auto& w=t.step.scan;CHECK(w.count==56&&w.scored==56&&w.eligible==56&&w.draws==1&&w.chosen==(family?26u:28u)&&
       w.pairs[w.chosen].src==(family?5u:6u)&&w.pairs[w.chosen].dst==(family?8u:2u)&&t.step.score==6&&!t.step.ua&&t.endpoint.count==11&&t.endpoint.slots==67&&t.endpoint.edge_slots==180&&t.count==(family?12u:6u));
@@ -119,13 +119,13 @@ void wire(FILE* out,const char* tag,const truth& t,bool active=true){char line[3
     snprintf(key,sizeof key,"fanout_parallel_scan_lane%u_scored_pairs",i);CHECK(number(line,key,t.range_valid[i]));}
   for(uint64_t i=0;i<last;++i){char key[128]{};snprintf(key,sizeof key,"fanout_materialization_lane%llu_dst",static_cast<unsigned long long>(i));CHECK(number(line,key,t.ranks[first+i].dst));
     snprintf(key,sizeof key,"fanout_materialization_lane%llu_candidate_index",static_cast<unsigned long long>(i));CHECK(number(line,key,t.ranks[first+i].candidate_index));}}
-void direct(const char* path,const char* directory,bool mapped,unsigned lanes,unsigned workers,uint64_t& legacy_reservation,bool blocked=false){truth t{};REQUIRE(blocked?t.blocked():t.initialize(mapped));memory_budget main{64*mib};error e{};
+void direct(const char* path,const char* directory,bool mapped,unsigned lanes,unsigned workers,uint64_t& legacy_reservation,bool blocked=false){truth t{};REQUIRE(blocked?t.blocked(lanes==1):t.initialize(mapped,lanes==1));memory_budget main{64*mib};error e{};
   {larch3::workspace w{main,options(workers)};inventory held{};larch3::merger_handle h{};REQUIRE(open(w,path,h,held,e));const auto* input=w.graph_view(held.h[0],e);REQUIRE(input);fitch_test::frozen frozen{*input};
     const auto current=main.current(),reserved=w.reserved_bytes();larch3::resident_merger_walk_fanout_report r{};REQUIRE(w.walk_merger_fanout(h,1979,t.id,1,{2,128,1,1979,blocked?1u:0u,0},{2,128,t.kept},bank(lanes),r,e));
     const auto& c=r.common;const auto& f=r.fanout;const auto& walk=c.phase.jobs[0].search;CHECK(c.completed&&c.baseline_added==1&&c.endpoint_added==uint64_t(!blocked)&&f.completed&&f.ranked_moves==t.kept&&f.alternatives_added==t.kept&&
       f.jobs[0].search.pairs==68&&f.jobs[0].search.scored_pairs==66&&f.jobs[0].search.baseline_score==t.step.score&&!f.jobs[0].search.baseline_ua_score&&f.search.submitted==(lanes==1?1u:4u)&&f.search.workers_used==(lanes==1?1u:4u)&&
       walk.accepted_steps==uint64_t(!blocked)&&walk.neutral_commits==uint64_t(!blocked)&&walk.worsening_budget_exhausted==blocked&&walk.last.chosen_index==t.step.scan.chosen&&walk.initial_rng_state==t.step.scan.initial_rng&&walk.final_rng_state==t.step.scan.final_rng&&walk.rng_draws==1);
-    const auto trials=t.step.scan.scored+uint64_t(!blocked)+(lanes==1?t.scored+t.kept:0);CHECK(c.phase.jobs[0].working.trial_started==trials&&c.phase.jobs[0].working.trial_committed==uint64_t(!blocked)&&
+    const auto trials=uint64_t(!blocked)+(lanes==1?t.step.scan.scored+t.scored+t.kept:0);CHECK(c.phase.jobs[0].working.trial_started==trials&&c.phase.jobs[0].working.trial_committed==uint64_t(!blocked)&&
       c.phase.jobs[0].working.trial_rolled_back==trials-uint64_t(!blocked)&&c.phase.jobs[0].working.node_slots==(blocked?11u:10u)+trials&&!c.source_budget.current_bytes&&!c.controller.current_bytes&&!c.working[0].current_bytes&&!c.assigned[0].current_bytes);
     for(uint64_t k=0;k<t.kept;++k){const auto& a=f.rank[k].jobs[0];CHECK(f.rank[k].rank==k&&f.rank[k].eligible==1&&f.rank[k].added==1&&f.rank[k].batch.started==(lanes==1)&&
         a.selected.candidate_index==t.ranks[k].candidate_index&&a.selected.src==t.ranks[k].src&&a.selected.dst==t.ranks[k].dst&&a.selected.lca==t.ranks[k].lca&&a.assignment.verified&&a.assignment.added&&a.assignment.score==t.ranks[k].score&&!a.assignment.ua_score&&a.assignment.nodes==t.nodes[k]);}
@@ -137,7 +137,7 @@ larch3::automatic_run_options policy(bool mapped){larch3::automatic_run_options 
   r.sampling_policy=minimum_sampling_policy::full_minimum_trees;r.selection.switch_after=__UINT64_MAX__;r.selection.radius=2;r.selection.pair_cap=128;r.radii.max_stages=1;r.explicit_scan_lanes=true;
   auto& s=r.radii.scoring;s.parsimony_coefficient=0;s.novelty_coefficient=1;s.delta_ceiling=-1;s.query_bytes=16*mib;
   auto& d=p.drift;d.enabled=true;d.sample_seed=1979;d.objective_source_bytes=32*mib;d.walk={2,128,1,1979,0,0};d.fanout={2,128,mapped?3u:6u};d.materialization=bank();return p;}
-void automatic(const char* path,const char* directory,bool mapped,bool repl){truth t{};REQUIRE(t.initialize(mapped));memory_budget main{64*mib},parse{16*mib};error e{};
+void automatic(const char* path,const char* directory,bool mapped,bool repl){truth t{};REQUIRE(t.initialize(mapped,false));memory_budget main{64*mib},parse{16*mib};error e{};
   {larch3::workspace w{main,options(4)};inventory held{};larch3::merger_handle h{};REQUIRE(open(w,path,h,held,e));const auto* input=w.graph_view(held.h[0],e);REQUIRE(input);fitch_test::frozen frozen{*input};
     const auto current=main.current(),reserved=w.reserved_bytes(),start=t.id-4;const auto p=policy(mapped);larch3::resident_merger_auto_chunk_report first{},last{};REQUIRE(w.begin_merger_automatic(h,start,p,first,e));CHECK(first.completed&&first.after.next_iteration==1&&!first.work.attempted_drifts);
     larch3::command_frontend front{parse};if(repl){FILE* out=tmpfile();REQUIRE(out&&submit(front,w,"merger_optimize_step(builder,1);",out,e));wire(out,"optimizer_drift_summary",t);fclose(out);}

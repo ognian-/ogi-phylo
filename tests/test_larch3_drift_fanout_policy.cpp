@@ -28,13 +28,13 @@ wt::model initial(){const auto source=seed();wt::model m{};m.slots=m.count=m.sou
   for(uint64_t n=0;n<10;++n){m.active[n]=n;m.nodes[n].active=true;m.nodes[n].kind=!n?node_kind::ua:n==1?node_kind::inner:node_kind::leaf;for(unsigned p=0;p<3;++p)m.nodes[n].bases[p]=source.state[n][p];}
   for(uint64_t e=0;e<9;++e){const auto& a=source.arcs[e];m.edges[e]={a.parent,a.child,a.weight,true};m.nodes[a.parent].children[m.nodes[a.parent].degree++]=a.child;m.nodes[a.child].parent=a.parent;m.nodes[a.child].incoming=e;}return m;}
 struct truth{wt::model endpoint{};cp::step walk{};radius_spr_rank ranks[6]{};uint64_t count{},valid[4]{},growth[4]{};
-  bool initialize(){endpoint=initial();uint64_t rng=wt::keyed(1979,16),spent{};if(!cp::advance(endpoint,rng,spent,{2,128,1,1979,0,0},walk)||!walk.scan.committed||spent)return false;
+  bool initialize(bool keep_history=true){endpoint=initial();uint64_t rng=wt::keyed(1979,16),spent{};if(!cp::advance(endpoint,rng,spent,{2,128,1,1979,0,0},walk,keep_history)||!walk.scan.committed||spent)return false;
     wt::pair pairs[wt::pair_capacity]{},bounded[wt::pair_capacity]{};size_t size{},other{};if(!endpoint.enumerate(4,pairs,size)||size!=68||!endpoint.enumerate(2,bounded,other)||other!=size)return false;
     for(uint64_t i=0;i<size;++i){const auto& p=pairs[i];const auto& b=bounded[i];if(p.src!=b.src||p.dst!=b.dst||p.lca!=b.lca||p.valid!=b.valid||(p.valid&&(p.score!=b.score||p.ua!=b.ua)))return false;
       if(!p.valid)continue;++valid[i/17];growth[i/17]+=endpoint.nodes[endpoint.nodes[p.src].parent].degree==2?4:3;if(p.score>=6)continue;if(count==6)return false;
       radius_spr_rank r{.candidate_index=i,.src=p.src,.dst=p.dst,.lca=p.lca,.score=p.score,.ua_score=p.ua};uint64_t at=count++;
       while(at){const auto& a=ranks[at-1];if(a.score<r.score||(a.score==r.score&&(a.src<r.src||(a.src==r.src&&a.dst<r.dst))))break;ranks[at]=a;--at;}ranks[at]=r;}
-    return !pairs[0].valid&&pairs[0].src==2&&pairs[0].dst==6&&pairs[0].lca==66&&!pairs[31].valid&&pairs[31].src==6&&pairs[31].dst==2&&pairs[31].lca==66;}};
+    return !pairs[0].valid&&pairs[0].src==2&&pairs[0].dst==6&&pairs[0].lca==walk.scan.move.new_parent&&!pairs[31].valid&&pairs[31].src==6&&pairs[31].dst==2&&pairs[31].lca==walk.scan.move.new_parent;}};
 void literals(){truth t{};REQUIRE(t.initialize());const auto& s=t.walk.scan;CHECK(s.count==56&&s.scored==56&&s.eligible==56&&s.ordinal==28&&s.chosen==28&&s.draws==1&&s.initial_rng==8210429923199636609ULL&&
     s.final_rng==1164400668813283478ULL&&t.walk.score==6&&!t.walk.ua&&t.endpoint.count==11&&t.endpoint.slots==67&&t.endpoint.edge_slots==180&&t.count==6);
   constexpr uint64_t ids[]{16,24,35,45,50,58},src[]{4,5,6,7,8,9},dst[]{5,4,7,6,9,8};for(unsigned k=0;k<6;++k){const auto& r=t.ranks[k];CHECK(r.candidate_index==ids[k]&&r.src==src[k]&&r.dst==dst[k]&&r.lca==1&&r.score==5&&!r.ua_score);
@@ -61,7 +61,7 @@ void normal(const larch3::resident_merger_auto_chunk_report& r,unsigned iteratio
     !n.initial_source.current_bytes&&!n.initial_trees[0].current_bytes&&!d.common.controller.current_bytes&&!d.common.working[0].current_bytes&&!d.common.assigned[0].current_bytes&&!d.query[0].current_bytes);}
 void scan_and_waves(const larch3::resident_merger_auto_drift_report& work,const truth& t){const auto& p=work.fanout_parallel_scan;const auto& n=p.native;const auto& s=n.scan;
   CHECK(p.attempted&&p.source_id==16&&n.journal_complete&&n.initialized_lanes==4&&n.active_lanes==4&&s.complete&&s.baseline_score==6&&!s.baseline_ua_score&&s.pairs==68&&s.invalid_pairs==2&&s.scored_pairs==66&&
-    s.profitable_pairs==6&&s.ties==60&&!s.worse&&s.query_count==67&&s.ranked_moves==6&&s.initial_nodes==11&&s.initial_edges==10&&s.initial_node_slots==67&&s.initial_edge_slots==180&&!s.node_slots&&!s.edge_slots&&p.batch.submitted==4&&p.batch.succeeded==4&&p.batch.workers_used==4);
+    s.profitable_pairs==6&&s.ties==60&&!s.worse&&s.query_count==67&&s.ranked_moves==6&&s.initial_nodes==11&&s.initial_edges==10&&s.initial_node_slots==t.endpoint.slots&&s.initial_edge_slots==t.endpoint.edge_slots&&!s.node_slots&&!s.edge_slots&&p.batch.submitted==4&&p.batch.succeeded==4&&p.batch.workers_used==4);
   for(unsigned i=0;i<4;++i){const auto& l=p.lanes[i];CHECK(l.initialized&&l.begin==17*i&&l.end==17*(i+1)&&l.status==sampling_job_status::succeeded&&l.scan.pairs==17&&l.scan.scored_pairs==t.valid[i]&&
       l.scan.invalid_pairs==17-t.valid[i]&&l.scan.initial_node_slots==11&&l.scan.initial_edge_slots==10&&l.scan.node_slots==11+t.valid[i]&&l.scan.edge_slots==10+t.growth[i]);}
   const auto& w=work.fanout_materialization_waves;CHECK(w.lanes==4&&w.lane_reserved_bytes==80*mib&&w.attempted==2&&w.verified==2&&w.completed==2&&w.initialized_lanes==6&&w.submitted==6&&w.succeeded==6&&w.generated==6&&!w.queries&&!w.evaluated&&
@@ -91,7 +91,7 @@ void publish(larch3::workspace& w,larch3::merger_handle h,const inventory& held,
   memory_budget scratch{16*mib},writer{8*mib};const auto* g=w.graph_view(owned,e);REQUIRE(g);CHECK(wr::science(*g,literal(),scratch,e,'h'));static unsigned sequence{};char path[600]{};snprintf(path,sizeof path,"%s/owned%u.pb",directory,sequence++);native_save_metrics encoded{};
   REQUIRE(w.save_graph(owned,path,writer,e,encoded)&&w.load("restored",path,restored,e)&&w.drop_graph(owned,e));g=w.graph_view(restored,e);REQUIRE(g);CHECK(wr::science(*g,literal(),scratch,e,'h')&&w.object_count()==1&&!scratch.current()&&!writer.current()&&encoded.bytes_written==encoded.encoded_bytes&&!unlink(path));
   FILE* out=tmpfile();REQUIRE(out&&larch3::write_merger_optimize_status_response(out,"copied",copied));char line[65536]{};REQUIRE(find(out,"optimizer_drift_policy",line));CHECK(number(line,"fanout_max_moves",6)&&number(line,"fanout_materialization_lanes",4));fclose(out);}
-void run(const char* path,const char* directory,bool scripted){truth t{};REQUIRE(t.initialize());memory_budget main{64*mib},parse{16*mib};error e{};
+void run(const char* path,const char* directory,bool scripted){truth t{};REQUIRE(t.initialize(false));memory_budget main{64*mib},parse{16*mib};error e{};
   {larch3::workspace w{main,options()};inventory held{};larch3::merger_handle h{};REQUIRE(open(w,path,h,held,e));const auto* input=w.graph_view(held.h[0],e);REQUIRE(input);fitch_test::frozen frozen{*input};const auto current=main.current(),reserved=w.reserved_bytes();
     larch3::command_frontend frontend{parse};larch3::resident_merger_optimize_status_report copied{};larch3::resident_merger_auto_chunk_report last{};
     for(unsigned i=0;i<2;++i){FILE* out=tmpfile();REQUIRE(out);if(scripted){const auto* command=i?"merger_optimize_step(builder,1);":

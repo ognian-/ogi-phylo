@@ -370,8 +370,10 @@ struct transcript {
       initial_score{}, initial_ua{}, score{}, ua{};
   bool complete{}, no_eligible{};
 };
+// False models only committed MAIN edits; enumeration and independent scores
+// still cover every candidate in the unchanged current topology.
 inline bool scan(model &m, uint64_t radius, uint64_t cap, uint64_t &state,
-                 step &s) {
+                 step &s, bool keep_history = true) {
   s = {};
   int32_t assigned[capacity][3]{};
   if (!m.score(s.baseline, s.ua, assigned))
@@ -394,7 +396,7 @@ inline bool scan(model &m, uint64_t radius, uint64_t cap, uint64_t &state,
       continue;
     }
     auto before = m;
-    m.apply(p.src, p.dst);
+    if (keep_history) m.apply(p.src, p.dst);
     ++s.scored;
     if (p.score < s.baseline)
       ++s.improving;
@@ -432,7 +434,7 @@ inline bool scan(model &m, uint64_t radius, uint64_t cap, uint64_t &state,
   return true;
 }
 inline bool predict(model &m, uint64_t seed, uint64_t id, uint64_t radius,
-                    uint64_t cap, uint64_t steps, transcript &t) {
+                    uint64_t cap, uint64_t steps, transcript &t, bool keep_history = true) {
   if (!steps || steps > 4)
     return false;
   t = {};
@@ -440,7 +442,7 @@ inline bool predict(model &m, uint64_t seed, uint64_t id, uint64_t radius,
   t.initial_rng = state;
   for (uint64_t i = 0; i < steps; ++i) {
     auto &s = t.steps[i];
-    if (!scan(m, radius, cap, state, s))
+    if (!scan(m, radius, cap, state, s, keep_history))
       return false;
     ++t.attempted;
     if (!i) {
