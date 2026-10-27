@@ -32,7 +32,7 @@ bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,error& 
   return w.load("source",path,g,e)&&w.begin_merger("builder",g,h,r,e)&&w.drop_graph(g,e);}
 void cheap(const char* path){memory_budget main{64*mib};error e{};ogi::stop_source stop{};auto o=options();o.cancellation=stop.get_token();
   {larch3::workspace w{main,o};larch3::merger_handle h{};REQUIRE(open(w,path,h,e));const auto current=main.current(),allocations=main.allocation_count(),copies=main.tracked_copy_bytes(),held=w.reserved_bytes();
-    for(unsigned i=0;i<6;++i){auto m=material();size_t count=1;if(i==0)m.lanes=0;if(i==1)m.lanes=5;if(i==2)count=2;if(i==3)m.work_bytes=0;if(i==4)m.output_bytes=0;if(i==5)m.work_bytes=__UINT64_MAX__;
+    for(unsigned i=0;i<6;++i){auto m=material();size_t count=1;if(i==0)m.lanes=0;if(i==1)m.lanes=5;if(i==2)count=5;if(i==3)m.work_bytes=0;if(i==4)m.output_bytes=0;if(i==5)m.work_bytes=__UINT64_MAX__;
       larch3::resident_merger_walk_fanout_report r{};CHECK(!w.walk_merger_fanout(h,1979,16,count,walk(),collect(),m,r,e)&&!r.common.initial.attempted&&!r.fanout.attempted&&
         !r.fanout.materialization_waves.attempted&&e.code==(i==5?errc::overflow:errc::resource_limit)&&main.current()==current&&main.allocation_count()==allocations&&main.tracked_copy_bytes()==copies&&w.reserved_bytes()==held);
       FILE* f=tmpfile();REQUIRE(f);CHECK(!larch3::write_merger_walk_fanout_response(f,"copied",r)&&ftell(f)==0);fclose(f);}

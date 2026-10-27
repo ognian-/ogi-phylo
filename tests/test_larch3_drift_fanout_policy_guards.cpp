@@ -56,7 +56,7 @@ void numeric(){memory_budget main{64*mib},parse{16*mib};error e{};{larch3::works
     v[roles[i]]=i==0?"1979":i==2?"0":i==4?"6":i==5?"4":i==6?"4194304":i==7?"16777216":"1";}
   const unsigned slots[]{23,23,24,24,25,26};const char* bad[]{"0","51","0","5","0","0"};const char* messages[]{"fanout K","fanout K","fanout B","fanout B","WORK","OUTPUT"};
   for(unsigned i=0;i<6;++i){const auto old=v[slots[i]];v[slots[i]]=bad[i];REQUIRE(command(source,sizeof source,"builder",v));reject(messages[i],int(slots[i]-23));v[slots[i]]=old;}
-  REQUIRE(command(source,sizeof source,"builder",v,"checkpoints"));reject("final");v[27]="2";REQUIRE(command(source,sizeof source,"builder",v));reject("COUNT");v[27]="1";
+  REQUIRE(command(source,sizeof source,"builder",v,"checkpoints"));reject("final");v[27]="5";REQUIRE(command(source,sizeof source,"builder",v));reject("COUNT");v[27]="1";
   v[25]="18446744073709551615";v[26]="2";REQUIRE(command(source,sizeof source,"builder",v));reject("LIMIT",3);
   v[24]="1";REQUIRE(command(source,sizeof source,"builder",v)&&ready(f,source,e));v[23]="50";v[25]=v[26]="0";REQUIRE(command(source,sizeof source,"builder",v,"checkpoints")&&ready(f,source,e));
   char cap[32]{};const auto bound=__SIZE_MAX__/(2*sizeof(uint64_t));snprintf(cap,sizeof cap,"%llu",static_cast<unsigned long long>((bound-63)/63));v[8]=cap;v[17]="62";v[23]="1";
@@ -86,7 +86,7 @@ void effects(const char* path,bool poison){memory_budget main{64*mib},parse{16*m
     for(unsigned i=0;i<4;++i){auto state=before.state;if(i==0)state.operation.drift.fanout.max_moves=5;if(i==1)state.operation.drift.materialization.lanes=3;if(i==2)++state.operation.drift.materialization.work_bytes;if(i==3)++state.operation.drift.materialization.output_bytes;const saved old{state};
       larch3::resident_merger_auto_chunk_report rejected{};CHECK(!w.collect_merger_auto_chunk(h,12,1,p,state,rejected,e)&&!rejected.admitted&&e.code==errc::invalid_graph&&old.matches(state)&&main.current()==current&&main.allocation_count()==allocations&&main.tracked_copy_bytes()==copies);}
     REQUIRE(w.inspect_merger_automatic(h,after,e));CHECK(owned.matches(after.state));FILE* copied=tmpfile();REQUIRE(copied);CHECK(larch3::write_merger_optimize_status_response(copied,"copied",after));fclose(copied);
-    for(unsigned i=0;i<5;++i){auto bad=after;auto& q=bad.state.operation.drift;if(i==0)q.materialization.output_bytes=0;if(i==1)q.materialization.lanes=5;if(i==2)q.materialization.work_bytes=0;if(i==3)q.every_step=true;if(i==4)bad.state.count=2;
+    for(unsigned i=0;i<5;++i){auto bad=after;auto& q=bad.state.operation.drift;if(i==0)q.materialization.output_bytes=0;if(i==1)q.materialization.lanes=5;if(i==2)q.materialization.work_bytes=0;if(i==3)q.every_step=true;if(i==4)bad.state.count=5;
       copied=tmpfile();REQUIRE(copied);CHECK(!larch3::write_merger_optimize_status_response(copied,"copied",bad)&&ftell(copied)==0);fclose(copied);}
     REQUIRE(ready(f,"merger_optimize_step(builder,1);drop(prior);",e));int pipes[2]{};FILE* output{};decltype(signal(SIGPIPE,SIG_IGN)) handler=SIG_DFL;
     if(!poison){REQUIRE(!pipe(pipes)&&!close(pipes[0]));handler=signal(SIGPIPE,SIG_IGN);REQUIRE(handler!=SIG_ERR);output=fdopen(pipes[1],"w");REQUIRE(output&&!setvbuf(output,nullptr,_IONBF,0));}
