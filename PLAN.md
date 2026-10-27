@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **7/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run7 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign170-larch202.00SSDNzn/run7-completion-checkpoint.json),
-2026-10-27 23:06:38.713960 UTC: shared fea779e / C ed7591d / App b7d905a /
-libogi cd0b04f. Root verified 140 frozen entries, Run6 ancestry, four clean
-trees and native idle. Run8 is selected before code; two later scopes remain
-unselected. Plans 164–170 and all prior outcomes/failures are preserved.
+The authorization is **8/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run8 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign171-larch203.O45Nlcws/run8-completion-checkpoint.json),
+2026-10-27 23:36:43.882340 UTC: shared 7357f7a / C 0f6ac389 / App 8473618 /
+libogi cd0b04f. Root verified 147 frozen entries, Run7 ancestry, four clean
+trees and native idle. Run9 is selected before code; only final Run10 remains
+unselected. Plans 164–171 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
 source and fixtures remain allowed. The native budget is restored to C2 plus
@@ -16,25 +16,46 @@ App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-171](../ckit/CAMPAIGN-171.md) records the
+owns campaign progress; [CAMPAIGN-172](../ckit/CAMPAIGN-172.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run8 — C171 / larch203: selected before code
+## Run9 — C172 / larch204: selected before code
 
-App203 automatically chooses incremental caching only for existing positive P
-with affected_ancestors scoring; P0/full_tree retain rebuild and the explicit
-native rebuild control remains. Capture actual scoring/cache selection and
-lean build/reuse/promotion/preparation/dirty-work metrics in existing copied
-reports with strict SUM/MAX and geometry rules. Do not infer policy from LAST
-prepared state or historical workspace options. Preserve OUTPUT retirement,
-late endpoint bridge, root/pointers/order/resume. Frontloaded row/site
-reservation can cost more admission capacity and must fail honestly, without
-fallback. Checkpoint segments build independently with no cross-call cache
-claim. A four-move condensed witness exercises append, repeated row reuse and
-strict improvement. No native Run8 outcome is claimed.
+App204 reuses private scoring scratch within each bound query lane and
+resets only deduplicated touched rows on every exit. Iterate the touched list
+for old-cost/adjacency work as well as cleanup, removing the dense marked-row
+scan. Keep exact topology binding and one dense initialization per binding
+as honest costs. Direct index.score_trial remains an ephemeral same-DP control;
+existing binding retirement precedes promotion/join/WORK retirement. Native
+scratch allocation/initialization/reset metrics aggregate through existing
+collection, with no resident wire/option/pool change. No native Run9 outcome
+is claimed.
 
-[CAMPAIGN-171](../ckit/CAMPAIGN-171.md) owns exact scope. Evidence belongs in
-`../ogi-phylo-results/campaign171-larch203.O45Nlcws`.
+[CAMPAIGN-172](../ckit/CAMPAIGN-172.md) owns exact scope. Evidence belongs in
+`../ogi-phylo-results/campaign172-larch204.gunf8_j8`.
+
+## Run8 — C171 / larch203: complete
+
+App203 chooses incremental caching automatically for positive P only when
+actual scoring is affected_ancestors. P0/full_tree retain rebuild. Self-contained
+copied reports capture policy and strict SUM work/MAX storage; no LAST or
+historical-workspace inference, fallback or cross-call cache claim.
+[App receipt](../ogi-phylo-results/campaign171-larch203.O45Nlcws/app-final-summary.md):
+source5fc9a279, SCIa2f61d87 and guards84736188 pass FIRST production,
+Release24 and NEW ASan/TSan2 each. Actual indexed saved-checkpoint CLI passes.
+An earlier launcher execv failed127 before Python/larch3; only its python path
+changed to an absolute path before the unchanged script's first actual run.
+No App feature/source/test failure or repair occurred.
+
+The independent four-move witness matches native26/30/42/11, append/reuse/reuse,
+TOTAL5/UA0, RNG/ranks/pointers and owned payload. Automatic execution builds
+once/reuses and promotes three times with9 mask bytes/9 node/30 edge cells.
+Checkpoint one-step calls build once each and reuse/promote zero times;
+actual saved resume agrees. Frontloaded capacity can reject honestly.
+Production took29.700s/144508KiB/19 TUs. Twelve commands total101.676s/
+96 attempts(including10 shared), zero warnings. Both lanes stayedC2/App2,
+serial profiles without loans. No native defect, benchmark, larch2 comparison
+or universal performance claim emerged.
 
 ## Run7 — C170 / larch202: complete
 
