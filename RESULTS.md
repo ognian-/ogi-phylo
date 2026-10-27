@@ -1,25 +1,53 @@
 # ogi-phylo campaign results
 
-The authorization is **4/5 ACTIVE** from baseline shared 7652847 / C f36bfcf /
-App c6c77c8 / libogi cd0b04f. Run4 completed at the
-[actual checkpoint](../ogi-phylo-results/campaign162-larch194.ZwhfFJlL/run4-completion-checkpoint.json),
-2026-10-27 18:28:51.718196 UTC: shared 9f47eb6 / C c136006 / App 776e422 /
-libogi cd0b04f. Root verified 83 frozen entries, Run3 ancestry, four clean trees
-and native idle. The final Run5 is selected under
-[CAMPAIGN-163.md](../ckit/CAMPAIGN-163.md). Complete that campaign and the final audit,
-then STOP; no sixth or successor scope. Earlier results, precode plans and
-failed epochs remain unchanged and are never recounted.
+The authorization is **5/5 COMPLETE** from baseline shared 7652847 / C f36bfcf /
+App c6c77c8 / libogi cd0b04f. Run5 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign163-larch195.maC1jDzs/run5-completion-checkpoint.json),
+2026-10-27 18:59:16.509034 UTC: shared 56f233f / C 0f998db / App ba7ce56 /
+libogi cd0b04f. Root verified 82 frozen entries, Run4 ancestry, four clean trees
+and native idle. Implementation and native work are stopped. Final root
+audit/status closure is recorded separately. No sixth or successor is selected.
+All precode plans 159–163 and earlier results, including failed epochs, remain
+unchanged and are never recounted.
 
-The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c159163--larch191195) owns selection/progress.
+The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c159163--larch191195) owns the completed campaign record.
 
-## Run5 — selected, unqualified
+## Run5 — C163 / larch195: complete
 
-App195 selects automatic reuse_scratch in existing resident B2..4 WALK/SCAN
-helpers. Existing native reports carry the policy through direct, checkpoint
-and saved LAST validation/wire. GEN/PREP, B1 and native defaults retain their
-paths. No new option, layout, LIMIT, bank or native source change is selected.
+App195 enables the qualified reuse_scratch policy in existing resident B2..4
+WALK and endpoint SCAN. MAIN remains commits-only; GEN/PREP, B1, walk_only and
+native defaults retain their contracts. Direct/checkpoint/saved reports bind
+policy to actual attempted native scans, preserving empty reports, historical
+LAST copies and honest failed-begin tails. Public payloads, RNG, import order,
+source ownership and genuine MAIN grafts remain. STAR controls retain
+24/57/28 final, 26/67/34 checkpoint and 30/90/47 counted final output. In that
+fixture, successful LAST scorer geometry is 11 nodes / 10 edges for WALK and
+12 / 11 for endpoint SCAN.
 
-See [CAMPAIGN-163.md](../ckit/CAMPAIGN-163.md). These precode commits precede implementation.
+[App receipt](../ogi-phylo-results/campaign163-larch195.maC1jDzs/app-final-summary.md): all FIRST production,
+Release 11 and NEW ASan/TSan 2 pass, with no failures, retries, warnings or
+runtime diagnostics. Production took 29.628 s / 143,908 KiB for 19 TUs;
+ten commands total 106.979 s / 70 TUs, zero shared TUs. All 15 inspected
+layouts remain unchanged. The full 80 MiB bank and CAP journals remain.
+For CAP128/B4, source-derived per-lane index plans fall from 688 to 192 B in
+LAST WALK and 704 to 208 B in endpoint SCAN. These are derived plans, not
+newly measured resident counters. No benchmark or general timing claim applies.
+
+## Remaining limits — implementation stopped
+
+The five-campaign authorization is complete. Implementation and native work
+are stopped; final root audit/status closure is recorded separately. No sixth
+or successor scope is selected.
+
+Full C and non-ML larch2 parity remain unfinished; ML/NN is excluded and release
+qualification is deferred. C still has bounded preprocessing/scalar profiles:
+digraphs, ellipsis and prefixed-literal paste operands remain outside this
+slice, and general runtime strings/arrays are not claimed. App retains existing
+COUNT/step/attempt limits, full candidate journals, bank reservations and
+explicit failure/lifetime rules. Reclaimed history does not imply every pool
+chunk or allocation disappears. No universal timing or biological gain is
+claimed. Earlier failed epochs, review misses and historical fixture debt
+remain recorded verbatim below.
 
 ## Run4 — C162 / larch194: complete
 
