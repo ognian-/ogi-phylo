@@ -2,24 +2,49 @@
 
 ## Current five-campaign authorization — C154–158 / larch186–190
 
-The authorization is **2/5 ACTIVE** from baseline
-shared11f6ce4/C9f8b611/Appc118aff/libogi cd0b04f. Run2 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign155-larch187.10JjMvqR/run2-completion-checkpoint.json),
-2026-10-27 12:34:56.508900 UTC: shared8cfbf8f/Cbfba277/Appbf21f76/libogi
-cd0b04f,64 frozen entries, ancestry and four-clean/native-idle verified.
-Run3 is selected under [CAMPAIGN-156.md](../ckit/CAMPAIGN-156.md); no Run3 result is claimed.
-Two later scopes remain unselected. Finish exactly five verified campaigns
-and final audit, then STOP; no sixth. Earlier results and failed epochs remain
-unchanged and are never recounted.
+The authorization is **3/5 ACTIVE** from baseline shared 11f6ce4 / C 9f8b611 /
+App c118aff / libogi cd0b04f. Run3 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign156-larch188.z6OD3ChP/run3-completion-checkpoint.json),
+2026-10-27 13:36:01.394744 UTC: shared 6ca41f5 / C cfd43e3 / App 528d29f /
+libogi cd0b04f. Root verified 54 frozen entries, ancestry, four clean trees
+and native idle. Run4 is selected under [CAMPAIGN-157.md](../ckit/CAMPAIGN-157.md); no Run4
+result is claimed. The final Run5 scope remains unselected. Finish exactly five
+campaigns and the final audit, then STOP; no sixth. Earlier results and failed
+epochs remain unchanged and are never recounted.
 
 Prioritize decoupled authored full-C rules and small compiled interfaces that
-reduce demonstrated integration friction. Keep build time, RSS, rebuild fanout
-and owner costs visible. Full C and non-ML larch2 parity remain unfinished;
-ML/NN is excluded and release qualification is deferred. Root admits max4 native
-jobs, normally C/shared2+App2; authors run no native. Preserve failed epochs,
-retry affected work only, and require no registry, timing win or broad-suite gate.
+reduce demonstrated integration friction. Track build time, RSS, rebuild fanout
+and owner costs. Full C and non-ML larch2 parity remain unfinished; ML/NN is
+excluded and release qualification is deferred. Root admits four native jobs,
+normally C/shared 2 plus App 2; authors run no native. Preserve failures and
+retry affected work only, without a registry, forced timing win or broad-suite gate.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c154158--larch186190) owns selection/progress.
+
+## Run3 — C156 / larch188: complete
+
+App188 source `5f164f9` extends the native parallel WALK coordinator to a full
+trajectory. It refreshes caller-owned CURRENT only before another step, using
+prior chosen scores, the existing pool and genuine MAIN trial history. Final
+CURRENT remains precommit scratch; no serial Fitch or terminal refresh occurs.
+Tiny three-step and STAR two-step trajectories match serial and segmented
+journals, RNG, UA and stable slots, including graft 66 to 133 and source-free
+final output. Internal refresh/remapping costs are distinct from caller setup.
+[App receipt](../ogi-phylo-results/campaign156-larch188.z6OD3ChP/app-final-summary.md):
+all FIRST PASS: production 38 TUs, 57.044 s / 154,112 KiB; Release 10 / .597 s;
+NEW ASan/TSan 2 / .190 / .459 s. Ten commands total 123.395 s / 90 TUs with
+seven inherited warnings, zero shared TUs, failures, retries or runtime
+diagnostics. Existing layouts remain unchanged; the separate summary is 120 B.
+A raw CURRENT checker was corrected before testing, retaining the fresh-output
+gold. There is no larch3 wrapper, new owner/quota or timing/biology claim.
+
+## Run4 — selected, unqualified
+
+Run4 selects the native trajectory for existing final, COUNT1 WALK_FANOUT with
+materialization B2..4. WALK and endpoint SCAN share bank OUTPUT-as-SCORE, so the
+dormant serial SCORE owner is omitted for this path. Keep one bounded trajectory
+summary and LAST scan/lane observations, with no invented outer task or batch.
+B1 and other profiles remain; exact six-path scope is in the selected plan.
 
 ## Run2 — C155 / larch187: complete
 
@@ -36,15 +61,6 @@ warnings, no runtime diagnostics/failures/retries. Actual history metadata adds
 32B each to step/report/job; continuation/executor/parallel records remain.
 Caller snapshots/remapping, physical scoring and serial MAIN history are real
 costs. Max_steps1/native only; no larch3 policy/DTO, new owner/quota or speed claim.
-
-## Run3 — selected, unqualified
-
-Run3 selects the native full coordinator WALK trajectory. Caller FIRST CURRENT
-is mutable scratch under one separately admitted LIMIT; refresh only before
-another committed step, after retiring lane WORK. Rebuild the explicit UA
-boundary and reuse prior chosen scores without serial Fitch. Keep final CURRENT
-as precommit scratch and no fallible work after terminal commit. Separate lean
-summary; no old-report growth, callback or larch3 wrapper. See the selected plan.
 
 ## Run1 — C154 / larch186: complete
 
