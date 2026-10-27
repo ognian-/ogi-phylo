@@ -196,7 +196,7 @@ class FanoutCommandCli(unittest.TestCase):
                 ('merger_walk_fanout(m,1,2,0,0,missing,64,search(1,1,1,1));','COUNT must be 1..4'),
                 ('merger_walk_fanout(m,1,2,0,1,3,64,search(0,missing,1,1));','MAX_STEPS must be 1..4'),
                 ('merger_walk_fanout(m,1,2,0,1,3,64,search(1,1,missing,0));','unknown constant name'),
-                ('merger_walk_fanout(m,1,2,0,1,3,64,search(1,1,1,0));','MAX_MOVES must be 1..4'),
+                ('merger_walk_fanout(m,1,2,0,1,3,64,search(1,1,1,0));','MAX_MOVES must be 1..50'),
                 ('merger_walk_fanout(m,1,2,0,1,3,64,search(1,1,1,18446744073709551615+1));','uint64 addition overflow'),
                 (''.join(f'const c{i}=1;' for i in range(23))+'merger_walk_fanout(m,1,2,0,1,3,64,search(1,1,1,1));','exceeds 22 constant declarations'))
             for source,diagnostic in cases:

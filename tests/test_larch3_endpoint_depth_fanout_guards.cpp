@@ -43,7 +43,7 @@ void early_guards(const char* path){memory_budget main{64*mib};error e{};ogi::st
         !r.common.source_budget.allocations&&!r.common.controller.allocations&&same(before,observe(main)));released(r.common);};
     rejected(walk(),collect(0),policy::fixed);rejected(walk(),collect(0,0),policy::endpoint_depth);
     auto fanout=collect(0);fanout.max_moves=0;rejected(walk(),fanout,policy::endpoint_depth);
-    fanout.max_moves=5;rejected(walk(),fanout,policy::endpoint_depth);
+    fanout.max_moves=51;rejected(walk(),fanout,policy::endpoint_depth);
     fanout=collect(0);fanout.acceptance=radius_spr_collect_acceptance::nonworsening;rejected(walk(),fanout,policy::endpoint_depth);
     fanout=collect(0);fanout.mode=radius_spr_collect_mode::all_profitable;rejected(walk(),fanout,policy::endpoint_depth);
     auto operation=walk();operation.radius=0;rejected(operation,collect(0),policy::endpoint_depth); // Only FANOUT radius is ignored.

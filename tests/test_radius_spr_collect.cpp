@@ -366,7 +366,7 @@ void guards(unsigned variant) {
   ranks[0].src = 92;
   auto search = job(tree, score, candidates, ranks, pool, mode);
   if (variant == 0) search.operation.max_moves = 0;
-  if (variant == 1) search.operation.max_moves = 5;
+  if (variant == 1) search.operation.max_moves = 51;
   if (variant == 2) search.operation.pair_cap = 0;
   if (variant == 3) search.operation.radius = 0;
   if (variant == 4) search.rank_capacity = 3;

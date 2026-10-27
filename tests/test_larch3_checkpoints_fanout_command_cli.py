@@ -253,7 +253,7 @@ class CheckpointsFanoutCli(unittest.TestCase):
             (TAG+'('+'m'*64+',0-1,2,0,1,3,64,search(1,1,1,1));','object name exceeds 63 bytes'),
             (TAG+'(m,1,2,0,0,missing,64,search(1,1,1,1));','COUNT must be 1..4'),
             (TAG+'(m,1,2,0,1,3,64,search(0,missing,1,1));','MAX_STEPS must be 1..4'),
-            (TAG+'(m,1,2,0,1,3,64,search(1,1,1,0));','MAX_MOVES must be 1..4'),
+            (TAG+'(m,1,2,0,1,3,64,search(1,1,1,0));','MAX_MOVES must be 1..50'),
             (''.join(f'const c{i}=1;' for i in range(23))+TAG+'(m,1,2,0,1,3,64,search(1,1,1,1));','exceeds 22 constant declarations'))
         self.assertEqual(len(OUTER),108)
         with tempfile.TemporaryDirectory(prefix='ogi-checkpoint-fanout-syntax-') as temporary:

@@ -65,7 +65,7 @@ void scalar_and_stop(const char* path){memory_budget main{64*mib};error e{};ogi:
     d=drift();d.walk.max_steps=0;cheap(w,main,h,12,2,n,d);d.walk.max_steps=5;cheap(w,main,h,12,2,n,d);
     d=drift();d.walk.pair_cap=__UINT64_MAX__;cheap(w,main,h,12,2,n,d);
     d=drift();d.walk.selection=static_cast<radius_spr_walk_selection>(255);cheap(w,main,h,12,2,n,d);
-    d=drift();d.fanout.max_moves=0;cheap(w,main,h,12,2,n,d);d.fanout.max_moves=5;cheap(w,main,h,12,2,n,d);
+    d=drift();d.fanout.max_moves=0;cheap(w,main,h,12,2,n,d);d.fanout.max_moves=51;cheap(w,main,h,12,2,n,d);
     d=drift();d.fanout.acceptance=radius_spr_collect_acceptance::nonworsening;cheap(w,main,h,12,2,n,d);
     d=drift();d.fanout.mode=radius_spr_collect_mode::all_profitable;cheap(w,main,h,12,2,n,d);
     REQUIRE(stop.request_stop());const auto saved=observe(main);report_type r{};

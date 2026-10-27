@@ -183,7 +183,7 @@ void preflight(unsigned variant) {
   if (variant==12) job.operation.pair_cap=__UINT64_MAX__;
   if (variant==13) job.lane_count=0;
   if (variant==14) job.lane_count=5;
-  if (variant==15) job.max_moves=5;
+  if (variant==15) job.max_moves=51;
   if (variant==16) o.lanes[0].working_memory=&huge;
   if (variant==17) REQUIRE(o.trees[0].initialize(source,options(&o.work[0]),err));
   if (variant==18) o.lanes[0].working=reinterpret_cast<working_tree*>(&metrics);
