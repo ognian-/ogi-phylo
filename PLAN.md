@@ -2,14 +2,14 @@
 
 ## Current five-campaign authorization — C154–158 / larch186–190
 
-The authorization is **3/5 ACTIVE** from baseline shared 11f6ce4 / C 9f8b611 /
-App c118aff / libogi cd0b04f. Run3 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign156-larch188.z6OD3ChP/run3-completion-checkpoint.json),
-2026-10-27 13:36:01.394744 UTC: shared 6ca41f5 / C cfd43e3 / App 528d29f /
-libogi cd0b04f. Root verified 54 frozen entries, ancestry, four clean trees
-and native idle. Run4 is selected under [CAMPAIGN-157.md](../ckit/CAMPAIGN-157.md); no Run4
-result is claimed. The final Run5 scope remains unselected. Finish exactly five
-campaigns and the final audit, then STOP; no sixth. Earlier results and failed
+The authorization is **4/5 ACTIVE** from baseline shared 11f6ce4 / C 9f8b611 /
+App c118aff / libogi cd0b04f. Run4 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign157-larch189.NQNrMhBn/run4-completion-checkpoint.json),
+2026-10-27 14:03:32.734548 UTC: shared 4f13096 / C 04db597 / App f16e3cf /
+libogi cd0b04f. Root verified 76 frozen entries, ancestry, four clean trees
+and native idle. The final Run5 is selected under [CAMPAIGN-158.md](../ckit/CAMPAIGN-158.md); no Run5
+result is claimed. Finish exactly five campaigns and the final audit, then
+STOP; no sixth or successor scope is selected. Earlier results and failed
 epochs remain unchanged and are never recounted.
 
 Prioritize decoupled authored full-C rules and small compiled interfaces that
@@ -20,6 +20,21 @@ normally C/shared 2 plus App 2; authors run no native. Preserve failures and
 retry affected work only, without a registry, forced timing win or broad-suite gate.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c154158--larch186190) owns selection/progress.
+
+## Run4 — C157 / larch189: complete
+
+App189 source `c169fc2` adopts the native parallel trajectory for existing final COUNT1 WALK_FANOUT with B2..4. WALK and endpoint SCAN use the same bank OUTPUT as SCORE, omitting the dormant serial SCORE owner. Ordered endpoint verification, fanout and ADD remain; copied reports hold actual trajectory totals and LAST physical scan/lane observations without a fake outer task or batch. STAR two-step choices 28/61 and grafts 66/133 lead to the exact final 24/57/28 with 11 graph occurrences.
+
+[App receipt](../ogi-phylo-results/campaign157-larch189.NQNrMhBn/app-final-summary.md): all FIRST PASS, production 19 TUs / 29.863 s / 145,616 KiB, Release 10 / 1.114 s and NEW ASan/TSan 2 / .677 / 1.856 s. Ten commands total 105.782 s / 73 TUs with zero warnings, failures, retries or runtime diagnostics. Sanitizer cache work rebuilt two unchanged qualified shared TUs per profile. The new parallel-walk report is 2,904 B; combined/drift/chunk metadata is 75,752 / 126,528 / 127,176 B. Bank lifetimes and physical histories are counted once. B1 and other profiles retain their prior path; no timing or biological gain is claimed.
+
+## Run5 — selected, unqualified
+
+Run5 broadens the existing final WALK_FANOUT B2..4 path to COUNT1..4 with
+one bank reused sequentially across rows. All WALKs precede endpoint import;
+all endpoint scans precede ALT work. Keep lean row totals and one physical LAST
+with real row/source identity, once-only bank histories and truthful failure
+prefixes. Exact seven-file scope and COUNT2/CAP80 tests are in the selected plan.
+No implementation precedes the committed plan.
 
 ## Run3 — C156 / larch188: complete
 
@@ -37,14 +52,6 @@ seven inherited warnings, zero shared TUs, failures, retries or runtime
 diagnostics. Existing layouts remain unchanged; the separate summary is 120 B.
 A raw CURRENT checker was corrected before testing, retaining the fresh-output
 gold. There is no larch3 wrapper, new owner/quota or timing/biology claim.
-
-## Run4 — selected, unqualified
-
-Run4 selects the native trajectory for existing final, COUNT1 WALK_FANOUT with
-materialization B2..4. WALK and endpoint SCAN share bank OUTPUT-as-SCORE, so the
-dormant serial SCORE owner is omitted for this path. Keep one bounded trajectory
-summary and LAST scan/lane observations, with no invented outer task or batch.
-B1 and other profiles remain; exact six-path scope is in the selected plan.
 
 ## Run2 — C155 / larch187: complete
 
