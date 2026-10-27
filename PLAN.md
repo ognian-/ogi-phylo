@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **5/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run5 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign168-larch200.Fnie3mLR/run5-completion-checkpoint.json),
-2026-10-27 22:08:52.620377 UTC: shared 545d368 / C 4ec43b6 / App d13f5512 /
-libogi cd0b04f. Root verified 100 frozen entries, Run4 ancestry, four clean
-trees and native idle. Run6 is selected before code; four later scopes remain
-unselected. Plans 164–168 and all prior outcomes/failures are preserved.
+The authorization is **6/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run6 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign169-larch201.jd5vBhcd/run6-completion-checkpoint.json),
+2026-10-27 22:33:44.634336 UTC: shared c3b80b95 / C 2944382 / App c99d9e85 /
+libogi cd0b04f. Root verified 116 frozen entries, Run5 ancestry, four clean
+trees and native idle. Run7 is selected before code; three later scopes remain
+unselected. Plans 164–169 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
 source and fixtures remain allowed. The native budget is restored to C2 plus
@@ -16,24 +16,50 @@ App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-169](../ckit/CAMPAIGN-169.md) records the
+owns campaign progress; [CAMPAIGN-170](../ckit/CAMPAIGN-170.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run6 — C169 / larch201: selected before code
+## Run7 — C170 / larch202: selected before code
 
-App201 adopts retained native WALK automatically for existing positive-P
-resident/saved policy, preserving P0 full/weighted behavior and authored
-options. Keep mandatory baseline Fitch assignment and ordered ADD. After ADD,
-retire positive-P intermediate OUTPUT and walk from MAIN with its immutable
-SOURCE. At endpoint SCAN entry, including zero-commit rows, build one compact
-MAIN snapshot in existing ASSIGNED and hold it through fresh dense scan/GEN/
-PREP drain. Reports distinguish stable WALK geometry, endpoint dense geometry,
-fork/promotion work and refresh0; checkpoint calls fork per segment with no
-cross-call cache claim. Native caches still rebuild. No native Run6 outcome
-is claimed.
+App202 adds an explicit native incremental affected-ancestor index policy;
+rebuild remains default and resident behavior stays unchanged. Reserve stable
+rows/step slack once, retain one index across next-step replay, and recompute
+only dirty masks/costs/parents through existing arithmetic. Before private
+lane0 commit, validate expected TOTAL/UA; failure invalidates the cache and
+rolls back that pending move. Later-lane failure drains the private cohort,
+retaining earlier MAIN/LAST. Source filters still rebuild; report actual build,
+reuse, promotion and dirty work separately from baseline observations. No full
+matrix copy, new owner/framework or native Run7 outcome is claimed.
 
-[CAMPAIGN-169](../ckit/CAMPAIGN-169.md) owns exact scope. Evidence belongs in
-`../ogi-phylo-results/campaign169-larch201.jd5vBhcd`.
+[CAMPAIGN-170](../ckit/CAMPAIGN-170.md) owns exact scope and the shared grammar
+freeze required before App builds. Evidence belongs in
+`../ogi-phylo-results/campaign170-larch202.00SSDNzn`.
+
+## Run6 — C169 / larch201: complete
+
+App201 adopts retained WALK automatically for positive P while keeping P0
+full/weighted behavior, mandatory baseline Fitch assignment and ordered ADD.
+Baseline/checkpoint OUTPUT retires after ADD; WALK borrows original SOURCE.
+One late compact MAIN bridge per endpoint row, including zero-commit rows,
+stays through dense SCAN/GEN/PREP drain. Source63d4fae remains unchanged.
+[App receipt](../ogi-phylo-results/campaign169-larch201.jd5vBhcd/app-final-summary.md):
+composite Release20, FIRST production/actual CLI and NEW ASan/TSan2 each pass.
+FIRST Release passed18/20: TEST848ed770 distinguishes global12 edge slots from
+fresh-worker10; TESTc99d9e85 checks the saved protocol's absent checkpoint
+refresh key while typed validators still enforce zero refresh. Only failed
+NEW2 reran; source,18 passes and production/CLI runtime remain. Pre-native
+review also corrected the neutral WALK5→6 fixture literal. Review misses and
+original failures remain.
+
+Independent typed COUNT2 controls preserve scores/choices/RNG/ranks and the
+30-node/90-edge/47-mutation union. Two rows fork8 lanes/promote8 lanes across2
+cohorts with refresh0; saved one-step checkpoint segments fork per call and
+promote none. Endpoint preparation completes once per row, with real pending
+resume and source-free payload. Production took30.661s/144928KiB/19-TU fanout.
+Thirteen commands total101.711s/80 TUs, zero shared TUs/warnings; App j4 after C
+drained is returned to C2/App2. Baseline assignment/late bridging and per-step
+Fitch rebuilds remain; direct promotion-allocation failure is source-audited.
+No cross-call cache or universal performance win is claimed.
 
 ## Run5 — C168 / larch200: complete
 
