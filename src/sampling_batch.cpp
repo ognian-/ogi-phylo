@@ -2247,7 +2247,7 @@ class packet_execution {
       if(!scope)return fail(err,errc::resource_limit,job.id,"ranked packet scope preparation failed");
       auto& batch=packets.last_batch;batch.workers_requested=state.options.workers;
       batch.workers_used=count<state.options.workers?uint32_t(count):state.options.workers;
-      batch.aggregate_reserved_bytes=admission;batch.started=metrics.started=true;
+      batch.aggregate_reserved_bytes=report.reserved_bytes;batch.started=metrics.started=true;
       if(batch.workers_used>metrics.workers_used)metrics.workers_used=batch.workers_used;
       const auto began=clock_ns();error admission_problem{};
       {
