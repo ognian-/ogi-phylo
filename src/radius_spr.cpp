@@ -1,3 +1,4 @@
+#include <ogi_phylo/radius_spr_walk.hpp>
 #include "radius_spr_internal.hpp"
 #include "working_fitch_internal.hpp"
 
@@ -530,4 +531,36 @@ bool radius_spr_detail::check_jobs(radius_spr_job* jobs, size_t count,
   return admission <= aggregate ||
     fail(err, errc::resource_limit, 0, "radius SPR aggregate reservation exceeded");
 }
+bool radius_spr_walk_detail::history_trials(radius_spr_walk_job& job,radius_spr_walk_step& step,
+    ogi::stop_token stop) noexcept {
+  auto& working=*job.working;auto& scan=step.scan;const auto started=clock_ns();
+  struct history_observation{radius_spr_walk_step& step;working_tree& working;uint64_t started;
+    ~history_observation(){step.history_ns=clock_ns()-started;step.scan.live_nodes=working.live_node_count();
+      step.scan.live_edges=working.live_edge_count();step.scan.node_slots=working.node_slots();step.scan.edge_slots=working.edge_slots();}
+  } observed{step,working,started};
+  for(uint64_t i=0;i<scan.pairs;++i){
+    if(stop.stop_requested()){step.cancelled=scan.cancelled=true;scan.complete=false;job.status=sampling_job_status::cancelled;
+      return fail(job.problem,errc::unsupported,job.id,"parallel walk cancelled before MAIN history trial");}
+    auto& record=job.candidates[i];const bool expected=record.valid;
+    const auto expected_problem=record.problem;const auto expected_offset=record.problem_offset;
+    spr_trial_token token{};spr_result move{};error problem{};
+    record.attempted=true;record.rollback_ns=0;++step.history_attempted;
+    const auto begin=clock_ns();const bool applied=working.begin_trial(record.src,record.dst,move,token,problem);
+    record.proposal_ns=clock_ns()-begin;record.valid=applied;
+    if(applied){const auto rollback=clock_ns();const bool resolved=working.rollback_trial(token,problem);record.rollback_ns=clock_ns()-rollback;
+      record.node_slots=working.node_slots();record.edge_slots=working.edge_slots();
+      if(!resolved){record.problem=problem.code;record.problem_offset=problem.offset;job.problem=problem;scan.complete=false;job.status=sampling_job_status::failed;return false;}
+      if(!expected||!record.scored){scan.complete=false;job.status=sampling_job_status::failed;
+        return fail(job.problem,errc::invalid_graph,i,"mapped walk candidate differs from restored MAIN validity");}
+    }else{
+      record.node_slots=working.node_slots();record.edge_slots=working.edge_slots();record.problem=problem.code;record.problem_offset=problem.offset;
+      if(problem.code!=errc::invalid_graph){job.problem=problem;scan.complete=false;job.status=sampling_job_status::failed;return false;}
+      if(expected||problem.code!=expected_problem||problem.offset!=expected_offset){scan.complete=false;job.status=sampling_job_status::failed;
+        return fail(job.problem,errc::invalid_graph,i,"mapped walk invalid candidate differs from restored MAIN");}
+    }
+    ++step.history_completed;
+  }
+  step.history_complete=true;return true;
+}
+
 } // namespace ogi_phylo

@@ -571,6 +571,20 @@ class sampling_executor {
   // every accepted trajectory joins/drains before caller endpoint publication.
   bool run_radius_spr_walk(radius_spr_walk_job*, size_t count,
                            sampling_spr_batch_metrics&, error&) noexcept;
+  // Coordinator-only ONE retained step (walk.max_steps==1). The parallel job
+  // supplies a compact CURRENT source with increasing original source_id, the
+  // same MAIN/candidate span, matching scan policy and actual known TOTAL/UA.
+  // Its explicit WORK/SCORE lanes and rank span survive the call. Every scan
+  // joins/cache-retires before real ordered MAIN trial/rollback history, then
+  // the ordinary selection/budget/replay leaf runs once. No nested scope.
+  // Complete success preserves serial stable IDs/RNG; failed parallel scans
+  // may leave different private history. Physical lane geometry stays in the
+  // parallel report; the visited candidate prefix acquires real MAIN geometry.
+  // Caller CURRENT survives replay and must be refreshed before another step.
+  // Preflight failures preserve records/spans/continuation; error is untouched
+  // until its disjoint writable role has been established.
+  bool run_radius_spr_walk_step(radius_spr_walk_job&, radius_spr_parallel_job&,
+                                sampling_spr_batch_metrics&, error&) noexcept;
   // Real private whole-DAG projection on the SAME pool. No canonical owner is
   // touched; after COMPLETE success the caller imports in its chosen order.
   bool run_merge_preparation(merge_preparation_job*, size_t count,

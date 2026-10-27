@@ -3,6 +3,8 @@
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include "working_fitch_internal.hpp"
 
+namespace ogi_phylo { struct radius_spr_walk_job; struct radius_spr_walk_step; }
+
 namespace ogi_phylo::radius_spr_detail {
 // Private compiled seam: same complete scan as radius-best, no winner replay.
 bool run_scan(radius_spr_job&, ogi::stop_token) noexcept;
@@ -26,6 +28,25 @@ struct replay_result {
 };
 bool replay(working_tree&, uint64_t src, uint64_t dst, uint64_t id,
             replay_result&, error&, ogi::stop_token) noexcept;
+}
+
+namespace ogi_phylo::radius_spr_walk_detail {
+// Concrete leaves shared by the serial kernel and a validated coordinator.
+// No callbacks or ownership transfer: one segment observation surrounds all
+// admitted work, and the complete scored journal precedes policy/replay.
+struct segment_observation {
+  radius_spr_walk_job& job;
+  uint64_t allocations{}, copies{}, started{};
+  segment_observation(radius_spr_walk_job&, uint64_t started) noexcept;
+  ~segment_observation();
+};
+void begin_segment(radius_spr_walk_job&) noexcept;
+void begin_step(radius_spr_walk_job&, radius_spr_walk_step&) noexcept;
+bool consume_scan(radius_spr_walk_job&, radius_spr_walk_step&, bool complete,
+                  uint64_t step_started, ogi::stop_token) noexcept;
+// COMPLETE mapped scores are already joined. Publish genuine MAIN history in
+// original record order; no validation/Fitch allocation or commit in this pass.
+bool history_trials(radius_spr_walk_job&, radius_spr_walk_step&, ogi::stop_token) noexcept;
 }
 
 namespace ogi_phylo::radius_spr_collect_detail {

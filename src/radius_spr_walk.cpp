@@ -199,29 +199,6 @@ bool preflight(radius_spr_walk_job* jobs, size_t count, memory_budget* controlle
   return !controller || admission <= aggregate ||
     fail(err, errc::resource_limit, 0, "radius walk aggregate reservation exceeded");
 }
-struct observation {
-  radius_spr_walk_job& job;
-  uint64_t allocations, copies, started;
-  ~observation() {
-    auto& out = job.report; const auto& working = *job.working;
-    out.live_nodes = working.live_node_count(); out.live_edges = working.live_edge_count();
-    out.node_slots = working.node_slots(); out.edge_slots = working.edge_slots();
-    out.allocation_delta = job.memory->allocation_count() + working.memory()->allocation_count() - allocations;
-    out.copy_delta = job.memory->tracked_copy_bytes() + working.memory()->tracked_copy_bytes() - copies;
-    out.total_ns = clock_ns() - started;
-    if (job.continuation.enabled) {
-      auto& progress = job.continuation;
-      progress.rng_state = out.final_rng_state;
-      progress.worsening_spent = out.trajectory_spent_after;
-      progress.score_known = out.score_known;
-      progress.score = out.score; progress.ua_score = out.ua_score;
-      if (job.operation.selection == radius_spr_walk_selection::random_weighted) {
-        progress.temperature = out.temperature_after;
-        progress.cooling_step = out.cooling_step_after;
-      }
-    }
-  }
-};
 void accumulate(radius_spr_walk_report& out, const radius_spr_walk_step& step) noexcept {
   const auto& scan = step.scan;
   out.pairs += scan.pairs; out.invalid_pairs += scan.invalid_pairs; out.scored_pairs += scan.scored_pairs;
@@ -338,12 +315,23 @@ bool radius_spr_walk_detail::select(radius_spr_walk_job& job, radius_spr_walk_st
     ? choose(job, step, stop) : choose_weighted(job, step, stop);
 }
 
-bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcept {
-  const auto started = clock_ns(); error problem{}; uint64_t unused{};
-  if (!preflight(&job, 1, nullptr, false, 0, unused, problem)) {
-    job.problem = problem; job.status = sampling_job_status::failed; job.report = {};
-    job.report.total_ns = clock_ns() - started; return false;
+radius_spr_walk_detail::segment_observation::segment_observation(radius_spr_walk_job& value,uint64_t began) noexcept
+  :job{value},allocations{value.memory->allocation_count()+value.working->memory()->allocation_count()},
+   copies{value.memory->tracked_copy_bytes()+value.working->memory()->tracked_copy_bytes()},started{began}{}
+radius_spr_walk_detail::segment_observation::~segment_observation(){
+  auto& out=job.report;const auto& working=*job.working;
+  out.live_nodes=working.live_node_count();out.live_edges=working.live_edge_count();
+  out.node_slots=working.node_slots();out.edge_slots=working.edge_slots();
+  out.allocation_delta=job.memory->allocation_count()+working.memory()->allocation_count()-allocations;
+  out.copy_delta=job.memory->tracked_copy_bytes()+working.memory()->tracked_copy_bytes()-copies;
+  out.total_ns=clock_ns()-started;
+  if(job.continuation.enabled){auto& progress=job.continuation;
+    progress.rng_state=out.final_rng_state;progress.worsening_spent=out.trajectory_spent_after;
+    progress.score_known=out.score_known;progress.score=out.score;progress.ua_score=out.ua_score;
+    if(job.operation.selection==radius_spr_walk_selection::random_weighted){progress.temperature=out.temperature_after;progress.cooling_step=out.cooling_step_after;}
   }
+}
+void radius_spr_walk_detail::begin_segment(radius_spr_walk_job& job) noexcept {
   job.problem = {}; job.report = {}; job.status = sampling_job_status::running;
   for (uint64_t i = 0; i < job.operation.max_steps; ++i) job.steps[i] = {};
   auto& report = job.report; auto& working = *job.working;
@@ -375,59 +363,53 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
   } else report.initial_rng_state = report.final_rng_state = scored_spr_seed(job.operation.move_seed, job.id);
   if (!job.continuation.enabled && job.operation.selection == radius_spr_walk_selection::random_weighted)
     report.temperature_before = report.temperature_after = job.operation.initial_temperature;
-  observation observed{job, job.memory->allocation_count() + working.memory()->allocation_count(),
-                        job.memory->tracked_copy_bytes() + working.memory()->tracked_copy_bytes(), started};
-  for (uint64_t i = 0; i < job.operation.max_steps; ++i) {
-    auto& step = job.steps[i];
-    step.attempted = true;
-    step.initial_rng_state = step.final_rng_state = report.final_rng_state;
-    step.worsening_spent_before = step.worsening_spent_after = report.trajectory_spent_after;
-    step.temperature = report.temperature_after; step.cooling_step = report.cooling_step_after;
-    const auto step_started = clock_ns();
-    ++report.attempted_steps;
-    const bool okay = [&]() noexcept {
-      radius_spr_job scan{};
-      scan.id = job.id; scan.working = job.working; scan.memory = job.memory;
-      scan.options = job.options; scan.algorithm = job.algorithm;
-      scan.operation = {job.operation.radius, job.operation.pair_cap,job.scoring}; scan.leaf_access = job.leaf_access;
-      scan.candidates = job.candidates; scan.candidate_capacity = job.candidate_capacity;
-      const bool complete = radius_spr_detail::run_scan(scan, stop);
-      step.scan = scan.report;
-      if (scan.report.baseline_scored) {
+}
+void radius_spr_walk_detail::begin_step(radius_spr_walk_job& job,radius_spr_walk_step& step) noexcept {
+  auto& report=job.report;
+  step.attempted = true;
+  step.initial_rng_state = step.final_rng_state = report.final_rng_state;
+  step.worsening_spent_before = step.worsening_spent_after = report.trajectory_spent_after;
+  step.temperature = report.temperature_after; step.cooling_step = report.cooling_step_after;
+  ++report.attempted_steps;
+}
+bool radius_spr_walk_detail::consume_scan(radius_spr_walk_job& job,radius_spr_walk_step& step,
+    bool complete,uint64_t step_started,ogi::stop_token stop) noexcept {
+  auto& report=job.report;auto& working=*job.working;
+  const bool okay=[&]() noexcept {
+      if (step.scan.baseline_scored) {
         if (!report.score_known) {
-          report.initial_score = scan.report.baseline_score;
-          report.initial_ua_score = scan.report.baseline_ua_score;
+          report.initial_score = step.scan.baseline_score;
+          report.initial_ua_score = step.scan.baseline_ua_score;
         }
         report.score_known = true;
-        report.score = scan.report.baseline_score; report.ua_score = scan.report.baseline_ua_score;
+        report.score = step.scan.baseline_score; report.ua_score = step.scan.baseline_ua_score;
       }
       if (!complete) {
-        job.problem = scan.problem; job.status = scan.status;
-        step.cancelled = scan.report.cancelled; return false;
+        step.cancelled = step.scan.cancelled; return false;
       }
       if (stopped(job, step, stop)) return false;
       {
         const auto selection_started = clock_ns();
         const bool selected = [&]() noexcept {
-          for (uint64_t c = 0; c < scan.report.pairs; ++c) {
+          for (uint64_t c = 0; c < step.scan.pairs; ++c) {
             if (stopped(job, step, stop)) return false;
             const auto& candidate = job.candidates[c];
-            if (eligible(candidate, scan.report.baseline_score, job.operation.accept_threshold))
+            if (eligible(candidate, step.scan.baseline_score, job.operation.accept_threshold))
               ++step.eligible;
           }
           if (!step.eligible) return true;
           if (stopped(job, step, stop) || !radius_spr_walk_detail::select(job, step, stop)) return false;
           uint64_t ordinal{};
-          for (uint64_t c = 0; c < scan.report.pairs; ++c) {
+          for (uint64_t c = 0; c < step.scan.pairs; ++c) {
             if (stopped(job, step, stop)) return false;
             const auto& candidate = job.candidates[c];
-            if (!eligible(candidate, scan.report.baseline_score, job.operation.accept_threshold)) continue;
+            if (!eligible(candidate, step.scan.baseline_score, job.operation.accept_threshold)) continue;
             if (ordinal++ != step.chosen_ordinal) continue;
             step.chosen_index = c; step.src = candidate.src; step.dst = candidate.dst;
             step.lca = candidate.lca; step.chosen_score = candidate.score;
             step.chosen_ua_score = candidate.ua_score; step.selected = true;
-            if (candidate.score > scan.report.baseline_score)
-              step.worsening_delta = candidate.score - scan.report.baseline_score;
+            if (candidate.score > step.scan.baseline_score)
+              step.worsening_delta = candidate.score - step.scan.baseline_score;
             return true;
           }
           return fail(job.problem, errc::invalid_graph, job.id, "radius walk eligible choice disappeared");
@@ -460,7 +442,7 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       // Nothing fallible and no stop fence follows this accepted commit.
       step.completed = true; report.score = step.chosen_score; report.ua_score = step.chosen_ua_score;
       ++report.accepted_steps;
-      if (step.chosen_score < scan.report.baseline_score) ++report.profitable_commits;
+      if (step.chosen_score < step.scan.baseline_score) ++report.profitable_commits;
       else if (step.worsening_delta) {
         ++report.worsening_commits;
         report.worsening_spent += step.worsening_delta;
@@ -482,14 +464,29 @@ bool run_radius_spr_walk(radius_spr_walk_job& job, ogi::stop_token stop) noexcep
       return false;
     }
     ++report.completed_steps; accumulate(report, step);
-    if (report.no_eligible || report.worsening_budget_exhausted) {
-      job.status = sampling_job_status::succeeded; return true;
-    }
-    if (i + 1 == job.operation.max_steps) {
-      report.step_limit_reached = true; job.status = sampling_job_status::succeeded; return true;
-    }
+  return true;
+}
+
+bool run_radius_spr_walk(radius_spr_walk_job& job,ogi::stop_token stop) noexcept {
+  const auto started=clock_ns();error problem{};uint64_t unused{};
+  if(!preflight(&job,1,nullptr,false,0,unused,problem)){
+    job.problem=problem;job.status=sampling_job_status::failed;job.report={};job.report.total_ns=clock_ns()-started;return false;
   }
-  return true; // Positive max_steps established before caller mutation.
+  radius_spr_walk_detail::begin_segment(job);
+  radius_spr_walk_detail::segment_observation observed{job,started};
+  auto& report=job.report;
+  for(uint64_t i=0;i<job.operation.max_steps;++i){auto& step=job.steps[i];
+    radius_spr_walk_detail::begin_step(job,step);const auto step_started=clock_ns();
+    radius_spr_job scan{};scan.id=job.id;scan.working=job.working;scan.memory=job.memory;
+    scan.options=job.options;scan.algorithm=job.algorithm;scan.operation={job.operation.radius,job.operation.pair_cap,job.scoring};
+    scan.leaf_access=job.leaf_access;scan.candidates=job.candidates;scan.candidate_capacity=job.candidate_capacity;
+    const bool complete=radius_spr_detail::run_scan(scan,stop);step.scan=scan.report;
+    if(!complete){job.problem=scan.problem;job.status=scan.status;}
+    if(!radius_spr_walk_detail::consume_scan(job,step,complete,step_started,stop))return false;
+    if(report.no_eligible||report.worsening_budget_exhausted){job.status=sampling_job_status::succeeded;return true;}
+    if(i+1==job.operation.max_steps){report.step_limit_reached=true;job.status=sampling_job_status::succeeded;return true;}
+  }
+  return true;
 }
 
 bool radius_spr_walk_detail::check_jobs(radius_spr_walk_job* jobs, size_t count,

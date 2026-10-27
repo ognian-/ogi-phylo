@@ -35,6 +35,12 @@ struct radius_spr_walk_step {
   // Uniform selection leaves these weighted-only observations zero.
   double temperature{};
   uint64_t cooling_step{};
+  // Coordinator parallel-step path only: actual ordered MAIN trials, with no
+  // Fitch queries. On failure only this attempted prefix has MAIN geometry;
+  // the unvisited journal suffix remains physical scoring diagnostics. The
+  // scored flag/score retain joined worker facts even if a MAIN trial fails.
+  uint64_t history_attempted{}, history_completed{}, history_ns{};
+  bool history_complete{};
 };
 struct radius_spr_walk_report {
   bool attempted{}, no_eligible{}, step_limit_reached{}, cancelled{}, score_known{};
