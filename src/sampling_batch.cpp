@@ -2134,18 +2134,21 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
   return completed;
 }
 
-bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radius_spr_parallel_job& parallel,
-    sampling_spr_batch_metrics& metrics,error& err) noexcept {
+namespace {
+bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& parallel,
+    sampling_spr_batch_metrics& metrics,error& err,const sampling_batch_options& options,
+    size_t capacity,uint64_t& admission,const graph* current=nullptr,
+    const load_options* refresh=nullptr,radius_spr_walk_trajectory_metrics* trajectory=nullptr) noexcept {
   // Reject raw role collisions before either family's validator interprets owners.
-  if(!impl_||!impl_->ready)return false;
-  auto& state=*impl_;
   struct region{const void* data;uint64_t bytes;};
   const auto fits=[](region r){const auto p=reinterpret_cast<uintptr_t>(r.data);return r.data&&r.bytes<=__UINTPTR_MAX__-p;};
   const auto intersects=[](region a,region b){return overlap(a.data,a.bytes,b.data,b.bytes);};
   const region error_region{&err,sizeof(err)},metric_region{&metrics,sizeof(metrics)};
+  if(current && current!=parallel.source)return false;
+  const region extra[]{{trajectory,trajectory?sizeof(*trajectory):0},{refresh,refresh?sizeof(*refresh):0}};
   uint64_t wc{},ws{},pc{},pl{},pr{};
   if(!walk.working||!walk.memory||!walk.candidates||!walk.steps||!parallel.source||!parallel.lanes||!parallel.candidates||!parallel.ranks||
-     !parallel.lane_count||parallel.lane_count>64||parallel.lane_count>state.capacity||
+     !parallel.lane_count||parallel.lane_count>64||parallel.lane_count>capacity||
      !checked_mul(walk.candidate_capacity,sizeof(radius_spr_candidate),wc)||
      !checked_mul(walk.step_capacity,sizeof(radius_spr_walk_step),ws)||
      !checked_mul(parallel.candidate_capacity,sizeof(radius_spr_candidate),pc)||
@@ -2154,12 +2157,20 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
   region a[]{{&walk,sizeof(walk)},{walk.working,sizeof(working_tree)},{walk.memory,sizeof(memory_budget)},
     {walk.candidates,wc},{walk.steps,ws}};
   region b[]{{&parallel,sizeof(parallel)},{parallel.source,sizeof(graph)},{parallel.lanes,pl},{parallel.candidates,pc},
-    {parallel.ranks,pr},metric_region,{state.options.memory,sizeof(memory_budget)}};
+    {parallel.ranks,pr},metric_region,{options.memory,sizeof(memory_budget)}};
   for(size_t i=0;i<5;++i){if(!fits(a[i])||intersects(error_region,a[i]))return false;
     for(size_t k=0;k<i;++k)if(intersects(a[i],a[k]))return false;
     for(size_t k=0;k<7;++k)if(!(i==3&&k==3&&a[i].data==b[k].data&&a[i].bytes==b[k].bytes)&&intersects(a[i],b[k]))return false;}
   for(size_t i=0;i<7;++i){if(!fits(b[i])||intersects(error_region,b[i]))return false;
     for(size_t k=0;k<i;++k)if(intersects(b[i],b[k]))return false;}
+  for(size_t i=0;i<2;++i)if(extra[i].bytes){const auto r=extra[i];
+    if(!fits(r)||intersects(error_region,r))return false;
+    for(const auto& q:a)if(intersects(r,q))return false;
+    for(const auto& q:b)if(intersects(r,q))return false;
+    for(size_t k=0;k<i;++k)if(intersects(r,extra[k]))return false;
+  }
+  if(current&&(reinterpret_cast<uintptr_t>(refresh)%alignof(load_options)||
+      reinterpret_cast<uintptr_t>(trajectory)%alignof(radius_spr_walk_trajectory_metrics)))return false;
   if(reinterpret_cast<uintptr_t>(walk.working)%alignof(working_tree)||reinterpret_cast<uintptr_t>(walk.memory)%alignof(memory_budget)||
      reinterpret_cast<uintptr_t>(parallel.source)%alignof(graph)||reinterpret_cast<uintptr_t>(parallel.lanes)%alignof(radius_spr_parallel_lane))return false;
   // Prove cross-family raw worker roles before interpreting the MAIN owner.
@@ -2168,6 +2179,7 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
     for(size_t k=0;k<3;++k){const auto& r=owned[k];if(!fits(r)||intersects(error_region,r))return false;
       for(size_t j=0;j<5;++j)if(!(k==2&&j==2&&r.data==walk.memory)&&intersects(r,a[j]))return false;
       for(const auto& q:b)if(intersects(r,q))return false;
+      for(const auto& q:extra)if(intersects(r,q))return false;
     }
   }
   const graph* original=walk.working->source();
@@ -2175,6 +2187,7 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
   region derived[3]{{original,original?sizeof(graph):0},{main_memory,main_memory?sizeof(memory_budget):0},{nullptr,0}};
   const auto derived_safe=[&](region r){
     if(!fits(r)||intersects(error_region,r))return false;
+    for(const auto& q:extra)if(intersects(r,q))return false;
     for(const auto& q:a)if(intersects(r,q))return false;
     for(size_t k=0;k<7;++k)if(!(k==1&&r.data==parallel.source&&r.bytes==sizeof(graph))&&intersects(r,b[k]))return false;
     return true;
@@ -2189,6 +2202,7 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
   // Source budget is still raw until its aliases with WALK storage are ruled out.
   if(parallel.source->memory){region r{parallel.source->memory,sizeof(memory_budget)};
     if(!fits(r)||intersects(error_region,r))return false;
+    for(const auto& q:extra)if(intersects(r,q))return false;
     for(const auto& q:a)if(intersects(r,q))return false;
     if(original&&intersects(r,{original,sizeof(graph)}))return false;
     for(size_t k=0;k<7;++k)if(!(k==6&&r.data==b[k].data)&&intersects(r,b[k]))return false;
@@ -2197,11 +2211,11 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
          intersects(r,{l.memory,sizeof(memory_budget)}))return false;}
   }
   error problem{};uint64_t walk_admission{},parallel_admission{};bool output_safe{};
-  if(!radius_spr_walk_detail::check_jobs(&walk,1,state.options.memory,state.options.aggregate_owned_bytes,walk_admission,problem)){
+  if(!radius_spr_walk_detail::check_jobs(&walk,1,options.memory,options.aggregate_owned_bytes,walk_admission,problem)){
     err=problem;return false;}
-  if(!radius_spr_collect_detail::check_parallel(parallel,metrics,err,output_safe,state.options.memory,
-      state.options.aggregate_owned_bytes,parallel_admission,problem)){if(output_safe)err=problem;return false;}
-  if(walk.operation.max_steps!=1||parallel.status!=sampling_job_status::pending||
+  if(!radius_spr_collect_detail::check_parallel(parallel,metrics,err,output_safe,options.memory,
+      options.aggregate_owned_bytes,parallel_admission,problem)){if(output_safe)err=problem;return false;}
+  if((!current&&walk.operation.max_steps!=1)||parallel.status!=sampling_job_status::pending||
      parallel.logical_work!=walk.working||parallel.id!=walk.id||parallel.candidates!=walk.candidates||
      parallel.candidate_capacity!=walk.candidate_capacity||parallel.operation.radius!=walk.operation.radius||
      parallel.operation.pair_cap!=walk.operation.pair_cap||parallel.operation.scoring!=walk.scoring||
@@ -2209,28 +2223,48 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
      parallel.algorithm.tile_sites!=walk.algorithm.tile_sites||parallel.algorithm.max_active_sites!=walk.algorithm.max_active_sites||
      parallel.algorithm.max_node_site_work!=walk.algorithm.max_node_site_work||parallel.algorithm.genome_access!=walk.algorithm.genome_access||
      parallel.algorithm.emission!=walk.algorithm.emission||parallel.algorithm.max_journal_entries!=walk.algorithm.max_journal_entries)
-    return fail(err,errc::invalid_graph,walk.id,"parallel WALK needs one matching complete CURRENT scan");
+    return fail(err,errc::invalid_graph,walk.id,current?
+      "parallel WALK needs matching complete CURRENT scans":"parallel WALK needs one matching complete CURRENT scan");
   if(walk.continuation.enabled&&walk.continuation.initialized&&walk.continuation.score_known&&
      (parallel.logical_score!=walk.continuation.score||parallel.logical_ua_score!=walk.continuation.ua_score))
     return fail(err,errc::invalid_graph,walk.id,"parallel WALK baseline differs from its continuation");
   memory_budget* writable[130]{walk.working->memory(),walk.memory};size_t writable_count=2;
   for(size_t i=0;i<parallel.lane_count;++i){writable[writable_count++]=parallel.lanes[i].working_memory;writable[writable_count++]=parallel.lanes[i].memory;}
-  uint64_t admission{};
+  admission=0;
   for(size_t i=0;i<writable_count;++i){bool first=true;for(size_t k=0;k<i;++k)first=first&&writable[k]!=writable[i];
     if(first&&!checked_add(admission,writable[i]->limit(),admission))return fail(err,errc::overflow,i,"parallel WALK private limits overflow");}
-  const memory_budget* borrowed[]{state.options.memory,walk.working->source()->memory,parallel.source->memory};
+  const memory_budget* borrowed[]{options.memory,walk.working->source()->memory,parallel.source->memory};
   for(size_t i=0;i<3;++i){bool first=true;for(size_t k=0;k<i;++k)first=first&&borrowed[k]!=borrowed[i];
     for(size_t k=0;k<writable_count;++k)first=first&&borrowed[i]!=writable[k];
     if(first&&!checked_add(admission,borrowed[i]->current(),admission))return fail(err,errc::overflow,i,"parallel WALK source limits overflow");}
-  if(admission>state.options.aggregate_owned_bytes)return fail(err,errc::resource_limit,walk.id,"parallel WALK combined admission exceeded");
+  if(current){
+    auto* scratch=current->memory;
+    if(current==original||scratch==original->memory||scratch==options.memory||refresh->memory!=scratch||
+       !refresh->workers||refresh->workers>256||
+       (refresh->storage!=storage_backend::chain&&refresh->storage!=storage_backend::cdra)||
+       (refresh->genomes!=genome_mode::shared&&refresh->genomes!=genome_mode::copied))
+      return fail(err,errc::invalid_graph,walk.id,"parallel WALK needs independent mutable CURRENT scratch");
+    for(size_t i=0;i<writable_count;++i)if(scratch==writable[i])
+      return fail(err,errc::invalid_graph,walk.id,"parallel WALK CURRENT budget overlaps a writable owner");
+    if(current->nodes.size()>refresh->max_nodes||current->edges.size()>refresh->max_edges)
+      return fail(err,errc::resource_limit,walk.id,"parallel WALK FIRST CURRENT exceeds refresh limits");
+    if(!checked_add(admission,scratch->limit()-scratch->current(),admission))
+      return fail(err,errc::overflow,walk.id,"parallel WALK CURRENT limit overflows admission");
+  }
+  if(admission>options.aggregate_owned_bytes)return fail(err,errc::resource_limit,walk.id,"parallel WALK combined admission exceeded");
 
-  const auto started=clock_ns();err={};
-  radius_spr_walk_detail::begin_segment(walk);
-  radius_spr_walk_detail::segment_observation observed{walk,started};
-  auto& step=walk.steps[0];radius_spr_walk_detail::begin_step(walk,step);
+  return true;
+}
+
+bool parallel_walk_step(sampling_executor& executor,radius_spr_walk_job& walk,
+    radius_spr_parallel_job& parallel,radius_spr_walk_step& step,
+    sampling_spr_batch_metrics& metrics,uint64_t admission,error& err,ogi::stop_token stop) noexcept {
   const auto scan_started=clock_ns();const auto allocations=walk.memory->allocation_count()+walk.working->memory()->allocation_count();
   const auto copies=walk.memory->tracked_copy_bytes()+walk.working->memory()->tracked_copy_bytes();
-  const bool scanned=run_radius_spr_parallel(parallel,metrics,problem);
+  error problem{};
+  const auto initial_nodes=walk.working->live_node_count(),initial_edges=walk.working->live_edge_count();
+  const auto initial_node_slots=walk.working->node_slots(),initial_edge_slots=walk.working->edge_slots();
+  const bool scanned=executor.run_radius_spr_parallel(parallel,metrics,problem);
   const auto& physical=parallel.report.scan;auto& logical=step.scan;
   logical.attempted=physical.attempted;logical.baseline_scored=physical.baseline_scored;logical.complete=physical.complete;
   logical.incomplete=physical.incomplete;logical.cancelled=physical.cancelled;logical.baseline_score=logical.score=physical.baseline_score;
@@ -2247,20 +2281,109 @@ bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radiu
       logical.src=candidate.src;logical.dst=candidate.dst;logical.lca=candidate.lca;
     }
   }
-  step.scan.initial_nodes=walk.report.initial_nodes;step.scan.initial_edges=walk.report.initial_edges;
-  step.scan.initial_node_slots=walk.report.initial_node_slots;step.scan.initial_edge_slots=walk.report.initial_edge_slots;
+  step.scan.initial_nodes=initial_nodes;step.scan.initial_edges=initial_edges;
+  step.scan.initial_node_slots=initial_node_slots;step.scan.initial_edge_slots=initial_edge_slots;
   bool complete=scanned;
   if(!scanned){walk.problem=problem;walk.status=parallel.status;}
-  else complete=radius_spr_walk_detail::history_trials(walk,step,state.options.cancellation);
+  else complete=radius_spr_walk_detail::history_trials(walk,step,stop);
   step.scan.live_nodes=walk.working->live_node_count();step.scan.live_edges=walk.working->live_edge_count();
   step.scan.node_slots=walk.working->node_slots();step.scan.edge_slots=walk.working->edge_slots();
   step.scan.allocation_delta=walk.memory->allocation_count()+walk.working->memory()->allocation_count()-allocations;
   step.scan.copy_delta=walk.memory->tracked_copy_bytes()+walk.working->memory()->tracked_copy_bytes()-copies;
   step.scan.scan_ns=clock_ns()-scan_started;
   metrics.aggregate_reserved_bytes=parallel.report.reserved_bytes=admission;
-  if(!radius_spr_walk_detail::consume_scan(walk,step,complete,scan_started,state.options.cancellation)){err=walk.problem;return false;}
+  if(!radius_spr_walk_detail::consume_scan(walk,step,complete,scan_started,stop)){err=walk.problem;return false;}
+  return true;
+}
+void retire_walk_lanes(radius_spr_parallel_job& parallel) noexcept {
+  for(size_t i=0;i<parallel.lane_count;++i){auto* work=parallel.lanes[i].working;
+    work->~working_tree();::new(static_cast<void*>(work))working_tree{};
+  }
+}
+} // namespace
+
+bool sampling_executor::run_radius_spr_walk_step(radius_spr_walk_job& walk,radius_spr_parallel_job& parallel,
+    sampling_spr_batch_metrics& metrics,error& err) noexcept {
+  if(!impl_||!impl_->ready)return false;
+  auto& state=*impl_;uint64_t admission{};
+  if(!check_parallel_walk(walk,parallel,metrics,err,state.options,state.capacity,admission))return false;
+  const auto started=clock_ns();err={};
+  radius_spr_walk_detail::begin_segment(walk);
+  radius_spr_walk_detail::segment_observation observed{walk,started};
+  auto& step=walk.steps[0];radius_spr_walk_detail::begin_step(walk,step);
+  if(!parallel_walk_step(*this,walk,parallel,step,metrics,admission,err,state.options.cancellation))return false;
   if(!walk.report.no_eligible&&!walk.report.worsening_budget_exhausted)walk.report.step_limit_reached=true;
   walk.status=sampling_job_status::succeeded;return true;
+}
+
+bool sampling_executor::run_radius_spr_walk_trajectory(radius_spr_walk_job& walk,
+    radius_spr_parallel_job& parallel,graph& current,const load_options& refresh_options,
+    radius_spr_walk_trajectory_metrics& summary,error& err) noexcept {
+  if(!impl_||!impl_->ready)return false;
+  auto& state=*impl_;sampling_spr_batch_metrics batch{};uint64_t admission{};
+  if(!check_parallel_walk(walk,parallel,batch,err,state.options,state.capacity,admission,
+      &current,&refresh_options,&summary))return false;
+  const auto refresh=refresh_options;const auto started=clock_ns();err={};summary={};
+  summary.workers_requested=state.options.workers;summary.aggregate_reserved_bytes=admission;
+  struct elapsed{radius_spr_walk_trajectory_metrics& value;uint64_t began;
+    ~elapsed(){value.total_ns=clock_ns()-began;}} total{summary,started};
+  radius_spr_walk_detail::begin_segment(walk);
+  radius_spr_walk_detail::segment_observation observed{walk,started};
+  // These caller owners contain only this accepted execution's private work.
+  // Cleanup precedes CURRENT destruction on every refresh and every return;
+  // copied lane/report scalars remain available after their WORK is empty.
+  struct lanes{radius_spr_parallel_job& value;~lanes(){retire_walk_lanes(value);}} cleanup{parallel};
+  for(uint64_t i=0;i<walk.operation.max_steps;++i){auto& step=walk.steps[i];
+    radius_spr_walk_detail::begin_step(walk,step);const auto step_started=clock_ns();
+    if(i){
+      // No scope/cache survives the preceding complete scan. Drop its WORK
+      // borrowers before replacing their SOURCE in the same graph object.
+      retire_walk_lanes(parallel);
+      if(state.options.cancellation.stop_requested()){
+        walk.status=sampling_job_status::cancelled;step.scan.cancelled=true;
+        fail(walk.problem,errc::unsupported,walk.id,"parallel WALK cancelled before CURRENT refresh");
+        (void)radius_spr_walk_detail::consume_scan(walk,step,false,step_started,state.options.cancellation);
+        err=walk.problem;return false;
+      }
+      ++summary.refresh_attempted;
+      const auto allocations=refresh.memory->allocation_count(),copies=refresh.memory->tracked_copy_bytes();
+      const auto refreshed=clock_ns();compact_snapshot_metrics compact{};
+      current.~graph();::new(static_cast<void*>(&current))graph{};
+      const bool ready=snapshot_working_tree_compact(*walk.working,current,refresh,compact,walk.problem);
+      summary.refresh_ns=add(summary.refresh_ns,clock_ns()-refreshed);
+      summary.refresh_allocations=add(summary.refresh_allocations,refresh.memory->allocation_count()-allocations);
+      summary.refresh_copy_bytes=add(summary.refresh_copy_bytes,refresh.memory->tracked_copy_bytes()-copies);
+      if(compact.remap_bytes>summary.refresh_remap_bytes)summary.refresh_remap_bytes=compact.remap_bytes;
+      if(!ready){walk.status=sampling_job_status::failed;
+        (void)radius_spr_walk_detail::consume_scan(walk,step,false,step_started,state.options.cancellation);
+        err=walk.problem;return false;
+      }
+      ++summary.refresh_completed;
+      // The store's address is unchanged, but its old handle is not a binding
+      // into the rebuilt owner. Always latch the newly emitted UA handle.
+      parallel.options.root_boundary={&current.genome_storage,current.nodes[current.root].genome};
+      parallel.logical_score=walk.report.score;parallel.logical_ua_score=walk.report.ua_score;
+      parallel.status=sampling_job_status::pending;
+      for(size_t n=0;n<parallel.lane_count;++n){auto& lane=parallel.lanes[n];
+        lane={.working=lane.working,.working_memory=lane.working_memory,.memory=lane.memory};
+      }
+    }
+    batch={};parallel.report={};parallel.problem={};
+    ++summary.scan_calls;
+    const bool complete=parallel_walk_step(*this,walk,parallel,step,batch,admission,err,state.options.cancellation);
+    if(batch.workers_used>summary.workers_used)summary.workers_used=batch.workers_used;
+    summary.submitted=add(summary.submitted,batch.submitted);summary.succeeded=add(summary.succeeded,batch.succeeded);
+    summary.failed=add(summary.failed,batch.failed);summary.cancelled=add(summary.cancelled,batch.cancelled);
+    summary.scan_ns=add(summary.scan_ns,parallel.report.scan.total_ns);
+    if(!complete)return false;
+    if(walk.report.no_eligible||walk.report.worsening_budget_exhausted){walk.status=sampling_job_status::succeeded;return true;}
+    if(i+1==walk.operation.max_steps){
+      // The concrete selection/replay leaf already committed. No refresh,
+      // fallible operation or stop fence follows this terminal publication.
+      walk.report.step_limit_reached=true;walk.status=sampling_job_status::succeeded;return true;
+    }
+  }
+  return true;
 }
 
 bool sampling_executor::run_radius_spr_walk(radius_spr_walk_job* jobs, size_t count,

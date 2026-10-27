@@ -60,6 +60,18 @@ struct radius_spr_walk_report {
   double temperature_before{}, temperature_after{};
   uint64_t cooling_step_before{}, cooling_step_after{};
 };
+// Separate coordinator execution observations; existing logical WALK reports
+// and resident copies do not grow. Scan calls/tasks are actual SUMs; workers
+// used, admitted bytes and remap bytes are peaks. Refresh costs cover only
+// INTERNAL compact snapshots, including failed attempts, not caller FIRST
+// CURRENT preparation. Copy deltas are budget tracked copies, not all stores.
+struct radius_spr_walk_trajectory_metrics {
+  uint64_t scan_calls{}, refresh_attempted{}, refresh_completed{};
+  uint32_t workers_requested{}, workers_used{};
+  uint64_t submitted{}, succeeded{}, failed{}, cancelled{};
+  uint64_t aggregate_reserved_bytes{}, scan_ns{}, refresh_ns{}, total_ns{};
+  uint64_t refresh_allocations{}, refresh_copy_bytes{}, refresh_remap_bytes{};
+};
 // Optional caller-owned progress, embedded in one job; no additional owner or
 // journal. Saved pointers are binding comparisons, never dereferenced. Once
 // initialized, preserve these fields between calls; explicitly reset the value

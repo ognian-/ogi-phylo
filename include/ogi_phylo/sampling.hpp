@@ -451,6 +451,7 @@ struct radius_spr_job;
 struct radius_spr_descent_job;
 struct radius_spr_collect_job;
 struct radius_spr_parallel_job;
+struct radius_spr_walk_trajectory_metrics;
 struct radius_spr_walk_job;
 struct scored_spr_job;
 struct scored_spr_batch_metrics;
@@ -585,6 +586,18 @@ class sampling_executor {
   // until its disjoint writable role has been established.
   bool run_radius_spr_walk_step(radius_spr_walk_job&, radius_spr_parallel_job&,
                                 sampling_spr_batch_metrics&, error&) noexcept;
+  // Coordinator trajectory on the same pool/bank and complete caller spans.
+  // FIRST current is a frozen mapped SOURCE and exclusive mutable scratch;
+  // parallel.source == &current, refresh_options.memory == current.memory.
+  // Its distinct budget LIMIT counts once, independently of MAIN's original
+  // source and all writable roles. Before a following step, joined lane WORK
+  // retires before current is replaced by a compact snapshot (no fresh Fitch).
+  // Final current is the last scan's PRECOMMIT scratch, not a final publication.
+  // Prior commits/continuation survive later failure; terminal commit has no
+  // following refresh or fallible boundary. Lane WORK is empty on return.
+  bool run_radius_spr_walk_trajectory(radius_spr_walk_job&, radius_spr_parallel_job&,
+      graph& current, const load_options& refresh_options,
+      radius_spr_walk_trajectory_metrics&, error&) noexcept;
   // Real private whole-DAG projection on the SAME pool. No canonical owner is
   // touched; after COMPLETE success the caller imports in its chosen order.
   bool run_merge_preparation(merge_preparation_job*, size_t count,
