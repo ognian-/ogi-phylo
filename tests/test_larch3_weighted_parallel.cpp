@@ -25,8 +25,8 @@ bool publish(larch3::workspace& w,larch3::merger_handle merger,inventory& held,l
   for(size_t i=0;i<held.count;++i)if(!w.drop_graph(held.h[i],e))return false;larch3::resident_merger_prepared_publish_report p{};
   if(!w.publish_merger_prepared("survivor",merger,out,p,e))return false;larch3::resident_merger_retire_report r{};return w.retire_merger(merger,r,e);}
 void selected(const larch3::resident_merger_auto_best_report& r,const wb::prediction& p,uint64_t count){
-  const auto k=p.negative<r.operation.max_moves?p.negative:r.operation.max_moves;CHECK(r.evaluation_complete&&r.common.completed&&
-    r.evaluation_batches_attempted==p.evaluated&&r.evaluation_batches_verified==p.evaluated&&r.evaluation_batches_completed==p.evaluated);
+  const auto k=p.negative<r.operation.max_moves?p.negative:r.operation.max_moves,batches=r.operation.novelty_coefficient?p.evaluated:0;CHECK(r.evaluation_complete&&r.common.completed&&
+    r.evaluation_batches_attempted==batches&&r.evaluation_batches_verified==batches&&r.evaluation_batches_completed==batches&&r.native_cost_completed==(r.operation.novelty_coefficient?0:count*p.evaluated));
   for(uint64_t i=0;i<count;++i){CHECK(r.evaluated[i]==p.evaluated&&r.negative[i]==p.negative&&r.selected_count[i]==k&&
       r.common.phase.jobs[i].search.pairs==p.pairs&&r.common.phase.jobs[i].search.scored_pairs==p.valid&&
       r.common.phase.jobs[i].search.query_count==1+p.valid&&r.common.baseline[i].score==p.baseline&&r.common.baseline[i].ua_score==p.ua);
@@ -72,9 +72,9 @@ void whole(const char* path,storage_backend backing,uint32_t workers,uint64_t la
       c.merge.source_edges==expected.source_edges&&c.status.nodes==expected.nodes&&c.status.edges==expected.edges&&
       c.merge.duplicate_nodes==expected.source_nodes-expected.inputs-(expected.nodes-1)&&c.merge.duplicate_edges==expected.source_edges-expected.edges&&
       r.queries==(policy.novelty_coefficient?count*p.evaluated:0)&&w.object_count()==16&&frozen.unchanged(*source));
-    const uint64_t trials=(lanes==1?p.valid:0)+p.evaluated+k;wt::pair pairs[wt::pair_capacity]{};size_t size{};REQUIRE(base.enumerate(3,pairs,size));uint64_t edges=9;
+    const uint64_t trials=(lanes==1?p.valid:0)+(policy.novelty_coefficient?p.evaluated:0)+k;wt::pair pairs[wt::pair_capacity]{};size_t size{};REQUIRE(base.enumerate(3,pairs,size));uint64_t edges=9;
     const auto add=[&](const wt::pair& pair){edges+=base.nodes[base.nodes[pair.src].parent].degree==2?4:3;};
-    for(uint64_t n=0;n<size;++n)if(pairs[n].valid){if(lanes==1)add(pairs[n]);if(policy.all_scored||int64_t(pairs[n].score)-int64_t(p.baseline)<=policy.delta_ceiling)add(pairs[n]);}
+    for(uint64_t n=0;n<size;++n)if(pairs[n].valid){if(lanes==1)add(pairs[n]);if(policy.novelty_coefficient&&(policy.all_scored||int64_t(pairs[n].score)-int64_t(p.baseline)<=policy.delta_ceiling))add(pairs[n]);}
     for(uint64_t n=0;n<k;++n)add(p.best[n].move);
     for(uint64_t i=0;i<count;++i){const auto& job=c.phase.jobs[i];CHECK(job.search.ranked_moves==0&&job.search.ties==18&&job.search.worse==24&&
       job.working.trial_started==trials&&job.working.trial_rolled_back==trials&&!job.working.trial_committed&&job.working.node_slots==10+trials&&job.working.edge_slots==edges&&
@@ -116,9 +116,9 @@ void radii(const char* const* paths,storage_backend backing,uint32_t workers,uin
       r.stages[s].initial_node_slots[0]==initial[s]&&r.stages[s].scored_pairs==(s?24:12)&&r.stages[s].evaluated==evaluated[s]&&r.stages[s].selected==(s==2?0u:1u));
     const auto& refresh=r.last_refresh;CHECK(refresh.complete&&refresh.generation==2&&refresh.preparation.minimum_mutations==2&&refresh.rows[0].id==14&&
       refresh.rows[0].score==2&&!refresh.rows[0].ua_score&&refresh.rows[0].sampling.selected_mutations==2&&!refresh.rows[0].sampling.rng_draws&&
-      r.retired_work[0].generations==2&&r.retired_work[0].node_slots==(lanes==1?80u:44u)&&r.retired_work[0].edge_slots==(lanes==1?258u:114u)&&
-      r.retired_work[0].trial_started==(lanes==1?60u:24u)&&c.phase.jobs[0].working.node_slots==(lanes==1?38u:14u)&&
-      c.phase.jobs[0].working.edge_slots==(lanes==1?121u:25u)&&c.phase.jobs[0].working.trial_started==(lanes==1?28u:4u)&&
+      r.retired_work[0].generations==2&&r.retired_work[0].node_slots==(lanes==1?58u:22u)&&r.retired_work[0].edge_slots==(lanes==1?170u:26u)&&
+      r.retired_work[0].trial_started==(lanes==1?38u:2u)&&c.phase.jobs[0].working.node_slots==(lanes==1?34u:10u)&&
+      c.phase.jobs[0].working.edge_slots==(lanes==1?105u:9u)&&c.phase.jobs[0].working.trial_started==(lanes==1?24u:0u)&&
       !c.phase.jobs[0].working.trial_committed&&frozen.unchanged(*source)&&w.object_count()==16);
     parallel(r.last,o,3,84,60,0,2,2);larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));CHECK(ac::science(*w.graph_view(out,e),rf::complete()));w.clear();
   }CHECK(!main.current());
@@ -157,8 +157,8 @@ void rounds(const char* path,storage_backend backing,uint32_t workers,uint64_t l
       last.refresh_source.allocations&&last.completed_stages==2&&last.source_generation[0]==1&&
       !r.initial_source.current_bytes&&!c.controller.current_bytes&&raw_unchanged(frozen,*source)&&main.current()==current&&
       main.allocation_count()>frozen.allocations&&main.tracked_copy_bytes()>=frozen.copies&&w.object_count()==16);
-    for(uint64_t i=0;i<count;++i)CHECK(c.phase.jobs[i].working.node_slots==(lanes==1?38u:14u)&&c.phase.jobs[i].working.edge_slots==(lanes==1?121u:25u)&&
-      c.phase.jobs[i].working.trial_started==(lanes==1?28u:4u)&&c.phase.jobs[i].working.trial_rolled_back==(lanes==1?28u:4u)&&!c.phase.jobs[i].working.trial_committed&&
+    for(uint64_t i=0;i<count;++i)CHECK(c.phase.jobs[i].working.node_slots==(lanes==1?34u:10u)&&c.phase.jobs[i].working.edge_slots==(lanes==1?105u:9u)&&
+      c.phase.jobs[i].working.trial_started==(lanes==1?24u:0u)&&c.phase.jobs[i].working.trial_rolled_back==(lanes==1?24u:0u)&&!c.phase.jobs[i].working.trial_committed&&
       !c.rows[i].tree.owner&&!c.sources[i].owner&&!r.initial_trees[i].current_bytes&&!c.working[i].current_bytes&&!c.assigned[i].current_bytes&&!c.extracted[i].current_bytes);
     parallel(last.last,o,2*count,52*count,36*count,count-1,1,1);
     larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));const auto* result=w.graph_view(out,e);REQUIRE(result);

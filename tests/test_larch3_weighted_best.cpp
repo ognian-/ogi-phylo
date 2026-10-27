@@ -46,9 +46,10 @@ void literal_costs(){
 }
 void observations(const larch3::resident_merger_auto_best_report& r,const larch3::workspace_options& o,uint64_t held,uint64_t count,
                   const wb::prediction& p,const larch3::weighted_collect_options& policy){
-  const auto selected=p.negative<policy.max_moves?p.negative:policy.max_moves;const auto& c=r.common;
+  const auto selected=p.negative<policy.max_moves?p.negative:policy.max_moves;const auto& c=r.common;const auto batches=policy.novelty_coefficient?p.evaluated:0;
   CHECK(c.attempted&&c.completed&&!c.cancelled&&c.problem==errc::none&&r.evaluation_complete&&
-    r.evaluation_batches_attempted==p.evaluated&&r.evaluation_batches_verified==p.evaluated&&r.evaluation_batches_completed==p.evaluated&&
+    r.evaluation_batches_attempted==batches&&r.evaluation_batches_verified==batches&&r.evaluation_batches_completed==batches&&
+    r.native_cost_completed==(policy.novelty_coefficient?0:count*p.evaluated)&&
     c.baseline_added==count&&c.alternatives_added==count*selected&&c.replay_batches_attempted==selected&&c.replay_batches_verified==selected&&
     c.replay_batches_completed==selected&&c.caller_report_bytes==sizeof(r)&&
     c.reserved_bytes==held+o.controller_bytes+count*(o.working_bytes+2*o.output_bytes+(policy.novelty_coefficient?policy.query_bytes:0))&&
@@ -63,8 +64,8 @@ void observations(const larch3::resident_merger_auto_best_report& r,const larch3
       actual.move.src==wanted.move.src&&actual.move.dst==wanted.move.dst&&actual.move.lca==wanted.move.lca&&actual.move.score==wanted.move.score&&
       actual.move.ua_score==wanted.move.ua&&actual.parsimony_delta==wanted.delta&&actual.cost==wanted.cost&&
       actual.novel_partitions==(policy.novelty_coefficient?wanted.novelty:0));}
-    if(p.evaluated)CHECK(r.evaluation_last.jobs[i].selected.candidate_index==p.last&&r.evaluation_last.jobs[i].begun&&
-      r.evaluation_last.jobs[i].rolled_back&&r.cost_last[i].attempted&&r.cost_last[i].complete);
+    if(p.evaluated){CHECK(r.cost_last[i].attempted&&r.cost_last[i].complete);if(policy.novelty_coefficient)CHECK(r.evaluation_last.jobs[i].selected.candidate_index==p.last&&r.evaluation_last.jobs[i].begun&&r.evaluation_last.jobs[i].rolled_back);
+      else CHECK(!r.evaluation_last.eligible&&!r.evaluation_last.jobs[i].assignment.attempted&&r.native_cost_last.recipe.candidate_index==p.last&&r.native_cost_last.baseline_score==p.baseline);}
     if(selected)CHECK(c.last.jobs[i].selected.candidate_index==p.best[selected-1].index&&c.last.jobs[i].begun&&c.last.jobs[i].rolled_back&&
       c.last.jobs[i].assignment.verified&&c.last.jobs[i].assignment.added);
   }
@@ -88,8 +89,8 @@ void whole(const char* path,storage_backend backing,uint32_t workers,uint64_t co
     for(uint64_t i=0;i<count;++i)CHECK(equal(r.common.rows[i].tree,tree)&&r.common.rows[i].whole&&!r.common.rows[i].proper&&
       r.common.phase.jobs[i].search.pairs==44&&r.common.phase.jobs[i].search.scored_pairs==42&&r.common.phase.jobs[i].search.ranked_moves==0&&
       r.common.phase.jobs[i].search.ties==18&&r.common.phase.jobs[i].search.worse==24&&r.common.baseline[i].score==2&&r.common.baseline[i].ua_score==1&&
-      !r.common.phase.jobs[i].working.trial_committed&&r.common.phase.jobs[i].working.trial_started==42+prediction.evaluated+selected&&
-      r.common.phase.jobs[i].working.trial_rolled_back==42+prediction.evaluated+selected);
+      !r.common.phase.jobs[i].working.trial_committed&&r.common.phase.jobs[i].working.trial_started==42+(policy.novelty_coefficient?prediction.evaluated:0)+selected&&
+      r.common.phase.jobs[i].working.trial_rolled_back==42+(policy.novelty_coefficient?prediction.evaluated:0)+selected);
     if(policy.parsimony_coefficient==1&&policy.novelty_coefficient==-2&&policy.delta_ceiling==1&&policy.max_moves==4)
       CHECK(r.common.phase.jobs[0].working.node_slots==98&&r.common.phase.jobs[0].working.edge_slots==285);
     larch3::object_handle output{};REQUIRE(publish(w,h,held,output,e));CHECK(want.matches(*w.graph_view(output,e)));w.clear();

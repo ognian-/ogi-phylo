@@ -86,7 +86,7 @@ void science(const char* path,storage_backend backing,uint32_t workers,uint64_t 
     else CHECK(last.last_refresh.attempted&&last.last_refresh.complete&&last.last_refresh.snapshot.complete&&last.last_refresh.preparation.prepared&&
       last.last_refresh.preparation.minimum_mutations==2&&last.last_refresh.generation==1&&last.source_generation[0]==1&&
       last.last_refresh.rows[0].id==start+count&&last.last_refresh.rows[0].sampling.selected_mutations==2&&last.last_refresh.rows[0].score==2&&
-      last.refresh_source.allocations&&c.phase.jobs[0].search.baseline_score==2&&c.phase.jobs[0].working.node_slots==38&&c.phase.jobs[0].working.edge_slots==121);
+      last.refresh_source.allocations&&c.phase.jobs[0].search.baseline_score==2&&c.phase.jobs[0].working.node_slots==34&&c.phase.jobs[0].working.edge_slots==105);
     for(auto h:held)REQUIRE(w.drop_graph(h,e));larch3::object_handle output{};larch3::resident_merger_prepared_publish_report publication{};
     larch3::resident_merger_retire_report retired{};REQUIRE(w.publish_merger_prepared("owned",merger,output,publication,e)&&w.retire_merger(merger,retired,e));
     const auto* graph=w.graph_view(output,e);REQUIRE(graph);CHECK(validate_semantics(*graph,{.memory=&scratch},e)&&

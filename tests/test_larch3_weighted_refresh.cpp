@@ -52,7 +52,7 @@ void core(const char* const* paths,storage_backend backing,uint32_t workers,bool
       r.working_ready[0]&&r.depth[0]==4&&r.radius_bound[0]==8&&r.baseline_added==stages&&r.alternatives_added==(enabled?2:stages)&&
       r.public_add_attempts==r.baseline_added+r.alternatives_added&&c.baseline_score[0].score==(enabled?baseline[stages-1]:4)&&
       c.phase.jobs[0].search.baseline_score==(enabled?baseline[stages-1]:4)&&w.object_count()==16&&frozen.unchanged(*source));
-    for(uint64_t s=0;s<stages;++s)CHECK(r.stages[s].source_generation[0]==(enabled?s:0)&&r.stages[s].initial_node_slots[0]==(enabled?10:s==0?10:s==1?35:80)&&
+    for(uint64_t s=0;s<stages;++s)CHECK(r.stages[s].source_generation[0]==(enabled?s:0)&&r.stages[s].initial_node_slots[0]==(enabled?10:s==0?10:s==1?23:48)&&
       r.stages[s].scored_pairs==(s?24:12)&&r.stages[s].evaluated==(enabled?allowed[s]:s?20:12)&&r.stages[s].selected==(enabled&&s==2?0:1));
     if(stages==2)CHECK(r.last.selected[0][0].move.candidate_index==(enabled?18:12)&&r.last.selected[0][0].move.src==(enabled?6:4)&&r.last.selected[0][0].move.dst==9);
     const uint64_t imports=1+stages+(enabled?2:stages);CHECK(c.merge.graphs_added==imports&&c.merge.source_nodes==11+10*(imports-1)&&
@@ -63,10 +63,10 @@ void core(const char* const* paths,storage_backend backing,uint32_t workers,bool
       row.assigned&&row.initialized&&row.controlled&&row.id==12+generations&&row.score==baseline[stages-1]&&!row.ua_score&&
       row.sampling.selected_nodes==10&&row.sampling.selected_edges==9&&row.sampling.selected_mutations==baseline[stages-1]&&!row.sampling.rng_draws&&
       row.old_depth==4&&row.new_depth==4&&row.old_bound==8&&row.new_bound==8&&row.temporary_working.node_slots==10&&!row.temporary_working.trial_started&&
-      r.retired_work[0].generations==generations&&r.retired_work[0].node_slots==(stages==2?35:80)&&r.retired_work[0].edge_slots==(stages==2?109:258)&&
-      r.retired_work[0].trial_started==(stages==2?25:60)&&c.phase.jobs[0].working.node_slots==(stages==2?45:38)&&
-      c.phase.jobs[0].working.edge_slots==(stages==2?149:121)&&c.extracted[0].allocations&&r.refresh_source.allocations);}
-    else CHECK(!r.last_refresh.attempted&&!r.refresh_source.allocations&&!c.extracted[0].allocations&&c.phase.jobs[0].working.node_slots==80&&c.phase.jobs[0].working.edge_slots==289);
+      r.retired_work[0].generations==generations&&r.retired_work[0].node_slots==(stages==2?23:58)&&r.retired_work[0].edge_slots==(stages==2?61:170)&&
+      r.retired_work[0].trial_started==(stages==2?13:38)&&c.phase.jobs[0].working.node_slots==(stages==2?35:34)&&
+      c.phase.jobs[0].working.edge_slots==(stages==2?109:105)&&c.extracted[0].allocations&&r.refresh_source.allocations);}
+    else CHECK(!r.last_refresh.attempted&&!r.refresh_source.allocations&&!c.extracted[0].allocations&&c.phase.jobs[0].working.node_slots==48&&c.phase.jobs[0].working.edge_slots==161);
     larch3::object_handle out{};REQUIRE(publish(w,merger,held,out,e));CHECK(ac::science(*w.graph_view(out,e),enabled?rf::complete():wr::fixed_expected(2)));w.clear();
   }
   CHECK(!main.current());

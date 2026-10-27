@@ -102,10 +102,9 @@ void whole(const char* path,const char* directory,unsigned lanes,uint64_t& seria
     CHECK(n.completed&&n.initial.rows[0].score==6&&!n.initial.rows[0].ua_score&&n.observed_pre_iteration_objective==6&&n.baseline_added==1&&n.alternatives_added==6&&n.public_add_attempts==7&&
       n.status.nodes==16&&n.status.edges==39&&d.evaluated[0]==6&&d.negative[0]==6&&d.selected_count[0]==6&&!d.queries&&c.last.rank==5&&c.last.jobs[0].assignment.added&&
       n.merge.graphs_added==8&&n.merge.source_nodes==86&&n.merge.source_edges==78&&n.merge.duplicate_nodes==63&&n.merge.duplicate_edges==39);
-    const uint64_t trials=lanes==1?68:56;CHECK(c.phase.jobs[0].working.trial_started==trials&&c.phase.jobs[0].working.trial_rolled_back==trials&&!c.phase.jobs[0].working.trial_committed&&
+    const uint64_t trials=lanes==1?62:56;CHECK(c.phase.jobs[0].working.trial_started==trials&&c.phase.jobs[0].working.trial_rolled_back==trials&&!c.phase.jobs[0].working.trial_committed&&
       c.phase.jobs[0].working.node_slots==10+trials&&c.phase.jobs[0].working.edge_slots==9+3*trials);
-    if(lanes==1){serial_reservation=n.reserved_bytes;CHECK(!d.native_cost_attempted&&!d.native_cost_completed&&d.evaluation_batches_completed==6&&d.evaluation_last.eligible&&
-        d.evaluation_last.jobs[0].assignment.attempted&&d.evaluation_last.jobs[0].assignment.verified&&c.replay_batches_completed==6&&!d.selected_waves.attempted);}
+    if(lanes==1){serial_reservation=n.reserved_bytes;native_pass(d,1,12,6,0,1);CHECK(c.replay_batches_completed==6&&!d.selected_waves.attempted&&c.last.jobs[0].assignment.verified);}
     else{native_pass(d,1,12,6,0,1);selected_phase(d,2,6,2,false);CHECK(n.reserved_bytes==serial_reservation+80*mib&&c.replay_batches_completed==2);
       for(unsigned i=0;i<2;++i){const auto& lane=d.selected_waves.last[i];CHECK(lane.row==0&&lane.source_id==12&&!lane.generation&&lane.rank==4+i&&lane.selected_count==6&&
           lane.replay.selected.candidate_index==ids[4+i]&&lane.replay.assignment.score==5&&!lane.replay.assignment.ua_score);}}

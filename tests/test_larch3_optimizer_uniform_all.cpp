@@ -115,8 +115,8 @@ void refresh(const char* path,storage_backend storage,unsigned workers){
       refreshed.preparation.count_payload_bytes>=136&&row.id==2&&row.sampling.selected_mutations==5&&row.sampling.rng_draws==2&&row.score==4&&!row.ua_score);
     CHECK(ladder.last.selected[0][0].move.candidate_index==12&&ladder.last.selected[0][0].move.src==4&&ladder.last.selected[0][0].move.dst==9&&
       r.public_add_attempts==4&&r.baseline_added==2&&r.alternatives_added==2&&r.merge.graphs_added==5&&r.merge.source_nodes==51&&r.merge.source_edges==48&&
-      r.merge.duplicate_nodes==28&&r.merge.duplicate_edges==17&&ladder.retired_work[0].node_slots==35&&ladder.retired_work[0].edge_slots==109&&
-      ladder.last.common.phase.jobs[0].working.node_slots==55&&ladder.last.common.phase.jobs[0].working.edge_slots==189);
+      r.merge.duplicate_nodes==28&&r.merge.duplicate_edges==17&&ladder.retired_work[0].node_slots==23&&ladder.retired_work[0].edge_slots==61&&
+      ladder.last.common.phase.jobs[0].working.node_slots==35&&ladder.last.common.phase.jobs[0].working.edge_slots==109);
     CHECK(r.reserved_bytes==held_limits+o.controller_bytes+p.source_bytes+p.radii.refresh_source_bytes+p.initial_tree_bytes+o.working_bytes+2*o.output_bytes&&
       !r.initial_source.current_bytes&&!r.initial_trees[0].current_bytes&&!ladder.refresh_source.current_bytes&&!ladder.last.common.controller.current_bytes&&
       w.object_count()==16&&main.current()==current&&w.reserved_bytes()==held_limits&&unchanged(frozen,*source));
