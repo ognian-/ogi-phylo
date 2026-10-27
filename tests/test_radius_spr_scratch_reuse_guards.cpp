@@ -2,6 +2,7 @@
 #include "radius_spr_fixture.hpp"
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/sampling_spr.hpp>
 #include <stdio.h>
 #include <string.h>
 using namespace ogi_phylo;
