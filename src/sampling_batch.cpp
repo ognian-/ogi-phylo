@@ -2041,8 +2041,10 @@ bool sampling_executor::run_radius_spr_parallel(radius_spr_parallel_job& job,
     if (stopped() || !radius_spr_collect_detail::initialize_parallel_lane(job,0,err) || stopped() ||
         !radius_spr_collect_detail::prepare_parallel(job,state.options.cancellation,err,
           indexed?&shared_index:nullptr)) return false;
-    // All baseline/enumeration work is complete before other lane owners or
-    // asynchronous tasks are touched. Empty neighborhoods need no task scope.
+    // The baseline fence and original logical enumeration (when prescribed)
+    // are complete before other lane owners or asynchronous tasks are touched.
+    // Workers never borrow mutable logical WORK; they consume only its journal.
+    // Empty neighborhoods need no task scope.
     const auto count = size_t(report.active_lanes);
     for (size_t i = 1; i < count; ++i)
       if (stopped() || !radius_spr_collect_detail::initialize_parallel_lane(job,i,err)) return false;

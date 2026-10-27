@@ -99,9 +99,10 @@ struct radius_spr_parallel_report {
   uint64_t initialized_lanes{}, active_lanes{}, initialize_ns{}, enumeration_ns{};
   uint64_t source_current_bytes{}, controller_current_bytes{}, reserved_bytes{};
 };
-// Explicit fresh immutable TREE domain: every WORK initializes from source,
-// preserving its runtime node/edge IDs and fixed UA. Evolved WORK is not an
-// input. options is an initialization template: memory must be null; each lane
+// Every private WORK initializes from the fresh immutable source, preserving
+// its dense node/edge IDs and fixed UA. Default enumeration uses that domain;
+// optional checked logical_work below supplies evolved coordinates only.
+// options is an initialization template: memory must be null; each lane
 // supplies its real WORK/SCORE owners. All advertised lanes/limits/spans are
 // checked before writes. Source CURRENT and controller CURRENT count once.
 // As in direct graph WORK initialization, a nonreference UA requires an
@@ -122,6 +123,17 @@ struct radius_spr_parallel_report {
 struct radius_spr_parallel_job {
   uint64_t id{};
   const graph* source{};
+  // Optional evolved coordinate domain. The coordinator checks its live
+  // topology/weights, leaf identities/genomes and fixed UA against source's
+  // increasing source_id map, then enumerates ONLY this restored WORK. Range
+  // trials use fresh dense source coordinates; journal/rank/error node IDs
+  // remain logical. Interior genomes may differ after fresh Fitch assignment.
+  // Both trees, their stores and budgets stay immutable/live through drain.
+  // Null preserves the original fresh-source enumeration contract above.
+  const working_tree* logical_work{};
+  // Actual restored logical score, active only with logical_work. The fresh
+  // SOURCE baseline must agree before any scoring range is submitted.
+  uint64_t logical_score{}, logical_ua_score{};
   load_options options{};
   fitch_options algorithm{};
   radius_spr_options operation{};

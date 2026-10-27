@@ -197,7 +197,8 @@ bool radius_spr_detail::replay(working_tree& working, uint64_t src, uint64_t dst
 namespace {
 bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t index,
                 ogi::stop_token stop, working_fitch_detail::scan_index* baseline = nullptr,
-                const working_fitch_detail::scan_index::query_lane* lane = nullptr) noexcept {
+                const working_fitch_detail::scan_index::query_lane* lane = nullptr,
+                const graph* logical_coordinates = nullptr) noexcept {
   auto& report = job.report; auto& working = *job.working;
   const auto stopped = [&]() noexcept {
     if (!stop.stop_requested()) return false;
@@ -216,11 +217,32 @@ bool score_pair(radius_spr_job& job, radius_spr_candidate& record, uint64_t inde
     return okay;
   };
   record.attempted = true;
+  uint64_t src=record.src,dst=record.dst;
+  if (logical_coordinates) {
+    const auto physical = [&](uint64_t logical,uint64_t& dense) noexcept {
+      const auto& nodes=logical_coordinates->nodes; uint64_t low{},high=nodes.size();
+      while (low<high) {
+        const auto middle=low+(high-low)/2; const auto id=nodes[middle].source_id;
+        if (id<0 || uint64_t(id)<logical) low=middle+1; else high=middle;
+      }
+      if (low==nodes.size() || nodes[low].source_id<0 || uint64_t(nodes[low].source_id)!=logical)
+        return fail(job.problem,errc::invalid_graph,logical,"mapped radius SPR coordinate is absent from SOURCE");
+      dense=low; return true;
+    };
+    if (!physical(record.src,src) || !physical(record.dst,dst)) {
+      record.problem=job.problem.code; record.problem_offset=job.problem.offset; return false;
+    }
+  }
   spr_trial_token token{}; spr_result move{};
   const auto start = clock_ns();
-  const bool applied = working.begin_trial(record.src, record.dst, move, token, job.problem);
+  const bool applied = working.begin_trial(src, dst, move, token, job.problem);
   record.proposal_ns = clock_ns() - start;
   if (!applied) {
+    // begin_trial's invalid-graph offsets identify a node in its own WORK.
+    // Preserve the original coordinate domain even for binary no-op records.
+    if (logical_coordinates && job.problem.code==errc::invalid_graph &&
+        job.problem.offset<logical_coordinates->nodes.size())
+      job.problem.offset=uint64_t(logical_coordinates->nodes[job.problem.offset].source_id);
     record.problem = job.problem.code; record.problem_offset = job.problem.offset;
     record.node_slots = working.node_slots(); record.edge_slots = working.edge_slots();
     if (job.problem.code != errc::invalid_graph) return false;
@@ -368,9 +390,10 @@ bool radius_spr_detail::query_baseline(radius_spr_job& job, ogi::stop_token stop
   job.report.baseline_scored = true;
   return true;
 }
-bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token stop) noexcept {
+bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token stop,
+    const working_tree* logical) noexcept {
   phase_timer timed{job.report.scan_ns};
-  lateral_cursor cursor{*job.working,job.operation.radius}; lateral_pair pair{};
+  lateral_cursor cursor{logical ? *logical : *job.working,job.operation.radius}; lateral_pair pair{};
   for (;;) {
     if (stop.stop_requested()) {
       job.report.cancelled = true; job.status = sampling_job_status::cancelled;
@@ -387,7 +410,8 @@ bool radius_spr_detail::enumerate_pairs(radius_spr_job& job, ogi::stop_token sto
   }
 }
 bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_t end,
-    ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* lane) noexcept {
+    ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* lane,
+    const graph* logical_coordinates) noexcept {
   const bool indexed = job.operation.scoring == working_fitch_scoring::affected_ancestors;
   if ((indexed && !lane) || (!indexed &&
       (job.operation.scoring != working_fitch_scoring::full_tree || lane))) {
@@ -411,7 +435,7 @@ bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_
         return fail(job.problem,errc::unsupported,job.id,"parallel radius SPR cancelled before candidate");
       }
       ++report.pairs;
-      if (!score_pair(job,job.candidates[i],i,stop,nullptr,lane)) return false;
+      if (!score_pair(job,job.candidates[i],i,stop,nullptr,lane,logical_coordinates)) return false;
     }
     report.complete = true; return true;
   }();

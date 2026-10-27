@@ -488,9 +488,10 @@ bool parallel_scan_group::run(sampling_executor& executor,const graph& source,
   return complete;
 }
 
-// Independent assignment and ALL structural preparation reuse these lanes in
-// sequence. MAIN scans and selected replay retain their own owners; QUERY and
-// MERGE remain coordinator work. All borrowers retire before source refresh.
+// Independent assignment and structural preparation reuse these lanes in
+// sequence. Final fanout also runs dense SCAN WORK/SCORE here, retiring it
+// before assignment. QUERY and MERGE remain coordinator work; all borrowers
+// retire before source refresh.
 struct evaluation_wave_recipe {
   const graph* source{};
   load_options options{};
@@ -571,6 +572,41 @@ class evaluation_wave_group {
   const graph& output(size_t i) const noexcept { return lanes_[i].output; }
   const merge_preparation& preparation(size_t i) const noexcept { return lanes_[i].preparation; }
   const working_fitch_job& job(size_t i) const noexcept { return lanes_[i].job; }
+  bool scan(sampling_executor& executor,const graph& source,const working_tree& logical,
+      radius_spr_collect_job& target,uint64_t score,uint64_t ua,
+      resident_fanout_scan_report& observed,error& err) noexcept {
+    retire(); observed.attempted=true; observed.source_id=target.id;
+    if (!initialize(err)) { target.status=sampling_job_status::failed; target.problem=err; return false; }
+    used_=count_; radius_spr_parallel_lane lanes[4]{};
+    for (size_t i=0;i<count_;++i) {
+      lanes[i].working=&lanes_[i].working; lanes[i].working_memory=&lanes_[i].working_memory;
+      lanes[i].memory=&lanes_[i].assigned_memory; // OUTPUT is temporary SCORE.
+    }
+    radius_spr_parallel_job scan{};
+    scan.id=target.id; scan.source=&source; scan.logical_work=&logical;
+    scan.logical_score=score; scan.logical_ua_score=ua;
+    scan.options=target.options; scan.options.memory=nullptr;
+    scan.options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
+    scan.algorithm=target.algorithm; scan.operation={target.operation.radius,target.operation.pair_cap,target.operation.scoring};
+    scan.max_moves=target.operation.max_moves; scan.mode=target.operation.mode; scan.leaf_access=target.leaf_access;
+    scan.lanes=lanes; scan.lane_count=count_; scan.candidates=target.candidates; scan.candidate_capacity=target.candidate_capacity;
+    scan.ranks=target.ranks; scan.rank_capacity=target.rank_capacity;
+    const bool complete=executor.run_radius_spr_parallel(scan,observed.batch,err);
+    observed.native=scan.report;
+    for (size_t i=0;i<count_;++i) {
+      const auto& lane=lanes[i]; auto& out=observed.lanes[i];
+      out.begin=lane.begin; out.end=lane.end; out.initialize_ns=lane.initialize_ns;
+      out.allocation_delta=lane.allocation_delta; out.copy_delta=lane.copy_delta;
+      out.initialized=lane.initialized; out.status=lane.status;
+      out.problem=lane.problem.code; out.problem_offset=lane.problem.offset; out.scan=lane.report;
+    }
+    target.report=scan.report.scan; target.status=complete ? sampling_job_status::succeeded
+      : scan.report.scan.cancelled ? sampling_job_status::cancelled : sampling_job_status::failed;
+    target.problem=complete ? error{} : err;
+    // The executor released every shared cache/binding after drain. End all
+    // SCAN WORK before generation requests its independent one-trial geometry.
+    retire(); return complete;
+  }
   bool prepare(sampling_executor& executor,const evaluation_wave_recipe* recipes,
       const bool* proper,size_t size,error& err) noexcept {
     const auto began=clock_ns(); ++report_->preparation_attempted;
@@ -1661,7 +1697,7 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
       (materialization.lanes>1 && (count!=1 || checkpoints || !materialization.work_bytes || !materialization.output_bytes)))
     return fail(err,errc::resource_limit,0,"fanout materialization needs lanes1..4; parallel requires COUNT1/final and positive WORK/OUTPUT limits");
   const bool indexed = walking ? options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
-      (fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors)
+      (fanout && materialization.lanes==1 && fanout->operation.scoring == working_fitch_scoring::affected_ancestors)
     : options_.radius_scoring == working_fitch_scoring::affected_ancestors;
   if (indexed && !options_.score_bytes)
     return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
@@ -2562,7 +2598,7 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
                        : best ? spr_flow_observation{*best} : spr_flow_observation{*random};
   const bool radius_mode = best || descent || collect || walk;
   const bool indexed_walk = walk && options_.radius_scoring == working_fitch_scoring::affected_ancestors;
-  const bool indexed_fanout = fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors;
+  const bool indexed_fanout = fanout && !parallel_fanout && fanout->operation.scoring == working_fitch_scoring::affected_ancestors;
   const bool indexed_serial = indexed_walk || indexed_fanout || ((best || collect) &&
     !(feedback && feedback->parallel) && options_.radius_scoring == working_fitch_scoring::affected_ancestors);
   const bool minimum_mode = !fragments && (minimum || radius_mode);
@@ -3602,14 +3638,22 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         }
         fanout->source_current_bytes = sources[0]->memory->current();
         fanout->controller_current_bytes = controller.current();
-        const bool scanned = executor.run_radius_spr_collect(collect_jobs, count, fanout->search, err);
+        const bool scanned = [&]() noexcept {
+          if (!parallel_fanout) return executor.run_radius_spr_collect(collect_jobs,count,fanout->search,err);
+          if (!fanout_sources[0]) return fail(err,errc::invalid_graph,0,"parallel fanout has no verified SCAN SOURCE");
+          const auto& endpoint=walk_jobs[0].report;
+          const bool complete=fanout_bank.scan(executor,*fanout_sources[0],*working[0],collect_jobs[0],
+            endpoint.score,endpoint.ua_score,fanout->parallel_scan,err);
+          fanout->search=fanout->parallel_scan.batch; return complete;
+        }();
         for (size_t i = 0; i < count; ++i) {
           const auto& job = collect_jobs[i]; auto& observed = fanout->jobs[i];
           observed.id = job.id; observed.status = job.status;
           observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
           observed.search = job.report; fanout->ranked_moves += job.report.ranked_moves;
         }
-        fanout->cancelled = fanout->search.cancelled != 0;
+        fanout->cancelled = fanout->search.cancelled != 0 ||
+          (parallel_fanout && fanout->parallel_scan.native.scan.cancelled);
         report.cancelled = report.cancelled || fanout->cancelled;
         if (!scanned || cancelled()) {
           fanout->cancelled = fanout->cancelled || report.cancelled;

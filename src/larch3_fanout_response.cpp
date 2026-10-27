@@ -60,6 +60,7 @@ bool bounded_fanout(uint64_t count,const resident_walk_fanout_report& fanout) no
   const auto capacity=fanout.operation.max_moves;
   if (!count || count>4 || !capacity || capacity>radius_spr_rank_capacity ||
       !validate_fanout_materialization_options(fanout.materialization,count) ||
+      !validate_fanout_parallel_scan(fanout.materialization,fanout.operation,fanout.parallel_scan,&fanout) ||
       !validate_fanout_materialization_report(fanout.materialization,fanout.operation,
         fanout.materialization_waves,&fanout)) return false;
   uint64_t ranked{},added{};
@@ -91,7 +92,8 @@ bool row(FILE* output, const char* tag, const char* builder,
   const bool written=inner_walk ? write_walk_scoring_fields(output,"last_scan_",index,scoring)
     : (!index||(scoring&&write_radius_scoring_fields(output,"",*index,*scoring)));
   return written && (!fanout||write_fanout_materialization_fields(output,fanout->materialization,
-    fanout->materialization_waves)) && fputc('\n', output) != EOF;
+    fanout->materialization_waves)) && (!fanout||write_fanout_parallel_scan_fields(output,
+      fanout->materialization,fanout->parallel_scan)) && fputc('\n', output) != EOF;
 }
 }
 
@@ -243,6 +245,114 @@ bool write_fanout_materialization_fields(FILE* output,const fanout_materializati
   }
   return true;
 }
+bool validate_fanout_parallel_scan(const fanout_materialization_options& o,
+    const radius_spr_collect_options& collect,const resident_fanout_scan_report& r,
+    const resident_walk_fanout_report* logical) noexcept {
+  if(!validate_fanout_materialization_options(o,1))return false;
+  const auto& n=r.native;const auto& s=n.scan;const auto& b=r.batch;
+  uint64_t initialized{},invalid{},scored{},improving{},ties{},worse{},end{};
+  if(n.initialized_lanes>o.lanes||n.active_lanes>o.lanes||
+     (b.started&&n.active_lanes>n.initialized_lanes)||s.pairs>collect.pair_cap||
+     s.ranked_moves>collect.max_moves||s.baseline_ua_score>s.baseline_score||
+     s.node_slots||s.edge_slots||s.invalid_pairs>s.pairs||s.scored_pairs>s.pairs-s.invalid_pairs||
+     (s.complete&&(!r.attempted||!n.journal_complete||!s.baseline_scored||s.incomplete||s.cancelled))||
+     (s.ranked_moves&&!s.complete)||
+     !batch_valid(b,n.active_lanes,b.submitted,b.succeeded,b.failed,b.cancelled))return false;
+  if(!r.attempted) {
+    if(r.source_id||n.journal_complete||n.initialized_lanes||n.active_lanes||n.initialize_ns||n.enumeration_ns||
+       n.source_current_bytes||n.controller_current_bytes||n.reserved_bytes||s.attempted||s.baseline_scored||
+       s.complete||s.incomplete||s.cancelled||s.pairs||s.invalid_pairs||s.scored_pairs||s.profitable_pairs||
+       s.ties||s.worse||s.query_count||s.ranked_moves||s.initial_nodes||s.initial_edges||s.initial_node_slots||
+       s.initial_edge_slots||s.live_nodes||s.live_edges||s.total_ns||s.baseline_ns||s.scan_ns||s.query_ns||
+       !batch_empty(b))return false;
+  } else if(o.lanes==1)return false;
+  if(n.journal_complete) {
+    const auto active=s.pairs<o.lanes?s.pairs:o.lanes;
+    if(n.active_lanes!=active)return false;
+  } else if(n.active_lanes||b.started)return false;
+  for(size_t i=0;i<4;++i) {
+    const auto& l=r.lanes[i];const auto& scan=l.scan;
+    if(unsigned(l.status)>unsigned(sampling_job_status::cancelled)||l.status==sampling_job_status::running||scan.committed||scan.selected||
+       (l.status==sampling_job_status::succeeded&&!scan.complete)||
+       (scan.attempted&&!l.initialized)||scan.baseline_ua_score>scan.baseline_score||
+       scan.invalid_pairs>scan.pairs||scan.scored_pairs>scan.pairs-scan.invalid_pairs)return false;
+    if((!r.attempted||i>=o.lanes)&&(l.initialized||l.begin||l.end||l.initialize_ns||l.allocation_delta||l.copy_delta||
+       l.status!=sampling_job_status::pending||l.problem!=errc::none||l.problem_offset||scan.attempted||scan.complete||
+       scan.incomplete||scan.cancelled||scan.baseline_scored||scan.pairs||scan.invalid_pairs||scan.scored_pairs||
+       scan.improving||scan.ties||scan.worse||scan.query_count||scan.initial_nodes||scan.initial_edges||
+       scan.initial_node_slots||scan.initial_edge_slots||scan.live_nodes||scan.live_edges||scan.node_slots||scan.edge_slots||
+       scan.total_ns||scan.allocation_delta||scan.copy_delta))return false;
+    initialized+=l.initialized;
+    if(i<n.active_lanes) {
+      const auto width=s.pairs/n.active_lanes+uint64_t(i<s.pairs%n.active_lanes);
+      if(l.begin!=end||!checked_add(end,width,end)||l.end!=end||scan.pairs>width)return false;
+      if(s.complete&&(l.status!=sampling_job_status::succeeded||!scan.complete||scan.pairs!=width))return false;
+    } else if(l.begin||l.end)return false;
+    if((!b.started||i>=n.active_lanes)&&(scan.attempted||scan.complete||scan.pairs||scan.invalid_pairs||
+       scan.scored_pairs||scan.improving||scan.ties||scan.worse||scan.query_count))return false;
+    if(scan.attempted&&(scan.initial_nodes!=s.initial_nodes||scan.initial_edges!=s.initial_edges||
+       scan.initial_node_slots!=s.initial_nodes||scan.initial_edge_slots!=s.initial_edges||
+       scan.live_nodes!=scan.initial_nodes||scan.live_edges!=scan.initial_edges||
+       scan.node_slots<scan.initial_node_slots||scan.edge_slots<scan.initial_edge_slots))return false;
+    if(!checked_add(invalid,scan.invalid_pairs,invalid)||!checked_add(scored,scan.scored_pairs,scored)||
+       !checked_add(improving,scan.improving,improving)||!checked_add(ties,scan.ties,ties)||
+       !checked_add(worse,scan.worse,worse))return false;
+  }
+  if(initialized!=n.initialized_lanes||invalid!=s.invalid_pairs||scored!=s.scored_pairs||
+     improving!=s.profitable_pairs||ties!=s.ties||worse!=s.worse||
+     !checked_add(improving,ties,end)||!checked_add(end,worse,end)||end!=scored)return false;
+  if(s.complete&&(!checked_add(invalid,scored,end)||end!=s.pairs))return false;
+  if(logical&&r.attempted) {
+    const auto& current=logical->jobs[0].search;
+    if(s.attempted!=current.attempted||s.complete!=current.complete||s.incomplete!=current.incomplete||
+       s.cancelled!=current.cancelled||s.pairs!=current.pairs||s.invalid_pairs!=current.invalid_pairs||
+       s.scored_pairs!=current.scored_pairs||s.profitable_pairs!=current.profitable_pairs||
+       s.ties!=current.ties||s.worse!=current.worse||s.query_count!=current.query_count||
+       s.ranked_moves!=current.ranked_moves||s.baseline_score!=current.baseline_score||
+       s.baseline_ua_score!=current.baseline_ua_score||s.initial_nodes!=current.initial_nodes||
+       s.initial_edges!=current.initial_edges||s.initial_node_slots!=current.initial_node_slots||
+       s.initial_edge_slots!=current.initial_edge_slots)return false;
+  }
+  return true;
+}
+bool write_fanout_parallel_scan_fields(FILE* output,const fanout_materialization_options& o,
+    const resident_fanout_scan_report& r) noexcept {
+  if(o.lanes==1)return true;
+  const auto& n=r.native;const auto& s=n.scan;const auto& b=r.batch;
+  const number fields[]{{"attempted",r.attempted},{"source_id",r.source_id},{"lanes",o.lanes},
+    {"journal_complete",n.journal_complete},{"initialized_lanes",n.initialized_lanes},{"active_lanes",n.active_lanes},
+    {"initialize_ns",n.initialize_ns},{"enumeration_ns",n.enumeration_ns},{"source_current_bytes",n.source_current_bytes},
+    {"controller_current_bytes",n.controller_current_bytes},{"reserved_bytes",n.reserved_bytes},
+    {"scan_attempted",s.attempted},{"complete",s.complete},{"incomplete",s.incomplete},{"cancelled",s.cancelled},
+    {"baseline_scored",s.baseline_scored},{"baseline_score",s.baseline_score},{"baseline_ua_score",s.baseline_ua_score},
+    {"pairs",s.pairs},{"invalid_pairs",s.invalid_pairs},{"scored_pairs",s.scored_pairs},{"profitable_pairs",s.profitable_pairs},
+    {"ties",s.ties},{"worse",s.worse},{"query_count",s.query_count},{"ranked_moves",s.ranked_moves},
+    {"initial_nodes",s.initial_nodes},{"initial_edges",s.initial_edges},{"initial_node_slots",s.initial_node_slots},
+    {"initial_edge_slots",s.initial_edge_slots},{"live_nodes",s.live_nodes},{"live_edges",s.live_edges},
+    {"node_slots",s.node_slots},{"edge_slots",s.edge_slots},{"total_ns",s.total_ns},
+    {"batch_started",b.started},{"batch_workers_requested",b.workers_requested},{"batch_workers_used",b.workers_used},
+    {"batch_submitted",b.submitted},{"batch_succeeded",b.succeeded},{"batch_failed",b.failed},{"batch_cancelled",b.cancelled},
+    {"batch_reserved_bytes",b.aggregate_reserved_bytes},{"batch_total_ns",b.total_ns}};
+  for(const auto& f:fields)if(fprintf(output," fanout_parallel_scan_%s=%llu",f.name,
+      static_cast<unsigned long long>(f.value))<0)return false;
+  for(size_t i=0;i<o.lanes;++i) {
+    const auto& l=r.lanes[i];const auto& scan=l.scan;
+    const number fields[]{{"begin",l.begin},{"end",l.end},{"initialized",l.initialized},{"initialize_ns",l.initialize_ns},
+      {"allocation_delta",l.allocation_delta},{"copy_delta",l.copy_delta},{"status",uint64_t(l.status)},
+      {"problem",uint64_t(l.problem)},{"problem_offset",l.problem_offset},{"attempted",scan.attempted},
+      {"complete",scan.complete},{"incomplete",scan.incomplete},{"cancelled",scan.cancelled},
+      {"pairs",scan.pairs},{"invalid_pairs",scan.invalid_pairs},{"scored_pairs",scan.scored_pairs},
+      {"improving",scan.improving},{"ties",scan.ties},{"worse",scan.worse},{"query_count",scan.query_count},
+      {"initial_nodes",scan.initial_nodes},{"initial_edges",scan.initial_edges},{"initial_node_slots",scan.initial_node_slots},
+      {"initial_edge_slots",scan.initial_edge_slots},{"live_nodes",scan.live_nodes},{"live_edges",scan.live_edges},
+      {"node_slots",scan.node_slots},{"edge_slots",scan.edge_slots},{"allocation_work",scan.allocation_delta},
+      {"copy_work",scan.copy_delta},{"total_ns",scan.total_ns}};
+    for(const auto& f:fields)if(fprintf(output," fanout_parallel_scan_lane%zu_%s=%llu",i,f.name,
+        static_cast<unsigned long long>(f.value))<0)return false;
+  }
+  // Global index preparation/query work only; no second budget-history alias.
+  return write_walk_scoring_fields(output,"fanout_parallel_scan_",&s.index,nullptr);
+}
 
 bool write_merger_walk_fanout_response(FILE* output, const char* builder,
                              const resident_merger_walk_fanout_report& report) noexcept {
@@ -250,7 +360,8 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
   if (!output || !builder || !*builder || !common.count || common.count > 4 ||
       !common.operation.max_steps || common.operation.max_steps > final_walk_step_capacity ||
       !bounded_fanout(common.count,fanout) || (fanout.materialization_waves.last_count &&
-        fanout.materialization_waves.last_source_id!=common.start)) return false;
+        fanout.materialization_waves.last_source_id!=common.start) ||
+      (fanout.parallel_scan.attempted&&fanout.parallel_scan.source_id!=common.start)) return false;
   size_t name_size{};
   while (builder[name_size]) if (++name_size > 63) return false;
   const auto& before = common.before; const auto& after = common.status;

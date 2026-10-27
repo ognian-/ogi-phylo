@@ -1297,7 +1297,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (with_fanout && !valid_radius_scoring(fanout.scoring)) {
       fail(err,errc::invalid_graph,0,"invalid automatic drift fanout scoring policy"); return finish(false);
     }
-    if (with_fanout && fanout.scoring == working_fitch_scoring::affected_ancestors && !options_.score_bytes) {
+    if (with_fanout && policy.materialization.lanes==1 &&
+        fanout.scoring == working_fitch_scoring::affected_ancestors && !options_.score_bytes) {
       fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit"); return finish(false);
     }
     if (!walk.radius || !walk.pair_cap || !walk.max_steps ||
@@ -1380,6 +1381,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       if (!checked_add(options_.working_bytes,options_.output_bytes,per_row) ||
           ((options_.radius_scoring == working_fitch_scoring::affected_ancestors ||
             (drift->operation.mode == automatic_drift_mode::walk_fanout &&
+             drift->operation.materialization.lanes==1 &&
              drift->operation.fanout.scoring == working_fitch_scoring::affected_ancestors)) &&
             !checked_add(per_row,options_.score_bytes,per_row)) || !checked_mul(count,per_row,limits) ||
           !checked_add(inventory.reserved_bytes,options_.controller_bytes,walking) ||
@@ -1739,6 +1741,7 @@ bool workspace::run_auto_drift_attempt(merger_handle handle, uint64_t iteration,
     if (with_fanout) {
       observe_drift_fanout(work.fanout,count,report.last,trace);
       report.fanout_materialization_waves=work.fanout.materialization_waves;
+      report.fanout_parallel_scan=work.fanout.parallel_scan;
       const auto& waves=report.fanout_materialization_waves;
       trace.temporary_allocations+=waves.working.allocations+waves.assigned.allocations;
       trace.temporary_tracked_copy_bytes+=waves.working.tracked_copy_bytes+waves.assigned.tracked_copy_bytes;

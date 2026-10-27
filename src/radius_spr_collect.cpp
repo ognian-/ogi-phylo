@@ -284,6 +284,80 @@ bool radius_spr_collect_detail::check_jobs(radius_spr_collect_job* jobs, size_t 
   return preflight(jobs, count, controller, true, aggregate, admission, err);
 }
 
+namespace {
+bool same_text(const graph& a,text_ref x,const graph& b,text_ref y) noexcept {
+  if (x.size!=y.size || x.offset>a.strings.size() || x.size>a.strings.size()-x.offset ||
+      y.offset>b.strings.size() || y.size>b.strings.size()-y.offset) return false;
+  for (uint64_t i=0;i<x.size;++i) if (a.strings[x.offset+i]!=b.strings[y.offset+i]) return false;
+  return true;
+}
+bool mapped_domain(const graph& source,const working_tree& logical,error& err) noexcept {
+  const auto* original=logical.source();
+  if (!logical.usable() || logical.trial_pending() || !original ||
+      source.nodes.size()!=logical.live_node_count() || source.edges.size()!=logical.live_edge_count() ||
+      source.outgoing.size()!=source.edges.size() || source.incoming.size()!=source.edges.size() ||
+      !same_text(source,source.reference_id,*original,original->reference_id) ||
+      !same_text(source,source.reference_sequence,*original,original->reference_sequence))
+    return fail(err,errc::invalid_graph,0,"mapped radius SPR SOURCE differs from restored logical WORK");
+  uint64_t previous{};
+  for (uint64_t i=0;i<source.nodes.size();++i) {
+    const auto& n=source.nodes[i];
+    if (n.source_id<0 || (i && uint64_t(n.source_id)<=previous) ||
+        uint64_t(n.source_id)>=logical.node_slots())
+      return fail(err,errc::invalid_graph,i,"mapped radius SPR source_id is not an increasing live coordinate");
+    const auto id=uint64_t(n.source_id); previous=id; const auto& node=logical.node_at(id);
+    if (!node.active || node.kind!=n.kind || (i==source.root)!=(id==logical.root()) ||
+        n.outgoing_count!=node.child_count || n.outgoing_begin>source.outgoing.size() ||
+        n.outgoing_count>source.outgoing.size()-n.outgoing_begin ||
+        n.incoming_count!=(i==source.root ? 0u : 1u) || n.incoming_begin>source.incoming.size() ||
+        n.incoming_count>source.incoming.size()-n.incoming_begin)
+      return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE live-node relation differs");
+    if (n.incoming_count) {
+      const auto incoming=source.incoming[n.incoming_begin];
+      if (incoming>=source.edges.size() || node.parent_edge>=logical.edge_slots())
+        return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE incoming edge is outside its owner");
+      const auto& a=source.edges[incoming]; const auto& b=logical.edge_at(node.parent_edge);
+      if (a.child!=i || a.parent>=source.nodes.size() || !b.active || b.child!=id ||
+          source.nodes[a.parent].source_id<0 || uint64_t(source.nodes[a.parent].source_id)!=b.parent)
+        return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE parent relation differs");
+    }
+    uint64_t edge=node.first_child;
+    for (uint64_t k=0;k<n.outgoing_count;++k) {
+      const auto index=source.outgoing[n.outgoing_begin+k];
+      if (index>=source.edges.size() || edge>=logical.edge_slots())
+        return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE adjacency is outside its owner");
+      const auto& a=source.edges[index]; const auto& b=logical.edge_at(edge);
+      if (!b.active || b.parent!=id || a.parent!=i || a.child>=source.nodes.size() ||
+          source.nodes[a.child].source_id<0 || uint64_t(source.nodes[a.child].source_id)!=b.child ||
+          memcmp(&a.weight,&b.weight,sizeof(a.weight)))
+        return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE ordered topology or weight differs");
+      edge=b.next;
+    }
+    if (edge!=spr_no_id)
+      return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE omits a logical child");
+    if (n.kind!=node_kind::leaf) continue; // Fresh Fitch may reassign interior states.
+    if (node.source_node>=original->nodes.size())
+      return fail(err,errc::invalid_graph,id,"mapped radius SPR logical leaf has no frozen payload");
+    const auto& old=original->nodes[node.source_node];
+    if (old.kind!=node_kind::leaf || !same_text(source,n.label,*original,old.label) ||
+        n.compat_sample_present!=old.compat_sample_present ||
+        (n.compat_sample_present && !same_text(source,n.compat_sample,*original,old.compat_sample)) || n.sample_count!=old.sample_count ||
+        n.samples_begin>source.samples.size() || n.sample_count>source.samples.size()-n.samples_begin ||
+        old.samples_begin>original->samples.size() || old.sample_count>original->samples.size()-old.samples_begin)
+      return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE leaf identity differs");
+    for (uint64_t k=0;k<n.sample_count;++k)
+      if (!same_text(source,source.samples[n.samples_begin+k],*original,original->samples[old.samples_begin+k]))
+        return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE sample identity differs");
+    int order{};
+    if (!original->genome_storage.compare(node.genome,source.genome_storage,n.genome,order,err)) return false;
+    if (order) return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE leaf genome differs");
+  }
+  const auto boundary=logical.boundary(); int order{};
+  if (!boundary.storage || !boundary.storage->compare(boundary.genome,source.genome_storage,
+      source.nodes[source.root].genome,order,err)) return false;
+  return !order || fail(err,errc::invalid_graph,logical.root(),"mapped radius SPR SOURCE fixed UA differs");
+}
+}
 bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& job,
     const sampling_spr_batch_metrics& batch, const error& output, bool& output_safe,
     memory_budget* controller, uint64_t aggregate, uint64_t& admission, error& err) noexcept {
@@ -298,13 +372,15 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
       !checked_mul(job.rank_capacity,sizeof(radius_spr_rank),ranks) ||
       !checked_add(lane_bytes,candidates,combined) || !checked_add(combined,ranks,combined) || combined > __SIZE_MAX__)
     return fail(err,errc::overflow,job.id,"parallel radius SPR caller spans overflow");
-  const void* known[]{&job,job.lanes,job.candidates,job.ranks,job.source,controller,&batch,&output};
-  const uint64_t sizes[]{sizeof(job),lane_bytes,candidates,ranks,sizeof(graph),sizeof(memory_budget),sizeof(batch),sizeof(output)};
+  const void* known[]{&job,job.lanes,job.candidates,job.ranks,job.source,controller,&batch,&output,job.logical_work};
+  const uint64_t sizes[]{sizeof(job),lane_bytes,candidates,ranks,sizeof(graph),sizeof(memory_budget),sizeof(batch),sizeof(output),
+    job.logical_work ? sizeof(working_tree) : 0};
+  constexpr size_t roles=sizeof(known)/sizeof(*known);
   for (size_t a = 0; a < 7; ++a)
     if (overlap(&output,sizeof(output),known[a],sizes[a])) {
       return fail(err,errc::invalid_graph,job.id,"parallel radius SPR error overlaps caller records");
     }
-  for (size_t a = 0; a < 8; ++a) {
+  for (size_t a = 0; a < roles; ++a) {
     if (!fits(known[a],sizes[a])) return fail(err,errc::overflow,job.id,"parallel radius SPR address span overflow");
     for (size_t b = 0; b < a; ++b)
       if (overlap(known[a],sizes[a],known[b],sizes[b])) {
@@ -313,7 +389,8 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   }
   if (!aligned(job.source,alignof(graph)) || !aligned(controller,alignof(memory_budget)) ||
       !aligned(job.lanes,alignof(radius_spr_parallel_lane)) || !job.lane_count || job.lane_count > 64 ||
-      !aligned(job.candidates,alignof(radius_spr_candidate)) || !aligned(job.ranks,alignof(radius_spr_rank)))
+      !aligned(job.candidates,alignof(radius_spr_candidate)) || !aligned(job.ranks,alignof(radius_spr_rank)) ||
+      (job.logical_work && !aligned(job.logical_work,alignof(working_tree))))
     return fail(err,errc::invalid_graph,job.id,"parallel radius SPR needs valid pointer roles and lanes1..64");
   // The public diagnostic is not scratch: reject a raw role alias before
   // interpreting that address as WORK or a budget, and leave it untouched.
@@ -336,7 +413,7 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
     const uint64_t widths[]{sizeof(working_tree),sizeof(memory_budget),sizeof(memory_budget)};
     for (size_t a = 0; a < 3; ++a) {
       if (!fits(objects[a],widths[a])) return fail(err,errc::overflow,i,"parallel radius SPR lane address overflow");
-      for (size_t b = 0; b < 8; ++b)
+      for (size_t b = 0; b < roles; ++b)
         if (overlap(objects[a],widths[a],known[b],sizes[b]))
           return fail(err,errc::invalid_graph,i,"parallel radius SPR lane overlaps caller/source/controller");
       for (size_t k = 0; k < job.lane_count; ++k) {
@@ -355,7 +432,7 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   if (!source.finalized || source.root >= source.nodes.size() ||
       !aligned(source.memory,alignof(memory_budget)) || !fits(source.memory,sizeof(memory_budget)))
     return fail(err,errc::invalid_graph,job.id,"parallel radius SPR source is not frozen and budgeted");
-  for (size_t a = 0; a < 8; ++a)
+  for (size_t a = 0; a < roles; ++a)
     if (!(a == 5 && source.memory == controller) && overlap(source.memory,sizeof(memory_budget),known[a],sizes[a])) {
       return fail(err,errc::invalid_graph,job.id,"parallel radius SPR source budget overlaps records");
     }
@@ -369,6 +446,55 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
         return fail(err,errc::invalid_graph,i,"parallel radius SPR lane overlaps borrowed owners");
     }
   }
+  const graph* logical_source{}; memory_budget* logical_memory{};
+  if (job.logical_work) {
+    const auto& logical=*job.logical_work;
+    if (!logical.usable() || logical.trial_pending())
+      return fail(err,errc::invalid_graph,job.id,"mapped radius SPR needs restored usable logical WORK");
+    logical_source=logical.source(); logical_memory=logical.memory();
+    if (!aligned(logical_source,alignof(graph)) || !fits(logical_source,sizeof(graph)) ||
+        !aligned(logical_memory,alignof(memory_budget)) || !fits(logical_memory,sizeof(memory_budget)))
+      return fail(err,errc::invalid_graph,job.id,"mapped radius SPR logical owners are invalid");
+    const void* borrowed[]{logical_source,logical_memory};
+    const uint64_t widths[]{sizeof(graph),sizeof(memory_budget)};
+    for (size_t a=0;a<2;++a) {
+      for (size_t k=0;k<roles;++k)
+        if (!((a==0 && k==4 && logical_source==job.source) ||
+              (a==1 && k==5 && logical_memory==controller)) &&
+            overlap(borrowed[a],widths[a],known[k],sizes[k]))
+          return fail(err,errc::invalid_graph,job.id,"mapped radius SPR logical owners overlap caller roles");
+      if (overlap(borrowed[a],widths[a],source.memory,sizeof(memory_budget)) &&
+          !(a==1 && logical_memory==source.memory))
+        return fail(err,errc::invalid_graph,job.id,"mapped radius SPR logical owner overlaps SOURCE budget");
+      for (size_t i=0;i<job.lane_count;++i) {
+        const auto& lane=job.lanes[i];
+        if (overlap(borrowed[a],widths[a],lane.working,sizeof(working_tree)) ||
+            overlap(borrowed[a],widths[a],lane.working_memory,sizeof(memory_budget)) ||
+            overlap(borrowed[a],widths[a],lane.memory,sizeof(memory_budget)))
+          return fail(err,errc::invalid_graph,i,"mapped radius SPR lane overlaps logical owner");
+      }
+    }
+    if (overlap(logical_source,sizeof(graph),logical_memory,sizeof(memory_budget)) ||
+        !logical_source->finalized || logical_source->root>=logical_source->nodes.size() ||
+        !aligned(logical_source->memory,alignof(memory_budget)) || !fits(logical_source->memory,sizeof(memory_budget)))
+      return fail(err,errc::invalid_graph,job.id,"mapped radius SPR frozen logical source is invalid");
+    const auto* budget=logical_source->memory;
+    if ((budget!=logical_memory && overlap(budget,sizeof(memory_budget),logical_memory,sizeof(memory_budget))) ||
+        (budget!=source.memory && overlap(budget,sizeof(memory_budget),source.memory,sizeof(memory_budget))))
+      return fail(err,errc::invalid_graph,job.id,"mapped radius SPR borrowed budget objects partially overlap");
+    for (size_t k=0;k<roles;++k)
+      if (!(k==5 && budget==controller) && overlap(budget,sizeof(memory_budget),known[k],sizes[k]))
+        return fail(err,errc::invalid_graph,job.id,"mapped radius SPR logical source budget overlaps records");
+    for (size_t i=0;i<job.lane_count;++i) {
+      const auto& lane=job.lanes[i];
+      if (overlap(budget,sizeof(memory_budget),lane.working,sizeof(working_tree)) ||
+          overlap(budget,sizeof(memory_budget),lane.working_memory,sizeof(memory_budget)) ||
+          overlap(budget,sizeof(memory_budget),lane.memory,sizeof(memory_budget)))
+        return fail(err,errc::invalid_graph,i,"mapped radius SPR logical source budget overlaps lane");
+    }
+    if (overlap(budget,sizeof(memory_budget),logical_source,sizeof(graph)))
+      return fail(err,errc::invalid_graph,job.id,"mapped radius SPR logical budget overlaps source graph");
+  }
   // One owned TREE boundary only: do not interpret arbitrary external stores
   // or silently omit a third budget from this request's admission.
   if ((job.options.root_boundary.storage && job.options.root_boundary.storage != &source.genome_storage) ||
@@ -378,6 +504,7 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   // Only now is a diagnostic write proven disjoint from all known roles.
   // Earlier malformed geometry/aliases return without touching public error.
   output_safe = true;
+  if (job.logical_work && !mapped_domain(source,*job.logical_work,err)) return false;
   if (job.operation.scoring != working_fitch_scoring::full_tree &&
       job.operation.scoring != working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,job.id,"invalid parallel radius SPR scoring policy");
@@ -400,9 +527,13 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
       edge_bound > uint64_t(__INT64_MAX__) || node_bound > __SIZE_MAX__/sizeof(spr_node) ||
       node_bound > __SIZE_MAX__/(2*sizeof(uint64_t)) || edge_bound > __SIZE_MAX__/sizeof(spr_edge))
     return fail(err,errc::overflow,job.id,"parallel radius SPR lane history plan overflows");
-  admission = controller->current();
-  if (source.memory != controller && !checked_add(admission,source.memory->current(),admission))
-    return fail(err,errc::overflow,job.id,"parallel radius SPR source admission overflows");
+  admission = 0;
+  memory_budget* borrowed[]{controller,source.memory,logical_memory,logical_source ? logical_source->memory : nullptr};
+  for (size_t i=0;i<4;++i) if (borrowed[i]) {
+    bool repeated{}; for (size_t j=0;j<i;++j) repeated=repeated||borrowed[j]==borrowed[i];
+    if (!repeated && !checked_add(admission,borrowed[i]->current(),admission))
+      return fail(err,errc::overflow,job.id,"parallel radius SPR borrowed owner admission overflows");
+  }
   for (size_t i = 0; i < job.lane_count; ++i) {
     const auto& lane = job.lanes[i];
     if (lane.working->memory() || lane.working->source() || !lane.working_memory->limit() || !lane.memory->limit())
@@ -440,16 +571,26 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
     ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index) noexcept {
   auto scan = parallel_scan(job,0);
   const bool baseline = radius_spr_detail::query_baseline(scan,stop,index);
-  if (baseline) {
-    const bool enumerated = radius_spr_detail::enumerate_pairs(scan,stop);
+  bool agreed=baseline;
+  if (baseline && job.logical_work && (scan.report.baseline_score!=job.logical_score ||
+      scan.report.baseline_ua_score!=job.logical_ua_score)) {
+    agreed=false;
+    fail(scan.problem,errc::invalid_graph,job.id,"mapped radius SPR SOURCE baseline disagrees with logical TOTAL/UA");
+  }
+  if (agreed) {
+    const bool enumerated = radius_spr_detail::enumerate_pairs(scan,stop,job.logical_work);
     job.report.journal_complete = enumerated;
   }
   copy_scan(job.report.scan,scan.report); job.report.enumeration_ns = scan.report.scan_ns;
   job.report.scan.scan_ns = 0; // Joined range wall only; enumeration is separate.
   job.report.scan.initial_nodes = job.report.scan.live_nodes = job.source->nodes.size();
   job.report.scan.initial_edges = job.report.scan.live_edges = job.source->edges.size();
+  if (job.logical_work) {
+    job.report.scan.initial_node_slots=job.logical_work->node_slots();
+    job.report.scan.initial_edge_slots=job.logical_work->edge_slots();
+  }
   // The global record intentionally has no aggregate stable-ID inventories.
-  if (!baseline || !job.report.journal_complete) { err = scan.problem; return false; }
+  if (!agreed || !job.report.journal_complete) { err = scan.problem; return false; }
   const auto pairs = scan.report.pairs;
   const auto active = pairs < job.lane_count ? size_t(pairs) : job.lane_count;
   job.report.active_lanes = active;
@@ -463,7 +604,8 @@ bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
 bool radius_spr_collect_detail::score_parallel_lane(radius_spr_parallel_job& job,
     size_t i,ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* binding) noexcept {
   auto scan = parallel_scan(job,i); auto& lane = job.lanes[i];
-  const bool scored = radius_spr_detail::score_range(scan,lane.begin,lane.end,stop,binding);
+  const bool scored = radius_spr_detail::score_range(scan,lane.begin,lane.end,stop,binding,
+    job.logical_work ? job.source : nullptr);
   lane.status = scan.status; lane.problem = scan.problem; lane.report = scan.report;
   return scored;
 }
