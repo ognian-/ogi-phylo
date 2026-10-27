@@ -61,8 +61,8 @@ void retired(const chunk& r,uint64_t output=16*mib){const auto& x=r.work.last;co
   CHECK(!x.source.current_bytes&&!x.tree.current_bytes&&!x.working.current_bytes&&!x.assigned.current_bytes&&!x.controller.current_bytes&&!m.working.current_bytes&&!m.assigned.current_bytes&&
     m.lanes==4&&m.lane_reserved_bytes==4*(4*mib+output)&&m.working.owners==4&&m.assigned.owners==4&&m.working.limit_bytes==16*mib&&m.assigned.limit_bytes==4*output);}
 bool read(FILE* f,char* bytes,size_t size){if(fflush(f)||fseek(f,0,SEEK_SET))return false;const auto n=fread(bytes,1,size-1,f);bytes[n]=0;return !ferror(f)&&n<size-1;}
-void copied(const chunk& r){for(unsigned writer=0;writer<2;++writer){FILE* f=tmpfile();REQUIRE(f);char bytes[131072]{};
-    CHECK((writer?larch3::write_merger_random_chunk_response(f,"copy",true,r):larch3::write_merger_optimize_random_response(f,"copy",r.work))&&read(f,bytes,sizeof bytes)&&
+void copied(const chunk& r){auto standalone=r.work;standalone.operation.patience=1;for(unsigned writer=0;writer<2;++writer){FILE* f=tmpfile();REQUIRE(f);char bytes[131072]{};
+    CHECK((writer?larch3::write_merger_random_chunk_response(f,"copy",true,r):larch3::write_merger_optimize_random_response(f,"copy",standalone))&&read(f,bytes,sizeof bytes)&&
       strstr(bytes,"merger_optimize_random_materialization_policy copy lanes=4 work_limit_bytes=4194304 output_limit_bytes=16777216")&&strstr(bytes,"physical_pairs=4 physical_rng_draws=8")&&
       strstr(bytes,"observed=0 generated=1 id=18446744073709551615 ordinal=18446744073709551615 score=4"));fclose(f);}
   for(unsigned v=0;v<9;++v){auto bad=r;auto& m=bad.work.last.materialization_waves;if(v==0)m.last_count=5;if(v==1)m.lanes=5;if(v==2)m.physical_pairs=1;
@@ -117,7 +117,7 @@ void pipeline(const char* path,unsigned kind){memory_budget main{64*mib};error e
       CHECK(!w.step_merger_random(h,1,rejected,e)&&!rejected.admitted&&e.code==errc::invalid_graph&&same(ledger,observe(main)));REQUIRE(w.inspect_merger_random(h,after,e));CHECK(state.matches(after.state));
       larch3::object_handle output{};if(kind==1){REQUIRE(w.publish_merger_prepared("seed",h,output,pub,e));const auto* graph=w.graph_view(output,e);REQUIRE(graph);CHECK(rt::base().matches(*graph));}
       else{larch3::resident_merger_publish_report denied{};CHECK(!w.publish_merger("poison",h,output,denied,e)&&!output.owner);}}
-    retired(r,kind==1?1:16*mib);for(unsigned writer=0;writer<2;++writer){FILE* f=tmpfile();REQUIRE(f);CHECK(writer?larch3::write_merger_random_chunk_response(f,"copy",true,r):larch3::write_merger_optimize_random_response(f,"copy",r.work));fclose(f);}
+    retired(r,kind==1?1:16*mib);auto standalone=r.work;standalone.operation.patience=1;for(unsigned writer=0;writer<2;++writer){FILE* f=tmpfile();REQUIRE(f);CHECK(writer?larch3::write_merger_random_chunk_response(f,"copy",true,r):larch3::write_merger_optimize_random_response(f,"copy",standalone));fclose(f);}
     larch3::resident_merger_retire_report released{};REQUIRE(w.retire_merger(h,released,e));CHECK(!released.released.current_bytes&&frozen.unchanged(*original)&&rt::base().matches(*original));
     if(!kind)copied(r);else{FILE* f=tmpfile();REQUIRE(f);CHECK(larch3::write_merger_random_chunk_response(f,"retired",true,r));fclose(f);}
   }CHECK(!main.current());}
