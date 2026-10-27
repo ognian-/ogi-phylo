@@ -165,9 +165,10 @@ constexpr clause optimize_drift_clauses[]{
 };
 constexpr semantic_description optimize_drift_meaning{inputs,2,optimize_drift_clauses,12,command_key,ckit::fact_domain::semantic};
 constexpr optimize_number_rule optimize_drift_numbers[]{
-  {3,1,4,"STEPS must be 1..4"},{4,0,__UINT64_MAX__,nullptr},{5,0,__UINT64_MAX__,nullptr},
+  {3,1,64,"STEPS must be 1..64"},{4,0,__UINT64_MAX__,nullptr},{5,0,__UINT64_MAX__,nullptr},
   {6,0,__UINT64_MAX__,nullptr},{7,0,1000000,"COOL_PPM must be 0..1000000"},{8,1,4,"ATTEMPTS must be 1..4"}
 };
+constexpr optimize_number_rule optimize_checkpoint_steps{3,1,4,"STEPS must be 1..4"};
 constexpr optimize_number_rule optimize_session_numbers[]{
   {6,0,__UINT64_MAX__,nullptr},{7,0,__UINT64_MAX__,nullptr},
   {8,0,__UINT64_MAX__,nullptr},{9,1,__UINT64_MAX__,"SOURCE_BYTES must be positive"},
@@ -248,8 +249,15 @@ constexpr budgeted_number_rule budgeted_outer_rules[]{
 constexpr budgeted_number_rule budgeted_inner_rules[]{
   {12,budgeted_guard::steps}, {3,budgeted_guard::none}, {4,budgeted_guard::none}
 };
+constexpr budgeted_number_rule checkpoint_inner_rules[]{
+  {12,budgeted_guard::checkpoint_steps}, {3,budgeted_guard::none}, {4,budgeted_guard::none}
+};
 constexpr budgeted_number_rule fanout_inner_rules[]{
   {12,budgeted_guard::steps}, {3,budgeted_guard::none},
+  {4,budgeted_guard::none}, {13,budgeted_guard::moves}
+};
+constexpr budgeted_number_rule checkpoint_fanout_inner_rules[]{
+  {12,budgeted_guard::checkpoint_steps}, {3,budgeted_guard::none},
   {4,budgeted_guard::none}, {13,budgeted_guard::moves}
 };
 constexpr budgeted_number_rule weighted_inner_rules[]{
@@ -641,7 +649,8 @@ optimize_number_rule optimize_random_numeric_rule(size_t number) noexcept {
 }
 const ckit::grammar::semantic_description& optimize_session_command_semantics() noexcept { return optimize_session_meaning; }
 const ckit::grammar::semantic_description& optimize_drift_command_semantics() noexcept { return optimize_drift_meaning; }
-optimize_number_rule optimize_drift_numeric_rule(size_t number) noexcept {
+optimize_number_rule optimize_drift_numeric_rule(size_t number,optimize_drift_emission emission) noexcept {
+  if (!number && emission==optimize_drift_emission::checkpoints) return optimize_checkpoint_steps;
   return number<6 ? optimize_drift_numbers[number] : optimize_number_rule{};
 }
 
@@ -696,6 +705,10 @@ budgeted_number_rule budgeted_numeric_rule(size_t number) noexcept {
   return number < 9 ? budgeted_inner_rules[number-6] : budgeted_number_rule{};
 }
 budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcept {
+  if (kind == merger_walk_checkpoints_kind) {
+    if (number < 6) return budgeted_outer_rules[number];
+    return number < 9 ? checkpoint_inner_rules[number-6] : budgeted_number_rule{};
+  }
   if (kind == merger_walk_weighted_kind) {
     if (number < 6) return budgeted_outer_rules[number];
     return number < 11 ? weighted_inner_rules[number-6] : budgeted_number_rule{};
@@ -703,6 +716,8 @@ budgeted_number_rule budgeted_numeric_rule(uint64_t kind, size_t number) noexcep
   if (kind != merger_walk_fanout_kind && kind != merger_walk_checkpoints_fanout_kind)
     return budgeted_numeric_rule(number);
   if (number < 6) return budgeted_outer_rules[number];
+  if (kind == merger_walk_checkpoints_fanout_kind)
+    return number < 10 ? checkpoint_fanout_inner_rules[number-6] : budgeted_number_rule{};
   return number < 10 ? fanout_inner_rules[number-6] : budgeted_number_rule{};
 }
 

@@ -33,7 +33,8 @@ bool assignment(FILE* output, const char* builder, uint64_t index, uint64_t id,
 
 bool write_merger_walk_budgeted_response(FILE* output, const char* builder,
                                          const resident_merger_walk_report& report) noexcept {
-  if (!output || !builder || report.count > 4) return false;
+  if (!output || !builder || report.count > 4 || !report.operation.max_steps ||
+      report.operation.max_steps>final_walk_step_capacity) return false;
   const auto& before = report.before; const auto& after = report.status;
   const auto& merge = report.merge; const auto& phase = report.phase;
   const number summary[]{

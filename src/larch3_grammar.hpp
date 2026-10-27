@@ -248,7 +248,8 @@ ckit::grammar::status recognize_optimize_drift(ckit::context&, ckit::grammar::to
     ckit::grammarlet_handle expected_parent, optimize_drift_syntax&) noexcept;
 const char* optimize_drift_signature() noexcept;
 const ckit::grammar::semantic_description& optimize_drift_command_semantics() noexcept;
-optimize_number_rule optimize_drift_numeric_rule(size_t source_order) noexcept;
+optimize_number_rule optimize_drift_numeric_rule(size_t source_order,
+    optimize_drift_emission = optimize_drift_emission::final) noexcept;
 
 // Outer roles are a completed coarse stage, not proof of budget/search/anneal
 // literal or numeric syntax. The caller checks six NO-FOLD ranges first.
@@ -273,7 +274,7 @@ struct anneal_literal_syntax {
   ckit::grammar::token_range expressions[5]{};
   ckit::span problem{};
 };
-enum class budgeted_guard : uint8_t { none, count, radius, cap, steps, moves, cooling };
+enum class budgeted_guard : uint8_t { none, count, radius, cap, steps, moves, cooling, checkpoint_steps };
 struct budgeted_number_rule {
   uint8_t word{ckit::grammar::no_input};
   budgeted_guard guard{};

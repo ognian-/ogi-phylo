@@ -19,8 +19,9 @@ bool valid_moves(const automatic_round_options& operation) noexcept {
     !scoring.novelty_coefficient && scoring.delta_ceiling==-1 && !scoring.all_scored && !scoring.max_moves;
 }
 bool valid_drift_mode(const automatic_drift_options& policy) noexcept {
-  return !policy.enabled || policy.mode==automatic_drift_mode::walk_fanout ||
-    policy.mode==automatic_drift_mode::walk_only;
+  if (!policy.enabled) return true;
+  return (policy.mode==automatic_drift_mode::walk_fanout || policy.mode==automatic_drift_mode::walk_only) &&
+    policy.walk.max_steps && policy.walk.max_steps<=(policy.every_step ? 4 : final_walk_step_capacity);
 }
 bool prepare_all_fields(const resident_merger_auto_all_report& report,size_t count,
                         bool include_max,all_fields& fields) noexcept {

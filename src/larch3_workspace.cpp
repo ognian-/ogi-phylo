@@ -1631,10 +1631,12 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   // history/journal and held-LIMIT check before the first native snapshot.
   if (!valid_radius_scoring(options_.radius_scoring))
     return fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
-  if (!count || count > 4 || !radius || !pair_cap || (!all && (!bound || bound > 4)))
+  const auto bound_limit=walking && !checkpoints ? final_walk_step_capacity : 4;
+  if (!count || count > 4 || !radius || !pair_cap || (!all && (!bound || bound > bound_limit)))
     return fail(err, errc::resource_limit, 0, all
       ? "retained ALL collection needs count1..4 and positive radius/pair cap" : walking
-      ? "retained walk needs count1..4, max steps1..4 and positive radius/pair cap"
+      ? checkpoints ? "retained checkpoint walk needs count1..4, max steps1..4 and positive radius/pair cap"
+                    : "retained final walk needs count1..4, max steps1..64 and positive radius/pair cap"
       : "retained collection needs count1..4, max moves1..4 and positive radius/pair cap");
   if (fanout && fanout->radius_policy != fanout_radius_policy::fixed &&
       fanout->radius_policy != fanout_radius_policy::endpoint_depth)
@@ -2570,7 +2572,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
   if (radius_mode) {
     if (!radius || !pair_cap || !max_epochs || !max_moves ||
-        (!all && max_moves > (fanout ? radius_spr_rank_capacity : 4)) || !max_steps || max_steps > 4)
+        (!all && max_moves > (fanout ? radius_spr_rank_capacity : 4)) ||
+        !max_steps || max_steps > (checkpoints ? 4 : final_walk_step_capacity))
       return fail(err, errc::resource_limit, 0, descent
         ? "SPR descent needs positive radius, pair cap and max epochs"
         : "radius SPR needs positive radius and pair cap");

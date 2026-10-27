@@ -1416,10 +1416,13 @@ struct resident_merger_random_status_report {
 };
 enum class fanout_radius_policy : uint8_t { fixed, endpoint_depth };
 enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
+// Final-only producers retain aggregate/LAST observations and a dynamic step
+// journal. Checkpoint producers retain their separate four-level report bound.
+inline constexpr uint64_t final_walk_step_capacity = 64;
 struct automatic_drift_options {
   bool enabled{}, every_step{};
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
-  radius_spr_walk_options walk{};
+  radius_spr_walk_options walk{}; // Final steps1..64; every_step checkpoints1..4.
   radius_spr_collect_options fanout{}; // Strict ranked only, K1..50; inactive in walk_only.
   uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
   fanout_radius_policy fanout_radius{fanout_radius_policy::fixed}; // Ignored disabled.

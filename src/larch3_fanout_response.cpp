@@ -43,7 +43,7 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
                              const resident_merger_walk_fanout_report& report) noexcept {
   const auto& common = report.common; const auto& fanout = report.fanout;
   if (!output || !builder || !*builder || !common.count || common.count > 4 ||
-      !common.operation.max_steps || common.operation.max_steps > 4 ||
+      !common.operation.max_steps || common.operation.max_steps > final_walk_step_capacity ||
       !bounded_fanout(common.count,fanout)) return false;
   size_t name_size{};
   while (builder[name_size]) if (++name_size > 63) return false;

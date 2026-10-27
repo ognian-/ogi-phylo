@@ -1514,7 +1514,7 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
   policy.words[9]=uint64_t(drift.mode);
   ckit::span anchors[6]{};
   for (size_t i=0;i<6;++i) {
-    const auto rule=grammar_detail::optimize_drift_numeric_rule(i);
+    const auto rule=grammar_detail::optimize_drift_numeric_rule(i,drift.emission);
     const raw_token_range number{drift.expressions[i].begin,drift.expressions[i].end}; uint64_t folded{};
     if (!numeric_expression{context,diagnostics,number,true,value.words[environment_word]}.read(folded)) return failed();
     policy.words[rule.word]=folded; anchors[i]=range_source(context,number);
@@ -1779,6 +1779,9 @@ ckit::grammar::native_result prepare_budgeted_command(ckit::context& context,
         if (!number) { diagnostics.fail("PAIR_CAP must be positive",anchors[i]); return failed(); }
         break;
       case grammar_detail::budgeted_guard::steps:
+        if (number < 1 || number > final_walk_step_capacity) { diagnostics.fail("MAX_STEPS must be 1..64",anchors[i]); return failed(); }
+        break;
+      case grammar_detail::budgeted_guard::checkpoint_steps:
         if (number < 1 || number > 4) { diagnostics.fail("MAX_STEPS must be 1..4",anchors[i]); return failed(); }
         break;
       case grammar_detail::budgeted_guard::moves:
@@ -2277,7 +2280,7 @@ ckit::grammar::native_result prepare_resident_command(ckit::context& context,
       return fail_names("START + COUNT - 1 exceeds uint64 range", anchors[3]);
     if (!radius) return fail_names("RADIUS must be positive", anchors[4]);
     if (!cap) return fail_names("PAIR_CAP must be positive", anchors[5]);
-    if (steps < 1 || steps > 4) return fail_names("MAX_STEPS must be 1..4", anchors[6]);
+    if (steps < 1 || steps > final_walk_step_capacity) return fail_names("MAX_STEPS must be 1..64", anchors[6]);
     // A reused full candidate journal and copied per-step records have separate
     // live spans. Stable history grows at every scan, not just committed moves.
     if (cap == __UINT64_MAX__ || cap > __SIZE_MAX__ / sizeof(radius_spr_candidate) / count)
@@ -3553,6 +3556,7 @@ bool walk_last_fields(FILE* output, radius_spr_walk_step const& last) noexcept {
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
 bool merger_walk_response(FILE* output, const char* builder, resident_merger_walk_report const& report) noexcept {
+  if (!report.operation.max_steps || report.operation.max_steps>final_walk_step_capacity) return false;
   const auto& merge = report.merge; const auto& phase = report.phase;
   const response_number summary[]{
     {"builder_generation",report.status.handle.generation},
@@ -5131,12 +5135,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_collect_neutral(BUILDER, SEED, START, COUNT, RADIUS, PAIR_CAP, MAX_MOVES); profitable/equal-score records; same counts/publish rules.\n"
         "merger_collect_all(M,SEED,START,COUNT,RADIUS,PAIR_CAP); checked expressions; ALL strict directed records in traversal order; explicit publish.\n"
         "merger_collect_all_rounds(M,SEED,START,COUNT,RADIUS,PAIR_CAP,ROUNDS,PATIENCE); ALL rounds; observed pre-round patience; explicit publish.\n"
-        "merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS); uniform nonworsening evolving moves, COUNT/STEPS=1..4; explicit publish.\n"
-        "merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); checked expressions/constants, COUNT/STEPS=1..4; explicit publish.\n"
+        "merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS); uniform nonworsening final endpoint, COUNT=1..4, STEPS=1..64; explicit publish.\n"
+        "merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); checked expressions/constants, COUNT=1..4, final STEPS=1..64; explicit publish.\n"
         "merger_walk_checkpoints(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); retains every accepted verified level; explicit publish.\n"
-        "merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); same-endpoint strict ranks; shared RADIUS/CAP, MOVES=1..50; explicit publish.\n"
+        "merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); final STEPS=1..64 then same-endpoint strict ranks; shared RADIUS/CAP, MOVES=1..50; explicit publish.\n"
         "merger_walk_checkpoints_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); checkpoints then same-endpoint strict ranks; shared RADIUS/CAP, MOVES=1..50; explicit publish.\n"
-        "merger_walk_weighted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,anneal(STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM)); weighted final endpoint; explicit publish.\n"
+        "merger_walk_weighted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,anneal(STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM)); weighted final endpoint, STEPS=1..64; explicit publish.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "merge(OUT, INPUT0[, INPUT1[, INPUT2[, INPUT3]]]);\n"
@@ -5173,7 +5177,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  Saved automatic PATIENCE0 disables early stopping and configured drift; best/idle observations continue through TOTAL. One-shot PATIENCE remains1..4.\n"
         "  COUNT1..4 (default1); weighted K1 or ALL K0; scan lanes=workers, one extra lane budget group only above1. Only admitted work replaces an earlier cursor.\n"
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS)[,COUNT]);\n"
-        "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, STEPS/ATTEMPTS1..4.\n"
+        "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, final STEPS1..64/checkpoints STEPS1..4, ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"

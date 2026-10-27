@@ -38,7 +38,7 @@ bool assignment(FILE* output, const char* builder, uint64_t index, uint64_t id,
 bool write_merger_walk_weighted_response(FILE* output, const char* builder,
                                          const resident_merger_walk_report& report) noexcept {
   if (!output || !builder || !*builder || !report.count || report.count > 4 ||
-      !report.operation.max_steps || report.operation.max_steps > 4) return false;
+      !report.operation.max_steps || report.operation.max_steps > final_walk_step_capacity) return false;
   size_t name_size{};
   while (builder[name_size]) if (++name_size > 63) return false;
   const auto& before = report.before; const auto& after = report.status;
