@@ -2,13 +2,13 @@
 
 ## Current ten-campaign authorization — C164–173 / larch196–205
 
-The authorization is **2/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
-App d527536 / libogi cd0b04f. Run2 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign165-larch197.7X9yRh9K/run2-completion-checkpoint.json),
-2026-10-27 20:54:11.466390 UTC: shared f9adee0 / C b29e4f3 / App 16bdfd3 /
-libogi cd0b04f. Root verified 76 frozen entries, Run1 ancestry, four clean
-trees and native idle. Run3 is selected before code; seven later scopes remain
-unselected. Plans 164/165 and all prior outcomes/failures are preserved.
+The authorization is **3/10 ACTIVE** from baseline shared fc4305a / C dd23132 /
+App d527536 / libogi cd0b04f. Run3 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign166-larch198.WxQ8FNCn/run3-completion-checkpoint.json),
+2026-10-27 21:18:15.815363 UTC: shared e4d8c92 / C c0c2fe9 / App b1ba28e /
+libogi cd0b04f. Root verified 82 frozen entries, Run2 ancestry, four clean
+trees and native idle. Run4 is selected before code; six later scopes remain
+unselected. Plans 164–166 and all prior outcomes/failures are preserved.
 
 **No larch2 comparison runs are permitted in this batch.** Read-only reference
 source and fixtures remain allowed. The native budget is restored to C2 plus
@@ -16,23 +16,47 @@ App2, profiles serial per lane, authors non-native. Full C and non-ML larch2
 parity remain the targets; release qualification is deferred.
 
 The [shared plan](../ckit/PLAN.md#current-ten-campaign-authorization--c164173--larch196205)
-owns campaign progress; [CAMPAIGN-166](../ckit/CAMPAIGN-166.md) records the
+owns campaign progress; [CAMPAIGN-167](../ckit/CAMPAIGN-167.md) records the
 selected precode scope. Later scopes follow actual results.
 
-## Run3 — C166 / larch198: selected before code
+## Run4 — C167 / larch199: selected before code
 
-App198 selects eight existing radius/sampling paths for explicit native
-identical_sibling_leaves source policy, default all_nodes. Prepare leaf
-descriptors under existing SCORE after baseline binding and before CAP fencing;
-exact same-parent/genome equality keeps the first ordered sibling. One immutable
-filter serves full/ranked/uniform passes, retires before replay/CURRENT
-destruction and rebuilds on CURRENT change. Destinations, topology, degree,
-names and payloads remain; opt-in multiplicity/denominator/RNG choices can
-change. Continuations capture policy and reject warm mismatch before writes.
-The finite STAR control reduces 32→4 sources and 992→124 valid pairs, with
-strict 168→21 and ties 824→103. No resident adoption, new pool/owner, native
-Run3 outcome or larch2 comparison is claimed. Evidence belongs in
-`../ogi-phylo-results/campaign166-larch198.WxQ8FNCn`.
+App199 adopts the qualified native packet/source-policy capabilities in
+resident and saved fanout. Preserve the existing four-argument form and add
+optional scan(P,SOURCES); P0 keeps full scans, positive P uses bounded uniform
+WALK plus strict ranked endpoint scans in B2..4. Explicit source condensation
+works in both modes. All coarse/history, preflight, retained-wrapper and real
+SPR planners must reserve P candidate entries without a hidden CAP fallback.
+Bind saved operation equality/checkpoint/resume, typed/REPL/CLI options and
+honest global versus physical LAST/lookup reports. MAIN pointer, root,
+sampling, merge order/prefix and budget semantics remain. No native Run4
+outcome is claimed.
+
+[CAMPAIGN-167](../ckit/CAMPAIGN-167.md) owns exact scope. Evidence belongs in
+`../ogi-phylo-results/campaign167-larch199.7wbjIsD3`.
+
+## Run3 — C166 / larch198: complete
+
+App198 qualifies explicit identical_sibling_leaves source filtering for
+full/ranked/uniform native scans. One immutable lane0 SCORE descriptor epoch
+keeps the first ordered exactly equal sibling, retains logical-ID traversal
+and retires before replay/CURRENT destruction. All leaves, destinations and
+payload remain. Source 04bc0d8, SCI b1ba28e and guards 6ae92c3 are frozen.
+[App receipt](../ogi-phylo-results/campaign166-larch198.WxQ8FNCn/app-final-summary.md):
+FIRST production, Release 18 and NEW ASan/TSan 2 each pass, with no native
+failure or repair. Pre-native source review corrected the SCI fixture's
+max_active_sites 8→64; the initial test/qualifier review miss is preserved.
+
+The independent STAR oracle confirms 32→4 leaf sources, 992→124 valid pairs,
+strict 168→21 and ties 824→103. K6 ranks 39..44 remain; full/packet uniform
+trajectories choose 26→9 then 18→19 with exact RNG and final TOTAL1472 / UA0.
+After the first commit the filter rebuilds to six representatives, 220 raw /
+218 valid / two invalid pairs. Fresh payload and original MAIN pointers pass.
+Production took 41.385 s / 158,360 KiB with 24-TU public-header fanout.
+Ten commands total 97.529 s / 56 TUs, zero shared TUs and one inherited TSan
+fence warning. The App j4 loan after C drained is returned to C2/App2.
+Descriptors use 48 B per eligible leaf under existing SCORE, without a new
+pool or worker borrow. No optional probe, benchmark or larch2 comparison ran.
 
 ## Run2 — C165 / larch197: complete
 
