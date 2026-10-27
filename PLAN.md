@@ -2,25 +2,51 @@
 
 ## Current five-campaign authorization — C154–158 / larch186–190
 
-The new authorization is **0/5 ACTIVE**, from verified clean baseline
-shared11f6ce4/C9f8b611/Appc118aff/libogi cd0b04f. Run1 is selected under
-[CAMPAIGN-154.md](../ckit/CAMPAIGN-154.md): FILE function linkage with typed
-namespace/artifact handoffs, and parallel random attempt generation/preparation.
-No result or checkpoint is claimed. The later four scopes remain unselected,
-derived from preceding verified results. Count actual reviewed four-clean/native-
-idle checkpoints; finish exactly five campaigns and final audit, then STOP.
-No sixth is selected. Completed authorizations below are unchanged history and
-are never recounted.
+The authorization is **1/5 ACTIVE** from baseline
+shared11f6ce4/C9f8b611/Appc118aff/libogi cd0b04f. Run1 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign154-larch186.rogU27hq/run1-completion-checkpoint.json),
+2026-10-27 11:47:24.348890 UTC: shared1d1454b/Cfc9a94f/App8519588/libogi
+cd0b04f, 71 frozen entries, ancestry and four-clean/native-idle verified.
+Run2 is selected under [CAMPAIGN-155.md](../ckit/CAMPAIGN-155.md); no Run2 result is claimed.
+Three later scopes remain unselected. Finish exactly five verified campaigns
+and final audit, then STOP; no sixth. Prior authorizations remain unchanged
+history and are never recounted.
 
-Prioritize decoupled authored full-C semantics and small compiled interfaces
-that reduce demonstrated implementation/integration friction. Keep practical
-build time, RSS, rebuild fanout and owner costs visible. Larch3 targets full
-non-ML larch2 parity; ML/NN remains excluded. Shipped code uses libogi. Root
-admits max4 native jobs, normally C/shared2+App2; authors run no native. Use
-focused independent source/test evidence, retain failures and retry affected
-work only. No new registry/VM/proof ledger, release gate or forced timing win.
+Prioritize decoupled authored full-C rules and small compiled interfaces that
+reduce demonstrated integration friction. Keep build time, RSS, rebuild fanout
+and owner costs visible. Full C and non-ML larch2 parity remain unfinished;
+ML/NN is excluded and release qualification is deferred. Root admits max4 native
+jobs, normally C/shared2+App2; authors run no native. Preserve failed epochs,
+retry affected work only, and require no registry, timing win or broad-suite gate.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c154158--larch186190) owns selection/progress.
+
+## Run1 — C154 / larch186: complete
+
+App186 source `46f235f` adds opt-in B2..4 RAW-attempt generation/preparation
+with one WORK/OUTPUT bank and the existing executor. Logical consume/ADD order,
+per-attempt RNG snapshots and physical SUM/LAST4 distinguish useful prefixes
+from speculative suffix work. B1/default/authored policy remains unchanged.
+Science pins first25/45/27 and continued40/82/42, with21/45 logical versus24/48
+physical attempts and42/90 versus48/96 draws; continuation resumes logical RNG.
+[App receipt](../ogi-phylo-results/campaign154-larch186.rogU27hq/app-final-summary.md):
+FIRST production39TUs58.494s/145408KiB; composite Release10 retains FIRST9
+plus failed-guard-only retry. FIRST NEW ASan/TSan2 pass in .515/1.528s.
+Twelve commands retain one exit8, zero shared TUs/runtime diagnostics and ten
+compile warning lines. TEST-only `8519588` gives standalone writer copies
+patience1 while retaining the actual saved cursor/chunk patience0 and all
+assertions; warning-only `0c3c2b4` preserves two unconditional failure returns.
+Original epochs remain, with no production or passing-nine replay. Options72→96B,
+fixed report4576B and chunk34744→39368B are measured metadata costs; the science
+bank reserves80MiB once. No speedup, new authored B policy or full parity claim.
+
+## Run2 — selected, unqualified
+
+Run2 selects native coordinator-driven one-step parallel retained WALK on a
+caller-supplied compact CURRENT tree. Mapped scanning precedes real MAIN
+trial-only history and common post-scan selection/replay; no nested pool,
+clone, fabricated padding or larch3 policy exposure. Exact six-path scope and
+finite controls are in the selected plan.
 
 ## Completed authorizations — unchanged history
 
