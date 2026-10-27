@@ -944,7 +944,8 @@ struct weighted_collect_options {
   // workspace working_bytes/score_bytes LIMITs per lane, reused across rows
   // and radii. Coordinator queries and ordered imports remain serial.
   uint64_t scan_lanes{1};
-  // 1 preserves existing evaluation/replay and ignores the two extra LIMITs.
+  // 1 keeps serial selected replay and ignores the two extra LIMITs.
+  // At every B, NC0 costs use native scored recipes without evaluation Fitch.
   // 2..4 supports weighted evaluation/selected imports or strict automatic ALL
   // materialization at COUNT1..4. One bank packs weighted row-major candidates;
   // ALL retains profitable-ordinal/row order. B1 keeps its existing order.
@@ -1072,7 +1073,7 @@ struct resident_merger_auto_best_report {
   // evaluated/negative count completed cost decisions, including prefixes on
   // failure. verified counts fresh ALL-row TOTAL+UA before later query/cost.
   uint64_t evaluated[4]{}, negative[4]{}, selected_count[4]{}, queries{}, evaluation_ns{}, import_ns{};
-  // NC0 B>1 only: SUM actual cost calls/completions over the factory, plus
+  // Weighted NC0: SUM actual cost calls/completions over the factory, plus
   // their separate LAST. Evaluation Fitch/batch/query facts remain unentered.
   uint64_t native_cost_attempted{}, native_cost_completed{};
   resident_native_cost_last native_cost_last{};

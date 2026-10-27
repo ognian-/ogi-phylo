@@ -3349,9 +3349,13 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
         } observed_time{weighted ? (evaluating ? &weighted->evaluation_ns : &weighted->import_ns) : nullptr,
                         weighted ? clock_ns() : 0};
         if (!weighted && feedback->evaluation) return materialize_import_waves(false);
+        if (evaluating && !weighted->operation.novelty_coefficient) {
+          if (!evaluate_native_costs()) return false;
+          weighted->evaluation_complete=true;
+          continue;
+        }
         if (evaluating && feedback->evaluation) {
-          const bool evaluated=weighted->operation.novelty_coefficient ? evaluate_waves() : evaluate_native_costs();
-          if (!evaluated) return false;
+          if (!evaluate_waves()) return false;
           weighted->evaluation_complete=true;
           continue;
         }

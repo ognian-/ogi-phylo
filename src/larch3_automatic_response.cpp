@@ -187,7 +187,7 @@ bool validate_native_cost(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report& report) noexcept {
   const auto& s=o.radii.scoring; const auto& n=report.native_cost_last; const auto& t=n.term; const auto& r=n.recipe;
   const auto attempted=report.native_cost_attempted,completed=report.native_cost_completed;
-  const bool native=o.move_policy==automatic_move_policy::weighted_best && s.evaluation_lanes>1 && !s.novelty_coefficient;
+  const bool native=o.move_policy==automatic_move_policy::weighted_best && !s.novelty_coefficient;
   if (!native) return !attempted && !completed && empty_native_cost(n);
   const auto& w=report.evaluation_waves;
   if (completed>attempted || attempted-completed>1 || report.queries || report.captured || report.partition_prefix ||
@@ -449,7 +449,6 @@ bool write_optimizer_execution_fields(FILE* output,const automatic_round_options
 }
 bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
     const resident_merger_auto_best_report& report) noexcept {
-  if (!execution_visible(o) || o.radii.scoring.evaluation_lanes==1) return true;
   if (o.move_policy==automatic_move_policy::weighted_best && !o.radii.scoring.novelty_coefficient) {
     if (fprintf(output," last_native_cost_attempted=%llu last_native_cost_completed=%llu",
           static_cast<unsigned long long>(report.native_cost_attempted),static_cast<unsigned long long>(report.native_cost_completed))<0) return false;
@@ -466,6 +465,7 @@ bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
             static_cast<long long>(t.parsimony_delta),static_cast<long long>(t.cost))<0) return false;
     }
   }
+  if (!execution_visible(o) || o.radii.scoring.evaluation_lanes==1) return true;
   const auto& w=report.evaluation_waves; const auto& b=w.last_batch;
   if (report.common.count>1 && fprintf(output," last_candidate_wave_row=%llu",
       static_cast<unsigned long long>(w.last_row))<0) return false;
