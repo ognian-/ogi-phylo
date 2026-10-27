@@ -450,21 +450,83 @@ bool packets_empty(const resident_walk_packet_metrics& p) noexcept {
   return !p.logical_queries&&!p.scan_packets&&!p.lookup_attempted&&!p.lookup_completed&&!p.lookup_packets&&
     !p.lookup_pairs&&!p.lookup_scored_pairs&&!p.lookup_queries&&!p.lookup_ns&&!p.physical_queries;
 }
+using cache_field=uint64_t resident_walk_cache_metrics::*;
+constexpr cache_field cache_sums[]{&resident_walk_cache_metrics::calls,
+  &resident_walk_cache_metrics::build_attempts,&resident_walk_cache_metrics::builds,&resident_walk_cache_metrics::reuses,
+  &resident_walk_cache_metrics::promotion_attempts,&resident_walk_cache_metrics::promotions,
+  &resident_walk_cache_metrics::baseline_node_site_cells,&resident_walk_cache_metrics::baseline_edge_site_cells,&resident_walk_cache_metrics::prepare_ns,
+  &resident_walk_cache_metrics::dirty_nodes,&resident_walk_cache_metrics::node_site_cells,&resident_walk_cache_metrics::edge_site_cells,
+  &resident_walk_cache_metrics::mask_write_bytes,&resident_walk_cache_metrics::parent_writes,&resident_walk_cache_metrics::appended_rows,
+  &resident_walk_cache_metrics::reused_rows,&resident_walk_cache_metrics::maintenance_ns};
+constexpr cache_field cache_maxima[]{&resident_walk_cache_metrics::prepared_nodes,&resident_walk_cache_metrics::active_sites,
+  &resident_walk_cache_metrics::mask_cells,&resident_walk_cache_metrics::mask_bytes,&resident_walk_cache_metrics::workspace_bytes};
+bool cache_work_empty(const resident_walk_cache_metrics& c) noexcept {
+  for(const auto field:cache_sums)if(field!=&resident_walk_cache_metrics::calls&&c.*field)return false;
+  for(const auto field:cache_maxima)if(c.*field)return false;
+  return true;
+}
+bool cache_empty(const resident_walk_cache_metrics& c) noexcept {
+  return !c.calls&&c.scoring==working_fitch_scoring::full_tree&&c.policy==radius_spr_walk_cache_policy::rebuild&&cache_work_empty(c);
+}
+bool add_cache(resident_walk_cache_metrics& a,const resident_walk_cache_metrics& b) noexcept {
+  if((!b.calls&&!cache_empty(b))||(a.calls&&b.calls&&(a.scoring!=b.scoring||a.policy!=b.policy)))return false;
+  if(!a.calls&&b.calls){a.scoring=b.scoring;a.policy=b.policy;}
+  for(const auto field:cache_sums)if(!checked_add(a.*field,b.*field,a.*field))return false;
+  for(const auto field:cache_maxima)if(b.*field>a.*field)a.*field=b.*field;
+  return true;
+}
+bool same_cache(const resident_walk_cache_metrics& a,const resident_walk_cache_metrics& b) noexcept {
+  if(a.scoring!=b.scoring||a.policy!=b.policy)return false;
+  for(const auto field:cache_sums)if(a.*field!=b.*field)return false;
+  for(const auto field:cache_maxima)if(a.*field!=b.*field)return false;
+  return true;
+}
 bool cohort_empty(const resident_walk_cohort_metrics& c) noexcept {
   return !c.forks_attempted&&!c.forks_completed&&!c.fork_ns&&!c.promotions_attempted&&
-    !c.promotions_completed&&!c.promoted_lanes&&!c.promotion_ns;
+    !c.promotions_completed&&!c.promoted_lanes&&!c.promotion_ns&&cache_empty(c.cache);
 }
 bool add_cohort(resident_walk_cohort_metrics& a,const resident_walk_cohort_metrics& b) noexcept {
   return checked_add(a.forks_attempted,b.forks_attempted,a.forks_attempted)&&
     checked_add(a.forks_completed,b.forks_completed,a.forks_completed)&&checked_add(a.fork_ns,b.fork_ns,a.fork_ns)&&
     checked_add(a.promotions_attempted,b.promotions_attempted,a.promotions_attempted)&&
     checked_add(a.promotions_completed,b.promotions_completed,a.promotions_completed)&&
-    checked_add(a.promoted_lanes,b.promoted_lanes,a.promoted_lanes)&&checked_add(a.promotion_ns,b.promotion_ns,a.promotion_ns);
+    checked_add(a.promoted_lanes,b.promoted_lanes,a.promoted_lanes)&&checked_add(a.promotion_ns,b.promotion_ns,a.promotion_ns)&&add_cache(a.cache,b.cache);
 }
 bool same_cohort(const resident_walk_cohort_metrics& a,const resident_walk_cohort_metrics& b) noexcept {
   return a.forks_attempted==b.forks_attempted&&a.forks_completed==b.forks_completed&&a.fork_ns==b.fork_ns&&
     a.promotions_attempted==b.promotions_attempted&&a.promotions_completed==b.promotions_completed&&
-    a.promoted_lanes==b.promoted_lanes&&a.promotion_ns==b.promotion_ns;
+    a.promoted_lanes==b.promoted_lanes&&a.promotion_ns==b.promotion_ns&&same_cache(a.cache,b.cache);
+}
+bool cache_valid(const fanout_materialization_options& o,uint64_t steps,const resident_walk_cohort_metrics& cohort,
+    const radius_spr_walk_trajectory_metrics& e,bool complete) noexcept {
+  const auto& c=cohort.cache;
+  if(!o.packet_pairs)return cache_empty(c);
+  if(!c.calls)return cache_empty(c)&&!complete&&!e.scan_calls&&!cohort.forks_attempted&&!cohort.promotions_attempted;
+  if(c.calls!=1)return false;
+  if(c.scoring==working_fitch_scoring::full_tree)return c.policy==radius_spr_walk_cache_policy::rebuild&&cache_work_empty(c);
+  if(c.scoring!=working_fitch_scoring::affected_ancestors||c.policy!=radius_spr_walk_cache_policy::incremental)return false;
+  uint64_t cells{},edge_cells{},rows{},planned{},writes{},parents{},observations{};
+  if(c.build_attempts>1||c.build_attempts>e.scan_calls||c.builds>c.build_attempts||
+     c.promotion_attempts>cohort.promotions_attempted||c.promotions>c.promotion_attempts||
+     c.promotion_attempts-c.promotions>1||c.reuses>cohort.promotions_completed||
+     !checked_add(c.builds,c.reuses,observations)||observations>e.scan_calls||
+     ((c.reuses||c.promotion_attempts)&&!c.builds)||
+     !checked_add(c.appended_rows,c.reused_rows,writes)||writes>c.promotion_attempts||
+     !checked_mul(c.promotion_attempts,4,parents)||c.parent_writes>parents||
+     c.mask_write_bytes>c.node_site_cells||c.workspace_bytes<c.mask_bytes||
+     !checked_mul(c.prepared_nodes,c.active_sites,cells)||c.mask_cells>cells||
+     !checked_mul(c.prepared_nodes?c.prepared_nodes-1:0,c.active_sites,edge_cells)||
+     c.baseline_node_site_cells>c.mask_cells||c.baseline_edge_site_cells>edge_cells)return false;
+  if(!c.build_attempts&&(c.prepared_nodes||c.active_sites||c.mask_cells||c.mask_bytes||c.workspace_bytes||
+       c.baseline_node_site_cells||c.baseline_edge_site_cells||c.prepare_ns))return false;
+  if(!c.promotion_attempts&&(c.dirty_nodes||c.node_site_cells||c.edge_site_cells||c.mask_write_bytes||
+       c.parent_writes||c.appended_rows||c.reused_rows||c.maintenance_ns))return false;
+  if(c.builds&&(!c.prepared_nodes||c.mask_cells!=cells||c.baseline_node_site_cells!=cells||
+       c.baseline_edge_site_cells!=edge_cells||!checked_add(c.prepared_nodes,steps,rows)||
+       !checked_mul(rows,c.active_sites,planned)||c.mask_bytes<planned))return false;
+  return !complete||(c.build_attempts==1&&c.builds==1&&observations==e.scan_calls&&
+    c.promotion_attempts==cohort.promotions_completed&&c.promotions==c.promotion_attempts&&
+    c.reuses==c.promotions&&writes==c.promotions&&c.mask_write_bytes==c.node_site_cells);
 }
 bool cohort_valid(const fanout_materialization_options& o,uint64_t steps,const resident_walk_cohort_metrics& c,
     const radius_spr_walk_trajectory_metrics& e,bool complete) noexcept {
@@ -477,9 +539,10 @@ bool cohort_valid(const fanout_materialization_options& o,uint64_t steps,const r
     checked_mul(c.promotions_attempted,o.lanes,attempted)&&c.promoted_lanes>=promoted&&c.promoted_lanes<=attempted&&
     (c.promotions_attempted==c.promotions_completed||c.promoted_lanes<attempted)&&
     (c.promotions_attempted||(!c.promotion_ns&&!c.promoted_lanes))&&
-    (e.scan_calls?e.scan_calls==c.promotions_completed+1:cohort_empty(c))&&
+    (e.scan_calls?e.scan_calls==c.promotions_completed+1:(!c.forks_attempted&&!c.forks_completed&&!c.fork_ns&&
+      !c.promotions_attempted&&!c.promotions_completed&&!c.promoted_lanes&&!c.promotion_ns))&&
     (!c.promotions_attempted||c.forks_completed==o.lanes)&&
-    (!complete||(c.forks_completed==o.lanes&&c.promotions_attempted==c.promotions_completed));
+    (!complete||(c.forks_completed==o.lanes&&c.promotions_attempted==c.promotions_completed))&&cache_valid(o,steps,c,e,complete);
 }
 bool add_packets(resident_walk_packet_metrics& a,const resident_walk_packet_metrics& b) noexcept {
   return checked_add(a.logical_queries,b.logical_queries,a.logical_queries)&&checked_add(a.scan_packets,b.scan_packets,a.scan_packets)&&
@@ -721,6 +784,17 @@ bool cohort_fields(FILE* output,const char* prefix,const fanout_materialization_
     {"promotions_attempted",c.promotions_attempted},{"promotions_completed",c.promotions_completed},
     {"promoted_lanes",c.promoted_lanes},{"promotion_ns",c.promotion_ns}};
   for(const auto& f:fields)if(fprintf(output," %scohort_%s=%llu",prefix,f.name,static_cast<unsigned long long>(f.value))<0)return false;
+  const auto& ccache=c.cache;
+  const number cache[]{{"calls",ccache.calls},{"scoring",uint64_t(ccache.scoring)},{"policy",uint64_t(ccache.policy)},
+    {"build_attempts",ccache.build_attempts},{"builds",ccache.builds},{"reuses",ccache.reuses},
+    {"promotion_attempts",ccache.promotion_attempts},{"promotions",ccache.promotions},
+    {"prepared_nodes",ccache.prepared_nodes},{"active_sites",ccache.active_sites},{"mask_cells",ccache.mask_cells},
+    {"mask_bytes",ccache.mask_bytes},{"workspace_bytes",ccache.workspace_bytes},
+    {"baseline_node_site_cells",ccache.baseline_node_site_cells},{"baseline_edge_site_cells",ccache.baseline_edge_site_cells},
+    {"prepare_ns",ccache.prepare_ns},{"dirty_nodes",ccache.dirty_nodes},{"node_site_cells",ccache.node_site_cells},
+    {"edge_site_cells",ccache.edge_site_cells},{"mask_write_bytes",ccache.mask_write_bytes},{"parent_writes",ccache.parent_writes},
+    {"appended_rows",ccache.appended_rows},{"reused_rows",ccache.reused_rows},{"maintenance_ns",ccache.maintenance_ns}};
+  for(const auto& f:cache)if(fprintf(output," %scohort_cache_%s=%llu",prefix,f.name,static_cast<unsigned long long>(f.value))<0)return false;
   return true;
 }
 } // namespace

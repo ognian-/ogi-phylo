@@ -1461,6 +1461,9 @@ struct fanout_materialization_options {
   // Zero retains the complete diagnostic journal. Positive P reuses this
   // many candidate entries for uniform WALK and strict ranked endpoint SCAN.
   // Both opt-ins below require B2..4; weighted WALK accepts only P0.
+  // Affected-ancestor WALK reserves (initial live nodes + max_steps) * active
+  // sites mask bytes in bank OUTPUT/SCORE before its first cache fill. This
+  // incremental policy can need more initial capacity; failure has no fallback.
   uint64_t packet_pairs{};
   radius_spr_source_policy source_policy{radius_spr_source_policy::all_nodes};
 };
@@ -1517,9 +1520,22 @@ struct resident_walk_packet_metrics {
 };
 // Scalar SUMs across actual retained native calls. Checkpoint segments fork
 // independently; these fields never imply a cohort survives a call/join.
+struct resident_walk_cache_metrics {
+  uint64_t calls{};
+  working_fitch_scoring scoring{working_fitch_scoring::full_tree};
+  radius_spr_walk_cache_policy policy{radius_spr_walk_cache_policy::rebuild};
+  uint64_t build_attempts{},builds{},reuses{},promotion_attempts{},promotions{};
+  // Initial preparation geometry/storage are MAX; actual DP work/timers and
+  // dirty maintenance below are SUM. No candidate-query work is counted here.
+  uint64_t prepared_nodes{},active_sites{},mask_cells{},mask_bytes{},workspace_bytes{};
+  uint64_t baseline_node_site_cells{},baseline_edge_site_cells{},prepare_ns{};
+  uint64_t dirty_nodes{},node_site_cells{},edge_site_cells{},mask_write_bytes{};
+  uint64_t parent_writes{},appended_rows{},reused_rows{},maintenance_ns{};
+};
 struct resident_walk_cohort_metrics {
   uint64_t forks_attempted{},forks_completed{},fork_ns{};
   uint64_t promotions_attempted{},promotions_completed{},promoted_lanes{},promotion_ns{};
+  resident_walk_cache_metrics cache{};
 };
 struct resident_parallel_walk_row_report {
   bool attempted{}, completed{};

@@ -528,14 +528,37 @@ void sum_walk_packets(resident_walk_packet_metrics& a,const resident_walk_packet
   sum(a.lookup_scored_pairs,b.lookup_scored_pairs);sum(a.lookup_queries,b.lookup_queries);
   sum(a.lookup_ns,b.lookup_ns);sum(a.physical_queries,b.physical_queries);
 }
-resident_walk_cohort_metrics cohort_metrics(const radius_spr_walk_retained_packet_metrics& r) noexcept {
-  return {r.forks_attempted,r.forks_completed,r.fork_ns,r.promotions_attempted,r.promotions_completed,r.promoted_lanes,r.promotion_ns};
+resident_walk_cohort_metrics cohort_metrics(const radius_spr_walk_retained_packet_metrics& r,
+    working_fitch_scoring scoring,radius_spr_walk_cache_policy policy) noexcept {
+  resident_walk_cohort_metrics out{r.forks_attempted,r.forks_completed,r.fork_ns,r.promotions_attempted,r.promotions_completed,r.promoted_lanes,r.promotion_ns};
+  auto& c=out.cache;const auto& p=r.cache_preparation;const auto& m=r.cache_maintenance;const auto& w=m.work;
+  c.calls=1;c.scoring=scoring;c.policy=policy;c.build_attempts=r.cache_build_attempts;c.builds=r.cache_builds;c.reuses=r.cache_reuses;
+  c.promotion_attempts=r.cache_promotion_attempts;c.promotions=r.cache_promotions;
+  c.prepared_nodes=p.active_nodes;c.active_sites=p.active_sites;c.mask_cells=p.mask_cells;c.mask_bytes=p.mask_bytes;
+  c.workspace_bytes=p.workspace_bytes>w.workspace_bytes?p.workspace_bytes:w.workspace_bytes;
+  c.baseline_node_site_cells=p.baseline_node_site_cells;c.baseline_edge_site_cells=p.baseline_edge_site_cells;c.prepare_ns=p.prepare_ns;
+  c.dirty_nodes=w.affected_nodes;c.node_site_cells=w.node_site_cells;c.edge_site_cells=w.edge_site_cells;c.mask_write_bytes=m.mask_write_bytes;
+  c.parent_writes=m.parent_writes;c.appended_rows=m.appended_rows;c.reused_rows=m.reused_rows;c.maintenance_ns=w.query_ns;
+  return out;
 }
 void sum_walk_cohort(resident_walk_cohort_metrics& a,const resident_walk_cohort_metrics& b) noexcept {
   const auto sum=[](uint64_t& x,uint64_t y){if(!add(x,y))x=__UINT64_MAX__;};
   sum(a.forks_attempted,b.forks_attempted);sum(a.forks_completed,b.forks_completed);sum(a.fork_ns,b.fork_ns);
   sum(a.promotions_attempted,b.promotions_attempted);sum(a.promotions_completed,b.promotions_completed);
   sum(a.promoted_lanes,b.promoted_lanes);sum(a.promotion_ns,b.promotion_ns);
+  auto& x=a.cache;const auto& y=b.cache;
+  if(!x.calls&&y.calls){x.scoring=y.scoring;x.policy=y.policy;}
+  uint64_t resident_walk_cache_metrics::* const sums[]{&resident_walk_cache_metrics::calls,
+    &resident_walk_cache_metrics::build_attempts,&resident_walk_cache_metrics::builds,&resident_walk_cache_metrics::reuses,
+    &resident_walk_cache_metrics::promotion_attempts,&resident_walk_cache_metrics::promotions,
+    &resident_walk_cache_metrics::baseline_node_site_cells,&resident_walk_cache_metrics::baseline_edge_site_cells,&resident_walk_cache_metrics::prepare_ns,
+    &resident_walk_cache_metrics::dirty_nodes,&resident_walk_cache_metrics::node_site_cells,&resident_walk_cache_metrics::edge_site_cells,
+    &resident_walk_cache_metrics::mask_write_bytes,&resident_walk_cache_metrics::parent_writes,&resident_walk_cache_metrics::appended_rows,
+    &resident_walk_cache_metrics::reused_rows,&resident_walk_cache_metrics::maintenance_ns};
+  for(const auto field:sums)sum(x.*field,y.*field);
+  uint64_t resident_walk_cache_metrics::* const maxima[]{&resident_walk_cache_metrics::prepared_nodes,&resident_walk_cache_metrics::active_sites,
+    &resident_walk_cache_metrics::mask_cells,&resident_walk_cache_metrics::mask_bytes,&resident_walk_cache_metrics::workspace_bytes};
+  for(const auto field:maxima)if(y.*field>x.*field)x.*field=y.*field;
 }
 void sum_spr_batch(sampling_spr_batch_metrics& total,const sampling_spr_batch_metrics& value) noexcept {
   const auto sum=[](uint64_t& a,uint64_t b){if(!add(a,b))a=__UINT64_MAX__;};
@@ -645,9 +668,11 @@ class evaluation_wave_group {
     scan.candidates=target.candidates;scan.candidate_capacity=target.candidate_capacity;
     scan.ranks=ranks;scan.rank_capacity=rank_capacity;
     if(scan_options_.packet_pairs){radius_spr_walk_retained_packet_metrics retained{};
-      observed.completed=executor.run_radius_spr_walk_retained_uniform_packets(target,packet,retained,err);
+      const auto policy=target.scoring==working_fitch_scoring::affected_ancestors?
+        radius_spr_walk_cache_policy::incremental:radius_spr_walk_cache_policy::rebuild;
+      observed.completed=executor.run_radius_spr_walk_retained_uniform_packets(target,packet,policy,retained,err);
       const auto& execution=retained.execution;observed.execution=execution.trajectory;
-      observed.packets=packet_metrics(execution,target.report.query_count);observed.cohort=cohort_metrics(retained);
+      observed.packets=packet_metrics(execution,target.report.query_count);observed.cohort=cohort_metrics(retained,target.scoring,policy);
       observed.last_packets=packet.packets;observed.last_lookup=execution.last_lookup;
     }else{auto refresh=target.options;refresh.memory=current->memory;refresh.root_boundary={};
       observed.completed=executor.run_radius_spr_walk_trajectory(target,scan,*current,refresh,observed.execution,err);}
