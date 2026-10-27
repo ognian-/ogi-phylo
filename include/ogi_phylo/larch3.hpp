@@ -1312,6 +1312,9 @@ struct resident_merger_auto_rounds_report {
 // One total pair budget; independent native-valid regrafts (including binary
 // siblings) from one frozen CURRENT tree include ties/worse/duplicates, before
 // baseline LAST.
+struct random_materialization_options {
+  uint64_t lanes{1}, work_bytes{}, output_bytes{}; // B1 ignores these caps.
+};
 struct random_round_options {
   uint64_t sample_seed{1979}, move_seed{2718}, max_iterations{1}, patience{1};
   uint64_t max_alternatives{10}, total_attempts{100};
@@ -1319,6 +1322,7 @@ struct random_round_options {
   minimum_sampling_policy sampling_policy{minimum_sampling_policy::local_edges};
   tree_sampling_domain sampling_domain{tree_sampling_domain::minimum_records};
   mutation_record_root_policy root_policy{mutation_record_root_policy::include_ua};
+  random_materialization_options materialization{};
 };
 struct resident_random_proposal {
   uint64_t attempt{}, src{}, dst{}, initial_rng_state{}, final_rng_state{}, rng_draws{};
@@ -1331,6 +1335,29 @@ struct resident_random_alternative_report {
   scored_spr_status status{scored_spr_status::pending};
   errc problem{errc::none}; uint64_t problem_offset{};
   scored_spr_metrics metrics{};
+};
+struct resident_random_materialization_lane {
+  resident_random_proposal proposal{}; // Native ID is this physical attempt.
+  bool observed{}, generated{}, add_attempted{}, added{};
+  uint64_t id{spr_no_id}, ordinal{spr_no_id}; // Public IDs only after observation.
+  uint64_t score{}, ua_score{}, source_score{}, nodes{}, edges{}, mutations{};
+  merge_preparation_status preparation_status{merge_preparation_status::pending};
+  merge_preparation_report preparation{};
+  merge_prepared_add_report prepared_add{};
+};
+struct resident_random_materialization_report {
+  uint64_t lanes{}, lane_reserved_bytes{}, attempted{}, completed{};
+  uint64_t physical_pairs{}, physical_rng_draws{}, initial_rng_state{}, final_rng_state{};
+  uint64_t generated{}, exhausted{}, failed{}, cancelled{};
+  uint64_t preparation_attempted{}, preparation_submitted{}, preparation_succeeded{}, preparation_failed{}, preparation_cancelled{};
+  uint64_t last_count{}, total_ns{};
+  scored_spr_batch_metrics last_generation_batch{};
+  merge_preparation_batch_metrics last_preparation_batch{};
+  // A cancelled/failed coordinator draw after the last complete raw pair.
+  // It has no native task/public ALT ID; logical observation may stop earlier.
+  resident_random_proposal pending_proposal{};
+  resident_random_materialization_lane last[4]{};
+  resident_parallel_budget_totals working{}, assigned{}; // One retired B bank.
 };
 struct resident_random_iteration_report {
   bool attempted{}, prepared{}, completed{}, cancelled{}, source_too_small{};
@@ -1346,6 +1373,7 @@ struct resident_random_iteration_report {
   resident_spr_budget source{}, tree{}, working{}, assigned{}, controller{};
   resident_parallel_verification_report verification{};
   resident_parallel_generation_report generation{};
+  resident_random_materialization_report materialization_waves{};
 };
 struct resident_random_round_trace {
   uint64_t iteration{}, sample_id{}, attempted_pairs{}, rejected_pairs{}, generated{}, alternatives_added{}, baseline_added{};

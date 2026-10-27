@@ -12,6 +12,7 @@
 #include <ogi_phylo/merge_prepare.hpp>
 #include <ogi_phylo/anchored_retained.hpp>
 #include "radius_spr_internal.hpp"
+#include "scored_spr_internal.hpp"
 #include "fitch_verify_internal.hpp"
 #include "fitch_generate_internal.hpp"
 
@@ -256,6 +257,11 @@ ogi::task<void, job_traits> run_radius_spr_walk_job(radius_spr_walk_job* job, og
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
   (void)ogi_phylo::run_radius_spr_walk(*job, token);
+}
+ogi::task<void,job_traits> run_scored_spr_job(scored_spr_job* job,ogi::stop_token token) {
+  if(co_await ogi::cancel_point{}){job->status=scored_spr_status::cancelled;
+    job->problem={errc::unsupported,job->id,"scored-SPR candidate cancelled before generation"};co_return;}
+  job->status=scored_spr_status::running;(void)score_spr_candidate(*job,job->problem,token);
 }
 ogi::task<void, job_traits> run_merge_preparation_job(merge_preparation_job* job, ogi::stop_token token) {
   job->status = merge_preparation_status::running;
@@ -2175,6 +2181,55 @@ bool sampling_executor::run_radius_spr_walk(radius_spr_walk_job* jobs, size_t co
   if (admission_problem.code != errc::none) { err = admission_problem; return false; }
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "radius walk batch cancelled");
   return true;
+}
+
+bool sampling_executor::run_scored_spr(scored_spr_job* jobs,size_t count,
+    scored_spr_batch_metrics& metrics,error& err) noexcept {
+  err={};metrics={};
+  if(!impl_||!impl_->ready||!count||count>impl_->capacity)
+    return fail(err,errc::invalid_graph,0,"scored-SPR executor unprepared or capacity exceeded");
+  auto& state=*impl_;metrics.workers_requested=state.options.workers;
+  if(!scored_spr_detail::check_jobs(jobs,count,state.options.memory,state.options.aggregate_owned_bytes,
+      metrics.aggregate_reserved_bytes,err))return false;
+  auto reservation=state.domain.try_reserve(count,size_t(state.options.maximum_frame_bytes));
+  auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+    state.scope_root.data,state.plan.scope.backing_bytes,state.plan.scope.alignment);
+  if(!reservation||!region)return fail(err,errc::resource_limit,0,"scored-SPR scope reservation failed");
+  auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*state.pool},ogi::move(*reservation),count);
+  if(!scope)return fail(err,errc::resource_limit,0,"scored-SPR scope preparation failed");
+  metrics.workers_used=count<state.options.workers?uint32_t(count):state.options.workers;
+  const auto began=clock_ns();error admission{};
+  for(size_t i=0;i<count;++i){jobs[i].metrics={};jobs[i].problem={};}
+  {
+    ogi::stop_callback cancel{state.options.cancellation,[owner=&*scope]() noexcept{(void)owner->request_cancel();}};
+    for(size_t i=0;i<count;++i){
+      const auto submitted=scope->try_spawn([job=jobs+i,token=state.options.cancellation](){return run_scored_spr_job(job,token);});
+      if(!submitted){admission={errc::resource_limit,i,"scored-SPR admission failed or cancelled"};(void)scope->request_cancel();break;}
+      ++metrics.submitted;
+    }
+    scope->join();
+  }
+  while(state.pool->drain_destroy(state.capacity)){}
+  metrics.batch_ns=clock_ns()-began;size_t earliest=count;
+  const auto account=[&](const memory_budget& b){
+    metrics.owned_live_bytes=add(metrics.owned_live_bytes,b.current());
+    metrics.owned_peak_upper_bound_bytes=add(metrics.owned_peak_upper_bound_bytes,b.peak());
+    metrics.scratch_peak_upper_bound_bytes=add(metrics.scratch_peak_upper_bound_bytes,b.scratch_peak());
+    metrics.allocation_count=add(metrics.allocation_count,b.allocation_count());
+    metrics.tracked_copy_bytes=add(metrics.tracked_copy_bytes,b.tracked_copy_bytes());
+  };
+  account(*state.options.memory);if(jobs[0].incumbent->memory!=state.options.memory)account(*jobs[0].incumbent->memory);
+  for(size_t i=0;i<count;++i){auto& j=jobs[i];account(*j.options.snapshot.memory);account(*j.options.output.memory);
+    if(j.status==scored_spr_status::pending){j.status=scored_spr_status::cancelled;
+      j.problem=admission.code!=errc::none?admission:error{errc::unsupported,j.id,"scored-SPR candidate was not entered"};}
+    if(j.status==scored_spr_status::scored){++metrics.scored;++metrics.succeeded;}
+    else if(j.status==scored_spr_status::exhausted){++metrics.exhausted;++metrics.succeeded;}
+    else if(j.status==scored_spr_status::failed){++metrics.failed;if(earliest==count)earliest=i;}
+    else ++metrics.cancelled;
+  }
+  if(earliest!=count){err=jobs[earliest].problem;return false;}
+  if(admission.code!=errc::none){err=admission;return false;}
+  return !metrics.cancelled||fail(err,errc::unsupported,0,"scored-SPR batch cancelled");
 }
 
 bool sampling_executor::run_merge_preparation(merge_preparation_job* jobs, size_t count,

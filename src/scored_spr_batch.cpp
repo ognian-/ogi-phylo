@@ -1,4 +1,4 @@
-#include <ogi_phylo/scored_spr.hpp>
+#include "scored_spr_internal.hpp"
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -68,29 +68,18 @@ void account_graph(const graph& graph, scored_spr_batch_metrics& metrics) noexce
 }
 }  // namespace
 
-bool scored_spr_batch(scored_spr_job* jobs, size_t count, const scored_spr_batch_options& options,
-                      scored_spr_batch_metrics& metrics, error& err) noexcept {
-  metrics = {}; metrics.workers_requested = options.workers;
-  const auto started = clock_ns();
-  if (!options.memory || !jobs || reinterpret_cast<uintptr_t>(jobs) % alignof(scored_spr_job) ||
-      !count || !options.workers || options.workers > 64 ||
-      !options.worker_stack_bytes || options.worker_stack_bytes > __SIZE_MAX__ ||
-      !options.maximum_frame_bytes || options.maximum_frame_bytes > __SIZE_MAX__)
-    return fail(err, errc::invalid_graph, 0, "invalid scored-SPR batch plan");
-  uint64_t total_slots{}, record_bytes{};
-  address_span records{};
-  if (!checked_add(count, options.workers, total_slots) || total_slots > __SIZE_MAX__ ||
-      !checked_mul(count, sizeof(scored_spr_job), record_bytes) ||
-      record_bytes > __SIZE_MAX__ || !span(jobs, record_bytes, records))
-    return fail(err, errc::overflow, 0, "scored-SPR queue or work-record span overflow");
-  const auto queue_required = ogi::queue<std::coroutine_handle<>, 14>::requirements(size_t(total_slots));
-  if (!queue_required || queue_required->backing_bytes > pool_type::legacy_queue_capacity)
-    return fail(err, errc::resource_limit, 0, "scored-SPR queue exceeds executor bounds");
+bool scored_spr_detail::check_jobs(scored_spr_job* jobs,size_t count,memory_budget* controller,
+    uint64_t aggregate,uint64_t& admission,error& err) noexcept {
+  if(!controller||!jobs||!count||reinterpret_cast<uintptr_t>(jobs)%alignof(scored_spr_job))
+    return fail(err,errc::invalid_graph,0,"invalid scored-SPR job span/controller");
+  uint64_t record_bytes{};address_span records{};
+  if(!checked_mul(count,sizeof(scored_spr_job),record_bytes)||record_bytes>__SIZE_MAX__||!span(jobs,record_bytes,records))
+    return fail(err,errc::overflow,0,"scored-SPR work-record span overflows");
   const auto* incumbent = jobs[0].incumbent;
   if (!incumbent || !incumbent->finalized || !incumbent->memory)
     return fail(err, errc::invalid_graph, 0, "scored-SPR needs a frozen common incumbent");
-  uint64_t admission = options.memory->current();
-  if (incumbent->memory != options.memory &&
+  admission = controller->current();
+  if (incumbent->memory != controller &&
       !checked_add(admission, incumbent->memory->current(), admission))
     return fail(err, errc::overflow, 0, "scored-SPR source accounting overflow");
   for (size_t i = 0; i < count; ++i) {
@@ -99,7 +88,7 @@ bool scored_spr_batch(scored_spr_job* jobs, size_t count, const scored_spr_batch
     const auto* output = job.options.output.memory;
     if (job.incumbent != incumbent || !job.snapshot || !job.output || job.snapshot == job.output ||
         job.snapshot == incumbent || job.output == incumbent || !work || !output || work == output ||
-        work == options.memory || output == options.memory ||
+        work == controller || output == controller ||
         work == incumbent->memory || output == incumbent->memory || work->current() || output->current() ||
         job.snapshot->memory || job.output->memory || job.snapshot->finalized || job.output->finalized ||
         job.snapshot->nodes.size() || job.snapshot->edges.size() ||
@@ -152,6 +141,30 @@ bool scored_spr_batch(scored_spr_job* jobs, size_t count, const scored_spr_batch
         !checked_add(admission, output->limit(), admission))
       return fail(err, errc::overflow, i, "scored-SPR private-quota sum overflows");
   }
+  return admission<=aggregate || fail(err,errc::resource_limit,0,"scored-SPR aggregate owned-memory admission exceeded");
+}
+
+bool scored_spr_batch(scored_spr_job* jobs, size_t count, const scored_spr_batch_options& options,
+                      scored_spr_batch_metrics& metrics, error& err) noexcept {
+  metrics = {}; metrics.workers_requested = options.workers;
+  const auto started = clock_ns();
+  if (!options.memory || !jobs || reinterpret_cast<uintptr_t>(jobs) % alignof(scored_spr_job) ||
+      !count || !options.workers || options.workers > 64 ||
+      !options.worker_stack_bytes || options.worker_stack_bytes > __SIZE_MAX__ ||
+      !options.maximum_frame_bytes || options.maximum_frame_bytes > __SIZE_MAX__)
+    return fail(err, errc::invalid_graph, 0, "invalid scored-SPR batch plan");
+  uint64_t total_slots{}, record_bytes{};
+  address_span records{};
+  if (!checked_add(count, options.workers, total_slots) || total_slots > __SIZE_MAX__ ||
+      !checked_mul(count, sizeof(scored_spr_job), record_bytes) ||
+      record_bytes > __SIZE_MAX__ || !span(jobs, record_bytes, records))
+    return fail(err, errc::overflow, 0, "scored-SPR queue or work-record span overflow");
+  const auto queue_required = ogi::queue<std::coroutine_handle<>, 14>::requirements(size_t(total_slots));
+  if (!queue_required || queue_required->backing_bytes > pool_type::legacy_queue_capacity)
+    return fail(err, errc::resource_limit, 0, "scored-SPR queue exceeds executor bounds");
+  uint64_t admission{};
+  if(!scored_spr_detail::check_jobs(jobs,count,options.memory,options.aggregate_owned_bytes,admission,err))return false;
+  const auto* incumbent=jobs[0].incumbent;
   ogi::thread_pool_options pool_options{};
   pool_options.queue_capacity = pool_type::minimum_queue_capacity(size_t(total_slots));
   pool_options.threads.stack_bytes = size_t(options.worker_stack_bytes);

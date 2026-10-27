@@ -78,7 +78,8 @@ bool same_random_run_operation(const random_run_options& a,const random_run_opti
   return a.total_iterations==b.total_iterations && x.sample_seed==y.sample_seed && x.move_seed==y.move_seed &&
     x.patience==y.patience && x.max_alternatives==y.max_alternatives && x.total_attempts==y.total_attempts &&
     x.source_bytes==y.source_bytes && x.tree_bytes==y.tree_bytes && x.sampling_policy==y.sampling_policy &&
-    x.sampling_domain==y.sampling_domain && x.root_policy==y.root_policy;
+    x.sampling_domain==y.sampling_domain && x.root_policy==y.root_policy && x.materialization.lanes==y.materialization.lanes &&
+    (x.materialization.lanes==1 || (x.materialization.work_bytes==y.materialization.work_bytes && x.materialization.output_bytes==y.materialization.output_bytes));
 }
 bool overlaps(const void* a, size_t an, const void* b, size_t bn) noexcept {
   const auto x = reinterpret_cast<uintptr_t>(a), y = reinterpret_cast<uintptr_t>(b);
@@ -1012,6 +1013,13 @@ bool workspace::collect_merger_random_rounds_impl(merger_handle handle,uint64_t 
     return reject(errc::resource_limit,chunk
       ? "random chunks need cap1..4, alternatives1..10, total attempts1..100 and positive SOURCE/TREE limits"
       : "random rounds need iterations/patience1..4, alternatives1..10, total attempts1..100 and positive SOURCE/TREE limits");
+  const auto& materialization=copied.materialization;uint64_t materialization_limits{},materialization_per_lane{};
+  if(!materialization.lanes||materialization.lanes>4||
+     (materialization.lanes>1&&(!materialization.work_bytes||!materialization.output_bytes)))
+    return reject(errc::resource_limit,"random materialization needs B1..4 and positive active WORK/OUTPUT caps");
+  if(materialization.lanes>1&&(!checked_add(materialization.work_bytes,materialization.output_bytes,materialization_per_lane)||
+      !checked_mul(materialization.lanes,materialization_per_lane,materialization_limits)))
+    return reject(errc::overflow,"random materialization LIMIT plan overflows");
   if (!valid_minimum_sampling_policy(copied.sampling_policy))
     return reject(errc::invalid_graph,"invalid random-round minimum sampling policy");
   if (copied.sampling_domain!=tree_sampling_domain::minimum_records &&
@@ -1068,7 +1076,7 @@ bool workspace::collect_merger_random_rounds_impl(merger_handle handle,uint64_t 
       !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation) ||
       !checked_add(reservation,copied.source_bytes,reservation) || !checked_add(reservation,copied.tree_bytes,reservation) ||
       !checked_add(reservation,options_.working_bytes,reservation) || !checked_add(reservation,options_.output_bytes,reservation) ||
-      !checked_add(reservation,lane_limits,reservation))
+      !checked_add(reservation,lane_limits,reservation) || !checked_add(reservation,materialization_limits,reservation))
     return reject(errc::overflow,"random-round LIMIT plan overflows");
   report.reserved_bytes=reservation;
   if (reservation>options_.aggregate_bytes)

@@ -2176,8 +2176,12 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
   {
     graph trees[4]{};
     completed=[&]() noexcept {
+      const auto& materialization=operation.materialization;
+      const bool parallel=materialization.lanes>1;
+      sampling_executor retained_executor{};
       {
-        sampling_executor executor{};
+        sampling_executor serial_executor{};
+        auto& executor=parallel?retained_executor:serial_executor;
         const auto generate=options_.fitch_generate_lanes,verify=options_.fitch_verify_lanes;
         const auto lanes=generate>verify ? generate : verify;
         fitch_verification_group verification{controller,options_,
@@ -2189,7 +2193,8 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
         }
         const sampling_batch_options batch{.memory=&controller,.workers=options_.workers,
           .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation};
-        if (!executor.initialize(size_t(lanes),batch,err) || stopped()) return false;
+        const auto capacity=parallel&&materialization.lanes>lanes?materialization.lanes:lanes;
+        if (!executor.initialize(size_t(capacity),batch,err) || stopped()) return false;
         working_tree temporary[4]{}; working_tree* pointers[4]{temporary,temporary+1,temporary+2,temporary+3};
         const size_t rows[4]{0,1,2,3};
         report.prepared=build_current_trees(merger,executor,controller,source,working,tree_memory,pointers,trees,
@@ -2197,7 +2202,7 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
           operation.sampling_domain,lanes>1 ? &verification : nullptr,operation.root_policy);
         report.cancelled=report.cancelled || report.initial.cancelled;
         if (!report.prepared || stopped()) return false;
-      } // Source DP/views/TEMP WORK and its executor/GV group have all drained.
+      } // Source DP/views/TEMP WORK/GV owners retire; only the opted-in pool survives.
       const auto& baseline=trees[0];
       auto& baseline_record=report.baseline; const auto& original=report.initial.rows[0];
       baseline_record.attempted=baseline_record.verified=true;
@@ -2213,19 +2218,128 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
       for (uint64_t i=0;i<baseline.nodes.size();++i)
         if (baseline.nodes[i].kind==node_kind::leaf) sources[size_t(source_count++)]=i;
       report.source_too_small=source_count<2 || baseline.nodes.size()<4;
-      const auto choose=[&](uint64_t bound,uint64_t& result) noexcept {
+      const auto draw=[&](uint64_t& state,uint64_t& draws,resident_random_proposal& proposal,
+          uint64_t bound,uint64_t& result) noexcept {
         const auto threshold=(uint64_t{0}-bound)%bound;
         for (;;) {
           if (stopped()) return false;
-          if (report.rng_draws==__UINT64_MAX__)
+          if (draws==__UINT64_MAX__)
             return fail(err,errc::overflow,sample_id,"random proposal RNG draw count overflows");
-          if (!move_state) move_state=0x9e3779b97f4a7c15ULL;
-          move_state^=move_state>>12; move_state^=move_state<<25; move_state^=move_state>>27;
-          const uint64_t value=move_state*2685821657736338717ULL;
-          ++report.rng_draws; ++report.last_proposal.rng_draws;
+          if (!state) state=0x9e3779b97f4a7c15ULL;
+          state^=state>>12; state^=state<<25; state^=state>>27;
+          const uint64_t value=state*2685821657736338717ULL;
+          ++draws; ++proposal.rng_draws;
           if (value>=threshold) { result=value%bound; return true; }
         }
       };
+      const auto choose=[&](uint64_t bound,uint64_t& result) noexcept {
+        return draw(move_state,report.rng_draws,report.last_proposal,bound,result);
+      };
+      const auto materialize=[&]() noexcept {
+        auto& waves=report.materialization_waves;waves.lanes=materialization.lanes;
+        waves.lane_reserved_bytes=materialization.lanes*(materialization.work_bytes+materialization.output_bytes);
+        waves.initial_rng_state=waves.final_rng_state=move_state;
+        const auto began=clock_ns();
+        struct duration{uint64_t& value;uint64_t began;~duration(){value=clock_ns()-began;}} elapsed{waves.total_ns,began};
+        struct bank {
+          memory_budget work[4],assigned[4];graph snapshots[4]{},outputs[4]{};
+          merge_preparation prepared[4]{};scored_spr_job jobs[4]{};
+          scored_spr_pair pairs[4]{};scored_spr_proposal proposals[4]{};
+          merge_preparation_job preparations[4]{};resident_random_materialization_report& report;
+          bank(const random_materialization_options& o,resident_random_materialization_report& r)
+            :work{memory_budget{o.work_bytes},memory_budget{o.lanes>1?o.work_bytes:0},memory_budget{o.lanes>2?o.work_bytes:0},memory_budget{o.lanes>3?o.work_bytes:0}},
+             assigned{memory_budget{o.output_bytes},memory_budget{o.lanes>1?o.output_bytes:0},memory_budget{o.lanes>2?o.output_bytes:0},memory_budget{o.lanes>3?o.output_bytes:0}},report{r}{}
+          void retire() noexcept {
+            for(size_t i=0;i<4;++i){jobs[i]={};preparations[i]={};
+              prepared[i].~merge_preparation();::new(static_cast<void*>(prepared+i))merge_preparation{};
+              snapshots[i].~graph();::new(static_cast<void*>(snapshots+i))graph{};
+              outputs[i].~graph();::new(static_cast<void*>(outputs+i))graph{};}
+          }
+          ~bank(){retire();for(size_t i=0;i<report.lanes;++i){
+            const auto account=[](resident_parallel_budget_totals& r,const memory_budget& b){++r.owners;r.limit_bytes+=b.limit();r.current_bytes+=b.current();
+              r.peak_upper_bound_bytes+=b.peak();r.scratch_peak_upper_bound_bytes+=b.scratch_peak();r.allocations+=b.allocation_count();r.tracked_copy_bytes+=b.tracked_copy_bytes();};
+            account(report.working,work[i]);account(report.assigned,assigned[i]);}}
+        } lanes{materialization,waves};
+        while(report.attempted_pairs<operation.total_attempts&&report.generated<operation.max_alternatives&&!report.source_too_small){
+          if(stopped())return false;
+          lanes.retire();for(auto& l:waves.last)l={};waves.pending_proposal={};waves.last_generation_batch={};waves.last_preparation_batch={};
+          uint64_t state=move_state,draws{};size_t count{};error planning{};resident_random_proposal partial{};
+          for(;count<size_t(materialization.lanes)&&report.attempted_pairs+count<operation.total_attempts;++count){
+            auto& p=waves.last[count].proposal;p.attempt=report.attempted_pairs+count+1;p.initial_rng_state=state;
+            uint64_t index{};
+            const bool source_drawn=draw(state,draws,p,source_count,index);
+            if(source_drawn)p.src=sources[size_t(index)];
+            if(!source_drawn||!draw(state,draws,p,baseline.nodes.size(),p.dst)){
+              p.final_rng_state=state;p.problem=err.code;p.problem_offset=err.offset;partial=p;planning=err;
+              waves.pending_proposal=p;waves.last[count]={};break;}
+            p.final_rng_state=state;
+          }
+          waves.physical_rng_draws+=draws;waves.final_rng_state=state;waves.last_count=count;
+          if(!count){report.last_proposal=partial;report.rng_draws+=partial.rng_draws;move_state=state;err=planning;return false;}
+          ++waves.attempted;waves.physical_pairs+=count;
+          for(size_t i=0;i<count;++i){const auto& p=waves.last[i].proposal;
+            auto& j=lanes.jobs[i];j.id=p.attempt;j.incumbent=&baseline;j.snapshot=lanes.snapshots+i;j.output=lanes.outputs+i;
+            lanes.pairs[i]={p.src,p.dst};j.proposals=lanes.proposals+i;j.proposal_capacity=1;
+            load_options work_options{.memory=lanes.work+i,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
+              .root_boundary={&baseline.genome_storage,baseline.nodes[baseline.root].genome}};
+            auto output_options=work_options;output_options.memory=lanes.assigned+i;
+            fitch_options algorithm{options_.tile_sites,options_.max_active_sites,options_.max_node_site_work};algorithm.genome_access=options_.genome_access;
+            algorithm.emission=options_.emission;algorithm.max_journal_entries=options_.max_journal_entries;
+            j.options={.snapshot=work_options,.output=output_options,.algorithm=algorithm,.seed=p.final_rng_state,.max_attempts=1,
+              .prescribed=lanes.pairs+i,.prescribed_count=1,.allow_binary_sibling_regraft=true};
+          }
+          error generation{};const bool generated=retained_executor.run_scored_spr(lanes.jobs,count,waves.last_generation_batch,generation);
+          size_t preparation_count{};size_t preparation_rows[4]{};
+          for(size_t i=0;i<count;++i){auto& l=waves.last[i];auto& j=lanes.jobs[i];l.proposal.status=j.status;
+            l.proposal.problem=j.problem.code;l.proposal.problem_offset=j.problem.offset;
+            if(j.status==scored_spr_status::exhausted){l.proposal.problem=lanes.proposals[i].code;l.proposal.problem_offset=lanes.proposals[i].offset;++waves.exhausted;}
+            else if(j.status==scored_spr_status::scored){l.generated=true;++waves.generated;l.score=j.metrics.reassignment.score;l.ua_score=j.metrics.validation.ua_score;
+              l.source_score=j.metrics.reassignment.source_score;l.nodes=lanes.outputs[i].nodes.size();l.edges=lanes.outputs[i].edges.size();l.mutations=lanes.outputs[i].mutations.size();}
+            else if(j.status==scored_spr_status::failed)++waves.failed;else if(j.status==scored_spr_status::cancelled)++waves.cancelled;
+            if(j.status==scored_spr_status::pending){l.proposal.problem=generation.code;l.proposal.problem_offset=generation.offset;}
+            // Native scalar observations survive; every snapshot/source/options borrower retires before WORK reuse.
+            j.incumbent=nullptr;j.snapshot=j.output=nullptr;j.options={};j.proposals=nullptr;j.proposal_capacity=0;
+            lanes.snapshots[i].~graph();::new(static_cast<void*>(lanes.snapshots+i))graph{};
+            if(l.generated){auto& p=lanes.preparations[preparation_count];p.id=l.proposal.attempt;p.source=lanes.outputs+i;p.output=lanes.prepared+i;
+              p.options={.memory=lanes.work+i,.storage=options_.storage,.workers=1,.max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+              p.scope=merge_preparation_scope::structural;p.kind=merge_preparation_kind::complete;preparation_rows[preparation_count++]=i;}
+          }
+          error preparation{};bool prepared=true;
+          if(preparation_count){++waves.preparation_attempted;prepared=retained_executor.run_merge_preparation(lanes.preparations,preparation_count,waves.last_preparation_batch,preparation);
+            const auto& b=waves.last_preparation_batch;waves.preparation_submitted+=b.submitted;waves.preparation_succeeded+=b.succeeded;
+            waves.preparation_failed+=b.failed;waves.preparation_cancelled+=b.cancelled;
+            for(size_t k=0;k<preparation_count;++k){auto& l=waves.last[preparation_rows[k]];const auto& p=lanes.preparations[k];l.preparation_status=p.status;l.preparation=p.report;
+              if(l.preparation.problem==errc::none&&p.problem.code!=errc::none){l.preparation.problem=p.problem.code;l.preparation.problem_offset=p.problem.offset;}
+              if(p.status==merge_preparation_status::pending){l.preparation.problem=preparation.code;l.preparation.problem_offset=preparation.offset;}}}
+          if(generated&&prepared)++waves.completed;
+          for(size_t i=0;i<count;++i){auto& l=waves.last[i];const auto& j=lanes.jobs[i];l.observed=true;
+            report.last_proposal=l.proposal;move_state=l.proposal.final_rng_state;report.rng_draws+=l.proposal.rng_draws;++report.attempted_pairs;
+            if(j.status==scored_spr_status::exhausted){++report.rejected_pairs;continue;}
+            auto& a=report.alternatives[report.generated];a.id=sample_id+1+report.generated;a.ordinal=report.generated;a.attempt=l.proposal.attempt;
+            a.src=l.proposal.src;a.dst=l.proposal.dst;a.status=j.status;a.metrics=j.metrics;a.problem=l.proposal.problem;a.problem_offset=l.proposal.problem_offset;l.id=a.id;l.ordinal=a.ordinal;
+            if(!l.generated){report.cancelled=report.cancelled||j.status==scored_spr_status::cancelled;
+              if(a.status==scored_spr_status::pending)a.status=scored_spr_status::failed;
+              err=j.status==scored_spr_status::pending?generation:j.problem;
+              if(err.code==errc::none)fail(err,errc::unsupported,l.proposal.attempt,"random candidate cancelled before generation");return false;}
+            a.generated=true;++report.generated;a.score=l.score;a.ua_score=l.ua_score;
+            if(a.score<original.score)++report.better;else if(a.score==original.score)++report.ties;else ++report.worse;
+            if(l.preparation_status!=merge_preparation_status::succeeded){a.problem=l.preparation.problem;a.problem_offset=l.preparation.problem_offset;
+              report.cancelled=report.cancelled||l.preparation_status==merge_preparation_status::cancelled;
+              err={};if(l.preparation.problem!=errc::none)err={l.preparation.problem,l.preparation.problem_offset,"random structural preparation failed"};
+              if(err.code==errc::none)fail(err,errc::unsupported,l.proposal.attempt,"random preparation cancelled before import");return false;}
+            if(stopped())return false;
+            a.add_attempted=l.add_attempted=true;++report.public_add_attempts;
+            const auto add_started=clock_ns();a.added=merger.add_prepared(lanes.prepared[i],l.prepared_add,err);a.add_ns=clock_ns()-add_started;l.added=a.added;
+            if(!a.added){a.problem=err.code;a.problem_offset=err.offset;return false;}
+            ++report.alternatives_added;
+            if(report.generated==operation.max_alternatives){err={};return true;}
+          }
+          if(planning.code!=errc::none){report.last_proposal=partial;report.rng_draws+=partial.rng_draws;move_state=state;err=planning;return false;}
+        }
+        err={};return true;
+      };
+      if(parallel&&!report.source_too_small&&!materialize())return false;
+      if(!parallel)
       for (uint64_t attempt=0; !report.source_too_small && attempt<operation.total_attempts &&
            report.generated<operation.max_alternatives; ++attempt) {
         if (stopped()) return false;

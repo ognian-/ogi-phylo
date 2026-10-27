@@ -452,6 +452,8 @@ struct radius_spr_descent_job;
 struct radius_spr_collect_job;
 struct radius_spr_parallel_job;
 struct radius_spr_walk_job;
+struct scored_spr_job;
+struct scored_spr_batch_metrics;
 struct merge_preparation_job;
 struct merge_preparation_batch_metrics;
 struct anchored_retained_job;
@@ -475,6 +477,11 @@ class sampling_executor {
   static bool requirements(size_t capacity, const sampling_batch_options&,
                            sampling_executor_plan&, error&) noexcept;
   bool initialize(size_t capacity, const sampling_batch_options&, error&) noexcept;
+  // Prescribed/random scored candidates on this SAME prepared pool. Every
+  // accepted task joins/drains; callers inspect ordered results even when a
+  // later independent candidate fails. Graphs/logs/private budgets stay live.
+  bool run_scored_spr(scored_spr_job*, size_t count,
+                      scored_spr_batch_metrics&, error&) noexcept;
   bool run(const tree_sampler&, uint64_t seed, sampling_job*, size_t count,
            sampling_batch_metrics&, error&) noexcept;
   // Typed native/map export phase on the SAME prepared pool/frame/scope roots.
