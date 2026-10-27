@@ -272,7 +272,8 @@ bool parallel_scan_valid(const fanout_materialization_options& o,const radius_sp
   if(!validate_fanout_materialization_options(o,1))return false;
   const auto& n=native;const auto& s=n.scan;const sampling_spr_batch_metrics empty{};const auto& b=batch?*batch:empty;
   uint64_t initialized{},invalid{},scored{},improving{},ties{},worse{},queries{},end{};
-  if(n.initialized_lanes>o.lanes||n.active_lanes>o.lanes||
+  if(n.trial_history!=(s.attempted?spr_trial_history::reuse_scratch:spr_trial_history::retain_history)||
+     n.initialized_lanes>o.lanes||n.active_lanes>o.lanes||
      ((s.complete||(batch&&b.started))&&n.active_lanes>n.initialized_lanes)||s.pairs>collect.pair_cap||
      s.ranked_moves>collect.max_moves||s.baseline_ua_score>s.baseline_score||
      s.node_slots||s.edge_slots||s.invalid_pairs>s.pairs||s.scored_pairs>s.pairs-s.invalid_pairs||
@@ -502,6 +503,7 @@ bool parallel_scan_fields(FILE* output,const char* prefix,const fanout_materiali
   if(o.lanes==1)return true;
   const auto& n=native;const auto& s=n.scan;const sampling_spr_batch_metrics empty{};const auto& b=batch?*batch:empty;
   const number fields[]{{"attempted",attempted},{"source_id",source_id},{"lanes",o.lanes},
+    {"trial_history",uint64_t(n.trial_history)},
     {"journal_complete",n.journal_complete},{"initialized_lanes",n.initialized_lanes},{"active_lanes",n.active_lanes},
     {"initialize_ns",n.initialize_ns},{"enumeration_ns",n.enumeration_ns},{"source_current_bytes",n.source_current_bytes},
     {"controller_current_bytes",n.controller_current_bytes},{"reserved_bytes",n.reserved_bytes},

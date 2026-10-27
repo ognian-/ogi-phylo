@@ -609,6 +609,7 @@ class evaluation_wave_group {
       ~restore_score(){job.memory=memory;job.options.memory=option;}} restore{target,target.memory,target.options.memory};
     target.memory=&lanes_[0].assigned_memory;target.options.memory=target.memory;
     radius_spr_parallel_job scan{};scan.id=target.id;scan.source=&source;scan.logical_work=target.working;
+    scan.trial_history=spr_trial_history::reuse_scratch;
     scan.logical_score=score;scan.logical_ua_score=ua;scan.options=target.options;scan.options.memory=nullptr;
     scan.options.root_boundary={&source.genome_storage,source.nodes[source.root].genome};
     scan.algorithm=target.algorithm;scan.operation={target.operation.radius,target.operation.pair_cap,target.scoring};
@@ -643,6 +644,7 @@ class evaluation_wave_group {
       lanes[i].memory=&lanes_[i].assigned_memory; // OUTPUT is temporary SCORE.
     }
     radius_spr_parallel_job scan{};
+    scan.trial_history=spr_trial_history::reuse_scratch;
     scan.id=target.id; scan.source=&source; scan.logical_work=&logical;
     scan.logical_score=score; scan.logical_ua_score=ua;
     scan.options=target.options; scan.options.memory=nullptr;

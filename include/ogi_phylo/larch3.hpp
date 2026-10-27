@@ -1453,6 +1453,9 @@ inline constexpr uint64_t final_walk_step_capacity = 64;
 // OUTPUT serves as SCORE during WALK/SCAN and is empty before assignment reuse.
 // B2..4 WALK uses commits-only MAIN history: original IDs/addresses stay fixed,
 // but new graft coordinates are actual replay IDs, not B1 trial tombstones.
+// WALK/endpoint scoring reclaims successful private trial tails and reuses
+// temporary graft IDs. Failed begins can retain their real unpublished tail.
+// Selected assignment/preparation and B1/native defaults retain their history.
 struct fanout_materialization_options {
   uint64_t lanes{1}, work_bytes{}, output_bytes{};
 };
@@ -1461,7 +1464,7 @@ struct automatic_drift_options {
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
   radius_spr_walk_options walk{}; // Final steps1..64; every_step checkpoints1..4.
   radius_spr_collect_options fanout{}; // Strict ranked only, K1..50; inactive in walk_only.
-  fanout_materialization_options materialization{}; // B2..4: COUNT1..4, final-only.
+  fanout_materialization_options materialization{}; // B2..4: COUNT1..4, final or checkpoints.
   uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
   fanout_radius_policy fanout_radius{fanout_radius_policy::fixed}; // Ignored disabled.
   // Walk-only verifies and discards its private baseline, then imports only
