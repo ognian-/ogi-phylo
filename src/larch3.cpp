@@ -1646,7 +1646,8 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
       if(number&&drift.selection!=grammar_detail::optimize_drift_selection::uniform){
         diagnostics.fail("bounded scan packets require uniform WALK",use);return failed();}
     }
-    if(!drift_fanout_plan(value,policy,1,diagnostics,fanout.problem))return failed();
+    const raw_token_range k_range{fanout.expressions[0].begin,fanout.expressions[0].end};
+    if(!drift_fanout_plan(value,policy,1,diagnostics,range_source(context,k_range)))return failed();
   }
   const bool parallel=policy.words[11]>1;slots=1;
   if((!parallel&&!checked_add(value.words[4],1,slots))||!checked_mul(slots,policy.words[3],slots)||
