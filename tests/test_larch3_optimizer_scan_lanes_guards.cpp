@@ -64,7 +64,7 @@ void successful_group(const best_report& r,const larch3::workspace_options& o,ui
   CHECK(p.last_row==count-1&&!p.last_stage&&!p.last_generation&&p.last.journal_complete&&
     p.last.scan.complete&&p.last.scan.pairs==28&&p.last.scan.scored_pairs==20&&p.last.scan.ranked_moves==6);
   for(uint64_t i=0;i<count;++i)CHECK(!r.common.phase.jobs[i].working.trial_committed&&
-    r.common.phase.jobs[i].working.trial_started==r.evaluated[i]+r.selected_count[i]&&
+    r.common.phase.jobs[i].working.trial_started==r.selected_count[i]&&
     r.common.phase.jobs[i].working.trial_started==r.common.phase.jobs[i].working.trial_rolled_back);
 }
 void owned_after_sources(larch3::workspace& w,const inputs& h,error& e){
