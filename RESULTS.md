@@ -1,31 +1,60 @@
 # ogi-phylo campaign results
 
-The authorization is **4/5 ACTIVE** from baseline shared 11f6ce4 / C 9f8b611 /
-App c118aff / libogi cd0b04f. Run4 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign157-larch189.NQNrMhBn/run4-completion-checkpoint.json),
-2026-10-27 14:03:32.734548 UTC: shared 4f13096 / C 04db597 / App f16e3cf /
-libogi cd0b04f. Root verified 76 frozen entries, ancestry, four clean trees
-and native idle. The final Run5 is selected under [CAMPAIGN-158.md](../ckit/CAMPAIGN-158.md); no Run5
-result is claimed. Finish exactly five campaigns and the final audit, then
-STOP; no sixth or successor scope is selected. Earlier results and failed
-epochs remain unchanged and are never recounted.
+The authorization is **5/5 COMPLETE** from baseline shared 11f6ce4 / C 9f8b611 /
+App c118aff / libogi cd0b04f. Run5 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign158-larch190.nStj3fvv/run5-completion-checkpoint.json),
+2026-10-27 14:40:22.200036 UTC: shared b3f3ef0 / C 1633218 / App 40a3261 /
+libogi cd0b04f. Root verified 84 frozen entries, Run4 ancestry, four clean trees
+and native idle. The five-campaign authorization is complete. Implementation
+and native work are stopped; final root audit/status closure is recorded
+separately. No sixth or successor is selected. Precode plans 154–158 and earlier
+results, including failed epochs, remain unchanged and are never recounted.
 
-The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c154158--larch186190) owns selection/progress.
+The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c154158--larch186190) owns campaign progress.
+
+## Run5 — C158 / larch190: complete
+
+App190 source `40a3261` extends final WALK_FANOUT B2..4 to COUNT1..4
+using one bank sequentially. All WALK rows complete before endpoint imports;
+all endpoint scans complete before rank,row-ordered ALT packets. Existing
+CURRENT budgets and bank OUTPUT-as-SCORE are reused. Reports retain lean row
+totals and one physical LAST with row/source identity; failures preserve
+actual private/public prefixes and pending rows. COUNT2 STAR produces the same
+30/90/47 payload through 17 direct and 21 saved graph occurrences, with 16 WALK
+tasks, two refreshes and a 536-byte remap peak. CAP80 fails the second endpoint
+scan before ALT work.
+
+[App receipt](../ogi-phylo-results/campaign158-larch190.nStj3fvv/app-final-summary.md):
+all FIRST production, Release 12 and NEW ASan/TSan 2 pass, with no failed epochs,
+retries, warnings or runtime diagnostics. Production took 29.232 s / 145,816 KiB
+for 19 TUs; Release and sanitizer runtimes were 1.320 / .725 / 2.120 s.
+Ten commands total 107.722 s / 71 TUs, zero shared TUs. A pre-native reference
+fixture edge capacity was corrected 64→128 for the unchanged 90-edge oracle.
+Each lean row is 128 B; parallel-WALK/endpoint-SCAN reports grow 544/96 B, and
+combined, drift and chunk reports each grow 640 B over App189. Existing owners,
+pool, options and native APIs remain; bank histories count once.
+No universal speedup is claimed.
+
+## Remaining limits — implementation stopped
+
+The five-campaign authorization is complete. Implementation and native work
+are stopped; final root audit/status closure is recorded separately. No sixth
+or successor is selected.
+
+Full C and non-ML larch2 parity remain unfinished; ML/NN stays excluded and
+release qualification remains deferred. C string support is a bounded sizeof
+query, not general strings or arrays. App keeps existing COUNT/checkpoint/
+attempt limits and B1 behavior; parallel work retains real snapshot, mapping,
+history and metadata costs. No universal timing or biological gain is claimed.
+MIR preflight protects execution frames, value storage and public outputs;
+validation scratch may change. Earlier failed epochs and historical fixture
+debt remain recorded. Unstarted language and parity work is not a new campaign.
 
 ## Run4 — C157 / larch189: complete
 
 App189 source `c169fc2` adopts the native parallel trajectory for existing final COUNT1 WALK_FANOUT with B2..4. WALK and endpoint SCAN use the same bank OUTPUT as SCORE, omitting the dormant serial SCORE owner. Ordered endpoint verification, fanout and ADD remain; copied reports hold actual trajectory totals and LAST physical scan/lane observations without a fake outer task or batch. STAR two-step choices 28/61 and grafts 66/133 lead to the exact final 24/57/28 with 11 graph occurrences.
 
 [App receipt](../ogi-phylo-results/campaign157-larch189.NQNrMhBn/app-final-summary.md): all FIRST PASS, production 19 TUs / 29.863 s / 145,616 KiB, Release 10 / 1.114 s and NEW ASan/TSan 2 / .677 / 1.856 s. Ten commands total 105.782 s / 73 TUs with zero warnings, failures, retries or runtime diagnostics. Sanitizer cache work rebuilt two unchanged qualified shared TUs per profile. The new parallel-walk report is 2,904 B; combined/drift/chunk metadata is 75,752 / 126,528 / 127,176 B. Bank lifetimes and physical histories are counted once. B1 and other profiles retain their prior path; no timing or biological gain is claimed.
-
-## Run5 — selected, unqualified
-
-Run5 broadens the existing final WALK_FANOUT B2..4 path to COUNT1..4 with
-one bank reused sequentially across rows. All WALKs precede endpoint import;
-all endpoint scans precede ALT work. Keep lean row totals and one physical LAST
-with real row/source identity, once-only bank histories and truthful failure
-prefixes. Exact seven-file scope and COUNT2/CAP80 tests are in the selected plan.
-No implementation precedes the committed plan.
 
 ## Run3 — C156 / larch188: complete
 
