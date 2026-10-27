@@ -4460,7 +4460,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
             valid_fanout=valid_fanout && p.words[9]==uint64_t(grammar_detail::optimize_drift_mode::walk_fanout) &&
               p.words[10]<=radius_spr_rank_capacity && p.words[11]>=1 && p.words[11]<=4;
             if (p.words[11]>1) valid_fanout=valid_fanout && count>=1 && count<=4 &&
-              p.words[2]==uint64_t(grammar_detail::optimize_drift_emission::final) && p.words[12] && p.words[13] &&
+              p.words[12] && p.words[13] &&
               checked_add(p.words[12],p.words[13],fanout_bytes) && checked_mul(fanout_bytes,p.words[11],fanout_bytes);
           }
           if (!valid_fanout) {
