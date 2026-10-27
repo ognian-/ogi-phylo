@@ -23,8 +23,8 @@ fc::model literal(unsigned moves=0){fc::model m{};m.nodes=moves?(moves==4?18:20)
   for(unsigned i=2;i<10;++i)fc::add(m,1,i,i-2,float(i));if(!moves)return m;
   m.state[12][0]=1;m.state[14][0]=2;
   const auto root=[&](uint64_t id,const uint64_t* children,const float* weights,unsigned count){fc::add(m,0,id,0,-0.0f);for(unsigned i=0;i<count;++i)fc::add(m,id,children[i],i,weights[i]);};
-  constexpr uint64_t ag[]{3,4,5,7,8,9,10},cc[]{3,7,8,9,10,12},gg[]{2,3,4,5,8,9,14},agg[]{3,4,5,8,9,16},tt[]{3,4,5,7,10,18};
-  constexpr float agw[]{3,4,5,7,8,9,1},ccw[]{3,7,8,9,1,1},ggw[]{1,3,4,5,8,9,1},aggw[]{3,4,5,8,9,1},ttw[]{3,4,5,7,1,1};
+  constexpr uint64_t ag[]{10,3,4,5,7,8,9},cc[]{10,3,12,7,8,9},gg[]{2,3,4,5,14,8,9},agg[]{16,3,4,5,8,9},tt[]{10,3,4,5,7,18};
+  constexpr float agw[]{1,3,4,5,7,8,9},ccw[]{1,3,1,7,8,9},ggw[]{1,3,4,5,1,8,9},aggw[]{1,3,4,5,8,9},ttw[]{1,3,4,5,7,1};
   root(11,ag,agw,7);fc::add(m,10,2,0,1);fc::add(m,10,6,1,1);root(13,cc,ccw,6);fc::add(m,12,4,0,1);fc::add(m,12,5,1,1);
   root(15,gg,ggw,7);fc::add(m,14,6,0,1);fc::add(m,14,7,1,1);root(17,agg,aggw,6);fc::add(m,16,2,0,1);fc::add(m,16,14,1,1);
   if(moves!=4){m.state[18][0]=3;root(19,tt,ttw,6);fc::add(m,18,8,0,1);fc::add(m,18,9,1,1);}return m;}
