@@ -1420,7 +1420,7 @@ struct automatic_drift_options {
   bool enabled{}, every_step{};
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
   radius_spr_walk_options walk{};
-  radius_spr_collect_options fanout{}; // Strict ranked only, K1..4; inactive in walk_only.
+  radius_spr_collect_options fanout{}; // Strict ranked only, K1..50; inactive in walk_only.
   uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
   fanout_radius_policy fanout_radius{fanout_radius_policy::fixed}; // Ignored disabled.
   // Walk-only verifies and discards its private baseline, then imports only
@@ -1603,7 +1603,9 @@ struct resident_walk_fanout_report {
   sampling_spr_batch_metrics search{};
   uint64_t source_current_bytes{}, controller_current_bytes{};
   resident_walk_fanout_job_report jobs[4]{};
-  resident_collect_rank_report rank[4]{};
+  // Copied metadata only: 46*sizeof(resident_collect_rank_report) more than
+  // the former K4 report. Replay still reuses the same COUNT WORK/OUTPUT owners.
+  resident_collect_rank_report rank[radius_spr_rank_capacity]{};
 };
 struct resident_merger_walk_fanout_report {
   // ONE lifecycle/source/minimum/baseline/endpoint observation. completed and

@@ -1294,8 +1294,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     }
     if (!walk.radius || !walk.pair_cap || !walk.max_steps || walk.max_steps > 4 ||
         (with_fanout && ((policy.fanout_radius == fanout_radius_policy::fixed && !fanout.radius) ||
-          !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > 4)) || !policy.objective_source_bytes) {
-      fail(err,errc::resource_limit,0,"automatic drift needs positive radii/caps/probe limit, steps/K1..4"); return finish(false);
+          !fanout.pair_cap || !fanout.max_moves || fanout.max_moves > radius_spr_rank_capacity)) || !policy.objective_source_bytes) {
+      fail(err,errc::resource_limit,0,"automatic drift needs positive radii/caps/probe limit, steps1..4 and fanout K1..50"); return finish(false);
     }
     if (with_fanout && (fanout.acceptance != radius_spr_collect_acceptance::strict_profitable || fanout.mode != radius_spr_collect_mode::ranked)) {
       fail(err,errc::invalid_graph,0,"automatic drift fanout requires strict ranked collection"); return finish(false);

@@ -1647,8 +1647,8 @@ bool workspace::produce_merger_trees_impl(merge_dag& merger, uint64_t sample_see
   if (indexed && !options_.score_bytes)
     return fail(err,errc::resource_limit,0,"cached radius scans need a positive SCORE limit");
   if (fanout && ((fanout->radius_policy == fanout_radius_policy::fixed && !fanout->operation.radius) || !fanout->operation.pair_cap ||
-      !fanout->operation.max_moves || fanout->operation.max_moves > 4))
-    return fail(err, errc::resource_limit, 0, "endpoint fanout needs positive radius/pair cap and max moves1..4");
+      !fanout->operation.max_moves || fanout->operation.max_moves > radius_spr_rank_capacity))
+    return fail(err, errc::resource_limit, 0, "endpoint fanout needs positive radius/pair cap and max moves1..50");
   if (walking && !validate_radius_spr_walk_selection(checkpoints ? checkpoints->operation : walk->operation, err))
     return false;
   uint64_t last_id{}, slots{}, edges{}, candidates_count{}, ranks_count{}, candidate_bytes{}, rank_bytes{}, bytes{};
@@ -2569,7 +2569,8 @@ bool workspace::spr_trees_impl(const char* prefix, const object_handle* requeste
   const uint64_t max_steps = walk ? walk->max_steps : 1;
   const auto candidate_cap = fanout && fanout->operation.pair_cap > pair_cap ? fanout->operation.pair_cap : pair_cap;
   if (radius_mode) {
-    if (!radius || !pair_cap || !max_epochs || !max_moves || (!all && max_moves > 4) || !max_steps || max_steps > 4)
+    if (!radius || !pair_cap || !max_epochs || !max_moves ||
+        (!all && max_moves > (fanout ? radius_spr_rank_capacity : 4)) || !max_steps || max_steps > 4)
       return fail(err, errc::resource_limit, 0, descent
         ? "SPR descent needs positive radius, pair cap and max epochs"
         : "radius SPR needs positive radius and pair cap");

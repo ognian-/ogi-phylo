@@ -41,7 +41,7 @@ bool records(const radius_spr_collect_job& job, bool batch, error& err) noexcept
       !fits(job.memory, sizeof(memory_budget)) || job.options.memory != job.memory ||
       !job.options.workers || job.options.workers > 256 || !job.algorithm.tile_sites ||
       !job.operation.radius || !job.operation.pair_cap ||
-      (!all && (!job.operation.max_moves || job.operation.max_moves > 4)) ||
+      (!all && (!job.operation.max_moves || job.operation.max_moves > radius_spr_rank_capacity)) ||
       !job.candidates || reinterpret_cast<uintptr_t>(job.candidates) % alignof(radius_spr_candidate) ||
       !job.ranks || reinterpret_cast<uintptr_t>(job.ranks) % alignof(radius_spr_rank) ||
       job.candidate_capacity < job.operation.pair_cap ||
@@ -247,7 +247,7 @@ bool run_radius_spr_collect(radius_spr_collect_job& job, ogi::stop_token stop) n
 
   // A bounded local selection prevents a stop/error from publishing a ranked
   // prefix. No caller rank is meaningful until ranked_moves is published below.
-  radius_spr_rank chosen[4]{}; uint64_t selected{};
+  radius_spr_rank chosen[radius_spr_rank_capacity]{}; uint64_t selected{};
   const auto ranking = clock_ns();
   const auto stopped = [&]() noexcept {
     if (!stop.stop_requested()) return false;
@@ -384,7 +384,7 @@ bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& jo
   const bool all = job.mode == radius_spr_collect_mode::all_profitable;
   if ((job.mode != radius_spr_collect_mode::ranked && !all) ||
       !job.operation.radius || !job.operation.pair_cap ||
-      (all ? job.max_moves != 0 : !job.max_moves || job.max_moves > 4) ||
+      (all ? job.max_moves != 0 : !job.max_moves || job.max_moves > radius_spr_rank_capacity) ||
       job.candidate_capacity < job.operation.pair_cap ||
       job.rank_capacity < (all ? job.operation.pair_cap : job.max_moves) ||
       job.options.memory || !job.options.workers || job.options.workers > 256 || !job.algorithm.tile_sites ||
@@ -502,7 +502,7 @@ bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bo
   }
   if (!succeeded) return false;
   const auto began = clock_ns();
-  radius_spr_rank chosen[4]{}; uint64_t selected{};
+  radius_spr_rank chosen[radius_spr_rank_capacity]{}; uint64_t selected{};
   for (uint64_t i = 0; i < out.pairs; ++i) {
     if (stop.stop_requested()) {
       out.cancelled = true; out.rank_ns = clock_ns()-began;

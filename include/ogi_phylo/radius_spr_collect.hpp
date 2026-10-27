@@ -9,6 +9,9 @@ enum class radius_spr_collect_acceptance : uint8_t {
   nonworsening = 1,
 };
 enum class radius_spr_collect_mode : uint8_t { ranked = 0, all_profitable = 1 };
+// Ranked native jobs accept K1..50 in caller-owned complete spans. Application
+// facades may retain smaller copied histories and impose their own K bound.
+inline constexpr uint64_t radius_spr_rank_capacity = 50;
 struct radius_spr_collect_options {
   uint64_t radius{2}, pair_cap{8}, max_moves{1};
   radius_spr_collect_acceptance acceptance{radius_spr_collect_acceptance::strict_profitable};
@@ -105,7 +108,7 @@ struct radius_spr_parallel_report {
 // explicit matching options.root_boundary in source->genome_storage; external
 // boundary stores are not accepted. A boundary never reseeds source.
 // One baseline query and complete CAP+lookahead enumeration precede scoring;
-// Ranked mode publishes strict topK1..4 after every range joins successfully.
+// Ranked mode publishes strict topK1..50 after every range joins successfully.
 // Explicit all_profitable requires max_moves0 and a pair_cap rank span. It
 // publishes every strict directed record in global traversal order; the full
 // scored journal still contains neutral/worse records in BOTH modes.

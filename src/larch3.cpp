@@ -1782,7 +1782,7 @@ ckit::grammar::native_result prepare_budgeted_command(ckit::context& context,
         if (number < 1 || number > 4) { diagnostics.fail("MAX_STEPS must be 1..4",anchors[i]); return failed(); }
         break;
       case grammar_detail::budgeted_guard::moves:
-        if (number < 1 || number > 4) { diagnostics.fail("MAX_MOVES must be 1..4",anchors[i]); return failed(); }
+        if (number < 1 || number > radius_spr_rank_capacity) { diagnostics.fail("MAX_MOVES must be 1..50",anchors[i]); return failed(); }
         break;
       case grammar_detail::budgeted_guard::cooling:
         if (number > 1000000) { diagnostics.fail("COOL_PPM must be 0..1000000",anchors[i]); return failed(); }
@@ -4565,8 +4565,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         for (size_t i = 0; i < 4; ++i) {
           public_attempt = public_attempt || report.common.baseline[i].add_attempted ||
             report.common.endpoint[i].add_attempted;
-          for (size_t k = 0; k < 4; ++k)
-            public_attempt = public_attempt || report.fanout.rank[k].jobs[i].assignment.add_attempted;
+          for (const auto& rank : report.fanout.rank)
+            public_attempt = public_attempt || rank.jobs[i].assignment.add_attempted;
         }
         if (public_attempt) ++impl_->committed;
         return failed();
@@ -4587,9 +4587,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         bool public_attempt{};
         for (size_t i = 0; i < 4; ++i) {
           public_attempt = public_attempt || report.common.baseline[i].add_attempted;
-          for (size_t k = 0; k < 4; ++k)
-            public_attempt = public_attempt || report.common.level[k].jobs[i].checkpoint.add_attempted ||
-              report.fanout.rank[k].jobs[i].assignment.add_attempted;
+          for (const auto& level : report.common.level)
+            public_attempt = public_attempt || level.jobs[i].checkpoint.add_attempted;
+          for (const auto& rank : report.fanout.rank)
+            public_attempt = public_attempt || rank.jobs[i].assignment.add_attempted;
         }
         if (public_attempt) ++impl_->committed;
         return failed();
@@ -5133,8 +5134,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_walk_neutral(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,PAIR_CAP,MAX_STEPS); uniform nonworsening evolving moves, COUNT/STEPS=1..4; explicit publish.\n"
         "merger_walk_budgeted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); checked expressions/constants, COUNT/STEPS=1..4; explicit publish.\n"
         "merger_walk_checkpoints(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,budget(STEPS,THRESHOLD,BUDGET)); retains every accepted verified level; explicit publish.\n"
-        "merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); same-endpoint strict ranks; shared RADIUS/CAP, MOVES=1..4; explicit publish.\n"
-        "merger_walk_checkpoints_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); checkpoints then same-endpoint strict ranks; shared RADIUS/CAP; explicit publish.\n"
+        "merger_walk_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); same-endpoint strict ranks; shared RADIUS/CAP, MOVES=1..50; explicit publish.\n"
+        "merger_walk_checkpoints_fanout(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,search(STEPS,THRESHOLD,BUDGET,MOVES)); checkpoints then same-endpoint strict ranks; shared RADIUS/CAP, MOVES=1..50; explicit publish.\n"
         "merger_walk_weighted(M,SAMPLE_SEED,MOVE_SEED,START,COUNT,RADIUS,CAP,anneal(STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM)); weighted final endpoint; explicit publish.\n"
         "spr(PREFIX, SEED, START, TRIALS, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"
         "fitch(PREFIX, TREE0[, TREE1[, TREE2[, TREE3]]]);\n"

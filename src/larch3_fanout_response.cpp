@@ -5,6 +5,27 @@
 namespace ogi_phylo::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
+bool bounded_fanout(uint64_t count,const resident_walk_fanout_report& fanout) noexcept {
+  const auto capacity=fanout.operation.max_moves;
+  if (!count || count>4 || !capacity || capacity>radius_spr_rank_capacity) return false;
+  uint64_t ranked{},added{};
+  for (size_t i=0;i<4;++i) {
+    const auto n=fanout.jobs[i].search.ranked_moves;
+    if (n>capacity || (i>=count && n)) return false;
+    ranked+=n;
+  }
+  for (size_t k=0;k<radius_spr_rank_capacity;++k) {
+    const auto& rank=fanout.rank[k]; uint64_t eligible{},accepted{};
+    for (size_t i=0;i<4;++i) {
+      const auto& job=rank.jobs[i]; const auto& assignment=job.assignment;
+      if ((i>=count || k>=capacity) && (job.eligible || assignment.add_attempted || assignment.added)) return false;
+      eligible+=job.eligible; accepted+=assignment.added;
+    }
+    if (rank.eligible!=eligible || rank.added!=accepted || rank.added>rank.eligible) return false;
+    added+=rank.added;
+  }
+  return ranked==fanout.ranked_moves && added==fanout.alternatives_added;
+}
 bool row(FILE* output, const char* tag, const char* builder,
          const number* fields, size_t count,const working_fitch_index_metrics* index=nullptr,
          const resident_spr_budget* scoring=nullptr,bool inner_walk=false) noexcept {
@@ -23,7 +44,7 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
   const auto& common = report.common; const auto& fanout = report.fanout;
   if (!output || !builder || !*builder || !common.count || common.count > 4 ||
       !common.operation.max_steps || common.operation.max_steps > 4 ||
-      !fanout.operation.max_moves || fanout.operation.max_moves > 4) return false;
+      !bounded_fanout(common.count,fanout)) return false;
   size_t name_size{};
   while (builder[name_size]) if (++name_size > 63) return false;
   const auto& before = common.before; const auto& after = common.status;
@@ -101,8 +122,7 @@ bool write_merger_walk_fanout_response(FILE* output, const char* builder,
 
 bool write_merger_walk_fanout_tail(FILE* output, const char* builder, uint64_t count,
     const uint64_t (&ids)[4], const resident_walk_fanout_report& fanout, bool combined) noexcept {
-  if (!output || !builder || !*builder || !count || count > 4 ||
-      !fanout.operation.max_moves || fanout.operation.max_moves > 4) return false;
+  if (!output || !builder || !*builder || !bounded_fanout(count,fanout)) return false;
   size_t name_size{};
   while (builder[name_size]) if (++name_size > 63) return false;
   for (size_t i = 0; i < count; ++i) {
