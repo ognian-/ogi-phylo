@@ -20,6 +20,10 @@ struct working_fitch_index_metrics {
   // Private query scratch ONLY; excludes the retained shared index.
   uint64_t query_workspace_bytes{};
   uint64_t prepare_ns{}, query_ns{};
+  // Actual query scratch allocations and dense marked/dependency entries
+  // initialized once per binding. Sparse reset counts both entries for every
+  // touched row, including suppressed inactive rows and the virtual graft.
+  uint64_t scratch_allocations{},scratch_initialized_entries{},scratch_reset_entries{};
 };
 // Coordinator-only maintenance, separate from candidate queries. Mask bytes
 // count only dirty writes; parent_writes counts changed values, not all rows.

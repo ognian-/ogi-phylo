@@ -15,9 +15,18 @@ class scan_index {
   uint64_t score_{}, ua_score_{};
   bool ready_{};
   const uint64_t growth_rows_{};
+  struct query_scratch {
+    buffer<uint8_t> marked,cells;
+    buffer<uint64_t> pending,touched,queue,support,row_costs;
+    query_scratch() noexcept=default;
+    explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},
+      pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true} {}
+    uint64_t payload_bytes() const noexcept;
+  };
   bool evaluate(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
                 bool include_cache,working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,
-                scan_index* promotion=nullptr,working_fitch_index_promotion_metrics* = nullptr) const noexcept;
+                scan_index* promotion=nullptr,working_fitch_index_promotion_metrics* = nullptr,
+                query_scratch* = nullptr) const noexcept;
  public:
   // Private lexical borrow bound BEFORE dispatch; workers access only their
   // own exact baseline topology (fresh or forked, including inactive slots)
@@ -27,7 +36,17 @@ class scan_index {
     const scan_index* index_{};
     const working_tree* tree_{};
     memory_budget* memory_{};
+    // One worker exclusively uses this binding until its task joins. Only
+    // these private buffers mutate; shared index arrays remain immutable.
+    mutable query_scratch scratch_{};
+    query_lane(const scan_index& index,const working_tree& tree,memory_budget& memory) noexcept
+      :index_{&index},tree_{&tree},memory_{&memory},scratch_{memory} {}
    public:
+    query_lane() noexcept=default;
+    query_lane(query_lane&&) noexcept=default;
+    query_lane& operator=(query_lane&&) noexcept=default;
+    query_lane(const query_lane&)=delete;
+    query_lane& operator=(const query_lane&)=delete;
     bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,error&) const noexcept;
   };
