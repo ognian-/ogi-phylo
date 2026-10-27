@@ -32,7 +32,7 @@ to B1/default while selected outputs remain fresh and serial. STAR MAIN68→62,
 actual bare-default CT MAIN14→13 with17/26/18/edge7, proper COUNT2 and saved PC0
 refresh/owner histories pass. FIRST production27TUs (six shared)30.431s/143132KiB;
 composite Release13 retains FIRST11 plus failed2-only retry .178s; FIRST NEW
-../ogi-phylo-results/campaign146-larch178.4UDc7D/T2 .512/1.400s pass. [App receipts](../ogi-phylo-results/campaign146-larch178.4UDc7D/app-qualification-summary.txt)
+ASan/TSan2 .512/1.400s pass. [App receipts](../ogi-phylo-results/campaign146-larch178.4UDc7D/app-qualification-summary.txt)
 retain twelve commands/zero warnings and the original two-test failure. Test-only
 repairs set the intended whole MAX/explicit SCAN1 profiles and current automatic
 K1 decision counts, preserving independent raw-domain/payload/history checks.
