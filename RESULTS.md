@@ -1,25 +1,43 @@
 # ogi-phylo campaign results
 
-The authorization is **2/5 ACTIVE** from baseline shared 7652847 / C f36bfcf /
-App c6c77c8 / libogi cd0b04f. Run2 completed at the
-[actual checkpoint](../ogi-phylo-results/campaign160-larch192.K6Edx6pS/run2-completion-checkpoint.json),
-2026-10-27 17:05:19.525133 UTC: shared 8814861 / C 08f42c3 / App c4a677d /
-libogi cd0b04f. Root verified 72 frozen entries, Run1 ancestry, four clean trees
-and native idle. Run3 is selected under [CAMPAIGN-161.md](../ckit/CAMPAIGN-161.md);
-two later scopes remain unselected. Complete five campaigns and the final
+The authorization is **3/5 ACTIVE** from baseline shared 7652847 / C f36bfcf /
+App c6c77c8 / libogi cd0b04f. Run3 completed at the
+[actual checkpoint](../ogi-phylo-results/campaign161-larch193.ACYcQLlo/run3-completion-checkpoint.json),
+2026-10-27 17:32:05.829965 UTC: shared 035eced / C 624d394 / App 3cc9e17 /
+libogi cd0b04f. Root verified 72 frozen entries, Run2 ancestry, four clean trees
+and native idle. Run4 is selected under [CAMPAIGN-162.md](../ckit/CAMPAIGN-162.md);
+the final Run5 remains unselected. Complete five campaigns and the final
 audit, then STOP; no sixth. Earlier results, precode plans and failed epochs
 remain unchanged and are never recounted.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c159163--larch191195) owns selection/progress.
 
-## Run3 — selected, unqualified
+## Run4 — selected, unqualified
 
-App193 selects resident commits-only adoption for existing parallel B2..4
-WALK_FANOUT. Remove discarded-trial MAIN planning and unused fanout padding,
-retain actual mode/graft coordinates and copied report facts, and keep B1,
-default native and walk_only paths. No new option, grammar, bank or owner.
+App194 selects explicit parallel scorer scratch-history reclamation beside
+default retention. A token-checked rollback may pop only that trial's scratch
+tail and reuse retained chunks; sequence identity advances while baseline
+addresses and caches stay stable. Partial failed-begin tails remain honest.
+Existing journal CAP and native ownership bounds remain.
 
-See [CAMPAIGN-161.md](../ckit/CAMPAIGN-161.md). These precode commits precede implementation.
+See [CAMPAIGN-162.md](../ckit/CAMPAIGN-162.md). These precode commits precede implementation.
+
+## Run3 — C161 / larch193: complete
+
+App193 adopts commits-only WALK for existing resident B2..4 fanout without a
+new option or owner. All three MAIN planners reserve actual steps and omit
+unused CAP/K history padding; B1, walk_only and native defaults retain their
+paths. Public final24/57/28, checkpoint26/67/34, COUNT2 final30/90/47, RNG and
+import order remain. Private grafts10/11 replace66/133, plans392→2 and history
+214/658→12/15, with zero discarded MAIN rollbacks; refresh remap536→88 B.
+[App receipt](../ogi-phylo-results/campaign161-larch193.ACYcQLlo/app-final-summary.md): all FIRST production,
+Release 12 and NEW ASan/TSan 2 pass, without failures, retries, warnings or
+runtime diagnostics. Production took 28.721 s / 144,704 KiB for 19 TUs;
+ten commands total 113.055 s / 87 TUs, including twelve unchanged shared
+sanitizer-cache TUs, without shared runtime replay. Mode captures fit existing
+padding, report layouts remain, and the one 80 MiB bank is counted once.
+Finite failure/copy checks retain actual public/private prefixes. No general
+performance or biological gain is claimed.
 
 ## Run2 — C160 / larch192: complete
 
