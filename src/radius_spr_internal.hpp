@@ -60,6 +60,10 @@ void begin_segment(radius_spr_walk_job&) noexcept;
 void begin_step(radius_spr_walk_job&, radius_spr_walk_step&) noexcept;
 bool consume_scan(radius_spr_walk_job&, radius_spr_walk_step&, bool complete,
                   uint64_t step_started, ogi::stop_token) noexcept;
+// Bounded uniform caller already counted eligibility, drew through select(),
+// and copied its selected witness. Same budget/replay/final observation leaf.
+bool consume_choice(radius_spr_walk_job&,radius_spr_walk_step&,bool complete,
+                    uint64_t step_started,ogi::stop_token) noexcept;
 // COMPLETE mapped scores are already joined. Publish genuine MAIN history in
 // original record order; no validation/Fitch allocation or commit in this pass.
 bool history_trials(radius_spr_walk_job&, radius_spr_walk_step&, ogi::stop_token) noexcept;
@@ -85,4 +89,5 @@ bool finish_parallel(radius_spr_parallel_job&, bool succeeded, ogi::stop_token, 
 bool accumulate_parallel(radius_spr_parallel_job&,error&) noexcept;
 void rank_candidate(const radius_spr_candidate&,uint64_t ordinal,uint64_t baseline,
                     uint64_t limit,radius_spr_rank* chosen,uint64_t& selected) noexcept;
+bool uniform_eligible(const radius_spr_candidate&,uint64_t baseline,uint64_t threshold) noexcept;
 }

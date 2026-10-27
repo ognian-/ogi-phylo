@@ -33,7 +33,7 @@ bool spans(const radius_spr_walk_job& job, uint64_t& candidates,
           fits(job.candidates, candidates) && fits(job.steps, steps)) ||
     fail(err, errc::overflow, job.id, "radius walk journal/report span overflow");
 }
-bool records(const radius_spr_walk_job& job, bool batch, bool coordinator, error& err) noexcept {
+bool records(const radius_spr_walk_job& job, bool batch, bool coordinator, bool packets,error& err) noexcept {
   if ((job.main_history!=radius_spr_walk_main_history::all_trials &&
        job.main_history!=radius_spr_walk_main_history::commits_only) ||
       (!coordinator && job.main_history!=radius_spr_walk_main_history::all_trials))
@@ -41,6 +41,9 @@ bool records(const radius_spr_walk_job& job, bool batch, bool coordinator, error
   if (job.scoring!=working_fitch_scoring::full_tree && job.scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,job.id,"invalid radius walk scoring policy");
   if (!validate_radius_spr_walk_selection(job.operation, err, job.id)) return false;
+  if(packets&&(!coordinator||job.main_history!=radius_spr_walk_main_history::commits_only||
+      job.operation.selection!=radius_spr_walk_selection::random_uniform||!job.candidate_capacity))
+    return fail(err,errc::invalid_graph,job.id,"bounded uniform WALK requires commits-only coordinator and a positive packet");
   if (!job.working || reinterpret_cast<uintptr_t>(job.working) % alignof(working_tree) ||
       !fits(job.working, sizeof(working_tree)) ||
       !job.memory || reinterpret_cast<uintptr_t>(job.memory) % alignof(memory_budget) ||
@@ -49,7 +52,7 @@ bool records(const radius_spr_walk_job& job, bool batch, bool coordinator, error
       !job.operation.radius || !job.operation.pair_cap || !job.operation.max_steps ||
       !job.candidates || reinterpret_cast<uintptr_t>(job.candidates) % alignof(radius_spr_candidate) ||
       !job.steps || reinterpret_cast<uintptr_t>(job.steps) % alignof(radius_spr_walk_step) ||
-      job.candidate_capacity < job.operation.pair_cap || job.step_capacity < job.operation.max_steps ||
+      (!packets&&job.candidate_capacity < job.operation.pair_cap) || job.step_capacity < job.operation.max_steps ||
       (job.leaf_access != working_fitch_leaf_access::point &&
        job.leaf_access != working_fitch_leaf_access::stream) ||
       (job.status != sampling_job_status::pending &&
@@ -60,7 +63,7 @@ bool records(const radius_spr_walk_job& job, bool batch, bool coordinator, error
 }
 bool preflight(radius_spr_walk_job* jobs, size_t count, memory_budget* controller,
                bool batch, uint64_t aggregate, uint64_t& admission, error& err,
-               bool coordinator = false) noexcept {
+               bool coordinator = false,bool packets = false) noexcept {
   uint64_t job_bytes{};
   if (!jobs || !count || reinterpret_cast<uintptr_t>(jobs) % alignof(radius_spr_walk_job) ||
       !checked_mul(count, sizeof(radius_spr_walk_job), job_bytes) || job_bytes > __SIZE_MAX__ ||
@@ -72,7 +75,7 @@ bool preflight(radius_spr_walk_job* jobs, size_t count, memory_budget* controlle
     return fail(err, errc::invalid_graph, 0, "radius walk records overlap controller");
   uint64_t all_candidates{}, all_steps{}, all_bytes{};
   for (size_t i = 0; i < count; ++i) {
-    if (!records(jobs[i], batch, coordinator, err)) return false;
+    if (!records(jobs[i], batch, coordinator, packets,err)) return false;
     uint64_t candidates{}, steps{};
     if (!spans(jobs[i], candidates, steps, err) ||
         !checked_add(all_candidates, candidates, all_candidates) ||
@@ -230,8 +233,7 @@ uint64_t mix(uint64_t value) noexcept {
 }
 bool eligible(const radius_spr_candidate& candidate, uint64_t baseline,
               uint64_t threshold) noexcept {
-  return candidate.valid && candidate.scored &&
-    (candidate.score <= baseline || candidate.score - baseline <= threshold);
+  return radius_spr_collect_detail::uniform_eligible(candidate,baseline,threshold);
 }
 bool choose(radius_spr_walk_job& job, radius_spr_walk_step& step,
             ogi::stop_token stop) noexcept {
@@ -381,8 +383,9 @@ void radius_spr_walk_detail::begin_step(radius_spr_walk_job& job,radius_spr_walk
   step.temperature = report.temperature_after; step.cooling_step = report.cooling_step_after;
   ++report.attempted_steps;
 }
-bool radius_spr_walk_detail::consume_scan(radius_spr_walk_job& job,radius_spr_walk_step& step,
-    bool complete,uint64_t step_started,ogi::stop_token stop) noexcept {
+namespace {
+bool consume_step(radius_spr_walk_job& job,radius_spr_walk_step& step,
+    bool complete,uint64_t step_started,ogi::stop_token stop,bool chosen) noexcept {
   auto& report=job.report;auto& working=*job.working;
   const bool okay=[&]() noexcept {
       if (step.scan.baseline_scored) {
@@ -394,10 +397,10 @@ bool radius_spr_walk_detail::consume_scan(radius_spr_walk_job& job,radius_spr_wa
         report.score = step.scan.baseline_score; report.ua_score = step.scan.baseline_ua_score;
       }
       if (!complete) {
-        step.cancelled = step.scan.cancelled; return false;
+        step.cancelled = step.cancelled||step.scan.cancelled; return false;
       }
       if (stopped(job, step, stop)) return false;
-      {
+      if(!chosen){
         const auto selection_started = clock_ns();
         const bool selected = [&]() noexcept {
           for (uint64_t c = 0; c < step.scan.pairs; ++c) {
@@ -430,6 +433,7 @@ bool radius_spr_walk_detail::consume_scan(radius_spr_walk_job& job,radius_spr_wa
         step.completed = true; report.no_eligible = true;
         return true;
       }
+      if(!step.selected)return fail(job.problem,errc::invalid_graph,job.id,"radius walk selected witness is absent");
       // Preflight bounds carried spending, and only this checked bound permits
       // an advance. Neither remaining budget nor committed sums can overflow.
       if (step.worsening_delta > job.operation.worsening_budget - report.trajectory_spent_after) {
@@ -475,6 +479,15 @@ bool radius_spr_walk_detail::consume_scan(radius_spr_walk_job& job,radius_spr_wa
     ++report.completed_steps; accumulate(report, step);
   return true;
 }
+} // namespace
+bool radius_spr_walk_detail::consume_scan(radius_spr_walk_job& job,radius_spr_walk_step& step,
+    bool complete,uint64_t started,ogi::stop_token stop) noexcept {
+  return consume_step(job,step,complete,started,stop,false);
+}
+bool radius_spr_walk_detail::consume_choice(radius_spr_walk_job& job,radius_spr_walk_step& step,
+    bool complete,uint64_t started,ogi::stop_token stop) noexcept {
+  return consume_step(job,step,complete,started,stop,true);
+}
 
 bool run_radius_spr_walk(radius_spr_walk_job& job,ogi::stop_token stop) noexcept {
   const auto started=clock_ns();error problem{};uint64_t unused{};
@@ -500,8 +513,8 @@ bool run_radius_spr_walk(radius_spr_walk_job& job,ogi::stop_token stop) noexcept
 
 bool radius_spr_walk_detail::check_jobs(radius_spr_walk_job* jobs, size_t count,
                                        memory_budget* controller, uint64_t aggregate,
-                                       uint64_t& admission, error& err,bool coordinator) noexcept {
-  return preflight(jobs, count, controller, true, aggregate, admission, err,coordinator);
+                                       uint64_t& admission, error& err,bool coordinator,bool packets) noexcept {
+  return preflight(jobs, count, controller, true, aggregate, admission, err,coordinator,packets);
 }
 } // namespace ogi_phylo
 

@@ -77,6 +77,20 @@ struct radius_spr_walk_trajectory_metrics {
   uint64_t aggregate_reserved_bytes{}, scan_ns{}, refresh_ns{}, total_ns{};
   uint64_t refresh_allocations{}, refresh_copy_bytes{}, refresh_remap_bytes{};
 };
+// Logical WALK reports retain the complete FIRST scientific scan per step.
+// trajectory counts actual tasks/wall work from both scoring passes; scan_calls
+// counts first passes. Lookup counters below are the additional physical work,
+// including each joined packet's suffix beyond the selected eligible witness.
+// physical_queries is WALK.query_count + lookup_queries, with no repeated
+// baseline/cache preparation. Packet job/lanes hold ONE actual LAST pass; its
+// complete flag is false for an intentionally prefix-only lookup. CURRENT is
+// refreshed only before another step and remains precommit scratch on return.
+struct radius_spr_walk_uniform_packet_metrics {
+  radius_spr_walk_trajectory_metrics trajectory{};
+  uint64_t scan_packets{},lookup_attempted{},lookup_completed{},lookup_packets{};
+  uint64_t lookup_pairs{},lookup_scored_pairs{},lookup_queries{},lookup_ns{},physical_queries{};
+  bool last_lookup{};
+};
 // Optional caller-owned progress, embedded in one job; no additional owner or
 // journal. Saved pointers are binding comparisons, never dereferenced. Once
 // initialized, preserve these fields between calls; explicitly reset the value
@@ -183,6 +197,6 @@ bool select(radius_spr_walk_job&, radius_spr_walk_step&, ogi::stop_token = {}) n
 // Count controller CURRENT, unique frozen-source CURRENT and work/score LIMITs.
 bool check_jobs(radius_spr_walk_job*, size_t count, memory_budget* controller,
                 uint64_t aggregate, uint64_t& admission, error&,
-                bool coordinator = false) noexcept;
+                bool coordinator = false,bool packets = false) noexcept;
 }
 } // namespace ogi_phylo

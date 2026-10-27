@@ -679,6 +679,11 @@ void radius_spr_collect_detail::rank_candidate(const radius_spr_candidate& candi
   for(auto j=selected-1;j>at;--j)chosen[j]=chosen[j-1];
   chosen[at]=move;
 }
+bool radius_spr_collect_detail::uniform_eligible(const radius_spr_candidate& candidate,
+    uint64_t baseline,uint64_t threshold) noexcept {
+  return candidate.valid&&candidate.scored&&
+    (candidate.score<=baseline||candidate.score-baseline<=threshold);
+}
 bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bool succeeded,
     ogi::stop_token stop, error& err) noexcept {
   if(!accumulate_parallel(job,err))return false;

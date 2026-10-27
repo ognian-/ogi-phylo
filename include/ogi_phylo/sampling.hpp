@@ -453,6 +453,7 @@ struct radius_spr_collect_job;
 struct radius_spr_parallel_job;
 struct radius_spr_ranked_packet_job;
 struct radius_spr_walk_trajectory_metrics;
+struct radius_spr_walk_uniform_packet_metrics;
 struct radius_spr_walk_job;
 struct scored_spr_job;
 struct scored_spr_batch_metrics;
@@ -575,6 +576,14 @@ class sampling_executor {
   // Metrics sum packet tasks/wall time and retain peak workers/reservation.
   bool run_radius_spr_ranked_packets(radius_spr_ranked_packet_job&,
                                     sampling_spr_batch_metrics&, error&) noexcept;
+  // Explicit bounded UNIFORM trajectory. WALK and packet candidates share P
+  // records independent of CAP; commits_only and reuse_scratch are required.
+  // Complete eligible-count scoring precedes the existing chooser draw, then
+  // a second packet pass locates that ordinal using the same baseline/cache.
+  // Lookup work is separate from logical scan counts; a post-draw failure
+  // preserves RNG and observes one failed step without committing MAIN.
+  bool run_radius_spr_walk_uniform_packets(radius_spr_walk_job&,radius_spr_ranked_packet_job&,
+    graph& current,const load_options& refresh,radius_spr_walk_uniform_packet_metrics&,error&) noexcept;
   // Evolving complete-neighborhood nonworsening walks on distinct owners;
   // every accepted trajectory joins/drains before caller endpoint publication.
   bool run_radius_spr_walk(radius_spr_walk_job*, size_t count,
