@@ -1,5 +1,39 @@
 # ogi-phylo / larch3 development plan
 
+## Current five-campaign authorization — C159–163 / larch191–195
+
+The new authorization is **0/5 ACTIVE** from the completed clean baseline
+shared 7652847 / C f36bfcf / App c6c77c8 / libogi cd0b04f. The first scope is
+selected under [CAMPAIGN-159.md](../ckit/CAMPAIGN-159.md); no new campaign result is claimed. Four later scopes
+remain unselected and follow verified results. Complete exactly five new
+campaigns and the final audit, then STOP; no sixth. Previous completed series,
+precode plans and failed epochs are historical and are never recounted.
+
+Advance authored C syntax/semantic rules and concrete larch2 execution parity
+through small compiled interfaces. Reduce demonstrated coupling while watching
+compile time, RSS, rebuild fanout and real ownership costs. Avoid a generic VM,
+registry or speculative framework. Full C and non-ML parity remain unfinished;
+ML/NN is excluded and release qualification is deferred. Root controls four
+native jobs, normally C2 plus App2; authors run no native. Preserve failures and
+retry affected work only, without a compulsory timing or biological win.
+
+The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c159163--larch191195) owns selection/progress.
+
+## Run1 — selected, unqualified
+
+App191 selects parallel checkpoint/every_step WALK_FANOUT for existing
+COUNT1..4, steps1..4 and B2..4. Reuse the one-step coordinator and one bank at
+each level, join and retire borrows before fresh verified assignment and
+ordered checkpoint imports. Keep lean level/row totals and one real physical
+LAST with level,row/source identity. Existing B1/final/walk_only paths remain.
+Exact eight-file ownership and STAR26/67/34 plus CAP64-prefix controls are in
+the committed plan.
+
+See [CAMPAIGN-159.md](../ckit/CAMPAIGN-159.md). Source implementation starts only after these precode commits.
+
+The completed earlier authorization below is retained verbatim as history;
+its completion and STOP statements apply to that earlier series.
+
 ## Current five-campaign authorization — C154–158 / larch186–190
 
 The authorization is **5/5 COMPLETE** from baseline shared 11f6ce4 / C 9f8b611 /
