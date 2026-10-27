@@ -1642,9 +1642,6 @@ ckit::grammar::native_result prepare_optimize_drift_command(ckit::context& conte
     if (!numeric_expression{context,diagnostics,number,true,value.words[environment_word]}.read(folded)) return failed();
     const auto use=range_source(context,number);
     if (folded<rule.minimum || folded>rule.maximum) { diagnostics.fail(rule.message,use); return failed(); }
-    if (policy.words[11]>1 && folded!=1) {
-      diagnostics.fail("parallel fanout requires COUNT1",use); return failed();
-    }
     if (!checked_mul(value.words[11],window,identities) || !checked_mul(identities,folded,identities) ||
         !checked_add(value.words[7],identities-1,last_id)) {
       diagnostics.fail("START + TOTAL * (STAGES + ATTEMPTS) * COUNT - 1 exceeds uint64",use); return failed();
@@ -4465,7 +4462,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           else {
             valid_fanout=valid_fanout && p.words[9]==uint64_t(grammar_detail::optimize_drift_mode::walk_fanout) &&
               p.words[10]<=radius_spr_rank_capacity && p.words[11]>=1 && p.words[11]<=4;
-            if (p.words[11]>1) valid_fanout=valid_fanout && count==1 &&
+            if (p.words[11]>1) valid_fanout=valid_fanout && count>=1 && count<=4 &&
               p.words[2]==uint64_t(grammar_detail::optimize_drift_emission::final) && p.words[12] && p.words[13] &&
               checked_add(p.words[12],p.words[13],fanout_bytes) && checked_mul(fanout_bytes,p.words[11],fanout_bytes);
           }
@@ -5303,7 +5300,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS[,fanout(K,B,WORK,OUTPUT)])[,COUNT]);\n"
         "  COUNT1..4 (default1); four minimum modes only (including UA-free); weighted or ALL normal rounds; SELECT uniform|weighted, EMIT final|checkpoints, final STEPS1..64/checkpoints STEPS1..4, ATTEMPTS1..4.\n"
         "  drift(walk_only,SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS) publishes accepted moves only, with no baseline occurrence or fanout.\n"
-        "  Optional fanout uses K1..50 and B1..4; B2..4 requires final, COUNT1 and positive per-lane WORK/OUTPUT limits. Omitted fanout stays K1/B1; radius follows endpoint depth.\n"
+        "  Optional fanout uses K1..50 and B1..4; B2..4 requires final, COUNT1..4 and positive per-lane WORK/OUTPUT limits. Omitted fanout stays K1/B1; radius follows endpoint depth.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"

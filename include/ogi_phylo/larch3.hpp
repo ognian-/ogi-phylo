@@ -1448,7 +1448,7 @@ enum class automatic_drift_mode : uint8_t { walk_fanout = 0, walk_only = 1 };
 // Final-only producers retain aggregate/LAST observations and a dynamic step
 // journal. Checkpoint producers retain their separate four-level report bound.
 inline constexpr uint64_t final_walk_step_capacity = 64;
-// B1 retains serial scanning/replay. COUNT1/final B2..4 uses one explicit bank
+// B1 retains serial scanning/replay. Final COUNT1..4/B2..4 uses one explicit bank
 // for coordinator WALK, endpoint SCAN, then selected assignment/preparation.
 // OUTPUT serves as SCORE during WALK/SCAN and is empty before assignment reuse.
 struct fanout_materialization_options {
@@ -1459,7 +1459,7 @@ struct automatic_drift_options {
   uint64_t sample_seed{}, objective_source_bytes{uint64_t{128} << 20};
   radius_spr_walk_options walk{}; // Final steps1..64; every_step checkpoints1..4.
   radius_spr_collect_options fanout{}; // Strict ranked only, K1..50; inactive in walk_only.
-  fanout_materialization_options materialization{}; // B2..4: COUNT1, final-only.
+  fanout_materialization_options materialization{}; // B2..4: COUNT1..4, final-only.
   uint64_t max_attempts{1}; // Fresh CURRENT batches per patience trigger, 1..4; ignored disabled.
   fanout_radius_policy fanout_radius{fanout_radius_policy::fixed}; // Ignored disabled.
   // Walk-only verifies and discards its private baseline, then imports only
@@ -1473,7 +1473,7 @@ struct resident_current_objective_report {
   minimum_mutation_report preparation{}; // Raw CURRENT DP, no sampling/Fitch.
   resident_spr_budget source{}, controller{}; // Retired owners, once each.
 };
-// ONE parallel endpoint scan. Global native geometry describes original MAIN;
+// One endpoint SCAN phase and its actual physical LAST. Native geometry describes original MAIN;
 // these four range observations describe fresh dense SOURCE owners. The bank
 // WORK/OUTPUT histories live only in materialization_waves across all phases.
 struct resident_fanout_scan_lane_report {
@@ -1488,8 +1488,16 @@ struct resident_fanout_scan_report {
   radius_spr_parallel_report native{};
   sampling_spr_batch_metrics batch{};
   resident_fanout_scan_lane_report lanes[4]{};
+  // One bank scans rows sequentially. batch/native/lanes are the actual LAST;
+  // total_batch is the phase SUM with peak workers/reservation, never an owner.
+  uint64_t count{}, attempted_scans{}, completed_scans{}, last_row{};
+  sampling_spr_batch_metrics total_batch{};
 };
-// ONE coordinator trajectory and its actual LAST physical scan. Task SUMs
+struct resident_parallel_walk_row_report {
+  bool attempted{}, completed{};
+  radius_spr_walk_trajectory_metrics execution{};
+};
+// One coordinator row phase and its actual LAST physical scan. Task SUMs
 // belong to execution; no outer COUNT-job task or LAST batch is fabricated.
 // Bank WORK/OUTPUT histories remain only in materialization_waves and include
 // WALK/SCAN/GEN/PREP once. Logical MAIN history stays in the normal WALK row.
@@ -1498,6 +1506,10 @@ struct resident_parallel_walk_report {
   radius_spr_walk_trajectory_metrics execution{};
   radius_spr_parallel_report last_scan{};
   resident_fanout_scan_lane_report lanes[4]{};
+  uint64_t count{}, attempted_rows{}, completed_rows{}, last_row{};
+  // Lean per-row SUMs only. Physical geometry is copied once above, and stays
+  // with its real row if a later row never starts a physical scan.
+  resident_parallel_walk_row_report rows[4]{};
 };
 struct resident_auto_drift_row {
   uint64_t id{};

@@ -221,15 +221,22 @@ bool inspect_drift(const resident_merger_auto_chunk_report& r,drift_totals& tota
   const auto& work=r.work;
   const auto& operation=r.operation.drift;
   const bool walk_only=operation.mode==automatic_drift_mode::walk_only;
-  if (!valid_drift_mode(operation)||!materialization_count(operation,r.count)) return false;
+  if (!r.count||r.count>4||!valid_drift_mode(operation)||!materialization_count(operation,r.count)) return false;
+  uint64_t selected[4]{};for(size_t row=0;row<r.count;++row)selected[row]=work.last[row].fanout_ranked;
   if(!walk_only&&!validate_fanout_materialization_report(operation.materialization,operation.fanout,
-      work.fanout_materialization_waves))return false;
+      work.fanout_materialization_waves,nullptr,r.count,selected))return false;
   if(!walk_only&&!validate_fanout_parallel_scan(operation.materialization,operation.fanout,
-      work.fanout_parallel_scan))return false;
+      work.fanout_parallel_scan,nullptr,r.count))return false;
   if(!walk_only&&!validate_parallel_walk_report(operation.materialization,operation.walk,
-      work.walk_parallel,work.last[0].id))return false;
-  if(!walk_only&&operation.materialization.lanes>1&&work.last[0].last.attempted&&
-     !work.walk_parallel.attempted)return false;
+      work.walk_parallel,work.last[0].id,nullptr,r.count))return false;
+  if(!walk_only&&operation.materialization.lanes>1){
+    for(size_t row=0;row<r.count;++row)if(work.last[row].last.attempted&&
+        !work.walk_parallel.rows[row].attempted)return false;
+    if(work.fanout_parallel_scan.attempted&&
+       work.fanout_parallel_scan.source_id!=work.last[work.fanout_parallel_scan.last_row].id)return false;
+    for(size_t lane=0;lane<work.fanout_materialization_waves.last_count;++lane){const auto& l=work.fanout_materialization_waves.last[lane];
+      if(l.source_id!=work.last[l.row].id)return false;}
+  }
   if (walk_only) for (size_t i=0;i<r.count;++i) {
     const auto& row=work.last[i];
     if (row.fanout_ranked || row.fanout_added || row.fanout_status!=sampling_job_status::pending ||

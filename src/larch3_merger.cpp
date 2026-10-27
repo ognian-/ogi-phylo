@@ -1291,9 +1291,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     }
     const bool with_fanout = policy.mode == automatic_drift_mode::walk_fanout;
     if (with_fanout && (!policy.materialization.lanes || policy.materialization.lanes>4 ||
-        (policy.materialization.lanes>1 && (count!=1 || policy.every_step ||
+        (policy.materialization.lanes>1 && (policy.every_step ||
           !policy.materialization.work_bytes || !policy.materialization.output_bytes)))) {
-      fail(err,errc::resource_limit,0,"parallel fanout materialization requires COUNT1/final and positive WORK/OUTPUT limits");
+      fail(err,errc::resource_limit,0,"parallel fanout materialization requires COUNT1..4/final and positive WORK/OUTPUT limits");
       return finish(false);
     }
     if (!policy.max_attempts || policy.max_attempts > 4) {
