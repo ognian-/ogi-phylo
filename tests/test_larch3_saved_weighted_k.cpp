@@ -73,7 +73,7 @@ bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,invento
   if(!w.load("input",path,source,e)||!w.begin_merger("builder",source,h,r,e)||!w.drop_graph(source,e))return false;
   for(unsigned i=0;i<16;++i){char name[24]{};snprintf(name,sizeof name,"held%u",i);if(!w.load(name,path,held.h[i],e))return false;}return w.object_count()==16;}
 larch3::automatic_run_options policy(uint64_t k){larch3::automatic_run_options p{};p.total_iterations=2;auto& r=p.rounds;r.sample_seed=1979;r.max_iterations=1;r.patience=4;
-  r.source_bytes=r.initial_tree_bytes=32*mib;r.sampling_policy=minimum_sampling_policy::full_minimum_trees;r.selection.switch_after=__UINT64_MAX__;r.selection.selection_seed=1979;r.selection.radius=2;r.selection.pair_cap=64;
+  r.source_bytes=r.initial_tree_bytes=32*mib;r.sampling_policy=minimum_sampling_policy::full_minimum_trees;r.selection.switch_after=__UINT64_MAX__;r.selection.selection_seed=1979;r.selection.radius=2;r.selection.pair_cap=68;
   r.radii.max_stages=1;r.radii.refresh_whole=true;r.radii.refresh_seed=1979;r.radii.refresh_source_bytes=32*mib;r.explicit_scan_lanes=r.explicit_scoring=true;
   auto& s=r.radii.scoring;s.parsimony_coefficient=3;s.novelty_coefficient=1;s.delta_ceiling=-1;s.max_moves=k;s.query_bytes=16*mib;s.scan_lanes=s.evaluation_lanes=4;s.evaluation_work_bytes=4*mib;s.evaluation_output_bytes=16*mib;return p;}
 bool number(const char* line,const char* key,uint64_t expected){char needle[128]{};snprintf(needle,sizeof needle," %s=",key);const auto* at=strstr(line,needle);if(!at)return false;at+=strlen(needle);if(*at<'0'||*at>'9')return false;
@@ -116,7 +116,7 @@ void run(const char* path,const char* directory,uint64_t k,bool scripted){memory
   {larch3::workspace w{main,options()};larch3::merger_handle h{};inventory held{};REQUIRE(open(w,path,h,held,e));const auto* input=w.graph_view(held.h[0],e);REQUIRE(input);fitch_test::frozen frozen{*input};
     const auto current=main.current(),reserved=w.reserved_bytes();larch3::command_frontend frontend{parse};larch3::resident_merger_optimize_status_report status{};
     for(unsigned i=0;i<2;++i){expected p{};REQUIRE(oracle(k,i,p));FILE* out=tmpfile();REQUIRE(out);
-      if(scripted){char command[512]{};snprintf(command,sizeof command,"merger_optimize_begin(builder,1979,12,0,sampling(minimum_uniform,33554432,33554432),rounds(1+1,4,1,64,0,execution(4,4,4194304,16777216,scoring(3,1,16777216)),%s));",k==4?"2+2":"2*3");
+      if(scripted){char command[512]{};snprintf(command,sizeof command,"merger_optimize_begin(builder,1979,12,0,sampling(minimum_uniform,33554432,33554432),rounds(1+1,4,1,68,0,execution(4,4,4194304,16777216,scoring(3,1,16777216)),%s));",k==4?"2+2":"2*3");
         REQUIRE(submit(frontend,w,i?"merger_optimize_step(builder,1);":command,out,e));}
       else{larch3::resident_merger_auto_chunk_report r{};if(!i)REQUIRE(w.begin_merger_automatic(h,12,policy(k),r,e));else REQUIRE(w.step_merger_automatic(h,1,r,e));report(r,k,i,p);REQUIRE(larch3::write_merger_optimize_chunk_response(out,"copied",!i,r));}
       response(out,!i,k,i,p);fclose(out);REQUIRE(w.inspect_merger_automatic(h,status,e));const auto& s=status.state.operation.rounds.radii.scoring;
