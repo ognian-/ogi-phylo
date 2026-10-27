@@ -1,16 +1,41 @@
 # ogi-phylo campaign results
 
-The authorization is **1/5 ACTIVE** from baseline
-shared11f6ce4/C9f8b611/Appc118aff/libogi cd0b04f. Run1 completed once at the
-[actual checkpoint](../ogi-phylo-results/campaign154-larch186.rogU27hq/run1-completion-checkpoint.json),
-2026-10-27 11:47:24.348890 UTC: shared1d1454b/Cfc9a94f/App8519588/libogi
-cd0b04f, 71 frozen entries, ancestry and four-clean/native-idle verified.
-Run2 is selected under [CAMPAIGN-155.md](../ckit/CAMPAIGN-155.md); no Run2 result is claimed.
-Three later scopes remain unselected. Finish exactly five verified campaigns
-and final audit, then STOP; no sixth. Prior authorizations remain unchanged
-history and are never recounted.
+The authorization is **2/5 ACTIVE** from baseline
+shared11f6ce4/C9f8b611/Appc118aff/libogi cd0b04f. Run2 completed once at the
+[actual checkpoint](../ogi-phylo-results/campaign155-larch187.10JjMvqR/run2-completion-checkpoint.json),
+2026-10-27 12:34:56.508900 UTC: shared8cfbf8f/Cbfba277/Appbf21f76/libogi
+cd0b04f,64 frozen entries, ancestry and four-clean/native-idle verified.
+Run3 is selected under [CAMPAIGN-156.md](../ckit/CAMPAIGN-156.md); no Run3 result is claimed.
+Two later scopes remain unselected. Finish exactly five verified campaigns
+and final audit, then STOP; no sixth. Earlier results and failed epochs remain
+unchanged and are never recounted.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c154158--larch186190) owns selection/progress.
+
+## Run2 — C155 / larch187: complete
+
+App187 source `bf21f76` adds native coordinator-driven ONE-step parallel
+retained WALK using caller CURRENT and existing lane WORK/SCORE/pool. Mapped
+scoring precedes genuine ordered MAIN trials/rollbacks without extra Fitch;
+common selection/replay preserves RNG, weighted budget and continuation.
+Three tiny fixed-C-UA segments pin choices3/1/5 and MAIN slots11/25→16/45→21/65;
+STAR pins graft66 then133 and complete68-record/two-invalid continuation.
+[App receipt](../ogi-phylo-results/campaign155-larch187.10JjMvqR/app-final-summary.md):
+all FIRST PASS, production40TUs (2shared)58.250s/145316KiB, Release10/.640s and
+NEW ASan/TSan2/.161/.325s. Ten commands exit0 with seven inherited compile
+warnings, no runtime diagnostics/failures/retries. Actual history metadata adds
+32B each to step/report/job; continuation/executor/parallel records remain.
+Caller snapshots/remapping, physical scoring and serial MAIN history are real
+costs. Max_steps1/native only; no larch3 policy/DTO, new owner/quota or speed claim.
+
+## Run3 — selected, unqualified
+
+Run3 selects the native full coordinator WALK trajectory. Caller FIRST CURRENT
+is mutable scratch under one separately admitted LIMIT; refresh only before
+another committed step, after retiring lane WORK. Rebuild the explicit UA
+boundary and reuse prior chosen scores without serial Fitch. Keep final CURRENT
+as precommit scratch and no fallible work after terminal commit. Separate lean
+summary; no old-report growth, callback or larch3 wrapper. See the selected plan.
 
 ## Run1 — C154 / larch186: complete
 
@@ -30,14 +55,6 @@ assertions; warning-only `0c3c2b4` preserves two unconditional failure returns.
 Original epochs remain, with no production or passing-nine replay. Options72→96B,
 fixed report4576B and chunk34744→39368B are measured metadata costs; the science
 bank reserves80MiB once. No speedup, new authored B policy or full parity claim.
-
-## Run2 — selected, unqualified
-
-Run2 selects native coordinator-driven one-step parallel retained WALK on a
-caller-supplied compact CURRENT tree. Mapped scanning precedes real MAIN
-trial-only history and common post-scan selection/replay; no nested pool,
-clone, fabricated padding or larch3 policy exposure. Exact six-path scope and
-finite controls are in the selected plan.
 
 ## Completed authorizations — unchanged history
 
