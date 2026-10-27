@@ -49,13 +49,13 @@ void direct(const char* path,bool poison){memory_budget main{64*mib},scratch{16*
     const auto& c=r.common;const auto& good=c.level[0];const auto& failed=c.level[1];const auto& a=failed.jobs[0].checkpoint;physical(r.fanout.checkpoint_walk,poison);bank(r.fanout.materialization_waves);
     CHECK(c.reserved_bytes==248*mib&&c.baseline_added==1&&c.checkpoint_added==1&&c.attempted_levels==2&&c.completed_levels==1&&c.checkpoint_eligible==(poison?2u:1u)&&
       c.merge.graphs_added==3&&c.merge.source_nodes==31&&c.merge.source_edges==28&&c.merge.add_calls==(poison?4u:3u)&&c.merge.add_failures==uint64_t(poison)&&c.status.phase==(poison?larch3::merger_phase::failed:larch3::merger_phase::ready)&&
-      good.joined&&good.successful&&good.verified&&good.completed&&good.added==1&&good.jobs[0].checkpoint.added&&good.jobs[0].segment.last.chosen_index==28&&good.jobs[0].segment.last.move.new_parent==66&&
+      good.joined&&good.successful&&good.verified&&good.completed&&good.added==1&&good.jobs[0].checkpoint.added&&good.jobs[0].segment.last.chosen_index==28&&good.jobs[0].segment.last.move.new_parent==10&&
       !good.search.started&&!failed.search.started&&!c.phase.search.started&&!c.phase.parallel_walk.attempted&&!r.fanout.attempted&&!r.fanout.parallel_scan.attempted&&!r.fanout.alternatives_added&&
       !c.source_budget.current_bytes&&!c.controller.current_bytes&&!c.working[0].current_bytes&&!c.assigned[0].current_bytes&&!c.phase.jobs[0].scoring_budget.limit_bytes&&!c.phase.jobs[0].scoring_budget.allocations);
     CHECK(failed.attempted&&!failed.completed&&!failed.added&&failed.joined==poison&&failed.successful==poison&&failed.verified==poison&&a.attempted==poison&&a.verified==poison&&a.add_attempted==poison&&!a.added&&
       c.final[0].accepted_steps==(poison?2u:1u)&&c.final[0].checkpoint_added==1&&c.final[0].score_known&&c.final[0].score==6&&!c.final[0].ua_score&&c.final[0].rng_state==(poison?12565115488136481963ULL:1164400668813283478ULL)&&
-      c.phase.jobs[0].working.node_slots==(poison?134u:67u)&&c.phase.jobs[0].working.edge_slots==(poison?393u:180u));
-    if(poison)CHECK(a.score==6&&!a.ua_score&&a.nodes==12&&a.edges==11&&a.problem==errc::resource_limit&&failed.jobs[0].segment.last.chosen_index==61&&failed.jobs[0].segment.last.move.new_parent==133);
+      c.phase.jobs[0].working.node_slots==(poison?12u:11u)&&c.phase.jobs[0].working.edge_slots==(poison?15u:12u));
+    if(poison)CHECK(a.score==6&&!a.ua_score&&a.nodes==12&&a.edges==11&&a.problem==errc::resource_limit&&failed.jobs[0].segment.last.chosen_index==61&&failed.jobs[0].segment.last.move.new_parent==11);
     else CHECK(!failed.jobs[0].segment.rng_draws&&!failed.jobs[0].segment.accepted_steps&&!failed.jobs[0].segment.last.history_attempted);
     copied(r,poison);if(!poison){larch3::object_handle out{};REQUIRE(w.publish_merger_prepared("prefix",h,out,pub,e));const auto* g=w.graph_view(out,e);REQUIRE(g);CHECK(wr::science(*g,literal(true),scratch,e,'h'));}
     else{larch3::object_handle denied{};larch3::resident_merger_publish_report p{};CHECK(!w.publish_merger("poisoned",h,denied,p,e)&&!denied.owner);}

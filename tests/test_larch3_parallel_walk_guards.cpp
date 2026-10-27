@@ -28,19 +28,19 @@ larch3::fanout_materialization_options material(){return {4,4*mib,16*mib};}
 bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,error& e){larch3::object_handle source{};larch3::resident_merger_begin_report r{};
   return w.load("source",path,source,e)&&w.begin_merger("builder",source,h,r,e)&&w.drop_graph(source,e);}
 void private_prefix(const radius_spr_walk_report& r,const spr_metrics* main,const larch3::resident_parallel_walk_report& p){
-  CHECK(p.attempted&&!p.completed&&p.source_id==16&&p.execution.scan_calls==2&&p.execution.refresh_attempted==1&&p.execution.refresh_completed==1&&p.execution.refresh_remap_bytes==536&&
+  CHECK(p.attempted&&!p.completed&&p.source_id==16&&p.execution.scan_calls==2&&p.execution.refresh_attempted==1&&p.execution.refresh_completed==1&&p.execution.refresh_remap_bytes==88&&
     p.execution.workers_requested==4&&p.execution.workers_used==4&&p.execution.submitted==4&&p.execution.succeeded==4&&!p.execution.failed&&!p.execution.cancelled&&
-    !p.last_scan.journal_complete&&p.last_scan.scan.incomplete&&!p.last_scan.scan.complete&&p.last_scan.scan.pairs==64&&p.last_scan.scan.initial_nodes==11&&p.last_scan.scan.initial_node_slots==67&&p.last_scan.initialized_lanes==1);
+    !p.last_scan.journal_complete&&p.last_scan.scan.incomplete&&!p.last_scan.scan.complete&&p.last_scan.scan.pairs==64&&p.last_scan.scan.initial_nodes==11&&p.last_scan.scan.initial_node_slots==11&&p.last_scan.initialized_lanes==1);
   CHECK(r.attempted&&r.attempted_steps==2&&r.completed_steps==1&&r.accepted_steps==1&&r.neutral_commits==1&&r.score_known&&r.score==6&&!r.ua_score&&r.rng_draws==1&&r.final_rng_state==1164400668813283478ULL&&
-    r.node_slots==67&&r.edge_slots==180&&!r.last.selected&&!r.last.committed&&!r.last.rng_draws&&!r.last.history_attempted&&!r.last.history_complete&&r.query_count==58);
-  if(main)CHECK(main->node_slots==67&&main->edge_slots==180&&main->trial_started==57&&main->trial_rolled_back==56&&main->trial_committed==1);
+    r.node_slots==11&&r.edge_slots==12&&!r.last.selected&&!r.last.committed&&!r.last.rng_draws&&!r.last.history_attempted&&!r.last.history_complete&&r.query_count==58);
+  if(main)CHECK(main->node_slots==11&&main->edge_slots==12&&main->trial_started==1&&!main->trial_rolled_back&&main->trial_committed==1);
   CHECK(p.lanes[0].initialized&&!p.lanes[1].initialized&&!p.lanes[2].initialized&&!p.lanes[3].initialized);}
 void bank_retired(const larch3::resident_parallel_evaluation_report& b){CHECK(b.lanes==4&&b.lane_reserved_bytes==80*mib&&b.working.owners==4&&b.assigned.owners==4&&
     b.working.limit_bytes==16*mib&&b.assigned.limit_bytes==64*mib&&!b.working.current_bytes&&!b.assigned.current_bytes&&!b.attempted&&!b.generated&&!b.submitted&&!b.last_count&&!b.preparation_attempted);}
 void wire(FILE* f){REQUIRE(!fflush(f)&&!fseek(f,0,SEEK_SET));char line[32768]{};REQUIRE(fgets(line,sizeof line,f));
   CHECK(strstr(line," walk_parallel_attempted=1 ")&&strstr(line," walk_parallel_completed=0 ")&&strstr(line," walk_parallel_source_id=16 ")&&
     strstr(line," walk_parallel_scan_calls=2 ")&&strstr(line," walk_parallel_refresh_completed=1 ")&&strstr(line," walk_parallel_submitted=4 ")&&
-    strstr(line," walk_parallel_refresh_remap_bytes=536 ")&&strstr(line," walk_parallel_scan_pairs=64 ")&&!strstr(line," walk_parallel_scan_batch_"));}
+    strstr(line," walk_parallel_refresh_remap_bytes=88 ")&&strstr(line," walk_parallel_scan_pairs=64 ")&&!strstr(line," walk_parallel_scan_batch_"));}
 void copied(const larch3::resident_merger_walk_fanout_report& r){FILE* f=tmpfile();REQUIRE(f);CHECK(larch3::write_merger_walk_fanout_response(f,"copied",r));wire(f);fclose(f);
   for(unsigned i=0;i<8;++i){auto bad=r;auto& p=bad.common.phase.parallel_walk;
     if(i==0)p.last_scan.active_lanes=5;if(i==1)++p.source_id;if(i==2)p.execution.refresh_completed=2;if(i==3)p.lanes[0].begin=1;
@@ -73,7 +73,7 @@ void saved_failure(const char* path){memory_budget main{64*mib},scratch{16*mib};
     CHECK(x.attempted_drifts==1&&!x.completed_drifts&&!x.escapes&&x.public_add_attempts==2&&x.drift[0].start==16&&x.drift[0].baseline_added==1&&!x.drift[0].endpoint_added&&!x.drift[0].alternatives_added&&
       row.id==16&&row.status==sampling_job_status::failed&&row.score_known&&row.score==6&&!row.ua_score&&row.accepted_steps==1&&row.neutral_commits==1&&row.rng_draws==1&&row.final_rng_state==1164400668813283478ULL&&
       !row.last.selected&&!row.last.committed&&!row.last.history_attempted&&x.walk_parallel.attempted&&!x.walk_parallel.completed&&x.walk_parallel.source_id==16&&x.walk_parallel.execution.scan_calls==2&&
-      x.walk_parallel.execution.refresh_completed==1&&x.walk_parallel.execution.refresh_remap_bytes==536&&x.walk_parallel.execution.submitted==4&&x.walk_parallel.execution.succeeded==4&&x.walk_parallel.last_scan.scan.pairs==64&&
+      x.walk_parallel.execution.refresh_completed==1&&x.walk_parallel.execution.refresh_remap_bytes==88&&x.walk_parallel.execution.submitted==4&&x.walk_parallel.execution.succeeded==4&&x.walk_parallel.last_scan.scan.pairs==64&&
       !x.walk_parallel.last_scan.journal_complete&&!x.fanout_parallel_scan.attempted);bank_retired(x.fanout_materialization_waves);
     CHECK(x.rounds.merge.graphs_added==4&&x.rounds.merge.add_calls==4&&!x.rounds.merge.add_failures&&x.rounds.merge.source_nodes==40&&x.rounds.merge.source_edges==36);
     larch3::resident_merger_optimize_status_report before{},after{};REQUIRE(w.inspect_merger_automatic(h,before,e));CHECK(before.ready&&before.usable&&!before.stale&&before.state.progress.failed&&before.state.progress.mutation_revision==before.current_revision);

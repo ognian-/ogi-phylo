@@ -35,10 +35,10 @@ bool open(larch3::workspace& w,const char* path,larch3::merger_handle& h,error& 
 void bank(const larch3::resident_parallel_evaluation_report& b){CHECK(b.lanes==4&&b.lane_reserved_bytes==80*mib&&b.working.owners==4&&b.assigned.owners==4&&b.working.limit_bytes==16*mib&&b.assigned.limit_bytes==64*mib&&
   !b.working.current_bytes&&!b.assigned.current_bytes&&!b.attempted&&!b.generated&&!b.last_count&&!b.submitted&&!b.preparation_attempted&&!b.last_batch.started&&!b.last_preparation_batch.started);}
 void walked(const larch3::resident_parallel_walk_report& p){const auto& e=p.execution;CHECK(p.attempted&&p.completed&&p.count==2&&p.attempted_rows==2&&p.completed_rows==2&&p.last_row==1&&p.source_id==17&&
-    e.scan_calls==4&&e.refresh_attempted==2&&e.refresh_completed==2&&e.refresh_remap_bytes==536&&e.workers_used==4&&e.submitted==16&&e.succeeded==16&&!e.failed&&!e.cancelled&&
-    p.last_scan.journal_complete&&p.last_scan.scan.complete&&p.last_scan.scan.pairs==68&&p.last_scan.scan.initial_nodes==11&&p.last_scan.scan.initial_node_slots==67&&p.last_scan.initialized_lanes==4);
+    e.scan_calls==4&&e.refresh_attempted==2&&e.refresh_completed==2&&e.refresh_remap_bytes==88&&e.workers_used==4&&e.submitted==16&&e.succeeded==16&&!e.failed&&!e.cancelled&&
+    p.last_scan.journal_complete&&p.last_scan.scan.complete&&p.last_scan.scan.pairs==68&&p.last_scan.scan.initial_nodes==11&&p.last_scan.scan.initial_node_slots==11&&p.last_scan.initialized_lanes==4);
   for(unsigned i=0;i<4;++i){const auto& row=p.rows[i];if(i<2)CHECK(row.attempted&&row.completed&&row.execution.scan_calls==2&&row.execution.refresh_attempted==1&&row.execution.refresh_completed==1&&
-      row.execution.refresh_remap_bytes==536&&row.execution.workers_used==4&&row.execution.submitted==8&&row.execution.succeeded==8&&!row.execution.failed&&!row.execution.cancelled);
+      row.execution.refresh_remap_bytes==88&&row.execution.workers_used==4&&row.execution.submitted==8&&row.execution.succeeded==8&&!row.execution.failed&&!row.execution.cancelled);
     else CHECK(!row.attempted&&!row.completed&&!row.execution.scan_calls&&!row.execution.submitted);
     CHECK(p.lanes[i].initialized&&p.lanes[i].status==sampling_job_status::succeeded&&p.lanes[i].begin==17*i&&p.lanes[i].end==17*(i+1));}}
 void later_scan(const larch3::resident_fanout_scan_report& p){CHECK(p.attempted&&p.count==2&&p.attempted_scans==2&&p.completed_scans==1&&p.last_row==1&&p.source_id==17&&
