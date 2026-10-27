@@ -2211,7 +2211,7 @@ bool check_parallel_walk(radius_spr_walk_job& walk,radius_spr_parallel_job& para
          intersects(r,{l.memory,sizeof(memory_budget)}))return false;}
   }
   error problem{};uint64_t walk_admission{},parallel_admission{};bool output_safe{};
-  if(!radius_spr_walk_detail::check_jobs(&walk,1,options.memory,options.aggregate_owned_bytes,walk_admission,problem)){
+  if(!radius_spr_walk_detail::check_jobs(&walk,1,options.memory,options.aggregate_owned_bytes,walk_admission,problem,true)){
     err=problem;return false;}
   if(!radius_spr_collect_detail::check_parallel(parallel,metrics,err,output_safe,options.memory,
       options.aggregate_owned_bytes,parallel_admission,problem)){if(output_safe)err=problem;return false;}
@@ -2285,7 +2285,8 @@ bool parallel_walk_step(sampling_executor& executor,radius_spr_walk_job& walk,
   step.scan.initial_node_slots=initial_node_slots;step.scan.initial_edge_slots=initial_edge_slots;
   bool complete=scanned;
   if(!scanned){walk.problem=problem;walk.status=parallel.status;}
-  else complete=radius_spr_walk_detail::history_trials(walk,step,stop);
+  else if(walk.main_history==radius_spr_walk_main_history::all_trials)
+    complete=radius_spr_walk_detail::history_trials(walk,step,stop);
   step.scan.live_nodes=walk.working->live_node_count();step.scan.live_edges=walk.working->live_edge_count();
   step.scan.node_slots=walk.working->node_slots();step.scan.edge_slots=walk.working->edge_slots();
   step.scan.allocation_delta=walk.memory->allocation_count()+walk.working->memory()->allocation_count()-allocations;

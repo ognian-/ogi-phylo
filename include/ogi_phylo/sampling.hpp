@@ -576,11 +576,13 @@ class sampling_executor {
   // supplies a compact CURRENT source with increasing original source_id, the
   // same MAIN/candidate span, matching scan policy and actual known TOTAL/UA.
   // Its explicit WORK/SCORE lanes and rank span survive the call. Every scan
-  // joins/cache-retires before real ordered MAIN trial/rollback history, then
-  // the ordinary selection/budget/replay leaf runs once. No nested scope.
-  // Complete success preserves serial stable IDs/RNG; failed parallel scans
-  // may leave different private history. Physical lane geometry stays in the
-  // parallel report; the visited candidate prefix acquires real MAIN geometry.
+  // joins/cache-retires before the ordinary selection/budget/replay leaf.
+  // Default all_trials first performs real ordered MAIN trial/rollback history
+  // and preserves serial stable IDs/RNG on complete success. Explicit
+  // commits_only skips that pass: original IDs/addresses stay fixed, new graft
+  // IDs follow actual chosen replays, and candidate geometry stays physical.
+  // Both modes report actual MAIN scan geometry; failed scans may leave
+  // different private histories. No nested scope or placeholder append slots.
   // Caller CURRENT survives replay and must be refreshed before another step.
   // Preflight failures preserve records/spans/continuation; error is untouched
   // until its disjoint writable role has been established.

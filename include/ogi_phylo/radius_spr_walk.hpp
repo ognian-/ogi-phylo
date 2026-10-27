@@ -5,6 +5,7 @@
 namespace ogi_phylo {
 
 enum class radius_spr_walk_selection : uint8_t { random_uniform = 0, random_weighted = 1 };
+enum class radius_spr_walk_main_history : uint8_t { all_trials = 0, commits_only = 1 };
 struct radius_spr_walk_options {
   uint64_t radius{2}, pair_cap{20}, max_steps{3}, move_seed{2718};
   // Admit positive per-step deltas up to the threshold. Budget is finite,
@@ -41,6 +42,10 @@ struct radius_spr_walk_step {
   // scored flag/score retain joined worker facts even if a MAIN trial fails.
   uint64_t history_attempted{}, history_completed{}, history_ns{};
   bool history_complete{};
+  // commits_only is coordinator-only: candidate records retain physical
+  // scoring-lane observations, while scan geometry describes actual MAIN.
+  // No MAIN trial pass ran when this mode's history counters stay zero.
+  radius_spr_walk_main_history main_history{radius_spr_walk_main_history::all_trials};
 };
 struct radius_spr_walk_report {
   bool attempted{}, no_eligible{}, step_limit_reached{}, cancelled{}, score_known{};
@@ -85,12 +90,16 @@ struct radius_spr_walk_continuation {
   radius_spr_walk_selection selection{radius_spr_walk_selection::random_uniform};
   double initial_temperature{}, cooling_rate{}, temperature{};
   uint64_t cooling_step{};
+  radius_spr_walk_main_history main_history{radius_spr_walk_main_history::all_trials};
 };
 // Exclusive/nonpending working and its frozen source survive the call/join.
 // Score memory differs from working/source. Caller owns the COMPLETE declared
 // candidate and step spans. Reuse one pair_cap journal; retain max_steps copied
-// reports. Plan max_steps*(pair_cap+1) graft slots and four times that edge
-// history on top of ACTUAL existing stable slots, not accepted moves alone.
+// reports. Default all_trials plans max_steps*(pair_cap+1) graft slots and
+// four times that edge history on top of ACTUAL existing stable slots.
+// Coordinator commits_only plans max_steps grafts/4*max_steps edges; scoring
+// lanes still need their full pair ranges. A failed chosen replay can consume
+// its advertised step's append slots even without a committed topology.
 struct radius_spr_walk_job {
   uint64_t id{};
   working_tree* working{};
@@ -111,6 +120,11 @@ struct radius_spr_walk_job {
   // rebuilt from current WORK and retires before selection/replay. It may
   // change between joined continuation segments without changing objective.
   working_fitch_scoring scoring{working_fitch_scoring::full_tree};
+  // Only the coordinator APIs admit commits_only. Pre-existing MAIN IDs and
+  // addresses survive; newly appended graft IDs intentionally differ from
+  // all_trials, with no placeholder tombstones. Selection still uses the
+  // complete original-coordinate journal and real chosen replay/validation.
+  radius_spr_walk_main_history main_history{radius_spr_walk_main_history::all_trials};
 };
 
 // Each COMPLETE CURRENT-baseline scan admits ALL scored directed records with
@@ -146,8 +160,8 @@ struct radius_spr_walk_job {
 // survive all segments. Reset job.status to pending before the next call/join.
 // Radius/pair_cap/threshold/max_steps may change between joins. Reserve history
 // for ALL advertised segments, not just one segment or the accepted commits.
-// Selection policy is fixed; weighted T0/rate are fixed too. Weighted cooling
-// index counts COMMITTED moves (neutral/profitable/worse): T*=rate only after a
+// Selection and MAIN-history policies are fixed; weighted T0/rate are fixed
+// too. Weighted cooling counts COMMITTED moves (neutral/profitable/worse): T*=rate only after a
 // commit, never for scan/block/replay failure/segment boundaries. Continuation
 // saves actual T/index; entry/exit reports are segment observations. Preflight
 // bounds index+advertised steps before mutation, not at a postcommit fence.
@@ -168,6 +182,7 @@ bool select(radius_spr_walk_job&, radius_spr_walk_step&, ogi::stop_token = {}) n
 // Failed batch preflight leaves all caller records/spans/owners untouched.
 // Count controller CURRENT, unique frozen-source CURRENT and work/score LIMITs.
 bool check_jobs(radius_spr_walk_job*, size_t count, memory_budget* controller,
-                uint64_t aggregate, uint64_t& admission, error&) noexcept;
+                uint64_t aggregate, uint64_t& admission, error&,
+                bool coordinator = false) noexcept;
 }
 } // namespace ogi_phylo
