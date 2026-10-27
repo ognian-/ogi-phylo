@@ -1,25 +1,43 @@
 # ogi-phylo campaign results
 
-The new authorization is **0/5 ACTIVE** from the completed clean baseline
-shared 7652847 / C f36bfcf / App c6c77c8 / libogi cd0b04f. The first scope is
-selected under [CAMPAIGN-159.md](../ckit/CAMPAIGN-159.md); no new campaign result is claimed. Four later scopes
-remain unselected and follow verified results. Complete exactly five new
-campaigns and the final audit, then STOP; no sixth. Previous completed series,
-precode plans and failed epochs are historical and are never recounted.
+The authorization is **1/5 ACTIVE** from the completed clean baseline
+shared 7652847 / C f36bfcf / App c6c77c8 / libogi cd0b04f. Run1 completed at the
+[actual checkpoint](../ogi-phylo-results/campaign159-larch191.D54NtcD4/run1-completion-checkpoint.json),
+2026-10-27 16:19:53.875840 UTC: shared 6a4c34b / C c50b888 / App 30aff12 /
+libogi cd0b04f. Root verified 73 frozen entries, baseline ancestry, four clean
+trees and native idle. Run2 is selected under [CAMPAIGN-160.md](../ckit/CAMPAIGN-160.md);
+three later scopes remain unselected. Complete exactly five new campaigns and
+the final audit, then STOP; no sixth. Earlier completed series, precode plans
+and failed epochs remain unchanged and are never recounted.
 
 The [shared plan](../ckit/PLAN.md#current-five-campaign-authorization--c159163--larch191195) owns selection/progress.
 
-## Run1 — selected, unqualified
+## Run2 — selected, unqualified
 
-App191 selects parallel checkpoint/every_step WALK_FANOUT for existing
-COUNT1..4, steps1..4 and B2..4. Reuse the one-step coordinator and one bank at
-each level, join and retire borrows before fresh verified assignment and
-ordered checkpoint imports. Keep lean level/row totals and one real physical
-LAST with level,row/source identity. Existing B1/final/walk_only paths remain.
-Exact eight-file ownership and STAR26/67/34 plus CAP64-prefix controls are in
-the committed plan.
+App192 selects an explicit native coordinator commits-only MAIN history mode.
+Mapped scoring and journal selection remain; only accepted replay mutates MAIN,
+so inactive trial tombstones are omitted. Default all-trials and serial behavior
+remain. STAR two-step choices, RNG and canonical payload must agree while
+MAIN slots and remapping shrink honestly; graft IDs are mode-specific.
+See the committed plan.
 
-See [CAMPAIGN-159.md](../ckit/CAMPAIGN-159.md). Source implementation starts only after these precode commits.
+See [CAMPAIGN-160.md](../ckit/CAMPAIGN-160.md). These precode commits precede implementation.
+
+## Run1 — C159 / larch191: complete
+
+App191 enables checkpoint/every_step WALK_FANOUT B2..4 with COUNT1..4
+and steps1..4, reusing one bank and native one-step coordinator. Active rows
+join before fresh verified checkpoint assignment/import; reports hold lean
+level/row totals and one physical LAST. Independent science pins 26/67/34,
+ten direct/twelve saved graph occurrences and real CAP64/cap14 prefixes.
+[App receipt](../ogi-phylo-results/campaign159-larch191.D54NtcD4/app-final-summary.md): composite Release 10 retains
+FIRST 9 plus a failed-SCI-only retry. SOURCE 30aff12 removes a copied-policy
+decoder's missed final-only conjunct; tests and scientific oracles are unchanged.
+FIRST production and NEW ASan/TSan 2 pass. Production took 29.560 s /
+144,016 KiB for 19 TUs; twelve commands total 115.708 s / 70 TUs, zero shared
+TUs/warnings and one retained exit8. Author and independent review missed the
+second policy restriction. Fixed checkpoint metadata grows 5,600 B; the same
+80 MiB bank is counted once. No timing or biological gain is claimed.
 
 The completed earlier authorization below is retained verbatim as history;
 its completion and STOP statements apply to that earlier series.
